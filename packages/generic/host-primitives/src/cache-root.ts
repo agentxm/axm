@@ -15,10 +15,10 @@ export const resolveAxmCacheRootPure = (
   platform: string,
   homeDir: string,
   environment: {
-  readonly axmUserHome?: string | undefined;
-  readonly localAppData?: string | undefined;
-  readonly xdgCacheHome?: string | undefined;
-},
+    readonly axmUserHome?: string | undefined;
+    readonly localAppData?: string | undefined;
+    readonly xdgCacheHome?: string | undefined;
+  },
 ): string => {
   const overriddenHome = nonEmpty(environment.axmUserHome);
   const home = overriddenHome ?? homeDir;

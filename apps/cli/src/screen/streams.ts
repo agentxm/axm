@@ -107,8 +107,8 @@ export const writeOutput = (
   }).pipe(
     Effect.tap(() => annotateWork({ "axm.io.bytes": Buffer.byteLength(content) })),
     withWork("axm.cli.output", {
-        attributes: { "axm.output.channel": channel, "axm.work.executed": 1 },
-      }),
+      attributes: { "axm.output.channel": channel, "axm.work.executed": 1 },
+    }),
   );
 
 /** Node's Terminal reports stdout dimensions. Prompts use stderr, which can be a different terminal. */

@@ -757,7 +757,12 @@ const loadAgentOutputs = (
       const raw = content.success.value;
       // One parse of the settings text yields both its declared units and
       // whether it holds any registration for the unowned footprint.
-      const settingsObservation = yield* readHookSettingsObservation({ configPath: group.path, settingsKey: group.settingsKey, raw, declarations: args.expectedHooks }).pipe(Effect.result);
+      const settingsObservation = yield* readHookSettingsObservation({
+        configPath: group.path,
+        settingsKey: group.settingsKey,
+        raw,
+        declarations: args.expectedHooks,
+      }).pipe(Effect.result);
       if (Result.isFailure(settingsObservation)) {
         diagnostics.push({ ...diagnostic, stage: "decode", cause: settingsObservation.failure });
         continue;

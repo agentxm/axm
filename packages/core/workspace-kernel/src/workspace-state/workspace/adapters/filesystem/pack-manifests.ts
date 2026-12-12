@@ -50,7 +50,8 @@ export const FilesystemPackManifests = Layer.effect(
             const read = port.readFileString(manifestPath).pipe(
               Effect.matchEffect({
                 onSuccess: (text) =>
-                  decodePackManifestDocument(text, manifestPath).pipe(withWork("axm.parse.manifest", {
+                  decodePackManifestDocument(text, manifestPath).pipe(
+                    withWork("axm.parse.manifest", {
                       attributes: { "axm.manifest.kind": "pack", "axm.work.count": 1 },
                     }),
                   ),
@@ -63,11 +64,12 @@ export const FilesystemPackManifests = Layer.effect(
               }),
               Effect.map(freezeWorkspaceValue),
               withWork("axm.observation.pack-document", {
-                  attributes: { "axm.work.count": 1 },
-                }),
+                attributes: { "axm.work.count": 1 },
+              }),
             );
             return yield* observe(manifestPath, read);
-          }).pipe(withWork("axm.observation.pack-reuse", {
+          }).pipe(
+            withWork("axm.observation.pack-reuse", {
               attributes: { "axm.work.requested": 1 },
             }),
           ),

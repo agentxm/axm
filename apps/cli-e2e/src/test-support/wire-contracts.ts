@@ -285,7 +285,10 @@ export const withWireContracts = (run: Runner, artifact: string): Runner => {
     }
     return flags;
   };
-  const suppliedOptions = (args: ReadonlyArray<string>, document: Readonly<Record<string, unknown>>) => {
+  const suppliedOptions = (
+    args: ReadonlyArray<string>,
+    document: Readonly<Record<string, unknown>>,
+  ) => {
     const flags = flagGrammar(document);
     const seen = new Set<string>();
     for (let index = 0; index < args.length; index++) {

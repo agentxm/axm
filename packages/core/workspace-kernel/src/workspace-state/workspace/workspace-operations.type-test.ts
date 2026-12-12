@@ -26,7 +26,12 @@ void prepareWorkspaceRead("verification");
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 type Check<T extends true> = T;
 export type ExecutionContract = [
-  Check<Same<typeof DesiredStateReader.graph, Effect.Effect<DesiredStateGraph, WorkspaceStateReadFailure, DesiredStateReader>>>,
+  Check<
+    Same<
+      typeof DesiredStateReader.graph,
+      Effect.Effect<DesiredStateGraph, WorkspaceStateReadFailure, DesiredStateReader>
+    >
+  >,
   Check<Same<Effect.Services<typeof DesiredStateReader.evaluation>, DesiredStateReader>>,
   Check<Same<Effect.Success<typeof DesiredStateReader.evaluation>["graph"], DesiredStateGraph>>,
   Check<Same<Query, Executed>>,

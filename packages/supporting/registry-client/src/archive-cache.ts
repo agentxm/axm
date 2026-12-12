@@ -142,9 +142,9 @@ export const makeArchiveCache = Effect.fnUntraced(function* (
   path: Path.Path,
   root: string,
   options: {
-  readonly maxBytes?: number | undefined;
-  readonly maxAge?: Duration.Duration | undefined;
-} = {},
+    readonly maxBytes?: number | undefined;
+    readonly maxAge?: Duration.Duration | undefined;
+  } = {},
 ): Effect.fn.Return<ArchiveCache> {
   const maxBytes = options.maxBytes ?? ARCHIVE_CACHE_MAX_BYTES;
   const maxAge = options.maxAge ?? ARCHIVE_CACHE_MAX_AGE;
@@ -264,90 +264,84 @@ export const makeArchiveCache = Effect.fnUntraced(function* (
       );
     });
 
-  const read = Effect.fnUntraced(
-    function* (
-      integrity: string,
-    ): Effect.fn.Return<Option.Option<VerifiedArchive>, RegistryClientFailure> {
-      const entryPath = yield* pathForIntegrity(integrity);
-      const exists = yield* fs.exists(entryPath).pipe(Effect.orElseSucceed(() => false));
-      if (!exists) {
-        yield* annotateWork({ "axm.cache.outcome": "miss" });
-        return Option.none();
-      }
-      const archive = yield* readBufferedArchive(fs, entryPath).pipe(
-        Effect.mapError((cause) =>
-          cause instanceof RegistryOperationFailed
-            ? cause
-            : cacheError(`Failed to read cache entry: ${entryPath}`, cause),
-        ),
-      );
-      const verified = yield* VerifiedArchive.check(archive, integrity);
-      if (Option.isNone(verified)) {
-        yield* annotateWork({ "axm.cache.outcome": "corrupt" });
-        yield* removeEntry(entryPath);
-        return Option.none();
-      }
-      const now = DateTime.toDateUtc(yield* DateTime.now);
-      yield* fs.utimes(entryPath, now, now).pipe(Effect.ignore);
-      yield* annotateWork({
-        "axm.cache.outcome": "hit",
-        "axm.archive.bytes": archive.byteLength,
-      });
-      return verified;
-    },
-    withWork("axm.archive.cache-read"),
-  );
+  const read = Effect.fnUntraced(function* (
+    integrity: string,
+  ): Effect.fn.Return<Option.Option<VerifiedArchive>, RegistryClientFailure> {
+    const entryPath = yield* pathForIntegrity(integrity);
+    const exists = yield* fs.exists(entryPath).pipe(Effect.orElseSucceed(() => false));
+    if (!exists) {
+      yield* annotateWork({ "axm.cache.outcome": "miss" });
+      return Option.none();
+    }
+    const archive = yield* readBufferedArchive(fs, entryPath).pipe(
+      Effect.mapError((cause) =>
+        cause instanceof RegistryOperationFailed
+          ? cause
+          : cacheError(`Failed to read cache entry: ${entryPath}`, cause),
+      ),
+    );
+    const verified = yield* VerifiedArchive.check(archive, integrity);
+    if (Option.isNone(verified)) {
+      yield* annotateWork({ "axm.cache.outcome": "corrupt" });
+      yield* removeEntry(entryPath);
+      return Option.none();
+    }
+    const now = DateTime.toDateUtc(yield* DateTime.now);
+    yield* fs.utimes(entryPath, now, now).pipe(Effect.ignore);
+    yield* annotateWork({
+      "axm.cache.outcome": "hit",
+      "axm.archive.bytes": archive.byteLength,
+    });
+    return verified;
+  }, withWork("axm.archive.cache-read"));
 
   // Returns the evidence of its verify-before-write for the archive it stored.
   // A transferred archive is staged without a copy; only a buffer no other code
   // retains or mutates during the write may be transferred.
-  const writeVerified = Effect.fnUntraced(
-    function* (
-      integrity: string,
-      archive: Uint8Array,
-      ownership: "copied" | "transferred",
-      writeOptions: { readonly prune?: boolean } = {},
-    ): Effect.fn.Return<VerifiedArchive, RegistryClientFailure> {
-      if (archive.byteLength > MAX_BUFFERED_ARCHIVE_BYTES) {
-        return yield* new RegistryOperationFailed({
-          category: "quota",
-          detail: `Registry archive exceeds the ${MAX_BUFFERED_ARCHIVE_BYTES} byte acquisition limit`,
-        });
-      }
-      const verified = yield* VerifiedArchive.check(archive, integrity);
-      if (Option.isNone(verified)) {
-        return yield* new RegistryOperationFailed({
-          category: "validation",
-          detail: "Downloaded registry archive did not match its published integrity.",
-        });
-      }
-      const entryPath = yield* pathForIntegrity(integrity);
-      yield* fs
-        .makeDirectory(root, { recursive: true })
-        .pipe(
-          Effect.mapError((cause) => cacheError(`Failed to create archive cache: ${root}`, cause)),
-        );
-      yield* writeFileAtomic(fs, {
-        targetPath: entryPath,
-        content: archive,
-        contentOwnership: ownership,
-        removeTargetBeforeRename: true,
-        mapError: (failure) =>
-          failure.step === "rename"
-            ? cacheError(`Failed to commit cache entry: ${entryPath}`, failure.cause)
-            : cacheError("Failed to write archive cache temp file", failure.cause),
+  const writeVerified = Effect.fnUntraced(function* (
+    integrity: string,
+    archive: Uint8Array,
+    ownership: "copied" | "transferred",
+    writeOptions: { readonly prune?: boolean } = {},
+  ): Effect.fn.Return<VerifiedArchive, RegistryClientFailure> {
+    if (archive.byteLength > MAX_BUFFERED_ARCHIVE_BYTES) {
+      return yield* new RegistryOperationFailed({
+        category: "quota",
+        detail: `Registry archive exceeds the ${MAX_BUFFERED_ARCHIVE_BYTES} byte acquisition limit`,
       });
-      if (writeOptions.prune !== false) {
-        const shouldPrune = yield* Ref.modify(writesSincePrune, (count) => {
-          const next = (count + 1) % 4;
-          return [next === 0, next] as const;
-        });
-        if (shouldPrune) yield* prune("automatic");
-      }
-      return verified.value;
-    },
-    withWork("axm.archive.cache-write"),
-  );
+    }
+    const verified = yield* VerifiedArchive.check(archive, integrity);
+    if (Option.isNone(verified)) {
+      return yield* new RegistryOperationFailed({
+        category: "validation",
+        detail: "Downloaded registry archive did not match its published integrity.",
+      });
+    }
+    const entryPath = yield* pathForIntegrity(integrity);
+    yield* fs
+      .makeDirectory(root, { recursive: true })
+      .pipe(
+        Effect.mapError((cause) => cacheError(`Failed to create archive cache: ${root}`, cause)),
+      );
+    yield* writeFileAtomic(fs, {
+      targetPath: entryPath,
+      content: archive,
+      contentOwnership: ownership,
+      removeTargetBeforeRename: true,
+      mapError: (failure) =>
+        failure.step === "rename"
+          ? cacheError(`Failed to commit cache entry: ${entryPath}`, failure.cause)
+          : cacheError("Failed to write archive cache temp file", failure.cause),
+    });
+    if (writeOptions.prune !== false) {
+      const shouldPrune = yield* Ref.modify(writesSincePrune, (count) => {
+        const next = (count + 1) % 4;
+        return [next === 0, next] as const;
+      });
+      if (shouldPrune) yield* prune("automatic");
+    }
+    return verified.value;
+  }, withWork("axm.archive.cache-write"));
 
   const write: ArchiveCache["write"] = (integrity, archive, writeOptions) =>
     Effect.asVoid(writeVerified(integrity, archive, "copied", writeOptions));
@@ -399,7 +393,8 @@ export const makeArchiveCache = Effect.fnUntraced(function* (
           }),
         ),
       );
-    }).pipe(withWork("axm.archive.cache-load", {
+    }).pipe(
+      withWork("axm.archive.cache-load", {
         attributes: {
           "axm.work.requested": 1,
           "axm.work.executed": 0,
@@ -416,39 +411,39 @@ export const makeArchiveCache = Effect.fnUntraced(function* (
       maxAgeDays: Duration.toDays(maxAge),
     }));
 
-  const verify = Effect.fnUntraced(
-    function* (): Effect.fn.Return<ArchiveCacheVerifyResult, RegistryClientFailure> {
-      const entries = yield* listEntries();
-      const results = yield* Effect.forEach(
-        entries,
-        (entry) =>
-          Effect.gen(function* () {
-            if (entry.integrity === undefined) {
-              yield* removeEntry(entry.path);
-              return false;
-            }
-            const archive = yield* fs
-              .readFile(entry.path)
-              .pipe(
-                Effect.mapError((cause) =>
-                  cacheError(`Failed to read cache entry: ${entry.path}`, cause),
-                ),
-              );
-            if (Option.isSome(yield* VerifiedArchive.check(archive, entry.integrity))) return true;
+  const verify = Effect.fnUntraced(function* (): Effect.fn.Return<
+    ArchiveCacheVerifyResult,
+    RegistryClientFailure
+  > {
+    const entries = yield* listEntries();
+    const results = yield* Effect.forEach(
+      entries,
+      (entry) =>
+        Effect.gen(function* () {
+          if (entry.integrity === undefined) {
             yield* removeEntry(entry.path);
             return false;
-          }),
-        { concurrency: 8 },
-      );
-      const valid = results.filter(Boolean).length;
-      return {
-        checked: results.length,
-        valid,
-        corruptRemoved: results.length - valid,
-      } satisfies ArchiveCacheVerifyResult;
-    },
-    withWork("axm.archive.cache-verify"),
-  );
+          }
+          const archive = yield* fs
+            .readFile(entry.path)
+            .pipe(
+              Effect.mapError((cause) =>
+                cacheError(`Failed to read cache entry: ${entry.path}`, cause),
+              ),
+            );
+          if (Option.isSome(yield* VerifiedArchive.check(archive, entry.integrity))) return true;
+          yield* removeEntry(entry.path);
+          return false;
+        }),
+      { concurrency: 8 },
+    );
+    const valid = results.filter(Boolean).length;
+    return {
+      checked: results.length,
+      valid,
+      corruptRemoved: results.length - valid,
+    } satisfies ArchiveCacheVerifyResult;
+  }, withWork("axm.archive.cache-verify"));
 
   return { load, read, write, status, verify, prune: () => prune("explicit") };
 });

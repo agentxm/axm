@@ -64,7 +64,9 @@ describe("Explicit visibility mutation", () => {
         );
 
         const outcome = yield* world.provide(
-          ManagePublishedVisibility.set({ target: registryTarget, visibility: "private" }).pipe(Effect.exit),
+          ManagePublishedVisibility.set({ target: registryTarget, visibility: "private" }).pipe(
+            Effect.exit,
+          ),
         );
 
         const fails = behavior === "rejected" || behavior === "not-established";

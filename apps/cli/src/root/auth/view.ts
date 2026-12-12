@@ -138,7 +138,12 @@ export const loginSuccessSuggestions = (webOrigin: string): ReadonlyArray<Sugges
  * the same code. The link stands apart on its own line so it is never cut,
  * and the clean page for typing the code by hand follows as the one action.
  */
-export const terminalSignInBrief = (handoff: Pick<DeviceLoginPendingResult, "verificationUriComplete" | "verificationUri" | "userCode">): Lines => [
+export const terminalSignInBrief = (
+  handoff: Pick<
+    DeviceLoginPendingResult,
+    "verificationUriComplete" | "verificationUri" | "userCode"
+  >,
+): Lines => [
   textFormat.paragraph({ text: "To sign in, open this link in a browser:" }),
   textFormat.paragraph({
     text: [urlSpan(handoff.verificationUriComplete)],

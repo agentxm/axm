@@ -17,24 +17,31 @@ type GitHubRun = typeof GitHubRun.Type;
 export type VerifiedGitHubRun = GitHubRun & { readonly attempt: number };
 
 const decodeListedRun = Schema.decodeUnknownOption(GitHubRun);
-const decodeRunDetails = Schema.decodeUnknownOption(Schema.Struct({
-  run_number: GitHubRun.fields.number,
-  status: GitHubRun.fields.status,
-  conclusion: GitHubRun.fields.conclusion,
-  html_url: GitHubRun.fields.url,
-  name: GitHubRun.fields.workflowName,
-}));
+const decodeRunDetails = Schema.decodeUnknownOption(
+  Schema.Struct({
+    run_number: GitHubRun.fields.number,
+    status: GitHubRun.fields.status,
+    conclusion: GitHubRun.fields.conclusion,
+    html_url: GitHubRun.fields.url,
+    name: GitHubRun.fields.workflowName,
+  }),
+);
 
 const Artifact = Schema.Struct({
   id: Schema.Number,
   name: Schema.String,
   digest: Schema.String.check(Schema.isPattern(/^sha256:/u)),
 });
-const decodeArtifact = Schema.decodeUnknownOption(Schema.Struct({
-  ...Artifact.fields,
-  expired: Schema.Literal(false),
-  workflow_run: Schema.Struct({ id: GitHubRun.fields.databaseId, head_sha: GitHubRun.fields.headSha }),
-}));
+const decodeArtifact = Schema.decodeUnknownOption(
+  Schema.Struct({
+    ...Artifact.fields,
+    expired: Schema.Literal(false),
+    workflow_run: Schema.Struct({
+      id: GitHubRun.fields.databaseId,
+      head_sha: GitHubRun.fields.headSha,
+    }),
+  }),
+);
 
 const isRecord = (value: unknown): value is Record<PropertyKey, unknown> =>
   value != null && typeof value === "object";

@@ -8,11 +8,17 @@ import {
   formatFqn,
 } from "@agentxm/extension-model/unstable/extensions";
 import { resolveVisibilityIntent, type VisibilityEvaluation } from "../publish/index.js";
-import { decodeVersionRangeSync, decodeVersionSync } from "@agentxm/extension-model/unstable/version-constraints";
+import {
+  decodeVersionRangeSync,
+  decodeVersionSync,
+} from "@agentxm/extension-model/unstable/version-constraints";
 import {
   archiveSha256Hex,
-  comparePublicationTargets, normalizePublicationDescriptor, normalizePublicationSet,
-  publicationTargetKey, formatPackDependencyFinding,
+  comparePublicationTargets,
+  normalizePublicationDescriptor,
+  normalizePublicationSet,
+  publicationTargetKey,
+  formatPackDependencyFinding,
   preparePublicationSet,
   publicationDescriptorDigest,
   publicationSetDigest,
@@ -83,7 +89,10 @@ describe("publication set contract", () => {
 
   it("reports unavailable dependencies without disclosing private targets", () => {
     const dependency = {
-      owner: skill.target.owner, type: "skill", name: skill.target.name, range: decodeVersionRangeSync("^1.0.0"),
+      owner: skill.target.owner,
+      type: "skill",
+      name: skill.target.name,
+      range: decodeVersionRangeSync("^1.0.0"),
     } as const;
     for (const reason of ["missing", "not-public", "selected-unavailable"] as const) {
       const finding = formatPackDependencyFinding({ dependency, reason, severity: "error" });

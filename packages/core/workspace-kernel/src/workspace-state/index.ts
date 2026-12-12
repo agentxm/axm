@@ -14,15 +14,64 @@
  */
 
 // Settings and lockfile surfaces
-export { type KnowledgeMap, type InstructionsConfig, type McpServerEntry, type Settings, type SkillEntry, type SourceHostConfig, SETTINGS_ENTRY_KEYS, SETTINGS_KNOWN_KEYS, SETTINGS_KEY_ORDER, SettingsSchema } from "./desired/settings/schema.js";
+export {
+  type KnowledgeMap,
+  type InstructionsConfig,
+  type McpServerEntry,
+  type Settings,
+  type SkillEntry,
+  type SourceHostConfig,
+  SETTINGS_ENTRY_KEYS,
+  SETTINGS_KNOWN_KEYS,
+  SETTINGS_KEY_ORDER,
+  SettingsSchema,
+} from "./desired/settings/schema.js";
 export { createDefaultSettings, writeSettingsAtPath } from "./desired/settings/settings.js";
 export { SettingsWriteError } from "./desired/settings/errors.js";
-export { type HookLockEntry, type HooksLockMap, type KnowledgeLockEntry, type Lockfile, type McpServerLockEntry, type RuleLockEntry, type RulesLockMap, type SkillLockEntry, type SubagentLockEntry, ArchiveIntegritySchema, HooksLockMapSchema, LOCKFILE_VERSION, LockfileSchema, McpServerLockEntrySchema, PackLockEntrySchema, RulesLockMapSchema, SkillLockEntrySchema } from "./desired/lockfile/schema.js";
-export { type ProjectionDigest, type ProjectionKind, type ProjectionRowChange, type RecordedProjectionRow, type Projections, type ProjectionUnitPath, PROJECTION_KINDS, ProjectionDigestSchema, ProjectionUnitPathSchema, recordedProjectionRows, stageProjectionChanges } from "./desired/lockfile/projections.js";
+export {
+  type HookLockEntry,
+  type HooksLockMap,
+  type KnowledgeLockEntry,
+  type Lockfile,
+  type McpServerLockEntry,
+  type RuleLockEntry,
+  type RulesLockMap,
+  type SkillLockEntry,
+  type SubagentLockEntry,
+  ArchiveIntegritySchema,
+  HooksLockMapSchema,
+  LOCKFILE_VERSION,
+  LockfileSchema,
+  McpServerLockEntrySchema,
+  PackLockEntrySchema,
+  RulesLockMapSchema,
+  SkillLockEntrySchema,
+} from "./desired/lockfile/schema.js";
+export {
+  type ProjectionDigest,
+  type ProjectionKind,
+  type ProjectionRowChange,
+  type RecordedProjectionRow,
+  type Projections,
+  type ProjectionUnitPath,
+  PROJECTION_KINDS,
+  ProjectionDigestSchema,
+  ProjectionUnitPathSchema,
+  recordedProjectionRows,
+  stageProjectionChanges,
+} from "./desired/lockfile/projections.js";
 export { emitLockfileToml } from "./desired/lockfile/toml.js";
 export { parseLockfileToml } from "./desired/lockfile/toml-values.js";
-export { commitLockfileSnapshotUpdateAtPath, readLockfileAtPath, writeLockfileAtPath } from "./desired/lockfile/lockfile.js";
-export { LockfileResolvedVersionInvalid, LockfileValidationError, LockfileWriteError } from "./desired/lockfile/errors.js";
+export {
+  commitLockfileSnapshotUpdateAtPath,
+  readLockfileAtPath,
+  writeLockfileAtPath,
+} from "./desired/lockfile/lockfile.js";
+export {
+  LockfileResolvedVersionInvalid,
+  LockfileValidationError,
+  LockfileWriteError,
+} from "./desired/lockfile/errors.js";
 export { validateExactResolvedVersion } from "./desired/lockfile/resolved-version.js";
 export { acceptedRegistryVersionForRef } from "./desired/lockfile/accepted-registry-version.js";
 

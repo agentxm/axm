@@ -248,7 +248,9 @@ const prepareAddConfiguredAgents = (
     const autoDetected = detectedConfigurable.filter(
       (id) => !isRetiredAgent(id) || requestedSet.has(id),
     );
-    const agentIds = [...new Set([...requested, ...autoDetected])].filter((id) => !configuredSet.has(id));
+    const agentIds = [...new Set([...requested, ...autoDetected])].filter(
+      (id) => !configuredSet.has(id),
+    );
 
     if (agentIds.length === 0) {
       return unchanged(

@@ -135,10 +135,9 @@ export const prepareAcquisitionPlan = <R>(input: Plan<R>, reinstall: boolean) =>
                   // offers other content, the proposal acquires whatever the
                   // accepted copy holds, so the copy is observed only for the
                   // accepted content itself.
-                  const desired = (yield* DesiredStateReader.graph
-                    .pipe(Effect.mapError(inspectionRefused))).nodes.find(
-                    (node) => node.type === target.type && node.name === target.name,
-                  );
+                  const desired = (yield* DesiredStateReader.graph.pipe(
+                    Effect.mapError(inspectionRefused),
+                  )).nodes.find((node) => node.type === target.type && node.name === target.name);
                   if (desired?.source !== undefined && restoresAcceptedRow(desired.identity)) {
                     const recorded = yield* Effect.result(acceptedLockedResolutionRef(target));
                     if (Result.isSuccess(recorded)) {

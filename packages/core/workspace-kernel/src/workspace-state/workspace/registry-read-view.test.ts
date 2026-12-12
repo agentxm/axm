@@ -105,7 +105,8 @@ it.effect(
             expect(yield* read.pipe(Effect.flip)).toMatchObject({ category: "conflict" });
             expect(yield* prepareWorkspaceRead(read, "documents")).toEqual(Option.some("2.0.0"));
             expect(requests).toBe(3);
-          }), "documents",
+          }),
+          "documents",
         );
         expect(yield* prepareWorkspaceRead(read, "documents")).toEqual(Option.some("2.0.0"));
         expect(requests).toBe(4);

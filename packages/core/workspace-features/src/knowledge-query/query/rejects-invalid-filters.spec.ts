@@ -37,7 +37,7 @@ describe("Query filter validation", () => {
   ];
   for (const invalid of cases)
     it(JSON.stringify(invalid), () => {
-        const result = queryFromRequest({ scope: "project", ...invalid });
-        expect(Result.isFailure(result) && result.failure._tag).toBe("KnowledgeRequestInvalid");
-      });
+      const result = queryFromRequest({ scope: "project", ...invalid });
+      expect(Result.isFailure(result) && result.failure._tag).toBe("KnowledgeRequestInvalid");
+    });
 });

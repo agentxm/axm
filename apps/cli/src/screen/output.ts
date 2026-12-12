@@ -217,7 +217,8 @@ const render = (out: Destination, doc: Lines, stream: "stdout" | "stderr") =>
         })
         .join("\n"),
     );
-  }).pipe(withWork("axm.cli.render", {
+  }).pipe(
+    withWork("axm.cli.render", {
       attributes: {
         "axm.output.channel": stream,
         "axm.output.format": "text",
@@ -377,12 +378,12 @@ export const emitDocument = <S extends Schema.Top>(
         )}\n`,
     ),
     withWork("axm.cli.render", {
-        attributes: {
-          "axm.output.channel": "stdout",
-          "axm.output.format": "json",
-          "axm.work.executed": 1,
-        },
-      }),
+      attributes: {
+        "axm.output.channel": "stdout",
+        "axm.output.format": "json",
+        "axm.work.executed": 1,
+      },
+    }),
     Effect.flatMap((content) => writeJson(out, content)),
     Effect.as(true),
   );

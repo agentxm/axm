@@ -24,8 +24,7 @@ export const accountHome = Effect.gen(function* () {
         new Error("Operating-system account home is unavailable", {
           cause: { reason: "account-home-unavailable" },
         }),
-    }).pipe(withWork("axm.native.account-home", { attributes: { "axm.work.executed": 1 } }),
-    );
+    }).pipe(withWork("axm.native.account-home", { attributes: { "axm.work.executed": 1 } }));
   }
 
   // This fixed native account query is a host primitive, including offline. It

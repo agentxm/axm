@@ -28,7 +28,10 @@ layer(NodeServices.layer, { excludeTestServices: true })("Knowledge package insp
       const { sourceRoot, manifest } = yield* readKnowledgePackageManifest(root, { manifestText });
       expect(sourceRoot).toBe(path.join(root, "src"));
       yield* fs.makeDirectory(sourceRoot);
-      yield* fs.writeFileString(path.join(sourceRoot, "index.md"), '---\nokf_version: "0.2"\n---\n# Review\n');
+      yield* fs.writeFileString(
+        path.join(sourceRoot, "index.md"),
+        '---\nokf_version: "0.2"\n---\n# Review\n',
+      );
       const body = yield* inspectKnowledgeBundle(sourceRoot);
       const described = describeKnowledgePackage(sourceRoot, manifest, body);
       expect(described.inspection.diagnostics).toEqual([

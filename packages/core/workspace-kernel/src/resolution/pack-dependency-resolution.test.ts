@@ -70,7 +70,10 @@ const packRef = (dependencies: Readonly<Record<string, string>>): RegistryPackRe
   pack: {
     name: extensionName("toolkit"),
     dependencies: Object.fromEntries(
-      Object.entries(dependencies).map(([fqn, constraint]) => [fqn, decodeVersionRangeSync(constraint)]),
+      Object.entries(dependencies).map(([fqn, constraint]) => [
+        fqn,
+        decodeVersionRangeSync(constraint),
+      ]),
     ),
   },
   source: registrySource,

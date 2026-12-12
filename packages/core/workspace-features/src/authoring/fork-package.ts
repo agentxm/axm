@@ -41,7 +41,11 @@ export interface ForkExtensionPackageArgs {
 
 const readJson = (
   filePath: string,
-): Effect.Effect<{ readonly raw: unknown; readonly bytes: Uint8Array }, ForkPackageInvalid, FileSystem.FileSystem> =>
+): Effect.Effect<
+  { readonly raw: unknown; readonly bytes: Uint8Array },
+  ForkPackageInvalid,
+  FileSystem.FileSystem
+> =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const bytes = yield* fs

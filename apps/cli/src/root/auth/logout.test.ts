@@ -30,21 +30,23 @@ const makeLayers = () => {
   const rendererLayer = renderer.layer;
   const rendererState = renderer.state;
 
-  const credStoreLayer = CredentialStoreTest({ initialData: {
-    version: 1,
-    registries: {
-      [REGISTRY_URL]: {
-        accounts: {
-          [ALICE]: {
-            access_token: "axm_ses_existing",
-            refresh_token: "axm_ref_existing",
-            expires_at: DateTime.makeUnsafe("2099-01-01T00:00:00Z"),
-            active: true,
+  const credStoreLayer = CredentialStoreTest({
+    initialData: {
+      version: 1,
+      registries: {
+        [REGISTRY_URL]: {
+          accounts: {
+            [ALICE]: {
+              access_token: "axm_ses_existing",
+              refresh_token: "axm_ref_existing",
+              expires_at: DateTime.makeUnsafe("2099-01-01T00:00:00Z"),
+              active: true,
+            },
           },
         },
       },
     },
-  } });
+  });
 
   const tokenExchangeLayer = TokenExchangeTest({
     revokeToken: () =>

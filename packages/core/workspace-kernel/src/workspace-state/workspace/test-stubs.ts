@@ -56,7 +56,13 @@ import type {
   WorkspaceStateReadFailure,
 } from "./contracts.js";
 import type { ExtensionInventory } from "../observed/extensions/inventory.js";
-import { LOCKFILE_VERSION, type Lockfile, type McpServerLockEntry, type RegistryPackLockEntry, type SkillLockEntry } from "../desired/lockfile/schema.js";
+import {
+  LOCKFILE_VERSION,
+  type Lockfile,
+  type McpServerLockEntry,
+  type RegistryPackLockEntry,
+  type SkillLockEntry,
+} from "../desired/lockfile/schema.js";
 import { createDefaultSettings } from "../desired/settings/settings.js";
 import type { Settings } from "../desired/settings/schema.js";
 import { decodeExtensionNameSync } from "@agentxm/extension-model/unstable/extensions";
@@ -341,10 +347,12 @@ export const makeRegistryMcpServerLockEntry = (opts: RegistryEntryFixture): McpS
   registryFixtureFields(opts);
 
 /** Build a Pack fixture and hash its manifest unless a digest was supplied. Invalid names or digests cause a defect. */
-export const makeRegistryPackLockEntry = (opts: RegistryEntryFixture & {
-  readonly sourceHash?: string;
-  readonly dependencies?: PackManifest["dependencies"];
-}): Effect.Effect<RegistryPackLockEntry> =>
+export const makeRegistryPackLockEntry = (
+  opts: RegistryEntryFixture & {
+    readonly sourceHash?: string;
+    readonly dependencies?: PackManifest["dependencies"];
+  },
+): Effect.Effect<RegistryPackLockEntry> =>
   Effect.gen(function* () {
     const fields = registryFixtureFields(opts);
     const dependencies = opts.dependencies ?? {};

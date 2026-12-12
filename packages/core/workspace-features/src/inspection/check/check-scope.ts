@@ -14,21 +14,21 @@ export interface CheckContributorUnit {
 }
 
 export const CheckScopeSchema = Schema.Struct({
-    subjects: Schema.Array(
-      Schema.Struct({
-        ...CheckSubjectSchema.fields,
-        requested: Schema.Boolean,
-        includedBy: Schema.Array(
-          Schema.Struct({
-            kind: Schema.Literals(["pack-member", "shared-output", "shared-package"]),
-            source: Schema.String,
-          }),
-        ),
-      }),
-    ),
-    units: Schema.Array(Schema.String),
-    incomplete: Schema.Array(Schema.Struct({ source: Schema.String, reason: Schema.String })),
-  });
+  subjects: Schema.Array(
+    Schema.Struct({
+      ...CheckSubjectSchema.fields,
+      requested: Schema.Boolean,
+      includedBy: Schema.Array(
+        Schema.Struct({
+          kind: Schema.Literals(["pack-member", "shared-output", "shared-package"]),
+          source: Schema.String,
+        }),
+      ),
+    }),
+  ),
+  units: Schema.Array(Schema.String),
+  incomplete: Schema.Array(Schema.Struct({ source: Schema.String, reason: Schema.String })),
+});
 export type CheckScope = typeof CheckScopeSchema.Type;
 type CheckScopeEntry = CheckScope["subjects"][number];
 

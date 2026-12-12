@@ -73,11 +73,7 @@ export { captureRegistryErrorResponseBodies, mapRegistryFailure } from "./failur
 export { retainedRegistryResponseBody } from "./response-body.js";
 
 // Error mapping helpers
-export {
-  getString,
-  isRegistryClientError,
-  isTransientRegistryError,
-} from "./error-mapping.js";
+export { getString, isRegistryClientError, isTransientRegistryError } from "./error-mapping.js";
 
 // Utilities
 export { extensionLifecycleWarnings } from "./utils.js";

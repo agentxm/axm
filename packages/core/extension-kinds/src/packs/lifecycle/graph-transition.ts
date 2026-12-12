@@ -82,7 +82,6 @@ export const validatePackGraphPostcondition = (args: {
   readonly inactive?: ReadonlyArray<AbsentNode>;
 }): Effect.Effect<void, OperationRefused, DesiredStateReader> =>
   Effect.gen(function* () {
-
     const graph = yield* DesiredStateReader.graph.pipe(
       Effect.mapError((cause) =>
         installRefused({

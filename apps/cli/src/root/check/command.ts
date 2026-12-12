@@ -72,9 +72,9 @@ export const makeLocalCheckCommand = (type?: InstallableExtensionType) => {
   return Command.make("check", config, (args) =>
     Effect.gen(function* () {
       const selection = yield* selectLocalInspection(args, route, "check");
-      const checks = yield* Effect.fromResult(parseCheckSelection(Option.getOrUndefined(args.checks))).pipe(
-        Effect.mapError((failure) => makeAppError({ code: "usage", detail: failure.detail })),
-      );
+      const checks = yield* Effect.fromResult(
+        parseCheckSelection(Option.getOrUndefined(args.checks)),
+      ).pipe(Effect.mapError((failure) => makeAppError({ code: "usage", detail: failure.detail })));
       return yield* handleLocalCheck({
         selection,
         checks,

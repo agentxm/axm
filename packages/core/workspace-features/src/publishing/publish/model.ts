@@ -1110,14 +1110,19 @@ const normalizeTypeSelector = (
   type: PublishableType,
   selector: string,
 ): Result.Result<string, OperationRefused> => {
-  if (!selector.startsWith("@")) return Result.succeed(`${extensionTypeToPlural[type]}/${selector}`);
+  if (!selector.startsWith("@"))
+    return Result.succeed(`${extensionTypeToPlural[type]}/${selector}`);
   const parsed = parseFqn(selector);
   if (Result.isFailure(parsed)) {
-    return Result.fail(validation(`Invalid fully qualified name: ${selector}`, { cause: parsed.failure }));
+    return Result.fail(
+      validation(`Invalid fully qualified name: ${selector}`, { cause: parsed.failure }),
+    );
   }
   return parsed.success.type === type
     ? Result.succeed(selector)
-    : Result.fail(validation(`Expected a ${extensionTypeToPlural[type]} selector, got ${selector}`));
+    : Result.fail(
+        validation(`Expected a ${extensionTypeToPlural[type]} selector, got ${selector}`),
+      );
 };
 
 /**
@@ -1145,7 +1150,8 @@ export const normalizeTypePublishSelection = (args: {
   Result.gen(function* () {
     const selectors: string[] = [];
     const excludes: string[] = [];
-    for (const item of args.selectors) selectors.push(yield* normalizeTypeSelector(args.type, item));
+    for (const item of args.selectors)
+      selectors.push(yield* normalizeTypeSelector(args.type, item));
     for (const item of args.excludes) excludes.push(yield* normalizeTypeSelector(args.type, item));
     return {
       selectors,

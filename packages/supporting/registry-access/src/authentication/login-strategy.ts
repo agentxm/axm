@@ -47,9 +47,9 @@ const isLinuxWithoutBrowser = (env: LoginStrategyEnvironment): boolean =>
 
 export const selectLoginStrategy = (
   options: {
-  readonly deviceCode: boolean;
-  readonly unattended: boolean;
-},
+    readonly deviceCode: boolean;
+    readonly unattended: boolean;
+  },
   env: LoginStrategyEnvironment,
 ): LoginStrategy => {
   if (options.deviceCode || options.unattended) return "device-code";

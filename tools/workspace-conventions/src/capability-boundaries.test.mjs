@@ -26,13 +26,15 @@ const elements = [
 ];
 
 test("classifies tests before custom public entries and entries before role folders", () => {
-  const entry = { pattern: "packages/core/shop/src/pricing/domain/index.ts", category: "domain-api" };
+  const entry = {
+    pattern: "packages/core/shop/src/pricing/domain/index.ts",
+    category: "domain-api",
+  };
   const rules = capabilityFileRules(elements, [entry]);
-  assert.deepEqual(rules.slice(0, 3).map(({ category }) => category), [
-    "test",
-    "domain-api",
-    "domain",
-  ]);
+  assert.deepEqual(
+    rules.slice(0, 3).map(({ category }) => category),
+    ["test", "domain-api", "domain"],
+  );
   assert.deepEqual(rules[1], entry);
 });
 

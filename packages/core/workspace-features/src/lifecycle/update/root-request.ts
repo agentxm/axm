@@ -67,11 +67,13 @@ export const resolveRootUpdateIntent = (
   const source = input.trim();
 
   if (!source.startsWith("@")) {
-    return Result.fail(installRefused({
-      category: "usage",
-      detail: "Root update only accepts registry FQNs",
-      suggestions: [{ description: rootUpdateRegistryOnlyHowToFix(source) }],
-    }));
+    return Result.fail(
+      installRefused({
+        category: "usage",
+        detail: "Root update only accepts registry FQNs",
+        suggestions: [{ description: rootUpdateRegistryOnlyHowToFix(source) }],
+      }),
+    );
   }
 
   const decoded = decodeRootRegistryFqn({

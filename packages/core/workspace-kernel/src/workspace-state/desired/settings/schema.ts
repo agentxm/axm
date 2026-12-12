@@ -446,12 +446,12 @@ const memberEntryObjectSchema = (
     distribute: distributeFieldSchema,
   })
     .check(
-    Schema.makeFilter((entry) =>
-          entry.source === undefined
-            ? memberConfigurationIssue(label, entry, ["enabled"])
-            : undefined,
-    ),
-  )
+      Schema.makeFilter((entry) =>
+        entry.source === undefined
+          ? memberConfigurationIssue(label, entry, ["enabled"])
+          : undefined,
+      ),
+    )
     .annotate(annotations);
 
 /**
@@ -472,9 +472,9 @@ const SkillEntryObjectSchema = Schema.Struct({
 })
   .check(
     Schema.makeFilter((entry) =>
-        entry.source === undefined
-          ? memberConfigurationIssue("skill", entry, ["enabled"])
-          : undefined,
+      entry.source === undefined
+        ? memberConfigurationIssue("skill", entry, ["enabled"])
+        : undefined,
     ),
   )
   .annotate({
@@ -749,9 +749,9 @@ const KnowledgeEntryObjectSchema = Schema.Struct({
 })
   .check(
     Schema.makeFilter((entry) =>
-        entry.source === undefined
-          ? memberConfigurationIssue("knowledge bundle", entry, ["enabled", "instructionEntry"])
-          : undefined,
+      entry.source === undefined
+        ? memberConfigurationIssue("knowledge bundle", entry, ["enabled", "instructionEntry"])
+        : undefined,
     ),
   )
   .annotate({
@@ -1170,7 +1170,10 @@ const InstructionsConfigSchema = Schema.Struct({
 export type InstructionsConfig = Schema.Schema.Type<typeof InstructionsConfigSchema>;
 
 /** @experimental */
-const InstructionsConfigValueSchema = Schema.Union([Schema.Literal(false), InstructionsConfigSchema]);
+const InstructionsConfigValueSchema = Schema.Union([
+  Schema.Literal(false),
+  InstructionsConfigSchema,
+]);
 export type InstructionsConfigValue = typeof InstructionsConfigValueSchema.Type;
 
 const authoredDirectoryFieldSchema = Schema.optionalKey(
@@ -1444,30 +1447,32 @@ const SettingsBaseSchema = Schema.Struct({
 // at error severity.
 export const SettingsSchema = Schema.StructWithRest(SettingsBaseSchema, [
   Schema.Record(Schema.String, Schema.Unknown),
-]).annotate({
-  identifier: "AxmSettings",
-  title: "AXM Settings",
-  description:
-    "Your workspace configuration — owner, sources, installed extensions, feature config, and lint config.",
-}).pipe(
-  // Teach the compact wire format so callers omit defaults when authoring settings.
-  Schema.annotateEncoded({
+])
+  .annotate({
+    identifier: "AxmSettings",
+    title: "AXM Settings",
+    description:
+      "Your workspace configuration — owner, sources, installed extensions, feature config, and lint config.",
+  })
+  .pipe(
+    // Teach the compact wire format so callers omit defaults when authoring settings.
+    Schema.annotateEncoded({
       examples: [
-    {
-      agents: ["claude-code", "codex"],
-      skills: {
-        "code-review": "@acme/skills/code-review@^1.0.0",
-        "disabled-review": { source: "@acme/skills/disabled-review@^1.0.0", enabled: false },
-      },
-      lint: {
-        rules: {
-          "workspace/settings-schema-valid": "error",
+        {
+          agents: ["claude-code", "codex"],
+          skills: {
+            "code-review": "@acme/skills/code-review@^1.0.0",
+            "disabled-review": { source: "@acme/skills/disabled-review@^1.0.0", enabled: false },
+          },
+          lint: {
+            rules: {
+              "workspace/settings-schema-valid": "error",
+            },
+          },
         },
-      },
-    },
-  ],
-  }),
-);
+      ],
+    }),
+  );
 
 /**
  * Inferred type for Settings schema.

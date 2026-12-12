@@ -22,15 +22,15 @@ export const isLexicallyWithin = (
   parent: string,
   child: string,
   options: {
-  /** Whether a child equal to the parent counts as within. Defaults to `true`. */
-  readonly includeSelf?: boolean | undefined;
-  /**
-   * On Windows, compare the resolved paths as exact prefixes instead of
-   * through `path.relative`, which folds case. Use it where the parent is a
-   * capability prefix rather than any spelling of a live directory.
-   */
-  readonly windowsPrefix?: boolean | undefined;
-} = {},
+    /** Whether a child equal to the parent counts as within. Defaults to `true`. */
+    readonly includeSelf?: boolean | undefined;
+    /**
+     * On Windows, compare the resolved paths as exact prefixes instead of
+     * through `path.relative`, which folds case. Use it where the parent is a
+     * capability prefix rather than any spelling of a live directory.
+     */
+    readonly windowsPrefix?: boolean | undefined;
+  } = {},
 ): boolean => {
   const root = path.resolve(parent);
   const target = path.resolve(child);

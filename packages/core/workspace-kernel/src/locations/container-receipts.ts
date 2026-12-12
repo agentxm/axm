@@ -594,7 +594,8 @@ export const verifiedCreatedDirectories = (
   });
 
 const sha256 = (text: string) =>
-  Effect.sync(() => createHash("sha256").update(text).digest("hex")).pipe(withWork("axm.hash.receipt", {
+  Effect.sync(() => createHash("sha256").update(text).digest("hex")).pipe(
+    withWork("axm.hash.receipt", {
       attributes: { "axm.work.count": 1, "axm.work.bytes": Buffer.byteLength(text) },
     }),
   );

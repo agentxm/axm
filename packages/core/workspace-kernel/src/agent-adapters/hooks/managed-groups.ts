@@ -330,7 +330,7 @@ export const updateHooksJson = (
   });
 
 const renderHooksJson = (
-  {configPath, settingsKey, raw, renderedHooks, declarations, configVersion}: HookSettingsUpdate,
+  { configPath, settingsKey, raw, renderedHooks, declarations, configVersion }: HookSettingsUpdate,
   format: "json" | "jsonc",
   onEdit: () => void,
 ): Effect.Effect<string, HookConfigInvalid> =>

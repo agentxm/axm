@@ -25,14 +25,15 @@ export const buildExternalMcpServerLockEntry = (args: {
   const { treeIntegrity } = args;
   if (ref.refType === "local") {
     const path = ref.sourcePath ?? Option.getOrElse(args.localPath, () => ref.source.path);
-    const entry = ref.owner === undefined
-      ? {
-          source: { type: "path" as const, path },
-          identity: { name: ref.name },
-          resolved: { tree: treeIntegrity },
-          treeIntegrity,
-        }
-      : pathSourceLockFields({ path, name: ref.name, treeIntegrity, owner: ref.owner });
+    const entry =
+      ref.owner === undefined
+        ? {
+            source: { type: "path" as const, path },
+            identity: { name: ref.name },
+            resolved: { tree: treeIntegrity },
+            treeIntegrity,
+          }
+        : pathSourceLockFields({ path, name: ref.name, treeIntegrity, owner: ref.owner });
     return { ...entry, source: { ...entry.source, ...distribution } };
   }
   const selection = {
@@ -45,8 +46,9 @@ export const buildExternalMcpServerLockEntry = (args: {
     name: ref.name,
     treeIntegrity,
   };
-  const entry = ref.owner === undefined
-    ? portableGitSourceLockFields(selection)
-    : gitSourceLockFields({ ...selection, owner: ref.owner });
+  const entry =
+    ref.owner === undefined
+      ? portableGitSourceLockFields(selection)
+      : gitSourceLockFields({ ...selection, owner: ref.owner });
   return { ...entry, source: { ...entry.source, ...distribution } };
 };

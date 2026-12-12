@@ -25,33 +25,37 @@ import { makeTestScreen } from "./test-screen.js";
 const TOKEN_REGISTRY_URL = "https://registry.agentxm.ai";
 export const SESSION_ACCESS_TOKEN = "axm_ses_fixture";
 
-export const makeTokenSpecContext = (options: {
-  /** A person at a terminal: stdout is a TTY and the invocation is interactive. */
-  readonly interactive?: boolean | undefined;
-  readonly json?: boolean | undefined;
-  readonly signedIn?: boolean | undefined;
-} = {}) => {
+export const makeTokenSpecContext = (
+  options: {
+    /** A person at a terminal: stdout is a TTY and the invocation is interactive. */
+    readonly interactive?: boolean | undefined;
+    readonly json?: boolean | undefined;
+    readonly signedIn?: boolean | undefined;
+  } = {},
+) => {
   const renderer = makeTestScreen({ machine: options.interactive !== true });
   const interaction = DeviceLoginInteractionTest();
 
   const credentials =
     options.signedIn === false
       ? CredentialStoreTest()
-      : CredentialStoreTest({ initialData: {
-          version: 1,
-          registries: {
-            [TOKEN_REGISTRY_URL]: {
-              accounts: {
-                [normalizeHandle("@alice")]: {
-                  access_token: SESSION_ACCESS_TOKEN,
-                  refresh_token: "axm_ref_fixture",
-                  expires_at: DateTime.makeUnsafe("2099-01-01T00:00:00Z"),
-                  active: true,
+      : CredentialStoreTest({
+          initialData: {
+            version: 1,
+            registries: {
+              [TOKEN_REGISTRY_URL]: {
+                accounts: {
+                  [normalizeHandle("@alice")]: {
+                    access_token: SESSION_ACCESS_TOKEN,
+                    refresh_token: "axm_ref_fixture",
+                    expires_at: DateTime.makeUnsafe("2099-01-01T00:00:00Z"),
+                    active: true,
+                  },
                 },
               },
             },
           },
-        } });
+        });
 
   const layer = Layer.mergeAll(
     renderer.layer,

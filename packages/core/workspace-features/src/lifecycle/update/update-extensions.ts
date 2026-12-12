@@ -360,7 +360,6 @@ const desiredNodeForIntent = (graph: DesiredStateGraph, intent: RootUpdateIntent
  * A Pack preserves only when its whole member closure is usable too.
  */
 const preservableRegistryVersion = Effect.fnUntraced(function* (intent: RootUpdateIntent) {
-
   const graph = yield* DesiredStateReader.graph;
   // Preserving the current graph means keeping a graph that is whole.
   if (!desiredStateSettled(graph)) return Option.none<string>();
@@ -403,7 +402,6 @@ const preservableRegistryVersion = Effect.fnUntraced(function* (intent: RootUpda
 
 /** The accepted version a resolution must not fall below, when there is one. */
 const acceptedRegistryFloor = Effect.fnUntraced(function* (intent: RootUpdateIntent) {
-
   const graph = yield* DesiredStateReader.graph;
   const desired = desiredNodeForIntent(graph, intent);
   if (desired === undefined) {
@@ -593,7 +591,6 @@ const prepareTargeted = Effect.fnUntraced(function* (request: TargetedUpdateRequ
 
   let targetedContext: TargetedUpdateContext | undefined;
   if (intent.type === "pack") {
-
     const graph = yield* DesiredStateReader.graph;
     if (desiredNodeForIntent(graph, intent) === undefined) {
       return blockedUndesiredPack(intent);

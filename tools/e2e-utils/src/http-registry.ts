@@ -127,7 +127,8 @@ export interface HttpRegistryOptions {
   /** Observe an authorized archive request before its response is sent. */
   readonly onArchiveRequest?: ((pluralAndName: string) => void) | undefined;
   /** Return a deliberately unusable publish-preview contract or HTTP failure. */
-  readonly publishPreviewMode?: "unavailable" | "incomplete" | "missing" | "service-unavailable" | undefined;
+  readonly publishPreviewMode?:
+    "unavailable" | "incomplete" | "missing" | "service-unavailable" | undefined;
   /** Map bearer tokens to the owner whose private extensions they may read. */
   readonly tokenOwners?: Readonly<Record<string, string>> | undefined;
   /**
@@ -135,12 +136,14 @@ export interface HttpRegistryOptions {
    * detection: a refresh token is good once, and presenting a spent one ends
    * the whole session. `GET /v1/auth/me` answers only the current access token.
    */
-  readonly rotatingSession?: {
-    readonly accessToken: string;
-    readonly refreshToken: string;
-    /** Hold each grant open this long, so concurrent invocations overlap it. */
-    readonly grantDelayMs: number;
-  } | undefined;
+  readonly rotatingSession?:
+    | {
+        readonly accessToken: string;
+        readonly refreshToken: string;
+        /** Hold each grant open this long, so concurrent invocations overlap it. */
+        readonly grantDelayMs: number;
+      }
+    | undefined;
   /**
    * Accept one CI identity token in an RFC 8693 token exchange whose audience
    * is this Registry, and issue `accessToken` as a workload token acting for
@@ -148,12 +151,14 @@ export interface HttpRegistryOptions {
    * every exchange as `invalid_grant`, as the Registry does when no trusted
    * publisher matches.
    */
-  readonly trustedPublishing?: {
-    readonly subjectToken: string;
-    readonly accessToken: string;
-    readonly publisherName: string;
-    readonly refuse?: boolean | undefined;
-  } | undefined;
+  readonly trustedPublishing?:
+    | {
+        readonly subjectToken: string;
+        readonly accessToken: string;
+        readonly publisherName: string;
+        readonly refuse?: boolean | undefined;
+      }
+    | undefined;
 }
 
 const TOKEN_EXCHANGE_GRANT = "urn:ietf:params:oauth:grant-type:token-exchange";

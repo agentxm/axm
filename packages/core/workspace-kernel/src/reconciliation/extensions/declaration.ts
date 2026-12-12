@@ -45,7 +45,8 @@ const registryDeclarationSource = (args: {
     const current = args.current;
     if (current === undefined) return qualified;
     const graph = yield* prepareWorkspaceRead(
-      (yield* DesiredStateReader).graph({ settings: args.settings }), "documents",
+      (yield* DesiredStateReader).graph({ settings: args.settings }),
+      "documents",
     );
     const node = graph.nodes.find(
       (candidate) =>

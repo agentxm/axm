@@ -22,7 +22,7 @@ export const specification = defineSpecification({
 describe("Search expression validation", () => {
   for (const expression of ["", "  ", "!!!", '""', '"unterminated', 'literal:""'])
     it(JSON.stringify(expression), () => {
-        const result = queryFromRequest({ scope: "project", expression });
-        expect(Result.isFailure(result) && result.failure._tag).toBe("KnowledgeRequestInvalid");
-      });
+      const result = queryFromRequest({ scope: "project", expression });
+      expect(Result.isFailure(result) && result.failure._tag).toBe("KnowledgeRequestInvalid");
+    });
 });

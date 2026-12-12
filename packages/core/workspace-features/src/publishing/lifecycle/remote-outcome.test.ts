@@ -16,7 +16,9 @@ it("a visibility change keeps its action and states in the non-restorable receip
   const receipt = registryTransition(acknowledgement);
   expectTypeOf(receipt.action).toEqualTypeOf<"visibility-set">();
   expectTypeOf(receipt.restorable).toEqualTypeOf<false>();
-  expectTypeOf({ ...acknowledgement, after: null }).not.toExtend<Parameters<typeof registryTransition>[0]>();
+  expectTypeOf({ ...acknowledgement, after: null }).not.toExtend<
+    Parameters<typeof registryTransition>[0]
+  >();
   expect(Schema.decodeUnknownSync(RegistryTransitionSchema)(receipt)).toEqual({
     ...acknowledgement,
     contract: "registry-transition-v1",

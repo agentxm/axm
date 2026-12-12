@@ -137,12 +137,15 @@ const withSourceRevisions = (
 ): Effect.Effect<ReadonlyArray<CapturedKnowledgeSource>> =>
   captured.length === 0
     ? Effect.succeed([])
-    : withWork(Effect.sync(() =>
+    : withWork(
+        Effect.sync(() =>
           captured.map((source) => ({
             ...source,
             sourceRevision: computeKnowledgeSourceRevision(source.bytes),
           })),
-        ), "axm.hash.content", {
+        ),
+        "axm.hash.content",
+        {
           attributes: {
             "axm.work.count": captured.length,
             "axm.work.bytes": captured.reduce(
@@ -150,7 +153,8 @@ const withSourceRevisions = (
               0,
             ),
           },
-        });
+        },
+      );
 
 /**
  * Capture one internally consistent corpus. Every source is read twice; a

@@ -311,9 +311,7 @@ const OFFICIAL_AXM_SKILL_RULE_IDS = [
  * An official-skill example is about what lint concludes from the declaration
  * and the installed package, so no unrelated rule may decide its run.
  */
-export const isolateOfficialAxmSkillRules = (): Readonly<
-  Record<string, LintRuleSeverity>
-> => {
+export const isolateOfficialAxmSkillRules = (): Readonly<Record<string, LintRuleSeverity>> => {
   const live = new Set<string>(OFFICIAL_AXM_SKILL_RULE_IDS);
   const rules: Record<string, LintRuleSeverity> = {};
   for (const id of allCatalogRuleIds) {
@@ -350,9 +348,7 @@ interface FixtureSkillMetadata {
   readonly cliVersionRange: string;
 }
 
-const officialSkillMd = (
-  metadata: FixtureSkillMetadata | null,
-): string =>
+const officialSkillMd = (metadata: FixtureSkillMetadata | null): string =>
   [
     "---",
     "name: axm",

@@ -10,10 +10,12 @@ describe("companion package identities", () => {
     const first = companion({ purl: "pkg:npm/example" });
     const second = companion({ purl: "pkg:pypi/other" });
     expect(Option.getOrUndefined(companionPackageToPackageUrlParts(first))).toMatchObject({
-      type: "npm", name: "example",
+      type: "npm",
+      name: "example",
     });
     expect(packagesToPackageUrlParts([second, first]).map((part) => part.name)).toEqual([
-      "other", "example",
+      "other",
+      "example",
     ]);
     expect(packagesToPackageUrlParts(undefined)).toEqual([]);
   });

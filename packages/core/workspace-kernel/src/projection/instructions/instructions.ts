@@ -712,9 +712,12 @@ const discoverInstructionTree = (
     ]);
     return yield* instructionTrees(
       key,
-      withWork(walkInstructionTree(workspaceRoot, fileName, scope, routes).pipe(
+      withWork(
+        walkInstructionTree(workspaceRoot, fileName, scope, routes).pipe(
           Effect.map(freezeWorkspaceValue),
-        ), "axm.observation.instruction-tree"),
+        ),
+        "axm.observation.instruction-tree",
+      ),
     );
   });
 };

@@ -198,7 +198,10 @@ describe("local trace evidence inspection", () => {
       expect(timing.producerLoss).toBe(true);
       expect(timing.timings).toEqual(receipt.timings);
       const incomplete = yield* Effect.flip(
-        readCompletedTraceReceipt({ ...lossy, producerComplete: false }, { allowProducerLoss: true }),
+        readCompletedTraceReceipt(
+          { ...lossy, producerComplete: false },
+          { allowProducerLoss: true },
+        ),
       );
       expect(incomplete.code).toBe("producer-incomplete");
     }),

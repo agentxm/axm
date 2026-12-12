@@ -162,10 +162,7 @@ describe("Selected plugin MCP connections", () => {
               yield* acceptedLockedCanonicalPath({ type: "mcp-server", name: "personal-context" }),
             ).toEqual(canonical);
             const lockBefore = world.workspace.readFile("axm.lock");
-            const accepted = yield* LockfileReader.acceptedEntry(
-              "mcp-server",
-              "work-context",
-            );
+            const accepted = yield* LockfileReader.acceptedEntry("mcp-server", "work-context");
             expect(Option.isSome(accepted)).toBe(true);
             if (Option.isSome(accepted)) {
               expect("owner" in accepted.value.identity).toBe(false);

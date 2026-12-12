@@ -35,21 +35,23 @@ const registry = "https://registry.example.test";
 const credential = "axm_ses_secret_fixture";
 const expiryCases = [null, "2099-06-01T00:00:00.000Z"];
 
-const signedInStore = CredentialStoreTest({ initialData: {
-  version: 1,
-  registries: {
-    [registry]: {
-      accounts: {
-        [normalizeHandle("@alice")]: {
-          access_token: credential,
-          refresh_token: "axm_ref_private_fixture",
-          expires_at: DateTime.makeUnsafe("2099-01-01"),
-          active: true,
+const signedInStore = CredentialStoreTest({
+  initialData: {
+    version: 1,
+    registries: {
+      [registry]: {
+        accounts: {
+          [normalizeHandle("@alice")]: {
+            access_token: credential,
+            refresh_token: "axm_ref_private_fixture",
+            expires_at: DateTime.makeUnsafe("2099-01-01"),
+            active: true,
+          },
         },
       },
     },
   },
-} });
+});
 
 describe("Safe effective identity", () => {
   for (const machine of [false, true]) {

@@ -27,7 +27,12 @@ import * as Option from "effect/Option";
 import type { Handle } from "@agentxm/extension-model/unstable/extensions/handle";
 import type { ScopedReleaseAgeExcludePattern } from "@agentxm/extension-model/unstable/extensions/release-age";
 import { resolveKnowledgeDiscoveryConfig } from "../desired/discovery-config.js";
-import { DEFAULT_MINIMUM_RELEASE_AGE, type MinimumReleaseAge, type Settings, type SourceHostConfig } from "../desired/settings/schema.js";
+import {
+  DEFAULT_MINIMUM_RELEASE_AGE,
+  type MinimumReleaseAge,
+  type Settings,
+  type SourceHostConfig,
+} from "../desired/settings/schema.js";
 import { settingsEntries } from "./entry-accessors.js";
 import { WorkspaceDocuments, type WorkspaceDocumentsService } from "./documents.js";
 import { WorkspaceLocation, type WorkspaceLocationService } from "./location.js";
@@ -63,7 +68,7 @@ export class SettingsReader extends ServiceMap.Service<SettingsReader, SettingsR
    * const agentIds = SettingsReader.configuredAgents
    * ```
    */
-  static readonly configuredAgents = SettingsReader.use((reader) => reader.configuredAgents)
+  static readonly configuredAgents = SettingsReader.use((reader) => reader.configuredAgents);
 
   /**
    * Read one kind of configured entries or fail with the settings read error.
@@ -75,7 +80,7 @@ export class SettingsReader extends ServiceMap.Service<SettingsReader, SettingsR
    * ```
    */
   static entries<T extends InstallableExtensionType>(type: T) {
-    return SettingsReader.use((reader) => reader.entries(type))
+    return SettingsReader.use((reader) => reader.entries(type));
   }
 }
 

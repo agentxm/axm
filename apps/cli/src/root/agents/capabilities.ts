@@ -24,10 +24,7 @@ import { withArgvTracking } from "../../cli-runtime/index.js";
 import { withRuntime } from "../../runtime.js";
 import { readOnlyCapabilities, withCommandCapabilities } from "../shared/command-capabilities.js";
 import { lifecycleCell } from "./lifecycle-cell.js";
-import {
-  agentLifecycle,
-  validateAgentId,
-} from "@agentxm/workspace-features/configuration";
+import { agentLifecycle, validateAgentId } from "@agentxm/workspace-features/configuration";
 import { failureToAppError } from "../../app-error/conversions.js";
 
 const NONE = "-";

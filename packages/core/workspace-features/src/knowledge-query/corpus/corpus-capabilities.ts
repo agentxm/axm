@@ -16,7 +16,6 @@ import { captureInstalledKnowledgeCorpus } from "./installed-corpus.js";
 
 /** The Knowledge bundle names this scope has both configured and accepted. */
 const selectedKnowledgeNames = Effect.gen(function* () {
-
   const lockfile = yield* LockfileReader;
   const graph = yield* DesiredStateReader.graph;
   const locked = yield* lockfile.entries("knowledge");

@@ -138,8 +138,6 @@ describe("Inline MCP entries are authoritative as authored", () => {
     const workspace = inlineWorkspace();
     return workspace.provide(
       Effect.gen(function* () {
-
-
         const graph = yield* DesiredStateReader.graph;
 
         for (const name of Object.keys(authoredInlineEntries)) {

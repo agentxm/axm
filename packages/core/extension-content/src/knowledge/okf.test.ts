@@ -22,7 +22,9 @@ layer(NodeServices.layer, { excludeTestServices: true })("Open Knowledge Format 
       const read = (file: string) =>
         Effect.flatMap(FileSystem.FileSystem, (fs) => fs.readFileString(file));
       const inspection = inspectKnowledgeEntries([], read);
-      expectTypeOf(inspection).toEqualTypeOf<Effect.Effect<KnowledgeInspection, PlatformError.PlatformError, FileSystem.FileSystem>>();
+      expectTypeOf(inspection).toEqualTypeOf<
+        Effect.Effect<KnowledgeInspection, PlatformError.PlatformError, FileSystem.FileSystem>
+      >();
       expect((yield* inspection).concepts).toHaveLength(0);
     }),
   );

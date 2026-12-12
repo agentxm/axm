@@ -44,7 +44,11 @@ describe("git", () => {
   const createLocalRepo = async (repoPath: string, objectFormat = "sha1"): Promise<void> => {
     fs.mkdirSync(repoPath, { recursive: true });
     const { execSync } = await import("node:child_process");
-    const gitOptions = { cwd: repoPath, env: withoutLocalGitEnvironment(process.env), stdio: "pipe" } as const;
+    const gitOptions = {
+      cwd: repoPath,
+      env: withoutLocalGitEnvironment(process.env),
+      stdio: "pipe",
+    } as const;
     execSync(`git init --object-format=${objectFormat}`, gitOptions);
     execSync("git config user.email 'test@test.com'", gitOptions);
     execSync("git config user.name 'Test'", gitOptions);

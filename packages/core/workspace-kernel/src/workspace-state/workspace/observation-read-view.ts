@@ -77,7 +77,8 @@ export const makeObservationReadView = (
     retire();
     invalidate();
     return first
-      ? retireProviders.pipe(withWork("axm.observation.invalidate", {
+      ? retireProviders.pipe(
+          withWork("axm.observation.invalidate", {
             attributes: { "axm.invalidation.reason": "mutation", "axm.work.count": 1 },
           }),
         )
@@ -112,7 +113,8 @@ export const makeObservationReadView = (
         }
         // Preserve spelling: resolving .. can change traversal through a symlink.
         return yield* cells.read(JSON.stringify(args), read(...args));
-      }).pipe(withWork("axm.observation.reuse", {
+      }).pipe(
+        withWork("axm.observation.reuse", {
           attributes: { "axm.observation.operation": operation, "axm.work.requested": 1 },
         }),
       );

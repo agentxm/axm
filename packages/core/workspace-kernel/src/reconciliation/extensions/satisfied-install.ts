@@ -202,5 +202,6 @@ export const observeSatisfiedInstall = (args: {
         rows: [satisfiedInstallRow(name, canonical)],
       })).get(name);
       return nativeOutputCurrent(observation) ? Option.some(observation) : Option.none();
-    }), "documents",
+    }),
+    "documents",
   ).pipe(Effect.mapError(kernelFailureToStepFailure));

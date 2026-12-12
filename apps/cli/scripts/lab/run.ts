@@ -17,12 +17,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 
 import { describeKeyStep, type KeyStep } from "@agentxm/test-support/key-steps";
-import {
-  ptyActionOf,
-  ptyIsSupported,
-  replayPtyRun,
-  runUnderPty,
-} from "@agentxm/test-support/pty";
+import { ptyActionOf, ptyIsSupported, replayPtyRun, runUnderPty } from "@agentxm/test-support/pty";
 
 import type { TerminalSize } from "@agentxm/test-support/key-steps";
 

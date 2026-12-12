@@ -414,7 +414,6 @@ export const resolveTargetedUpdateContext: (args: {
   | SettingsReader
   | WorkspaceRecords
 > = Effect.fn("TargetedUpdate.resolveContext")(function* (args) {
-
   const settings = yield* SettingsReader;
   const records = yield* WorkspaceRecords;
   const graph = yield* DesiredStateReader.graph;

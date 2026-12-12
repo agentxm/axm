@@ -11,7 +11,8 @@ export const installableExtensionTypes = extensionSourceFamilies
   .flatMap((family) => extensionTypesInstallableFrom(family))
   .filter((type, index, types) => types.indexOf(type) === index);
 
-export const installableExtensionTypePluralSegments = installableExtensionTypes.map(toExtensionTypePlural);
+export const installableExtensionTypePluralSegments =
+  installableExtensionTypes.map(toExtensionTypePlural);
 
 export const InstallableExtensionTypeSchema = Schema.Literals(installableExtensionTypes).annotate({
   identifier: "InstallableExtensionType",

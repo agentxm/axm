@@ -14,7 +14,11 @@ const request = {
 declare const transition: Effect.Effect<"changed", "declined", Scope.Scope>;
 const _refresh = reconcileInstructions(request);
 const _change = reconcileInstructions({ ...request, transition });
-const _replace = reconcileInstructions({ ...request, supersededConfig: request.config, transition });
+const _replace = reconcileInstructions({
+  ...request,
+  supersededConfig: request.config,
+  transition,
+});
 
 // @ts-expect-error Retiring superseded aliases needs the transition to their replacement.
 void reconcileInstructions({ ...request, supersededConfig: request.config });
@@ -26,5 +30,10 @@ export type ReconciliationContract = [
   Check<Equal<Effect.Success<typeof _change>["transition"], "changed">>,
   Check<Equal<Effect.Error<typeof _change>, "declined" | Effect.Error<typeof _refresh>>>,
   Check<Equal<Effect.Services<typeof _change>, Scope.Scope | Effect.Services<typeof _refresh>>>,
-  Check<Equal<Exclude<Effect.Services<typeof _replace>, Effect.Services<typeof _change>>, SettingsReader | WorkspaceLocation>>,
+  Check<
+    Equal<
+      Exclude<Effect.Services<typeof _replace>, Effect.Services<typeof _change>>,
+      SettingsReader | WorkspaceLocation
+    >
+  >,
 ];

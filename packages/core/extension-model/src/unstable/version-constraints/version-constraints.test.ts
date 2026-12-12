@@ -4,7 +4,12 @@ import { describe, expect, it } from "@effect/vitest";
 import { fc as FastCheck, it as fastCheckIt } from "@fast-check/vitest";
 import { exactVersion } from "../test-helpers.js";
 
-import { decodeVersionRangeOption, isExactVersionRequest, isValidVersionRange, resolveVersionInRange } from "./version-constraints.js";
+import {
+  decodeVersionRangeOption,
+  isExactVersionRequest,
+  isValidVersionRange,
+  resolveVersionInRange,
+} from "./version-constraints.js";
 
 const versionArbitrary = FastCheck.record({
   major: FastCheck.integer({ min: 0, max: 8 }),

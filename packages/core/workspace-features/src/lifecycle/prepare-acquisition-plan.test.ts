@@ -105,7 +105,8 @@ describe("Acquisition reuse of accepted Registry content", () => {
                     : reader.acceptedEntry(type, name),
               })),
             );
-          }), "documents",
+          }),
+          "documents",
         ),
       );
 
@@ -134,7 +135,8 @@ describe("Acquisition reuse of accepted Registry content", () => {
               false,
             );
             return { accepted: accepted.value, plan };
-          }), "documents",
+          }),
+          "documents",
         ),
       );
 
@@ -188,7 +190,8 @@ describe("Instruction readiness of planned and settled steps", () => {
           prepareAcquisitionPlan(
             planOf([ruleStep("style", { settled: true }), ruleStep("naming", {})]),
             false,
-          ), "documents",
+          ),
+          "documents",
         ),
       );
 

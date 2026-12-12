@@ -177,7 +177,10 @@ export const makeAuthPorts = (options: AuthPortsOptions = {}) => {
     }),
   ).pipe(
     Layer.provide(
-      CredentialStoreTest({ initialData: options.credentials, allowsPersistedCredentials: options.allowsPersistedCredentials }),
+      CredentialStoreTest({
+        initialData: options.credentials,
+        allowsPersistedCredentials: options.allowsPersistedCredentials,
+      }),
     ),
   );
 

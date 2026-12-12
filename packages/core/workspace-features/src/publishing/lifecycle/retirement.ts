@@ -29,38 +29,38 @@ import { parseExactReleaseParts } from "../exact-reference.js";
 const parseExactVersionReference = (
   input: string,
 ): Result.Result<RegistryExtensionVersionReference, OperationRefused> => {
-    const parsed = parseExactReleaseParts(input);
-    if (Result.isSuccess(parsed)) {
-      const { owner, type, name, version } = parsed.success;
-      return Result.succeed({ owner, type: toExtensionTypePlural(type), name, version });
-    }
-    const issue = parsed.failure;
-    switch (issue.reason) {
-      case "missing-version":
-        return Result.fail(
-          publishRefused({
-            category: "validation",
-            detail: `Expected an exact version in ${input}`,
-            suggestions: [{ description: "Use @owner/<plural-type>/name@1.2.3." }],
-          }),
-        );
-      case "invalid-name":
-        return Result.fail(
-          publishRefused({
-            category: "validation",
-            detail: `Invalid fully qualified name: ${issue.name}`,
-            cause: issue.cause,
-          }),
-        );
-      case "inexact-version":
-        return Result.fail(
-          publishRefused({
-            category: "validation",
-            detail: `Expected an exact semantic version in ${input}`,
-            cause: issue.cause,
-          }),
-        );
-    }
+  const parsed = parseExactReleaseParts(input);
+  if (Result.isSuccess(parsed)) {
+    const { owner, type, name, version } = parsed.success;
+    return Result.succeed({ owner, type: toExtensionTypePlural(type), name, version });
+  }
+  const issue = parsed.failure;
+  switch (issue.reason) {
+    case "missing-version":
+      return Result.fail(
+        publishRefused({
+          category: "validation",
+          detail: `Expected an exact version in ${input}`,
+          suggestions: [{ description: "Use @owner/<plural-type>/name@1.2.3." }],
+        }),
+      );
+    case "invalid-name":
+      return Result.fail(
+        publishRefused({
+          category: "validation",
+          detail: `Invalid fully qualified name: ${issue.name}`,
+          cause: issue.cause,
+        }),
+      );
+    case "inexact-version":
+      return Result.fail(
+        publishRefused({
+          category: "validation",
+          detail: `Expected an exact semantic version in ${input}`,
+          cause: issue.cause,
+        }),
+      );
+  }
 };
 
 interface YankRequest {

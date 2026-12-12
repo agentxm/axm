@@ -8,7 +8,11 @@ import * as Result from "effect/Result";
 import * as Option from "effect/Option";
 
 import type { InstallableExtensionType } from "@agentxm/extension-model/unstable/extensions/installable-types";
-import { splitExtensionReference, type ExtensionName, type Handle } from "@agentxm/extension-model/unstable/extensions";
+import {
+  splitExtensionReference,
+  type ExtensionName,
+  type Handle,
+} from "@agentxm/extension-model/unstable/extensions";
 import { parseInputPattern } from "@agentxm/extension-model/unstable/sources/parser";
 
 import { decodeRootRegistryFqn } from "../root-registry-fqn.js";
@@ -66,11 +70,13 @@ export const resolveRootUninstallIntent = (
   const source = input.trim();
 
   if (!source.startsWith("@")) {
-    return Result.fail(installRefused({
-      category: "usage",
-      detail: "Root uninstall only accepts registry FQNs",
-      suggestions: [{ description: rootUninstallRegistryOnlyHowToFix(source) }],
-    }));
+    return Result.fail(
+      installRefused({
+        category: "usage",
+        detail: "Root uninstall only accepts registry FQNs",
+        suggestions: [{ description: rootUninstallRegistryOnlyHowToFix(source) }],
+      }),
+    );
   }
 
   const reference = splitExtensionReference(source);
@@ -84,20 +90,22 @@ export const resolveRootUninstallIntent = (
   const { ref, type } = decoded.success;
 
   if (reference.constraint !== undefined) {
-    return Result.fail(installRefused({
-      category: "usage",
-      detail: "Uninstall requires an unversioned extension FQN",
-      recover: `Use ${rootUninstallFqnGrammar}; uninstall removes the configured extension`,
-      suggestions: [
-        {
-          description: "Remove the configured extension",
-          invocation: {
-            command: ["uninstall"],
-            arguments: [recoveryPositional(publicRecoveryValue(reference.name))],
+    return Result.fail(
+      installRefused({
+        category: "usage",
+        detail: "Uninstall requires an unversioned extension FQN",
+        recover: `Use ${rootUninstallFqnGrammar}; uninstall removes the configured extension`,
+        suggestions: [
+          {
+            description: "Remove the configured extension",
+            invocation: {
+              command: ["uninstall"],
+              arguments: [recoveryPositional(publicRecoveryValue(reference.name))],
+            },
           },
-        },
-      ],
-    }));
+        ],
+      }),
+    );
   }
 
   return Result.succeed({

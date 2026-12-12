@@ -40,12 +40,10 @@ type StartupUpdateCheckOutcome =
     };
 
 /** The invocation's scope owns optional refresh work and cancels it when the command exits. */
-export const checkStartupUpdate = Effect.fn("StartupUpdateCheck.run")(function* (
-  options: {
+export const checkStartupUpdate = Effect.fn("StartupUpdateCheck.run")(function* (options: {
   readonly localVersion: string;
   readonly context: StartupCheckContext;
-},
-) {
+}) {
   if (shouldSkipStartupCheck(options.context)) {
     return { _tag: "Skipped" } satisfies StartupUpdateCheckOutcome;
   }
@@ -56,8 +54,8 @@ export const checkStartupUpdate = Effect.fn("StartupUpdateCheck.run")(function* 
       annotateWork({ "axm.cache.outcome": Option.isSome(snapshot) ? "hit" : "miss" }),
     ),
     withWork("axm.update.cache", {
-        attributes: { "axm.work.requested": 1, "axm.work.executed": 1 },
-      }),
+      attributes: { "axm.work.requested": 1, "axm.work.executed": 1 },
+    }),
     Effect.catchTag("UpdateCheckUnavailable", () =>
       Effect.succeed(Option.none<CachedLatestRelease>()),
     ),

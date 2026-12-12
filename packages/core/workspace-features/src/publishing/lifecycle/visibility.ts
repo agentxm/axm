@@ -48,7 +48,10 @@ const ManifestVisibilitySchema = Schema.Struct({
   ),
 });
 
-const validation = (detail: string, suggestions?: ReadonlyArray<{ readonly description: string }>) =>
+const validation = (
+  detail: string,
+  suggestions?: ReadonlyArray<{ readonly description: string }>,
+) =>
   publishRefused({
     category: "validation",
     detail,
@@ -201,9 +204,7 @@ interface VisibilitySetRequest extends VisibilityWriteRequest {
  * Write an operator's explicit decision at the revision the evaluation
  * observed. An optimistic precondition: a concurrent change refuses the write.
  */
-const set = Effect.fn("ManagePublishedVisibility.set")(function* (
-  request: VisibilitySetRequest,
-) {
+const set = Effect.fn("ManagePublishedVisibility.set")(function* (request: VisibilitySetRequest) {
   const parsed = yield* Effect.fromResult(parseVisibilityTarget(request.target));
   const { registry, client } = yield* selectedVisibilityRegistry();
   const evaluation = yield* client.getExtensionVisibility({ ...parsed.parts, intent: null });

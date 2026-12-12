@@ -15,8 +15,12 @@ const _hookEntry = acceptedResolutionFor({ ref: hook, acquired: Option.none() })
 // @ts-expect-error A Pack resolution also requires manifest identity and dependency evidence.
 void acceptedResolutionFor({ ref: pack, acquired: Option.none() });
 
-type SkillOwner = Option.Option.Value<Effect.Success<typeof _skillEntry>>["entry"]["identity"]["owner"];
-type HookOwner = Option.Option.Value<Effect.Success<typeof _hookEntry>>["entry"]["identity"]["owner"];
+type SkillOwner = Option.Option.Value<
+  Effect.Success<typeof _skillEntry>
+>["entry"]["identity"]["owner"];
+type HookOwner = Option.Option.Value<
+  Effect.Success<typeof _hookEntry>
+>["entry"]["identity"]["owner"];
 type Equal<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 type Check<T extends true> = T;
 export type LockOwnerContract = [

@@ -108,9 +108,9 @@ export const progressTransitionDoc = (
   previous: ProgressState | undefined,
   next: ProgressState,
   options: {
-  readonly detailed?: boolean | undefined;
-  readonly quiet?: boolean | undefined;
-} = {},
+    readonly detailed?: boolean | undefined;
+    readonly quiet?: boolean | undefined;
+  } = {},
 ): Lines => {
   const doc: Array<Lines[number]> = [];
   const settledNow = next.settled !== undefined && previous?.settled === undefined;

@@ -1,7 +1,10 @@
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import { AGENTS_BY_ID, evaluateHookInstallability } from "@agentxm/extension-model/unstable/agent-capabilities";
+import {
+  AGENTS_BY_ID,
+  evaluateHookInstallability,
+} from "@agentxm/extension-model/unstable/agent-capabilities";
 import { HookManifestSchema } from "@agentxm/extension-model/unstable/hooks/manifest-schema";
 import { isManifestJsonParseFailure } from "../shared/manifest-json.js";
 import type { ManifestRuleContext, HookContent } from "../../context.js";

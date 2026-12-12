@@ -34,7 +34,12 @@ import {
 } from "@agentxm/workspace-kernel/workspace-state";
 
 import { buildInventoryDocument, type ExtensionInventoryDocument } from "../inventory-document.js";
-import { mcpServerListDocument, mcpServerListRows, type McpServerListRow, type McpServerListQueryResult } from "./mcp-servers.js";
+import {
+  mcpServerListDocument,
+  mcpServerListRows,
+  type McpServerListRow,
+  type McpServerListQueryResult,
+} from "./mcp-servers.js";
 import type { TypeListRow } from "./type-list-row.js";
 
 /**
@@ -144,7 +149,9 @@ export const listSkills = Effect.fn("Inspection.listSkills")(function* (request:
 }, workspaceQuery);
 
 /** Subagents: an empty agent list means every configured agent receives it. */
-export const listSubagents = Effect.fn("Inspection.listSubagents")(function* (request: TypeListRequest) {
+export const listSubagents = Effect.fn("Inspection.listSubagents")(function* (
+  request: TypeListRequest,
+) {
   const inventory = yield* inventoryFor("subagent", request.agents ?? []);
   return yield* withListDocument({ inventory, rows: inventory.items.map(baseRow) });
 }, workspaceQuery);
@@ -235,7 +242,9 @@ export const listPacks = Effect.fn("Inspection.listPacks")(function* (request: T
 // family here keeps the published signature referring to the package this one
 // depends on rather than expanding into the vocabulary it aggregates.
 /** Report MCP transport and agent drift. Native configuration inspection may also fail. */
-export const listMcpServers: (request: TypeListRequest) => Effect.Effect<
+export const listMcpServers: (
+  request: TypeListRequest,
+) => Effect.Effect<
   TypeListResult<McpServerListRow, McpServerListQueryResult>,
   WorkspaceStateReadFailure | McpInspectionError,
   | WorkspaceOperations

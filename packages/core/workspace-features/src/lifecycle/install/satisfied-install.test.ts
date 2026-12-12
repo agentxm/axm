@@ -150,7 +150,8 @@ describe("satisfied install execution", () => {
               const live = yield* observe(Option.none());
               const answer = yield* observe(earlier);
               return { answer, live };
-            }), "documents",
+            }),
+            "documents",
           );
           expect(JSON.stringify(answer)).toBe(JSON.stringify(live));
           expect(

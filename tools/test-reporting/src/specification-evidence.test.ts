@@ -171,7 +171,10 @@ describe("repository execution inputs", () => {
     write(
       root,
       "test-results/totals/evidence.json",
-      JSON.stringify({ ...evidenceRun, files: evidenceRun.files.map((file) => ({ ...file, passed: 2 })) }),
+      JSON.stringify({
+        ...evidenceRun,
+        files: evidenceRun.files.map((file) => ({ ...file, passed: 2 })),
+      }),
     );
     write(root, "test-results/workspace/evidence.json", JSON.stringify(evidenceRun));
     expect(readEvidenceRuns(root)).toEqual({

@@ -39,9 +39,7 @@ const archive = Effect.fn("ArchivePublishedExtension.archive")(function* (input:
   };
 });
 
-const unarchive = Effect.fn("ArchivePublishedExtension.unarchive")(function* (
-  input: string,
-) {
+const unarchive = Effect.fn("ArchivePublishedExtension.unarchive")(function* (input: string) {
   const ref = yield* Effect.fromResult(parseExtensionReference(input));
   const { registry, lifecycle } = yield* selectedLifecycleRegistry("Unarchiving an extension");
   const current = yield* lifecycle.getExtensionArchival(ref);

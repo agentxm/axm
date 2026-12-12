@@ -1,9 +1,17 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import { classifyVersionRelation, decideUpgrade, Yarn, Npm, type VersionRelation, type InstallMethodType } from "./index.js";
+import {
+  classifyVersionRelation,
+  decideUpgrade,
+  Yarn,
+  Npm,
+  type VersionRelation,
+  type InstallMethodType,
+} from "./index.js";
 
 describe("decideUpgrade", () => {
-  const yarn = (managerMajorVersion: number) => new Yarn({ importUrl: "file:///axm", managerMajorVersion });
+  const yarn = (managerMajorVersion: number) =>
+    new Yarn({ importUrl: "file:///axm", managerMajorVersion });
   const rows: ReadonlyArray<
     readonly [VersionRelation, boolean, InstallMethodType, ReturnType<typeof decideUpgrade>]
   > = [
@@ -12,12 +20,9 @@ describe("decideUpgrade", () => {
     ["unknown-local", false, new Npm({ importUrl: "file:///axm" }), "mutate"],
   ];
 
-  it.each(rows)(
-    "%s reinstall=%s method=%j => %s",
-    (relation, reinstall, method, expected) => {
-      expect(decideUpgrade(relation, { reinstall, method })).toBe(expected);
-    },
-  );
+  it.each(rows)("%s reinstall=%s method=%j => %s", (relation, reinstall, method, expected) => {
+    expect(decideUpgrade(relation, { reinstall, method })).toBe(expected);
+  });
 });
 
 describe("version relationships", () => {

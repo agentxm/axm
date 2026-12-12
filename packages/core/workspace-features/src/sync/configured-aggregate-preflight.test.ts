@@ -54,9 +54,7 @@ describe("Configured reconciliation preflight the complete selected aggregate co
           expect(deriveOperationOutcome(result)).toBe("applied");
           // Shared native output joins both Packs into one atomic closure.
           for (const pack of ["first", "second"]) {
-            expect(Option.isSome(yield* LockfileReader.acceptedEntry("pack", pack))).toBe(
-              true,
-            );
+            expect(Option.isSome(yield* LockfileReader.acceptedEntry("pack", pack))).toBe(true);
           }
           for (const name of ["alpha", "beta"]) {
             expect(workspace.exists(fileRegistryPackagePath(registry, "rules", name))).toBe(true);

@@ -345,38 +345,51 @@ export const captureWork: Effect.Effect<WorkCapture | undefined> = Effect.withFi
  * ```
  */
 export const withWork: {
-  (kind: WorkKind, options?: WorkOptions): <A, E, R>(self: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>;
-  <A, E, R>(self: Effect.Effect<A, E, R>, kind: WorkKind, options?: WorkOptions): Effect.Effect<A, E, R>;
+  (
+    kind: WorkKind,
+    options?: WorkOptions,
+  ): <A, E, R>(self: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>;
+  <A, E, R>(
+    self: Effect.Effect<A, E, R>,
+    kind: WorkKind,
+    options?: WorkOptions,
+  ): Effect.Effect<A, E, R>;
 } = Function.dual(
   (args) => Effect.isEffect(args[0]),
-  <A, E, R>(effect: Effect.Effect<A, E, R>, kind: WorkKind, options?: WorkOptions): Effect.Effect<A, E, R> =>
-  Effect.flatMap(captureWork, (capture) => {
-    if (capture === undefined) return effect;
-    return Effect.uninterruptibleMask((restore) =>
-      Effect.suspend(() => {
-        const work = capture.begin(kind, options);
-        const observed = Effect.provideService(effect, CurrentWorkHandle, work);
-        const parented =
-          work.span === undefined
-            ? observed
-            : Effect.provideService(observed, Tracer.ParentSpan, work.span);
-        return restore(parented).pipe(
-          Effect.onExit((exit) =>
-            Effect.sync(() =>
-              work.finish(
-                Exit.isSuccess(exit)
-                  ? "success"
-                  : Cause.hasInterruptsOnly(exit.cause)
-                    ? "interrupted"
-                    : "failure",
-                Exit.isFailure(exit) ? { "axm.failure.kind": failureKind(exit.cause) } : undefined,
+  <A, E, R>(
+    effect: Effect.Effect<A, E, R>,
+    kind: WorkKind,
+    options?: WorkOptions,
+  ): Effect.Effect<A, E, R> =>
+    Effect.flatMap(captureWork, (capture) => {
+      if (capture === undefined) return effect;
+      return Effect.uninterruptibleMask((restore) =>
+        Effect.suspend(() => {
+          const work = capture.begin(kind, options);
+          const observed = Effect.provideService(effect, CurrentWorkHandle, work);
+          const parented =
+            work.span === undefined
+              ? observed
+              : Effect.provideService(observed, Tracer.ParentSpan, work.span);
+          return restore(parented).pipe(
+            Effect.onExit((exit) =>
+              Effect.sync(() =>
+                work.finish(
+                  Exit.isSuccess(exit)
+                    ? "success"
+                    : Cause.hasInterruptsOnly(exit.cause)
+                      ? "interrupted"
+                      : "failure",
+                  Exit.isFailure(exit)
+                    ? { "axm.failure.kind": failureKind(exit.cause) }
+                    : undefined,
+                ),
               ),
             ),
-          ),
-        );
-      }),
-    );
-  }),
+          );
+        }),
+      );
+    }),
 );
 
 /** Replace the current occurrence's measured counters; do not add them twice. */

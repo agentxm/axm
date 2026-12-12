@@ -21,9 +21,13 @@ describe("updateHooksJson", () => {
           },
         });
         expect(
-          (yield* updateHooksJson({ configPath: "settings.json", settingsKey: "hooks", raw, renderedHooks: {}, declarations: [declaration] }).pipe(
-            Effect.result,
-          ))._tag,
+          (yield* updateHooksJson({
+            configPath: "settings.json",
+            settingsKey: "hooks",
+            raw,
+            renderedHooks: {},
+            declarations: [declaration],
+          }).pipe(Effect.result))._tag,
         ).toBe("Failure");
       }),
   );
@@ -53,12 +57,14 @@ describe("updateHooksJson", () => {
             configPath: "settings.json",
             settingsKey: "hooks",
             renderedHooks: { PreToolUse: [group] },
-            declarations: [{
-              name: "property",
-              ref: "@test/hooks/property",
-              scope: "project",
-              root: "/hooks/property",
-            }],
+            declarations: [
+              {
+                name: "property",
+                ref: "@test/hooks/property",
+                scope: "project",
+                root: "/hooks/property",
+              },
+            ],
           } as const;
           const once = yield* updateHooksJson({ ...update, raw: "{}\n" });
           const twice = yield* updateHooksJson({ ...update, raw: once });

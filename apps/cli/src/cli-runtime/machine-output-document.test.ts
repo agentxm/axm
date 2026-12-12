@@ -1,7 +1,10 @@
 import * as Option from "effect/Option";
 import { describe, expect, expectTypeOf, it } from "vitest";
 
-import { detectMachineOutputDocumentKind, type MachineOutputDocumentKind } from "../machine-output-api.js";
+import {
+  detectMachineOutputDocumentKind,
+  type MachineOutputDocumentKind,
+} from "../machine-output-api.js";
 
 describe("machine-output document contract", () => {
   it("rejects a flat payload with no document envelope", () => {

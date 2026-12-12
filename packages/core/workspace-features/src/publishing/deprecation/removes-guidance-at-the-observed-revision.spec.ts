@@ -62,7 +62,9 @@ describe("Conditional deprecation removal", () => {
                 : jsonRegistryResponse(transition),
           );
 
-          const outcome = yield* world.provide(DeprecatePublishedExtension.undeprecate(registryTarget).pipe(Effect.exit));
+          const outcome = yield* world.provide(
+            DeprecatePublishedExtension.undeprecate(registryTarget).pipe(Effect.exit),
+          );
 
           expect(outcome._tag).toBe(rejected ? "Failure" : "Success");
           expect(world.requests.map(({ method }) => method)).toEqual(["GET", "DELETE"]);

@@ -13,9 +13,7 @@ import { makeAxmSkillCompatibilityPolicyLayer } from "@agentxm/cli-maintenance/o
 import { rootCommand } from "../app.js";
 import { TEST_VERSION, collectHelpFiles } from "../test-support/command-tree-test-helpers.js";
 import { makeCliTestContext } from "../test-support/test-helpers.js";
-import {
-  DeviceLoginInteractionTest,
-} from "@agentxm/registry-access/testing";
+import { DeviceLoginInteractionTest } from "@agentxm/registry-access/testing";
 
 import { defineSpecification } from "@agentxm/specification-metadata";
 

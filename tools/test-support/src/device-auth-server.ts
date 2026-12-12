@@ -207,26 +207,27 @@ export const startDeviceAuthServer = ({
     });
     yield* Effect.acquireRelease(
       Effect.callback<void, DeviceAuthServerError>((resume) => {
-      const onError = (cause: Error) =>
-        resume(Effect.fail(new DeviceAuthServerError({ operation: "listen", cause })));
-      server.once("error", onError);
-      server.listen(0, "127.0.0.1", () => {
-        server.off("error", onError);
-        resume(Effect.void);
-      });
-    }),
+        const onError = (cause: Error) =>
+          resume(Effect.fail(new DeviceAuthServerError({ operation: "listen", cause })));
+        server.once("error", onError);
+        server.listen(0, "127.0.0.1", () => {
+          server.off("error", onError);
+          resume(Effect.void);
+        });
+      }),
       // Only this finalizer can close the listener. A missing listener here
       // violates ownership of the successfully acquired server.
-      () => Effect.callback<void>((resume) => {
-        server.close((cause) =>
-          resume(
-            cause
-              ? Effect.die(new DeviceAuthServerError({ operation: "close", cause }))
-              : Effect.void,
-          ),
-        );
-        server.closeIdleConnections();
-      }),
+      () =>
+        Effect.callback<void>((resume) => {
+          server.close((cause) =>
+            resume(
+              cause
+                ? Effect.die(new DeviceAuthServerError({ operation: "close", cause }))
+                : Effect.void,
+            ),
+          );
+          server.closeIdleConnections();
+        }),
     );
     const address = server.address();
     if (address === null || typeof address === "string")

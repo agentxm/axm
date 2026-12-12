@@ -379,15 +379,11 @@ const extensionTypePluralSet = new Set<string>(extensionTypePluralSegments);
 export const isExtensionTypePlural = (value: string | undefined): value is ExtensionTypePlural =>
   value !== undefined && extensionTypePluralSet.has(value);
 
-export const extensionTypeFromPlural: Readonly<Record<ExtensionTypePlural, ExtensionType>> = EffectRecord.map(
-  tableByPlural,
-  (row) => row.type,
-);
+export const extensionTypeFromPlural: Readonly<Record<ExtensionTypePlural, ExtensionType>> =
+  EffectRecord.map(tableByPlural, (row) => row.type);
 
-export const extensionTypeToPlural: Readonly<Record<ExtensionType, ExtensionTypePlural>> = EffectRecord.map(
-  EXTENSION_TYPE_TABLE,
-  (row) => row.plural,
-);
+export const extensionTypeToPlural: Readonly<Record<ExtensionType, ExtensionTypePlural>> =
+  EffectRecord.map(EXTENSION_TYPE_TABLE, (row) => row.plural);
 
 /**
  * Look up the singular type ID for a validated plural route segment.
@@ -419,10 +415,8 @@ export const extensionTypeLabels: Readonly<Record<ExtensionType, string>> = Effe
   (row) => row.label,
 );
 
-export const extensionTypePluralLabels: Readonly<Record<ExtensionTypePlural, string>> = EffectRecord.map(
-  tableByPlural,
-  (row) => row.pluralLabel,
-);
+export const extensionTypePluralLabels: Readonly<Record<ExtensionTypePlural, string>> =
+  EffectRecord.map(tableByPlural, (row) => row.pluralLabel);
 
 /**
  * The manifest file name a package of `type` declares at its root.
@@ -454,10 +448,8 @@ export const manifestFilenameForType = <Type extends ExtensionType>(
 export const extensionTypeForManifestFilename = (fileName: string): ExtensionType | undefined =>
   extensionTypes.find((type) => EXTENSION_TYPE_TABLE[type].manifestFile === fileName);
 
-export const extensionTypeSentenceLabels: Readonly<Record<ExtensionType, string>> = EffectRecord.map(
-  EXTENSION_TYPE_TABLE,
-  (row) => row.sentenceLabel,
-);
+export const extensionTypeSentenceLabels: Readonly<Record<ExtensionType, string>> =
+  EffectRecord.map(EXTENSION_TYPE_TABLE, (row) => row.sentenceLabel);
 
 export const extensionTypePluralSentenceLabels: Readonly<Record<ExtensionTypePlural, string>> =
   EffectRecord.map(tableByPlural, (row) => row.pluralSentenceLabel);

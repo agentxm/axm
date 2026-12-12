@@ -14,7 +14,11 @@ import * as Effect from "effect/Effect";
 
 import * as Result from "effect/Result";
 import { parseFqn, toExtensionTypePlural } from "@agentxm/extension-model/unstable/extensions";
-import { RegistryClientFactory, RegistryContext, type RegistryExtensionReference } from "@agentxm/registry-client";
+import {
+  RegistryClientFactory,
+  RegistryContext,
+  type RegistryExtensionReference,
+} from "@agentxm/registry-client";
 import type { OperationRefused } from "@agentxm/workspace-kernel/operations";
 import { publishRefused } from "../errors.js";
 
@@ -33,7 +37,9 @@ export const parseExtensionReference = (
   input: string,
 ): Result.Result<RegistryExtensionReference, OperationRefused> =>
   Result.map(parseLifecycleFqn(input), ({ owner, type, name }) => ({
-    owner, type: toExtensionTypePlural(type), name,
+    owner,
+    type: toExtensionTypePlural(type),
+    name,
   }));
 
 /** Lifecycle management on the selected Registry, with the endpoint results report. */

@@ -13,10 +13,7 @@ import * as Ref from "effect/Ref";
 import * as Schedule from "effect/Schedule";
 import * as ServiceMap from "effect/Context";
 
-import {
-  isAnyRegistryClientError,
-  isTransientTransportError,
-} from "./error-mapping.js";
+import { isAnyRegistryClientError, isTransientTransportError } from "./error-mapping.js";
 import {
   RegistryOperationFailed,
   RegistryProblem,

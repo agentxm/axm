@@ -10,7 +10,10 @@ import { RegistryTransportTest } from "@agentxm/registry-client/testing";
 import { sourceResolutionFailureCategory, resolveIdentifier } from "./index.js";
 import { WorkspaceCatalogTest, type WorkspaceCatalogTestOptions } from "./testing.js";
 import type { DesiredExtensionNodeView } from "./workspace-catalog.js";
-import { parseSourceQualifiedRegistrySourcePatternParts, type ExtensionType } from "@agentxm/extension-model/unstable/extensions";
+import {
+  parseSourceQualifiedRegistrySourcePatternParts,
+  type ExtensionType,
+} from "@agentxm/extension-model/unstable/extensions";
 
 /**
  * One desired-graph node as the workspace layer synthesizes it from a

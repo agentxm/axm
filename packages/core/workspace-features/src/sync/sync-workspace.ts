@@ -247,7 +247,8 @@ const planAgentWithdrawal = (args: {
         adapter: yield* StepFailureConversion,
       });
       return { steps: [...Option.toArray(cleanup), ...Option.toArray(instructions)] };
-    }), "observations",
+    }),
+    "observations",
   );
 
 /**
@@ -308,7 +309,8 @@ const planWorkspaceMaterialization = (args: {
         ...materialization,
         steps: [...Option.toArray(instructions), ...materialization.steps],
       };
-    }), "observations",
+    }),
+    "observations",
   );
 
 /**
@@ -591,7 +593,8 @@ const prepareSyncWorkspace = (
               inputs,
             } satisfies SyncWorkspaceCandidate,
           };
-        }), "observations",
+        }),
+        "observations",
       ),
     );
 
@@ -702,7 +705,8 @@ export const SyncWorkspace = {
             nativeLocations: step.artifact?.nativeLocations ?? [],
           })),
         };
-      }), "observations",
+      }),
+      "observations",
     ),
   targetFailure,
   prepare: prepareSyncWorkspace,

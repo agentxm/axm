@@ -1,11 +1,24 @@
 import { describe, expect, it } from "vitest";
 import {
-  agentById, agentCapabilityStatus, agentSupportsType, axmIntegrationStatus,
-  canonicalHookCoverage, capabilityInstallability, makeAgentCatalogCapability,
-  deriveAgentDescriptor, deriveSkillConvention, evaluateHookInstallability, listCapabilities,
-  getSupportedAgentsForExtension, getSupportedAgentsForExtensionTypes,
-  getSupportedAgentsForExtensionType, getSupportedExtensionTypesForAgent,
-  makeAgentCatalogEntry, toNativeAgent, type Agent, type NativeReadLocation,
+  agentById,
+  agentCapabilityStatus,
+  agentSupportsType,
+  axmIntegrationStatus,
+  canonicalHookCoverage,
+  capabilityInstallability,
+  makeAgentCatalogCapability,
+  deriveAgentDescriptor,
+  deriveSkillConvention,
+  evaluateHookInstallability,
+  listCapabilities,
+  getSupportedAgentsForExtension,
+  getSupportedAgentsForExtensionTypes,
+  getSupportedAgentsForExtensionType,
+  getSupportedExtensionTypesForAgent,
+  makeAgentCatalogEntry,
+  toNativeAgent,
+  type Agent,
+  type NativeReadLocation,
 } from "./index.js";
 import { isConfigurableAgentId } from "./identity.js";
 
@@ -84,7 +97,9 @@ describe("agent capability derivation", () => {
     expect(getSupportedExtensionTypesForAgent(baseAgent)).toEqual(["skill"]);
     expect(getSupportedAgentsForExtensionType("skill", catalog)).toEqual(catalog);
     expect(getSupportedAgentsForExtensionTypes([], catalog)).toEqual([]);
-    expect(getSupportedAgentsForExtension({ type: "pack", memberTypes: ["skill", "rule"] }, catalog)).toEqual([]);
+    expect(
+      getSupportedAgentsForExtension({ type: "pack", memberTypes: ["skill", "rule"] }, catalog),
+    ).toEqual([]);
   });
 
   it("distinguishes native availability from support in AXM projections", () => {
@@ -100,7 +115,9 @@ describe("agent capability derivation", () => {
   });
 
   it("reports no installable hooks for agents without a native hook system", () => {
-    expect(capabilityInstallability(baseAgent, baseAgent.capabilities.hook).status).toBe("unsupported");
+    expect(capabilityInstallability(baseAgent, baseAgent.capabilities.hook).status).toBe(
+      "unsupported",
+    );
     expect(canonicalHookCoverage(baseAgent)).toEqual({
       events: [],
       tools: [],

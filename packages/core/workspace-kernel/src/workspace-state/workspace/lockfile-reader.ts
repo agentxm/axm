@@ -35,7 +35,7 @@ export class LockfileReader extends ServiceMap.Service<LockfileReader, LockfileR
    * const accepted = LockfileReader.lockfile
    * ```
    */
-  static readonly lockfile = LockfileReader.use((reader) => reader.lockfile)
+  static readonly lockfile = LockfileReader.use((reader) => reader.lockfile);
 
   /**
    * Look up the accepted resolution by workspace name. Missing entries are
@@ -47,8 +47,12 @@ export class LockfileReader extends ServiceMap.Service<LockfileReader, LockfileR
    * const review = LockfileReader.acceptedEntry("skill", "review")
    * ```
    */
-  static acceptedEntry<T extends InstallableExtensionType>(type: T, name: string, options?: AcceptedEntryOptions) {
-    return LockfileReader.use((reader) => reader.acceptedEntry(type, name, options))
+  static acceptedEntry<T extends InstallableExtensionType>(
+    type: T,
+    name: string,
+    options?: AcceptedEntryOptions,
+  ) {
+    return LockfileReader.use((reader) => reader.acceptedEntry(type, name, options));
   }
 }
 

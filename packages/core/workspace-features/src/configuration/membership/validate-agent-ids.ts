@@ -78,40 +78,44 @@ export const validateAgentId = (
   if (isCatalogAgentId(id)) {
     if (isConfigurableAgentId(id)) return Result.succeed(id);
     const agent = HOSTED_AGENTS_BY_ID[id];
-    return Result.fail(configurationRefused({
-      category: "validation",
-      detail: `${agent.name} is a hosted agent and cannot be added to local workspace configuration. ${agent.installTarget.instructions}`,
-      suggestions: [
-        {
-          description: `Open the ${agent.name} skill installation guide.`,
-          url: agent.installTarget.docs,
-        },
-      ],
-    }));
+    return Result.fail(
+      configurationRefused({
+        category: "validation",
+        detail: `${agent.name} is a hosted agent and cannot be added to local workspace configuration. ${agent.installTarget.instructions}`,
+        suggestions: [
+          {
+            description: `Open the ${agent.name} skill installation guide.`,
+            url: agent.installTarget.docs,
+          },
+        ],
+      }),
+    );
   }
 
   const nearest = nearestAgentId(id);
-  return Result.fail(configurationRefused({
-    category: "validation",
-    detail: `Unknown agent ID: ${id}`,
-    suggestions: [
-      nearest === undefined
-        ? {
-            description: "Inspect supported agent IDs.",
-            invocation: {
-              command: ["agents", "list"],
-              arguments: [recoverySwitch("--available", true)],
+  return Result.fail(
+    configurationRefused({
+      category: "validation",
+      detail: `Unknown agent ID: ${id}`,
+      suggestions: [
+        nearest === undefined
+          ? {
+              description: "Inspect supported agent IDs.",
+              invocation: {
+                command: ["agents", "list"],
+                arguments: [recoverySwitch("--available", true)],
+              },
+            }
+          : {
+              description: `Did you mean "${nearest}"?`,
+              invocation: {
+                command: ["agents", "add"],
+                arguments: [recoveryPositional(publicRecoveryValue(nearest))],
+              },
             },
-          }
-        : {
-            description: `Did you mean "${nearest}"?`,
-            invocation: {
-              command: ["agents", "add"],
-              arguments: [recoveryPositional(publicRecoveryValue(nearest))],
-            },
-          },
-    ],
-  }));
+      ],
+    }),
+  );
 };
 
 /** Keep the original order and stop at the first invalid ID. */

@@ -1,9 +1,11 @@
 import * as Option from "effect/Option";
 import { assert, describe, expect, it } from "vitest";
 import {
-  formatRegistrySourcePatternParts, formatRegistrySourceRef,
-  parseRegistrySourcePatternParts, parseRegistrySourceRef,
-  parseSourceQualifiedRegistrySourcePatternParts
+  formatRegistrySourcePatternParts,
+  formatRegistrySourceRef,
+  parseRegistrySourcePatternParts,
+  parseRegistrySourceRef,
+  parseSourceQualifiedRegistrySourcePatternParts,
 } from "./registry-source.js";
 
 describe("parseSourceQualifiedRegistrySourcePatternParts", () => {

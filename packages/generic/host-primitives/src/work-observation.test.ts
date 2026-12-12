@@ -22,9 +22,11 @@ describe("work observation", () => {
       const operation = Effect.succeed(7);
       const direct = withWork(operation, "axm.hash.content");
       const piped = operation.pipe(withWork("axm.hash.content", { timed: false }));
-      expect(yield* Effect.all([direct, piped]).pipe(
-        Effect.provideService(CurrentWorkObserver, observer),
-      )).toEqual([7, 7]);
+      expect(
+        yield* Effect.all([direct, piped]).pipe(
+          Effect.provideService(CurrentWorkObserver, observer),
+        ),
+      ).toEqual([7, 7]);
       expect(facts.map((fact) => fact.kind)).toEqual(["axm.hash.content", "axm.hash.content"]);
       expect(facts[0]?.durationMillis).toBeDefined();
       expect(facts[1]?.durationMillis).toBeUndefined();

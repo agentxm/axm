@@ -5,7 +5,10 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import { createHash } from "node:crypto";
-import { AGENTS_BY_ID, evaluateHookInstallability } from "@agentxm/extension-model/unstable/agent-capabilities";
+import {
+  AGENTS_BY_ID,
+  evaluateHookInstallability,
+} from "@agentxm/extension-model/unstable/agent-capabilities";
 import {
   HookManifestSchema,
   HookPackagePathSchema,

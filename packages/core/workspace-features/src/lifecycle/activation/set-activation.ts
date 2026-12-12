@@ -853,7 +853,6 @@ const validatePackActivation = (candidate: {
   readonly members: ReadonlyArray<DesiredExtensionNode>;
 }): Effect.Effect<void, KernelFailure, DesiredStateReader> =>
   Effect.gen(function* () {
-
     const graph = yield* DesiredStateReader.graph;
     const packNode = findNode(graph, "pack", candidate.name);
     if (packNode === undefined || packNode.enabled !== candidate.enabled) {

@@ -445,10 +445,9 @@ export const withSourceSwitches = <R, O>(
         // Only an accepted row of a desired node can be switched away from.
         // Its presence is read from the phase's documents, so the accepted
         // content is observed only once the proposal leaves its locator.
-        const desired = (yield* DesiredStateReader.graph
-          .pipe(Effect.mapError(inspectionRefused))).nodes.find(
-          (node) => node.type === target.type && node.name === target.name,
-        );
+        const desired = (yield* DesiredStateReader.graph.pipe(
+          Effect.mapError(inspectionRefused),
+        )).nodes.find((node) => node.type === target.type && node.name === target.name);
         const acceptedRow =
           desired === undefined
             ? Option.none()

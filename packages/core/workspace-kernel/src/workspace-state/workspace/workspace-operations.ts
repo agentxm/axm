@@ -123,17 +123,17 @@ export const workspaceQuery = <A, E, R>(program: Effect.Effect<A, E, R>) =>
  * ```
  */
 export const prepareWorkspaceRead: {
-  (mode: WorkspacePreparation): <A, E, R>(
+  (
+    mode: WorkspacePreparation,
+  ): <A, E, R>(
     self: Effect.Effect<A, E, R>,
   ) => Effect.Effect<A, E, WorkspaceOperations | Exclude<R, WorkspaceReads>>;
   <A, E, R>(
     self: Effect.Effect<A, E, R>,
     mode: WorkspacePreparation,
   ): Effect.Effect<A, E, WorkspaceOperations | Exclude<R, WorkspaceReads>>;
-} = Function.dual(
-  2,
-  <A, E, R>(self: Effect.Effect<A, E, R>, mode: WorkspacePreparation) =>
-    Effect.flatMap(WorkspaceOperations, (operations) => operations.prepare(mode, self)),
+} = Function.dual(2, <A, E, R>(self: Effect.Effect<A, E, R>, mode: WorkspacePreparation) =>
+  Effect.flatMap(WorkspaceOperations, (operations) => operations.prepare(mode, self)),
 );
 
 /** Read independently of retained observations and propagate the verification program's failure. */

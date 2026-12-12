@@ -518,15 +518,18 @@ const publishTitleDoc = (result: PublishResult): Lines => {
  * apply's is what happened. The evidence behind each row is its children, shown
  * at verbose level.
  */
-export const publishDoc = (result: PublishResult, options: {
-  readonly verbosity: VerbosityLevel;
-  /** The exit code the invocation ends with, which a problem verdict states. */
-  readonly exitCode: number;
-  readonly suggestions: ReadonlyArray<SuggestedAction>;
-  readonly withoutSuggestions?: boolean | undefined;
-  /** How long an apply took, which a settled publication states. */
-  readonly elapsedMs?: number | undefined;
-}): Lines => {
+export const publishDoc = (
+  result: PublishResult,
+  options: {
+    readonly verbosity: VerbosityLevel;
+    /** The exit code the invocation ends with, which a problem verdict states. */
+    readonly exitCode: number;
+    readonly suggestions: ReadonlyArray<SuggestedAction>;
+    readonly withoutSuggestions?: boolean | undefined;
+    /** How long an apply took, which a settled publication states. */
+    readonly elapsedMs?: number | undefined;
+  },
+): Lines => {
   const { detailed, quiet } = ledgerViewPolicy(options.verbosity);
   const setItems = new Map(result.publicationSet.items.map((item) => [item.id, item] as const));
   const placed: ReadonlyArray<Placed> = result.execution.outcomes

@@ -75,10 +75,7 @@ const redactKnownSecret = (text: string, secret: string): string =>
  * secret values harvested from a structured boundary with
  * `collectSensitiveStrings`.
  */
-export const redactCredentialText = (
-  input: string,
-  options: RedactionOptions = {},
-): string => {
+export const redactCredentialText = (input: string, options: RedactionOptions = {}): string => {
   let output = redactCredentialShapes(input);
   for (const secret of options.secrets ?? []) {
     output = redactKnownSecret(output, secret);
@@ -157,7 +154,5 @@ const redactValue = (
  * shapes and the harvested secrets, and circular references are cut. The
  * secrets default to the ones the structure itself carries.
  */
-export const redactCredentialValue = (
-  value: unknown,
-  options: RedactionOptions = {},
-): unknown => redactValue(value, options.secrets ?? collectSensitiveStrings(value), new WeakSet());
+export const redactCredentialValue = (value: unknown, options: RedactionOptions = {}): unknown =>
+  redactValue(value, options.secrets ?? collectSensitiveStrings(value), new WeakSet());

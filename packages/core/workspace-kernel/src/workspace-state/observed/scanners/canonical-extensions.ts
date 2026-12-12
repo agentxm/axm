@@ -164,7 +164,8 @@ type ManifestIdentity = typeof ScannableManifestIdentitySchema.Type;
 
 interface NativeIdentityObservation {
   /** The filename and directory supply a fallback identity when the manifest is unreadable. */
-  readonly identity: ManifestIdentity | (Omit<ManifestIdentity, "owner"> & { readonly owner: null });
+  readonly identity:
+    ManifestIdentity | (Omit<ManifestIdentity, "owner"> & { readonly owner: null });
   /** Whether the manifest's text was read, whether or not it decoded. */
   readonly manifestRead: boolean;
 }

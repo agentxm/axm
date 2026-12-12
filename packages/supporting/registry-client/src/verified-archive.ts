@@ -35,14 +35,20 @@ export class VerifiedArchive {
 
   /** Hash `bytes` and return evidence only when the digest equals `expected`. */
   static check(bytes: Uint8Array, expected: string): Effect.Effect<Option.Option<VerifiedArchive>> {
-    return withWork(Effect.sync(() =>
-        sha512Integrity(bytes) === expected ? Option.some(new VerifiedArchive(bytes, expected)) : Option.none(),
-      ), "axm.archive.integrity", {
+    return withWork(
+      Effect.sync(() =>
+        sha512Integrity(bytes) === expected
+          ? Option.some(new VerifiedArchive(bytes, expected))
+          : Option.none(),
+      ),
+      "axm.archive.integrity",
+      {
         attributes: {
           "axm.archive.bytes": bytes.byteLength,
           "axm.work.executed": 1,
         },
-      });
+      },
+    );
   }
 
   /** True only for the same buffer instance checked against the same integrity. */

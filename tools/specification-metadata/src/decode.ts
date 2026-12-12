@@ -93,5 +93,4 @@ export const decodeExecutionBinding = (value: unknown): DecodeResult<ExecutionBi
  */
 export const decodeBoundEvidence = (
   value: unknown,
-): DecodeResult<typeof BoundEvidenceSchema.Type> =>
-  toDecodeResult(decodeEvidence(value));
+): DecodeResult<typeof BoundEvidenceSchema.Type> => toDecodeResult(decodeEvidence(value));

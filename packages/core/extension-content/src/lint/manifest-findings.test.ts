@@ -22,11 +22,18 @@ const file = "skill.json";
 
 it("keeps syntax and field errors relative until the caller supplies the display root", () => {
   const rule = "skill/manifest-schema-valid";
-  const syntax = manifestJsonParseFailureToFinding(rule, "error", file, makeManifestJsonParseFailure(file));
+  const syntax = manifestJsonParseFailureToFinding(
+    rule,
+    "error",
+    file,
+    makeManifestJsonParseFailure(file),
+  );
   expect(syntax.message).toContain("invalid JSON");
   expect(composePath("review", syntax.location)).toBe("./review/skill.json");
-  const invalid = Schema.decodeUnknownResult(manifestSchema)({ name: 1 }, { errors: "all" })
-    .pipe(Result.flip, Result.getOrThrow);
+  const invalid = Schema.decodeUnknownResult(manifestSchema)({ name: 1 }, { errors: "all" }).pipe(
+    Result.flip,
+    Result.getOrThrow,
+  );
   const findings = issuesToFindings(rule, "error", file, invalid.issue);
   expect(findings).toHaveLength(2);
   const label = describeSchemaDocument("review/skill.json");
@@ -49,7 +56,10 @@ layer(NodeServices.layer, { excludeTestServices: true })("Manifest rule catalogs
         namespace: "skill",
         manifestFile: file,
         schema: manifestSchema,
-        manifestJson: (context: { readonly files: ExtensionFileAccessor; readonly manifest: unknown }) => context.manifest,
+        manifestJson: (context: {
+          readonly files: ExtensionFileAccessor;
+          readonly manifest: unknown;
+        }) => context.manifest,
         presentDescription: "Require a manifest.",
         presentMissingMessage: "Missing skill.json",
         schemaDescription: "Validate the skill manifest.",
@@ -62,12 +72,16 @@ layer(NodeServices.layer, { excludeTestServices: true })("Manifest rule catalogs
         "skill/standalone-declaration-valid",
         "skill/recommended-packs-valid",
       ]);
-      const missing = yield* Effect.forEach(catalog, (rule) => rule.check({ files, manifest: undefined }));
+      const missing = yield* Effect.forEach(catalog, (rule) =>
+        rule.check({ files, manifest: undefined }),
+      );
       expect(missing.flat().map((finding) => finding.ruleId)).toEqual(["skill/manifest-present"]);
       const manifest = { name: "review", version: "1.0.0", extra: true };
       yield* fs.writeFileString(path.join(root, file), JSON.stringify(manifest));
       const present = yield* Effect.forEach(catalog, (rule) => rule.check({ files, manifest }));
-      expect(present.flat().map((finding) => finding.ruleId)).toEqual(["skill/manifest-keys-recognized"]);
+      expect(present.flat().map((finding) => finding.ruleId)).toEqual([
+        "skill/manifest-keys-recognized",
+      ]);
       expect(yield* files.exists("../skill.json")).toBe(false);
       expect((yield* Effect.flip(files.readBytes("../skill.json"))).reason).toBe("path-escape");
     }).pipe(Effect.scoped),

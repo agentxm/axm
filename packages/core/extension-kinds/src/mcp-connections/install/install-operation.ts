@@ -259,7 +259,8 @@ export const installMcpServer: (
             ? yield* lockfile.entry("mcp-server", McpSourceKey.encode(requestedIdentity))
             : Option.none<McpServerLockEntry>();
         return { desiredGraph, acceptedEntry };
-      }), "documents",
+      }),
+      "documents",
     );
     const firstDeclaration =
       desiredReachability(desiredGraph, { type: "mcp-server", name: localName }).decision ===
@@ -441,7 +442,8 @@ export const installMcpServer: (
         }
         const configuredAgentIds = (yield* repository.getConfiguredAgents()).map(({ id }) => id);
         return { entries, unknownConfiguredAgentIds, configuredAgentIds };
-      }), "documents",
+      }),
+      "documents",
     );
     const agentSyncSummaries =
       placement === undefined

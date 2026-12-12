@@ -563,8 +563,7 @@ export const observeObservedInstructionSurfacePlans = Effect.fnUntraced(function
     ),
   ];
   if (prospectiveRoots.length === 0) return observations;
-  const configuredAgents =
-    options?.configuredAgents ?? (yield* SettingsReader.configuredAgents);
+  const configuredAgents = options?.configuredAgents ?? (yield* SettingsReader.configuredAgents);
   const snapshot = yield* observeInstructionProjection({
     workspaceRoot: location.baseDir,
     scope: location.scope,

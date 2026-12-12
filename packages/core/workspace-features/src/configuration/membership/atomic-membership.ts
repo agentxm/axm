@@ -226,7 +226,8 @@ export const makeAtomicMembershipSteps = <Requirements, Output>(
               ),
             );
             return { required, retained };
-          }), "observations",
+          }),
+          "observations",
         );
         const results: Array<JobStepResult<Output>> = [];
         for (const [index, step] of executable.entries()) {

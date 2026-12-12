@@ -139,7 +139,8 @@ const exercise = Effect.gen(function* () {
             Effect.sync(() => {
               releases++;
             }),
-          ), "documents",
+          ),
+          "documents",
         );
         expect(releases).toBe(0);
       }),

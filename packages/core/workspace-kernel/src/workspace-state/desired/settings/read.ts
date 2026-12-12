@@ -66,43 +66,43 @@ export const readSettingsBytes = Effect.fn("workspace.read-model.state.settings.
 );
 
 /** Decode settings bytes with the same strict schema policy for every caller. */
-const decodeSettingsSyntax = Effect.fnUntraced(
-  function* (path: string, syntax: Effect.Effect<Option.Option<unknown>>) {
-    yield* annotateWork({ "axm.work.count": 1 });
-    const source = yield* syntax;
-    if (Option.isNone(source))
-      return yield* new SettingsParseError({
-        path,
-        raw: "[Settings input withheld]",
-        cause: new Error("Settings JSON syntax is invalid; input values are withheld"),
-      });
-    const parsed = source.value;
-    return yield* Schema.decodeUnknownEffect(SettingsSchema)(parsed, {
-      onExcessProperty: "error",
-    }).pipe(
-      Effect.mapError(
-        (error) =>
-          new SettingsDecodeError({
-            path,
-            issues:
-              typeof parsed === "object" && parsed !== null && "mcpServers" in parsed
-                ? SchemaIssue.makeFormatterStandardSchemaV1()(error.issue)
-                    .issues.slice(0, 5)
-                    .map(
-                      (item) =>
-                        `${(item.path ?? []).map((part) => (typeof part === "object" && part !== null && "key" in part ? String(part.key) : String(part))).join(".")}: invalid settings value (MCP input values withheld)`,
-                    )
-                : formatSchemaIssuesToLines(error.issue),
-            raw:
-              typeof parsed === "object" && parsed !== null && "mcpServers" in parsed
-                ? "[MCP settings input withheld]"
-                : parsed,
-          }),
-      ),
-    );
-  },
-  withWork("axm.parse.settings"),
-);
+const decodeSettingsSyntax = Effect.fnUntraced(function* (
+  path: string,
+  syntax: Effect.Effect<Option.Option<unknown>>,
+) {
+  yield* annotateWork({ "axm.work.count": 1 });
+  const source = yield* syntax;
+  if (Option.isNone(source))
+    return yield* new SettingsParseError({
+      path,
+      raw: "[Settings input withheld]",
+      cause: new Error("Settings JSON syntax is invalid; input values are withheld"),
+    });
+  const parsed = source.value;
+  return yield* Schema.decodeUnknownEffect(SettingsSchema)(parsed, {
+    onExcessProperty: "error",
+  }).pipe(
+    Effect.mapError(
+      (error) =>
+        new SettingsDecodeError({
+          path,
+          issues:
+            typeof parsed === "object" && parsed !== null && "mcpServers" in parsed
+              ? SchemaIssue.makeFormatterStandardSchemaV1()(error.issue)
+                  .issues.slice(0, 5)
+                  .map(
+                    (item) =>
+                      `${(item.path ?? []).map((part) => (typeof part === "object" && part !== null && "key" in part ? String(part.key) : String(part))).join(".")}: invalid settings value (MCP input values withheld)`,
+                  )
+              : formatSchemaIssuesToLines(error.issue),
+          raw:
+            typeof parsed === "object" && parsed !== null && "mcpServers" in parsed
+              ? "[MCP settings input withheld]"
+              : parsed,
+        }),
+    ),
+  );
+}, withWork("axm.parse.settings"));
 
 export const decodeSettingsBytes = (path: string, bytes: string) =>
   decodeSettingsSyntax(

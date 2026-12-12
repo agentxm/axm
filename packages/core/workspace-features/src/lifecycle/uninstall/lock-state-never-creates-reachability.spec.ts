@@ -132,10 +132,7 @@ describe("Lock state and desired-state reachability", () => {
       const workspace = makeWorkspace(row.lockfile);
       cleanups.push(workspace.cleanup);
 
-      const desired = yield* Effect.provide(
-        DesiredStateReader.graph,
-        workspace.layer,
-      );
+      const desired = yield* Effect.provide(DesiredStateReader.graph, workspace.layer);
 
       // Nothing desires it, so no node carries it and nothing downstream can
       // reach it to acquire or realize it.
@@ -151,10 +148,7 @@ describe("Lock state and desired-state reachability", () => {
       );
       cleanups.push(workspace.cleanup);
 
-      const desired = yield* Effect.provide(
-        DesiredStateReader.graph,
-        workspace.layer,
-      );
+      const desired = yield* Effect.provide(DesiredStateReader.graph, workspace.layer);
       const node = desired.nodes.find((candidate) => candidate.name === "review");
 
       // The workspace is authoritative for the package, so the stale external

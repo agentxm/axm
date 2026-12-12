@@ -526,7 +526,8 @@ const runInstallOperation = Effect.fnUntraced(
               ? yield* args.buildArtifact({ change: "unchanged", materialization: Option.none() })
               : undefined;
           return { priorGraph, satisfied, priorAuthority, installedBefore, unchangedPresentation };
-        }), "observations",
+        }),
+        "observations",
       );
     if (Option.isSome(satisfied)) {
       const presentation = unchangedPresentation;
@@ -886,7 +887,8 @@ export const buildAuthoredExtensionStep = <
                 ? yield* captureAgentOutputAuthority()
                 : undefined;
             return { installedBefore, nativeInsertionEligible, priorAuthority };
-          }), "observations",
+          }),
+          "observations",
         );
       const inspectPublishedSource =
         manager.publishedPackageReadOnly === true &&
@@ -1408,7 +1410,8 @@ const runUninstallOperation = Effect.fnUntraced(
             unlocated,
             withdraw,
           };
-        }), "observations",
+        }),
+        "observations",
       );
       const applyProjections = () =>
         applyManagerProjectionPlans(

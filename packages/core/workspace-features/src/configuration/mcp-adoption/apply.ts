@@ -349,7 +349,8 @@ const adoptNativeMcpEntry = (
           preserveMcpSemantics: true,
         }).pipe(Effect.mapError(nativeFailureToConfigurationFailed));
         return write;
-      }), "observations",
+      }),
+      "observations",
     );
     const result = yield* writeAgentMcpConfig(ready).pipe(
       Effect.mapError(nativeFailureToConfigurationFailed),
@@ -596,7 +597,8 @@ export const applyMcpAdoption = (
                 ),
             );
             return { agentIds, originals, covered: current.covered };
-          }), "observations",
+          }),
+          "observations",
         );
         const locations: Array<NativeLocationOutcome> = [];
         for (const candidate of candidates) {

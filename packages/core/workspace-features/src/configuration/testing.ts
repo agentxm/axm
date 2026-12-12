@@ -1,7 +1,5 @@
 import * as path from "node:path";
-import {
-  WorkspaceFileWriteLocksLive,
-} from "@agentxm/workspace-kernel/settlement/live";
+import { WorkspaceFileWriteLocksLive } from "@agentxm/workspace-kernel/settlement/live";
 /**
  * @agentxm/workspace-features/configuration deterministic fixtures and ports.
  *
@@ -18,9 +16,7 @@ import {
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
-import {
-  AgentDetectionRoots,
-} from "@agentxm/workspace-kernel/agent-adapters";
+import { AgentDetectionRoots } from "@agentxm/workspace-kernel/agent-adapters";
 import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
 import {
   ResolvePlanInteractionTest,

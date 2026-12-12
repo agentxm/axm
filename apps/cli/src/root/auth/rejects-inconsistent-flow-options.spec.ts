@@ -88,21 +88,23 @@ describe("Sign-in option validation", () => {
             }),
         }),
         PendingDeviceLoginStoreTest(),
-        CredentialStoreTest({ initialData: {
-          version: 1,
-          registries: {
-            [registry]: {
-              accounts: {
-                [handle]: {
-                  access_token: "fixture-stored-access",
-                  refresh_token: "fixture-stored-refresh",
-                  expires_at: expiry,
-                  active: true,
+        CredentialStoreTest({
+          initialData: {
+            version: 1,
+            registries: {
+              [registry]: {
+                accounts: {
+                  [handle]: {
+                    access_token: "fixture-stored-access",
+                    refresh_token: "fixture-stored-refresh",
+                    expires_at: expiry,
+                    active: true,
+                  },
                 },
               },
             },
           },
-        } }),
+        }),
       );
       const layer = Layer.provideMerge(AuthLoginPresenterLive, ports);
 

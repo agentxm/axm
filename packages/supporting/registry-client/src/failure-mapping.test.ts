@@ -4,7 +4,12 @@ import * as HttpClientRequest from "effect/http/HttpClientRequest";
 
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import { expectTypeOf } from "vitest";
-import { GeneratedRegistryClient, RegistryRequestFailed, isRegistryClientError, mapRegistryFailure } from "./index.js";
+import {
+  GeneratedRegistryClient,
+  RegistryRequestFailed,
+  isRegistryClientError,
+  mapRegistryFailure,
+} from "./index.js";
 
 const context = {
   baseUrl: "https://registry.agentxm.ai",

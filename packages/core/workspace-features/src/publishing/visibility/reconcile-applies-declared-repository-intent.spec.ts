@@ -118,7 +118,9 @@ describe("Repository visibility reconciliation", () => {
         );
         cleanups.push(world.cleanup);
 
-        const failed = yield* world.provide(Effect.flip(ManagePublishedVisibility.reconcile({ target: registryTarget })));
+        const failed = yield* world.provide(
+          Effect.flip(ManagePublishedVisibility.reconcile({ target: registryTarget })),
+        );
 
         expect(expectPublishRefused(failed).category).toBe(
           failure === "not-established" ? "not_found" : "validation",

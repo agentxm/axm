@@ -143,13 +143,15 @@ export const makeManifestEnvelopeRules = <C extends { readonly files: ManifestFi
       kind: "advisory",
       severity: "error",
       check: (context) =>
-        Effect.succeed(schemaDecodeFindings(
-          schemaValidRuleId,
-          "error",
-          options.manifestFile,
-          options.schema,
-          manifestJson(context),
-        )),
+        Effect.succeed(
+          schemaDecodeFindings(
+            schemaValidRuleId,
+            "error",
+            options.manifestFile,
+            options.schema,
+            manifestJson(context),
+          ),
+        ),
     },
     manifestKeysRecognized: {
       id: keysRecognizedRuleId,

@@ -374,10 +374,7 @@ export const ConfiguredAgentOutcomesProviderLive = Layer.effect(
                   return [row.name, { agentOutcomes: [], nativeLocations: [] }] as const;
                 const path = yield* Path.Path;
                 const layout = yield* Ref.get(location.layout);
-                const accepted = yield* LockfileReader.acceptedEntry(
-                  "mcp-server",
-                  row.name,
-                );
+                const accepted = yield* LockfileReader.acceptedEntry("mcp-server", row.name);
                 const canonicalPaths = Option.isSome(accepted)
                   ? [
                       computeExtensionPathsForLayout(

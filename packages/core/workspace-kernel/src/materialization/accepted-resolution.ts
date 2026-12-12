@@ -100,9 +100,10 @@ const lockEntry = (ref: AcquiredRef, acquired: AcquiredContentIdentity): SkillLo
         name: ref.name,
         treeIntegrity: acquired.treeIntegrity,
       };
-      const entry = ref.owner === undefined
-        ? portableGitSourceLockFields(selection)
-        : gitSourceLockFields({ ...selection, owner: ref.owner });
+      const entry =
+        ref.owner === undefined
+          ? portableGitSourceLockFields(selection)
+          : gitSourceLockFields({ ...selection, owner: ref.owner });
       return {
         ...entry,
         source: {
@@ -127,11 +128,11 @@ const lockEntry = (ref: AcquiredRef, acquired: AcquiredContentIdentity): SkillLo
             treeIntegrity: acquired.treeIntegrity,
           }
         : pathSourceLockFields({
-          path,
-          name: ref.name,
-          treeIntegrity: acquired.treeIntegrity,
-          owner: ref.owner,
-        });
+            path,
+            name: ref.name,
+            treeIntegrity: acquired.treeIntegrity,
+            owner: ref.owner,
+          });
     }
     case "registry":
       return registrySourceLockFields({

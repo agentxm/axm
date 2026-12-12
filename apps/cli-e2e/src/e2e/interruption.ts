@@ -24,13 +24,13 @@ export interface SpawnResult {
 export const runCliUntil = async (
   args: ReadonlyArray<string>,
   options: {
-  readonly cwd: string;
-  readonly userHome: string;
-  readonly env?: Readonly<Record<string, string>> | undefined;
-  /** Resolves at the moment the signal should be delivered. */
-  readonly signalWhen: Promise<unknown>;
-  readonly signal: "SIGINT" | "SIGTERM";
-},
+    readonly cwd: string;
+    readonly userHome: string;
+    readonly env?: Readonly<Record<string, string>> | undefined;
+    /** Resolves at the moment the signal should be delivered. */
+    readonly signalWhen: Promise<unknown>;
+    readonly signal: "SIGINT" | "SIGTERM";
+  },
 ): Promise<SpawnResult> => {
   const { FORCE_COLOR: _forceColor, ...parentEnv } = process.env;
   return await new Promise<SpawnResult>((resolve, reject) => {

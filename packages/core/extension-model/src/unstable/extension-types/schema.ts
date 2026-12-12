@@ -75,7 +75,9 @@ export const isCatalogExtensionType = Schema.is(CatalogExtensionTypeSchema);
 /** @experimental This API is unstable and may change without notice. */
 export const UrlSchema = Schema.NonEmptyString.pipe(
   Schema.check(
-    Schema.makeFilter((value: string) => (URL.canParse(value) ? undefined : `Expected URL, got ${value}`)),
+    Schema.makeFilter((value: string) =>
+      URL.canParse(value) ? undefined : `Expected URL, got ${value}`,
+    ),
   ),
 ).annotate({
   identifier: "Url",

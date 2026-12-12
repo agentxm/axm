@@ -3,13 +3,23 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import {
-  ExtensionNameSchema, extensionTypes, extensionTypeForManifestFilename,
-  PackMemberConstraintSchema, packMemberRegistrySource, packMemberVersionRange, toAuthor,
-  isExtensionType, isExtensionTypePlural, manifestFilenameForType,
-  toExtensionTypePlural, toExtensionType,
+  ExtensionNameSchema,
+  extensionTypes,
+  extensionTypeForManifestFilename,
+  PackMemberConstraintSchema,
+  packMemberRegistrySource,
+  packMemberVersionRange,
+  toAuthor,
+  isExtensionType,
+  isExtensionTypePlural,
+  manifestFilenameForType,
+  toExtensionTypePlural,
+  toExtensionType,
 } from "./common.js";
 import {
-  isInstallableExtensionType, isInstallableExtensionTypePlural, toInstallableExtensionType,
+  isInstallableExtensionType,
+  isInstallableExtensionTypePlural,
+  toInstallableExtensionType,
   toInstallableExtensionTypePlural,
 } from "./installable-types.js";
 import { FqnInvalidError, parseFqnOrThrow } from "./fqn.js";

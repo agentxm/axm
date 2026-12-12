@@ -70,10 +70,10 @@ describe("Root activation identity", () => {
     "@acme/skills/example@^1.0.0",
     "@acme/skills/example@",
   ])("rejects %s as usage without workspace services", (input) => {
-      const failure = resolveRootActivationIntent(input).pipe(Result.flip, Result.getOrThrow);
-      expect(failure).toMatchObject({
-        category: "usage",
-        detail: expect.stringContaining("unversioned extension FQN"),
-      });
+    const failure = resolveRootActivationIntent(input).pipe(Result.flip, Result.getOrThrow);
+    expect(failure).toMatchObject({
+      category: "usage",
+      detail: expect.stringContaining("unversioned extension FQN"),
+    });
   });
 });

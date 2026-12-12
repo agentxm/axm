@@ -85,7 +85,9 @@ const HIDE_CURSOR = "\u001B[?25l";
 const SHOW_CURSOR = "\u001B[?25h";
 
 /** An environment's set variables, for the environment a subject is given. */
-const definedEntries = (env: Readonly<Record<string, string | undefined>>): Record<string, string> =>
+const definedEntries = (
+  env: Readonly<Record<string, string | undefined>>,
+): Record<string, string> =>
   Object.fromEntries(
     Object.entries(env).filter((entry): entry is [string, string] => entry[1] !== undefined),
   );
@@ -204,7 +206,11 @@ export const ptyActionOf = (step: KeyStep): PtyAction => {
  * replayPtyRun({ actions: [], output: "Ready\r\n" }, 80, 24);
  * ```
  */
-export const replayPtyRun = (result: Pick<PtyRunResult, "actions" | "output">, columns: number, rows: number) =>
+export const replayPtyRun = (
+  result: Pick<PtyRunResult, "actions" | "output">,
+  columns: number,
+  rows: number,
+) =>
   Effect.scoped(
     Effect.gen(function* () {
       // PTY output already carries the line discipline's carriage returns.

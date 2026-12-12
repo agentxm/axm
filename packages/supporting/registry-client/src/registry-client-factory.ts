@@ -134,7 +134,7 @@ export class RegistryClientFactory extends ServiceMap.Service<
    * ```
    */
   static forEndpoint(...args: Parameters<RegistryClientFactoryService["forEndpoint"]>) {
-    return RegistryClientFactory.use((factory) => factory.forEndpoint(...args))
+    return RegistryClientFactory.use((factory) => factory.forEndpoint(...args));
   }
 }
 

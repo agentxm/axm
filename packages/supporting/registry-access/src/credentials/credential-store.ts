@@ -986,10 +986,12 @@ export const CredentialStoreSessionLive = Layer.effect(
  * CredentialStoreTest({ allowsPersistedCredentials: false })
  * ```
  */
-export const CredentialStoreTest = (options: {
-  readonly initialData?: CredentialFile | undefined;
-  readonly allowsPersistedCredentials?: boolean | undefined;
-} = {}) => {
+export const CredentialStoreTest = (
+  options: {
+    readonly initialData?: CredentialFile | undefined;
+    readonly allowsPersistedCredentials?: boolean | undefined;
+  } = {},
+) => {
   let data = options.initialData ?? emptyCredentialFile;
   const persistedCredentialsAllowed = options.allowsPersistedCredentials ?? true;
   const refreshLock = Semaphore.makeUnsafe(1);

@@ -139,9 +139,7 @@ describe("Native Git package retention", () => {
               expect(fs.readFileSync(path.join(retained(type), "companion.txt"), "utf8")).toBe(
                 "Complete native package.\n",
               );
-              const stored = Schema.encodeSync(LockfileSchema)(
-                yield* LockfileReader.lockfile,
-              );
+              const stored = Schema.encodeSync(LockfileSchema)(yield* LockfileReader.lockfile);
               expect(stored.package ?? []).toHaveLength(layout === "shared" ? 1 : index + 1);
               if (layout === "shared") {
                 const inode = fs.statSync(retained(type)).ino;

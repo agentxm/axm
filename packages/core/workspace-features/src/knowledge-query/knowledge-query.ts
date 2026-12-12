@@ -38,15 +38,15 @@ export const KNOWLEDGE_SEARCHABLE_FIELDS = [
 export type KnowledgeSearchableField = (typeof KNOWLEDGE_SEARCHABLE_FIELDS)[number];
 
 export const KNOWLEDGE_QUERY_LIMITS = {
-    defaultPageSize: 25,
-    maximumPageSize: 100,
-    defaultPassagesPerResult: 3,
-    maximumPassagesPerResult: 10,
-    defaultPassageLength: 500,
-    maximumPassageLength: 2_000,
-    maximumTraversalDepth: 3,
-    maximumFuzzyCandidates: 10,
-  } as const;
+  defaultPageSize: 25,
+  maximumPageSize: 100,
+  defaultPassagesPerResult: 3,
+  maximumPassagesPerResult: 10,
+  defaultPassageLength: 500,
+  maximumPassageLength: 2_000,
+  maximumTraversalDepth: 3,
+  maximumFuzzyCandidates: 10,
+} as const;
 
 export const KNOWLEDGE_METADATA_FILTER_FIELDS = [
   "bundle",
@@ -115,8 +115,14 @@ export const KnowledgeQuerySchema = Schema.Struct({
   scope: Schema.Literals(WORKSPACE_SCOPES),
   clauses: Schema.Array(KnowledgeQueryClauseSchema),
   ordering: Schema.Literals(["relevance", "metadata"]),
-  resultLimit: Schema.Number.check(Schema.isInt(), Schema.isBetween({ minimum: 1, maximum: KNOWLEDGE_QUERY_LIMITS.maximumPageSize })),
-  passageLimit: Schema.Number.check(Schema.isInt(), Schema.isBetween({ minimum: 0, maximum: KNOWLEDGE_QUERY_LIMITS.maximumPassagesPerResult })),
+  resultLimit: Schema.Number.check(
+    Schema.isInt(),
+    Schema.isBetween({ minimum: 1, maximum: KNOWLEDGE_QUERY_LIMITS.maximumPageSize }),
+  ),
+  passageLimit: Schema.Number.check(
+    Schema.isInt(),
+    Schema.isBetween({ minimum: 0, maximum: KNOWLEDGE_QUERY_LIMITS.maximumPassagesPerResult }),
+  ),
   passageLength: Schema.Number.check(
     Schema.isInt(),
     Schema.isBetween({ minimum: 1, maximum: KNOWLEDGE_QUERY_LIMITS.maximumPassageLength }),

@@ -47,21 +47,23 @@ it.effect.each(["queued", "admitted"] as const)(
       const layer = SessionRefresherLive.pipe(
         Layer.provide(
           Layer.merge(
-            CredentialStoreTest({ initialData: {
-              version: 1,
-              registries: {
-                [endpoint.href]: {
-                  accounts: {
-                    [normalizeHandle("@fixture")]: {
-                      access_token: held.token,
-                      refresh_token: held.refresh_token,
-                      expires_at: expires,
-                      active: true,
+            CredentialStoreTest({
+              initialData: {
+                version: 1,
+                registries: {
+                  [endpoint.href]: {
+                    accounts: {
+                      [normalizeHandle("@fixture")]: {
+                        access_token: held.token,
+                        refresh_token: held.refresh_token,
+                        expires_at: expires,
+                        active: true,
+                      },
                     },
                   },
                 },
               },
-            } }),
+            }),
             TokenExchangeTest({
               refreshToken: () =>
                 Effect.gen(function* () {

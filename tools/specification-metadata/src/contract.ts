@@ -54,11 +54,7 @@ export type SpecificationClass = (typeof SPECIFICATION_CLASSES)[number];
  * supporting specifications state subordinate system or engineering
  * obligations.
  */
-export const SPECIFICATION_ROLES = [
-  "experience",
-  "interface",
-  "supporting",
-] as const;
+export const SPECIFICATION_ROLES = ["experience", "interface", "supporting"] as const;
 
 export type SpecificationRole = (typeof SPECIFICATION_ROLES)[number];
 
@@ -312,7 +308,10 @@ const ProductGoalDefinitionSchema = Schema.Struct({
 
 export type ProductGoalDefinition = typeof ProductGoalDefinitionSchema.Type;
 
-export const ProductGoalRegistrySchema = Schema.Record(IdentifierSchema, ProductGoalDefinitionSchema);
+export const ProductGoalRegistrySchema = Schema.Record(
+  IdentifierSchema,
+  ProductGoalDefinitionSchema,
+);
 export type ProductGoalRegistry = typeof ProductGoalRegistrySchema.Type;
 
 /**
@@ -391,8 +390,4 @@ type BoundEvidence = typeof BoundEvidenceSchema.Type;
  * defineBoundEvidence([{ gate: "typecheck", verifies: "The consumer compiles." }])
  * ```
  */
-export const defineBoundEvidence = <
-  const E extends BoundEvidence,
->(
-  evidence: E,
-): E => evidence;
+export const defineBoundEvidence = <const E extends BoundEvidence>(evidence: E): E => evidence;

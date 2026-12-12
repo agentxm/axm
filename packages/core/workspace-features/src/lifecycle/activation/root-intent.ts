@@ -14,16 +14,18 @@ import { installRefused } from "@agentxm/workspace-kernel/operations";
  */
 export const resolveRootActivationIntent = (input: string) =>
   parseFqn(input.trim()).pipe(
-    Result.mapError(() => installRefused({
-      category: "usage",
-      detail:
-        "Root enable and disable require an unversioned extension FQN (@owner/<plural-type>/<name>)",
-      suggestions: [
-        {
-          description:
-            "Use an unversioned FQN from axm list, or the matching typed enable/disable command with a local name.",
-        },
-      ],
-    })),
+    Result.mapError(() =>
+      installRefused({
+        category: "usage",
+        detail:
+          "Root enable and disable require an unversioned extension FQN (@owner/<plural-type>/<name>)",
+        suggestions: [
+          {
+            description:
+              "Use an unversioned FQN from axm list, or the matching typed enable/disable command with a local name.",
+          },
+        ],
+      }),
+    ),
     Result.map((parsed) => ({ ...parsed, fqn: formatFqn(parsed) })),
   );

@@ -13,7 +13,15 @@ import * as Schema from "effect/Schema";
 import { LockEntryEndpointConflict, LockEntryNameInvalid } from "./errors.js";
 import type { WorkspaceRootEscape } from "../observed/errors.js";
 import type { SettingsReadError } from "../desired/settings/errors.js";
-import type { KnowledgeLockEntry, HookLockEntry, PackLockEntry, McpServerLockEntry, RuleLockEntry, SkillLockEntry, SubagentLockEntry } from "../desired/lockfile/schema.js";
+import type {
+  KnowledgeLockEntry,
+  HookLockEntry,
+  PackLockEntry,
+  McpServerLockEntry,
+  RuleLockEntry,
+  SkillLockEntry,
+  SubagentLockEntry,
+} from "../desired/lockfile/schema.js";
 import {
   ExtensionNameSchema,
   toExtensionTypePlural,

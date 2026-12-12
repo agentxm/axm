@@ -122,7 +122,6 @@ export const retainedRegistryResponseBody = (
     ? Reflect.get(response, retainedResponseBodyKey)
     : fallback;
 
-
 /** Keep HTTP evidence when a generated response schema rejects a valid JSON body. */
 export const preserveRegistryResponse = <A, E, R>(
   decoded: Effect.Effect<A, E, R>,

@@ -3,12 +3,7 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import type { LocalInspectionRequest } from "../show/local-inspection-selection.js";
 
-export const DEFAULT_CHECKS = [
-  "compatibility",
-  "ownership",
-  "lint",
-  "convergence",
-] as const;
+export const DEFAULT_CHECKS = ["compatibility", "ownership", "lint", "convergence"] as const;
 export const CheckKindSchema = Schema.Literals(DEFAULT_CHECKS);
 export type CheckKind = typeof CheckKindSchema.Type;
 

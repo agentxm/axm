@@ -11,7 +11,12 @@ import { afterEach } from "vitest";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import type { GitDirectoryComparisonService } from "@agentxm/workspace-kernel/sources";
 
-import { normalizeTypePublishSelection, type PublishRequest, type PublishResultItem, type PublishableType } from "../index.js";
+import {
+  normalizeTypePublishSelection,
+  type PublishRequest,
+  type PublishResultItem,
+  type PublishableType,
+} from "../index.js";
 import { SETTINGS_ENTRY_KEYS } from "@agentxm/workspace-kernel/workspace-state";
 import {
   makePublishWorld,

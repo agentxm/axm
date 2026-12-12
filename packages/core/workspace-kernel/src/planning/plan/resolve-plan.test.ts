@@ -1243,7 +1243,8 @@ describe("previewOrApply", () => {
               if (editAt === "before sealing")
                 yield* fs.writeFileString(material, "changed before seal");
               return yield* prepareExecutionCandidate(planFrom(selected));
-            }), "observations",
+            }),
+            "observations",
           );
           const result = yield* resolveExecutionCandidate(
             candidate,

@@ -44,16 +44,16 @@ export const observeCredentialCache = <Key, A, E, R>(
         }),
       ),
       withWork("axm.auth.cache", {
-          // A cancellation can arrive as observation starts, before get registers its
-          // exit observer. Admission remains visible, with no delivered work yet.
-          attributes: {
-            "axm.auth.cache-kind": kind,
-            "axm.cache.outcome": Option.isNone(entry) ? "miss" : pending ? "coalesced" : "hit",
-            "axm.work.requested": 1,
-            "axm.work.executed": 0,
-            "axm.work.reused-count": 0,
-            "axm.work.reused": false,
-          },
-        }),
+        // A cancellation can arrive as observation starts, before get registers its
+        // exit observer. Admission remains visible, with no delivered work yet.
+        attributes: {
+          "axm.auth.cache-kind": kind,
+          "axm.cache.outcome": Option.isNone(entry) ? "miss" : pending ? "coalesced" : "hit",
+          "axm.work.requested": 1,
+          "axm.work.executed": 0,
+          "axm.work.reused-count": 0,
+          "axm.work.reused": false,
+        },
+      }),
     );
   });

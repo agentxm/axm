@@ -114,7 +114,8 @@ const parseDocument = (
         if (!Predicate.isObject(root))
           return yield* Effect.fail<NativeConfigRootFailure>({ reason: "shape" });
         return root;
-      }).pipe(withWork("axm.parse.native", {
+      }).pipe(
+        withWork("axm.parse.native", {
           attributes: { "axm.format": format, "axm.work.count": 1 },
         }),
       );

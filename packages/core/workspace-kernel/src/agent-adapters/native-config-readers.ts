@@ -160,7 +160,12 @@ const validateReaders = (
         });
         parsed.push(root);
         if (reader.kind === "hook" && reader.settingsKey !== undefined)
-          yield* readDeclaredHookUnits({ configPath: alias, settingsKey: reader.settingsKey, raw, declarations: [] }).pipe(
+          yield* readDeclaredHookUnits({
+            configPath: alias,
+            settingsKey: reader.settingsKey,
+            raw,
+            declarations: [],
+          }).pipe(
             Effect.mapError(
               (cause) =>
                 new McpConfigInvalid({

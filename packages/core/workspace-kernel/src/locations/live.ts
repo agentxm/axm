@@ -131,16 +131,14 @@ export const NativeEntryRemovalLive = Layer.succeed(NativeEntryRemoval, {
         try: () => unlink(target),
         catch: (cause) => removalFailure("unlink", target, cause),
       }),
-    ).pipe(withWork("axm.native.unlink", { attributes: { "axm.work.executed": 1 } }),
-    ),
+    ).pipe(withWork("axm.native.unlink", { attributes: { "axm.work.executed": 1 } })),
   removeEmptyDirectory: (target) =>
     Effect.uninterruptible(
       Effect.tryPromise({
         try: () => rmdir(target),
         catch: (cause) => removalFailure("removeEmptyDirectory", target, cause),
       }),
-    ).pipe(withWork("axm.native.remove-directory", { attributes: { "axm.work.executed": 1 } }),
-    ),
+    ).pipe(withWork("axm.native.remove-directory", { attributes: { "axm.work.executed": 1 } })),
 });
 
 // Node omits O_PATH from fs.constants. Linux's x64/arm64 UAPI defines 010000000:
@@ -196,8 +194,7 @@ const linuxCanonicalPath = (target: string) => {
         return canonical;
       }),
     (handle) => Effect.tryPromise({ try: () => handle.close(), catch: failure }),
-  ).pipe(withWork("axm.native.canonical-path", { attributes: { "axm.work.executed": 1 } }),
-  );
+  ).pipe(withWork("axm.native.canonical-path", { attributes: { "axm.work.executed": 1 } }));
 };
 
 const hostCanonicalPath =
@@ -206,8 +203,7 @@ const hostCanonicalPath =
         Effect.tryPromise({
           try: () => realpath(target),
           catch: (cause) => new NativeLocationError({ target, reason: "unreadable", cause }),
-        }).pipe(withWork("axm.native.canonical-path", { attributes: { "axm.work.executed": 1 } }),
-        )
+        }).pipe(withWork("axm.native.canonical-path", { attributes: { "axm.work.executed": 1 } }))
     : process.platform === "linux"
       ? linuxCanonicalPath
       : undefined;

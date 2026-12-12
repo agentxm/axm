@@ -539,7 +539,8 @@ for (const ending of ["success", "failure", "interruption"] as const) {
             expect(phase.isActive()).toBe(true);
             if (ending === "failure") return yield* Effect.fail("expected failure");
             if (ending === "interruption") return yield* Effect.never;
-          }), "documents",
+          }),
+          "documents",
         ).pipe(Effect.forkChild);
         const phase = yield* Deferred.await(entered);
         if (ending === "interruption") yield* Fiber.interrupt(fiber);
@@ -625,7 +626,8 @@ for (const coincident of [false, true]) {
                 .agents,
             ).toEqual(["claude-code"]);
           }
-        }), "documents",
+        }),
+        "documents",
       ).pipe(
         Effect.provideService(FileSystem.FileSystem, counted),
         Effect.provide(
@@ -677,7 +679,8 @@ for (const problem of [
               expect((yield* fresh.lockfile).lockfileVersion).toBe(LOCKFILE_VERSION);
             }),
           );
-        }), "documents",
+        }),
+        "documents",
       ).pipe(
         Effect.provideService(FileSystem.FileSystem, counted),
         Effect.provide(phaseFixture(root)),
@@ -715,9 +718,7 @@ it.effect("a captured Git-index view neither aliases live bytes nor inherits use
             expect(yield* readSettingsCell(location, location.runtimeDir, "user")).toEqual(
               Option.none(),
             );
-            expect(
-              (yield* DesiredStateReader.evaluation).inputs.inheritedSettings,
-            ).toEqual({});
+            expect((yield* DesiredStateReader.evaluation).inputs.inheritedSettings).toEqual({});
           }),
         ).pipe(
           Effect.provide(

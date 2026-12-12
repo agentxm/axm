@@ -16,16 +16,18 @@ const realTempProject = Effect.gen(function* () {
 });
 
 describe("WorkspaceLayout", () => {
-  it.effect("uses settings keys for authored roots and plural directories for omitted overrides", () =>
-    Effect.gen(function* () {
-      const roots = yield* resolveAuthoredDirectories(yield* Path.Path, projectRoot, {
-        mcpServersConfig: { dir: "services" },
-        skillsConfig: { dir: "extensions/skills" },
-      });
-      expect(roots.get("mcp-server")).toBe(path.join(projectRoot, "services"));
-      expect(roots.get("skill")).toBe(path.join(projectRoot, "extensions", "skills"));
-      expect(roots.get("pack")).toBe(path.join(projectRoot, "packs"));
-    }).pipe(Effect.provide(NodeServices.layer)),
+  it.effect(
+    "uses settings keys for authored roots and plural directories for omitted overrides",
+    () =>
+      Effect.gen(function* () {
+        const roots = yield* resolveAuthoredDirectories(yield* Path.Path, projectRoot, {
+          mcpServersConfig: { dir: "services" },
+          skillsConfig: { dir: "extensions/skills" },
+        });
+        expect(roots.get("mcp-server")).toBe(path.join(projectRoot, "services"));
+        expect(roots.get("skill")).toBe(path.join(projectRoot, "extensions", "skills"));
+        expect(roots.get("pack")).toBe(path.join(projectRoot, "packs"));
+      }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   it.effect(

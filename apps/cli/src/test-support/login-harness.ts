@@ -94,21 +94,23 @@ export const makeLoginSpecContext = (options: LoginSpecContextOptions = {}) => {
   });
   const credentialStore =
     options.validSession === true
-      ? CredentialStoreTest({ initialData: {
-          version: 1,
-          registries: {
-            [LOGIN_REGISTRY_URL]: {
-              accounts: {
-                [EXISTING_HANDLE]: {
-                  access_token: EXISTING_ACCESS_TOKEN,
-                  refresh_token: "axm_ref_existing",
-                  expires_at: DateTime.makeUnsafe("2099-01-01T00:00:00Z"),
-                  active: true,
+      ? CredentialStoreTest({
+          initialData: {
+            version: 1,
+            registries: {
+              [LOGIN_REGISTRY_URL]: {
+                accounts: {
+                  [EXISTING_HANDLE]: {
+                    access_token: EXISTING_ACCESS_TOKEN,
+                    refresh_token: "axm_ref_existing",
+                    expires_at: DateTime.makeUnsafe("2099-01-01T00:00:00Z"),
+                    active: true,
+                  },
                 },
               },
             },
           },
-        } })
+        })
       : CredentialStoreTest();
 
   // The renderer-backed presenter keeps every wording assertion observing the

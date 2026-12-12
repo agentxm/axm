@@ -16,9 +16,15 @@ import {
 import type { WorkspaceStateOptions } from "@agentxm/workspace-kernel/workspace-state";
 import { WorkspaceLayerTest } from "@agentxm/workspace-kernel/workspace-state/testing";
 
-import { WorkspaceTransactionScopesLive, WorkspaceFileWriteLocksLive } from "@agentxm/workspace-kernel/settlement/live";
+import {
+  WorkspaceTransactionScopesLive,
+  WorkspaceFileWriteLocksLive,
+} from "@agentxm/workspace-kernel/settlement/live";
 import { WorkspaceBoundaryClaimsTest } from "@agentxm/workspace-kernel/settlement/testing";
-import { AgentExecutableResolver, AgentDetectionRoots } from "@agentxm/workspace-kernel/agent-adapters";
+import {
+  AgentExecutableResolver,
+  AgentDetectionRoots,
+} from "@agentxm/workspace-kernel/agent-adapters";
 import { makeWorkspaceDirectories } from "../../testing/workspace-world.js";
 import { WorkspaceInitializationInteractionTest } from "../testing.js";
 import { SetupWorkspace } from "../index.js";

@@ -69,7 +69,6 @@ it.effect(
         );
         const read = workspaceQuery(
           Effect.gen(function* () {
-
             const [selected, sources, graph, fromCatalog, rows, hosts] = yield* Effect.all(
               [
                 catalog.defaultRegistry,

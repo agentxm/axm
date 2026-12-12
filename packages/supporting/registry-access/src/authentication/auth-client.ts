@@ -175,21 +175,21 @@ export interface AuthClientService {
   readonly buildAuthorizeUrl: (
     endpoint: HttpRegistryEndpoint,
     params: {
-  readonly challenge: string;
-  readonly expiresAt: DateTime.Utc;
-  readonly prompt?: "create";
-  readonly state: string;
-  readonly redirectUri: string;
-},
+      readonly challenge: string;
+      readonly expiresAt: DateTime.Utc;
+      readonly prompt?: "create";
+      readonly state: string;
+      readonly redirectUri: string;
+    },
   ) => string;
   readonly getAuthorizationIssuer: (endpoint: HttpRegistryEndpoint) => string;
   readonly exchangePkceCode: (
     endpoint: HttpRegistryEndpoint,
     params: {
-  readonly code: string;
-  readonly verifier: string;
-  readonly redirectUri: string;
-},
+      readonly code: string;
+      readonly verifier: string;
+      readonly redirectUri: string;
+    },
   ) => Effect.Effect<NormalizedTokenResponse, AuthError>;
   readonly initiateDeviceFlow: (
     endpoint: HttpRegistryEndpoint,

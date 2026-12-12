@@ -455,7 +455,8 @@ const prepareAdoptExtension: (
             Effect.gen(function* () {
               yield* nativePreflight();
               yield* inPlaceRefusals();
-            }), "observations",
+            }),
+            "observations",
           ),
           scaffold: Effect.void,
         }
@@ -487,7 +488,8 @@ const prepareAdoptExtension: (
                 scope: location.scope,
                 staticPackage: { owner: parsed.owner, name, root: sourceDir },
               });
-            }), "observations",
+            }),
+            "observations",
           ).pipe(Effect.asVoid),
           scaffold: moveWorkspaceDirectory(sourceDir, targetDir).pipe(
             Effect.mapError((cause) =>

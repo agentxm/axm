@@ -124,8 +124,9 @@ const buildExternalSetPackArgs = (args: {
         name: args.ref.pack.name,
         lockEntry: {
           ...pathSourceLockFields({
-            path: args.ref.sourcePath ??
-                          Option.getOrElse(args.workspaceRelativeLocalSourcePath, () => localSourcePath),
+            path:
+              args.ref.sourcePath ??
+              Option.getOrElse(args.workspaceRelativeLocalSourcePath, () => localSourcePath),
             name: args.ref.name,
             treeIntegrity: args.treeIntegrity,
             owner: args.ref.owner,

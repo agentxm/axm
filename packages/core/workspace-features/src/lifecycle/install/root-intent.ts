@@ -71,11 +71,13 @@ export const resolveRootInstallIntent = (
       }
     }
 
-    return Result.fail(installRefused({
-      category: "usage",
-      detail: "Root install needs a registry FQN or source locator",
-      suggestions: [{ description: rootInstallRegistryOnlyHowToFix(source) }],
-    }));
+    return Result.fail(
+      installRefused({
+        category: "usage",
+        detail: "Root install needs a registry FQN or source locator",
+        suggestions: [{ description: rootInstallRegistryOnlyHowToFix(source) }],
+      }),
+    );
   }
 
   const decoded = decodeRootRegistryFqn({

@@ -134,11 +134,13 @@ describe("Work summary scaling", () => {
         const receiver = yield* localTracingCollector();
         yield* withLocalTracing(
           Effect.gen(function* () {
-            yield* Effect.void.pipe(withWork("axm.hash.package", {
+            yield* Effect.void.pipe(
+              withWork("axm.hash.package", {
                 attributes: { "axm.work.count": 1, "axm.work.bytes": 10 },
               }),
             );
-            yield* Effect.void.pipe(withWork("axm.hash.package", { attributes: { "axm.work.count": 1 } }),
+            yield* Effect.void.pipe(
+              withWork("axm.hash.package", { attributes: { "axm.work.count": 1 } }),
             );
           }),
           { AXM_TRACE: "1", AXM_TRACE_ENDPOINT: receiver.endpoint },

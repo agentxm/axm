@@ -44,8 +44,33 @@ import {
   type TreeIntegrity,
 } from "./workspace/materialized-tree.js";
 
-export { desiredConstraintOf, configuredRow, type WorkspaceReadTestFacts, WorkspaceReadTest, TEST_TREE_INTEGRITY, makeRegistrySkillLockEntry, makeRegistryMcpServerLockEntry, makeRegistryPackLockEntry, AcceptedResolutionWriterTest, ProjectionRowsTest } from "./workspace/test-stubs.js";
-export { SHARED_MEMBER, SHARED_MEMBER_PACKS, SHARED_MEMBER_PIN, DISABLED_MCP, sharedMemberBody, publishSharedMemberScenario, sharedMemberSettings, sharedMemberOutsidePinFact, SHARED_SUBAGENT, SHARED_SUBAGENT_PACKS, publishSharedSubagentScenario, sharedSubagentSettings, sharedMemberGraph } from "./workspace/test-scenarios.js";
+export {
+  desiredConstraintOf,
+  configuredRow,
+  type WorkspaceReadTestFacts,
+  WorkspaceReadTest,
+  TEST_TREE_INTEGRITY,
+  makeRegistrySkillLockEntry,
+  makeRegistryMcpServerLockEntry,
+  makeRegistryPackLockEntry,
+  AcceptedResolutionWriterTest,
+  ProjectionRowsTest,
+} from "./workspace/test-stubs.js";
+export {
+  SHARED_MEMBER,
+  SHARED_MEMBER_PACKS,
+  SHARED_MEMBER_PIN,
+  DISABLED_MCP,
+  sharedMemberBody,
+  publishSharedMemberScenario,
+  sharedMemberSettings,
+  sharedMemberOutsidePinFact,
+  SHARED_SUBAGENT,
+  SHARED_SUBAGENT_PACKS,
+  publishSharedSubagentScenario,
+  sharedSubagentSettings,
+  sharedMemberGraph,
+} from "./workspace/test-scenarios.js";
 
 /** Decode a fixture handle. Invalid literals throw. */
 export const handle = (value: string): Handle => decodeHandleSync(value);
@@ -255,7 +280,11 @@ export const ConfiguredAgentOutcomesProviderTest: Layer.Layer<ConfiguredAgentOut
 export { projectionDigestFixture, packIdentityFixture } from "./hash-fixtures.js";
 export { WorkspaceReadModelTest } from "./observed/__fixtures__/test-layer.js";
 export { makeWorkspaceReadModel } from "./observed/service.js";
-export { type ScopeFiles, type FixtureSpec, buildFixture } from "./observed/__fixtures__/builder.js";
+export {
+  type ScopeFiles,
+  type FixtureSpec,
+  buildFixture,
+} from "./observed/__fixtures__/builder.js";
 export { storedLockfileFixture } from "./observed/__fixtures__/decoders.js";
 
 /** Native workspace services with an offline Registry transport for local-state fixtures. */

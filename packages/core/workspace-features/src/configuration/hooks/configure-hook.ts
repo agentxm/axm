@@ -143,7 +143,8 @@ export const prepareConfigureHook = Effect.fn("Hook.prepareConfiguration")(funct
                 Effect.succeed(observed.plans),
               )
             : [];
-        }), "observations",
+        }),
+        "observations",
       );
       yield* writer.setEntry("hook", request.name, next);
       yield* applyProjectionPlans(plans);

@@ -54,7 +54,9 @@ describe("Conditional extension unarchive", () => {
       );
 
       return Effect.gen(function* () {
-        const outcome = yield* world.provide(ArchivePublishedExtension.unarchive(registryTarget).pipe(Effect.exit));
+        const outcome = yield* world.provide(
+          ArchivePublishedExtension.unarchive(registryTarget).pipe(Effect.exit),
+        );
 
         expect(outcome._tag).toBe(rejected ? "Failure" : "Success");
         expect(world.requests.map(({ method }) => method)).toEqual(["GET", "DELETE"]);

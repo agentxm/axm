@@ -18,6 +18,8 @@ it.effect("records byte-exact files, empty directories, and links without follow
       nested: "directory",
       "nested/binary": "file:AP8K",
     });
-    expect(snapshotProtectedState("/tmp/world", ["link"], memory.files)["link"]).toEqual({ ".": "symlink:missing" });
+    expect(snapshotProtectedState("/tmp/world", ["link"], memory.files)["link"]).toEqual({
+      ".": "symlink:missing",
+    });
   }),
 );

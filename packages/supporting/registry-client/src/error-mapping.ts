@@ -139,13 +139,19 @@ const buildNetworkSuggestions = (baseUrl: string): ReadonlyArray<SuggestedAction
 export const getTag = (e: unknown): string | undefined => getString(e, "_tag");
 
 /** Recognize the request, response and decoded cause of a generated client failure. */
-export const isAnyRegistryClientError = (error: unknown): error is RegistryClientError<string, unknown> =>
-  typeof error === "object" && error !== null &&
+export const isAnyRegistryClientError = (
+  error: unknown,
+): error is RegistryClientError<string, unknown> =>
+  typeof error === "object" &&
+  error !== null &&
   !HttpClientError.isHttpClientError(error) &&
-  "_tag" in error && typeof error._tag === "string" &&
+  "_tag" in error &&
+  typeof error._tag === "string" &&
   "cause" in error &&
-  "request" in error && HttpClientRequest.isHttpClientRequest(error.request) &&
-  "response" in error && Predicate.hasProperty(error.response, HttpClientResponse.TypeId) &&
+  "request" in error &&
+  HttpClientRequest.isHttpClientRequest(error.request) &&
+  "response" in error &&
+  Predicate.hasProperty(error.response, HttpClientResponse.TypeId) &&
   error.response[HttpClientResponse.TypeId] === HttpClientResponse.TypeId;
 
 /**

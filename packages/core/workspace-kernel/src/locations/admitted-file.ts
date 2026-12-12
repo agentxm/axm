@@ -36,9 +36,13 @@ export const selectedFileTextMatches = (port: FileSystem.FileSystem, file: strin
 
 /** Compute the SHA-256 hex digest of the original file bytes and account for the hashing work. */
 export const preimageDigest = (bytes: Uint8Array) =>
-  withWork(Effect.sync(() => createHash("sha256").update(bytes).digest("hex")), "axm.hash.preimage", {
+  withWork(
+    Effect.sync(() => createHash("sha256").update(bytes).digest("hex")),
+    "axm.hash.preimage",
+    {
       attributes: { "axm.work.count": 1, "axm.work.bytes": bytes.byteLength },
-    });
+    },
+  );
 
 /** The last verified text publication for a physical file, retained until this transaction
  * ends. Reusing its SHA still requires independently observed, byte-equal material. */

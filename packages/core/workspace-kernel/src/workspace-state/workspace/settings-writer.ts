@@ -19,7 +19,11 @@ import type * as Semaphore from "effect/Semaphore";
 import { ConfigurableAgentIdSchema } from "@agentxm/extension-model/unstable/agent-capabilities/identity";
 import type { Handle } from "@agentxm/extension-model/unstable/extensions/handle";
 import type { InstallableExtensionType } from "@agentxm/extension-model/unstable/extensions/installable-types";
-import type { InstructionsConfigValue, Settings, SourceHostConfig } from "../desired/settings/schema.js";
+import type {
+  InstructionsConfigValue,
+  Settings,
+  SourceHostConfig,
+} from "../desired/settings/schema.js";
 import { WorkspaceDocuments, type WorkspaceDocumentsService } from "./documents.js";
 import { settingsEntries, type SettingsEntryByType } from "./entry-accessors.js";
 import { InvalidAgentId, SettingsEntryMissing } from "./errors.js";

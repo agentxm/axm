@@ -3,7 +3,11 @@ import { annotateWork, withWork } from "@agentxm/host-primitives/work-observatio
 import { makeReadCellTable } from "../../operations/index.js";
 import { copyWorkspaceDocument } from "../desired/copy-document.js";
 import { workspaceReadPhaseFor } from "./read-phase.js";
-import type { DesiredStateReaderService, DesiredStateEvaluation, SettingsReaderService } from "./read-contracts.js";
+import type {
+  DesiredStateReaderService,
+  DesiredStateEvaluation,
+  SettingsReaderService,
+} from "./read-contracts.js";
 export type { DesiredStateReaderService, DesiredStateEvaluation } from "./read-contracts.js";
 import { copyProspectivePack } from "./desired-evaluation-inputs.js";
 /**
@@ -66,12 +70,18 @@ export class DesiredStateReader extends ServiceMap.Service<
    * const captured = DesiredStateReader.evaluation.pipe(Effect.map((state) => state.inputs))
    * ```
    */
-  static readonly graph: Effect.Effect<DesiredStateGraph, WorkspaceStateReadFailure, DesiredStateReader> =
-    DesiredStateReader.use((reader) => reader.graph());
+  static readonly graph: Effect.Effect<
+    DesiredStateGraph,
+    WorkspaceStateReadFailure,
+    DesiredStateReader
+  > = DesiredStateReader.use((reader) => reader.graph());
 
   /** Read the current graph with its captured inputs, propagating workspace read failures. */
-  static readonly evaluation: Effect.Effect<DesiredStateEvaluation, WorkspaceStateReadFailure, DesiredStateReader> =
-    DesiredStateReader.use((reader) => reader.evaluate());
+  static readonly evaluation: Effect.Effect<
+    DesiredStateEvaluation,
+    WorkspaceStateReadFailure,
+    DesiredStateReader
+  > = DesiredStateReader.use((reader) => reader.evaluate());
 }
 
 /** What one collection pass observes from. */
@@ -277,7 +287,8 @@ const observedEvaluations = (
               ? {}
               : { prospectivePacks: options.prospectivePacks.map(copyProspectivePack) }),
           });
-    return withWork(Effect.suspend(() => {
+    return withWork(
+      Effect.suspend(() => {
         const successor = lifetime.successor?.();
         if (successor !== undefined) return successor.evaluate(candidate);
         const work = Effect.annotateCurrentSpan("axm.work.count", 1).pipe(
@@ -299,7 +310,10 @@ const observedEvaluations = (
           else key = equal;
         }
         return cells.read(key, work);
-      }), "axm.resolve.desired-state-reuse", { attributes: { "axm.work.requested": 1 } });
+      }),
+      "axm.resolve.desired-state-reuse",
+      { attributes: { "axm.work.requested": 1 } },
+    );
   };
 };
 

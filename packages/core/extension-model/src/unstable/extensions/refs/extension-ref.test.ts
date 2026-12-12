@@ -2,7 +2,12 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 import { pipe } from "effect/Function";
 import * as Option from "effect/Option";
 import { extensionName, handle } from "../../test-helpers.js";
-import { extensionRefName, isExtensionRefOfType, sourceHolds, type ExtensionRef } from "./extension-ref.js";
+import {
+  extensionRefName,
+  isExtensionRefOfType,
+  sourceHolds,
+  type ExtensionRef,
+} from "./extension-ref.js";
 import { sourceInheritedMembersNamed } from "./pack.js";
 import type { SkillExtensionRef } from "./skill.js";
 
@@ -49,7 +54,8 @@ describe("Extension reference selection", () => {
 
   it("excludes same-named packages of another type when resolving Pack members", () => {
     const members = references.filter((ref) => ref.type !== "pack");
-    expect(sourceInheritedMembersNamed({ sourceMembers: members }, { owner, name, type: "skill" }))
-      .toEqual([references[1]]);
+    expect(
+      sourceInheritedMembersNamed({ sourceMembers: members }, { owner, name, type: "skill" }),
+    ).toEqual([references[1]]);
   });
 });

@@ -580,7 +580,8 @@ describe("Select extensions from a supplied source", () => {
               expect(recorder.contentReads(settings)).toBe(readsAtChoice + 1);
               expect(world.workspace.readFile("axm.json")).toBe("{intervening-edit");
               expect(world.workspace.readFile("axm.lock")).toBe(lock);
-            }), "documents",
+            }),
+            "documents",
           ),
         )
         .pipe(

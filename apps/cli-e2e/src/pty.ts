@@ -6,11 +6,7 @@
  * and environment every other case gets.
  */
 
-import {
-  runUnderPty,
-  type PtyRunOptions,
-  type PtyRunResult,
-} from "@agentxm/test-support/pty";
+import { runUnderPty, type PtyRunOptions, type PtyRunResult } from "@agentxm/test-support/pty";
 
 import { cliArtifact } from "./cli-artifact.js";
 

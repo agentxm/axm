@@ -14,14 +14,15 @@ import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
-import {
-  ExtensionFqnSchema,
-  formatFqn,
-} from "@agentxm/extension-model/unstable/extensions";
+import { ExtensionFqnSchema, formatFqn } from "@agentxm/extension-model/unstable/extensions";
 import type { DeprecationReason } from "@agentxm/extension-model/unstable/extensions/deprecation";
 import type { DeprecationReplacementIntent } from "@agentxm/registry-protocol/unstable/registry/schema";
 
-import { parseExtensionReference, parseLifecycleFqn, selectedLifecycleRegistry } from "./registry.js";
+import {
+  parseExtensionReference,
+  parseLifecycleFqn,
+  selectedLifecycleRegistry,
+} from "./registry.js";
 import { publishRefused } from "../errors.js";
 
 /** The edit a caller expressed for one field of the guidance. */
@@ -34,7 +35,10 @@ interface DeprecationEdit {
   readonly clearReplacement: boolean;
 }
 
-const validation = (detail: string, suggestions?: ReadonlyArray<{ readonly description: string }>) =>
+const validation = (
+  detail: string,
+  suggestions?: ReadonlyArray<{ readonly description: string }>,
+) =>
   publishRefused({
     category: "validation",
     detail,
@@ -118,9 +122,7 @@ const deprecate = Effect.fn("DeprecatePublishedExtension.deprecate")(function* (
   };
 });
 
-const undeprecate = Effect.fn("DeprecatePublishedExtension.undeprecate")(function* (
-  input: string,
-) {
+const undeprecate = Effect.fn("DeprecatePublishedExtension.undeprecate")(function* (input: string) {
   const ref = yield* Effect.fromResult(parseExtensionReference(input));
   const { registry, lifecycle } = yield* selectedLifecycleRegistry("Undeprecating an extension");
   const current = yield* lifecycle.getExtensionDeprecation(ref);

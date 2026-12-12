@@ -99,7 +99,8 @@ it.effect.each(["native", "unversioned"] as const)(
                     body: yield* port.readFileString(body),
                     members: [...(yield* port.readDirectory(directory))].sort(),
                   };
-                }), "observations",
+                }),
+                "observations",
               );
               const bodyReads = () => files.filter((file) => file === body).length;
               const confirmsFile =
@@ -303,7 +304,8 @@ it.effect(
               }),
         };
         const digest = prepareWorkspaceRead(
-          computeMaterializedTreeIntegrity(selected), "observations",
+          computeMaterializedTreeIntegrity(selected),
+          "observations",
         );
         const read = runWorkspaceTransaction({
           claimDefaultTargets: false,

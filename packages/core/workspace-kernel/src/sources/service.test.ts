@@ -25,7 +25,11 @@ import { decodeRegistryEndpointSync } from "@agentxm/extension-model/unstable/ex
 import type { FindOptions } from "@agentxm/extension-model/unstable/sources/source-host-provider";
 import { ArtifactHttpClient, SourceHostProviders } from "./index.js";
 import { handle } from "../workspace-state/testing.js";
-import { RegistryResolutionPolicyTest, AxmSkillCandidateGateTest, WorkspaceCatalogTest } from "./testing.js";
+import {
+  RegistryResolutionPolicyTest,
+  AxmSkillCandidateGateTest,
+  WorkspaceCatalogTest,
+} from "./testing.js";
 import { SourceHostProvidersLive } from "./live.js";
 
 const defaultFindOptions: FindOptions = {

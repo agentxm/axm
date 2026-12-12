@@ -52,12 +52,10 @@ const fingerprint = (source: "manifest" | "workspace", input: VisibilityIntentSo
  * resolveVisibilityIntent({ workspace: { value: "private", material: "default" } })
  * ```
  */
-export const resolveVisibilityIntent = (
-  args: {
-    readonly manifest?: VisibilityIntentSource | undefined;
-    readonly workspace?: VisibilityIntentSource | undefined;
-  },
-): VisibilityIntent | null => {
+export const resolveVisibilityIntent = (args: {
+  readonly manifest?: VisibilityIntentSource | undefined;
+  readonly workspace?: VisibilityIntentSource | undefined;
+}): VisibilityIntent | null => {
   const input = args.manifest ?? args.workspace;
   if (input === undefined) return null;
   const source = args.manifest === undefined ? "workspace" : "manifest";

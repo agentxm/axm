@@ -12,9 +12,7 @@ import {
 } from "../index.js";
 import { buildZip, textContent } from "./test-zip-helpers.js";
 
-const makeDeclaredIdentity = (
-  overrides?: Partial<ManifestIdentity>,
-): ManifestIdentity => ({
+const makeDeclaredIdentity = (overrides?: Partial<ManifestIdentity>): ManifestIdentity => ({
   owner: handle("@acme"),
   type: "skill",
   name: extensionName("code-review"),

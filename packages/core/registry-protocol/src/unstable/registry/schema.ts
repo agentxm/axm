@@ -147,7 +147,9 @@ export const companionPackageToPackageUrlParts = (
 export const packagesToPackageUrlParts = (
   packages: VersionEntry["packages"],
 ): ReadonlyArray<PackageUrlParts> =>
-  (packages ?? []).flatMap((companion) => Option.toArray(companionPackageToPackageUrlParts(companion)));
+  (packages ?? []).flatMap((companion) =>
+    Option.toArray(companionPackageToPackageUrlParts(companion)),
+  );
 
 // =============================================================================
 // Extension Index

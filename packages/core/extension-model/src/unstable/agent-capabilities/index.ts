@@ -204,7 +204,13 @@ export {
   type NativeAgent,
   type NativeAgentCapabilities,
 } from "./derive.js";
-export { AGENTS, AGENTS_BY_ID, CONFIGURABLE_AGENTS_BY_ID, HOSTED_AGENTS_BY_ID, agentById } from "./catalog.js";
+export {
+  AGENTS,
+  AGENTS_BY_ID,
+  CONFIGURABLE_AGENTS_BY_ID,
+  HOSTED_AGENTS_BY_ID,
+  agentById,
+} from "./catalog.js";
 export {
   AgentCatalogCapabilitySchema,
   AgentCatalogEntrySchema,

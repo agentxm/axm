@@ -63,7 +63,9 @@ describe("prepared distribution freshness", () => {
           yield* world.provide(
             workspaceQuery(
               Effect.gen(function* () {
-                const ready = yield* PublishExtensions.prepare(requestFor(world, { preview: false }));
+                const ready = yield* PublishExtensions.prepare(
+                  requestFor(world, { preview: false }),
+                );
                 expect(ready._tag).toBe("Ready");
                 if (ready._tag !== "Ready") throw new Error("Expected a prepared candidate");
                 switch (change) {

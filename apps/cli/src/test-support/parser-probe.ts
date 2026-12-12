@@ -19,9 +19,7 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import { CliConfig, CliOutput, Command, GlobalFlag } from "effect/cli";
 
-import {
-  DeviceLoginInteractionTest,
-} from "@agentxm/registry-access/testing";
+import { DeviceLoginInteractionTest } from "@agentxm/registry-access/testing";
 import { TEST_VERSION } from "./command-tree-test-helpers.js";
 import { makeAxmSkillCompatibilityPolicyLayer } from "@agentxm/cli-maintenance/official-skill/composition";
 import { makeCliTestContext } from "./test-helpers.js";

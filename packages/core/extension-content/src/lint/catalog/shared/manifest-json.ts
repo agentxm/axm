@@ -45,7 +45,12 @@ export const isManifestJsonParseFailure = (value: unknown): value is ManifestJso
   if (value === null || typeof value !== "object") {
     return false;
   }
-  return "_tag" in value && value._tag === "ManifestJsonParseFailure" && "file" in value && typeof value.file === "string";
+  return (
+    "_tag" in value &&
+    value._tag === "ManifestJsonParseFailure" &&
+    "file" in value &&
+    typeof value.file === "string"
+  );
 };
 
 /**

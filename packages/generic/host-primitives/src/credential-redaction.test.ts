@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  collectSensitiveStrings,
-  redactCredentialText,
-  redactCredentialValue,
-} from "./index.js";
+import { collectSensitiveStrings, redactCredentialText, redactCredentialValue } from "./index.js";
 
 describe("redactCredentialText", () => {
   it("redacts a bearer credential quoted back in a problem detail", () => {

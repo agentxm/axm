@@ -321,7 +321,9 @@ export const makeWorkspaceLocation = (
             projectSettings,
             initial ? yield* initial.selectAuthoredDirectories(projectRoot) : undefined,
           )
-        : yield* resolveAuthoredDirectories(path, projectRoot, projectSettings).pipe(Effect.andThen(resolveUserWorkspaceLayout(userHome, userSettings)));
+        : yield* resolveAuthoredDirectories(path, projectRoot, projectSettings).pipe(
+            Effect.andThen(resolveUserWorkspaceLayout(userHome, userSettings)),
+          );
     const layout = yield* Ref.make<WorkspaceLayout>(selectedLayout);
 
     return {

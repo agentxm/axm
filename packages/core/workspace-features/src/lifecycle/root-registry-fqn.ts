@@ -39,43 +39,50 @@ export interface RootRegistryFqn {
  * and a malformed-FQN refusal; `fqn` is the part to decode, which a verb may
  * have stripped of a constraint it reads on its own.
  */
-export const decodeRootRegistryFqn = ({ verb, grammar, source, fqn }: {
+export const decodeRootRegistryFqn = ({
+  verb,
+  grammar,
+  source,
+  fqn,
+}: {
   readonly verb: "install" | "uninstall" | "update";
   readonly grammar: string;
   readonly source: string;
   readonly fqn: string;
 }): Result.Result<RootRegistryFqn, OperationRefused> => {
-    const segments = source.split("/");
-    const pluralType = segments.length === 3 ? segments[1] : undefined;
-    const unsupportedType = `Use ${grammar}. Supported plural types: ${supportedTypes}.`;
+  const segments = source.split("/");
+  const pluralType = segments.length === 3 ? segments[1] : undefined;
+  const unsupportedType = `Use ${grammar}. Supported plural types: ${supportedTypes}.`;
 
-    const decoded = decodeRegistrySourceRef(fqn).pipe(
-      Result.mapError((error) =>
-        pluralType !== undefined && !isInstallableExtensionTypePlural(pluralType)
-          ? installRefused({
-              category: "not_found",
-              detail: `${capitalized(verb)} source uses an unsupported plural type`,
-              suggestions: [{ description: unsupportedType }],
-              cause: error,
-            })
-          : installRefused({
-              category: "validation",
-              detail: `${capitalized(verb)} source must be a registry FQN`,
-              suggestions: [{ description: `Use ${grammar} with one of: ${supportedTypes}.` }],
-              cause: error,
-            }),
-      ),
-    );
+  const decoded = decodeRegistrySourceRef(fqn).pipe(
+    Result.mapError((error) =>
+      pluralType !== undefined && !isInstallableExtensionTypePlural(pluralType)
+        ? installRefused({
+            category: "not_found",
+            detail: `${capitalized(verb)} source uses an unsupported plural type`,
+            suggestions: [{ description: unsupportedType }],
+            cause: error,
+          })
+        : installRefused({
+            category: "validation",
+            detail: `${capitalized(verb)} source must be a registry FQN`,
+            suggestions: [{ description: `Use ${grammar} with one of: ${supportedTypes}.` }],
+            cause: error,
+          }),
+    ),
+  );
 
-    if (Result.isFailure(decoded)) return Result.fail(decoded.failure);
-    const ref = decoded.success;
-    if (!isInstallableExtensionTypePlural(ref.type)) {
-      return Result.fail(installRefused({
+  if (Result.isFailure(decoded)) return Result.fail(decoded.failure);
+  const ref = decoded.success;
+  if (!isInstallableExtensionTypePlural(ref.type)) {
+    return Result.fail(
+      installRefused({
         category: "usage",
         detail: `Root ${verb} does not support that extension type`,
         suggestions: [{ description: unsupportedType }],
-      }));
-    }
+      }),
+    );
+  }
 
-    return Result.succeed({ ref, type: toInstallableExtensionType(ref.type) });
+  return Result.succeed({ ref, type: toInstallableExtensionType(ref.type) });
 };

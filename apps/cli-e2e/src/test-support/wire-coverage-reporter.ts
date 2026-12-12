@@ -36,12 +36,14 @@ export default class WireCoverageReporter implements Reporter {
   private start?: ReturnType<typeof currentSource>;
   private suiteSelected = false;
   private shard: Vitest["config"]["shard"];
-  constructor(private readonly options: {
-  readonly directory: string;
-  readonly output: string;
-  readonly requireComplete?: string | undefined;
-  readonly suiteFiles: ReadonlyArray<string>;
-}) {}
+  constructor(
+    private readonly options: {
+      readonly directory: string;
+      readonly output: string;
+      readonly requireComplete?: string | undefined;
+      readonly suiteFiles: ReadonlyArray<string>;
+    },
+  ) {}
 
   onInit(context: Vitest): void {
     this.context = context;

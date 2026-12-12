@@ -30,10 +30,7 @@ import {
 import type { CallerStepFailure } from "./operations.js";
 import { SourceAuthorityBlocked } from "../../resolution/index.js";
 import { StepFailure, type ScaffoldedExtensionUnresolved } from "../../operations/index.js";
-import {
-  recipeWorkspace,
-  type RecipeWriteFaults,
-} from "../test-helpers.js";
+import { recipeWorkspace, type RecipeWriteFaults } from "../test-helpers.js";
 import { exactVersion, extensionName, handle } from "../../workspace-state/testing.js";
 import type { ExtensionManagerFailure, ManagerRequirements } from "../../materialization/index.js";
 import {

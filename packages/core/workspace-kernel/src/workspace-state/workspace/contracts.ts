@@ -9,9 +9,21 @@ import type { NativeObservationView } from "../../locations/index.js";
 
 import type { WorkspaceSnapshotError } from "../../settlement/index.js";
 import type { WorkspaceRootEscape } from "../observed/errors.js";
-import type { LockfileReadError, LockfileValidationError, LockfileWriteError } from "../desired/lockfile/errors.js";
+import type {
+  LockfileReadError,
+  LockfileValidationError,
+  LockfileWriteError,
+} from "../desired/lockfile/errors.js";
 import type { SettingsReadError, SettingsWriteError } from "../desired/settings/errors.js";
-import type { PackLockEntry, HookLockEntry, KnowledgeLockEntry, McpServerLockEntry, RuleLockEntry, SkillLockEntry, SubagentLockEntry } from "../desired/lockfile/schema.js";
+import type {
+  PackLockEntry,
+  HookLockEntry,
+  KnowledgeLockEntry,
+  McpServerLockEntry,
+  RuleLockEntry,
+  SkillLockEntry,
+  SubagentLockEntry,
+} from "../desired/lockfile/schema.js";
 import type { Settings, SourceHostConfig } from "../desired/settings/schema.js";
 import type {
   RuntimeIgnoreWriteError,

@@ -117,7 +117,11 @@ describe("Conditional extension archival", () => {
       );
       return Effect.gen(function* () {
         const outcome = yield* world.provide(
-          ArchivePublishedExtension.archive({ ref: registryTarget, message: row.message, clearMessage: row.clearMessage }),
+          ArchivePublishedExtension.archive({
+            ref: registryTarget,
+            message: row.message,
+            clearMessage: row.clearMessage,
+          }),
         );
         expect(world.requests.map(({ method }) => method)).toEqual(["GET", "PUT"]);
         expect(world.requests[1]).toMatchObject({ ifMatch: observedRevision, body: row.body });

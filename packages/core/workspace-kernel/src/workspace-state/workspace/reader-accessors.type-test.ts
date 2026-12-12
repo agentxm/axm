@@ -2,7 +2,10 @@ import type * as Effect from "effect/Effect";
 import type * as Option from "effect/Option";
 import { expectTypeOf } from "vitest";
 import {
-  SettingsReader, LockfileReader, type LockEntryByType, type WorkspaceStateReadFailure,
+  SettingsReader,
+  LockfileReader,
+  type LockEntryByType,
+  type WorkspaceStateReadFailure,
   type WorkspaceSettingsReadFailure,
 } from "../index.js";
 

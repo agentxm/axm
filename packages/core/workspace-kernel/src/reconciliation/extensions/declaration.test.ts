@@ -12,7 +12,12 @@ import { decodeRegistryEndpointSync } from "@agentxm/extension-model/unstable/ex
 
 import { WorkspaceFileWriteLocksLive } from "../../settlement/live.js";
 import { WorkspaceTransactionScopeTest } from "../../settlement/testing.js";
-import { exactVersion, extensionName, handle, makeRegistrySkillLockEntry } from "../../workspace-state/testing.js";
+import {
+  exactVersion,
+  extensionName,
+  handle,
+  makeRegistrySkillLockEntry,
+} from "../../workspace-state/testing.js";
 import { recipeWorkspace } from "../test-helpers.js";
 import { declareMaterialization } from "./declaration.js";
 import { SettingsWriter } from "../../workspace-state/index.js";

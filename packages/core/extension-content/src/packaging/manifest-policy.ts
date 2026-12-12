@@ -75,7 +75,8 @@ export type ExtensionManifest = Schema.Schema.Type<(typeof MANIFEST_SCHEMA_BY_TY
  * const skill = manifestSchemaForType("skill")
  * ```
  */
-export const manifestSchemaForType = <T extends ExtensionType>(type: T) => MANIFEST_SCHEMA_BY_TYPE[type];
+export const manifestSchemaForType = <T extends ExtensionType>(type: T) =>
+  MANIFEST_SCHEMA_BY_TYPE[type];
 
 export interface ManifestResolutionInput {
   readonly type: ExtensionType;

@@ -65,12 +65,16 @@ export const resolveProjectWorkspaceStatePaths = (path: Path.Path, projectRoot: 
 });
 
 /** Source discovery can supply just the directory overrides from another workspace. */
-type AuthoredDirectorySettings = Pick<Settings, `${(typeof SETTINGS_ENTRY_KEYS)[ExtensionType]}Config`>;
+type AuthoredDirectorySettings = Pick<
+  Settings,
+  `${(typeof SETTINGS_ENTRY_KEYS)[ExtensionType]}Config`
+>;
 
 export const configuredAuthoredDirectory = (
   settings: AuthoredDirectorySettings,
   type: ExtensionType,
-): string => settings[`${SETTINGS_ENTRY_KEYS[type]}Config`]?.dir ?? DEFAULT_AUTHORED_DIRECTORIES[type];
+): string =>
+  settings[`${SETTINGS_ENTRY_KEYS[type]}Config`]?.dir ?? DEFAULT_AUTHORED_DIRECTORIES[type];
 
 const layoutError = (detail: string, cause?: unknown): WorkspaceLayoutError =>
   new WorkspaceLayoutError({ detail, ...(cause === undefined ? {} : { cause }) });

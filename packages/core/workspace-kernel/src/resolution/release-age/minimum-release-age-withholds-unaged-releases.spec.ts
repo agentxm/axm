@@ -28,7 +28,12 @@ import type {
   VersionEntry,
 } from "@agentxm/registry-protocol/unstable/registry/schema";
 import { intersectVersionConstraints } from "@agentxm/extension-model/unstable/version-constraints";
-import { WorkspaceStateTest, exactVersion, extensionName, handle } from "../../workspace-state/testing.js";
+import {
+  WorkspaceStateTest,
+  exactVersion,
+  extensionName,
+  handle,
+} from "../../workspace-state/testing.js";
 
 import { defineSpecification } from "@agentxm/specification-metadata";
 

@@ -36,10 +36,7 @@ export {
 } from "./publish/model.js";
 
 // The publish application API
-export {
-  PublishExtensions,
-  type PublishOutcome,
-} from "./publish/use-case.js";
+export { PublishExtensions, type PublishOutcome } from "./publish/use-case.js";
 
 // Published-extension lifecycle: the honest Registry transition outcome
 export {

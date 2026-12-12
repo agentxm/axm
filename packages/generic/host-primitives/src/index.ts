@@ -19,10 +19,7 @@ export { fromFileLocation, toFileLocation } from "./file-location.js";
 export { sha512Integrity } from "./integrity.js";
 export { isLoopbackHostname } from "./loopback.js";
 export { isLexicallyWithin, isRelativeWithin } from "./path-containment.js";
-export {
-  OperationRequestBudget,
-  makeOperationRequestBudget,
-} from "./request-budget.js";
+export { OperationRequestBudget, makeOperationRequestBudget } from "./request-budget.js";
 export {
   AXM_DIR_NAME,
   osHomeDirectory,

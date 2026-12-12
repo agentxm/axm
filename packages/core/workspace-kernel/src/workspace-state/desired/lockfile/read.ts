@@ -64,46 +64,45 @@ const parseLockfileBytes = (path: string, bytes: string) =>
             raw: "[Lockfile input withheld]",
           })
         : new LockfileParseError({ path, raw: bytes, cause }),
-  }).pipe(withWork("axm.parse.lockfile", { attributes: { "axm.work.count": 1 } }),
-  );
+  }).pipe(withWork("axm.parse.lockfile", { attributes: { "axm.work.count": 1 } }));
 
 /** Decode the admitted document without parsing the same bytes a second time. */
-export const decodeLockfileDocument = Effect.fnUntraced(
-  function* (path: string, document: ParsedLockfileToml) {
-    yield* annotateWork({ "axm.work.count": 1 });
-    const parsed = document.document;
-    if (Predicate.isObject(parsed) && Object.hasOwn(parsed, "version")) {
-      const observedVersion: unknown = Reflect.get(parsed, "version");
-      if (
-        typeof observedVersion === "number" &&
-        Number.isSafeInteger(observedVersion) &&
-        observedVersion > 0 &&
-        observedVersion !== LOCKFILE_VERSION
-      ) {
-        return yield* Effect.fail(
-          new LockfileVersionUnsupported({
-            path,
-            observedVersion,
-            supportedVersion: LOCKFILE_VERSION,
-          }),
-        );
-      }
+export const decodeLockfileDocument = Effect.fnUntraced(function* (
+  path: string,
+  document: ParsedLockfileToml,
+) {
+  yield* annotateWork({ "axm.work.count": 1 });
+  const parsed = document.document;
+  if (Predicate.isObject(parsed) && Object.hasOwn(parsed, "version")) {
+    const observedVersion: unknown = Reflect.get(parsed, "version");
+    if (
+      typeof observedVersion === "number" &&
+      Number.isSafeInteger(observedVersion) &&
+      observedVersion > 0 &&
+      observedVersion !== LOCKFILE_VERSION
+    ) {
+      return yield* Effect.fail(
+        new LockfileVersionUnsupported({
+          path,
+          observedVersion,
+          supportedVersion: LOCKFILE_VERSION,
+        }),
+      );
     }
-    return yield* Schema.decodeUnknownEffect(LockfileSchema)(parsed, {
-      onExcessProperty: "error",
-    }).pipe(
-      Effect.mapError(
-        (error) =>
-          new LockfileDecodeError({
-            path,
-            issues: formatSchemaIssuesToLines(error.issue),
-            raw: parsed,
-          }),
-      ),
-    );
-  },
-  withWork("axm.parse.lockfile-decode"),
-);
+  }
+  return yield* Schema.decodeUnknownEffect(LockfileSchema)(parsed, {
+    onExcessProperty: "error",
+  }).pipe(
+    Effect.mapError(
+      (error) =>
+        new LockfileDecodeError({
+          path,
+          issues: formatSchemaIssuesToLines(error.issue),
+          raw: parsed,
+        }),
+    ),
+  );
+}, withWork("axm.parse.lockfile-decode"));
 
 /** Strict raw-byte entry point used by ordinary readers. */
 export const decodeLockfileBytes = (path: string, bytes: string) =>

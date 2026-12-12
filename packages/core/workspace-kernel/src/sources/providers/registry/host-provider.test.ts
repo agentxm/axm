@@ -50,7 +50,12 @@ import type { RegistrySource } from "@agentxm/extension-model/unstable/sources/t
 import type { AxmSkillCandidateGate } from "../../axm-skill-gate.js";
 import type { RegistryResolutionPolicy } from "../../registry-resolution-policy.js";
 import { createLocalRegistrySourceHostProvider } from "./host-provider.js";
-import { extensionName, exactVersion, handle, WorkspaceStateTest } from "../../../workspace-state/testing.js";
+import {
+  extensionName,
+  exactVersion,
+  handle,
+  WorkspaceStateTest,
+} from "../../../workspace-state/testing.js";
 import { AxmSkillCandidateGateTest, RegistryResolutionPolicyTest } from "../../testing.js";
 
 const runEffect = <A, E>(
@@ -276,7 +281,8 @@ describe("Registry archive integrity", () => {
                   ),
                 ).not.toBe(first);
                 expect(downloads).toBe(5);
-              }), "observations",
+              }),
+              "observations",
             );
             expect(yield* fs.exists(folders[0] ?? "")).toBe(true);
             yield* prepareWorkspaceRead(read(), "observations");
@@ -292,7 +298,8 @@ describe("Registry archive integrity", () => {
                 expect(yield* external).toBe(offered);
                 expect(yield* fs.exists(offered)).toBe(true);
                 expect([downloads, validations]).toEqual([8, 3]);
-              }), "observations",
+              }),
+              "observations",
             );
           }).pipe(Effect.provide(Layer.merge(state, source))),
         );

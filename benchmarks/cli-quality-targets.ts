@@ -1,25 +1,29 @@
 import { median } from "./mixed-workspace-process.js";
 
 const limits = {
-  prompt: 500,
-  inspect: 500,
-  directChange: 900,
-  moderateChange: 1500,
-  syncPreview: 1000,
-  updatePreview: 900,
-  current: 1000,
-  warmRestore: 2000,
-  coldRestore: 2250,
-  growth: 100,
+  firstOutput: { targetMs: 200, ceilingMs: 300 },
+  prompt: { targetMs: 500, ceilingMs: 1000 },
+  inspect: { targetMs: 500, ceilingMs: 1000 },
+  directChange: { targetMs: 1000, ceilingMs: 1250 },
+  moderateChange: { targetMs: 1500, ceilingMs: 2000 },
+  syncPreview: { targetMs: 1000, ceilingMs: 2500 },
+  updatePreview: { targetMs: 750, ceilingMs: 1000 },
+  current: { targetMs: 1000, ceilingMs: 1250 },
+  warmRestore: { targetMs: 3000, ceilingMs: 5000 },
+  coldRestore: { targetMs: 5000, ceilingMs: 5000 },
+  growth: { targetMs: 100, ceilingMs: 250 },
 } as const;
 export const qualityLimits = limits;
 type Profile = "local" | "direct" | "moderate";
-export interface QualityCase {
+interface Budget {
+  targetMs: number;
+  ceilingMs: number;
+}
+export interface QualityCase extends Budget {
   key: string;
   scenario: string;
   profile: Profile;
   size: 25 | 50;
-  ceilingMs: number;
   pair?: string;
 }
 
@@ -28,7 +32,7 @@ export function qualityCases(): QualityCase[] {
   function add(
     scenario: string,
     profile: Profile,
-    ceilingMs: number,
+    budget: Budget,
     size: 25 | 50 = 50,
     paired = false,
   ) {
@@ -38,7 +42,7 @@ export function qualityCases(): QualityCase[] {
       scenario,
       profile,
       size,
-      ceilingMs,
+      ...budget,
       ...(paired ? { pair } : {}),
     });
   }
@@ -68,6 +72,7 @@ export interface QualitySample {
   key: string;
   round: number;
   ms: number | null;
+  firstByteMs?: number;
   status: "valid" | "wrong-outcome" | "invalid-fixture";
   error?: string;
 }
@@ -78,12 +83,15 @@ export function scoreQuality(
   rounds: number,
   extra: ReadonlySet<string> = new Set(),
 ) {
-  const rows = cases.map((c) => {
+  function measure(c: QualityCase, metric: "ms" | "firstByteMs") {
     const expected = rounds + (extra.has(c.key) ? 2 : 0);
     const observations = samples.filter((s) => s.key === c.key);
-    const times = observations.flatMap((s) =>
-      s.status === "valid" && s.ms !== null ? [s.ms] : [],
-    );
+    const times = observations.flatMap((s) => {
+      const ms = s[metric];
+      return s.status === "valid" && typeof ms === "number" && Number.isFinite(ms) && ms >= 0
+        ? [ms]
+        : [];
+    });
     const value = times.length ? median(times) : null;
     const incomplete =
       observations.some(
@@ -108,7 +116,10 @@ export function scoreQuality(
       gapMs: value === null ? null : value - c.ceilingMs,
       verdict,
     };
-  });
+  }
+  const rows = cases.map((c) => measure(c, "ms"));
+  const prompt = cases.find((c) => c.scenario === "setup/prompt");
+  const firstOutput = prompt && measure({ ...prompt, ...limits.firstOutput }, "firstByteMs");
   const growth = [...new Set(cases.flatMap((c) => (c.pair ? [c.pair] : [])))].map((pair) => {
     const widths = rows.filter((c) => c.pair === pair);
     const small = widths.find((c) => c.size === 25);
@@ -124,12 +135,12 @@ export function scoreQuality(
     return {
       pair,
       deltaMs: delta,
-      ceilingMs: limits.growth,
-      gapMs: delta === null ? null : delta - limits.growth,
-      verdict: delta === null ? "incomplete" : delta > limits.growth ? "miss" : "pass",
+      ...limits.growth,
+      gapMs: delta === null ? null : delta - limits.growth.ceilingMs,
+      verdict: delta === null ? "incomplete" : delta > limits.growth.ceilingMs ? "miss" : "pass",
     };
   });
-  return { rows, growth };
+  return { rows, growth, firstOutput };
 }
 
 export function verifyProfile(

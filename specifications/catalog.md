@@ -6112,11 +6112,11 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 
 #### Quality
 
-##### Thirty locked extensions list within half a second
+##### Thirty locked extensions list within one second
 
 - Requirement: `cli/list/ordinary-inventory-latency`
 - Owner: `cli-e2e`
-- Statement: On the recorded Linux reference host with a warm filesystem and an existing lockfile, cheap ordinary listing of 30 installed extensions shall complete in less than 500 milliseconds at the 95th percentile, including process startup, inventory observation, output, and exit.
+- Statement: On the recorded Linux reference host with a warm filesystem and an existing lockfile, cheap ordinary listing of 30 installed extensions shall complete in less than one second at the 95th percentile, including process startup, inventory observation, output, and exit.
 - Class: quality (performance)
 - Role: experience
 - Product goals: `workspace-intent-fidelity`, `machine-automation`

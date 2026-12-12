@@ -170,6 +170,7 @@ async function trial(c: QualityCase, round: number): Promise<void> {
   const dir = path.join(output, c.key, String(round));
   fs.mkdirSync(dir, { recursive: true });
   let ms: number | null = null;
+  let firstByteMs: number | undefined;
   let failure: QualitySample["status"] = "invalid-fixture";
   let result: QualitySample;
   try {
@@ -209,6 +210,7 @@ async function trial(c: QualityCase, round: number): Promise<void> {
         exitTimeout: 3000,
       });
       fs.writeFileSync(path.join(dir, "terminal.txt"), prompt.transcript);
+      firstByteMs = prompt.firstByteMs;
       ms = prompt.firstInputMs ?? null;
       if (
         ms === null ||
@@ -249,7 +251,13 @@ async function trial(c: QualityCase, round: number): Promise<void> {
         );
       }
     }
-    result = { key: c.key, round, ms, status: "valid" };
+    result = {
+      key: c.key,
+      round,
+      ms,
+      ...(firstByteMs === undefined ? {} : { firstByteMs }),
+      status: "valid",
+    };
   } catch (e) {
     result = {
       key: c.key,
@@ -302,6 +310,10 @@ function save() {
   } else jsonFile(path.join(output, "scorecard.json"), report);
   return report;
 }
+function absoluteScores(score: ReturnType<typeof scoreQuality>) {
+  return score.firstOutput ? [...score.rows, score.firstOutput] : score.rows;
+}
+
 async function run() {
   console.log("Scorecard directory", output);
   jsonFile(path.join(output, "host.json"), {
@@ -329,7 +341,7 @@ async function run() {
       for (const c of scheduled) await trial(c, round);
       if (round === rounds && !diagnostic && !networkControl) {
         const score = scoreQuality(cases, samples, rounds);
-        for (const row of score.rows)
+        for (const row of absoluteScores(score))
           if (row.gapMs !== null && Math.abs(row.gapMs) <= 25) extra.add(row.key);
         for (const row of score.growth)
           if (row.gapMs !== null && Math.abs(row.gapMs) <= 25)
@@ -354,14 +366,15 @@ async function run() {
       report.samples,
       "samples",
     );
-    const failedEvidence = report.rows.some(
+    const absolute = absoluteScores(report);
+    const failedEvidence = absolute.some(
       (r) => r.verdict === "wrong-outcome" || r.verdict === "incomplete",
     );
-    const missedTarget = [...report.rows, ...report.growth].some((r) => r.verdict === "miss");
+    const missedCeiling = [...absolute, ...report.growth].some((r) => r.verdict === "miss");
     if (
       failedEvidence ||
       (!selected && report.growth.some((g) => g.verdict === "incomplete")) ||
-      (!diagnostic && !networkControl && missedTarget)
+      (!diagnostic && !networkControl && missedCeiling)
     )
       process.exitCode = 1;
   }

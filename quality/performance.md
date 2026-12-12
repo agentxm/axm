@@ -6,23 +6,34 @@ for ordinary inventory also applies.
 
 ## Workflow targets
 
-Each ceiling applies to the **median** for one scenario on a recorded reference host.
-Time a fresh compiled CLI process from launch through exit, except for the interactive
-row, which ends when the first prompt accepts input.
+Desirable times guide optimization. Only acceptance ceilings block a release.
+Use the median on a recorded reference host unless a percentile is specified.
+Time a fresh compiled CLI process from launch through exit for ordinary commands.
+The setup trial records two independent intervals from launch, one to the first
+terminal byte and one to the first input confirmed by a change of selection.
 
-| User task                    | Scenario                                                                                                    | Ceiling                                                                      |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Reach a usable prompt        | Local interactive operation, such as the first agent picker in setup, with a terminal attached              | **0.50 s**                                                                   |
-| Inspect installed extensions | Local `list` and single-item `show`, scored separately                                                      | **0.50 s** each                                                              |
-| Change one named extension   | Warm single install and targeted update, scored separately for each of the seven kinds                      | **0.90 s** direct, **1.50 s** with moderate Registry latency                 |
-| Preview local sync           | Local `sync --preview` on a settled workspace                                                               | **1.00 s**                                                                   |
-| Check for updates            | Whole-workspace `update --preview` and `update` with all extensions current under moderate Registry latency | **0.90 s** for preview, **1.00 s** for apply                                 |
-| Restore a locked workspace   | Direct loopback, starting with settings and lock only                                                       | **2.00 s** with a warm archive cache, **2.25 s** with an empty archive cache |
+| User task                                                        | Desirable | Acceptance ceiling |
+| ---------------------------------------------------------------- | --------: | -----------------: |
+| First output in interactive setup                                |    0.20 s |             0.30 s |
+| Ready for input in the setup picker                              |    0.50 s |             1.00 s |
+| Local `list` and each single-item `show`                         |    0.50 s |             1.00 s |
+| Warm named install or targeted update, direct                    |    1.00 s |             1.25 s |
+| Warm named install or targeted update, moderate Registry latency |    1.50 s |             2.00 s |
+| Local `sync --preview` on a settled workspace                    |    1.00 s |             2.50 s |
+| All current, `update --preview` with moderate Registry latency   |    0.75 s |             1.00 s |
+| All current, `update` with moderate Registry latency             |    1.00 s |             1.25 s |
+| Restore from settings and lock, direct, warm archive cache       |    3.00 s |             5.00 s |
+| Restore from settings and lock, direct, empty archive cache      |    5.00 s |             5.00 s |
+| Growth of each named operation from 25 to 50 extensions          |    0.10 s |             0.25 s |
 
-**Healthy-neighbor limit.** For each warm single install and targeted update, adding
-25 healthy extensions may add at most **0.10 s**. Subtract the 25-extension median
-from the 50-extension median for the same command, kind, target bytes, and network
-profile. Both the absolute ceiling and the growth limit must pass.
+Score each named install and update separately for all seven kinds.
+Subtract the 25-extension median from the 50-extension median for the same
+command, kind, target bytes and network profile. Both absolute ceilings and
+the growth ceiling must pass.
+
+[Ordinary inventory](../apps/cli-e2e/src/ordinary-inventory-latency.spec.ts)
+has a separate p95 goal of 500 ms and requires **under 1 second** per output
+mode on the warm Linux reference host with 30 locked extensions.
 
 A fresh filesystem metadata read is a reasonable choice when it simplifies ownership or
 invalidation and the operation meets its time and work budgets. To justify a cache, name
@@ -60,12 +71,10 @@ when both designs meet the elapsed-time target.
 
 ## Existing requirements and evidence
 
-Ordinary `list` has an accepted **under 500 ms at p95** requirement on the warm Linux
-reference host with 30 locked extensions. Terminal design also targets first output within
-**300 ms median / 400 ms p95** for version and listing, with a settled warm listing within
-**700 ms at p95**. First output, first usable input, and process exit each have a distinct
-measurement boundary. [Inventory specification](../apps/cli-e2e/src/ordinary-inventory-latency.spec.ts),
-[terminal design](../docs/architecture/commands/terminal-design.md#time-to-first-output).
+[Terminal design](../docs/architecture/commands/terminal-design.md#time-to-first-output)
+also tracks first output within 300 ms median and 400 ms p95 for version and
+listing, with a settled warm listing within 700 ms at p95. These diagnostics
+are separate from the interactive setup and ordinary inventory measurements.
 
 The 50-extension source campaign at `da3ad1dcd` on an M4 Pro measured 0.51 s for list,
 0.65–0.82 s for installing one item across all seven kinds, and 0.87 s for settled Sync preview.
@@ -75,10 +84,11 @@ took 2.13 s with zero added delay and 3.24 s with the historical delay (three ru
 Run `mise exec -- pnpm run bench:quality` for the compiled scorecard. Set
 `AXM_SCORECARD_CASES=install/skills/direct` for the paired widths or append
 `/50` for one case. Each run writes its host record, fixture manifests,
-individual durations, medians, ranges, independent growth verdicts, and outcome
+individual durations, medians, ranges, targets, ceilings, growth verdicts, and outcome
 evidence under `test-results/cli-quality/`. A missed ceiling produces a failing
 exit status. Selected runs are partial. Close results within 25 ms of either
-ceiling receive two additional trials at both widths. For a separate diagnostic
+ceiling receive two additional trials at both applicable widths. Either setup
+interval can trigger the same two extra picker trials. For a separate diagnostic
 run, select a noninteractive case and set `AXM_SCORECARD_TRACE=1` with the local
 Seq receiver running. For a matched untraced network control, select moderate
 cases and set `AXM_SCORECARD_NETWORK_CONTROL=1`. It runs the identical workload

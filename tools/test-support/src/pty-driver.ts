@@ -34,11 +34,13 @@ const command =
 let output = "";
 const decoder = new TextDecoder();
 
+let firstByteMs: number | undefined;
 let firstInputMs: number | undefined;
 const terminal = new Bun.Terminal({
   cols: request.columns,
   rows: request.rows,
   data: (_terminal, bytes) => {
+    if (bytes.length > 0) firstByteMs ??= monotonicMs() - started;
     output += decoder.decode(bytes, { stream: true });
     if (
       request.firstInput &&
@@ -136,6 +138,7 @@ if (timedOut) subject.kill("SIGKILL");
 await Bun.sleep(100);
 
 const result: PtyDriverResult = {
+  ...(firstByteMs === undefined ? {} : { firstByteMs }),
   ...(firstInputMs === undefined ? {} : { firstInputMs }),
   exitCode: exitCode ?? null,
   signal: subject.signalCode,

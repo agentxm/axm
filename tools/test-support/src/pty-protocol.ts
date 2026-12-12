@@ -44,6 +44,7 @@ const PtyDriverRequestSchema = Schema.Struct({
 });
 
 const PtyDriverResultSchema = Schema.Struct({
+  firstByteMs: Schema.optional(Schema.Number),
   firstInputMs: Schema.optional(Schema.Number),
   /** Null when the subject had to be killed for overrunning its budget. */
   exitCode: Schema.NullOr(Schema.Number),

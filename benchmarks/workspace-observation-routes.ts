@@ -692,14 +692,22 @@ await Effect.runPromise(
               "Only the selected Skill manifest should be read: " + JSON.stringify(manifests),
             );
         }
-        if (
-          scenario.id === "registry/1/sync-restore/warm/baseline" &&
-          (scenario.registry?.timeline().some((request) => request.archiveBody) !== false ||
-            observed.registryExtractions.length !== 1)
-        )
-          return yield* fixtureFailure(
-            "A warm restore must extract once without downloading the archive body.",
-          );
+        // Each Skill in the Registry restore fixture has a distinct archive.
+        if (scenario.condition.source === "registry" && scenario.id.includes("/sync-restore/")) {
+          if (
+            observed.registryExtractions.length !== scenario.condition.extensions ||
+            observed.registryExtractions.some(({ files, bytes }) => files < 1 || bytes < 1)
+          )
+            return yield* fixtureFailure(
+              "Expected one populated extraction per restored Skill: " +
+                JSON.stringify(observed.registryExtractions),
+            );
+          if (
+            scenario.condition.cache === "warm" &&
+            scenario.registry?.timeline().some((request) => request.archiveBody) !== false
+          )
+            return yield* fixtureFailure("A warm restore must not download an archive body.");
+        }
         if (scenario.id === noOpId)
           for (const file of ["axm.json", "axm.lock"]) {
             const target = "<workspace>/" + file;

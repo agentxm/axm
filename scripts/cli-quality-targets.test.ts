@@ -11,21 +11,40 @@ import {
 it("binds the timing ceilings and width delta to the standing performance table", () => {
   const doc = fs.readFileSync(new URL("../quality/performance.md", import.meta.url), "utf8");
   const cells = doc.split("## Workflow targets")[1]?.split("## Reference workload")[0];
-  const millis = Array.from(cells?.matchAll(/\*\*([\d.]+) s\*\*/g) ?? [], (match) =>
-    Math.round(Number(match[1]) * 1000),
+  const budgets = Array.from(
+    cells?.matchAll(/\| +([\d.]+) s +\| +([\d.]+) s +\|/g) ?? [],
+    (match) => ({
+      targetMs: Math.round(Number(match[1]) * 1000),
+      ceilingMs: Math.round(Number(match[2]) * 1000),
+    }),
   );
-  expect(millis).toEqual([
-    limit.prompt,
-    limit.inspect,
-    limit.directChange,
-    limit.moderateChange,
-    limit.syncPreview,
-    limit.updatePreview,
-    limit.current,
-    limit.warmRestore,
-    limit.coldRestore,
-    limit.growth,
-  ]);
+  expect(budgets).toEqual(Object.values(limit));
+});
+
+it("scores first output and usable input independently from the same setup trials", () => {
+  const cases = qualityCases().filter((c) => c.scenario === "setup/prompt");
+  const samples: QualitySample[] = [1, 2, 3].map((round) => ({
+    key: "setup/prompt/local/50",
+    round,
+    status: "valid",
+    ms: 1000,
+    firstByteMs: 300,
+  }));
+  const report = scoreQuality(cases, samples, 3);
+  expect(report.rows).toMatchObject([{ verdict: "pass", medianMs: 1000 }]);
+  expect(report.firstOutput).toMatchObject({ verdict: "pass", medianMs: 300 });
+  const late = samples.map((s) => ({ ...s, firstByteMs: 301 }));
+  expect(scoreQuality(cases, late, 3).firstOutput?.verdict).toBe("miss");
+  expect(
+    scoreQuality(
+      cases,
+      samples.map((s) => ({ ...s, ms: 1001 })),
+      3,
+    ).rows[0]?.verdict,
+  ).toBe("miss");
+  expect(
+    scoreQuality(cases, samples, 3, new Set(["setup/prompt/local/50"])).firstOutput?.verdict,
+  ).toBe("incomplete");
 });
 
 it("reports missing rows, invalid outcomes, absolute and independent growth misses", () => {
@@ -36,12 +55,12 @@ it("reports missing rows, invalid outcomes, absolute and independent growth miss
       key: c.key,
       round,
       status: "valid",
-      ms: c.ceilingMs - 200,
+      ms: c.ceilingMs - limit.growth.ceilingMs - 1,
     })),
   );
   for (const sample of samples) {
-    if (sample.key === "install/skills/direct/50") sample.ms = 850;
-    if (sample.key === "show/mcps/local/50") sample.ms = 501;
+    if (sample.key === "install/skills/direct/50") sample.ms = limit.directChange.ceilingMs;
+    if (sample.key === "show/mcps/local/50") sample.ms = limit.inspect.ceilingMs + 1;
     if (sample.key === "list/local/50") sample.status = "wrong-outcome";
   }
   const report = scoreQuality(

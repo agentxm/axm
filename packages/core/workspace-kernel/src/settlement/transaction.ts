@@ -13,13 +13,11 @@ import type * as Context from "effect/Context";
  */
 
 import * as Cause from "effect/Cause";
-import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import type * as Semaphore from "effect/Semaphore";
+import * as Semaphore from "effect/Semaphore";
 import * as SynchronizedRef from "effect/SynchronizedRef";
 import { updateTransactionLedger } from "./ledger-admission.js";
 
@@ -244,178 +242,159 @@ export const runFilesystemTransaction = Effect.fnUntraced(function* <A, E, R>(
       (cause) => new WorkspaceDirectoryError({ path: workspaceDir, step: "inspect", cause }),
     ),
   );
-  const withAdmission = <Value, Error, Requirements>(
-    effect: Effect.Effect<Value, Error, Requirements>,
-  ) =>
-    Effect.uninterruptibleMask((restore) =>
-      Effect.gen(function* () {
-        const span = yield* Effect.makeSpan("axm.wait.workspace-admission");
-        const end = (exit: Exit.Exit<unknown, unknown>) =>
-          Effect.gen(function* () {
-            if (span.status._tag === "Ended") return;
-            span.end(yield* Clock.currentTimeNanos, exit);
-          });
-        const admitted = scope.admission.withPermits(1)(
-          end(Exit.void).pipe(Effect.andThen(effect)),
-        );
-        return yield* Effect.onExit(restore(admitted), end);
-      }),
-    );
+  const withAdmission = Semaphore.withPermitsTraced(
+    scope.admission,
+    1,
+    "axm.wait.workspace-admission",
+  );
   return yield* withAdmission(
-    Effect.gen(function* () {
-      return yield* Effect.scoped(
-        Effect.gen(function* () {
-          // The invocation-level transition hold already provides
-          // cross-process exclusion; acquiring here again would deadlock on
-          // our own lock.
-          if (Option.isNone(yield* scope.held)) {
-            const contention = yield* scope.acquire({ command: "workspace-transaction" });
-            if (Option.isSome(contention)) {
-              return yield* new TransitionLockUnavailable({
-                holder: Option.getOrUndefined(contention.value.holder),
-                waitedMillis: contention.value.waitedMillis,
-              });
-            }
-          }
-          const held = Option.getOrUndefined(yield* scope.held);
-          const claims = yield* makeBoundaryClaims(
-            workspaceDir,
-            scope.boundaryClaimsDirectory,
-          ).pipe(
-            Effect.provideService(FileSystem.FileSystem, fs),
-            Effect.provideService(Path.Path, path),
-            Effect.provideService(NativeEntryRemoval, scope.removal),
-          );
-          const isCompromised = () => claims.isCompromised() || (held?.isCompromised() ?? false);
-          const ledger = yield* SynchronizedRef.make(emptyLedger);
-          const context: WorkspaceTransactionContext = {
-            isTransitionCompromised: isCompromised,
-            claims,
-            fs,
-            path,
-            workspaceDir,
-            documentPaths: [path.resolve(scope.settingsPath), path.resolve(scope.lockPath)],
-            documentBackups: new WeakMap(),
-            nativeRoot: scope.nativeRoot ?? path.dirname(workspaceDir),
-            nativeRoots: scope.nativeRoots ?? [scope.nativeRoot ?? path.dirname(workspaceDir)],
-            nativeRootWitnesses: yield* scope.nativeRootWitnesses,
-            ledger,
-          };
-          // The store is removed only when nothing in it is still needed:
-          // a closure whose rollback failed leaves its pre-change
-          // snapshots preserved for manual recovery, and the typed
-          // restoration fact names this directory.
-          const removeSnapshotStore = SynchronizedRef.get(ledger).pipe(
-            Effect.flatMap((state) =>
-              state.snapshotDir === undefined || state.pendingRestorations.length > 0
-                ? Effect.void
-                : fs
-                    .remove(state.snapshotDir, { recursive: true, force: true })
-                    .pipe(Effect.ignore),
-            ),
-          );
-          // The compromise signal of the hold serializing this mutation:
-          // the invocation-level hold when one exists, else the one just
-          // acquired above. Mutation races against it and stops when
-          // ownership is lost.
-
-          // Interruptible like the business side: the race runs inside the
-          // uninterruptible rollback guard, and its loser must be
-          // interruptible for the race to settle.
-          const compromiseSignal = Effect.raceFirst(
-            held === undefined ? Effect.never : held.compromised,
-            claims.compromised,
-          ).pipe(Effect.interruptible);
-          const business = Effect.gen(function* () {
-            yield* Effect.forEach(
-              normalizedTargets(path, targets),
-              (target) => protectInContext(context, target, activeClosure),
-              { discard: true },
-            );
-            const value = yield* args.transition;
-            yield* args.validate(value);
-            return value;
-          }).pipe(
-            Effect.provideService(CurrentWorkspaceTransaction, Option.some(context)),
-            Effect.interruptible,
-          );
-
-          const retainAll = Effect.fnUntraced(function* (
-            cause: Cause.Cause<unknown>,
-            restorationCause: unknown,
-          ) {
-            const state = yield* SynchronizedRef.get(ledger);
-            const interruption = Cause.hasInterruptsOnly(cause);
-            return yield* new WorkspaceRestorationIncomplete({
-              terminationCause: interruption ? "interruption" : "failure",
-              transitionCause: cause,
-              restorationCause,
-              snapshotDir: state.snapshotDir,
-              recovery: [
-                ...(yield* recoveryEntries(fs, state.snapshots)),
-                ...state.pendingRestorations.flatMap((failure) => failure.recovery),
-              ],
-              retained: (restorationCause instanceof WorkspaceRestorationError &&
-              restorationCause.retained !== undefined
-                ? restorationCause.retained
-                : state.snapshots.map((snapshot) => snapshot.target)
-              ).map((target) => workspaceRelative(path, workspaceDir, target)),
+    Effect.scoped(
+      Effect.gen(function* () {
+        // The invocation-level transition hold already provides
+        // cross-process exclusion; acquiring here again would deadlock on
+        // our own lock.
+        if (Option.isNone(yield* scope.held)) {
+          const contention = yield* scope.acquire({ command: "workspace-transaction" });
+          if (Option.isSome(contention)) {
+            return yield* new TransitionLockUnavailable({
+              holder: Option.getOrUndefined(contention.value.holder),
+              waitedMillis: contention.value.waitedMillis,
             });
-          });
+          }
+        }
+        const held = Option.getOrUndefined(yield* scope.held);
+        const claims = yield* makeBoundaryClaims(workspaceDir, scope.boundaryClaimsDirectory).pipe(
+          Effect.provideService(FileSystem.FileSystem, fs),
+          Effect.provideService(Path.Path, path),
+          Effect.provideService(NativeEntryRemoval, scope.removal),
+        );
+        const isCompromised = () => claims.isCompromised() || (held?.isCompromised() ?? false);
+        const ledger = yield* SynchronizedRef.make(emptyLedger);
+        const context: WorkspaceTransactionContext = {
+          isTransitionCompromised: isCompromised,
+          claims,
+          fs,
+          path,
+          workspaceDir,
+          documentPaths: [path.resolve(scope.settingsPath), path.resolve(scope.lockPath)],
+          documentBackups: new WeakMap(),
+          nativeRoot: scope.nativeRoot ?? path.dirname(workspaceDir),
+          nativeRoots: scope.nativeRoots ?? [scope.nativeRoot ?? path.dirname(workspaceDir)],
+          nativeRootWitnesses: yield* scope.nativeRootWitnesses,
+          ledger,
+        };
+        // The store is removed only when nothing in it is still needed:
+        // a closure whose rollback failed leaves its pre-change
+        // snapshots preserved for manual recovery, and the typed
+        // restoration fact names this directory.
+        const removeSnapshotStore = SynchronizedRef.get(ledger).pipe(
+          Effect.flatMap((state) =>
+            state.snapshotDir === undefined || state.pendingRestorations.length > 0
+              ? Effect.void
+              : fs.remove(state.snapshotDir, { recursive: true, force: true }).pipe(Effect.ignore),
+          ),
+        );
+        // The compromise signal of the hold serializing this mutation:
+        // the invocation-level hold when one exists, else the one just
+        // acquired above. Mutation races against it and stops when
+        // ownership is lost.
 
-          // The mask/restore shape is load-bearing: the business runs in
-          // the restored (interruptible) region so an external termination
-          // request reaches it, while the settlement handlers — rollback,
-          // verification, and the typed retain path — run uninterruptibly
-          // and observe the interruption as a cause. A blanket mask would
-          // never deliver the interrupt to the parked business and the
-          // invocation could not stop.
-          return yield* Effect.uninterruptibleMask((restoreInterruptibility) =>
-            restoreInterruptibility(Effect.raceFirst(business, compromiseSignal)).pipe(
-              Effect.matchCauseEffect({
-                onFailure: (cause) => {
-                  const raceError = Option.getOrUndefined(Cause.findErrorOption(cause));
-                  if (raceError instanceof WorkspaceTransitionCompromised) {
-                    // Ownership is lost: restoring now could overwrite a
-                    // successor's work. Retain everything the failure left,
-                    // keep the snapshots, and fail typed.
-                    return retainAll(cause, raceError);
-                  }
-                  return (args.onRestorationStarted ?? Effect.void)
-                    .pipe(
-                      Effect.andThen(SynchronizedRef.get(ledger)),
-                      Effect.flatMap((state) =>
-                        restoreAll(context, state, state.snapshots, state.directoryMoves).pipe(
-                          Effect.andThen(verifySnapshots(fs, path, state.snapshots)),
-                          Effect.andThen(cleanupRetirements(fs, path, state.snapshots)),
-                        ),
-                      ),
-                    )
-                    .pipe(
-                      Effect.matchEffect({
-                        onFailure: (restorationCause) => retainAll(cause, restorationCause),
-                        onSuccess: () =>
-                          removeSnapshotStore.pipe(Effect.andThen(Effect.failCause(cause))),
-                      }),
-                    );
-                },
-                onSuccess: (value) =>
-                  SynchronizedRef.get(ledger).pipe(
-                    Effect.flatMap((state) =>
-                      state.pendingRestorations.length > 0
-                        ? Effect.void
-                        : cleanupRetirements(fs, path, state.snapshots),
-                    ),
-                    Effect.matchEffect({
-                      onFailure: (cause) => retainAll(Cause.fail(cause), cause),
-                      onSuccess: () => removeSnapshotStore.pipe(Effect.as(value)),
-                    }),
-                  ),
-              }),
-            ),
+        // Interruptible like the business side: the race runs inside the
+        // uninterruptible rollback guard, and its loser must be
+        // interruptible for the race to settle.
+        const compromiseSignal = Effect.raceFirst(
+          held === undefined ? Effect.never : held.compromised,
+          claims.compromised,
+        ).pipe(Effect.interruptible);
+        const business = Effect.gen(function* () {
+          yield* Effect.forEach(
+            normalizedTargets(path, targets),
+            (target) => protectInContext(context, target, activeClosure),
+            { discard: true },
           );
-        }),
-      );
-    }),
+          const value = yield* args.transition;
+          yield* args.validate(value);
+          return value;
+        }).pipe(
+          Effect.provideService(CurrentWorkspaceTransaction, Option.some(context)),
+          Effect.interruptible,
+        );
+
+        const retainAll = Effect.fnUntraced(function* (
+          cause: Cause.Cause<unknown>,
+          restorationCause: unknown,
+        ) {
+          const state = yield* SynchronizedRef.get(ledger);
+          const interruption = Cause.hasInterruptsOnly(cause);
+          return yield* new WorkspaceRestorationIncomplete({
+            terminationCause: interruption ? "interruption" : "failure",
+            transitionCause: cause,
+            restorationCause,
+            snapshotDir: state.snapshotDir,
+            recovery: [
+              ...(yield* recoveryEntries(fs, state.snapshots)),
+              ...state.pendingRestorations.flatMap((failure) => failure.recovery),
+            ],
+            retained: (restorationCause instanceof WorkspaceRestorationError &&
+            restorationCause.retained !== undefined
+              ? restorationCause.retained
+              : state.snapshots.map((snapshot) => snapshot.target)
+            ).map((target) => workspaceRelative(path, workspaceDir, target)),
+          });
+        });
+
+        // The mask/restore shape is load-bearing: the business runs in
+        // the restored (interruptible) region so an external termination
+        // request reaches it, while the settlement handlers — rollback,
+        // verification, and the typed retain path — run uninterruptibly
+        // and observe the interruption as a cause. A blanket mask would
+        // never deliver the interrupt to the parked business and the
+        // invocation could not stop.
+        return yield* Effect.uninterruptibleMask((restoreInterruptibility) =>
+          restoreInterruptibility(Effect.raceFirst(business, compromiseSignal)).pipe(
+            Effect.matchCauseEffect({
+              onFailure: (cause) => {
+                const raceError = Option.getOrUndefined(Cause.findErrorOption(cause));
+                if (raceError instanceof WorkspaceTransitionCompromised) {
+                  // Ownership is lost: restoring now could overwrite a
+                  // successor's work. Retain everything the failure left,
+                  // keep the snapshots, and fail typed.
+                  return retainAll(cause, raceError);
+                }
+                return (args.onRestorationStarted ?? Effect.void)
+                  .pipe(
+                    Effect.andThen(SynchronizedRef.get(ledger)),
+                    Effect.flatMap((state) =>
+                      restoreAll(context, state, state.snapshots, state.directoryMoves).pipe(
+                        Effect.andThen(verifySnapshots(fs, path, state.snapshots)),
+                        Effect.andThen(cleanupRetirements(fs, path, state.snapshots)),
+                      ),
+                    ),
+                  )
+                  .pipe(
+                    Effect.matchEffect({
+                      onFailure: (restorationCause) => retainAll(cause, restorationCause),
+                      onSuccess: () =>
+                        removeSnapshotStore.pipe(Effect.andThen(Effect.failCause(cause))),
+                    }),
+                  );
+              },
+              onSuccess: (value) =>
+                SynchronizedRef.get(ledger).pipe(
+                  Effect.flatMap((state) =>
+                    state.pendingRestorations.length > 0
+                      ? Effect.void
+                      : cleanupRetirements(fs, path, state.snapshots),
+                  ),
+                  Effect.matchEffect({
+                    onFailure: (cause) => retainAll(Cause.fail(cause), cause),
+                    onSuccess: () => removeSnapshotStore.pipe(Effect.as(value)),
+                  }),
+                ),
+            }),
+          ),
+        );
+      }),
+    ),
   );
 });

@@ -1,9 +1,7 @@
 /** In-process exclusion for file mutations shared by one invocation. */
 
 import * as Context from "effect/Context";
-import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as RcMap from "effect/RcMap";
@@ -41,28 +39,13 @@ export const makeWorkspaceFileWriteLocks = Effect.gen(function* () {
         // while another writer is still waiting for its permit.
         const { physical, confirm } = yield* selectWorkspaceFileLock(target, fs, path);
         const semaphore = yield* RcMap.get(locks, physical);
-        return yield* Effect.uninterruptibleMask((restore) =>
-          Effect.gen(function* () {
-            const span = yield* Effect.makeSpan("axm.wait.file-lock");
-            const end = (exit: Exit.Exit<unknown, unknown>) =>
-              Effect.gen(function* () {
-                if (span.status._tag === "Ended") return;
-                span.end(yield* Clock.currentTimeNanos, exit);
-              });
-            const admitted = semaphore.withPermits(1)(
-              end(Exit.void).pipe(
-                Effect.andThen(confirm),
-                Effect.flatMap((entry) =>
-                  underWorkspaceFileGrant(
-                    entry,
-                    typeof effect === "function" ? effect(entry) : effect,
-                  ),
-                ),
-              ),
-            );
-            return yield* Effect.onExit(restore(admitted), end);
-          }),
-        );
+        return yield* Effect.gen(function* () {
+          const entry = yield* confirm;
+          return yield* underWorkspaceFileGrant(
+            entry,
+            typeof effect === "function" ? effect(entry) : effect,
+          );
+        }).pipe(Semaphore.withPermitsTraced(semaphore, 1, "axm.wait.file-lock"));
       }),
     ).pipe(Effect.withSpan("axm.native.file-lock"));
   return { service: WorkspaceFileWriteLocks.of({ withLock }), retainedPaths: RcMap.keys(locks) };

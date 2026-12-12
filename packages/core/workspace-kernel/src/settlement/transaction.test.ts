@@ -1187,16 +1187,29 @@ describe("runWorkspaceTransaction", () => {
           transition: Ref.update(executed, (value) => value + 1),
           validate: () => Effect.void,
         });
+        const active = yield* Deferred.make<void>();
+        const release = yield* Deferred.make<void>();
+        const queued = yield* Deferred.make<void>();
+        const holder = yield* runWorkspaceTransactionInScope({
+          claimDefaultTargets: false,
+          transition: Deferred.succeed(active, undefined).pipe(
+            Effect.andThen(Deferred.await(release)),
+          ),
+          validate: () => Effect.void,
+        }).pipe(Effect.forkChild);
+        yield* Deferred.await(active);
         const pending = yield* Effect.withFiber((fiber) =>
           transition.pipe(
             Effect.withTracer(
               Tracer.make({
                 span(options) {
                   const span = new Tracer.NativeSpan(options);
+                  if (span.name !== "axm.wait.workspace-admission") return span;
+                  Deferred.doneUnsafe(queued, Effect.void);
                   const end = span.end.bind(span);
                   span.end = (time, exit) => {
                     end(time, exit);
-                    if (span.name === "axm.wait.workspace-admission") fiber.interruptUnsafe();
+                    fiber.interruptUnsafe();
                   };
                   return span;
                 },
@@ -1204,6 +1217,9 @@ describe("runWorkspaceTransaction", () => {
             ),
           ),
         ).pipe(Effect.forkChild);
+        yield* Deferred.await(queued);
+        yield* Deferred.succeed(release, undefined);
+        yield* Fiber.join(holder);
         expect(Exit.hasInterrupts(yield* Fiber.await(pending))).toBe(true);
         expect(yield* Ref.get(executed)).toBe(0);
         yield* transition;

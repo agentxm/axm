@@ -4,9 +4,7 @@
  */
 
 import * as ServiceMap from "effect/Context";
-import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
 import * as Semaphore from "effect/Semaphore";
 import { beginWorkspaceDocumentWrite, type WorkspaceDocumentsService } from "./documents.js";
 import * as Schema from "effect/Schema";
@@ -27,20 +25,10 @@ export class WorkspaceStateShared extends ServiceMap.Service<
 export const withWorkspaceStateWrite =
   (mutex: Semaphore.Semaphore, owner: "settings" | "desired-state" | "accepted-resolution") =>
   <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
-    Effect.uninterruptibleMask((restore) =>
-      Effect.gen(function* () {
-        const span = yield* Effect.makeSpan("axm.wait.document-writer", {
-          attributes: { "axm.wait.owner": owner },
-        });
-        const end = (exit: Exit.Exit<unknown, unknown>) =>
-          Effect.gen(function* () {
-            if (span.status._tag === "Ended") return;
-            span.end(yield* Clock.currentTimeNanos, exit);
-          });
-        const admitted = mutex.withPermits(1)(
-          end(Exit.void).pipe(Effect.andThen(beginWorkspaceDocumentWrite), Effect.andThen(effect)),
-        );
-        return yield* Effect.onExit(restore(admitted), end);
+    beginWorkspaceDocumentWrite.pipe(
+      Effect.andThen(effect),
+      Semaphore.withPermitsTraced(mutex, 1, "axm.wait.document-writer", {
+        attributes: { "axm.wait.owner": owner },
       }),
     );
 

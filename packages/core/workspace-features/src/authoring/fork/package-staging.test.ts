@@ -68,9 +68,11 @@ it.effect(
         expect(data.read("source.md")).toBe("selected");
       });
       yield* prepareWorkspaceRead("observations", check).pipe(
-        Effect.provide(recordingAuthoringWorkspaceLayer(data)),
         Effect.provide(
-          ConfigProvider.layer(ConfigProvider.fromEnv({ env: { AXM_USER_HOME: home } })),
+          Layer.provideMerge(
+            recordingAuthoringWorkspaceLayer(data),
+            ConfigProvider.layer(ConfigProvider.fromEnv({ env: { AXM_USER_HOME: home } })),
+          ),
         ),
       );
     }),

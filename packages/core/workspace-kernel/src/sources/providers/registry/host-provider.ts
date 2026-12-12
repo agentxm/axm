@@ -69,7 +69,10 @@ import type {
   RegistrySource,
   RegistrySourceHost,
 } from "@agentxm/extension-model/unstable/sources/types";
-import { makeThrottledUnitProgress } from "../../../operations/index.js";
+import {
+  makeThrottledUnitProgress,
+  type AcceptedContentObservation,
+} from "../../../operations/index.js";
 import { extractRegistryArchive, registryPackageDirectory } from "./prepared-package.js";
 
 type RegistryProviderRequirements =
@@ -557,12 +560,10 @@ const toExtensionRef = (
   }
 };
 
-/** Map ExtensionRef type to ExtensionType. */
-const refRegistryType = (ref: ExtensionRef): ExtensionType => ref.type;
-
-const fetchRegistryExtension = Effect.fnUntraced(function* (
+export const fetchRegistryExtension = Effect.fnUntraced(function* (
   client: RegistryClient,
   ref: ExtensionRef,
+  accepted?: ReadonlyArray<AcceptedContentObservation>,
 ) {
   if (ref.refType !== "registry") {
     return yield* new SourceNetworkFailure({
@@ -572,8 +573,7 @@ const fetchRegistryExtension = Effect.fnUntraced(function* (
 
   // The Registry serves the package under the ref's own name, which may
   // differ from the workspace name its manifest gives it.
-  const { owner, version, integrity: expectedIntegrity, name } = ref;
-  const type = refRegistryType(ref);
+  const { owner, version, integrity: expectedIntegrity, name, type } = ref;
   const reportProgress = yield* makeThrottledUnitProgress({ unit: "bytes" });
 
   const packageArgs: GetExtensionPackageArgs = Option.match(expectedIntegrity, {
@@ -599,7 +599,7 @@ const fetchRegistryExtension = Effect.fnUntraced(function* (
       onProgress: (progress) => reportProgress(progress.done, progress.total, progress.attempt),
     }),
   });
-  const directory = yield* registryPackageDirectory(client, ref, packageArgs);
+  const directory = yield* registryPackageDirectory(client, ref, packageArgs, accepted);
   return { directory } satisfies ExtensionFiles;
 }, withBufferedArchiveBudget);
 

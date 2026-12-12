@@ -4,6 +4,7 @@ import { resolveHookImplementation } from "@agentxm/extension-model/unstable/hoo
 import { platform } from "node:os";
 import {
   observeSourceRefContentKey,
+  observeAcceptedContent,
   retireCanonicalDirectory,
 } from "@agentxm/workspace-kernel/acquisition";
 import {
@@ -44,9 +45,8 @@ import {
   type DesiredStateGraph,
   validatePathSafety,
   capturedManifestFor,
-  isRegistryLockEntry,
+  registryEntrySelects,
   type LockEntry,
-  usableAcceptedCanonicalCapturing,
   WorkspaceOperations,
   workspaceReadPhaseFor,
 } from "@agentxm/workspace-kernel/workspace-state";
@@ -102,10 +102,7 @@ import {
   resolveHookConfiguration,
   requiredHookRuntimeFiles,
 } from "@agentxm/extension-model/unstable/hooks/manifest-schema";
-import type {
-  HookExtensionRef,
-  RegistryHookRef,
-} from "@agentxm/extension-model/unstable/extensions/refs/hook";
+import type { HookExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/hook";
 import {
   assertNativeMutationWithinRoots,
   nativeAuthorityRoots,
@@ -652,62 +649,6 @@ export const HookManagerLive = Layer.effect(
     }
 
     /**
-     * One observation of the Hook's accepted package, as a frozen fact of
-     * what it found, beside what that observation read for its caller: the
-     * manifest it decoded and, when `digestAcceptedTree` asks for them, the
-     * digests of the accepted tree it walked.
-     */
-    const observeAcceptedHook = (
-      name: string,
-      digestAcceptedTree?: (accepted: LockEntry) => boolean,
-    ) =>
-      usableAcceptedCanonicalCapturing({
-        type: "hook",
-        name,
-        ...(digestAcceptedTree === undefined ? {} : { digestAcceptedTree }),
-      }).pipe(
-        Effect.mapError(
-          (cause) =>
-            new HookDefinitionInvalid({
-              detail: `Accepted hook extension ${name} could not be inspected`,
-              cause,
-            }),
-        ),
-        Effect.flatMap(({ usable: canonical, manifest, digests }) =>
-          Effect.gen(function* () {
-            const observed: AcceptedContentObservation = Object.freeze({
-              type: "hook",
-              name,
-              ...(Option.isSome(canonical)
-                ? {
-                    usable: Object.freeze({
-                      path: canonical.value.observation.path,
-                      contentKey: yield* observeSourceRefContentKey(canonical.value.ref),
-                    }),
-                  }
-                : {}),
-            });
-            return { observed, captured: { manifest, digests } };
-          }),
-        ),
-      );
-
-    /**
-     * Whether the accepted row names exactly the content `ref` selects: the
-     * same Registry endpoint, package, version, archive integrity and
-     * publisher binding, as the content key of the ref restored from it.
-     */
-    const acceptedRowSelects = (accepted: LockEntry, ref: RegistryHookRef): boolean =>
-      isRegistryLockEntry(accepted) &&
-      accepted.source.url.href === ref.source.location.href &&
-      accepted.identity.owner === ref.owner &&
-      accepted.identity.name === ref.name &&
-      accepted.resolved.version === ref.version &&
-      accepted.resolved.publisherBindingId === ref.publisherBindingId &&
-      (accepted.resolved.integrity.length > 0 ? accepted.resolved.integrity : undefined) ===
-        Option.getOrUndefined(ref.integrity);
-
-    /**
      * The package root a ref is read from, with the accepted-package
      * observation that chose it for a Registry ref. An observation `handed` in
      * by the same owner call for this Hook decides instead of observing again.
@@ -727,7 +668,18 @@ export const HookManagerLive = Layer.effect(
         );
         const { observed, captured } =
           handedObservation === undefined
-            ? yield* observeAcceptedHook(ref.hook.name, digestAcceptedTree)
+            ? yield* observeAcceptedContent(
+                { type: "hook", name: ref.hook.name },
+                digestAcceptedTree,
+              ).pipe(
+                Effect.mapError(
+                  (cause) =>
+                    new HookDefinitionInvalid({
+                      detail: `Accepted hook extension ${ref.hook.name} could not be inspected`,
+                      cause,
+                    }),
+                ),
+              )
             : { observed: handedObservation, captured: undefined };
         if (
           observed.usable !== undefined &&
@@ -1415,7 +1367,8 @@ export const HookManagerLive = Layer.effect(
                   ref,
                   undefined,
                   ref.refType === "registry"
-                    ? (accepted) => preparedHash === undefined && acceptedRowSelects(accepted, ref)
+                    ? (accepted) =>
+                        preparedHash === undefined && registryEntrySelects(accepted, ref)
                     : undefined,
                 );
                 // The decode the caller made of this same package's hook

@@ -185,13 +185,7 @@ export const acquireCanonicalForRef = <E = never>(
             canonicalPath: args.canonicalPath,
             requested:
               ref.refType === "registry"
-                ? {
-                    refType: "registry",
-                    owner: ref.owner,
-                    name: ref.name,
-                    version: ref.version,
-                    publisherBindingId: ref.publisherBindingId,
-                  }
+                ? ref
                 : ref.refType === "http"
                   ? {
                       refType: "http",

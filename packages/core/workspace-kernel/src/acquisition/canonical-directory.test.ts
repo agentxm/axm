@@ -41,9 +41,19 @@ class InjectedFailure extends Data.TaggedError("InjectedFailure")<{
 
 const requestedReview = {
   refType: "registry",
-  owner: "@acme",
-  name: "review",
-  version: "1.0.0",
+  type: "hook",
+  hook: { name: extensionName("review") },
+  source: {
+    type: "registry",
+    name: "test",
+    owner: Option.some(handle("@acme")),
+    location: decodeRegistryEndpointSync("https://registry.agentxm.ai"),
+  },
+  owner: handle("@acme"),
+  name: extensionName("review"),
+  version: exactVersion("1.0.0"),
+  integrity: Option.some("sha512-archive"),
+  packages: [],
   publisherBindingId: "binding-1",
 } as const;
 
@@ -305,7 +315,7 @@ describe("package materialization helpers", () => {
     ),
   );
 
-  it.effect("re-materializes when the accepted version is not the requested one", () =>
+  it.effect("keeps an intact Registry tree only for its exact archive and authority", () =>
     run(
       Effect.gen(function* () {
         const installedPath = nodePath.join(
@@ -320,14 +330,28 @@ describe("package materialization helpers", () => {
         nodeFs.writeFileSync(nodePath.join(installedPath, "review.md"), "accepted");
         const accepted = yield* computeMaterializedTreeIntegrity(installedPath);
 
-        const reuse = yield* reusableIntegrity({
+        const args = {
           canonicalPath: installedPath,
           requested: requestedReview,
-          accepted: acceptedReview("0.9.0", accepted),
+          accepted: acceptedReview("1.0.0", accepted),
           force: false,
-        });
-
-        expect(reuse).toEqual(Option.none());
+        };
+        expect(yield* reusableIntegrity(args)).toEqual(Option.some(accepted));
+        for (const requested of [
+          { ...requestedReview, version: exactVersion("1.1.0") },
+          { ...requestedReview, integrity: Option.some("sha512-different") },
+          { ...requestedReview, integrity: Option.none<string>() },
+          { ...requestedReview, publisherBindingId: "binding-2" },
+          {
+            ...requestedReview,
+            source: {
+              ...requestedReview.source,
+              location: decodeRegistryEndpointSync("https://other.example"),
+            },
+          },
+        ]) {
+          expect(selectCanonicalTreeForReuse({ ...args, requested })).toBeUndefined();
+        }
       }),
     ),
   );

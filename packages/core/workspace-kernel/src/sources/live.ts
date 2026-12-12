@@ -44,7 +44,8 @@ import {
   SourceNotResolvable,
   type SourceResolutionFailure,
 } from "./errors.js";
-import { makeWorkspaceObservation } from "../operations/index.js";
+import { fetchRegistryExtension } from "./providers/registry/host-provider.js";
+import { makeWorkspaceObservation, type AcceptedContentObservation } from "../operations/index.js";
 import { acquireArchiveDirectory } from "./shared-acquisitions.js";
 import { ArtifactHttpClient } from "./http-download.js";
 import {
@@ -283,9 +284,10 @@ export const SourceHostProvidersLive: Layer.Layer<
     };
 
     const fetchImpl = (
-      source: Source,
       ref: ExtensionRef,
+      accepted?: ReadonlyArray<AcceptedContentObservation>,
     ): Effect.Effect<AcquiredSourceFiles, SourceResolutionFailure, Scope.Scope> => {
+      const source = ref.source;
       switch (source.type) {
         case "http":
           return httpProvider.fetch(source, ref).pipe(Effect.provide(depLayer));
@@ -294,7 +296,10 @@ export const SourceHostProvidersLive: Layer.Layer<
         case "git":
           return gitProvider.fetch(source, ref).pipe(withGitSourceFiles);
         case "registry":
-          return registryMetaProvider.fetch(source, ref).pipe(Effect.provide(depLayer));
+          return registryClients.forEndpoint(source.location).pipe(
+            Effect.flatMap((client) => fetchRegistryExtension(client, ref, accepted)),
+            Effect.provide(depLayer),
+          );
         case "workspace":
           return Effect.fail(
             new SourceNotResolvable({
@@ -383,7 +388,7 @@ export const SourceHostProvidersLive: Layer.Layer<
                   componentPath,
                 };
               }).pipe(Effect.withSpan("SourceHostProviders.checkRetainedPlacement"));
-        const files = retained ?? (yield* fetchImpl(ref.source, ref));
+        const files = retained ?? (yield* fetchImpl(ref));
         if (ref.refType !== "local" && retained === undefined) return files;
         // Path sources are mutable. The transition consumes captured bytes,
         // while its normal under-lock freshness check still covers the path.
@@ -437,7 +442,7 @@ export const SourceHostProvidersLive: Layer.Layer<
       // A fetch under the workspace transition is remote retrieval: it
       // consumes the acquired tree, and the transition refuses any the plan
       // did not select.
-      fetch: (ref) =>
+      fetch: (ref, accepted) =>
         acquiredFilesForRef(ref, "remote").pipe(
           Effect.mapError(
             (cause) =>
@@ -445,7 +450,7 @@ export const SourceHostProvidersLive: Layer.Layer<
           ),
           Effect.flatMap(
             Option.match({
-              onNone: () => fetchImpl(ref.source, ref),
+              onNone: () => fetchImpl(ref, accepted),
               onSome: (files) => Effect.succeed(files),
             }),
           ),

@@ -7,10 +7,14 @@ import * as Effect from "effect/Effect";
 import * as Path from "effect/Path";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
-import type { TreeIntegrity } from "../workspace-state/index.js";
+import {
+  usableAcceptedCanonicalCapturing,
+  type LockEntry,
+  type TreeIntegrity,
+} from "../workspace-state/index.js";
 import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 import type { ExtensionFiles } from "@agentxm/extension-model/unstable/sources/source-host-provider";
-import type { StepFailure } from "../operations/index.js";
+import type { AcceptedContentObservation, StepFailure } from "../operations/index.js";
 import { PackageMaterializationFailed } from "./errors.js";
 import {
   gitTransportContextFingerprint,
@@ -100,6 +104,31 @@ export const observeSourceRefContentKey = (ref: ExtensionRef) =>
   ref.refType === "git-hosted"
     ? Effect.map(selectedGitTransportFingerprint, (digest) => contentKeyFor(ref, () => digest))
     : Effect.sync(() => sourceRefContentKey(ref));
+
+/** Retain the facts and reads of one accepted package inspection in its planning phase. */
+export const observeAcceptedContent = Effect.fnUntraced(function* (
+  { type, name }: Pick<AcceptedContentObservation, "type" | "name">,
+  digestAcceptedTree?: (accepted: LockEntry) => boolean,
+) {
+  const { usable, manifest, digests } = yield* usableAcceptedCanonicalCapturing({
+    type,
+    name,
+    ...(digestAcceptedTree === undefined ? {} : { digestAcceptedTree }),
+  });
+  const observed: AcceptedContentObservation = Object.freeze({
+    type,
+    name,
+    ...(Option.isSome(usable)
+      ? {
+          usable: Object.freeze({
+            path: usable.value.observation.path,
+            contentKey: yield* observeSourceRefContentKey(usable.value.ref),
+          }),
+        }
+      : {}),
+  });
+  return { observed, captured: { manifest, digests } };
+});
 
 export interface AcquiredContentService {
   /** Bounded by the candidate's selected source packages; discarded after execution. */

@@ -1,8 +1,10 @@
 Previewing publish  as @acme, to agentxm
+Publish preview blocked. Nothing uploaded  1 failed, exit 1
 
-     Extension                     Version   Plan     Detail
- ✖   @acme/skills/code-review      1.4.0     failed   candidate is invalid
+     Extension                     Plan     Detail
+ ✖   @acme/skills/code-review      failed   candidate is invalid
      skill.json is missing a required version.
 
-Failed to publish 1 extension  no changes made, 1 failed, exit 1
---verbose for details
+Next
+     axm publish @acme/skills/code-review --preview
+       Preview again after adding the version

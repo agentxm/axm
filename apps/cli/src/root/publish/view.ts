@@ -172,17 +172,43 @@ const detailOf = (
 
 const dim = (text: string): FormatLine => textFormat.paragraph({ tone: "dim", text });
 
+const visibilityOf = (item: PublishResultItem) =>
+  item.visibility === undefined
+    ? undefined
+    : `${item.visibility.value} (${publishVisibilityOrigin(item.visibility.disposition, item.visibility.source)})`;
+
+const sourceOf = (item: PublishResultItem) =>
+  item.sourceState === undefined
+    ? undefined
+    : publishSourceState(item.sourceState.status, item.sourceState.revision);
+
+/** A preview can share a fact only if it applies to every proposed upload. */
+const sharedFact = (
+  items: ReadonlyArray<Placed>,
+  read: (item: PublishResultItem) => string | undefined,
+) => {
+  const first = items[0];
+  if (first === undefined) return undefined;
+  const value = read(first.item);
+  return items.every(({ item }) => read(item) === value) ? value : undefined;
+};
+
+const sourceChanges = (source: NonNullable<PublishResultItem["sourceState"]>): Lines => [
+  ...source.differences.map(({ path, change }) => dim(`${change} ${path}`)),
+  ...(source.truncated
+    ? [dim(count(source.differenceCount - source.differences.length, "more path"))]
+    : []),
+];
+
 /**
- * The evidence behind one row, shown at verbose level: how it settled, where
- * its visibility came from, how its source compares with Git HEAD, what its
- * archive holds, and where it falls in dependency order.
+ * Additional evidence at verbose level: how a row settled, what its archive
+ * holds and where it falls in dependency order.
  */
 const evidenceOf = (
   item: PublishResultItem,
   standing: Standing,
   setItem: SetItem | undefined,
 ): Lines => {
-  const source = item.sourceState;
   const archive = item.archive;
   return [
     ...(standing === "to-publish" || standing === "published" || standing === "already-published"
@@ -199,24 +225,6 @@ const evidenceOf = (
     ...(item.settlement === undefined || item.settlement === "response"
       ? []
       : [dim(`settled by ${item.settlement}`)]),
-    ...(item.visibility === undefined
-      ? []
-      : [
-          dim(
-            `visibility ${item.visibility.value} ${publishVisibilityOrigin(item.visibility.disposition, item.visibility.source)}`,
-          ),
-        ]),
-    ...(source === undefined
-      ? []
-      : [
-          dim(
-            `source ${publishSourceState(source.status, source.revision)} at ${source.directory}`,
-          ),
-          ...source.differences.map(({ path, change }) => dim(`${change} ${path}`)),
-          ...(source.truncated
-            ? [dim(`${count(source.differenceCount - source.differences.length, "more path")}`)]
-            : []),
-        ]),
     ...(archive === undefined
       ? []
       : [
@@ -292,16 +300,47 @@ const ledgerColumns = (mode: PublishResult["mode"]): ReadonlyArray<LedgerColumn>
 /** Rows whose reason and safe correlation facts remain actionable even in quiet output. */
 const UNSETTLED: ReadonlySet<Standing> = new Set(["failed", "unconfirmed", "blocked", "not-tried"]);
 
-const placedRow = (placed: Placed, mode: PublishResult["mode"], detailed: boolean): LedgerRow => {
+const placedRow = (
+  placed: Placed,
+  mode: PublishResult["mode"],
+  detailed: boolean,
+  shared: { readonly source: string | undefined; readonly visibility: string | undefined },
+): LedgerRow => {
   const message = placed.item.message;
   // Why an extension failed is what a reader acts on, so it takes the row's
   // own reason slot, which every ledger paints beneath its row at every width.
   const reason = message === undefined || !UNSETTLED.has(placed.standing) ? undefined : message;
-  const children: Lines = detailed
-    ? evidenceOf(placed.item, placed.standing, placed.setItem)
-    : UNSETTLED.has(placed.standing) && placed.item.cause?.requestId !== undefined
-      ? [dim(`request ${placed.item.cause.requestId}`)]
-      : [];
+  const { item, standing } = placed;
+  const preview = standing === "to-publish";
+  const visibility = visibilityOf(item);
+  const source = item.sourceState;
+  const showSource =
+    source !== undefined &&
+    (detailed ||
+      standing === "blocked" ||
+      (preview && (shared.source === undefined || source.status !== "matches-head")));
+  const children: Lines = [
+    ...(visibility !== undefined &&
+    (detailed || preview) &&
+    (!preview || shared.visibility === undefined)
+      ? [dim(`visibility ${visibility}`)]
+      : []),
+    ...(showSource
+      ? [
+          dim(
+            preview && shared.source !== undefined
+              ? `directory ${source.directory}`
+              : `source ${publishSourceState(source.status, source.revision)} at ${source.directory}`,
+          ),
+          ...sourceChanges(source),
+        ]
+      : []),
+    ...(detailed
+      ? evidenceOf(item, standing, placed.setItem)
+      : UNSETTLED.has(standing) && item.cause?.requestId !== undefined
+        ? [dim(`request ${item.cause.requestId}`)]
+        : []),
+  ];
   return {
     mark: markOf(placed.standing),
     cells: [
@@ -349,10 +388,22 @@ const publishLedger = (
   const taken = placed.filter((entry) => entry.standing !== "skipped");
   const skipped = placed.filter((entry) => entry.standing === "skipped");
   const left = skipped.length + omitted.length;
+  const uploading = placed.filter((entry) => entry.standing === "to-publish");
+  const shared = {
+    source: sharedFact(uploading, sourceOf),
+    visibility: sharedFact(uploading, visibilityOf),
+  };
+  const fields = [
+    ...(shared.visibility === undefined ? [] : [{ label: "Visibility", value: shared.visibility }]),
+    ...(shared.source === undefined ? [] : [{ label: "Source", value: shared.source }]),
+  ];
   const rows = [
-    ...taken.map((entry) => placedRow(entry, mode, detailed)),
+    ...taken.map((entry) => placedRow(entry, mode, detailed, shared)),
     ...(detailed
-      ? [...skipped.map((entry) => placedRow(entry, mode, detailed)), ...omitted.map(decisionRow)]
+      ? [
+          ...skipped.map((entry) => placedRow(entry, mode, detailed, shared)),
+          ...omitted.map(decisionRow),
+        ]
       : []),
   ];
   if (rows.length === 0) return [];
@@ -373,52 +424,8 @@ const publishLedger = (
             ],
           }),
     }),
+    ...(fields.length === 0 ? [] : [textFormat.fields({ fields })]),
   ];
-};
-
-/**
- * The facts a preview states once for the whole publication rather than on
- * every row: which visibility each new extension gets and where that came
- * from, and how the source compares with Git HEAD.
- */
-const planFields = (placed: ReadonlyArray<Placed>): Lines => {
-  const uploading = placed.filter((entry) => entry.standing === "to-publish");
-  const visibility = distinct(
-    uploading.flatMap(({ item }) =>
-      item.visibility === undefined
-        ? []
-        : [
-            `${item.visibility.value} (${publishVisibilityOrigin(item.visibility.disposition, item.visibility.source)})`,
-          ],
-    ),
-  );
-  const sources = uploading.flatMap(({ item }) =>
-    item.sourceState === undefined ? [] : [item.sourceState],
-  );
-  const sourcePhrases = distinct(
-    sources.map((source) => publishSourceState(source.status, source.revision)),
-  );
-  const [onlySource] = sourcePhrases;
-  const source =
-    sourcePhrases.length === 0
-      ? undefined
-      : sourcePhrases.length === 1 && onlySource !== undefined
-        ? onlySource
-        : joined(
-            (["matches-head", "differs-from-head", "no-head"] as const).map((status) => {
-              const matching = sources.filter((candidate) => candidate.status === status).length;
-              return matching === 0
-                ? undefined
-                : `${String(matching)} ${publishSourceState(status, undefined)}`;
-            }),
-          );
-  const fields = [
-    ...(visibility.length === 0
-      ? []
-      : [{ label: "Visibility", value: visibility.join(PROSE_SEPARATOR) }]),
-    ...(source === undefined ? [] : [{ label: "Source", value: source }]),
-  ];
-  return fields.length === 0 ? [] : [textFormat.fields({ fields })];
 };
 
 /**
@@ -516,9 +523,8 @@ export interface PublishDocOptions {
 }
 
 /**
- * The publish result as one record: a title line, one ledger of the
- * extensions the run took up, the facts a preview states once, the conditions
- * that deserve attention, and a verdict. A preview's ledger is the plan; an
+ * A publish result leads with the verdict, then the ledger and any
+ * conditions that deserve attention. A preview's ledger is the plan; an
  * apply's is what happened. The evidence behind each row is its children, shown
  * at verbose level.
  */
@@ -578,6 +584,7 @@ export const publishDoc = (result: PublishResult, options: PublishDocOptions): L
     return noChange && !needsAttention
       ? []
       : [
+          ...settled,
           ...unresolved.map((entry): FormatLine =>
             textFormat.callout({
               tone: entry.standing === "failed" ? "error" : "warn",
@@ -607,17 +614,19 @@ export const publishDoc = (result: PublishResult, options: PublishDocOptions): L
             }),
           ),
           ...(needsAttention ? attentionDoc(result) : []),
-          ...settled,
           ...(needsAttention ? next : []),
         ];
   }
   return operationResultDoc({
     title: ledger.length === 0 ? [] : publishTitleDoc(result),
-    body: [...ledger, ...(preview && ledger.length > 0 ? planFields(placed) : [])],
+    body: ledger,
+    verdictFirst: true,
     conditions: attentionDoc(result),
     verdict: settled,
     after:
-      preview && !detailed && ledger.length > 0 && omitted.length === 0 ? [dim(DETAIL_HINT)] : [],
+      preview && options.exitCode === 0 && !detailed && ledger.length > 0 && omitted.length === 0
+        ? [dim(DETAIL_HINT)]
+        : [],
     next: nextActions,
   });
 };

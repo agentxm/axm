@@ -33,7 +33,7 @@ const release = (name: string, fields: Readonly<Record<string, unknown>> = {}) =
   presence: satisfied,
   identity: noExpectation,
   archive: satisfied,
-  observed,
+  ...(fields["presence"] === undefined ? { observed } : {}),
   ...fields,
 });
 
@@ -56,11 +56,7 @@ const documentOf = (
   return { ...decoded, verdict: decideReleaseVerdict(decoded.releases) };
 };
 
-/**
- * Release verification as a result: the registry on the title line, one row
- * per release, what the registry reported as one condition, and the verdict
- * last. A missing version is the row that needs attention.
- */
+/** Missing versions and incomplete archive checks share one affected release. */
 export default galleryModule(
   {
     name: "ref-verify--verified",
@@ -78,12 +74,14 @@ export default galleryModule(
             finding: "version-missing",
           },
           archive: {
-            coverage: { state: "not-applicable", reason: "The version is not listed." },
-            conclusion: "not-applicable",
+            coverage: {
+              state: "incomplete",
+              reasons: ["No archive was read because the selected version is not listed."],
+            },
+            conclusion: "unknown",
           },
         }),
       ]),
-      [{ description: "Publish the missing version", cmd: "axm publish @acme/skills/standup" }],
     ),
   },
 );

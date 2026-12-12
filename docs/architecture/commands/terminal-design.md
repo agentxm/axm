@@ -21,14 +21,19 @@ the question a person asked even when they save stdout and read it later.
 
 - Print a scalar value on its own line. For a single outcome, give the
   disposition and the facts needed to act on it.
+- Lead with the outcome of a mutation. Qualify partial success and limited
+  delivery immediately. Group failures by cause with the affected names,
+  versions and recovery. Scope restoration to the changes it covered.
 - Use aligned rows when a person needs to compare changes. Group pack members
   with their owner. Summarize repeated unchanged or unselected rows once.
+  In verbose output, put their full lists after changes and exceptions.
   A successful update needs the changed identities, versions and totals.
   Reserve paths and per-file evidence for detailed output unless they affect
   a decision or recovery.
 - Group related warnings. Keep each affected identity and migration command
-  distinct. Name the policy exception once for releases allowed by the same
-  rule. Verbose output can add publication times and dependency chains.
+  distinct. Group early releases only when the policy, waiting period and
+  eligibility time match. Keep publication times and dependency chains in
+  verbose output.
 - On failure, name the affected item, what happened, what changed and a safe
   recovery when one exists. Offer a next command only when it advances the task.
 - Use direct verbs. Reserve success for confirmed outcomes. Keep a pending
@@ -37,8 +42,10 @@ the question a person asked even when they save stdout and read it later.
 ## Show work and decisions
 
 Short commands usually need only their result. On a terminal, a longer
-operation may print one line of current activity. Retries, waits and exceptions
-can merit their own lines. Verbose mode records more phase and unit detail.
+operation may print a verb, a progress measure, the current item and elapsed
+time. Report retries, blockers and the first actionable failure as they occur.
+Subsequent failures can refer to that cause until the standalone result.
+Verbose mode adds phase totals.
 Quiet mode keeps decisions, required instructions and actionable failures.
 
 Print the candidate and material risks before requesting approval. Effect
@@ -53,9 +60,10 @@ width. AXM formats its own result rows, prose, copyable values and diagnostics.
 Views return lines or formatting functions. They use the actual destination's
 width and style when the result is written.
 
-- Measure display cells. Preserve distinguishing names and move secondary
-  fields below a row if space runs out. Wrap prose and paths at useful
-  boundaries. Leave commands, URLs and verbatim content intact for copying.
+- Measure display cells. Omit empty columns. Keep full publisher and extension
+  identities on narrow screens by stacking values beneath them. Say which
+  optional columns were hidden. Wrap prose and paths at useful boundaries.
+  Leave identifiers, commands, URLs and verbatim content intact for copying.
 - Detect stdout and stderr separately. A redirected stream receives natural
   width text with no terminal escapes. A redirected result can coexist with
   an interactive stderr prompt.

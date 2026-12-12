@@ -134,7 +134,9 @@ a user or agent can choose an ordinary operation.
 Effect CLI builds the command help document and its default formatter lays
 out human help with a summary of global flags. Command metadata supplies
 parameter constraints and descriptions. AXM adds output policy, schema
-discovery and related topics where available.
+discovery and related topics where available. On a usage error, keep the
+problem, a short synopsis and the most useful correction together. Link to
+the selected command's full help for the rest of its options.
 
 `toJsonHelpDoc` projects the same command information into AXM's published
 machine help shape. Human layout changes leave that contract independent.

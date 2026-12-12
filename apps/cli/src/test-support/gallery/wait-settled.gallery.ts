@@ -1,3 +1,4 @@
+import * as textFormat from "../../screen/paint-text.js";
 import type { Lines } from "../../screen/doc.js";
 import { waitSettled } from "../../screen/wait/view.js";
 import type { WaitView } from "../../screen/wait/wait.js";
@@ -18,7 +19,10 @@ const publicationAuthorization: WaitView = {
  */
 const waitSettledFixture: Lines = [
   ...waitSettled({ ...publicationAuthorization, label: "Terminal sign-in" }, 48_200),
+  textFormat.headline({ tone: "ok", text: "Signed in as @acme" }),
+  textFormat.blank,
   ...waitSettled(publicationAuthorization, 12_400),
+  textFormat.headline({ tone: "warn", text: "Publication declined. Nothing uploaded." }),
 ];
 
 export default galleryModule({

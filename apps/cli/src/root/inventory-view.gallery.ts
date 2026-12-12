@@ -10,7 +10,19 @@ const hook = (
 ): SourcedListRow => ({
   name,
   agents: ["claude-code"],
-  agentOutcomes: [],
+  agentOutcomes:
+    facts.lifecycle === "unmanaged"
+      ? []
+      : [
+          {
+            agentId: "claude-code",
+            extensionType: "hook",
+            name,
+            outcome: "current",
+            reasonCode: "supported",
+            reason: "The configured projection is current.",
+          },
+        ],
   ...facts,
 });
 
@@ -40,8 +52,7 @@ const hooks: ReadonlyArray<SourcedListRow> = [
 
 /**
  * A per-type inventory: the shared sourced-row columns, the inventory's facts
- * as one summary the painter joins, and what it could not observe as a
- * condition after it.
+ * as one summary and an incomplete read that qualifies the inventory.
  */
 export default galleryModule({
   name: "a-read--type-inventory",
@@ -56,12 +67,16 @@ export default galleryModule({
       },
       "hook",
     ),
-    conditions: inventoryDiagnosticsDoc({
-      observationDiagnostics: [
-        { code: "unreadable", path: ".codex/hooks.json", message: "The file is not valid JSON" },
-      ],
-      items: [],
-    }),
+    conditions: inventoryDiagnosticsDoc(
+      {
+        observationDiagnostics: [
+          { code: "unreadable", path: ".codex/hooks.json", message: "The file is not valid JSON" },
+        ],
+        items: [],
+      },
+      "hook",
+      hooks.length,
+    ),
     empty: { statement: "No hooks found" },
   }),
 });

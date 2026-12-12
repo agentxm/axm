@@ -20,7 +20,6 @@ import { agentFlag, jsonFlag, replaceUnrecordedFlag, Verbosity } from "../cli-fl
 
 import { processOutcome, withArgvTracking } from "../cli-runtime/index.js";
 
-import type { TelemetryMode } from "../telemetry/index.js";
 import { setupTelemetryMode, setupTelemetryNotice } from "./setup/telemetry-notice.js";
 import { ExitCode } from "../app-error/index.js";
 import { type WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
@@ -94,10 +93,9 @@ const setupSuggestions = (args: {
   readonly instructions: SetupOutcome["instructions"];
   readonly requestedInstructions: HandleSetupArgs["instructions"];
   readonly replaceUnrecorded: boolean;
-  readonly agentCount: number;
+  readonly hasDetectedAgents: boolean;
   readonly agentIds: ReadonlyArray<string>;
   readonly scope: WorkspaceScope;
-  readonly telemetryMode: TelemetryMode;
   /** This run settled the instruction choice of a workspace that already existed. */
   readonly completed: boolean;
   /** The workspace exists and has never settled its instruction choice. */
@@ -116,7 +114,7 @@ const setupSuggestions = (args: {
   });
   if (args.status === "preview" && args.blocked)
     return [{ description: "Resolve the blocked targets and preview again" }];
-  if (args.status === "preview" && args.agentCount === 0) {
+  if (args.status === "preview" && args.agentIds.length === 0) {
     return [
       {
         description: "Choose coding agents",
@@ -142,76 +140,50 @@ const setupSuggestions = (args: {
 
   if (args.status === "cancelled") return [];
 
-  const suggestions: Array<FailureSuggestedAction> = [
-    {
-      description: "Inspect configured agents",
-      invocation: { command: ["agents", "list"], arguments: [] },
-    },
-    {
-      description: "Preview workspace reconciliation",
-      invocation: { command: ["sync"], arguments: [recoverySwitch("--preview", true)] },
-    },
-    {
-      description: "Lint workspace state",
-      invocation: { command: ["lint"], arguments: [] },
-    },
-    {
-      description: "List installed extensions",
-      invocation: { command: ["list"], arguments: [] },
-    },
-  ];
-
-  if (args.status === "already-initialized") {
-    suggestions.splice(1, 0, {
-      description: "Manage coding-agent membership",
-      cmd: "axm agents --help",
-    });
-  }
-
-  if (args.completed) {
-    suggestions.unshift({
-      description: "Bring installed Rules and Knowledge into the instruction files",
-      invocation: { command: ["sync"], arguments: [] },
-    });
-  }
-
-  if (args.instructionChoiceOpen) {
-    suggestions.unshift({
-      description:
-        "Instruction files are not set up, so agents do not see installed Rules or Knowledge; settle that choice",
-      invocation: {
-        command: ["setup"],
-        arguments: [
-          recoverySwitch("--preview", true),
-          recoverySwitch("--non-interactive", true),
-          ...arguments_,
-        ],
+  if (args.instructionChoiceOpen)
+    return [
+      {
+        description: "Preview instruction settings for installed Rules and Knowledge",
+        invocation: {
+          command: ["setup"],
+          arguments: [
+            recoverySwitch("--preview", true),
+            recoverySwitch("--non-interactive", true),
+            ...arguments_,
+          ],
+        },
       },
-    });
-  }
-
-  if (args.agentCount === 0) {
-    suggestions.unshift({
-      description: "Detect and configure active coding agents",
-      invocation: { command: ["agents", "add"], arguments: [recoverySwitch("--detected", true)] },
-    });
-  } else if (args.scope === "project") {
-    suggestions.push({ description: "Discover recommended extensions", cmd: "axm discover" });
-  }
-
-  if (args.scope === "project") {
-    suggestions.push({
-      description:
-        "Validate commits and keep extensions in sync after branch changes (project Git hooks)",
-      cmd: "axm help git-hooks",
-    });
-  }
-
-  suggestions.push({
-    description: setupTelemetryNotice(args.telemetryMode),
-  });
-
-  return suggestions;
+    ];
+  if (args.agentIds.length === 0)
+    return args.hasDetectedAgents
+      ? [
+          {
+            description: "Preview adding detected agents",
+            invocation: {
+              command: ["agents", "add"],
+              arguments: [recoverySwitch("--detected", true), recoverySwitch("--preview", true)],
+            },
+          },
+        ]
+      : [
+          {
+            description: "Find an agent ID to add",
+            invocation: {
+              command: ["agents", "list"],
+              arguments: [recoverySwitch("--available", true)],
+            },
+          },
+        ];
+  if (args.completed && args.instructions?.enabled)
+    return [
+      {
+        description: "Bring installed Rules and Knowledge into the instruction files",
+        invocation: { command: ["sync"], arguments: [] },
+      },
+    ];
+  return args.status === "initialized" && !args.completed && args.scope === "project"
+    ? [{ description: "Discover recommended extensions", cmd: "axm discover" }]
+    : [];
 };
 
 export interface HandleSetupArgs {
@@ -250,6 +222,11 @@ export const handleSetup = Effect.fn("Setup.handle")(function* (args: HandleSetu
       }).pipe(Effect.mapError(coerceConfigurationFailure));
 
       if (prepared._tag === "ApprovalRequired") {
+        const missing = [
+          ...(args.scopeExplicit === true ? [] : ["--scope"]),
+          ...(args.agents?.length ? [] : ["--agent"]),
+          ...(args.yes === true ? [] : ["--yes"]),
+        ];
         const suggestions = [
           {
             description: "Preview the setup candidate",
@@ -271,7 +248,7 @@ export const handleSetup = Effect.fn("Setup.handle")(function* (args: HandleSetu
         yield* emitResult(
           { result: prepared.outcome },
           SetupDocumentSchema,
-          () => [...setupApprovalRequiredDoc(), ...suggestionsDoc(suggestions)],
+          () => [...setupApprovalRequiredDoc(missing), ...suggestionsDoc(suggestions)],
           {
             suggestions,
             completion: {
@@ -299,7 +276,11 @@ export const handleSetup = Effect.fn("Setup.handle")(function* (args: HandleSetu
         );
       }
 
-      if (args.preview === true && !machineOutput && verbosity.level !== "quiet") {
+      if (
+        (args.preview === true || (args.yes === true && !prepared.settingsExist)) &&
+        !machineOutput &&
+        verbosity.level !== "quiet"
+      ) {
         yield* writeNote(screen, [
           textFormat.paragraph({ text: setupTelemetryNotice(telemetryMode) }),
         ]);
@@ -334,28 +315,28 @@ export const handleSetup = Effect.fn("Setup.handle")(function* (args: HandleSetu
         onNone: (): ReadonlySet<string> => new Set(),
         onSome: ({ routes }) => routes,
       });
-      const suggestions = [
-        ...suggestionsForScope(
-          setupSuggestions({
-            status: result.status,
-            blocked: result.blockedCount > 0,
-            instructions: result.instructions,
-            requestedInstructions: args.instructions,
-            replaceUnrecorded: (yield* ProjectionOutputPosture).replaceUnrecorded === true,
-            agentCount: result.agents.length,
-            agentIds: result.agents.map((agent) => agent.id),
-            scope: transition.location.scope,
-            telemetryMode,
-            completed: transition.completed,
-            instructionChoiceOpen:
-              result.status === "already-initialized" &&
-              transition.location.scope === "project" &&
-              result.instructions === undefined,
-          }),
-          transition.location.scope,
-          scopedRoutes,
-        ),
-      ];
+      const followUp = suggestionsForScope(
+        setupSuggestions({
+          status: result.status,
+          blocked: result.blockedCount > 0,
+          instructions: result.instructions,
+          requestedInstructions: args.instructions,
+          replaceUnrecorded: (yield* ProjectionOutputPosture).replaceUnrecorded === true,
+          hasDetectedAgents:
+            result.agentCandidates?.some(
+              (agent) => agent.state !== "retired" && (agent.projectDetected || agent.userDetected),
+            ) === true,
+          agentIds: result.agents.map((agent) => agent.id),
+          scope: transition.location.scope,
+          completed: transition.completed,
+          instructionChoiceOpen:
+            result.status === "already-initialized" &&
+            transition.location.scope === "project" &&
+            result.instructions === undefined,
+        }),
+        transition.location.scope,
+        scopedRoutes,
+      );
 
       const migratedAliases = result.steps
         .filter((step) => step.label === "Instruction files")
@@ -370,7 +351,10 @@ export const handleSetup = Effect.fn("Setup.handle")(function* (args: HandleSetu
               cmd: `git rm --cached -- '${target.path.replaceAll("'", "'\\''")}'`,
             }))
           : [];
-      suggestions.push(...migrationSuggestions);
+      const suggestions =
+        migrationSuggestions.length === 0
+          ? followUp
+          : [...migrationSuggestions, ...(transition.completed ? followUp : [])];
       const completion = {
         mode: args.preview === true ? "preview" : "apply",
         outcome: result.outcome,

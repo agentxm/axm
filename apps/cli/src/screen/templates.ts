@@ -9,9 +9,8 @@ import { emphatic, normalizeSuggestions } from "./presenter-helpers.js";
 /**
  * The shapes a command's human result takes. Each one fixes which parts a
  * result has and the order they come in, so the order and spacing rules of
- * docs/architecture/commands/terminal-design.md hold by construction: a
- * condition stands between the rows and the verdict, and `Next` closes every
- * result. A view chooses the shape its result means and fills it; it never
+ * docs/architecture/commands/terminal-design.md hold by construction: the
+ * verdict can lead a long result and any follow-up comes last. A view chooses the shape its result means and fills it; it never
  * arranges the nodes itself.
  */
 
@@ -63,6 +62,7 @@ export interface OperationResult {
   /** Conditions about the units, always callouts, between the rows and the verdict. */
   readonly conditions?: ReadonlyArray<FormatLine>;
   readonly verdict: Lines;
+  readonly verdictFirst?: boolean;
   /** What follows the verdict before `Next`, such as the links a publish produced. */
   readonly after?: Lines;
   readonly next?: NextActions;
@@ -70,9 +70,10 @@ export interface OperationResult {
 
 export const operationResultDoc = (result: OperationResult): Lines => [
   ...(result.title ?? []),
+  ...(result.verdictFirst ? result.verdict : []),
   ...result.body,
   ...(result.conditions ?? []),
-  ...result.verdict,
+  ...(result.verdictFirst ? [] : result.verdict),
   ...(result.after ?? []),
   ...nextDoc(result.next),
 ];

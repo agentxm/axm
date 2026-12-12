@@ -1,7 +1,7 @@
 import type { WaitView } from "../../../screen/wait/wait.js";
 import { handoffWaitView } from "../../../root/auth/view.js";
 
-const EXPIRES_AT_MS = 600_000;
+const EXPIRES_AT_MS = 1_790_000_000_000;
 
 /** The moment the wait frames are painted at: four and a half minutes left on the code. */
 export const deviceSignInNowMs = EXPIRES_AT_MS - 272_000;

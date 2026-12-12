@@ -24,7 +24,7 @@ import {
   recoveryOption,
   recoveryPositional,
   recoverySwitch,
-  renderConfirmationRecoveryCommand,
+  renderCommandInvocation,
 } from "@agentxm/workspace-kernel/operations";
 import {
   PublishExtensions,
@@ -34,7 +34,11 @@ import {
   type PublishRequest,
 } from "@agentxm/workspace-features/publishing";
 import type { ExtensionVisibility } from "@agentxm/extension-model/unstable/extensions";
-import { makeConfirmationRecovery, makePlanInvocation } from "../shared/confirmation-recovery.js";
+import {
+  explicitGlobalArguments,
+  makeConfirmationRecovery,
+  makePlanInvocation,
+} from "../shared/confirmation-recovery.js";
 import {
   previewCapabilityFlag,
   previewableCapabilities,
@@ -160,12 +164,17 @@ const reportPublishOutcome = Effect.fn("Publish.report")(function* (
     outcome.recovery === undefined
       ? undefined
       : yield* Effect.gen(function* () {
-          const invocation = yield* makePlanInvocation(
-            { preview: args.preview },
-            yield* makeExactPublishRecovery(args, outcome.recovery?.remainingItems ?? []),
+          const base = yield* makeExactPublishRecovery(
+            args,
+            outcome.recovery?.remainingItems ?? [],
           );
-          const cmd = renderConfirmationRecoveryCommand(invocation.recovery, {
-            approval: "none",
+          const cmd = renderCommandInvocation({
+            ...base,
+            arguments: [
+              ...base.arguments,
+              ...(yield* explicitGlobalArguments),
+              recoverySwitch("--preview", args.preview),
+            ],
           });
           return cmd === undefined
             ? undefined
@@ -176,6 +185,38 @@ const reportPublishOutcome = Effect.fn("Publish.report")(function* (
                 blockedDependents: outcome.recovery?.blockedDependents ?? [],
               };
         });
+  const sourceBlocked = outcome.results.some((item) => item.reason === "source_state_not_accepted");
+  const invalidPreview =
+    args.preview && outcome.results.some((item) => item.reason === "candidate_invalid");
+  const review =
+    recovery === undefined && (sourceBlocked || invalidPreview)
+      ? yield* Effect.gen(function* () {
+          const base = yield* makeExactPublishRecovery(
+            { ...args, acceptWarnings: false },
+            args.selectors,
+          );
+          const cmd = renderCommandInvocation({
+            ...base,
+            arguments: [
+              ...base.arguments,
+              ...args.owners.map((owner) => recoveryOption("--owner", publicRecoveryValue(owner))),
+              ...args.excludes.map((exclude) =>
+                recoveryOption("--exclude", publicRecoveryValue(exclude)),
+              ),
+              ...(base.command.length === 1
+                ? args.types.map((type) => recoveryOption("--type", publicRecoveryValue(type)))
+                : []),
+              recoverySwitch("--include-dependencies", args.includeDependencies),
+              ...(yield* explicitGlobalArguments),
+              recoverySwitch("--preview", true),
+            ],
+          });
+          const description = sourceBlocked
+            ? "Inspect git status --short in the source repository. Commit only intended changes, then preview again."
+            : "Fix the invalid package, then preview again.";
+          return [{ description, ...(cmd === undefined ? {} : { cmd }) }];
+        })
+      : [];
   const verdict = dispositionVerdict(outcome.disposition);
   // A reported failure ends with its exit code rather than a problem report,
   // so the recoveries its failure carries travel with the result.
@@ -188,7 +229,7 @@ const reportPublishOutcome = Effect.fn("Publish.report")(function* (
             ? [failureToAppError(outcome.disposition.failure)]
             : [],
       },
-      [],
+      review,
     ),
   );
   const { exitCode } = yield* emitPublishResult(

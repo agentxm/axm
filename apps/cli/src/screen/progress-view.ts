@@ -40,53 +40,72 @@ const phaseConclusion = (state: ProgressState, next: ProgressState): Lines => {
       tone: problems > 0 || unsuccessful ? "warn" : running ? "info" : "ok",
       text: stopped
         ? `${capitalized(activity)} stopped`
-        : running
-          ? `Leaving ${activity}; work continues`
-          : `Finished ${activity}`,
-      ...(problems === 0
-        ? {}
-        : { aside: factParts([`${String(problems)} did not complete as planned`]) }),
+        : unsuccessful || problems > 0
+          ? `Could not finish ${activity}`
+          : running
+            ? `Leaving ${activity}; work continues`
+            : `Finished ${activity}`,
+      aside: factParts([
+        units.length === 0
+          ? undefined
+          : `${String(units.length)} work ${units.length === 1 ? "item" : "items"}`,
+        problems === 0 ? undefined : `${String(problems)} did not complete as planned`,
+      ]),
     }),
   ];
+};
+
+const waitText = (wait: ProgressState["waiting"][number]): string =>
+  wait.blockingClass === "resource-conflict" && wait.detail.length > 0
+    ? `Waiting for the workspace held by ${wait.detail}`
+    : `${systemWaitStatus(wait.blockingClass)}${wait.detail.length === 0 ? "" : `: ${wait.detail}`}`;
+
+const failureKey = (unit: ProgressUnitState) => {
+  const failure = unit.failure;
+  if (failure === undefined) return undefined;
+  const detail = unit.label.startsWith("@")
+    ? failure.detail.replaceAll(unit.label, "<extension>")
+    : failure.detail;
+  return JSON.stringify([unit.status, failure.category, detail]);
 };
 
 /** Continuous activity details are not promised permanent per-unit results. */
 export const progressActivity = (state: ProgressState, nowMs: number): Lines => {
   if (state.settled !== undefined || state.operation === undefined) return [];
-  const running = state.units.filter((unit) => unit.status === "running");
-  const unit = running.at(-1);
+  const elapsed = operationElapsedMs(state, nowMs);
+  const time = elapsed === undefined ? undefined : duration(elapsed);
   const wait = state.waiting.at(-1);
-  const phaseUnits = state.units.filter(
-    (item) => item.phase === state.phase && item.parentId === undefined,
-  );
+  if (wait !== undefined) {
+    return [textFormat.paragraph({ text: [waitText(wait), time].filter(Boolean).join(", ") })];
+  }
+  const current = state.units.filter((item) => item.phase === state.phase);
+  const unit = current.filter((item) => item.status === "running").at(-1);
+  const phaseUnits = current.filter((item) => item.parentId === undefined);
   const total = phaseUnits[0]?.total;
   const finished = phaseUnits.filter((item) => item.status !== "running").length;
   const failed = phaseUnits.filter(incomplete).length;
   const count =
+    finished > 0 &&
     total !== undefined &&
     phaseUnits.every((item) => item.total === total) &&
     phaseUnits.length <= total
-      ? `${String(finished)} of ${String(total)} work items finished${failed === 0 ? "" : `, ${String(failed)} did not complete as planned`}`
+      ? `${String(finished)} of ${String(total)} finished${failed === 0 ? "" : `, ${String(failed)} unsuccessful`}`
       : undefined;
-  const activity = state.phase === undefined ? "Working" : capitalized(phaseLabel(state.phase));
+  const activity =
+    state.phase === undefined || state.phase === "apply"
+      ? state.operation.name
+      : capitalized(phaseLabel(state.phase));
   const retry = unit?.attempt === undefined ? undefined : retryAttempt(unit.attempt);
-  const details = [
-    wait === undefined
-      ? undefined
-      : `${systemWaitStatus(wait.blockingClass)}${wait.detail.length === 0 ? "" : `: ${wait.detail}`}`,
-    unit?.label,
-    count,
-    running.length > 1 ? `${String(running.length)} work items active` : undefined,
-    unit?.measure === undefined || retry !== undefined ? undefined : progressMeasure(unit.measure),
-    retry,
-  ].filter((value) => value !== undefined);
-  const elapsed = operationElapsedMs(state, nowMs);
+  const measure = unit?.measure === undefined ? undefined : progressMeasure(unit.measure);
   const text = [
     activity,
-    state.operation.name,
-    ...details,
-    ...(elapsed === undefined ? [] : [duration(elapsed)]),
-  ].join(", ");
+    retry ?? count,
+    unit?.label,
+    retry === undefined && count === undefined ? measure : undefined,
+    time,
+  ]
+    .filter(Boolean)
+    .join(", ");
   return [textFormat.paragraph({ text })];
 };
 
@@ -108,28 +127,29 @@ export const progressTransitionDoc = (
     ) {
       doc.push(...phaseConclusion(previous, next));
     }
-    if (next.phase !== undefined && next.phase !== previous?.phase && !settledNow) {
-      if (next.phase === "restoration") {
-        doc.push(textFormat.headline({ tone: "warn", text: "Restoring affected changes" }));
-      } else if (options.detailed) {
-        doc.push(textFormat.headline({ tone: "info", text: capitalized(phaseLabel(next.phase)) }));
-      }
+    if (next.phase === "restoration" && next.phase !== previous?.phase && !settledNow) {
+      doc.push(textFormat.headline({ tone: "warn", text: "Restoring affected changes" }));
     }
   }
   const priorUnits = new Map(previous?.units.map((unit) => [unit.id, unit]));
+  const reported = new Map<string, string>();
   for (const unit of next.units) {
     const prior = priorUnits.get(unit.id);
-    if (
-      options.detailed &&
-      !options.quiet &&
-      unit.status === "running" &&
-      prior?.status !== "running"
-    ) {
-      doc.push(textFormat.headline({ tone: "info", text: `Working on ${unit.label}` }));
-    }
+    const key = failureKey(unit);
+    const previousLabel = key === undefined ? undefined : reported.get(key);
+    if (key !== undefined && previousLabel === undefined) reported.set(key, unit.label);
     if (unit.status !== "running" && unit.status !== prior?.status) {
       if (incomplete(unit)) {
         const tone: Tone = unit.status === "failed" ? "error" : "warn";
+        if (previousLabel !== undefined && !options.detailed) {
+          doc.push(
+            textFormat.headline({
+              tone,
+              text: `${unit.label}: ${unitState(unit.status)} for the same reason as ${previousLabel}`,
+            }),
+          );
+          continue;
+        }
         doc.push(
           textFormat.callout({
             tone,
@@ -141,12 +161,6 @@ export const progressTransitionDoc = (
             ],
           }),
         );
-      } else if (
-        options.detailed &&
-        !options.quiet &&
-        (unit.status === "committed" || unit.status === "unchanged")
-      ) {
-        doc.push(textFormat.headline({ tone: "ok", text: `Finished ${unit.label}` }));
       }
     }
     const retry = unit.attempt === undefined ? undefined : retryAttempt(unit.attempt);
@@ -166,7 +180,7 @@ export const progressTransitionDoc = (
       doc.push(
         textFormat.headline({
           tone: "warn",
-          text: `${systemWaitStatus(wait.blockingClass)}${wait.detail.length === 0 ? "" : `: ${wait.detail}`}`,
+          text: waitText(wait),
         }),
       );
     }

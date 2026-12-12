@@ -9,13 +9,15 @@ import { defineSpecification } from "@agentxm/specification-metadata";
 
 import { makeSetupSpecContext } from "../../test-support/setup-harness.js";
 import { snapshotTree } from "@agentxm/test-support";
+import { WorkspaceInitializationInteractionLive } from "../../workspace-initialization-interaction-live.js";
+import { rendered } from "../../test-support/test-screen.js";
 import { handleSetup } from "../setup.js";
 
 export const specification = defineSpecification({
   requirement: "cli/setup/initializes-selected-workspace",
   title: "Setup initializes the selected workspace",
   statement:
-    "When setup is approved with explicit scope and agents for an uninitialized directory, AXM shall create the selected workspace settings, lockfile, and bundled AXM skill for those agents while preserving other scopes.",
+    "When setup is approved for an uninitialized directory, AXM shall create the selected workspace settings, lockfile, and bundled AXM skill for the chosen agents while preserving other scopes and requiring an explicit affirmative answer to proceed interactively without agents.",
   class: "functional",
   role: "experience",
   goals: ["workspace-intent-fidelity", "agent-interoperability"],
@@ -33,6 +35,29 @@ describe("Workspace initialization", () => {
   const cleanups: Array<() => void> = [];
   afterEach(() => {
     for (const cleanup of cleanups.splice(0)) cleanup();
+  });
+
+  it.effect("declines an empty agent set on Enter and accepts it on explicit approval", () => {
+    const context = makeSetupSpecContext();
+    cleanups.push(context.cleanup);
+    const run = handleSetup({
+      scope: "project",
+      instructions: { fileName: "AGENTS.md" },
+    }).pipe(Effect.provide(WorkspaceInitializationInteractionLive), Effect.provide(context.layer));
+    return Effect.gen(function* () {
+      const before = snapshotTree(context.root);
+      yield* run;
+      expect(rendered(context.rendererState)).toContain("Set up without agents?");
+      expect(snapshotTree(context.root)).toEqual(before);
+      context.rendererState.script.keys.push(["enter"], ["y"]);
+      yield* run;
+      const settings: unknown = JSON.parse(
+        fs.readFileSync(path.join(context.root, "axm.json"), "utf8"),
+      );
+      expect(settings).toMatchObject({ agents: [] });
+      expect(context.exists("AGENTS.md")).toBe(false);
+      expect(rendered(context.rendererState)).toMatch(/AGENTS\.md +deferred/u);
+    });
   });
 
   for (const scope of ["project", "user"] as const) {

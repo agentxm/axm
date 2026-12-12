@@ -1,14 +1,18 @@
 Lint  in this project
 
-     Finding                       Location                 Fix
- ✖   Lockfile is stale             axm.lock                 fixable
+     Finding                                       Location              Fix
+ ✖   Lockfile is stale                             axm.lock
      2 entries do not match axm.json (workspace/lockfile-valid)
- ✖   Description is missing        skills/triage/SKILL.md
+     Review the changes with axm sync --preview
+ ✖   Description is missing                        skills/triage/
+                                                   SKILL.md
      Agents choose skills by description (skill/description-present)
- ▲   Member version floats         packs/review-kit
+ ▲   The Claude Code instruction file is missing   CLAUDE.md             fixable
+     workspace/instructions-target-current
+ ▲   Member version floats                         packs/review-kit
      Pin @acme/skills/triage for repeatable installs (pack/member-pinned)
 
-2 errors and 1 warning  1 fixable, exit 1
+2 errors and 2 warnings  1 fixable, exit 1
 
 Next
-     axm lint --fix   Apply the available automatic fix
+     axm lint --fix   Restore the instruction alias at CLAUDE.md

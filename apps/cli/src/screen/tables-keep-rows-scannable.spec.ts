@@ -3,14 +3,14 @@ import { describe, expect, it } from "vitest";
 
 import { defineSpecification } from "@agentxm/specification-metadata";
 
-import { plain, type Lines, type TableColumn, type TableRow } from "./doc.js";
+import type { Lines, TableColumn, TableRow } from "./doc.js";
 import { paintText } from "./paint-text.js";
 
 export const specification = defineSpecification({
   requirement: "cli/tables-keep-rows-scannable",
   title: "A read-only table keeps each row on one line before it keeps an extra column",
   statement:
-    "When a read-only table does not fit the available width, it shall give up its optional columns before it wraps any cell, shall never wrap its name column but shorten each name in the middle only when nothing else can give way, shall set its rows apart with a blank line whenever any row spans more than one line, and shall name the columns it hid on a line set apart from its rows that says how to see them.",
+    "When a read-only table does not fit the available width, it shall give up its optional columns before it wraps any cell, shall stack fields under the full name when required columns no longer fit, shall set its rows apart with a blank line whenever any row spans more than one line, and shall name the columns it hid on a line set apart from its rows that says how to see them.",
   class: "functional",
   role: "experience",
   goals: ["actionable-diagnostics", "extension-adoption"],
@@ -68,7 +68,7 @@ describe("Read-only tables keep rows scannable", () => {
     expect(lines.some((line) => line.trim() === "this workspace")).toBe(true);
   });
 
-  it("shortens a name in the middle, keeping its last segment, once nothing else can give way", () => {
+  it("preserves a long publisher and name above the required fields", () => {
     const lines = paint(
       tableOf(
         [
@@ -79,11 +79,8 @@ describe("Read-only tables keep rows scannable", () => {
       ),
       48,
     );
-    const row = lines.find((line) => line.includes("subagent ") || line.endsWith("subagent")) ?? "";
-    expect(row).toContain("…");
-    expect(row).toContain("/security-reviewer");
-    expect(lines.every((line) => plain(line).length <= 48)).toBe(true);
-    expect(lines.filter((line) => line.trim().length > 0)).toHaveLength(2);
+    expect(lines[0]).toContain("@acme-enterprise/subagents/security-reviewer");
+    expect(lines.slice(1).join(" ")).toMatch(/Type\s+subagent/u);
   });
 
   it("sets rows apart once any row spans more than one line", () => {

@@ -350,13 +350,6 @@ export const operationTitle = (
   mode === "preview" ? `Previewing ${presentation.verb.imperative}` : presentation.verb.gerund;
 
 /**
- * The title line of a settled result: the command it records, named in its
- * imperative. The work is over, so the result no longer says it is going on.
- */
-export const settledTitle = (presentation: OperationPresentation): string =>
-  capitalized(presentation.verb.imperative);
-
-/**
  * The verdict of an operation that changed nothing because every change it
  * made was undone: what did not happen, then why the workspace is as it was.
  * The rows above name the failure, so the verdict does not count them again.

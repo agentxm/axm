@@ -21,6 +21,10 @@ import {
  */
 
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
+import * as Result from "effect/Result";
+import { parseInputPattern } from "@agentxm/extension-model/unstable/sources/parser";
 import type * as Config from "effect/Config";
 import * as Option from "effect/Option";
 import { extensionRefName } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
@@ -108,6 +112,7 @@ import {
 import { locatorProbeSources } from "./locator-probe-sharing.js";
 import {
   SourceHostProviders,
+  WorkspaceCatalog,
   pinGitLocatorSelection,
   formatRegistryProbe,
   type SourceHostProvidersService,
@@ -634,10 +639,39 @@ const isNoMatch = (failure: InstallExtensionsFailure): boolean =>
   failure._tag === "OperationRefused" &&
   (failure.category === "not_found" || failure.category === "usage");
 
-const nothingInstallable = installRefused({
-  category: "not_found",
-  detail: "No installable extensions were found in the source",
-});
+/** Diagnose a local miss only after discovery and retained selections have found nothing. */
+const nothingInstallable = (source: string) =>
+  Effect.gen(function* () {
+    const parsed = parseInputPattern(source.trim());
+    if (Option.isNone(parsed) || parsed.value.pattern.pattern !== "file-path-pattern") {
+      return yield* installRefused({
+        category: "not_found",
+        detail: "No installable extensions matched the requested source.",
+        recover: "Check the source and any extension selectors.",
+      });
+    }
+    const local = parsed.value.pattern.path;
+    const path = yield* Path.Path;
+    const fs = yield* FileSystem.FileSystem;
+    const root = (yield* WorkspaceCatalog).workspaceRoot;
+    const access = yield* Effect.result(fs.access(path.resolve(root, local), { readable: true }));
+    if (Result.isFailure(access)) {
+      const missing = access.failure.reason._tag === "NotFound";
+      return yield* installRefused({
+        category: "not_found",
+        detail: missing ? `Source path not found: ${local}` : `Cannot read source path: ${local}`,
+        recover: missing
+          ? "Check the path relative to the workspace or use an absolute path."
+          : "Check the path and your read permissions.",
+        cause: access.failure,
+      });
+    }
+    return yield* installRefused({
+      category: "not_found",
+      detail: `No matching installable extensions found at ${local}.`,
+      recover: "Check the extension files and any selectors you passed.",
+    });
+  });
 
 // -----------------------------------------------------------------------------
 // select
@@ -725,7 +759,7 @@ const settleLocatorInstall = (source: string, request: InstallExtensionsRequest)
       );
       return chosen.flatMap((choice) => (Option.isSome(choice) ? [choice.value] : []));
     }).pipe(Effect.provideService(SourceHostProviders, locatorSources));
-    if (settled.length === 0) return yield* nothingInstallable;
+    if (settled.length === 0) return yield* nothingInstallable(source);
     return {
       kind: "locator",
       source,
@@ -886,7 +920,7 @@ const planSelection = (
         const matched = attempts.flatMap((attempt) =>
           Option.isSome(attempt) ? [attempt.value] : [],
         );
-        if (matched.length === 0) return yield* nothingInstallable;
+        if (matched.length === 0) return yield* nothingInstallable(selection.source);
 
         // Combine type plans before grouping their shared retained package closures.
         const steps: ReadonlyArray<PlannedJobStep<InstallStepRequirements>> = matched.flatMap(

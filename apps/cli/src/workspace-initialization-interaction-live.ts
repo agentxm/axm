@@ -1,6 +1,8 @@
 import {
   ask,
   writeNote,
+  count,
+  headlineDoc,
   Output,
   askFailureFields,
   type AskFailure,
@@ -32,71 +34,63 @@ import { setupAgentScanDoc, setupPlanDoc } from "./root/setup/view.js";
 
 const selectAgentsMessage = "Select agents to configure";
 const confirmInstructionSyncMessage = "Sync instructions to the selected agents?";
-const instructionSyncNote = "Updates agent instruction files such as AGENTS.md and CLAUDE.md.";
 const selectInstructionSourceMessage = "Instructions source";
-const instructionSourceNote =
-  "AXM will sync its contents to the selected agents' instruction files.";
-const customInstructionSourceMessage = "Instructions file name";
-const customInstructionSourceNote =
-  "Relative to the project root. Created when instruction content is available.";
-const confirmSetupPlanMessage = "Apply setup?";
+const customInstructionSourceMessage = "Instructions file name (relative to project root)";
+const confirmSetupPlanMessage = (agentCount: number) =>
+  agentCount === 0 ? "Set up without agents?" : `Apply setup for ${count(agentCount, "agent")}?`;
 
 /** Which agents the scan found, and which of them a person already chose. */
 type AgentFacts = Parameters<WorkspaceInitializationInteractionService["selectAgents"]>[0];
 
 /**
- * Every supported agent, each with what the scan knows about it. Agents that
- * are configured, found in the project, or suggested open picked.
+ * Workstation evidence alone does not enroll an agent in a project.
+ * Effect adds two bulk actions, so keep at least one actual agent visible.
  */
-export const selectAgentsPrompt = (facts: AgentFacts, rows = 24) =>
-  Prompt.MultiSelect({
-    message: selectAgentsMessage + " (space to toggle, enter to continue)",
-    maxPerPage: Math.max(3, Math.min(12, rows - 6)),
+export const selectAgentsPrompt = (facts: AgentFacts, rows: number) => {
+  const initial = new Set([...facts.configuredIds, ...facts.suggestedIds]);
+  return Prompt.MultiSelect({
+    message: `${selectAgentsMessage}\n${String(initial.size)} preset. Space toggle, Enter submit`,
+    inverseSelection: "Invert",
+    maxPerPage: Math.max(3, Math.min(12, rows - 4)),
     choices: facts.allAgents.map((agent) => ({
       title: agent.name,
       value: agent.id,
       description: [
         ...(facts.configuredIds.includes(agent.id) ? ["configured"] : []),
-        ...(facts.projectDetectedIds.includes(agent.id) ? ["detected in project"] : []),
-        ...(facts.userDetectedIds.includes(agent.id) ? ["detected on workstation"] : []),
-        ...(facts.suggestedIds.includes(agent.id) ? ["suggested"] : []),
-        agent.skills === undefined
-          ? "skills: unsupported"
-          : `skills: ${
-              agent.skills.locations
-                .filter((location) => location.scope === "project")
-                .map((location) => location.path)
-                .join(", ") || "location unverified"
-            }`,
+        ...(facts.projectDetectedIds.includes(agent.id) ? ["project"] : []),
+        ...(facts.userDetectedIds.includes(agent.id) ? ["workstation"] : []),
+        ...(agent.skills === undefined ? ["skills unsupported"] : []),
       ].join(", "),
-      ...(facts.configuredIds.includes(agent.id) || facts.suggestedIds.includes(agent.id)
-        ? { selected: true }
-        : {}),
+      selected: initial.has(agent.id),
     })),
   });
+};
 
-export const setupPlanPrompt = (notice: string) =>
-  Prompt.Confirm({ message: `${notice}\n${confirmSetupPlanMessage}`, initial: true });
+export const setupPlanPrompt = (agentCount: number) =>
+  Prompt.Confirm({ message: confirmSetupPlanMessage(agentCount), initial: agentCount > 0 });
 
-export const instructionSyncPrompt = (enabled: boolean) =>
+export const instructionSyncPrompt = (
+  options: Parameters<WorkspaceInitializationInteractionService["confirmInstructionSync"]>[0],
+) =>
   Prompt.Confirm({
-    message: `${instructionSyncNote}\n${confirmInstructionSyncMessage}`,
-    initial: enabled,
+    message:
+      options.targetFiles.length === 0
+        ? `Enable instruction sync for future agents using ${options.defaultFileName} by default?`
+        : `Default source ${options.defaultFileName}. Agent files: ${options.targetFiles.join(", ")}.\n${confirmInstructionSyncMessage}`,
+    initial: options.enabled,
   });
 
 export const instructionSourcePrompt = (
   defaultFileName: string,
   choices: ReadonlyArray<InstructionSourceChoice>,
+  rows: number,
 ) =>
   Prompt.Select({
-    message: `${instructionSourceNote}\n${selectInstructionSourceMessage}`,
+    message: selectInstructionSourceMessage,
+    maxPerPage: Math.max(2, Math.min(10, rows - 3)),
     choices: [
       ...choices.map((choice) => ({
-        title: choice.fileName,
-        description: [
-          ...(choice.fileName === defaultFileName ? ["recommended"] : []),
-          choice.exists ? `existing, ${choice.lines} lines` : "created when content is available",
-        ].join(", "),
+        title: `${choice.fileName}  ${choice.exists ? count(choice.lines, "line") : "new"}${choice.fileName === defaultFileName ? " (recommended)" : ""}`,
         value: choice.fileName,
         selected: choice.fileName === defaultFileName,
       })),
@@ -105,7 +99,7 @@ export const instructionSourcePrompt = (
   });
 
 export const customSourcePrompt = Prompt.String({
-  message: `${customInstructionSourceNote}\n${customInstructionSourceMessage}`,
+  message: customInstructionSourceMessage,
   validate: (raw) => {
     const fileName = raw.trim();
     if (!fileName) return Effect.fail("Enter a file name, such as docs/AGENTS.md.");
@@ -142,12 +136,14 @@ export const WorkspaceInitializationInteractionLive = Layer.effect(
 
     return {
       selectAgents: (facts) =>
-        ask(screen, selectAgentsPrompt(facts), { message: selectAgentsMessage }).pipe(
+        Effect.flatMap(screen.facts, ({ rows }) =>
+          ask(screen, selectAgentsPrompt(facts, rows), { message: selectAgentsMessage }),
+        ).pipe(
           Effect.catchTag("QuestionCancelled", cancelled),
           Effect.mapError(toInteractionFailure),
         ),
-      confirmInstructionSync: ({ enabled }) =>
-        ask(screen, instructionSyncPrompt(enabled), {
+      confirmInstructionSync: (options) =>
+        ask(screen, instructionSyncPrompt(options), {
           message: confirmInstructionSyncMessage,
         }).pipe(
           Effect.catchTag("QuestionCancelled", cancelled),
@@ -155,9 +151,14 @@ export const WorkspaceInitializationInteractionLive = Layer.effect(
         ),
       selectInstructionSource: ({ defaultFileName, choices }) =>
         Effect.gen(function* () {
-          const source = yield* ask(screen, instructionSourcePrompt(defaultFileName, choices), {
-            message: selectInstructionSourceMessage,
-          });
+          const { rows } = yield* screen.facts;
+          const source = yield* ask(
+            screen,
+            instructionSourcePrompt(defaultFileName, choices, rows),
+            {
+              message: selectInstructionSourceMessage,
+            },
+          );
           return (
             source ??
             (yield* ask(screen, customSourcePrompt, { message: customInstructionSourceMessage }))
@@ -166,11 +167,17 @@ export const WorkspaceInitializationInteractionLive = Layer.effect(
           Effect.catchTag("QuestionCancelled", cancelled),
           Effect.mapError(toInteractionFailure),
         ),
-      confirmSetupPlan: () =>
+      confirmSetupPlan: (agentCount) =>
         Effect.gen(function* () {
           const notice = setupTelemetryNotice(yield* setupTelemetryMode);
-          return yield* ask(screen, setupPlanPrompt(notice), {
-            message: `${notice}\n${confirmSetupPlanMessage}`,
+          yield* writeNote(screen, headlineDoc("dim", notice));
+          if (agentCount === 0)
+            yield* writeNote(
+              screen,
+              headlineDoc("warn", "No agents selected. AXM will skip agent-specific locations."),
+            );
+          return yield* ask(screen, setupPlanPrompt(agentCount), {
+            message: confirmSetupPlanMessage(agentCount),
           });
         }).pipe(
           Effect.catchTag("QuestionCancelled", cancelled),

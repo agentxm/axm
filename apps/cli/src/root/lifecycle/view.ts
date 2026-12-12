@@ -27,7 +27,7 @@ export const deprecationDoc = (transition: DeprecationTransition): Lines => {
     transition.after === null ? undefined : { label: "Reason", value: transition.after.reason },
     transition.after?.message === undefined
       ? undefined
-      : { label: "Message", value: transition.after.message },
+      : { label: "Publisher message", value: transition.after.message },
     replacement === undefined
       ? undefined
       : {

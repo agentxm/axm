@@ -1,4 +1,5 @@
 Publish  as @acme, to agentxm
+Published 3 extensions  public, 42s
 
  +   @acme/skills/code-review
      1.4.0, published
@@ -8,8 +9,6 @@ Publish  as @acme, to agentxm
      2.0.1, already published
  +   @acme/packs/review-kit
      2.1.0, published
-
-Published 3 extensions  public, 42s
 
 Next
      https://agentxm.ai/@acme/packs/review-kit

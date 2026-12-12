@@ -60,7 +60,6 @@ export {
   nothingChangedVerdict,
   operationTitle,
   rolledBackVerdict,
-  settledTitle,
   outcomeHeadline,
   planVerdict,
   plannedArtifactChange,

@@ -57,15 +57,19 @@ const refPublishBlocked = publishFrame(
       diagnostic: { kind: "publish.policy-refusal", operation: "publish.preflight" },
       code: "usage",
       class: "user",
-      message: "The archive for code-review is not fully represented by Git HEAD a1b2c3d.",
+      message:
+        "Review the changes against Git HEAD a1b2c3d. Publishing uncommitted files requires --accept-warnings.",
       retryable: false,
     },
   },
   {
     exitCode: 2,
     suggestions: [
-      { description: "Publish what is committed", cmd: "git commit -a && axm publish" },
-      { description: "Publish the working tree as it is", cmd: "axm publish --accept-warnings" },
+      {
+        description:
+          "Inspect git status --short in the source repository. Commit only intended changes, then preview again.",
+        cmd: "axm publish --preview",
+      },
     ],
   },
 );

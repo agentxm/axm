@@ -1,20 +1,14 @@
+ ✔   Updated 4 extensions          27 already current, 3 not selected
+
  ▲   4 deprecated extensions
-     @acme/skills/audit, use @acme/skills/review
-     Review checks existing files without modifying them.
-     axm migrate @acme/skills/audit --preview
-     @acme/packs/dev, use @acme/packs/engineering
-     axm migrate @acme/packs/dev --preview
-     @acme/skills/dev, use @acme/skills/engineering
-     axm migrate @acme/skills/dev --preview
-     @acme/knowledge/dev, use @acme/knowledge/engineering
-     axm migrate @acme/knowledge/dev --preview
+     use @acme/skills/review, axm migrate @acme/skills/audit --preview
+     use @acme/packs/engineering, axm migrate @acme/packs/dev --preview
+     use @acme/skills/engineering, axm migrate @acme/skills/dev --preview
+     use @acme/knowledge/engineering, axm migrate @acme/knowledge/dev --preview
 
  ▲   5 releases allowed before the 24h minimum release age
-     Allowed by project minimumReleaseAgeExclude
-     @acme/knowledge/development 2.4.0, eligible 22 Sep 2026 16:44 UTC
-     @acme/packs/maintenance 0.3.0, eligible 22 Sep 2026 16:44 UTC
-     @acme/rules/complexity 0.1.0, eligible 22 Sep 2026 16:44 UTC
-     @acme/skills/prune 0.2.2, eligible 22 Sep 2026 16:44 UTC
-     @acme/skills/simplify 0.2.1, eligible 22 Sep 2026 16:44 UTC
-
- ✔   Updated 4 extensions          27 already current, 3 not selected
+     Allowed by project minimumReleaseAgeExclude, otherwise held until 22 Sep
+     2026 16:44 UTC
+     @acme/knowledge/development 2.4.0, @acme/packs/maintenance 0.3.0,
+     @acme/rules/complexity 0.1.0, @acme/skills/prune 0.2.2,
+     @acme/skills/simplify 0.2.1

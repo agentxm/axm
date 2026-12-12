@@ -59,6 +59,7 @@ const refMidflightInterrupted = operationDoc(
         id: "@acme/skills/code-review",
         label: "@acme/skills/code-review",
         state: "rolled-back",
+        message: "Restored after interruption",
         disposition: "restored",
         artifact: installed("1.4.0"),
       },
@@ -80,7 +81,7 @@ const refMidflightInterrupted = operationDoc(
     project: "platform-services",
     suggestions: [
       {
-        description: "Run it again; nothing is half-applied",
+        description: "Retry the restored installation",
         cmd: "axm install @acme/packs/review-kit",
       },
     ],

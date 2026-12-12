@@ -100,7 +100,8 @@ export interface SetupPlanRow {
 
 /** Agent-detection summary presented before agent selection. */
 export interface SetupAgentScan {
-  readonly detectedCount: number;
+  readonly project: ReadonlyArray<string>;
+  readonly workstationOnly: ReadonlyArray<string>;
   readonly retiredAgents: ReadonlyArray<{ readonly id: string; readonly name: string }>;
 }
 
@@ -115,15 +116,16 @@ export interface WorkspaceInitializationInteractionService {
   }) => Effect.Effect<ReadonlyArray<string>, WorkspaceInitializationCancelled | OperationRefused>;
   readonly confirmInstructionSync: (options: {
     readonly enabled: boolean;
+    readonly defaultFileName: string;
+    readonly targetFiles: ReadonlyArray<string>;
   }) => Effect.Effect<boolean, WorkspaceInitializationCancelled | OperationRefused>;
   readonly selectInstructionSource: (options: {
     readonly defaultFileName: string;
     readonly choices: ReadonlyArray<InstructionSourceChoice>;
   }) => Effect.Effect<string, WorkspaceInitializationCancelled | OperationRefused>;
-  readonly confirmSetupPlan: () => Effect.Effect<
-    boolean,
-    WorkspaceInitializationCancelled | OperationRefused
-  >;
+  readonly confirmSetupPlan: (
+    agentCount: number,
+  ) => Effect.Effect<boolean, WorkspaceInitializationCancelled | OperationRefused>;
   /** Present the agent scan summary. The implementation owns all wording. */
   readonly presentAgentScan: (scan: SetupAgentScan) => Effect.Effect<void, OperationRefused>;
   /** Present the setup plan rows before confirmation. */
@@ -148,12 +150,14 @@ export interface WorkspaceInitializationInteractionTestState {
     readonly suggestedIds: ReadonlyArray<string>;
     readonly configuredIds: ReadonlyArray<string>;
   }>;
-  readonly confirmInstructionSyncCalls: Array<{ readonly enabled: boolean }>;
+  readonly confirmInstructionSyncCalls: Array<
+    Parameters<WorkspaceInitializationInteractionService["confirmInstructionSync"]>[0]
+  >;
   readonly selectInstructionSourceCalls: Array<{
     readonly defaultFileName: string;
     readonly choices: ReadonlyArray<InstructionSourceChoice>;
   }>;
-  readonly confirmSetupPlanCalls: Array<null>;
+  readonly confirmSetupPlanCalls: Array<number>;
   readonly presentAgentScanCalls: Array<SetupAgentScan>;
   readonly presentSetupPlanCalls: Array<ReadonlyArray<SetupPlanRow>>;
 }
@@ -167,18 +171,13 @@ export const WorkspaceInitializationInteractionTest = (overrides?: {
     readonly suggestedIds: ReadonlyArray<string>;
     readonly configuredIds: ReadonlyArray<string>;
   }) => Effect.Effect<ReadonlyArray<string>, WorkspaceInitializationCancelled | OperationRefused>;
-  readonly confirmInstructionSync?: (options: {
-    readonly enabled: boolean;
-  }) => Effect.Effect<boolean, WorkspaceInitializationCancelled | OperationRefused>;
+  readonly confirmInstructionSync?: WorkspaceInitializationInteractionService["confirmInstructionSync"];
   readonly selectInstructionSource?: (options: {
     readonly defaultFileName: string;
     readonly choices: ReadonlyArray<InstructionSourceChoice>;
   }) => Effect.Effect<string, WorkspaceInitializationCancelled | OperationRefused>;
   readonly presentSetupPlan?: WorkspaceInitializationInteractionService["presentSetupPlan"];
-  readonly confirmSetupPlan?: () => Effect.Effect<
-    boolean,
-    WorkspaceInitializationCancelled | OperationRefused
-  >;
+  readonly confirmSetupPlan?: WorkspaceInitializationInteractionService["confirmSetupPlan"];
 }) => {
   const state: WorkspaceInitializationInteractionTestState = {
     selectAgentsCalls: [],
@@ -212,10 +211,10 @@ export const WorkspaceInitializationInteractionTest = (overrides?: {
           overrides?.selectInstructionSource?.(options) ?? Effect.succeed(options.defaultFileName)
         );
       }),
-    confirmSetupPlan: () =>
+    confirmSetupPlan: (agentCount) =>
       Effect.gen(function* () {
-        state.confirmSetupPlanCalls.push(null);
-        return yield* overrides?.confirmSetupPlan?.() ?? Effect.succeed(true);
+        state.confirmSetupPlanCalls.push(agentCount);
+        return yield* overrides?.confirmSetupPlan?.(agentCount) ?? Effect.succeed(true);
       }),
     presentAgentScan: (scan) =>
       Effect.sync(() => {

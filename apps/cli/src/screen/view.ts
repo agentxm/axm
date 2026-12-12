@@ -85,8 +85,8 @@ const isUniform = <T>(column: ViewColumn<T>, rows: ReadonlyArray<T>): boolean =>
 };
 
 /**
- * An inventory: its rows as a table, the facts about them as one summary,
- * the conditions that deserve attention, and `Next` — or, when there is
+ * An inventory leads with any limits on what AXM could observe, then shows
+ * its rows as a table, their summary and `Next` — or, when there is
  * nothing to list, the empty state, which says what is true and may name the
  * one next step. A column whose rows all hold one value leaves the table and
  * its stated form joins the summary, after `summary` and before `summaryTail`.
@@ -105,20 +105,22 @@ export const inventoryDoc = <T>(options: {
   readonly empty: EmptyResult;
 }): Lines => {
   const [first] = options.rows;
-  if (first === undefined) return [...emptyDoc(options.empty), ...(options.conditions ?? [])];
+  const conditions = options.conditions ?? [];
+  // No observed rows after a failed read is insufficient evidence of an empty workspace.
+  if (first === undefined) return conditions.length > 0 ? conditions : emptyDoc(options.empty);
   const uniform = options.columns.filter((column) => isUniform(column, options.rows));
   const facts = uniform.flatMap((column) => {
     const fact = column.whenUniform?.(first);
     return fact === undefined ? [] : [fact];
   });
   return [
+    ...conditions,
     ...tableDoc(
       options.rows,
       options.columns.filter((column) => !uniform.includes(column)),
       options.mark === undefined ? undefined : { mark: options.mark },
     ),
     ...summaryDoc([...(options.summary ?? []), ...facts, ...(options.summaryTail ?? [])]),
-    ...(options.conditions ?? []),
     ...suggestionsDoc(options.next),
   ];
 };

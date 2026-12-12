@@ -1,21 +1,30 @@
-     Extension
      @acme/skills/code-review
+     For package  vitest@3.2.4
+     Trust        attested, official
+
      @acme/subagents/reviewer
+     For package  vitest@3.2.4
+     Trust        attested
+
      @acme/skills/git-review
+     For package  vitest@3.2.4
+     Trust        package only
+
      @sam/skills/review-notes
+     For package  eslint@9.30.0
+     Trust        extension only
+
      @acme/skills/local-review
+     For package  eslint@9.30.0
+     Trust        package only
 
      Not shown at this width: Type,
-     Trust, Resolution, Source, For
-     package. A wider terminal shows
-     them.
+     Resolution, Source. A wider
+     terminal shows them.
 
 5 companion extensions for 2 of 14
 detected packages
 
 Next
-     axm view <extension>
-       See an extension in detail
-
-No companion extensions for the 14
-packages this project depends on
+     axm view --registry https://registry.agentxm.ai/ @acme/skills/code-review
+       Inspect this recommendation

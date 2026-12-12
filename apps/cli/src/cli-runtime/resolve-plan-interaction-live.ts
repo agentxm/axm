@@ -36,10 +36,11 @@ const confirmationWording: AskFailureWording = {
 };
 
 /** A risk always needs an explicit yes, even when the user presses Enter. */
-export const applyChangesPrompt = Prompt.Confirm({
-  message: confirmApplyChangesMessage,
-  initial: false,
-});
+export const applyChangesPrompt = (subject: string) =>
+  Prompt.Confirm({
+    message: `${subject}. ${confirmApplyChangesMessage}`,
+    initial: false,
+  });
 
 export const ResolvePlanInteractionLive = Layer.effect(
   ResolvePlanInteraction,
@@ -61,13 +62,19 @@ export const ResolvePlanInteractionLive = Layer.effect(
             }),
         ),
       ),
-      confirmApplyChanges: (recovery) =>
+      confirmApplyChanges: (recovery, plan) =>
         Effect.gen(function* () {
+          const steps = plan.jobs.flatMap((job) => job.steps);
+          const target = steps.length === 1 ? steps[0]?.label : undefined;
+          const subject =
+            target === undefined || plan.name.includes(target)
+              ? plan.name
+              : `${plan.name} (${target})`;
           const guard = {
             message: confirmApplyChangesMessage,
             suggestions: confirmationRecoverySuggestions(recovery, "interactive"),
           };
-          return (yield* ask(screen, applyChangesPrompt, guard))
+          return (yield* ask(screen, applyChangesPrompt(subject), guard))
             ? ("approved" as const)
             : ("declined" as const);
         }).pipe(

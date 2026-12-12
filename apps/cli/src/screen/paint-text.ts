@@ -91,9 +91,30 @@ export const callout =
     "",
   ];
 
-export const ledger =
-  (data: LedgerOptions): FormatLine =>
-  (style, indent) => ["", ...paintLedger(data, style, indent, lines), ""];
+export const ledger = (data: LedgerOptions): FormatLine => {
+  // A column of absent values steals room from names and useful detail.
+  const keep = data.columns.flatMap((column, index) =>
+    column.role === "name" ||
+    data.rows.some((row) => {
+      const value = plain(row.cells[index] ?? "");
+      return value !== "" && value !== "-";
+    })
+      ? [index]
+      : [],
+  );
+  const visible =
+    keep.length === data.columns.length
+      ? data
+      : {
+          ...data,
+          columns: data.columns.filter((_, index) => keep.includes(index)),
+          rows: data.rows.map((row) => ({
+            ...row,
+            cells: keep.map((index) => row.cells[index] ?? ""),
+          })),
+        };
+  return (style, indent) => ["", ...paintLedger(visible, style, indent, lines), ""];
+};
 export const table =
   ({ caption, columns, rows }: TableOptions): FormatLine =>
   (style, indent) => [

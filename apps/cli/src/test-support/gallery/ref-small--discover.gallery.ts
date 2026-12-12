@@ -1,4 +1,3 @@
-import * as textFormat from "../../screen/paint-text.js";
 import * as Schema from "effect/Schema";
 
 import { PackageUrlSchema } from "@agentxm/extension-model/unstable/packaging/package-url";
@@ -6,7 +5,6 @@ import { AgentExtensionSourceSchema } from "@agentxm/extension-model/unstable/re
 import { DiscoveryResolvedExtensionSchema } from "@agentxm/registry-client";
 import type { DiscoverExtensionsResult } from "@agentxm/workspace-features/discovery";
 
-import type { Lines } from "../../screen/doc.js";
 import { discoverDoc } from "../../root/discover/view.js";
 import { galleryModule, galleryWidths } from "./fixture.js";
 
@@ -96,19 +94,7 @@ const none = {
   packages: [],
 } satisfies DiscoverExtensionsResult;
 
-/**
- * Recommended companions (*Reference cases*, board `7 · Smaller cases`, frame
- * *discover — a table with trust marks; zero results names the query*).
- *
- * Each row carries its tinted type and how far it is vouched for. `axm
- * discover` takes no query, so where the canvas names one the empty state
- * names what was scanned instead.
- */
-const refSmallDiscover: Lines = [...discoverDoc(found), textFormat.blank, ...discoverDoc(none)];
-
-export default galleryModule({
-  name: "ref-small--discover",
-  doc: refSmallDiscover,
-  // Its 200-column painting differs from its 120-column one.
-  snapshotWidths: galleryWidths,
-});
+export default galleryModule(
+  { name: "ref-small--discover", doc: discoverDoc(found), snapshotWidths: galleryWidths },
+  { name: "ref-small--discover-empty", doc: discoverDoc(none) },
+);

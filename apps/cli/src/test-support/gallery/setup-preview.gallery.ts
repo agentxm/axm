@@ -16,7 +16,7 @@ const setupPreview: Lines = [
     suggestions: [
       {
         description: "Apply setup",
-        cmd: "axm setup --yes --scope project --agent claude-code --agent codex --agent cursor",
+        cmd: "axm setup --yes --non-interactive --scope project --agent claude-code --agent codex --agent cursor --instructions AGENTS.md",
       },
     ],
     displayDirectory: (directory) => directory,

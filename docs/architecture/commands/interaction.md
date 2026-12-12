@@ -213,8 +213,11 @@ the focused option and Enter submits. Effect supplies Select All and Inverse
 Selection. Text input validates before submission.
 
 Enter declines an approval gate. Use `--preview --verbose` for the full
-candidate before acting. Setup's final confirmation defaults to accepting
-the inputs just selected. Replacing an existing login defaults to keeping
+candidate before acting. Setup accepts selected agents by default at its
+final confirmation. With no agents selected, setup explains the files it
+would create and defaults to declining. A first install identifies the
+queued selection before setup and reports retained setup if the later
+installation fails or is cancelled. Replacing an existing login defaults to keeping
 the current session. Quiet mode retains required review and risk information.
 
 External sign-in and publication review print their instructions, available

@@ -43,15 +43,17 @@ set and file plan, and asks for confirmation before it writes `axm.json` and the
 initial agent membership. Ignored `.axm/` runtime state is created on demand;
 its absence after setup is valid. Project signals are preselected for project setup;
 when no project evidence exists, workstation detections remain visible but
-unselected. Choose membership explicitly. With no evidence, setup offers all available agents with none
-preselected and asks you to choose. Running setup again is a no-op, even
+unselected. If you choose no agents, pressing Enter at the final confirmation
+cancels setup. Answer yes explicitly to create the workspace without agents.
+Running setup again is a no-op, even
 when different `--agent` flags are supplied, with one exception described
 below. `axm help basic-usage` explains those files and their commit policy
 when you need that reference.
 
 Installing into a project that has no settings starts the same setup once you
-have selected what to install, so `axm install <source>` is also a way in. An
-install that cannot ask — in CI, or driven by an agent — establishes only the
+have selected what to install, so `axm install <source>` is also a way in.
+Once approved and completed, setup remains in place even if installation fails.
+An install that cannot ask — in CI, or driven by an agent — establishes only the
 agents and the selection, and records no instruction-file choice. Rules and
 Knowledge reach agents through instruction files, so that install names
 `axm setup` as its next step. Setup then asks the instruction questions it

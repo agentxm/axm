@@ -79,9 +79,11 @@ const updateSuggestions =
     if (!retryCanHelp(unsettled)) return [];
     return [
       retrySuggestion(
-        unsettled.length === 1
-          ? "Try the extension that did not update again"
-          : "Try the extensions that did not update again",
+        Option.isNone(args.type)
+          ? "Check all configured extensions again after resolving the failures"
+          : unsettled.length === 1
+            ? "Try the extension that did not update again"
+            : "Try the extensions that did not update again",
         Option.isNone(args.type) ? args.recovery : narrowUpdateNames(args.recovery, unsettled),
       ),
     ];

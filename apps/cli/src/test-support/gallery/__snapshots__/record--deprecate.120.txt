@@ -3,5 +3,5 @@
      State                         active to deprecated
      Revision                      rev-2026-09-19-01
      Reason                        superseded
-     Message                       Move review workflows to the reviewer subagent
+     Publisher message             Move review workflows to the reviewer skill
      Replacement                   @acme/skills/reviewer

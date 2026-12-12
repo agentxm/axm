@@ -1,5 +1,5 @@
- ▲   npm could not install AXM 0.54.0;
-     AXM 0.53.0 is still installed
+ ▲   AXM 0.53.0 is still installed. npm
+     could not write to /usr/local/lib
 
      Install method
        npm
@@ -15,5 +15,7 @@
      npm ERR! permission denied, mkdir '/usr/local/lib'
 
 Next
-     npm install -g axm.sh@0.54.0
-       Run the installer yourself
+     npm config get prefix
+       Check the global prefix. Choose a
+       writable npm install location
+       before retrying.

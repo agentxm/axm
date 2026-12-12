@@ -203,7 +203,6 @@ People and agents can understand invalid workspace state and recover it through 
 - Boundary rationale: The painter is a pure function from a document and a terminal width to lines, so the whole obligation is decided in memory.
 - Methods: property, example
 - Derived from: `cli/ascii-human-output-preserves-content`, `cli/non-tty-output-is-plain-and-unpadded`
-- Assumptions: A ledger's protected name column is shortened in the middle rather than relocated, which `cli/names-yield-width-last` owns; this obligation covers every other column.
 - Source: [`apps/cli/src/screen/ledger-width-relocates-values.spec.ts`](../apps/cli/src/screen/ledger-width-relocates-values.spec.ts)
 
 ##### Authored skills are excluded from unowned agent output findings
@@ -530,11 +529,11 @@ People and agents can understand invalid workspace state and recover it through 
 - Assumptions: A display is set, so without a pending authorization the same environment would choose browser sign-in.
 - Source: [`packages/supporting/registry-access/src/authentication/resumes-pending-sign-in-when-no-flow-is-named.spec.ts`](../packages/supporting/registry-access/src/authentication/resumes-pending-sign-in-when-no-flow-is-named.spec.ts)
 
-##### A name gives way last, and keeps what tells it apart
+##### A ledger preserves full names at every width
 
 - Requirement: `cli/names-yield-width-last`
 - Owner: `cli`
-- Statement: A ledger shall shorten a unit's name only when the line has no width left to give it, and a name it must shorten shall keep its final segment and its type segment, giving up scope characters first.
+- Statement: A ledger shall preserve the complete identity of each extension, including its publisher, and move the other fields below the name when the row cannot fit.
 - Class: functional
 - Role: experience
 - Product goals: `actionable-diagnostics`, `extension-adoption`
@@ -542,7 +541,6 @@ People and agents can understand invalid workspace state and recover it through 
 - Boundary rationale: Layout is a pure function of a document and a terminal width, so the whole obligation is decided in memory.
 - Methods: example
 - Derived from: `cli/ledger-width-relocates-values`
-- Assumptions: Extension names are single path segments, so the segment after the last separator is the name itself.
 - Source: [`apps/cli/src/screen/names-yield-width-last.spec.ts`](../apps/cli/src/screen/names-yield-width-last.spec.ts)
 
 ##### A result that did not succeed names a recovery that fits it
@@ -663,7 +661,7 @@ People and agents can understand invalid workspace state and recover it through 
 
 - Requirement: `cli/tables-keep-rows-scannable`
 - Owner: `cli`
-- Statement: When a read-only table does not fit the available width, it shall give up its optional columns before it wraps any cell, shall never wrap its name column but shorten each name in the middle only when nothing else can give way, shall set its rows apart with a blank line whenever any row spans more than one line, and shall name the columns it hid on a line set apart from its rows that says how to see them.
+- Statement: When a read-only table does not fit the available width, it shall give up its optional columns before it wraps any cell, shall stack fields under the full name when required columns no longer fit, shall set its rows apart with a blank line whenever any row spans more than one line, and shall name the columns it hid on a line set apart from its rows that says how to see them.
 - Class: functional
 - Role: experience
 - Product goals: `actionable-diagnostics`, `extension-adoption`
@@ -715,11 +713,11 @@ People and agents can understand invalid workspace state and recover it through 
 - Derived from: `cli/upgrade/machine-result-is-upgrade-assessment`
 - Source: [`apps/cli/src/root/upgrade/availability-failures-are-attributed.spec.ts`](../apps/cli/src/root/upgrade/availability-failures-are-attributed.spec.ts)
 
-##### Usage failures show help followed by one error block
+##### Usage failures show a synopsis followed by one error block
 
 - Requirement: `cli/usage-errors-render-once`
 - Owner: `cli-e2e`
-- Statement: Human usage failures on diagnostics show, diagnostics export and token revoke shall print command help followed by exactly one Usage error block and exit 2. Machine usage failures shall retain one structured failure document with code usage and exit 2.
+- Statement: A parser usage failure shall exit 2 with a command synopsis, full help invocation and one Usage error block in human output or one structured failure document with code usage in machine output.
 - Class: functional
 - Role: experience
 - Product goals: `actionable-diagnostics`, `machine-automation`
@@ -878,7 +876,7 @@ People and agents can understand invalid workspace state and recover it through 
 
 - Requirement: `cli/output-preserves-committed-history`
 - Owner: `cli`
-- Statement: AXM human output shall preserve committed context, phase dispositions, decisions and exceptions in emission order through later activity, interaction, resize and settlement; animation shall replace only current activity or controls, and a unit that fails shall append its available reason when that failure is observed rather than folding it out of history.
+- Statement: AXM human output shall preserve committed context, phase dispositions, decisions and exceptions in emission order through later activity, interaction, resize and settlement; animation shall replace only current activity or controls, and a unit that fails shall append its reason when observed or identify an earlier unit with the same reported failure.
 - Class: human-factors
 - Role: experience
 - Product goals: `actionable-diagnostics`, `extension-adoption`
@@ -4870,13 +4868,13 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 
 - Requirement: `cli/install/non-installable-sources-do-not-mutate`
 - Owner: `workspace-features`
-- Statement: When the install source is a bare name or names an unknown extension type, the install shall fail with usage guidance or a not-found outcome and shall not change settings, the lockfile, or workspace content.
+- Statement: An install from a bare name, an unknown extension type or a missing or empty local path shall fail without changing the workspace, identify an unmatched local path and give guidance distinguishing absence from a lack of matching extensions.
 - Class: functional
 - Role: experience
 - Product goals: `workspace-intent-fidelity`, `actionable-diagnostics`
 - Boundary: platform; selection: per-change
 - Boundary rationale: Production acquisition, state capture and settlement share a native temporary workspace and file Registry; accepted resolutions and realized output bytes are observed on disk.
-- Methods: property
+- Methods: property, example
 - Open questions: Whether an unknown extension type in a registry name fails as usage guidance or as not found is undecided; the scenario accepts either outcome.
 - Source: [`packages/core/workspace-features/src/lifecycle/install/non-installable-sources-do-not-mutate.spec.ts`](../packages/core/workspace-features/src/lifecycle/install/non-installable-sources-do-not-mutate.spec.ts)
 
@@ -5590,7 +5588,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 
 - Requirement: `cli/setup/initializes-selected-workspace`
 - Owner: `cli`
-- Statement: When setup is approved with explicit scope and agents for an uninitialized directory, AXM shall create the selected workspace settings, lockfile, and bundled AXM skill for those agents while preserving other scopes.
+- Statement: When setup is approved for an uninitialized directory, AXM shall create the selected workspace settings, lockfile, and bundled AXM skill for the chosen agents while preserving other scopes and requiring an explicit affirmative answer to proceed interactively without agents.
 - Class: functional
 - Role: experience
 - Product goals: `workspace-intent-fidelity`, `agent-interoperability`

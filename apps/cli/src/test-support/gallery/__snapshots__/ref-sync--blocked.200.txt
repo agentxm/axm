@@ -1,4 +1,4 @@
-Sync  in platform-services
+Nothing synced  2 blocked, 1 not tried, exit 1, in platform-services
 
      Extension                              Version   Status
  ▲   @acme-enterprise/knowledge/effect-v4   0.4.2     blocked
@@ -7,7 +7,5 @@ Sync  in platform-services
      This pack waits on @acme-enterprise/knowledge/effect-v4, which is blocked by a version conflict.
  .   1 extension not tried  --verbose to list
 
-Nothing synced  2 blocked, 1 not tried, exit 1
-
 Next
-     axm list   Inspect installed extensions
+     axm sync --preview   Reconcile the pin and pack requirement, then preview the result

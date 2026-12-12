@@ -1,15 +1,15 @@
 Previewing setup  in storefront
- ✔   Checked for coding agents     found 4 agents
+ ✔   Detected 4 agents             3 in project, 1 on this computer only
 
      Target                        Plan     Detail
- +   axm.json                      create   agents: claude-code, codex, cursor
+ +   axm.json                      create   Selected claude-code, codex, and cursor
  ~   .gitignore                    update   AXM runtime and package transaction artifacts
- =   AGENTS.md                     keep     source
+ =   AGENTS.md                     keep     source: codex
  +   CLAUDE.md                     link     Claude Code
- =   AGENTS.md                     keep     Codex
  +   .cursor/rules/agents.mdc      copy     Cursor
 
-Would set up AXM for 3 agents  using agents found here, no changes made
+Would set up AXM for 3 agents  3 of 4 detected agents selected. Excluded OpenCode (workstation only), no changes made
 
 Next
-     axm setup --yes --scope project --agent claude-code --agent codex --agent cursor   Apply setup
+     axm setup --yes --non-interactive --scope project --agent claude-code --agent codex --agent cursor --instructions AGENTS.md
+       Apply setup

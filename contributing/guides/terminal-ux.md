@@ -2,7 +2,7 @@
 
 From the repository root, run `pnpm run lab`. Type to filter, move with the
 arrow keys and press Enter. The picker brings together real commands, individual
-questions and saved examples. Start with a real command for behavior and use a
+questions, lifecycle recordings and saved examples. Start with a real command for behavior and use a
 saved example for states that need a registry response or a failure.
 
 ## Try a real command
@@ -12,14 +12,20 @@ starts the CLI from source in a disposable project with its own home. The
 install examples use two local skills. The launcher shows the command and
 child exit code on stderr, including expected failures.
 
-| To check   | Run after `pnpm run lab scenario`                | Look for                                                          |
-| ---------- | ------------------------------------------------ | ----------------------------------------------------------------- |
-| Discovery  | `help`, `command-help`, `version`, `usage-error` | Usage, examples and correction for a mistyped flag                |
-| Setup      | `setup`, `setup-preview`, `setup-unattended`     | Agent selection, confirmation and missing input                   |
-| Selection  | `first-install`, `install`                       | First use versus an existing project                              |
-| Results    | `preview`, `apply`, `empty`, `no-change`         | Proposed changes, committed changes and two distinct empty states |
-| Detail     | `quiet`, `verbose`, `error`, `debug`             | A short success, detailed work, failure and recovery              |
-| Automation | `json`, `json-error`                             | One stdout document and separate stderr diagnostics               |
+| To check   | Run after `pnpm run lab scenario`                   | Look for                                                                         |
+| ---------- | --------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Discovery  | `help`, `command-help`, `version`, `usage-error`    | Usage, examples and correction for a mistyped flag                               |
+| Setup      | `setup`, `setup-preview`, `setup-unattended`        | Agent selection, confirmation and missing input                                  |
+| Selection  | `first-install`, `install`                          | First use versus an existing project                                             |
+| Recovery   | `first-install-failed`, `first-install-partial`     | Setup persists, the existing skill survives and successful installs stand        |
+| Results    | `preview`, `apply`, `empty`, `no-change`, `current` | Compare an empty project with installed skills already at their current versions |
+| Detail     | `quiet`, `verbose`, `error`, `debug`                | A short success, detailed work, failure and recovery                             |
+| Automation | `json`, `quiet-json`, `json-error`                  | One stdout document and separate stderr diagnostics                              |
+
+On first use, submit an empty agent selection and check that Enter declines
+setup. Repeat with an agent selected. In the recovery scenarios a pre-existing
+skill at `.agents/skills/review` blocks one install. Compare the outcome when a
+second skill can still install.
 
 Try `pnpm run lab scenario apply --ascii --plain` and
 `pnpm run lab scenario apply | cat`. Use a short terminal for setup. Cancel
@@ -38,7 +44,9 @@ Run `pnpm run lab view ref-update--warnings-normal --watch`. Resize the pane
 and compare the changed extensions, migration commands and release age
 exceptions. Check 40, 80 and 120 columns. Use
 `pnpm run lab gallery --name ref-update--warnings-normal --size 80` to print a
-single width without the viewer.
+single width without the viewer. Run `pnpm run lab list` for every fixture.
+Compare the quiet and verbose variants with `ref-update--partial` and
+inspect `width-keep--long-names` to check full publisher identities.
 
 | Key               | Action                                |
 | ----------------- | ------------------------------------- |
@@ -55,7 +63,9 @@ single width without the viewer.
   to inspect each step of an Effect prompt.
 - `pnpm run lab play` lists recorded operations. Use
   `pnpm run lab play <recording> --speed 0.25` to replay lifecycle events
-  through the current output code.
+  through the current output code. Each recording identifies its operations,
+  modes and recorded outcomes. Replays have no live workspace or registry.
+  Use the linked result example to inspect recovery details.
 - `pnpm run lab run --size 80x24 --frames --steps 'await:Select agents,ctrl+c' -- setup`
   drives the source CLI in a pseudo-terminal. Check that cancellation leaves
   the context readable and the terminal usable.

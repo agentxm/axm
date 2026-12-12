@@ -1,21 +1,34 @@
-     Name             Management
-     format-on-save   managed by this
-                      workspace
-
-     block-secrets    included by a pack
-
-     legacy-notify    outside AXM
-
-     Not shown at this width:
-     Activation, Source, Locked, Agent
-     outcomes. A wider terminal shows
-     them.
-
-3 hooks , 1 managed by this workspace ,
-1 included by packs , 3 installed , 1
-found outside AXM
-
- ▲   Part of this inventory could not be
-     observed
+ ▲   3 hooks observed, 1 file unreadable
      .codex/hooks.json: The file is not
      valid JSON
+
+     format-on-save
+     Management      managed by this
+                     workspace
+     Activation      enabled
+     Source          @acme/hooks/
+                     format-on-save
+     Agent outcomes  claude-code:
+                     already available
+
+     block-secrets
+     Management      included by a pack
+     Activation      enabled
+     Source          @acme/packs/
+                     review-kit
+     Agent outcomes  claude-code:
+                     already available
+
+     legacy-notify
+     Management      outside AXM
+     Activation      disabled
+     Source          .claude/
+                     settings.json
+     Agent outcomes  none
+
+     Not shown at this width: Locked. A
+     wider terminal shows it.
+
+3 hooks, 1 managed by this workspace, 1
+included by packs, 3 installed, 1 found
+outside AXM

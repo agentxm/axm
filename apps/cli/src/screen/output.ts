@@ -331,7 +331,7 @@ export const observeOperation = (out: Destination, lifecycle: OperationLifecycle
     if (!detailed && !out.quiet && (yield* out.facts).stderrIsTTY) {
       yield* Effect.sleep("1500 millis").pipe(
         Effect.andThen(
-          out.diagnostic.withPermit(
+          out.diagnostic.withPermitsIfAvailable(1)(
             Effect.gen(function* () {
               const current = yield* Ref.get(state);
               if (current.waiting.length > 0 || current.settled !== undefined) return;

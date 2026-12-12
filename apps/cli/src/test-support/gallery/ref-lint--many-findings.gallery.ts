@@ -4,6 +4,7 @@ import {
   missingDescription,
   repeated,
   staleLockfile,
+  missingAlias,
 } from "./samples/lint-findings.js";
 import { galleryModule } from "./fixture.js";
 
@@ -19,6 +20,7 @@ import { galleryModule } from "./fixture.js";
 const refLintManyFindings = lintFrame([
   ...repeated(missingDescription, ["skills/triage/SKILL.md", "skills/standup/SKILL.md"], 12),
   staleLockfile,
+  missingAlias,
   ...repeated(
     {
       ...floatingMember,

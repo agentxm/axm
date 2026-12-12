@@ -1,4 +1,4 @@
-import { writeNote, Output, conditionDoc, headlineDoc } from "../../screen/index.js";
+import { writeNote, Output, conditionDoc, headlineDoc, list } from "../../screen/index.js";
 /**
  * The command shell every `axm install` route shares.
  *
@@ -24,6 +24,8 @@ import {
   type InstallExtensionsCandidate,
   type InstallExtensionsRequest,
 } from "@agentxm/workspace-features/lifecycle";
+import { extensionRefName } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
+import { extensionTypeToPlural } from "@agentxm/extension-model/unstable/extensions";
 import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
 
 import {
@@ -151,13 +153,10 @@ const complete = <R, E, PrepareR>(
       ),
     );
 
-    if (
-      noOpMessage !== undefined &&
-      deriveOperationOutcome(resolution) === "no-op" &&
-      resolution.units.length === 0
-    ) {
+    const outcome = deriveOperationOutcome(resolution);
+    if (noOpMessage !== undefined && outcome === "no-op" && resolution.units.length === 0) {
       yield* emitNoOpOutcome({ planName: resolution.name, message: noOpMessage });
-      return;
+      return outcome;
     }
 
     // An applied install whose extensions wait on instruction files nobody set
@@ -193,6 +192,7 @@ const complete = <R, E, PrepareR>(
               ...suggestions,
             ],
     });
+    return outcome;
   });
 
 /**
@@ -203,15 +203,45 @@ const complete = <R, E, PrepareR>(
 const body = <R>(args: InstallCommandArgs<R>) =>
   Effect.gen(function* () {
     const firstInstall = args.firstInstall;
-    if (firstInstall === undefined)
-      return yield* complete(args, InstallExtensions.prepare(args.request));
+    if (firstInstall === undefined) {
+      yield* complete(args, InstallExtensions.prepare(args.request));
+      return;
+    }
     const selected = yield* InstallExtensions.select(args.request).pipe(
       Effect.mapError(settlingFailure),
     );
+    const screen = yield* Output;
+    if (!args.preview) {
+      const pending =
+        selected.kind === "bundled"
+          ? ["@agentxm/skills/axm"]
+          : (selected.kind === "typed" ? [selected.settled] : selected.settled).flatMap((part) => {
+              const refs =
+                "selectedRefs" in part
+                  ? part.selectedRefs
+                  : part.settled.refs.map(({ ref }) => ref);
+              return refs.map(
+                (ref) => `${extensionTypeToPlural[ref.type]}/${extensionRefName(ref)}`,
+              );
+            });
+      yield* writeNote(
+        screen,
+        headlineDoc(
+          "info",
+          `AXM needs a workspace before installing ${list(pending)}. Setup will remain if installation fails.`,
+        ),
+      );
+    }
     const firstUse = yield* firstInstall.establish;
-    return yield* complete(args, InstallExtensions.plan(args.request, selected)).pipe(
+    const install = complete(args, InstallExtensions.plan(args.request, selected)).pipe(
       withWorkspace(firstUseWorkspace(firstInstall.scope, firstUse)),
     );
+    const retainedSetup =
+      firstUse._tag === "SetUp"
+        ? writeNote(screen, headlineDoc("info", "Workspace setup remains in place."))
+        : Effect.void;
+    const outcome = yield* install.pipe(Effect.tapError(() => retainedSetup));
+    if (outcome !== "applied" && outcome !== "no-op") yield* retainedSetup;
   });
 
 /** Run one install route end to end. */

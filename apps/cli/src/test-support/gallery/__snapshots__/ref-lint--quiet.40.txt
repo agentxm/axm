@@ -1,12 +1,15 @@
-     Finding        Location     Fix
- ✖   Lockfi…stale   axm.lock     fixable
+     Finding                  Location
+ ✖   Lockfile is stale        axm.lock
      2 entries do not match axm.json
      (workspace/lockfile-valid)
- ✖   Descri…ssing   skills/
-                    triage/
-                    SKILL.md
+     Review the changes with axm sync
+     --preview
+ ✖   Description is missing   skills/
+                              triage/
+                              SKILL.md
      Agents choose skills by description
      (skill/description-present)
 
-2 errors and 1 warning
-  1 fixable , exit 1
+2 errors and 1 warning  exit 1
+1 warning hidden. Omit --quiet to see
+all findings.

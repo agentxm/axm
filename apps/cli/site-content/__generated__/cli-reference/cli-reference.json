@@ -4,7 +4,7 @@
   "command": {
     "name": "axm",
     "aliases": [],
-    "description": "Open extension manager for AI coding agents.\n  Manage skills, MCP servers, subagents, rules, hooks, knowledge, and packs across your AI coding agents from a single CLI.",
+    "description": "Manage extensions for AI coding agents.\n  Start with axm setup --preview to see what would change in this project.",
     "arguments": [],
     "options": [],
     "globalOptions": [
@@ -8600,14 +8600,14 @@
       {
         "name": "update",
         "aliases": [],
-        "description": "Advance accepted resolutions within each source's selection intent",
+        "description": "Update installed extensions within their configured version constraints. Exact pins stay fixed.",
         "arguments": [
           {
             "name": "extension",
             "aliases": [],
             "type": "string",
             "required": false,
-            "description": "Installed extension FQN; optional @version constrains registry sources only"
+            "description": "Full extension name. Use @version to constrain a registry update"
           }
         ],
         "options": [
@@ -8664,12 +8664,16 @@
         "globalOptions": [],
         "examples": [
           {
+            "command": "axm update --preview",
+            "description": "Preview updates without applying them"
+          },
+          {
             "command": "axm update",
             "description": "Update all configured extensions in the current workspace"
           },
           {
             "command": "axm update @acme/skills/code-review",
-            "description": "Update an installed extension by FQN, regardless of source family"
+            "description": "Update one installed extension"
           },
           {
             "command": "axm update @acme/hooks/session-audit@^1.2.0",
@@ -8678,10 +8682,6 @@
           {
             "command": "axm update @acme/skills/code-review --ignore-release-age",
             "description": "Review and bypass minimum release age for one targeted update"
-          },
-          {
-            "command": "axm update --preview",
-            "description": "Preview updates without applying them"
           }
         ],
         "subcommands": []

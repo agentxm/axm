@@ -16,6 +16,7 @@ import { makeAppError, type AppError } from "../../app-error/index.js";
 import { agentFlag } from "../../cli-flags/agent-flag.js";
 import { scopeFlag } from "../../cli-flags/scope-flag.js";
 
+import { Verbosity } from "../../cli-flags/index.js";
 import { processOutcome, withArgvTracking } from "../../cli-runtime/index.js";
 import { inspectionFailureToAppError } from "../../feature-errors.js";
 import { withLiveOperation } from "../../operation-lifecycle.js";
@@ -47,9 +48,15 @@ export const handleLocalInspection = Effect.fn("Show.handle")(function* (
     (document) => ({ mode: "query", outcome: "completed", exitCode: inspectionExitCode(document) }),
   );
   const exitCode = inspectionExitCode(result);
-  yield* emitResult(result, LocalInspectionDocumentSchema, () => localInspectionDoc(result), {
-    completion: { mode: "query", outcome: "completed", exitCode },
-  });
+  const detailed = (yield* Verbosity).isAtLeast("verbose");
+  yield* emitResult(
+    result,
+    LocalInspectionDocumentSchema,
+    () => localInspectionDoc(result, detailed),
+    {
+      completion: { mode: "query", outcome: "completed", exitCode },
+    },
+  );
   return processOutcome(exitCode);
 });
 

@@ -6,7 +6,7 @@ import {
 } from "@agentxm/workspace-features/inspection";
 import { type ViewColumn } from "../../screen/index.js";
 import { extensionTypePresentation } from "../extension-type-presentation.js";
-import { inventoryAgentOutcomes, inventoryLifecycle, inventorySummary } from "../inventory-view.js";
+import { agentOutcomesColumn, inventoryLifecycle, inventorySummary } from "../inventory-view.js";
 import { makePerTypeListCommand } from "../shared/list-command.js";
 
 const McpServerListColumns = [
@@ -17,15 +17,15 @@ const McpServerListColumns = [
     value: (row: McpServerListRow) => row.localName,
   },
   { header: "Source", value: (row: McpServerListRow) => row.source },
-  { header: "Management", value: (row: McpServerListRow) => inventoryLifecycle(row) },
-  { header: "Version", priority: "optional", value: (row: McpServerListRow) => row.version },
-  { header: "Transport", value: (row: McpServerListRow) => row.transport },
-  { header: "Status", value: (row: McpServerListRow) => row.status },
   {
-    header: "Agent outcomes",
-    priority: "optional",
-    value: (row: McpServerListRow) => inventoryAgentOutcomes(row.agentOutcomes),
+    header: "Management",
+    priority: "required",
+    value: (row: McpServerListRow) => inventoryLifecycle(row),
   },
+  { header: "Version", priority: "required", value: (row: McpServerListRow) => row.version },
+  { header: "Transport", value: (row: McpServerListRow) => row.transport },
+  { header: "Status", priority: "required", value: (row: McpServerListRow) => row.status },
+  agentOutcomesColumn,
 ] satisfies ReadonlyArray<ViewColumn<McpServerListRow>>;
 
 const { handler, command } = makePerTypeListCommand({

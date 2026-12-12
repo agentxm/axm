@@ -48,9 +48,12 @@ describe("terminal design gallery", () => {
       for (const line of lines) {
         const width = terminal.columns;
         if (displayWidth(line) > width) {
-          if (!verbatim.includes(line.trim()))
+          // A stacked identifier may follow a row mark and indentation.
+          const id = /^(?:[+~=.-]|[▲✔✖↶])?\s*(@[^\s/]+\/[^\s]+)$/u.exec(line.trim())?.[1];
+          const diagnosticId = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u.test(line.trim());
+          if (id === undefined && !diagnosticId && !verbatim.includes(line.trim()))
             expect(line.trim(), label).toMatch(/^(?:axm |https?:\/\/)/u);
-          expect(natural, label).toContain(line.trim());
+          expect(natural, label).toContain(id ?? line.trim());
         }
         expect(line, `${label} trailing whitespace: ${JSON.stringify(line)}`).not.toMatch(/\s$/u);
       }

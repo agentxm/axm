@@ -67,7 +67,11 @@ describe("WorkspaceInitializationInteractionLive", () => {
 
       const enabled = yield* Effect.gen(function* () {
         const interaction = yield* WorkspaceInitializationInteraction;
-        return yield* interaction.confirmInstructionSync({ enabled: false });
+        return yield* interaction.confirmInstructionSync({
+          enabled: false,
+          defaultFileName: "AGENTS.md",
+          targetFiles: ["CLAUDE.md"],
+        });
       }).pipe(Effect.provide(harness.layer));
 
       expect(enabled).toBe(false);
@@ -81,6 +85,8 @@ describe("WorkspaceInitializationInteractionLive", () => {
       const selected = yield* selectSource.pipe(Effect.provide(harness.layer));
 
       expect(selected).toBe("AGENTS.md");
+      expect(harness.script.views[0]).toContain("CLAUDE.md  84 lines");
+      expect(harness.script.views[0]).toContain("GEMINI.md  new");
     }),
   );
 

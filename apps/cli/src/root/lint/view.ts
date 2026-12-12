@@ -1,5 +1,11 @@
 import * as textFormat from "../../screen/paint-text.js";
-import { recoverySwitch, type FailureSuggestedAction } from "@agentxm/workspace-kernel/operations";
+import {
+  recoverySwitch,
+  publicRecoveryValue,
+  recoveryOption,
+  recoveryPositional,
+  type FailureSuggestedAction,
+} from "@agentxm/workspace-kernel/operations";
 
 import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
 import type { FindingCounts } from "@agentxm/workspace-features/linting";
@@ -20,7 +26,7 @@ import {
   exitPhrase,
   factParts,
   ledgerViewPolicy,
-  operationResultDoc,
+  suggestionsDoc,
   scopePhrase,
   titleDoc,
 } from "../../screen/index.js";
@@ -48,6 +54,8 @@ export interface LintViewInput {
   readonly driftBanner: ReadonlyArray<string>;
   readonly fix: boolean;
   readonly scope: WorkspaceScope;
+  readonly staged?: boolean;
+  readonly workspace?: string | undefined;
   /** The project directory's name, which the title line says lint looked in. */
   readonly project?: string | undefined;
   readonly exitCode: number;
@@ -84,11 +92,13 @@ const childLine = (lead: string, rest: string | undefined): FormatLine =>
 
 /** The rule and the first thing it says beyond the title; verbose adds the rest. */
 const findingChildren = (finding: LintHumanFinding, detailed: boolean): Lines => {
-  const said = [...finding.details, ...finding.helps];
+  const said = detailed
+    ? [...finding.details, ...finding.helps]
+    : [...finding.details.slice(0, 1), ...finding.helps.slice(0, 1)];
   const [first, ...rest] = said;
   return [
     childLine(finding.ruleId, first),
-    ...(detailed ? rest.map((line) => childLine(cellText(line), undefined)) : []),
+    ...rest.map((line) => childLine(cellText(line), undefined)),
   ];
 };
 
@@ -131,7 +141,14 @@ const foldedRow = (findings: ReadonlyArray<LintHumanFinding>): LedgerRow | undef
 
 const fixedRow = (finding: LintHumanFinding): LedgerRow => ({
   mark: "update",
-  cells: [cellText(finding.title), finding.path, [{ text: "fixed", tone: "ok" }]],
+  cells: [
+    finding.ruleId === "workspace/instructions-target-stale"
+      ? "Removed stale instruction alias"
+      : "Restored instruction alias",
+    finding.path,
+    [{ text: "fixed", tone: "ok" }],
+  ],
+  children: [childLine(finding.ruleId, undefined)],
 });
 
 /** Findings grouped by rule, in the order each rule first appears. */
@@ -193,10 +210,30 @@ const verdictTone = (counts: FindingCounts): Tone =>
 const exitPart = (exitCode: number): string | undefined =>
   exitCode === 0 ? undefined : exitPhrase(exitCode);
 
-const fixSuggestion = (fixable: number): FailureSuggestedAction => ({
-  description: `Apply ${fixable === 1 ? "the available automatic fix" : `${String(fixable)} available automatic fixes`}`,
-  invocation: { command: ["lint"], arguments: [recoverySwitch("--fix", true)] },
-});
+const fixSuggestion = (
+  input: LintViewInput,
+  repairable: ReadonlyArray<LintHumanFinding>,
+): FailureSuggestedAction => {
+  const [first] = repairable;
+  return {
+    description:
+      first !== undefined && repairable.length === 1
+        ? `${first.ruleId === "workspace/instructions-target-stale" ? "Remove the stale instruction alias" : "Restore the instruction alias"} at ${first.path}`
+        : `Normalize ${count(repairable.length, "instruction alias", "instruction aliases")}`,
+    invocation: {
+      command: ["lint"],
+      arguments: [
+        recoverySwitch("--fix", true),
+        ...(input.scope === "user"
+          ? [recoveryOption("--scope", publicRecoveryValue(input.scope))]
+          : []),
+        ...(input.workspace === undefined
+          ? []
+          : [recoveryPositional(publicRecoveryValue(input.workspace))]),
+      ],
+    },
+  };
+};
 
 /**
  * What `--fix` settled: how many it fixed, and the errors and warnings that
@@ -215,7 +252,13 @@ const fixVerdict = (input: LintViewInput): FormatLine => {
     tone: remaining.length === 0 ? "ok" : verdictTone({ ...input.counts, infos: 0 }),
     text: [
       { text: fixed, bold: true },
-      ...(remaining.length === 0 ? [] : [{ text: "; " }, ...remaining, { text: " remain" }]),
+      ...(remaining.length === 0
+        ? []
+        : [
+            { text: ". " },
+            ...remaining,
+            { text: input.counts.errors + input.counts.warnings === 1 ? " remains" : " remain" },
+          ]),
     ],
     ...(aside === undefined ? {} : { aside: factParts([aside]) }),
   });
@@ -227,72 +270,68 @@ const driftCallout = (ruleIds: ReadonlyArray<string>): ReadonlyArray<FormatLine>
     : [
         conditionDoc({
           tone: "warn",
-          title: "The registry will still block publish on these rules",
+          title: "Local settings weaken these rules. Violations still block publication.",
           children: ruleIds.map((id) => textFormat.paragraph({ tone: "dim", text: id })),
         }),
       ];
 
-/**
- * `axm lint` as a ledger: one row per finding — what is wrong, where, and
- * whether `--fix` repairs it — with the rule and what it says on a dim line
- * beneath, errors first. A rule that repeats folds into one row with a
- * location count. `--fix` puts what it fixed in the same ledger as ordinary
- * fixed rows, above what remains. The verdict carries the counts, how many
- * are fixable, and the exit code when the run fails.
- */
+/** Report outstanding work first. The publication policy qualifies even a clean local run. */
 export const lintDoc = (input: LintViewInput): Lines => {
   const { detailed, quiet } = ledgerViewPolicy(input.verbosity);
-  // Quiet keeps what a person must act on: the errors, with where they are.
-  const shown = quiet
-    ? input.findings.filter((finding) => finding.severity === "error")
-    : input.findings;
+  // A strict run can fail on warnings alone. Keep those findings actionable in quiet mode.
+  const showWarnings = !quiet || (input.exitCode !== 0 && input.counts.errors === 0);
+  const shown = input.findings
+    .filter(
+      (finding) =>
+        !quiet || finding.severity === "error" || (finding.severity === "warning" && showWarnings),
+    )
+    .map((finding) => (input.staged ? { ...finding, fixable: false } : finding));
   const remaining = findingRows(shown, detailed);
-  const rows = [...(quiet ? [] : input.repaired.map(fixedRow)), ...remaining.rows];
-  const fixable = input.findings.filter((finding) => finding.fixable).length;
+  const rows = [...remaining.rows, ...(quiet ? [] : input.repaired.map(fixedRow))];
+  const repairable = shown.filter((finding) => finding.fixable);
   const where = {
     scope: input.scope,
     ...(input.project === undefined ? {} : { project: input.project }),
   };
-
-  const conditions: ReadonlyArray<FormatLine> = quiet
-    ? []
-    : [
-        ...(input.normalization === undefined
-          ? []
-          : [
-              conditionDoc({
-                tone: "info",
-                title: `Would normalize ${count(input.normalization.length, "instruction alias", "instruction aliases")}`,
-                children: [
-                  textFormat.fields({
-                    fields: input.normalization.map((change) => ({
-                      label: change.change,
-                      value: change.path,
-                    })),
-                  }),
-                ],
+  const hidden = [
+    ...(showWarnings || input.counts.warnings === 0
+      ? []
+      : [count(input.counts.warnings, "warning")]),
+    ...(!quiet || input.counts.infos === 0 ? [] : [count(input.counts.infos, "info")]),
+  ];
+  const drift = driftCallout(input.driftBanner);
+  const preview =
+    input.normalization === undefined
+      ? []
+      : [
+          conditionDoc({
+            tone: "info",
+            title: `Would normalize ${count(input.normalization.length, "instruction alias", "instruction aliases")}. No changes made.`,
+            children: [
+              textFormat.fields({
+                fields: input.normalization.map((change) => ({
+                  label: change.change,
+                  value: change.path,
+                })),
               }),
-            ]),
-        ...driftCallout(input.driftBanner),
-      ];
-
-  if (rows.length === 0) {
-    return operationResultDoc({
-      body: [],
-      conditions,
-      verdict: [
-        textFormat.headline({
-          tone: "ok",
-          text: input.driftBanner.length === 0 ? "No findings" : "No other findings",
-          aside: factParts([scopePhrase(where.scope, where.project)]),
-        }),
-      ],
-    });
+            ],
+          }),
+        ];
+  if (input.findings.length === 0 && input.repaired.length === 0) {
+    return [
+      ...preview,
+      textFormat.headline({
+        tone: drift.length === 0 ? "ok" : "neutral",
+        text: drift.length === 0 ? "No findings" : "No findings under the current local rules",
+        aside: factParts([scopePhrase(where.scope, where.project)]),
+      }),
+      ...drift,
+    ];
   }
 
   const aside = factParts([
     remaining.folded ? `in ${count(uniquePaths(shown).length, "location")}` : undefined,
-    fixable === 0 || input.fix ? undefined : `${String(fixable)} fixable`,
+    repairable.length === 0 || input.fix ? undefined : `${String(repairable.length)} fixable`,
     exitPart(input.exitCode),
   ]);
   const verdict: FormatLine = input.fix
@@ -304,16 +343,23 @@ export const lintDoc = (input: LintViewInput): Lines => {
         ...(aside.length === 0 ? {} : { aside }),
       });
 
-  return operationResultDoc({
-    title: quiet ? [] : titleDoc(input.fix ? "Fix" : "Lint", where),
-    body: [
-      textFormat.ledger({ columns, rows }),
-      ...(remaining.folded && !quiet
-        ? [textFormat.paragraph({ tone: "dim", text: FOLD_HINT })]
-        : []),
-    ],
-    conditions,
-    verdict: [verdict],
-    ...(fixable === 0 || input.fix || quiet ? {} : { next: [fixSuggestion(fixable)] }),
-  });
+  return [
+    ...(quiet ? [] : titleDoc(input.fix ? "Fix" : "Lint", where)),
+    ...preview,
+    ...(rows.length === 0 ? [] : [textFormat.ledger({ columns, rows })]),
+    ...(remaining.folded && !quiet ? [textFormat.paragraph({ tone: "dim", text: FOLD_HINT })] : []),
+    verdict,
+    ...(hidden.length === 0
+      ? []
+      : [
+          textFormat.paragraph({
+            tone: "dim",
+            text: `${hidden.join(" and ")} hidden. Omit --quiet to see all findings.`,
+          }),
+        ]),
+    ...(repairable.length === 0 || input.fix || quiet
+      ? []
+      : suggestionsDoc([fixSuggestion(input, repairable)])),
+    ...drift,
+  ];
 };

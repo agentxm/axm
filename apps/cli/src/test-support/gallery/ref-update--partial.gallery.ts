@@ -28,7 +28,7 @@ const refUpdatePartial = operationDoc(partialUpdate, {
   project: "platform-services",
   suggestions: operationNextActions(resolutionRecoveries(partialUpdate), [
     {
-      description: "Try the extensions that did not update again",
+      description: "Check all configured extensions again after resolving the failures",
       cmd: "axm update",
     },
   ]),

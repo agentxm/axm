@@ -85,29 +85,27 @@ const suggestionsNode = (
       });
 
 const formatCause = (
-  cause: unknown,
+  error: AppError,
   options: { readonly verbose: boolean; readonly debug: boolean },
   secrets: ReadonlyArray<string>,
 ): Lines => {
-  const chain = serializeErrorCauseChain(cause, { debug: options.debug, secrets });
-  return chain.flatMap((item) => {
+  const chain = serializeErrorCauseChain(error.cause, { debug: options.debug, secrets });
+  const detail = redactCredentialText(error.detail, { secrets });
+  const evidence: Array<FormatLine> = [];
+  const traces: Array<FormatLine> = [];
+  for (const item of chain) {
     const code = item.code === undefined ? "" : ` (${item.code})`;
-    const lines: Lines = [
-      textFormat.paragraph({ text: `Cause: ${item._tag}: ${item.message}${code}` }),
-    ];
-    if (options.debug && item.stack !== undefined) {
-      return [
-        ...lines,
-        ...item.stack.split("\n").map(
-          (line) =>
-            textFormat.paragraph({
-              text: `Stack: ${line.trim()}`,
-            }) satisfies FormatLine,
-        ),
-      ];
+    const message =
+      item.message === detail || item.message === item._tag ? "" : `: ${item.message}`;
+    evidence.push(textFormat.paragraph({ text: `Cause: ${item._tag}${message}${code}` }));
+    if (item.stack !== undefined) {
+      traces.push(
+        ...item.stack.split("\n").map((line) => textFormat.paragraph({ text: line.trim() })),
+      );
     }
-    return lines;
-  });
+  }
+  if (traces.length > 0) evidence.push(textFormat.section({ title: "Stack:", children: traces }));
+  return evidence;
 };
 
 /**
@@ -172,15 +170,30 @@ export const appErrorDoc = (
 
   // A failure about its inputs states them as fields, which say more than
   // the sentence its detail spells for the machine envelope.
-  if (error.inputs === undefined && redactCredentialText(error.detail, { secrets }) !== title) {
+  const unexpected =
+    error.code === "internal" &&
+    error.cause instanceof Error &&
+    error.detail === error.cause.message;
+  if (unexpected && !options.debug) {
+    children.push(
+      textFormat.paragraph({
+        text: "AXM stopped unexpectedly. Use --debug for technical details.",
+      }),
+    );
+  } else if (
+    error.inputs === undefined &&
+    redactCredentialText(error.detail, { secrets }) !== title
+  ) {
     children.push(textFormat.paragraph({ text: reasonText(error, secrets) }));
   }
   if (fields.length > 0) children.push(textFormat.fields({ fields }));
 
+  const next = suggestionsNode(effectiveSuggestionsFor(error), secrets);
+  const evidence: Array<FormatLine> = [];
   if (detailed) {
     const responseBody = error.metadata?.response?.body;
     if (responseBody !== undefined) {
-      children.push(
+      evidence.push(
         textFormat.section({
           title: "Response",
           children: [
@@ -189,12 +202,9 @@ export const appErrorDoc = (
         }),
       );
     }
-    children.push(...formatCause(error.cause, options, secrets));
-  } else if (error.cause !== undefined && error.cause !== null) {
-    children.push(textFormat.paragraph({ tone: "dim", text: "--debug shows the cause." }));
+    evidence.push(...formatCause(error, options, secrets));
   }
 
-  const next = suggestionsNode(effectiveSuggestionsFor(error), secrets);
   return [
     textFormat.callout({
       tone: "error",
@@ -203,6 +213,7 @@ export const appErrorDoc = (
       ...(children.length === 0 ? {} : { children }),
     }),
     ...(next === undefined ? [] : [next]),
+    ...evidence,
   ];
 };
 

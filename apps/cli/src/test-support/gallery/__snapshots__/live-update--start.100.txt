@@ -1,2 +1,1 @@
-Applying changes, Update extensions, @acme/skills/improve-whatever, 0 of 12 work items finished, 96
-KB / 192 KB, 700ms
+Update extensions, @acme/skills/improve-whatever, 96 KB / 192 KB, 700ms

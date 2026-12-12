@@ -502,7 +502,7 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
       }
       yield* enterPhase("confirmation");
       const confirmation = yield* interaction
-        .confirmApplyChanges(applyExecution.approvalRecovery)
+        .confirmApplyChanges(applyExecution.approvalRecovery, candidatePlan)
         .pipe(Effect.withSpan("axm.wait.confirmation"), (effect) =>
           withPhaseSpan("confirmation", effect),
         );

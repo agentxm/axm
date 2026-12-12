@@ -32,8 +32,6 @@ import { ChildProcess } from "effect/process";
 
 import { describeKeyStep, parseKeySteps } from "@agentxm/test-support/key-steps";
 
-import { cliOutput } from "../../src/screen/output.js";
-
 import { discoverGallery } from "../../src/test-support/gallery/discover.js";
 import { driveAsk } from "../../src/test-support/gallery/drive-ask.js";
 import { paintFixture } from "../../src/test-support/gallery/fixture.js";
@@ -151,7 +149,7 @@ const askCommand = Command.make(
       const style = yield* paintStyle(flags);
       const theme = promptTheme(style.colors, style.glyphs === asciiGlyphs);
       if (steps.success.length === 0) {
-        const answer = yield* Prompt.run(sample.ask).pipe(
+        const answer = yield* Prompt.run(sample.ask(terminal.rows)).pipe(
           Effect.provideService(Prompt.Theme, theme),
           Effect.result,
         );
@@ -159,7 +157,7 @@ const askCommand = Command.make(
           Result.isSuccess(answer) ? Formatter.format(answer.success) : "Cancelled.",
         );
       }
-      const run = yield* driveAsk(sample.ask, steps.success, terminal).pipe(
+      const run = yield* driveAsk(sample.ask(terminal.rows), steps.success, terminal).pipe(
         Effect.provideService(Prompt.Theme, theme),
       );
       if (Result.isFailure(run)) return yield* userError(run.failure);
@@ -205,9 +203,7 @@ const playCommand = Command.make(
         return yield* userError(
           `No recording is named ${flags.name.value}. Recordings: ${[...available.keys()].join(", ")}`,
         );
-      yield* playRecording(flags.name.value, events, flags.speed).pipe(
-        Effect.provide(cliOutput(false)),
-      );
+      yield* playRecording(flags.name.value, events, flags.speed);
     }),
 ).pipe(Command.withDescription("Replay a recorded operation through the real screen"));
 

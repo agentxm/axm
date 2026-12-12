@@ -9,6 +9,14 @@ const paint = (text: Text, width: number) =>
   paintText([textFormat.paragraph({ text })], { width, colors: false }).join("\n");
 
 describe("span kinds", () => {
+  it("keeps punctuation with a copyable value at a line break", () => {
+    const line = paint(
+      [{ text: "Compare " }, { text: "ABCD-EFGH", kind: "identifier" }, { text: "." }],
+      17,
+    );
+    expect(line).toBe("Compare\nABCD-EFGH.");
+  });
+
   it("never breaks a command a person copies", () => {
     const long = "axm update @acme-enterprise/skills/incident-review --reinstall";
     expect(paint([{ text: "Run " }, ...invocation(long)], 30).split("\n")).toContain(long);

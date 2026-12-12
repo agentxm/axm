@@ -1,5 +1,5 @@
- ▲   The registry will still block publish on these rules
+No findings under the current local rules  in this project
+
+ ▲   Local settings weaken these rules. Violations still block publication.
      skill/description-present
      pack/member-pinned
-
- ✔   No other findings             in this project

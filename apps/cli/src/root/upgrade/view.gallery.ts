@@ -30,7 +30,7 @@ const assessment = (failed: boolean) =>
     outcome: failed ? "failed" : "applied",
     disposition: failed ? "mutation-failed" : "upgraded",
     message: failed
-      ? "npm could not install AXM 0.54.0; AXM 0.53.0 is still installed"
+      ? "AXM 0.53.0 is still installed. npm could not write to /usr/local/lib."
       : "Upgraded AXM 0.53.0 to 0.54.0 via npm",
     intent: { mode: "latest", requestedVersion: null, reinstall: false },
     platform: { os: "darwin", arch: "arm64", target: "darwin-arm64", binaryName: "axm" },
@@ -75,9 +75,9 @@ const assessment = (failed: boolean) =>
       recommendedCommand: failed
         ? {
             executable: "npm",
-            args: ["install", "-g", "axm.sh@0.54.0"],
+            args: ["config", "get", "prefix"],
             shellRequired: false,
-            display: "npm install -g axm.sh@0.54.0",
+            display: "npm config get prefix",
           }
         : null,
     },
@@ -111,7 +111,11 @@ export default galleryModule(
     name: "record--upgrade-failed",
     verbatim: installerError,
     doc: upgradeView(assessment(true), "normal", [
-      { description: "Run the installer yourself", cmd: "npm install -g axm.sh@0.54.0" },
+      {
+        description:
+          "Check the global prefix. Choose a writable npm install location before retrying.",
+        cmd: "npm config get prefix",
+      },
     ]),
   },
 );

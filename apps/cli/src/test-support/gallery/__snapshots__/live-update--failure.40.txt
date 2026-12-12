@@ -1,12 +1,10 @@
  ✖   @acme/knowledge/agent-engineering:
      failed
-     The registry did not answer within
-     30s while resolving
-     @acme/knowledge/agent-engineering.
-     The request was retried three times
-     and the workspace was left as it
-     was.
+     Registry timeout resolving
+     @acme/knowledge/agent-engineering
+     after three retries (30s each).
+     Check registry status before
+     retrying.
 
-Applying changes, Update extensions, 6
-of 12 work items finished, 1 did not
-complete as planned, 5.2s
+Update extensions, 6 of 12 finished, 1
+unsuccessful, 5.2s

@@ -14,6 +14,7 @@ import {
 import { resolveUserHome } from "@agentxm/workspace-kernel/workspace-state";
 import { makeAppError } from "../../app-error/index.js";
 
+import { Verbosity } from "../../cli-flags/index.js";
 import { processOutcome, withArgvTracking } from "../../cli-runtime/index.js";
 import { inspectionFailureToAppError } from "../../feature-errors.js";
 import { withLiveOperation } from "../../operation-lifecycle.js";
@@ -38,7 +39,8 @@ const handleLocalCheck = Effect.fn("Check.handle")(function* (request: LocalChec
     (document) => ({ mode: "query", outcome: "completed", exitCode: document.verdict.ok ? 0 : 1 }),
   );
   const exitCode = result.verdict.ok ? 0 : 1;
-  yield* emitResult(result, LocalCheckDocumentSchema, () => localCheckDoc(result), {
+  const detailed = (yield* Verbosity).isAtLeast("verbose");
+  yield* emitResult(result, LocalCheckDocumentSchema, () => localCheckDoc(result, detailed), {
     completion: { mode: "query", outcome: "completed", exitCode },
   });
   return processOutcome(exitCode);

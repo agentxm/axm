@@ -20,19 +20,10 @@ import { extensionTypePresentation } from "../extension-type-presentation.js";
 import { inventorySummary, inventoryDiagnosticsDoc } from "../inventory-view.js";
 import { readOnlyCapabilities, withCommandCapabilities } from "./command-capabilities.js";
 
-const detailColumnHeaders = [
-  "Native locations",
-  "Discovery",
-  "Agent outcomes",
-  "Concepts",
-  "Diagnostics",
-];
-
 interface InventoryListRow {
   readonly installed: boolean | null;
   readonly configuredAgents?: ReadonlyArray<string>;
   readonly observedAgents?: ReadonlyArray<string>;
-  readonly inspectionState?: string;
 }
 interface ListDefinition<Row extends InventoryListRow, E extends ExpectedCliError, R> {
   readonly type: InstallableExtensionType;
@@ -76,6 +67,7 @@ export const makePerTypeListCommand = <Row extends InventoryListRow, E extends E
     const common: ReadonlyArray<ViewColumn<Row>> = [
       {
         header: "Installed",
+        priority: "required",
         value: (row) => (row.installed === null ? "unknown" : row.installed ? "yes" : "missing"),
       },
       {
@@ -97,12 +89,9 @@ export const makePerTypeListCommand = <Row extends InventoryListRow, E extends E
           ...common.filter(
             (column) => !definition.columns.some((existing) => existing.header === column.header),
           ),
-        ].filter(
-          (column) =>
-            typeof column.header !== "string" || !detailColumnHeaders.includes(column.header),
-        ),
+        ],
         summary: definition.summary(document, rows),
-        conditions: inventoryDiagnosticsDoc(document),
+        conditions: inventoryDiagnosticsDoc(document, noun.singular, rows.length),
         empty: {
           statement:
             args.agents.length > 0

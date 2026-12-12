@@ -6,7 +6,11 @@ const WHERE = "~/code/storefront";
 /** The record as it opens: the title line and what the scan found. */
 export const setupOpening = (preview = false): Lines => [
   ...setupTitleDoc({ preview, where: WHERE, scope: "project" }),
-  ...setupAgentScanDoc({ detectedCount: 4, retiredAgents: [] }),
+  ...setupAgentScanDoc({
+    project: ["claude-code", "codex", "cursor"],
+    workstationOnly: ["opencode"],
+    retiredAgents: [],
+  }),
 ];
 
 const settings: SetupPlanRow = {
@@ -24,16 +28,16 @@ const gitignore: SetupPlanRow = {
 export const syncedPlan: ReadonlyArray<SetupPlanRow> = [
   settings,
   gitignore,
-  { target: "AGENTS.md", action: "in sync", detail: { _tag: "instructionSource" } },
+  {
+    target: "AGENTS.md",
+    action: "in sync",
+    detail: { _tag: "instructionSource" },
+    agentIds: ["codex"],
+  },
   {
     target: "CLAUDE.md",
     action: "link",
     detail: { _tag: "instructionTarget", agentName: "Claude Code" },
-  },
-  {
-    target: "AGENTS.md",
-    action: "in sync",
-    detail: { _tag: "instructionTarget", agentName: "Codex" },
   },
   {
     target: ".cursor/rules/agents.mdc",
@@ -151,14 +155,25 @@ export const previewOutcome: SetupOutcome = {
   outcome: "previewed",
   status: "preview",
   message: "Setup plan ready",
+  agentCandidates: [
+    ...agents.map((agent) => ({
+      ...agent,
+      state: "selected" as const,
+      projectDetected: true,
+      userDetected: false,
+    })),
+    {
+      id: "opencode",
+      name: "OpenCode",
+      state: "available",
+      projectDetected: false,
+      userDetected: true,
+    },
+  ],
   previewDefaults: {
     agents: "detected",
     instructions: { enabled: true, fileName: "AGENTS.md" },
   },
 };
 
-/** The suggestions a first project setup ends with, trimmed to the board's two. */
-export const setupNext = [
-  { description: "Discover recommended extensions", cmd: "axm discover" },
-  { description: "Preview workspace reconciliation", cmd: "axm sync --preview" },
-];
+export const setupNext = [{ description: "Discover recommended extensions", cmd: "axm discover" }];

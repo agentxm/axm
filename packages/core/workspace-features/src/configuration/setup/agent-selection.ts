@@ -226,7 +226,8 @@ export const selectSetupAgents = (args: {
 
     if (Option.isSome(interaction)) {
       yield* interaction.value.presentAgentScan({
-        detectedCount: detectedAgents.length,
+        project: projectDetectedIds,
+        workstationOnly: userDetectedIds.filter((id) => !projectDetectedIds.includes(id)),
         retiredAgents: retiredDetectedAgents.map((agent) => ({
           id: agent.id,
           name: agent.name,

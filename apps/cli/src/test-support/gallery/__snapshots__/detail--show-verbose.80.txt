@@ -1,0 +1,21 @@
+@acme/skills/code-review
+
+     Local content                 present, version 1.4.0
+     Retained because              Declared directly in axm.json
+     Native coverage               partial: Native locations were not observed
+     Runtime                       not checked
+     Scope                         project
+     Source                        https://registry.agentxm.ai
+     Configured agents             claude-code, codex
+     Native locations              no native location established
+     Edit owner                    unavailable
+
+     Local name                    code-review
+     Type                          skill
+     Source authority              registry
+     Desired                       reached
+     Accepted                      present (1.4.0)
+     Observed                      present: agent_extensions/
+                                   registry.agentxm.ai/@acme/skills/code-review
+     Coverage                      Desired: complete; Accepted: complete;
+                                   Observed: complete; Retention: complete

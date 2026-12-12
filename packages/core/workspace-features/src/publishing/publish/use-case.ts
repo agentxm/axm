@@ -1117,7 +1117,7 @@ export const previewOrApply = Effect.fn("PublishExtensions.previewOrApply")(func
               status: "blocked",
               reason: "source_state_not_accepted",
               message:
-                "The Registry archive is not fully represented by Git HEAD; pass --accept-warnings to publish it explicitly.",
+                "Review the archive and commit only the intended changes, then preview again. Publishing changes outside Git HEAD requires --accept-warnings.",
             }
           : {
               ...result,

@@ -70,6 +70,14 @@ describe("A person's inventory states each row", () => {
       expect(row).toContain(name === "github" ? "./github" : "company");
     }
   });
+  it("keeps states and full identities together on narrow terminals", () => {
+    const text = paintText(doc, { width: 40, colors: false }).join("\n");
+    expect(text).toMatch(/@acme\/skills\/triage[\s\S]*?disabled/u);
+    expect(text).toMatch(/@acme\/skills\/gone[\s\S]*?missing/u);
+    expect(text).toMatch(/@legacy\/skills\/changelog[\s\S]*?leftover/u);
+    expect(text).toContain("axm show @acme/skills/gone");
+  });
+
   it("offers axm lint once as the next command", () => {
     const text = paintText(doc, { width: 200, colors: false }).join("\n");
     expect(text.match(/axm lint/gu)).toHaveLength(1);

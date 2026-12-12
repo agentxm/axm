@@ -115,7 +115,7 @@ export const unresolvedInspectionSample: LocalInspectionDocument = Schema.decode
 
 const checkOf = (observed: "present" | "absent"): LocalCheckDocument =>
   Schema.decodeUnknownSync(LocalCheckDocumentSchema)({
-    checks: ["compatibility", "ownership", "lint", "convergence"],
+    checks: ["compatibility", "convergence"],
     strict: false,
     selection: { scope: "project", requests: inspection(observed).requests },
     inspection: inspection(observed),

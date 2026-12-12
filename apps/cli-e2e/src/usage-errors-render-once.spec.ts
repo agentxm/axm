@@ -6,9 +6,9 @@ import { recordWireWitness } from "./test-support/wire-contracts.js";
 
 export const specification = defineSpecification({
   requirement: "cli/usage-errors-render-once",
-  title: "Usage failures show help followed by one error block",
+  title: "Usage failures show a synopsis followed by one error block",
   statement:
-    "Human usage failures on diagnostics show, diagnostics export and token revoke shall print command help followed by exactly one Usage error block and exit 2. Machine usage failures shall retain one structured failure document with code usage and exit 2.",
+    "A parser usage failure shall exit 2 with a command synopsis, full help invocation and one Usage error block in human output or one structured failure document with code usage in machine output.",
   class: "functional",
   role: "experience",
   goals: ["actionable-diagnostics", "machine-automation"],
@@ -36,6 +36,7 @@ describe("Usage error rendering", () => {
     { command: ["diagnostics", "show"], format: "json" },
     { command: ["diagnostics", "export"], format: "text" },
     { command: ["token", "revoke"], format: "text" },
+    { command: ["update", "--prevew"], format: "text" },
   ]) {
     it(`${command.join(" ")} renders one ${format} failure`, async () => {
       const fixture = makeOutputControlsFixture();
@@ -52,7 +53,10 @@ describe("Usage error rendering", () => {
         } else {
           expect(result.stdout).toBe("");
           expect(result.stderr).toContain("USAGE");
-          expect(result.stderr).toContain(`axm ${command.join(" ")}`);
+          const path = command.filter((arg) => !arg.startsWith("--")).join(" ");
+          expect(result.stderr).toContain(`axm ${path} --help`);
+          expect(result.stderr).not.toContain("EXAMPLES");
+          if (path === "update") expect(result.stderr).toContain("--preview");
           expect(result.stderr.indexOf("USAGE")).toBeLessThan(result.stderr.indexOf("Usage error"));
           expect((result.stdout + result.stderr).match(/Usage error/gu)).toHaveLength(1);
           expect(result.stderr).toContain("usage, exit 2");

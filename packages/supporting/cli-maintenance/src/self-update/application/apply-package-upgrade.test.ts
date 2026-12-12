@@ -2,7 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
-import { Homebrew } from "../domain/index.js";
+import { Homebrew, Npm } from "../domain/index.js";
 import { applyPackageUpgrade } from "./apply-package-upgrade.js";
 import type { CommandRecord } from "./evidence.js";
 import type { InstallerAvailability } from "./execution-result.js";
@@ -42,6 +42,7 @@ const installation = (version: string): PackageInstallationObservation => ({
 const runApplication = (
   method: PackageManagedInstallation,
   observations: ReadonlyArray<PackageInstallationObservation>,
+  failure?: string,
 ) =>
   Effect.gen(function* () {
     const calls = yield* Ref.make<ReadonlyArray<string>>([]);
@@ -76,9 +77,9 @@ const runApplication = (
               executable: "alternate-installer",
               args: [version],
               executionState: "exited",
-              exitCode: 0,
+              exitCode: failure === undefined ? 0 : 1,
               stdout: "",
-              stderr: "",
+              stderr: failure ?? "",
               outputTruncated: false,
             };
             return {
@@ -108,6 +109,23 @@ const runApplication = (
 
 describe("package upgrade application without delivery or native adapters", () => {
   const homebrew = new Homebrew({ execPath: "/installation/axm" });
+
+  it.effect("suggests checking npm's prefix before retrying a permission failure", () =>
+    Effect.gen(function* () {
+      const { result } = yield* runApplication(
+        new Npm({ importUrl: "file:///installation/axm" }),
+        [],
+        "npm ERR! code EACCES",
+      );
+      expect(result.resultStatus).toBe("upgrade-incomplete");
+      expect(result.recommendedCommand).toEqual({
+        executable: "npm",
+        args: ["config", "get", "prefix"],
+        shellRequired: false,
+      });
+      expect(result.mutationState).toBe("unknown");
+    }),
+  );
 
   it.effect("recovers an unchanged Homebrew upgrade with one reinstall before recording", () =>
     Effect.gen(function* () {

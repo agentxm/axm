@@ -17,7 +17,7 @@ import {
   type OperationEvent,
 } from "@agentxm/workspace-kernel/operations";
 
-import { Output } from "../../src/screen/output.js";
+import { Output, cliOutput } from "../../src/screen/output.js";
 import { liveUpdateRecording } from "../../src/test-support/gallery/samples/operation-stress.js";
 
 /** The gap between events of a log that records none, at speed 1. */
@@ -76,8 +76,17 @@ const gapsOf = (events: ReadonlyArray<OperationEvent>): ReadonlyArray<number> =>
 export const playRecording = (name: string, events: ReadonlyArray<OperationEvent>, speed: number) =>
   Effect.gen(function* () {
     const screen = yield* Output;
-    for (const operation of operationsOf(events)) {
+    const operations = operationsOf(events);
+    yield* writeNote(screen, paragraphDoc(`Recorded progress for ${name} at ${String(speed)}x`));
+    for (const [index, operation] of operations.entries()) {
       const started = operation.find((event) => event._tag === "OperationStarted");
+      const settled = operation.find((event) => event._tag === "OperationSettled");
+      yield* writeNote(
+        screen,
+        paragraphDoc(
+          `Operation ${String(index + 1)} of ${String(operations.length)}   ${started?.name ?? name} (${started?.mode ?? "mode unknown"})`,
+        ),
+      );
       const lifecycle = yield* makeOperationLifecycle({
         name: started?._tag === "OperationStarted" ? started.name : name,
         mode: started?._tag === "OperationStarted" ? started.mode : "apply",
@@ -96,7 +105,33 @@ export const playRecording = (name: string, events: ReadonlyArray<OperationEvent
           yield* lifecycle.drained.await;
         }),
       );
+      yield* writeNote(
+        screen,
+        paragraphDoc(
+          settled === undefined
+            ? "Recording ends before settlement."
+            : `Recorded outcome   ${settled.outcome}`,
+        ),
+      );
     }
+    const example =
+      name === "live-update"
+        ? "view ref-update--partial"
+        : name === "install-failed"
+          ? "scenario error"
+          : name === "install-preview"
+            ? "scenario preview"
+            : name === "install-apply"
+              ? "scenario apply"
+              : undefined;
+    yield* writeNote(
+      screen,
+      paragraphDoc(
+        "The recording contains progress only." +
+          (example === undefined
+            ? ""
+            : ` For a separate result example, run pnpm run lab ${example}`),
+      ),
+    );
     yield* checkDelivery(screen);
-    yield* writeNote(screen, paragraphDoc(`Replayed ${name} at ${String(speed)}x`));
-  });
+  }).pipe(Effect.provide(cliOutput(false)));

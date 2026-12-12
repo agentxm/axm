@@ -1,22 +1,18 @@
-Verify
-  on agentxm
-  (https://registry.agentxm.ai) ,
-  selected by --registry
+2 releases present, 2 archives checked
+  no changes made
+agentxm (https://registry.agentxm.ai),
+selected by --registry
 
-     Release
+ ●   Check details
+     Identity not assessed. No expected
+     integrity was supplied.
+
      @acme/skills/review@1.0.0
+     Presence  satisfied
+     Identity  not assessed
+     Archive   satisfied
+
      @acme/skills/triage@1.0.0
-
-     Not shown at this width: Presence,
-     Identity, Archive. A wider terminal
-     shows them.
-
- ●   What the registry reported
-     Identity not assessed for
-     @acme/skills/review@1.0.0,
-     @acme/skills/triage@1.0.0. No
-     expected integrity was supplied.
-
-Verified the selected 2 releases
-  2 requested , 2 distinct , no changes
-  made
+     Presence  satisfied
+     Identity  not assessed
+     Archive   satisfied

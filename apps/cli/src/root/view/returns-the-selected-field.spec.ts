@@ -100,6 +100,25 @@ describe("Selected metadata field", () => {
       );
     });
 
+  it.effect("keeps a requested version usable as a plain stdout value", () => {
+    const workspace = makeReadSpecWorkspace({ machine: false });
+    return workspace.withRegistry(
+      Effect.gen(function* () {
+        yield* handleView({
+          handle: HANDLE,
+          field: Option.some("version"),
+          registry: Option.none(),
+        });
+        const stdout = workspace.rendererState.docs
+          .filter((entry) => entry.channel === "stdout")
+          .map((entry) => entry.doc)
+          .join("");
+        expect(stdout).toBe("1.1.0\n");
+      }).pipe(Effect.ensuring(Effect.sync(workspace.cleanup))),
+      (request) => ({ body: readMetadataResponse(request.body, readExtensionIndex) }),
+    );
+  });
+
   it.effect("deprecation returns the deprecation view of a deprecated extension", () => {
     const workspace = makeReadSpecWorkspace();
     return workspace.withRegistry(

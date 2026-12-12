@@ -130,8 +130,6 @@ export const viewPageDoc = (data: ViewDocument): Lines => {
                 .join("; ") || "No workspace agents configured",
           },
         ]),
-    ...(deprecation === null ? [] : [{ label: "Deprecation reason", value: deprecation.reason }]),
-    ...(replacement === undefined ? [] : [{ label: "Replacement", value: replacement }]),
   ];
   return [
     textFormat.headline({
@@ -159,12 +157,19 @@ export const viewPageDoc = (data: ViewDocument): Lines => {
           textFormat.callout({
             tone: "warn",
             title: deprecatedOn(deprecation),
-            ...(deprecation.message === undefined
-              ? {}
-              : { children: [textFormat.paragraph({ text: deprecation.message })] }),
+            aside: factParts([deprecation.reason]),
+            children: [
+              ...(deprecation.message === undefined
+                ? []
+                : [textFormat.paragraph({ text: deprecation.message })]),
+              ...(replacement === undefined
+                ? []
+                : [textFormat.fields({ fields: [{ label: "Replacement", value: replacement }] })]),
+              ...suggestionsDoc([nextAction(data)]),
+            ],
           }),
         ]),
     textFormat.fields({ fields }),
-    ...suggestionsDoc([nextAction(data)]),
+    ...(deprecation === null ? suggestionsDoc([nextAction(data)]) : []),
   ];
 };

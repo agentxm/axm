@@ -123,7 +123,7 @@ const helpFamily = {
     "learnMore",
     "output",
   ],
-  rationale: "Effect CLI owns built-in help rendering before a command handler runs.",
+  rationale: "Use --help --json for a machine-readable command reference.",
 } satisfies MachineOutputFamily;
 
 const lockExportFamily = {
@@ -141,8 +141,7 @@ const lockExportFamily = {
   requiredEnvelopeKeys: [],
   requiredTopLevelKeys: ["bomFormat", "specVersion", "version"],
   optionalTopLevelKeys: ["$schema", "metadata", "components", "dependencies", "compositions"],
-  rationale:
-    "Lock export writes the standard CycloneDX document directly in both human and machine modes.",
+  rationale: "Both output modes write a CycloneDX document.",
 } satisfies MachineOutputFamily;
 
 const planFamily = {
@@ -169,7 +168,7 @@ const planFamily = {
   requiredEnvelopeKeys: ["ok", "mode", "outcome", "result"],
   requiredTopLevelKeys: ["ok", "result"],
   optionalTopLevelKeys: ["summary", "suggestions"],
-  rationale: "Mutations expose one durable plan-resolution result across all execution outcomes.",
+  rationale: "Use --json for the outcome and individual changes, including any failures.",
 } satisfies MachineOutputFamily;
 
 const publishFamily = {
@@ -203,8 +202,7 @@ const publishFamily = {
     "counts",
   ],
   optionalTopLevelKeys: ["recovery", "summary", "suggestions"],
-  rationale:
-    "Publish reconciliation has a purpose-built multi-item result whose actions differ from file plans.",
+  rationale: "Use --json for each selected version, its publication status and recovery steps.",
 } satisfies MachineOutputFamily;
 
 const defineResultFamily = (input: {
@@ -300,8 +298,7 @@ const hookTestFamily = defineResultFamily({
     "passed",
     "receiptPath",
   ],
-  rationale:
-    "Explicit package execution records historical fixture evidence without claiming native host invocation.",
+  rationale: "Results describe this fixture run. They cannot confirm invocation by an agent.",
 });
 
 const agentsListFamily = defineResultFamily({
@@ -310,7 +307,7 @@ const agentsListFamily = defineResultFamily({
   liveness: "progress",
   schemaNames: ["AgentsListOutputSchema"],
   requiredTopLevelKeys: ["items", "configured", "detected", "available", "count"],
-  rationale: "Agent discovery returns inventory and source counts rather than a mutation plan.",
+  rationale: "Lists detected agents and the sources that identified them.",
 });
 
 const agentCapabilitiesFamily = defineResultFamily({
@@ -319,7 +316,7 @@ const agentCapabilitiesFamily = defineResultFamily({
   liveness: "immediate",
   schemaNames: ["AgentCapabilitiesOutputSchema"],
   requiredTopLevelKeys: ["agent", "name", "lifecycle", "supported", "items", "count"],
-  rationale: "Capability inspection is a read query.",
+  rationale: "Shows which extension types and locations each agent supports.",
 });
 
 const loginFamily = defineResultFamily({
@@ -339,7 +336,7 @@ const loginFamily = defineResultFamily({
     "DeviceLoginPendingDocumentSchema",
   ],
   requiredTopLevelKeys: ["result"],
-  rationale: "Login reports the authoritative registry authentication transition.",
+  rationale: "Shows whether you signed in to the registry.",
   humanOutputKind: "mutation",
 });
 
@@ -356,7 +353,7 @@ const logoutFamily = defineResultFamily({
   liveness: "progress",
   schemaNames: ["LogoutDocumentSchema"],
   requiredTopLevelKeys: ["result"],
-  rationale: "Logout reports the durable credential operation and its status.",
+  rationale: "Shows whether the stored credential was removed.",
   humanOutputKind: "mutation",
 });
 
@@ -379,8 +376,7 @@ const credentialExportFamily = {
   requiredEnvelopeKeys: ["ok", "code", "title", "detail"],
   requiredTopLevelKeys: ["ok", "code", "title", "detail"],
   optionalTopLevelKeys: ["suggestions"],
-  rationale:
-    "No JSON success document may carry a secret; `--plain` is the explicit export channel.",
+  rationale: "Use --plain to export the token. JSON output is unavailable.",
 } satisfies MachineOutputFamily;
 
 const tokenListFamily = defineResultFamily({
@@ -389,7 +385,7 @@ const tokenListFamily = defineResultFamily({
   liveness: "progress",
   schemaNames: ["TokenListDocumentSchema"],
   requiredTopLevelKeys: ["items", "count", "hasMore", "cursor"],
-  rationale: "Token listing is a paginated read query.",
+  rationale: "Lists one page of tokens.",
 });
 
 const tokenRevokeFamily = defineResultFamily({
@@ -405,7 +401,7 @@ const tokenRevokeFamily = defineResultFamily({
   liveness: "progress",
   schemaNames: ["RevokeTokenDocumentSchema"],
   requiredTopLevelKeys: ["result"],
-  rationale: "Revocation reports one durable credential operation.",
+  rationale: "Shows whether the token was revoked.",
   humanOutputKind: "mutation",
 });
 
@@ -425,7 +421,7 @@ const whoamiFamily = defineResultFamily({
     "approvedAt",
     "trustedPublisher",
   ],
-  rationale: "Identity inspection is a read query.",
+  rationale: "Shows the current registry identity.",
 });
 
 const cacheStatusFamily = defineResultFamily({
@@ -434,7 +430,7 @@ const cacheStatusFamily = defineResultFamily({
   liveness: "progress",
   schemaNames: ["CacheStatusOutputSchema"],
   requiredTopLevelKeys: ["entries", "bytes", "maxBytes", "maxAgeDays"],
-  rationale: "Cache status is a read query.",
+  rationale: "Shows cached archive count, size and limits.",
 });
 
 const cacheVerifyFamily = defineResultFamily({
@@ -451,7 +447,7 @@ const cacheVerifyFamily = defineResultFamily({
   liveness: "progress",
   schemaNames: ["CacheVerifyOutputSchema"],
   requiredTopLevelKeys: ["result"],
-  rationale: "Cache verification returns a purpose-built verification result.",
+  rationale: "Reports how many entries were checked and how many corrupt entries were removed.",
 });
 
 const cachePruneFamily = defineResultFamily({
@@ -467,7 +463,7 @@ const cachePruneFamily = defineResultFamily({
   liveness: "progress",
   schemaNames: ["CachePruneOutputSchema"],
   requiredTopLevelKeys: ["result"],
-  rationale: "Cache pruning reports cache-specific byte and entry counts.",
+  rationale: "Reports removed entries, reclaimed space and remaining cache size.",
   humanOutputKind: "mutation",
 });
 
@@ -477,7 +473,7 @@ const discoverFamily = defineResultFamily({
   liveness: "progress",
   schemaNames: ["DiscoverOutputSchema"],
   requiredTopLevelKeys: ["items", "count", "totalDetected", "registryAvailable"],
-  rationale: "Discovery is a read query with registry availability metadata.",
+  rationale: "Lists recommendations and registry availability.",
 });
 
 const inventoryFamily = defineResultFamily({
@@ -487,7 +483,7 @@ const inventoryFamily = defineResultFamily({
   schemaNames: ["ExtensionInventoryDocumentSchema"],
   requiredTopLevelKeys: ["filter", "items", "count", "totalCount", "managementCounts"],
   optionalTopLevelKeys: ["nativeLocationCounts"],
-  rationale: "Per-type list commands share the workspace inventory query contract.",
+  rationale: "Lists matching extensions and their current workspace state.",
 });
 
 const localCheckFamily = defineResultFamily({
@@ -514,8 +510,7 @@ const localCheckFamily = defineResultFamily({
     "failedOwners",
   ],
   optionalTopLevelKeys: ["officialSkillCompatibility"],
-  rationale:
-    "Selected local assessments report bounded coverage and a verdict without mutation, acquisition, or runtime execution.",
+  rationale: "Shows which local checks ran and what they found. No downloads or runtime checks.",
 });
 
 const releaseVerificationFamily = defineResultFamily({
@@ -528,8 +523,7 @@ const releaseVerificationFamily = defineResultFamily({
   liveness: "progress",
   schemaNames: ["ReleaseVerificationDocumentSchema"],
   requiredTopLevelKeys: ["contract", "registry", "selection", "releases", "verdict"],
-  rationale:
-    "Release verification reports whether exact published releases are present, are the intended releases, and have archives matching the Registry's record, with coverage kept separate from conclusions and without upload or workspace change.",
+  rationale: "Shows which presence, identity and archive checks ran and which passed.",
 });
 
 const extensionShowFamily = defineResultFamily({
@@ -548,7 +542,7 @@ const extensionShowFamily = defineResultFamily({
     "coverage",
   ],
   rationale:
-    "Local inspection answers ownership, editing authority, desired reachability, retention, and observation coverage.",
+    "Shows ownership, where to edit, why an extension is retained and what AXM could inspect.",
 });
 
 const mcpInventoryFamily: StructuredResultFamily = {
@@ -585,8 +579,7 @@ const subagentShowFamily: StructuredResultFamily = {
     "artifacts",
     "qualifications",
   ],
-  rationale:
-    "Subagent show reports installed state, or a read-only compiled runtime implementation when --render is selected.",
+  rationale: "Shows installed state. Use --render to see the compiled subagent.",
 };
 
 const registryTransitionFamily = defineResultFamily({
@@ -618,7 +611,7 @@ const registryTransitionFamily = defineResultFamily({
   ],
   optionalTopLevelKeys: ["version", "affectedVersions"],
   rationale:
-    "All published-extension Registry mutations report an acknowledged, non-restorable transition with action-specific before/after state and revision.",
+    "Shows the registry revision and the previous and current states. AXM cannot undo this change.",
 });
 
 const helpTopicFamily = defineResultFamily({
@@ -627,8 +620,7 @@ const helpTopicFamily = defineResultFamily({
   schemaNames: ["HelpIndexResultSchema", "HelpTopicResultSchema"],
   requiredTopLevelKeys: [],
   optionalTopLevelKeys: ["usage", "topics", "topic", "kind", "content", "schema"],
-  rationale:
-    "Topic results discriminate Markdown text from structured JSON Schema objects; command paths delegate to the same formatter-owned document as --help, without an envelope.",
+  rationale: "Returns the topic text or schema. Command paths show the same reference as --help.",
   humanOutputKind: "orientation",
   liveness: "immediate",
 });
@@ -639,7 +631,7 @@ const knowledgeLintFamily = defineResultFamily({
   liveness: "progress",
   schemaNames: ["KnowledgeLintQueryResultSchema"],
   requiredTopLevelKeys: ["valid", "diagnostics"],
-  rationale: "Knowledge linting returns a bundle-validation query result.",
+  rationale: "Reports validation findings by bundle.",
 });
 
 const knowledgeListFamily = defineResultFamily({
@@ -649,7 +641,7 @@ const knowledgeListFamily = defineResultFamily({
   schemaNames: ["KnowledgeListQueryResultSchema"],
   requiredTopLevelKeys: ["filter", "items", "count", "totalCount", "managementCounts"],
   optionalTopLevelKeys: ["nativeLocationCounts"],
-  rationale: "Knowledge bundle listing is a read query.",
+  rationale: "Lists the knowledge bundles available in this workspace.",
 });
 
 const knowledgeConceptGetFamily = defineResultFamily({
@@ -660,7 +652,7 @@ const knowledgeConceptGetFamily = defineResultFamily({
   requiredTopLevelKeys: ["outcome"],
   optionalTopLevelKeys: ["concept", "reason", "ref", "expectedRevision", "currentRevision"],
   rationale:
-    "Concept get returns exact source and resolved revision identity; --raw adds concept.raw to JSON and shows authored source in human output.",
+    "Shows the concept and revision. Use --raw for authored source or the concept.raw field in JSON.",
 });
 
 const knowledgeConceptQueryFamily = defineResultFamily({
@@ -683,7 +675,7 @@ const knowledgeConceptQueryFamily = defineResultFamily({
     "outcome",
     "reason",
   ],
-  rationale: "Concept search and query share a canonical paginated query result.",
+  rationale: "Lists one page of matching concepts.",
 });
 
 const knowledgeConceptResolveFamily = defineResultFamily({
@@ -696,7 +688,7 @@ const knowledgeConceptResolveFamily = defineResultFamily({
   ],
   requiredTopLevelKeys: ["outcome"],
   optionalTopLevelKeys: ["candidate", "candidates", "reason"],
-  rationale: "Concept resolution returns one identity or bounded candidates.",
+  rationale: "Returns the matching concept or a shortlist of candidates.",
 });
 
 const knowledgeConceptRelatedFamily = defineResultFamily({
@@ -718,7 +710,7 @@ const knowledgeConceptRelatedFamily = defineResultFamily({
     "outcome",
     "reason",
   ],
-  rationale: "Related traversal returns bounded graph results and corpus identity.",
+  rationale: "Lists related concepts and identifies the knowledge collection searched.",
 });
 
 const knowledgeConceptCapabilitiesFamily = defineResultFamily({
@@ -733,8 +725,7 @@ const knowledgeConceptCapabilitiesFamily = defineResultFamily({
     "conceptCount",
     "scopeCollisions",
   ],
-  rationale:
-    "Discovery capabilities expose the canonical capabilities and selected corpus identity.",
+  rationale: "Shows available search features and identifies the selected knowledge collection.",
 });
 
 const lintFamily = defineResultFamily({
@@ -754,7 +745,7 @@ const lintFamily = defineResultFamily({
   liveness: "progress",
   schemaNames: ["LintResultDocumentSchema"],
   requiredTopLevelKeys: ["result"],
-  rationale: "Lint query and normalized fix modes share one fact-report contract.",
+  rationale: "Reports findings and any fixes applied.",
   humanOutputKind: "mixed",
 });
 
@@ -765,7 +756,7 @@ const extensionListFamily = defineResultFamily({
   schemaNames: ["ExtensionListDocumentSchema"],
   requiredTopLevelKeys: ["filter", "items", "count", "totalCount", "managementCounts"],
   optionalTopLevelKeys: ["nativeLocationCounts", "coverage"],
-  rationale: "Root list is a local inventory query with optional remote filters.",
+  rationale: "Lists installed extensions and their state. Remote filters can contact the registry.",
 });
 
 const instructionsFamily = defineResultFamily({
@@ -774,7 +765,7 @@ const instructionsFamily = defineResultFamily({
   liveness: "progress",
   schemaNames: ["InstructionsStatusOutputSchema"],
   requiredTopLevelKeys: ["enabled", "sourceFileName", "gitignoreAliases", "roots", "items"],
-  rationale: "Instructions status is a read query; enable and disable remain plan mutations.",
+  rationale: "Shows the current instruction sync settings.",
   humanOutputKind: "mixed",
 });
 
@@ -795,7 +786,7 @@ const setupFamily = defineResultFamily({
   liveness: "progress",
   schemaNames: ["SetupDocumentSchema"],
   requiredTopLevelKeys: ["result"],
-  rationale: "Setup has additional discovery data nested in its purpose-built operation result.",
+  rationale: "Use --json for detected agents and setup results.",
   humanOutputKind: "mutation",
 });
 
@@ -812,8 +803,7 @@ const shareFamily = defineResultFamily({
     "extensions",
     "installCommand",
   ],
-  rationale:
-    "Share is a read-only repository query that reports the live origin and exact typed install selection.",
+  rationale: "Shows the repository origin and an install command for another project.",
 });
 
 const upgradeFamily = defineResultFamily({
@@ -833,7 +823,7 @@ const upgradeFamily = defineResultFamily({
   liveness: "progress",
   schemaNames: ["UpgradeDocumentSchema"],
   requiredTopLevelKeys: ["result"],
-  rationale: "CLI upgrade reports the package-manager command and verification outcome.",
+  rationale: "Shows the installer command and any version checks.",
   humanOutputKind: "mutation",
 });
 
@@ -858,7 +848,7 @@ const viewFamily = defineResultFamily({
     "deprecation",
     "hook",
   ],
-  rationale: "Registry view returns either the full extension document or one selected field.",
+  rationale: "Returns the extension details or one selected field.",
 });
 
 const visibilityEvaluationFamily = defineResultFamily({
@@ -867,8 +857,7 @@ const visibilityEvaluationFamily = defineResultFamily({
   liveness: "progress",
   schemaNames: ["VisibilityEvaluationSchema"],
   requiredTopLevelKeys: ["target", "intent", "actual", "comparison", "findings"],
-  rationale:
-    "Visibility status reports repository intent and authoritative Registry state without mutation.",
+  rationale: "Compares configured visibility with the registry's current value.",
 });
 
 const schemaFamily = {
@@ -885,8 +874,7 @@ const schemaFamily = {
   requiredEnvelopeKeys: [],
   requiredTopLevelKeys: [],
   optionalTopLevelKeys: ["$schema", "$defs", "$ref", "anyOf", "type"],
-  rationale:
-    "JSON emits a standalone schema; human output is a bounded outline or selected field description.",
+  rationale: "Shows an outline or field description. Use --json for the standalone schema.",
 } satisfies MachineOutputFamily;
 
 /** Each extension type's command group, as the command tree registers it. */

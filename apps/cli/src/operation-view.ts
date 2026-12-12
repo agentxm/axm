@@ -33,7 +33,8 @@ import {
   nothingChangedVerdict,
   outcomeHeadline,
   rolledBackVerdict,
-  settledTitle,
+  scopePhrase,
+  list,
   planVerdict,
   plannedArtifactChange,
   resultLedgerColumns,
@@ -79,6 +80,8 @@ import { extensionFromStepKey } from "@agentxm/workspace-kernel/reconciliation";
 import * as Option from "effect/Option";
 import * as Effect from "effect/Effect";
 
+import { isConfigurableAgentId } from "@agentxm/extension-model/unstable/agent-capabilities/identity";
+import { AGENT_DESCRIPTORS } from "@agentxm/extension-model/unstable/agents/registry";
 import type { SuggestedAction } from "@agentxm/registry-protocol/unstable/suggested-action";
 
 import {
@@ -161,7 +164,19 @@ const detailCell = (
   saidOnce: SaidOnce = onEveryRow,
 ): string =>
   saidOnce === "omit"
-    ? joined(extra)
+    ? joined([
+        ...extra,
+        artifact === undefined
+          ? undefined
+          : artifactPaths(
+              artifact,
+              (path) =>
+                !regionModified(artifact, path) &&
+                !artifact.targets?.some(
+                  (target) => target.path === path && target.lastWrite === "modified",
+                ),
+            ),
+      ])
     : joined([
         artifact?.fileCount === undefined ? undefined : count(artifact.fileCount, "file"),
         ...extra,
@@ -181,7 +196,6 @@ const nativeLocationsDoc = (
   detailed: boolean,
   planned: boolean,
   named: ReadonlyArray<string> = [],
-  detail: "full" | "summary" | "exceptions" = "full",
 ): Lines => {
   if (locations.length === 0) return [];
   const physical = new Set(
@@ -190,19 +204,19 @@ const nativeLocationsDoc = (
   const consumers = new Set(locations.flatMap((location) => location.configuredConsumers)).size;
   const policies = [...new Set(locations.flatMap((location) => location.policyReasons))];
   return [
-    ...(detail === "exceptions"
+    ...(!detailed
       ? []
       : [
           textFormat.paragraph({
             tone: "dim",
-            text: `${planned ? "Will make available" : "Available"} to ${count(consumers, "configured agent")} in ${count(physical, "location")}.`,
+            text: `${count(physical, planned ? "planned location" : "location")} for ${count(consumers, "configured agent")}.`,
           }),
         ]),
     // The destinations the rows above would each have repeated, named once.
     ...(named.length === 0
       ? []
       : [textFormat.paragraph({ tone: "dim", text: named.join(PROSE_SEPARATOR) })]),
-    ...(detail === "full" ? policies : []).map((reason) =>
+    ...(detailed && !planned ? policies : []).map((reason) =>
       textFormat.paragraph({
         tone: "dim",
         text: LOCATION_POLICIES[reason] ?? redactCredentialText(reason),
@@ -215,7 +229,8 @@ const nativeLocationsDoc = (
           (planned && location.ownership === "declared") ||
           location.state === "retained" ||
           location.state === "blocked" ||
-          location.state === "unverified",
+          location.state === "unverified" ||
+          location.availability.some((entry) => entry.state === "unavailable"),
       )
       .map((location) => {
         const address =
@@ -230,14 +245,32 @@ const nativeLocationsDoc = (
         const availability = [
           ...new Set(
             location.availability
-              .map((entry) => entry.reason)
+              .filter((entry) => detailed || entry.state === "unavailable")
+              .map((entry) =>
+                entry.reason === undefined
+                  ? entry.state === "unavailable"
+                    ? `${entry.agentId} unavailable`
+                    : undefined
+                  : `${entry.agentId} ${entry.state} (${entry.reason})`,
+              )
               .filter((reason) => reason !== undefined),
           ),
         ];
+        const state =
+          planned &&
+          (location.state === "created" ||
+            location.state === "updated" ||
+            location.state === "removed")
+            ? `would ${location.state.slice(0, -1)}`
+            : location.state;
         return textFormat.paragraph({
-          tone: location.state === "blocked" ? "warn" : "dim",
+          tone:
+            location.state === "blocked" ||
+            location.availability.some((entry) => entry.state === "unavailable")
+              ? "warn"
+              : "dim",
           text: redactCredentialText(
-            `${address}: ${location.state}${location.reason === undefined ? "" : `; ${location.reason}`}${detailed && aliases.length > 0 ? `; aliases ${aliases.join(", ")}` : ""}${detailed && availability.length > 0 ? `; ${availability.join("; ")}` : ""}`,
+            `${address}: ${state}${location.reason === undefined ? "" : `; ${location.reason}`}${detailed && aliases.length > 0 ? `; aliases ${aliases.join(", ")}` : ""}${availability.length > 0 ? `; ${availability.join("; ")}` : ""}`,
           ),
         });
       }),
@@ -361,7 +394,11 @@ const rowChildren = (
   detailed: boolean,
 ): Lines => {
   const outcomes = (unit.agentOutcomes ?? unit.artifact?.agentOutcomes ?? []).filter(
-    (outcome) => detailed || outcome.outcome === "failed" || outcome.outcome === "blocked",
+    (outcome) =>
+      detailed ||
+      outcome.outcome === "failed" ||
+      outcome.outcome === "blocked" ||
+      outcome.outcome === "unsupported",
   );
   return [
     ...(unit.artifact?.executionChanges ?? []).flatMap((change): Lines => [
@@ -390,7 +427,12 @@ const rowChildren = (
     ...membershipChildren(unit.artifact),
     ...outcomes.map((outcome) =>
       textFormat.paragraph({
-        tone: outcome.outcome === "failed" || outcome.outcome === "blocked" ? "warn" : "dim",
+        tone:
+          outcome.outcome === "failed" ||
+          outcome.outcome === "blocked" ||
+          outcome.outcome === "unsupported"
+            ? "warn"
+            : "dim",
         text: `${outcome.agentId}: ${agentOutcome(outcome.outcome)}${outcome.path === undefined ? "" : ` at ${outcome.path}`}${outcome.reason === undefined || outcome.outcome === "projected" || outcome.outcome === "current" ? "" : ` (${cellReason(outcome.reason)})`}`,
       }),
     ),
@@ -468,9 +510,8 @@ const selfReferenced = (reason: string, label: string, noun: string): string => 
 };
 
 /**
- * Rows that failed or were blocked for the same reason say it once: the rows
- * keep their marks, and one condition states the reason and names every unit
- * it covers. A reason only one row has stays beneath that row.
+ * A shared failure names every affected extension and installed version
+ * under a single diagnosis. Rows carrying additional evidence stay intact. A reason only one row has stays beneath that row.
  */
 const sharedReasons = (
   rows: ReadonlyArray<LedgerRow>,
@@ -478,25 +519,27 @@ const sharedReasons = (
 ): { readonly rows: ReadonlyArray<LedgerRow>; readonly conditions: ReadonlyArray<FormatLine> } => {
   const grouped = new Map<string, Array<LedgerRow>>();
   for (const row of rows) {
-    if (typeof row.reason !== "string" || (row.mark !== "failed" && row.mark !== "blocked"))
+    if (
+      row.children !== undefined ||
+      typeof row.reason !== "string" ||
+      (row.mark !== "failed" && row.mark !== "blocked")
+    )
       continue;
     const key = `${row.mark}\u0000${row.reason}`;
-    grouped.set(key, [...(grouped.get(key) ?? []), row]);
+    const group = grouped.get(key);
+    if (group === undefined) grouped.set(key, [row]);
+    else group.push(row);
   }
   const shared = [...grouped.values()].filter((group) => group.length > 1);
   if (shared.length === 0) return { rows, conditions: [] };
   const sharedRows = new Set(shared.flat());
   return {
-    rows: rows.map((row) => {
-      if (!sharedRows.has(row)) return row;
-      const { reason: _reason, ...rest } = row;
-      return rest;
-    }),
+    rows: rows.filter((row) => !sharedRows.has(row)),
     conditions: shared.map((group) => {
       const [first] = group;
       return conditionDoc({
         tone: first?.mark === "failed" ? "error" : "warn",
-        title: `${count(group.length, presentation.subject.singular, presentation.subject.plural)} ${first?.mark === "failed" ? "failed" : "are blocked"} for one reason`,
+        title: `${count(group.length, presentation.subject.singular, presentation.subject.plural)} ${first?.mark === "failed" ? "failed" : "are blocked"}`,
         body: [
           // The reason names its unit as `this extension`; said for several,
           // it names each of them.
@@ -511,8 +554,17 @@ const sharedReasons = (
                   capitalized(`each ${presentation.subject.singular}`),
                 )
             : "",
-          group.map((row) => plain(row.cells[0] ?? "")).join(PROSE_SEPARATOR),
         ],
+        children: group.map((row) => {
+          const name = plain(row.cells[0] ?? "");
+          const version = plain(row.cells[1] ?? "");
+          return textFormat.paragraph({
+            text: [
+              { text: name, kind: "identifier" },
+              { text: version === "" || version === ABSENT ? "" : " " + version },
+            ],
+          });
+        }),
       });
     }),
   };
@@ -585,7 +637,6 @@ const settlementOf = (
 };
 
 /** Where the version and the detail sit in the columns plan and result ledgers share. */
-const VERSION_COLUMN = 1;
 const DETAIL_COLUMN = 3;
 
 /**
@@ -752,7 +803,9 @@ const planRow = (
       // can take the reason away.
       ...(step.readiness === "error" && step.errorMessage !== undefined
         ? { reason: step.errorMessage }
-        : {}),
+        : step.readiness === "warn"
+          ? { reason: "See warning below" }
+          : {}),
     },
     rowChildren(step, detailed),
   );
@@ -832,48 +885,6 @@ const foldedLedger = (
   ];
 };
 
-interface LedgerShape {
-  readonly columns: ReadonlyArray<LedgerColumn>;
-  readonly rows: ReadonlyArray<LedgerRow>;
-}
-
-/**
- * A settled ledger without a column no row has a value for. A column of
- * absences tells a reader nothing the rows do not, and the width goes to what
- * each row did instead.
- */
-const withoutEmptyColumn = (
-  ledger: LedgerShape,
-  column: number,
-  empty: (cell: LedgerRow["cells"][number] | undefined) => boolean,
-): LedgerShape => {
-  if (ledger.rows.length === 0 || ledger.rows.some((row) => !empty(row.cells[column]))) {
-    return ledger;
-  }
-  const without = <A>(values: ReadonlyArray<A>): ReadonlyArray<A> =>
-    values.filter((_, index) => index !== column);
-  return {
-    columns: without(ledger.columns),
-    rows: ledger.rows.map((row) => ({ ...row, cells: without(row.cells) })),
-  };
-};
-
-/**
- * A settled ledger without the detail column where no row has a detail, then
- * without the version column where no row has a version. Detail comes off
- * first so the version column's position still holds.
- */
-const withoutEmptyColumns = (ledger: LedgerShape): LedgerShape =>
-  withoutEmptyColumn(
-    withoutEmptyColumn(
-      ledger,
-      DETAIL_COLUMN,
-      (cell) => cell === undefined || (typeof cell === "string" && cell.length === 0),
-    ),
-    VERSION_COLUMN,
-    (cell) => cell === ABSENT,
-  );
-
 const headlineTone = (outcome: ReturnType<typeof deriveOperationOutcome>): Tone => {
   switch (outcome) {
     case "previewed":
@@ -902,6 +913,7 @@ const groupedWarnings = (
     readonly label: string;
     readonly warnings?: ReadonlyArray<OperationWarning> | undefined;
   }>,
+  quiet = false,
 ): ReadonlyArray<FormatLine> => {
   const deprecated = new Map<string, Exclude<OperationWarning, string>>();
   const groups = new Map<string, Array<string>>();
@@ -935,6 +947,8 @@ const groupedWarnings = (
           const action = migrate
             ? `axm migrate ${extensionRef} --preview`
             : `axm view ${extensionRef}`;
+          if (quiet)
+            return [textFormat.summary({ parts: factParts([target, invocation(action)]) })];
           return [
             textFormat.paragraph({ text: `${extensionRef}, ${target}` }),
             ...(deprecation.message === undefined
@@ -969,7 +983,7 @@ const untouchedPaths = (
   if (references.length === 0) return [];
   return [
     textFormat.callout({
-      tone: "warn",
+      tone: references.every((reference) => reference.state === "retained") ? "info" : "warn",
       title:
         mode === "preview"
           ? `AXM would leave ${count(references.length, "existing item")} unchanged`
@@ -1009,12 +1023,61 @@ export const resolutionAgentCoverage = (
   return scope === undefined ? undefined : { agents, scope };
 };
 
-/**
- * The title line: what the command is doing, where, and for which agents. It
- * opens both the plan and the settled result, so the facts a reader orients
- * by are stated once and never repeated in the rows. A document with no
- * ledger has nothing to orient, and its verdict stands alone.
- */
+const agentDisplayName = (id: string): string =>
+  isConfigurableAgentId(id) ? AGENT_DESCRIPTORS[id].name : id;
+
+/** Summarize only new, unversioned skills written to one shared directory. */
+const localSkillInstall = (
+  units: ReadonlyArray<ResolvedUnit<unknown>>,
+  rows: ReadonlyArray<LedgerRow>,
+  locations: ReadonlyArray<NativeLocationOutcome>,
+  coverage: AgentCoverageSummary | undefined,
+) => {
+  const first = units[0]?.artifact?.path;
+  if (
+    first === undefined ||
+    coverage === undefined ||
+    coverage.agents.length === 0 ||
+    rows.length !== units.length ||
+    locations.length !== units.length
+  )
+    return undefined;
+  const directory = first.slice(0, first.lastIndexOf("/") + 1);
+  if (
+    !directory ||
+    !locations.every(
+      (location) =>
+        location.state === "created" &&
+        location.address.kind === "entry" &&
+        location.configuredConsumers.length > 0 &&
+        !location.availability.some((entry) => entry.state === "unavailable"),
+    )
+  )
+    return undefined;
+  const atDestination = nativeLocationPath(locations);
+  const names: Array<string> = [];
+  for (const [index, unit] of units.entries()) {
+    const row = rows[index];
+    if (
+      row?.mark !== "create" ||
+      row.cells[1] !== ABSENT ||
+      row.cells[DETAIL_COLUMN] !== "" ||
+      row.children?.length ||
+      row.reason !== undefined ||
+      !unit.label.startsWith("skills/")
+    )
+      return undefined;
+    const name = unit.label.slice("skills/".length);
+    const path = directory + name;
+    if (unit.artifact?.path !== path || !atDestination(path)) return undefined;
+    names.push(name);
+  }
+  const subject = names.length === 1 ? `skill ${names[0]}` : count(names.length, "skill");
+  return {
+    claim: `Installed ${subject} for ${list(coverage.agents.map(agentDisplayName))} in ${directory}`,
+    body: names.length === 1 ? [] : [textFormat.paragraph({ text: names.join(", ") })],
+  };
+};
 
 /** The word a result row's status column says for a unit, whatever its settlement. */
 const statusWord = (settlement: Settlement): string => {
@@ -1166,9 +1229,8 @@ export interface OperationDocOptions {
    */
   readonly scopedRoutes?: ReadonlySet<string>;
   /**
-   * Conditions the operation reports beside its ledger, such as a release-age
-   * decision. They stand between the rows and the verdict, so `Next` is the
-   * last thing a reader sees.
+   * Conditions the operation reports after its ledger, such as a release-age
+   * decision. Recovery actions follow them.
    */
   readonly callouts?: ReadonlyArray<FormatLine>;
   /** The project directory's name, which the title line says the command acted in. */
@@ -1190,34 +1252,64 @@ export const operationDoc = (
   const counts = countUnitStates(resolution.units);
   const presentation = resolution.presentation ?? defaultOperationPresentation;
   const unchanged = unchangedByFailure(resolution.units, resolution.mode, outcome);
+  const members = nestedChanges(resolution.units, resolution.mode);
+  const installedPack =
+    presentation.verb.imperative === "install" &&
+    outcome === "applied" &&
+    members > 0 &&
+    counts.committed === 1 &&
+    resolution.units.some(
+      (unit) =>
+        unit.state === "committed" &&
+        (unit.artifact?.members ?? []).some(
+          (member) => extensionFromStepKey(member.id)?.type === "pack",
+        ),
+    );
   const verdict: VerdictPhrase =
     options.message !== undefined
       ? { claim: fragment(options.message) }
-      : outcome === "blocked"
-        ? outcomeHeadline(presentation, outcome, counts)
-        : unchanged === "restored"
-          ? rolledBackVerdict(presentation)
-          : unchanged === "untouched"
-            ? { claim: nothingChangedVerdict(presentation) }
-            : outcome === "interrupted" && resolution.interruption !== undefined
-              ? interruptionPhrase(
-                  resolution.interruption.signal,
-                  resolution.interruption.disposition,
-                )
-              : outcomeHeadline(presentation, outcome, {
-                  ...counts,
-                  // Members a closure settled have rows of their own, so the
-                  // claim counts them with the units they came in.
-                  committed: counts.committed + nestedChanges(resolution.units, resolution.mode),
-                });
+      : installedPack
+        ? { claim: `Installed 1 pack and ${count(members, "member")}` }
+        : outcome === "blocked"
+          ? outcomeHeadline(presentation, outcome, counts)
+          : unchanged === "restored"
+            ? rolledBackVerdict(presentation)
+            : unchanged === "untouched"
+              ? { claim: nothingChangedVerdict(presentation) }
+              : outcome === "interrupted" && resolution.interruption !== undefined
+                ? interruptionPhrase(
+                    resolution.interruption.signal,
+                    resolution.interruption.disposition,
+                  )
+                : outcomeHeadline(presentation, outcome, {
+                    ...counts,
+                    // Members a closure settled have rows of their own, so the
+                    // claim counts them with the units they came in.
+                    committed: counts.committed + members,
+                  });
   const { detailed, quiet } = ledgerViewPolicy(options.verbosity);
   const compact =
     !detailed &&
-    presentation.verb.imperative === "update" &&
-    (outcome === "applied" || outcome === "no-op");
+    (presentation.verb.imperative === "update" || presentation.verb.imperative === "install");
+  const exceptions = (unit: ResolvedUnit<unknown>) =>
+    (unit.agentOutcomes ?? unit.artifact?.agentOutcomes ?? []).filter(
+      ({ outcome }) => outcome === "failed" || outcome === "blocked" || outcome === "unsupported",
+    );
+  const nativeLocations = operationNativeLocations(resolution);
+  const limitedAgents = [
+    ...new Set([
+      ...resolution.units.flatMap((unit) => exceptions(unit).map((item) => item.agentId)),
+      ...nativeLocations.flatMap((location) =>
+        location.availability
+          .filter((entry) => entry.state === "unavailable")
+          .map((entry) => entry.agentId),
+      ),
+    ]),
+  ];
   const visible = resolution.units.filter(
     (unit) =>
       detailed ||
+      exceptions(unit).length > 0 ||
       (unit.state !== "unchanged" &&
         unit.state !== "skipped" &&
         (!quiet || unit.state !== "committed")),
@@ -1250,7 +1342,6 @@ export const operationDoc = (
     (settledAlike !== undefined &&
       resolution.blocking === undefined &&
       verdictReason === undefined);
-  const nativeLocations = operationNativeLocations(resolution);
   // A reader who asked for detail gets every location with its state on a
   // line of its own, so only the plain view gathers destinations off the rows.
   const saidOnce =
@@ -1280,30 +1371,58 @@ export const operationDoc = (
     detailed || !stopExplained
       ? []
       : visible.filter((unit) => settlementOf(unit, resolution.mode)._tag === "not-tried");
+  const active = visible.filter((unit) => !untried.includes(unit));
+  const secondary = (unit: ResolvedUnit<unknown>) =>
+    (unit.state === "unchanged" || unit.state === "skipped") && exceptions(unit).length === 0;
   const shared = sharedReasons(
-    visible
-      .filter((unit) => !untried.includes(unit))
+    active
+      .filter((unit) => !secondary(unit))
+      .sort(
+        (a, b) =>
+          Number(owesReason(settlementOf(b, resolution.mode))) -
+          Number(owesReason(settlementOf(a, resolution.mode))),
+      )
       .flatMap((unit) =>
         resultRows(unit, resolution.mode, detailed, presentation, dispositionSaidOnce, saidOnce),
       ),
     presentation,
   );
-  const settled = withoutEmptyColumns({
-    columns: ledgerColumns(presentation, "Status"),
-    rows: shared.rows,
-  });
-  const ledger = foldedLedger(settled.columns, settled.rows, [
+  const columns = ledgerColumns(presentation, "Status");
+  const ledger = foldedLedger(columns, shared.rows, [
     ...(untried.length === 0 ? [] : [untriedFold(presentation, untried.length)]),
-    ...(detailed || quiet || compact
-      ? []
-      : foldGroups(presentation, [
-          { count: counts.unchanged, state: "unchanged" },
-          { count: counts.skipped, state: "skipped" },
-        ])),
   ]);
+  const extraRows = detailed
+    ? (["unchanged", "skipped"] as const).flatMap((state) => {
+        const rows = active
+          .filter((unit) => secondary(unit) && unit.state === state)
+          .flatMap((unit) =>
+            resultRows(
+              unit,
+              resolution.mode,
+              detailed,
+              presentation,
+              dispositionSaidOnce,
+              saidOnce,
+            ),
+          );
+        return rows.length === 0
+          ? []
+          : [
+              textFormat.headline({ tone: "dim", text: capitalized(unitState(state)) }),
+              ...foldedLedger(columns, rows, []),
+            ];
+      })
+    : [];
   const next = (options.suggestions ?? []).filter((action) => {
-    if (compact && action.cmd === "axm list") return false;
-    return !quiet || outcome !== "applied" || action.cmd !== "axm lint";
+    if (
+      presentation.verb.imperative === "install" &&
+      action.description === "Inspect workspace facts"
+    )
+      return false;
+    return (
+      (outcome !== "applied" && outcome !== "no-op") ||
+      !/^axm (?:list|lint)(?: --scope (?:project|user))?$/u.test(action.cmd ?? "")
+    );
   });
   const aside = verdictAside(
     resolution.units,
@@ -1312,38 +1431,39 @@ export const operationDoc = (
     operationExitCode(resolution, outcome),
   );
 
-  const title =
-    ledger.length > 0 && !quiet && !compact
-      ? titleDoc(
-          resolution.mode === "preview"
-            ? operationTitle(presentation, resolution.mode)
-            : settledTitle(presentation),
-          {
-            ...titleCoverage(resolution.units),
-            ...(options.project === undefined ? {} : { project: options.project }),
-          },
-        )
-      : [];
+  const where = titleCoverage(resolution.units);
+  const context =
+    quiet || ledger.length === 0
+      ? []
+      : [
+          ...(where.scope === undefined || (compact && where.scope === "project")
+            ? []
+            : [scopePhrase(where.scope, options.project)]),
+          ...(where.agents === undefined || compact ? [] : [`agents: ${where.agents.join(", ")}`]),
+        ];
+  const shortInstall =
+    !quiet &&
+    compact &&
+    outcome === "applied" &&
+    presentation.verb.imperative === "install" &&
+    options.message === undefined &&
+    members === 0 &&
+    limitedAgents.length === 0
+      ? localSkillInstall(visible, shared.rows, nativeLocations, coverage)
+      : undefined;
   const recoveries = resolution.recovery?.entries ?? [];
 
   return operationResultDoc({
-    // Quiet keeps the outcome and drops the narration around it, so the
-    // title line the operation opened with does not survive the filter.
-    title,
+    verdictFirst: true,
     body: [
-      ...ledger,
-      ...nativeLocationsDoc(
-        nativeLocations,
-        detailed,
-        resolution.mode === "preview",
-        destinations,
-        quiet || (compact && outcome === "no-op") ? "exceptions" : compact ? "summary" : "full",
-      ),
+      ...shared.conditions,
+      ...(shortInstall?.body ?? ledger),
+      ...nativeLocationsDoc(nativeLocations, detailed, resolution.mode === "preview", destinations),
     ],
     conditions: [
-      ...shared.conditions,
       ...groupedWarnings(
         resolution.units.filter((unit) => !owesReason(settlementOf(unit, resolution.mode))),
+        quiet,
       ),
       ...untouchedPaths(resolution.units, resolution.mode, options.home),
       ...(options.callouts ?? []),
@@ -1394,10 +1514,22 @@ export const operationDoc = (
           ]),
     ],
     verdict: verdictDoc({
-      ledger: ledger.length > 0,
-      tone: headlineTone(outcome),
-      verdict: verdict.claim,
-      aside: verdictFacts(verdict, aside),
+      ledger: shortInstall === undefined && ledger.length > 0,
+      tone:
+        limitedAgents.length > 0 && headlineTone(outcome) === "ok" ? "warn" : headlineTone(outcome),
+      verdict: shortInstall?.claim ?? verdict.claim,
+      aside: verdictFacts(
+        outcome === "interrupted" && verdictSaysRestored && counts.rolledBack > 0
+          ? { claim: verdict.claim }
+          : verdict,
+        [
+          ...aside,
+          ...(limitedAgents.length > 0
+            ? [`delivery limited for ${list(limitedAgents.map(agentDisplayName))}`]
+            : []),
+          ...context,
+        ],
+      ),
       // A blocked operation stopped on a condition a person must resolve, so
       // its reason stands with its verdict; a failure's reason follows it, and
       // where neither says anything the state the unsettled units share does.
@@ -1415,6 +1547,7 @@ export const operationDoc = (
             blocked: true,
           }),
     }),
+    after: extraRows,
     next,
   });
 };
@@ -1478,7 +1611,14 @@ export const planDoc = (
   const warned = steps.filter((step) => step.readiness === "warn");
   const warnings = warned.reduce((total, step) => total + step.warnings.length, risks.length);
   const errors = steps.filter((step) => step.readiness === "error").length;
+  const changeCounts = (["created", "updated", "removed"] as const).flatMap((change) => {
+    const n = changing.filter((step) => step.artifact?.change === change).length;
+    return n === 0
+      ? []
+      : [count(n, change === "created" ? "install" : change === "updated" ? "update" : "removal")];
+  });
   const aside = factParts([
+    ...(changeCounts.length > 1 ? changeCounts : []),
     unchanged === 0 ? undefined : `${String(unchanged)} ${unitState("unchanged")}`,
     warnings === 0 ? undefined : count(warnings, "warning"),
     errors === 0 ? undefined : count(errors, "error"),
@@ -1495,6 +1635,7 @@ export const planDoc = (
   );
 
   return operationResultDoc({
+    verdictFirst: true,
     title:
       ledger.length === 0
         ? []
@@ -1524,7 +1665,11 @@ export const planDoc = (
       textFormat.headline({
         tone: "neutral",
         verdict: true,
-        text: emphatic(planVerdict(presentation, options.mode, changing.length)),
+        text: emphatic(
+          errors > 0 && changing.length === 0
+            ? `${capitalized(presentation.verb.imperative)} blocked`
+            : planVerdict(presentation, options.mode, changing.length),
+        ),
         ...(aside.length === 0 ? {} : { aside }),
       }),
     ],

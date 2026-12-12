@@ -11,7 +11,12 @@ import { galleryModule, stressWidths } from "./fixture.js";
 const refSyncBlocked = operationDoc(blockedSync, {
   verbosity: "normal",
   project: "platform-services",
-  suggestions: [{ description: "Inspect installed extensions", cmd: "axm list" }],
+  suggestions: [
+    {
+      description: "Reconcile the pin and pack requirement, then preview the result",
+      cmd: "axm sync --preview",
+    },
+  ],
 });
 
 export default galleryModule({

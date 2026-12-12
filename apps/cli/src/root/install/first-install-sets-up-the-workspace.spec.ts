@@ -5,7 +5,7 @@ import { defineSpecification } from "@agentxm/specification-metadata";
 
 import { useFirstInstallProject } from "../../test-support/first-install-harness.js";
 import { agentKeys } from "../../test-support/scripted-ask.js";
-import { makeTestScreen } from "../../test-support/test-screen.js";
+import { makeTestScreen, rendered } from "../../test-support/test-screen.js";
 import { setUpFirstUse } from "../shared/first-use.js";
 
 export const specification = defineSpecification({
@@ -68,12 +68,19 @@ describe("First install where a person can answer", () => {
       yield* setUpInstall(writeSource(["review", "triage"]), screen);
 
       expect(screen.state.script.views).toEqual([
-        expect.stringContaining("Select skills to install"),
+        expect.stringContaining("Select at least one skill"),
         expect.stringContaining("Select agents to configure"),
         expect.stringContaining("Sync instructions to the selected agents?"),
         expect.stringContaining("Instructions source"),
-        expect.stringContaining("Apply setup?"),
+        expect.stringContaining("Apply setup for 1 agent?"),
       ]);
+      const output = rendered(screen.state);
+      expect(output).toContain("before installing skills/review");
+      expect(output.indexOf("before installing skills/review")).toBeLessThan(
+        output.indexOf("Select agents to configure"),
+      );
+      expect(output).not.toContain("bundled AXM skill");
+      expect(output).toContain("Set up AXM for claude-code");
       const settings: unknown = JSON.parse(fs.readFileSync("axm.json", "utf8"));
       expect(settings).toMatchObject({
         agents: ["claude-code"],
@@ -99,9 +106,9 @@ describe("First install where a person can answer", () => {
       );
 
       expect(screen.state.script.views).toEqual([
-        expect.stringContaining("Select skills to install"),
+        expect.stringContaining("Select at least one skill"),
         expect.stringContaining("Sync instructions to the selected agents?"),
-        expect.stringContaining("Apply setup?"),
+        expect.stringContaining("Apply setup for 1 agent?"),
       ]);
       expect(JSON.parse(fs.readFileSync("axm.json", "utf8"))).toMatchObject({
         agents: ["codex"],
@@ -139,7 +146,7 @@ describe("First install where a person can answer", () => {
 
       expect(failure).toMatchObject({ _tag: "InstallSelectionCancelled" });
       expect(screen.state.script.views).toEqual([
-        expect.stringContaining("Select skills to install"),
+        expect.stringContaining("Select at least one skill"),
       ]);
       expect(fs.readdirSync(".")).toEqual([]);
     }),

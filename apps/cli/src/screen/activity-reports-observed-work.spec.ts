@@ -60,7 +60,7 @@ describe("truthful operation activity", () => {
 
   it("counts completed downloads as work, without claiming installation", () => {
     let state = start.reduce(reduceProgress, initialProgress);
-    expect(paint(state)).toContain("0 of 2 work items finished");
+    expect(paint(state)).not.toContain("0 of 2");
     expect(paint(state)).toContain("Acquiring content");
     state = reduceProgress(state, {
       _tag: "UnitResolved",
@@ -72,7 +72,7 @@ describe("truthful operation activity", () => {
       seq: 4,
       atMs: 50,
     });
-    expect(paint(state)).toContain("1 of 2 work items finished");
+    expect(paint(state)).toContain("1 of 2 finished");
     expect(paint(state)).not.toMatch(/installed|published|100%/u);
     state = reduceProgress(state, {
       _tag: "UnitStarted",
@@ -176,7 +176,8 @@ describe("truthful operation activity", () => {
       expect(narrate(10_000)).toBe(narrate(1));
       expect(narrate(1).includes("Finished acquiring content")).toBe(detailed);
       if (!detailed) expect(narrate(1)).toBe("");
-      expect(narrate(1).includes("Finished Download review skill")).toBe(detailed);
+      expect(narrate(1)).not.toContain("Finished Download review skill");
+      if (detailed) expect(narrate(1)).toContain("1 work item");
     });
   }
 });

@@ -433,6 +433,7 @@ interface ResolvedSetupInstructions {
 
 const resolveInstructionSetup = <A, E, R>(
   args: {
+    readonly selectedAgents: ReadonlyArray<AgentDescriptor>;
     readonly options: WorkspaceStateOptions;
     readonly existingSettings: Settings;
     readonly workspaceRoot: string;
@@ -451,19 +452,36 @@ const resolveInstructionSetup = <A, E, R>(
     const interaction = yield* Effect.serviceOption(WorkspaceInitializationInteraction);
     const defaultSyncEnabled = currentInstructionSyncEnabled(args.existingSettings);
     const explicit = args.options.instructions;
+    const path = yield* Path.Path;
+    const defaultFileName =
+      explicit !== undefined && explicit !== false
+        ? path.normalize(explicit.fileName)
+        : currentInstructionFileName(args.existingSettings);
     const syncEnabled =
       explicit !== undefined
         ? explicit !== false
         : unattended
           ? true
           : Option.isSome(interaction)
-            ? yield* interaction.value.confirmInstructionSync({ enabled: defaultSyncEnabled })
+            ? yield* interaction.value.confirmInstructionSync({
+                enabled: defaultSyncEnabled,
+                defaultFileName,
+                targetFiles: [
+                  ...new Set(
+                    args.selectedAgents.flatMap(({ instructions }) => {
+                      const target = resolveInstructionTarget({
+                        instructions,
+                        sourceFileName: defaultFileName,
+                        symlinkSupported: true,
+                      });
+                      return target.action === "write" || target.action === "native"
+                        ? [target.relativeTarget]
+                        : [];
+                    }),
+                  ),
+                ],
+              })
             : defaultSyncEnabled;
-    const path = yield* Path.Path;
-    const defaultFileName =
-      explicit !== undefined && explicit !== false
-        ? path.normalize(explicit.fileName)
-        : currentInstructionFileName(args.existingSettings);
     if (syncEnabled) yield* validateInstructionSource(args.workspaceRoot, defaultFileName);
     const asksForSource =
       syncEnabled && explicit === undefined && !unattended && Option.isSome(interaction);
@@ -674,6 +692,9 @@ const planSetupSkillOutputs = (
     }),
   );
 
+/** Only standalone setup plans installation of the bundled skill. */
+type BootstrapOptions = WorkspaceStateOptions & { readonly installingBundledSkill: boolean };
+
 /**
  * Initialize project workspace by detecting and selecting agents.
  *
@@ -683,7 +704,7 @@ const planSetupSkillOutputs = (
  */
 const configureProjectWorkspace = (args: {
   readonly localDir: string;
-  readonly options: WorkspaceStateOptions;
+  readonly options: BootstrapOptions;
   readonly existingSettings: Settings;
   /**
    * A workspace that exists keeps the membership and extensions it declares:
@@ -717,6 +738,7 @@ const configureProjectWorkspace = (args: {
     const { instructionSetup, sourceContent, sourceSeed, instructionPlan } =
       yield* resolveInstructionSetup(
         {
+          selectedAgents,
           options: args.options,
           existingSettings: args.existingSettings,
           workspaceRoot,
@@ -771,7 +793,7 @@ const configureProjectWorkspace = (args: {
       workspaceRoot,
       "project",
       agentIds,
-      !completing,
+      !completing && args.options.installingBundledSkill,
     );
     const interaction = yield* Effect.serviceOption(WorkspaceInitializationInteraction);
     const plan: ReadonlyArray<SetupPlanRow> = [
@@ -828,7 +850,7 @@ const configureProjectWorkspace = (args: {
     const confirmed =
       args.options.preview === true || unattended
         ? true
-        : yield* interaction.value.confirmSetupPlan();
+        : yield* interaction.value.confirmSetupPlan(agentIds.length);
     if (!confirmed) {
       return {
         settings: args.existingSettings,
@@ -865,14 +887,14 @@ const configureProjectWorkspace = (args: {
     };
   });
 
-const initializeProjectWorkspace = (localDir: string, options: WorkspaceStateOptions) =>
+const initializeProjectWorkspace = (localDir: string, options: BootstrapOptions) =>
   configureProjectWorkspace({
     localDir,
     options,
     existingSettings: createDefaultSettings(),
   });
 
-const initializeUserWorkspace = (workspaceRoot: string, options: WorkspaceStateOptions) =>
+const initializeUserWorkspace = (workspaceRoot: string, options: BootstrapOptions) =>
   Effect.gen(function* () {
     const path = yield* Path.Path;
     const selection = yield* selectSetupAgents({
@@ -892,7 +914,7 @@ const initializeUserWorkspace = (workspaceRoot: string, options: WorkspaceStateO
       nativeRoot,
       "user",
       agentIds,
-      true,
+      options.installingBundledSkill,
     );
     const nonInteractive = options.nonInteractive === true;
     const interaction = yield* Effect.serviceOption(WorkspaceInitializationInteraction);
@@ -922,7 +944,7 @@ const initializeUserWorkspace = (workspaceRoot: string, options: WorkspaceStateO
       nonInteractive ||
       Option.isNone(interaction)
         ? true
-        : yield* interaction.value.confirmSetupPlan();
+        : yield* interaction.value.confirmSetupPlan(agentIds.length);
     if (!confirmed) {
       return {
         settings: createDefaultSettings(),
@@ -998,10 +1020,7 @@ export const completesInstructionChoice = (
   (options.nonInteractive !== true || options.yes === true || options.preview === true);
 
 /** Initialize from the selected workspace document obtained at this execution boundary. */
-export const bootstrapWorkspace = (
-  options: WorkspaceStateOptions,
-  existing: Option.Option<Settings>,
-) =>
+export const bootstrapWorkspace = (options: BootstrapOptions, existing: Option.Option<Settings>) =>
   Effect.gen(function* () {
     const location: LocatedWorkspace = yield* locateWorkspace(options.scope, options.projectRoot);
     if (Option.isSome(existing)) {

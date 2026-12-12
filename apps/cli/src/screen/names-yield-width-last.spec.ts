@@ -3,15 +3,14 @@ import { describe, expect, it } from "vitest";
 
 import { defineSpecification } from "@agentxm/specification-metadata";
 
-import { plain, type Lines, type LedgerColumn, type LedgerRow } from "./doc.js";
+import type { Lines, LedgerColumn, LedgerRow } from "./doc.js";
 import { paintText } from "./paint-text.js";
-import { truncateDisplay } from "./width.js";
 
 export const specification = defineSpecification({
   requirement: "cli/names-yield-width-last",
-  title: "A name gives way last, and keeps what tells it apart",
+  title: "A ledger preserves full names at every width",
   statement:
-    "A ledger shall shorten a unit's name only when the line has no width left to give it, and a name it must shorten shall keep its final segment and its type segment, giving up scope characters first.",
+    "A ledger shall preserve the complete identity of each extension, including its publisher, and move the other fields below the name when the row cannot fit.",
   class: "functional",
   role: "experience",
   goals: ["actionable-diagnostics", "extension-adoption"],
@@ -21,9 +20,7 @@ export const specification = defineSpecification({
   methods: ["example"],
   derivedFrom: ["cli/ledger-width-relocates-values"],
   supersedes: [],
-  assumptions: [
-    "Extension names are single path segments, so the segment after the last separator is the name itself.",
-  ],
+  assumptions: [],
   openQuestions: [],
 });
 
@@ -69,37 +66,21 @@ describe("A name yields width last", () => {
     expect(lines.join("\n")).toContain(SHORT);
   });
 
-  it("keeps the type segment and the name when it must shorten a scope", () => {
-    const shortened = truncateDisplay(LONG, 30, "middle");
-    expect(shortened).toContain("/knowledge/effect-v4");
-    expect(shortened.startsWith("@acme")).toBe(true);
-    expect(shortened).not.toBe(LONG);
+  it("keeps similarly named publishers distinct even when the terminal must wrap the identifier", () => {
+    const names = ["@acme-enterprise/skills/audits/soc2-review", "@acme/skills/audits/soc2-review"];
+    const doc = ledgerOf(names.map((name) => row(name, "12 files")));
+    for (const width of [40, 60, 80, 100, 120]) {
+      const lines = paintText(doc, { width, colors: false });
+      for (const name of names) expect(lines.some((line) => line.includes(name))).toBe(true);
+    }
   });
 
-  it("gives up scope characters before it gives up a segment", () => {
-    expect(truncateDisplay("@acme-enterprise/skills/audits/soc2-review", 40, "middle")).toBe(
-      "@acme-enterpr…/skills/audits/soc2-review",
-    );
-  });
-
-  it("identifies every row of one ledger in the same form", () => {
-    const lines = paintText(ledgerOf([row(LONG, ""), row(SHORT, "")]), {
-      width: 60,
+  it("keeps a finding readable at 40 columns", () => {
+    const lines = paintText(ledgerOf([row("Description is missing", "12 locations")]), {
+      width: 40,
       colors: false,
     });
-    const names = lines
-      .slice(1)
-      .map((line) => line.slice(5).split(/\s{2,}/u)[0] ?? "")
-      .filter((name) => name.length > 0);
-    expect(names.length).toBeGreaterThan(1);
-    for (const name of names) expect(name).toMatch(/\//u);
-  });
-
-  it("never paints a name wider than the terminal", () => {
-    for (const width of [40, 60, 80, 100, 120]) {
-      for (const line of paintText(ledgerOf([row(LONG, "12 files")]), { width, colors: false })) {
-        expect(plain(line).length, `${String(width)}: ${line}`).toBeLessThanOrEqual(width);
-      }
-    }
+    expect(lines.join("\n")).toContain("Description is missing");
+    expect(lines.every((line) => line.length <= 40)).toBe(true);
   });
 });

@@ -1,16 +1,14 @@
- ✔   Share 2 extensions
-                    origin available
+2 extensions available to share
 
      Origin         https://github.com/
                     acme/
                     platform-services
 
-npm: package.json
+Optional npm metadata for package.json
      "agentExtensions": [
        { "ref": "github:acme/platform-services" }
      ]
 
 Next
      axm install github:acme/platform-services --all
-       Install these extensions in
-       another project
+       Run in the recipient project

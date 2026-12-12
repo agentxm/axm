@@ -1,3 +1,4 @@
+import { withPreparationResources } from "../../workspace-state/workspace/workspace-operations.js";
 import { WorkspaceTransactionScope } from "../../settlement/index.js";
 import { startWorkspaceTransitionProcess } from "../../settlement/testing.js";
 import { PlanSources, makePlanSources } from "./plan-sources.js";
@@ -49,7 +50,7 @@ export const specification = defineSpecification({
   requirement: "workspace/recheck-registry-exposure",
   title: "Registry exposure requires current exact content eligibility",
   statement:
-    "AXM shall check current exact Registry publisher, integrity and content eligibility before acquiring or exposing Registry content, including retained contributors, repeat the check after confirmation and outside the transition lock after contention, and refuse each affected semantic closure while preserving independent work and operations that acquire or expose no Registry content.",
+    "AXM shall check current exact Registry publisher, integrity and content eligibility before acquiring or exposing Registry content, including retained contributors, repeat the check after confirmation and outside the transition lock after contention, reuse a verified extraction for the same exact authorized package in one operation, and refuse each affected semantic closure while preserving independent work and operations that acquire or expose no Registry content.",
   class: "functional",
   role: "supporting",
   goals: ["safe-repetition", "workspace-intent-fidelity"],
@@ -207,6 +208,21 @@ describe("Registry eligibility at exposure", () => {
         const provider = createRemoteRegistrySourceHostProvider(
           yield* factory.forEndpoint(testRegistryEndpoint),
         );
+        const prepared = new Map<string, string>();
+        const ports = Layer.mergeAll(
+          Layer.succeed(FileSystem.FileSystem, fs),
+          Layer.succeed(Path.Path, path),
+          AxmSkillCandidateGateTest(),
+          RegistryResolutionPolicyTest,
+        );
+        if (warm) {
+          for (const reference of exposureRefs) {
+            const files = yield* Effect.scoped(
+              provider.fetch(reference.source, reference).pipe(Effect.provide(ports)),
+            );
+            prepared.set(reference.name, files.directory);
+          }
+        }
         const sourceProviders = SourceHostProvidersTest(
           warm
             ? {
@@ -229,18 +245,10 @@ describe("Registry eligibility at exposure", () => {
                       );
                     expect(document).toContain(reference.name);
                     acquired.push(reference.name);
+                    expect(files.directory).toBe(prepared.get(reference.name));
                     if (acquisitionRevokes) denied = true;
                     return files;
-                  }).pipe(
-                    Effect.provide(
-                      Layer.mergeAll(
-                        Layer.succeed(FileSystem.FileSystem, fs),
-                        Layer.succeed(Path.Path, path),
-                        AxmSkillCandidateGateTest(),
-                        RegistryResolutionPolicyTest,
-                      ),
-                    ),
-                  ),
+                  }).pipe(Effect.provide(ports)),
               }
             : {},
         );
@@ -423,9 +431,10 @@ describe("Registry eligibility at exposure", () => {
         if (contentionRevokes) expect(lockAttempts).toBe(2);
         if (processContention) expect(observedHolder).toBe(true);
         if (scenario === "local-contention") expect(lockAttempts).toBe(1);
+        if (warm) expectedBatches.unshift(...exposureRefs.map(() => 1));
         expect(batchSizes).toEqual(expectedBatches);
         expect(requests).toEqual(expectedBatches.map(() => "POST"));
-      }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+      }).pipe((body) => withPreparationResources(ref, body), Effect.scoped, Effect.provide(NativePlatformTest)),
     );
   }
 });

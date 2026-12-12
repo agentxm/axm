@@ -289,12 +289,10 @@ describe("Registry archive integrity", () => {
               "observations",
               Effect.gen(function* () {
                 const offered = yield* visible("collect");
-                const distinct = yield* visible("second progress receiver");
-                expect(distinct).not.toBe(offered);
-                expect(yield* fs.exists(distinct)).toBe(false);
+                expect(yield* visible("second progress receiver")).toBe(offered);
                 expect(yield* external).toBe(offered);
                 expect(yield* fs.exists(offered)).toBe(true);
-                expect([downloads, validations]).toEqual([8, 3]);
+                expect([downloads, validations]).toEqual([7, 3]);
               }),
             );
           }).pipe(Effect.provide(Layer.merge(state, source))),

@@ -3868,7 +3868,7 @@
       ],
       "additionalProperties": false,
       "title": "Unit Counts",
-      "description": "Reconciling unit-state counts: the state buckets partition the unit set and sum to total; warnings counts annotations."
+      "description": "Unit states sum to total. Warnings count annotations. For updates, unchanged refers only to the selected resolution and intent. It does not certify installed content or agent outputs."
     },
     "UnitState": {
       "type": "string",

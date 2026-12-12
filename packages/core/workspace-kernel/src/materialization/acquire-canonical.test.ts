@@ -61,7 +61,7 @@ describe("canonical acquisition dispatch", () => {
     return effect.pipe(Effect.provide(services));
   };
 
-  it.effect.each(["replacement", "failed source", "self copy", "other destination"] as const)(
+  it.effect.each(["replacement", "unowned backup", "failed source", "self copy", "other destination"] as const)(
     "recovers the canonical directory when reuse cannot inspect its tree: %s",
     (mode) =>
       run(
@@ -80,11 +80,17 @@ describe("canonical acquisition dispatch", () => {
           const target = mode === "other destination" ? path.join(root, "other") : canonicalPath;
           const port = yield* FileSystem.FileSystem;
           let backupProbes = 0;
+          const prior = yield* computeMaterializedTreeIntegrity(backupPath);
           const acquire = acquireCanonicalForRef({
             ref,
             baseDir: root,
             canonicalPath,
-            accepted: Option.none(),
+            accepted: mode === "replacement" ? Option.some<LockEntry>({
+              source: { type: "path", path: "source" },
+              identity: { owner: ref.owner, name: ref.name },
+              resolved: { tree: prior },
+              treeIntegrity: prior,
+            }) : Option.none(),
             force: true,
             external: { reuse: true, targetPath: target },
             copyFailure: { code: "validation", detail: () => "copy failed" },
@@ -101,7 +107,11 @@ describe("canonical acquisition dispatch", () => {
                 ),
             }),
           );
-          if (mode === "failed source") {
+          if (mode === "unowned backup") {
+            expect(yield* Effect.flip(acquire)).toMatchObject({
+              _tag: "MaterializedTreeInvalid", category: "conflict", root: canonicalPath,
+            });
+          } else if (mode === "failed source") {
             const failure = yield* acquire.pipe(
               Effect.provideService(AcquiredContent, {
                 requestedKeys: new Set([sourceRefContentKey(ref)]),

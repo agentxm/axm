@@ -24,9 +24,17 @@ import {
 } from "./installable-types.js";
 import { FqnInvalidError, parseFqnOrThrow } from "./fqn.js";
 import { normalizeSlug } from "./handle.js";
-import { formatFqn, handleFromSlug, splitExtensionReference } from "./index.js";
+import { formatFqn, handleFromSlug, parseLicenseExpression, splitExtensionReference } from "./index.js";
 
 describe("manifest fields", () => {
+  it("accepts a compound SPDX expression or the private license marker and reports malformed input", () => {
+    expect(Result.isSuccess(parseLicenseExpression("MIT OR Apache-2.0"))).toBe(true);
+    expect(Result.isSuccess(parseLicenseExpression("UNLICENSED"))).toBe(true);
+    const invalid = parseLicenseExpression("MIT OR");
+    expect(Result.isFailure(invalid)).toBe(true);
+    if (Result.isFailure(invalid)) expect(invalid.failure.length).toBeGreaterThan(0);
+  });
+
   it("retains supplied author contact details while representing absent fields explicitly", () => {
     expect(toAuthor({ name: "Ada", url: "https://example.org" })).toEqual({
       name: "Ada",

@@ -10,17 +10,14 @@ import {
 } from "../screen/index.js";
 import { collectSensitiveStrings, redactCredentialText } from "@agentxm/host-primitives";
 import { OutputWriteFailed } from "../screen/streams.js";
-import {
-  CLOSED_PIPE_EXIT_CODE,
-  isClosedOutputPipe,
-  outputFailureToAppError,
-} from "./output-failure.js";
+import { isClosedOutputPipe, outputFailureToAppError } from "./output-failure.js";
 import { CliError } from "effect/cli";
 import * as Effect from "effect/Effect";
 import {
   AppError,
   makeAppError,
   ExitCode,
+  SignalExitCode,
   exitCodeFor,
   effectiveSuggestionsFor,
   redactSuggestedAction,
@@ -144,7 +141,7 @@ export const classifyError = (
   },
 ): ErrorClassification => {
   if (error instanceof OutputWriteFailed) {
-    if (isClosedOutputPipe(error)) return { exitCode: CLOSED_PIPE_EXIT_CODE };
+    if (isClosedOutputPipe(error)) return { exitCode: SignalExitCode.SIGPIPE };
     const channels = renderAppErrorChannels(outputFailureToAppError(error), format, options);
     return {
       exitCode: ExitCode.Internal,
@@ -279,7 +276,7 @@ export const handleError = (
   const { exitCode, stderr, stderrDoc, stdout } =
     error instanceof OutputWriteFailed
       ? isClosedOutputPipe(error)
-        ? { exitCode: CLOSED_PIPE_EXIT_CODE }
+        ? { exitCode: SignalExitCode.SIGPIPE }
         : {
             ...classified,
             stdout: undefined,

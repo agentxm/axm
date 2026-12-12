@@ -10,7 +10,6 @@ export {
 export { processOutcome, type ProcessOutcome } from "./process-outcome.js";
 export { hasExplicitJsonFlag, hasPlainFlag, resolveFormatFromArgv } from "./resolve-format.js";
 export { classifyError } from "./handle-error.js";
-export { InterruptionSignalSourceLive, requestedInterruptionSignal } from "./interruption.js";
 export { ResolvePlanInteractionLive } from "./resolve-plan-interaction-live.js";
 export { InstallSelectionLive } from "./extension-selection-interaction-live.js";
 export { BundledAxmSkillAssetLive } from "./bundled-axm-skill-asset-live.js";

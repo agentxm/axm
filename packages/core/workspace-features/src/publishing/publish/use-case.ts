@@ -65,7 +65,7 @@ import {
   type PackDependencyReachability,
 } from "@agentxm/workspace-kernel/projection";
 import {
-  InterruptionSignalSource,
+  requestedInterruptionSignal,
   OperationJournal,
   awaitDrained,
   deriveOperationOutcome,
@@ -954,11 +954,7 @@ const previewOrApply = Effect.fn("PublishExtensions.previewOrApply")(function* (
               dispatched,
             );
             const recoverySelection = publishRecoverySelection(results);
-            const signal =
-              Option.match(yield* Effect.serviceOption(InterruptionSignalSource), {
-                onNone: () => undefined,
-                onSome: (source) => source.requestedSignal(),
-              }) ?? "SIGINT";
+            const signal = yield* requestedInterruptionSignal;
             const outcome: PublishOutcome = {
               mode: "apply",
               selection: candidateSet.selection,

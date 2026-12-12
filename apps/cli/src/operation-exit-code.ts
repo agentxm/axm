@@ -4,7 +4,7 @@
  * outcome-to-exit mapping the published exit-code reference pins.
  */
 
-import { ExitCode, exitCodeFor } from "./app-error/index.js";
+import { ExitCode, SignalExitCode, exitCodeFor } from "./app-error/index.js";
 import {
   deriveOperationOutcome,
   type BlockingClass,
@@ -71,7 +71,7 @@ export const operationExitCode = (verdict: OperationVerdict, outcome: SettledOut
       return exitCodeFor(blocking.causeCode ?? verdict.failure?.category ?? "issues");
     }
     case "interrupted":
-      return verdict.interruption?.signal === "SIGTERM" ? 143 : 130;
+      return SignalExitCode[verdict.interruption?.signal ?? "SIGINT"];
   }
 };
 

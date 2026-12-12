@@ -1,3 +1,4 @@
+import { SignalExitCode } from "./app-error/index.js";
 import { observeOperation, Output } from "./screen/index.js";
 /**
  * Plan<StepRequirements>-family operation lifecycle wrapper.
@@ -42,12 +43,12 @@ import {
 import {
   observeLifecycleForTelemetry,
   recordCommandCompletion,
-  requestedInterruptionSignal,
   startProductActivity,
   type ProductActivityIntent,
 } from "./cli-runtime/index.js";
 import {
   OperationJournal,
+  requestedInterruptionSignal,
   OperationLifecycle,
   getOperationJournal,
   makeOperationJournal,
@@ -183,7 +184,7 @@ export const withLiveOperation = <A, E, R>(
                 ? {
                     mode: args.mode,
                     outcome: "interrupted",
-                    exitCode: requestedInterruptionSignal() === "SIGTERM" ? 143 : 130,
+                    exitCode: SignalExitCode[yield* requestedInterruptionSignal],
                   }
                 : failedResultCompletion(args.mode, Cause.squash(exit.cause)),
             );
@@ -265,7 +266,7 @@ export const withOperationLifecycle = <A, E, R>(
                     const state = yield* getOperationJournal.pipe(
                       Effect.provideService(OperationJournal, journal),
                     );
-                    const signal = requestedInterruptionSignal() ?? "SIGINT";
+                    const signal = yield* requestedInterruptionSignal;
                     // The observed footprint travels with the interruption: what
                     // was durably touched before the signal landed.
                     const workspace = yield* WorkspaceLocation;

@@ -57,7 +57,7 @@ import {
   publishWaitEnded,
   publishWaiting,
   type UnitFailure,
-  InterruptionSignalSource,
+  requestedInterruptionSignal,
   ResolvePlanInteraction,
   confirmationRecoverySuggestions,
   namedPolicyRecoverySuggestions,
@@ -975,10 +975,7 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
     const restoration = applyResult.error.restoration;
     const interruptionSignal =
       restoration?.terminationCause === "interruption"
-        ? Option.match(yield* Effect.serviceOption(InterruptionSignalSource), {
-            onNone: () => "SIGINT" as const,
-            onSome: (source) => source.requestedSignal() ?? "SIGINT",
-          })
+        ? yield* requestedInterruptionSignal
         : undefined;
     const rollbackFailed = restoration !== undefined;
     const restorationRecovery =

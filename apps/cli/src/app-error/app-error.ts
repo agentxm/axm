@@ -77,6 +77,9 @@ export const ExitCode = {
 
 export type ExitCode = (typeof ExitCode)[keyof typeof ExitCode];
 
+/** POSIX signal exits are separate from application errors. */
+export const SignalExitCode = { SIGINT: 130, SIGPIPE: 141, SIGTERM: 143 } as const;
+
 /** Canonical public meaning of every AXM process exit code. */
 export const ExitCodeDefinitions = [
   {
@@ -147,16 +150,16 @@ export const ExitCodeDefinitions = [
       "A bounded operation did not complete before its deadline, including a caller-selected wait.",
   },
   {
-    code: 130,
+    code: SignalExitCode.SIGINT,
     meaning:
       "Interrupted by SIGINT. Unsettled local work follows its rollback contract; committed effects remain reported.",
   },
   {
-    code: 141,
+    code: SignalExitCode.SIGPIPE,
     meaning: "Output consumer closed the pipe. Output delivery was cancelled.",
   },
   {
-    code: 143,
+    code: SignalExitCode.SIGTERM,
     meaning:
       "Terminated by SIGTERM. Unsettled local work follows its rollback contract; committed effects remain reported.",
   },

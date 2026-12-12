@@ -166,7 +166,7 @@ export {
   type ApplyConfirmation,
   type ResolvePlanInteractionService,
 } from "./resolve-plan-interaction.js";
-export { InterruptionSignalSource } from "./interruption-signal.js";
+export { InterruptionSignalSource, requestedInterruptionSignal } from "./interruption-signal.js";
 export { resolveInterruption } from "./interruption-resolution.js";
 
 export {

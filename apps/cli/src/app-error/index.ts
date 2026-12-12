@@ -2,6 +2,7 @@ export {
   AppError,
   ExitCode,
   ExitCodeDefinitions,
+  SignalExitCode,
   appErrorCodeForExit,
   defaultTitleFor,
   effectiveSuggestionsFor,

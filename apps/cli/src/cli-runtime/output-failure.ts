@@ -1,9 +1,6 @@
 import { makeAppError } from "../app-error/index.js";
 import type { OutputWriteFailed } from "../screen/streams.js";
 
-/** POSIX SIGPIPE status: the consumer stopped accepting output. */
-export const CLOSED_PIPE_EXIT_CODE = 141;
-
 export const isClosedOutputPipe = (failure: OutputWriteFailed): boolean =>
   failure.reason === "EPIPE";
 

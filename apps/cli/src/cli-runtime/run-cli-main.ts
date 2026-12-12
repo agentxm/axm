@@ -89,6 +89,7 @@ export const runCliMain = async (
         commandRoutes: options?.traceCommandRoutes,
         version: options?.version,
       }),
+      format,
     ).pipe(Effect.provideService(NetworkDisabled, offlineFromArgv(args))),
   );
   if (outcome.exitCode !== 0 || ("terminate" in outcome && outcome.terminate)) {

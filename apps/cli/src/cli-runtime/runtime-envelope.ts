@@ -30,7 +30,13 @@ import {
 } from "../cli-flags/index.js";
 import type { OutputFormat } from "./output-mode.js";
 
-import { AppError, ExitCode, exitCodeFor, appErrorCodeForExit } from "../app-error/index.js";
+import {
+  AppError,
+  ExitCode,
+  SignalExitCode,
+  exitCodeFor,
+  appErrorCodeForExit,
+} from "../app-error/index.js";
 import { isWorkspaceFailure, type WorkspaceFailure } from "../app-error/failure-catalog.js";
 import { failureToAppError, toAppError } from "../app-error/conversions.js";
 import type { InstallSelectionCancelled } from "@agentxm/workspace-kernel/operations";
@@ -72,11 +78,7 @@ import { CommandArgv, serializeArgv } from "./command-argv.js";
 import { TelemetryPreviewFraming } from "../telemetry/index.js";
 
 import { ScreenLogDrain } from "../screen/logger.js";
-import {
-  CLOSED_PIPE_EXIT_CODE,
-  isClosedOutputPipe,
-  outputFailureToAppError,
-} from "./output-failure.js";
+import { isClosedOutputPipe, outputFailureToAppError } from "./output-failure.js";
 
 export type ExpectedCliError =
   | OutputWriteFailed
@@ -103,7 +105,8 @@ const settlementForExit = (
   exitCode: number,
   recorded: Option.Option<OperationSettlement>,
 ): Pick<CommandSettlement, "result" | "failure"> => {
-  if (exitCode === 130 || exitCode === 143) return { result: "cancelled" };
+  if (exitCode === SignalExitCode.SIGINT || exitCode === SignalExitCode.SIGTERM)
+    return { result: "cancelled" };
   if (exitCode === ExitCode.Success) return { result: "success" };
   return {
     result: "error",
@@ -293,7 +296,7 @@ export const withCliErrorHandling = <A, R>(
             return processOutcome(recorded.value.exitCode);
           }
           yield* settle({ result: "cancelled" });
-          return processOutcome(CLOSED_PIPE_EXIT_CODE);
+          return processOutcome(SignalExitCode.SIGPIPE);
         }
         const failure = { ...handledFailureIdentity(error), phase: "output" } as const;
         const rendered = yield* appErrorWithDiagnostic(

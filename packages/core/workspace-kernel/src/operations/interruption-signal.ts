@@ -9,6 +9,8 @@
  */
 
 import * as ServiceMap from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 
 export interface InterruptionSignalSourceService {
   readonly requestedSignal: () => "SIGINT" | "SIGTERM" | undefined;
@@ -18,3 +20,9 @@ export class InterruptionSignalSource extends ServiceMap.Service<
   InterruptionSignalSource,
   InterruptionSignalSourceService
 >()("@agentxm/workspace-kernel/operations/interruption-signal/InterruptionSignalSource") {}
+
+/** Read the invocation's signal at interruption time. Direct library calls default to SIGINT. */
+export const requestedInterruptionSignal: Effect.Effect<"SIGINT" | "SIGTERM"> = Effect.map(
+  Effect.serviceOption(InterruptionSignalSource),
+  (source) => Option.getOrUndefined(source)?.requestedSignal() ?? "SIGINT",
+);

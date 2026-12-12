@@ -13,4 +13,4 @@ export class NativeEntryRemoval extends Context.Service<
       target: string,
     ) => Effect.Effect<void, PlatformError.PlatformError>;
   }
->()("@agentxm/workspace-kernel/locations/NativeEntryRemoval") {}
+>()("@agentxm/workspace-kernel/locations/native-entry-removal/NativeEntryRemoval") {}

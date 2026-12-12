@@ -88,7 +88,7 @@ export interface WorkspaceLocationService extends StateCellPaths {
 export class WorkspaceLocation extends ServiceMap.Service<
   WorkspaceLocation,
   WorkspaceLocationService
->()("@agentxm/workspace-kernel/workspace-state/WorkspaceLocation") {}
+>()("@agentxm/workspace-kernel/workspace-state/workspace/location/WorkspaceLocation") {}
 
 interface WorkspaceScopeSelection {
   readonly scope: WorkspaceScope;

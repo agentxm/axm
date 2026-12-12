@@ -97,7 +97,7 @@ export interface WorkspaceTransactionScopeService {
 export class WorkspaceTransactionScope extends ServiceMap.Service<
   WorkspaceTransactionScope,
   WorkspaceTransactionScopeService
->()("@agentxm/workspace-kernel/settlement/WorkspaceTransactionScope") {}
+>()("@agentxm/workspace-kernel/settlement/scope/WorkspaceTransactionScope") {}
 
 /** The projection writer can ask for the selection without acquiring a transition or running one. */
 export const selectedWorkspaceNativeRoots = (
@@ -121,7 +121,7 @@ export class WorkspaceTransactionScopes extends ServiceMap.Service<
       paths: WorkspaceTransactionPaths,
     ) => Effect.Effect<WorkspaceTransactionScopeService>;
   }
->()("@agentxm/workspace-kernel/settlement/WorkspaceTransactionScopes") {}
+>()("@agentxm/workspace-kernel/settlement/scope/WorkspaceTransactionScopes") {}
 
 /** Admission is held until the calling scope closes. */
 export const acquireWorkspaceTransition = (

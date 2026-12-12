@@ -44,7 +44,7 @@ export interface CodingAgentRepositoryService {
 export class CodingAgentRepository extends ServiceMap.Service<
   CodingAgentRepository,
   CodingAgentRepositoryService
->()("@agentxm/workspace-kernel/projection/agents/CodingAgentRepository") {
+>()("@agentxm/workspace-kernel/projection/agents/coding-agent-repository/CodingAgentRepository") {
   /**
    * Read every registered agent without consulting workspace settings.
    *

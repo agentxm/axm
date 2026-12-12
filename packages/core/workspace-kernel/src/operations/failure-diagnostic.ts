@@ -37,7 +37,7 @@ export const diagnosticKindOfTag = (tag: string): string =>
 
 /** Cause annotation survives nested operation boundaries without changing failure semantics. */
 export class FailureOperation extends Context.Service<FailureOperation, string>()(
-  "axm/FailureOperation",
+  "@agentxm/workspace-kernel/operations/failure-diagnostic/FailureOperation",
 ) {}
 
 /**

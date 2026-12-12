@@ -43,7 +43,7 @@ import { readModelFor } from "./state-cells.js";
 export class WorkspaceRecords extends ServiceMap.Service<
   WorkspaceRecords,
   WorkspaceRecordsService
->()("@agentxm/workspace-kernel/workspace-state/WorkspaceRecords") {}
+>()("@agentxm/workspace-kernel/workspace-state/workspace/workspace-records/WorkspaceRecords") {}
 
 export const makeWorkspaceRecords = (
   location: WorkspaceLocationService,

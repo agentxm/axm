@@ -145,5 +145,5 @@ export interface PackManifestsPort {
 }
 
 export class PackManifests extends Context.Service<PackManifests, PackManifestsPort>()(
-  "@agentxm/workspace-kernel/workspace-state/PackManifests",
+  "@agentxm/workspace-kernel/workspace-state/workspace/pack-manifests/PackManifests",
 ) {}

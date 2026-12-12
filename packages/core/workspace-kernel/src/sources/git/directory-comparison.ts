@@ -40,4 +40,4 @@ export interface GitDirectoryComparisonService {
 export class GitDirectoryComparison extends ServiceMap.Service<
   GitDirectoryComparison,
   GitDirectoryComparisonService
->()("@agentxm/workspace-kernel/sources/git/GitDirectoryComparison") {}
+>()("@agentxm/workspace-kernel/sources/git/directory-comparison/GitDirectoryComparison") {}

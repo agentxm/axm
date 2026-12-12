@@ -22,4 +22,4 @@ export type ReleaseAgePostureValue = "enforce" | "ignore";
 export class ReleaseAgePosture extends ServiceMap.Service<
   ReleaseAgePosture,
   ReleaseAgePostureValue
->()("axm.sh/extension-resolution/ReleaseAgePosture") {}
+>()("@agentxm/workspace-kernel/resolution/release-age-posture/ReleaseAgePosture") {}

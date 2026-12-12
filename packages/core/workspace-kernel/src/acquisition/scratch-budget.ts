@@ -34,7 +34,7 @@ export interface OperationScratchBudgetService {
 export class OperationScratchBudget extends ServiceMap.Service<
   OperationScratchBudget,
   OperationScratchBudgetService
->()("@agentxm/workspace-kernel/acquisition/OperationScratchBudget") {}
+>()("@agentxm/workspace-kernel/acquisition/scratch-budget/OperationScratchBudget") {}
 
 interface ScratchState {
   readonly bytes: number;

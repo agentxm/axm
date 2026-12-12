@@ -71,7 +71,7 @@ export interface SettingsWriterService {
 }
 
 export class SettingsWriter extends ServiceMap.Service<SettingsWriter, SettingsWriterService>()(
-  "@agentxm/workspace-kernel/workspace-state/SettingsWriter",
+  "@agentxm/workspace-kernel/workspace-state/workspace/settings-writer/SettingsWriter",
 ) {}
 
 /** Entry types whose update of a missing entry is a typed failure. */

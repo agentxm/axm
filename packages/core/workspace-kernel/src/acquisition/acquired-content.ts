@@ -140,7 +140,7 @@ export interface AcquiredContentService {
 
 /** Present only while a candidate consumes the trees acquired for that candidate. */
 export class AcquiredContent extends ServiceMap.Service<AcquiredContent, AcquiredContentService>()(
-  "@agentxm/workspace-kernel/acquisition/AcquiredContent",
+  "@agentxm/workspace-kernel/acquisition/acquired-content/AcquiredContent",
 ) {}
 
 /** Remember publication only within the current candidate and exact acquisition. */

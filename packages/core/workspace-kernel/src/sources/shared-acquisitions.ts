@@ -142,7 +142,7 @@ export class AcceptedSourceAcquisitions extends Context.Service<
       acquire: Effect.Effect<string, E, R>,
     ) => Effect.Effect<string, E, R>;
   }
->()("@agentxm/workspace-kernel/sources/providers/git/AcceptedSourceAcquisitions") {}
+>()("@agentxm/workspace-kernel/sources/shared-acquisitions/AcceptedSourceAcquisitions") {}
 
 /**
  * Run `self` with accepted source content shared across its fetches. Shared

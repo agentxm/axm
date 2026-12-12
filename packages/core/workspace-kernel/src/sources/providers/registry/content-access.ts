@@ -11,4 +11,4 @@ export class RegistryContentAccess extends Context.Service<
       args: Parameters<AccessibleContent["read"]>[0],
     ) => ReturnType<AccessibleContent["read"]>;
   }
->()("@agentxm/workspace-kernel/sources/RegistryContentAccess") {}
+>()("@agentxm/workspace-kernel/sources/providers/registry/content-access/RegistryContentAccess") {}

@@ -19,7 +19,7 @@ export interface WorkspaceStateSharedService {
 export class WorkspaceStateShared extends ServiceMap.Service<
   WorkspaceStateShared,
   WorkspaceStateSharedService
->()("@agentxm/workspace-kernel/workspace-state/WorkspaceStateShared") {}
+>()("@agentxm/workspace-kernel/workspace-state/workspace/shared/WorkspaceStateShared") {}
 
 /** Attribute admission separately while leaving permit lifetime and interruption to Effect. */
 export const withWorkspaceStateWrite =

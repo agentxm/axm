@@ -105,7 +105,7 @@ export interface DesiredStateWriterService {
 export class DesiredStateWriter extends ServiceMap.Service<
   DesiredStateWriter,
   DesiredStateWriterService
->()("@agentxm/workspace-kernel/workspace-state/DesiredStateWriter") {}
+>()("@agentxm/workspace-kernel/workspace-state/workspace/desired-state-writer/DesiredStateWriter") {}
 
 /** The settings source locator a Registry resolution is declared under. */
 const registryLocator = (

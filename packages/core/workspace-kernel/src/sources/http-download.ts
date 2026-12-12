@@ -15,7 +15,7 @@ import { SourceNetworkFailure, SourceNotResolvable } from "./errors.js";
 export class ArtifactHttpClient extends Context.Service<
   ArtifactHttpClient,
   HttpClient.HttpClient
->()("@agentxm/workspace-kernel/sources/ArtifactHttpClient") {}
+>()("@agentxm/workspace-kernel/sources/http-download/ArtifactHttpClient") {}
 
 const digest = Schema.decodeUnknownSync(ArtifactDigestSchema);
 /** Hash the exact artifact bytes as a SHA-256 content identity. */

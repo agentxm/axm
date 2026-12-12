@@ -47,7 +47,7 @@ export interface WorkspaceDocumentsService {
 export class WorkspaceDocuments extends Context.Service<
   WorkspaceDocuments,
   WorkspaceDocumentsService
->()("@agentxm/workspace-kernel/workspace-state/WorkspaceDocuments") {}
+>()("@agentxm/workspace-kernel/workspace-state/workspace/documents/WorkspaceDocuments") {}
 
 /** Admission ends advisory reads before a writer selects the document it will transform. */
 export const beginWorkspaceDocumentWrite = Effect.flatMap(

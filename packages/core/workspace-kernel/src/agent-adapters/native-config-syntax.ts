@@ -160,7 +160,7 @@ class NativeConfigReadView extends Context.Service<
     readonly mode: NativeConfigCopyMode;
     readonly isActive: () => boolean;
   }
->()("@agentxm/workspace-kernel/agent-adapters/NativeConfigReadView") {}
+>()("@agentxm/workspace-kernel/agent-adapters/native-config-syntax/NativeConfigReadView") {}
 
 const openNativeConfigReadView =
   (mode: NativeConfigCopyMode, independent = false) =>

@@ -57,7 +57,7 @@ export const bindRegistrySource = (
 ): string => Option.getOrElse(sourceName, () => defaultRegistry);
 
 export class SettingsReader extends ServiceMap.Service<SettingsReader, SettingsReaderService>()(
-  "@agentxm/workspace-kernel/workspace-state/SettingsReader",
+  "@agentxm/workspace-kernel/workspace-state/workspace/settings-reader/SettingsReader",
 ) {
   /**
    * Read the selected scope's configured agent IDs. Settings failures propagate.

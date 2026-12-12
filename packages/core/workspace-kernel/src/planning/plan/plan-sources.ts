@@ -31,7 +31,7 @@ export interface PlanSourcesService {
 
 /** Required even for local plans, whose implementation can refuse external access. */
 export class PlanSources extends Context.Service<PlanSources, PlanSourcesService>()(
-  "@agentxm/workspace-kernel/planning/plan/PlanSources",
+  "@agentxm/workspace-kernel/planning/plan/plan-sources/PlanSources",
 ) {}
 
 /** Bind external adapters once at the command's composition boundary. */

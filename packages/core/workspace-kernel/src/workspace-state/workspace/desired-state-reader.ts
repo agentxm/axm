@@ -56,7 +56,7 @@ import { PackManifests, type PackManifestsPort } from "./pack-manifests.js";
 export class DesiredStateReader extends ServiceMap.Service<
   DesiredStateReader,
   DesiredStateReaderService
->()("@agentxm/workspace-kernel/workspace-state/DesiredStateReader") {
+>()("@agentxm/workspace-kernel/workspace-state/workspace/desired-state-reader/DesiredStateReader") {
   /**
    * Read the current scope's graph, propagating workspace read failures.
    * Use the service method when evaluating explicit candidate inputs.

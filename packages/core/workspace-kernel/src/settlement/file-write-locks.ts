@@ -25,7 +25,7 @@ export interface WorkspaceFileWriteLocksService {
 export class WorkspaceFileWriteLocks extends Context.Service<
   WorkspaceFileWriteLocks,
   WorkspaceFileWriteLocksService
->()("@agentxm/workspace-kernel/settlement/WorkspaceFileWriteLocks") {}
+>()("@agentxm/workspace-kernel/settlement/file-write-locks/WorkspaceFileWriteLocks") {}
 
 export const makeWorkspaceFileWriteLocks = Effect.gen(function* () {
   const path = yield* Path.Path;

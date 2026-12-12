@@ -24,7 +24,7 @@ import { WorkspaceReads } from "./workspace-operations.js";
 import { WorkspaceDocuments, type WorkspaceDocumentsService } from "./documents.js";
 
 export class LockfileReader extends ServiceMap.Service<LockfileReader, LockfileReaderService>()(
-  "@agentxm/workspace-kernel/workspace-state/LockfileReader",
+  "@agentxm/workspace-kernel/workspace-state/workspace/lockfile-reader/LockfileReader",
 ) {
   /**
    * Read the selected lockfile, defaulting to an empty one only when absent.

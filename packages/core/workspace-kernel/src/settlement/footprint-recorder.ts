@@ -38,7 +38,7 @@ export interface FootprintObservation {
 export class FootprintRecorder extends ServiceMap.Service<
   FootprintRecorder,
   { readonly ref: Ref.Ref<ReadonlyArray<FootprintObservation>> }
->()("@agentxm/workspace-kernel/settlement/FootprintRecorder") {}
+>()("@agentxm/workspace-kernel/settlement/footprint-recorder/FootprintRecorder") {}
 
 export const appendFootprint = (observation: FootprintObservation) =>
   Effect.gen(function* () {

@@ -43,7 +43,7 @@ export interface ExtensionPathsService {
 }
 
 export class ExtensionPaths extends ServiceMap.Service<ExtensionPaths, ExtensionPathsService>()(
-  "@agentxm/workspace-kernel/workspace-state/ExtensionPaths",
+  "@agentxm/workspace-kernel/workspace-state/workspace/extension-paths-service/ExtensionPaths",
 ) {}
 
 export const makeExtensionPaths = (

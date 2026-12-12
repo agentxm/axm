@@ -103,8 +103,9 @@ export const prepareNativeParentDirectories = (
             )).entryPath,
           );
     const capture = yield* authority.captureCreatedDirectories({ ...args, unit });
-    const createdDirectories = yield* authority.createParentDirectories(args.path);
-    return authority.recordCreatedDirectories({ capture, createdDirectories });
+    return yield* authority.createParentDirectories(args.path).pipe(
+      Effect.map((createdDirectories) => authority.recordCreatedDirectories({ capture, createdDirectories })),
+    );
   });
 
 /** Journal the selected file, then let the directory creator protect each directory it creates. */
@@ -229,4 +230,4 @@ export interface NativeWriteAuthorityService {
 export class NativeWriteAuthority extends ServiceMap.Service<
   NativeWriteAuthority,
   NativeWriteAuthorityService
->()("@agentxm/workspace-kernel/agent-adapters/NativeWriteAuthority") {}
+>()("@agentxm/workspace-kernel/agent-adapters/native-write-authority/NativeWriteAuthority") {}

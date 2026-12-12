@@ -43,7 +43,7 @@ describe("targeted update blocker suggestions", () => {
       suggestionsForScope(
         blockerSuggestions(contextFor("bundled-source")),
         "user",
-        new Set(["skills install"]),
+        (path) => path.join(" ") === "skills install",
       ),
     ).toEqual([
       {

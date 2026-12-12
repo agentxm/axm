@@ -4,13 +4,13 @@ import {
   outputContractSummary,
   type OutputContractSummary,
 } from "../output-discovery.js";
-import type { ParameterRecord } from "../cli-parameters.js";
 import * as ServiceMap from "effect/Context";
 import {
+  HelpParameters,
   ParameterSchema,
-  ParameterRecordsAnnotation,
   commandSpec,
   toParameterReference,
+  type ParameterRecord,
 } from "../cli-parameters.js";
 import { Command } from "effect/cli";
 import { axmGlobalFlags } from "../cli-flags/index.js";
@@ -104,17 +104,17 @@ export const toJsonHelpDoc = (
   doc: HelpDoc,
   options?: { readonly learnMore?: string | undefined },
 ): JsonHelpDoc => {
-  const records = ServiceMap.get(doc.annotations, ParameterRecordsAnnotation);
+  const parameters = ServiceMap.get(doc.annotations, HelpParameters)();
+  const flags = parameters.flags.map(toParameterReference);
+  const argumentRecords = parameters.arguments.map(toParameterReference);
   const globalRecords = commandSpec(
     Command.make("axm").pipe(Command.withGlobalFlags(axmGlobalFlags)),
   ).flags.map(toParameterReference);
   const flagRecord = (flag: FlagDoc): ParameterRecord =>
-    records.find((row) => row.kind === "flag" && row.parameter.name === flag.name)?.parameter ??
-    toJsonFlagDoc(flag);
+    flags.find((record) => record.name === flag.name) ?? toJsonFlagDoc(flag);
   const args = doc.args?.map(
     (arg): ParameterRecord =>
-      records.find((row) => row.kind === "argument" && row.parameter.name === arg.name)
-        ?.parameter ?? {
+      argumentRecords.find((record) => record.name === arg.name) ?? {
         name: arg.name,
         aliases: [],
         type: arg.type,

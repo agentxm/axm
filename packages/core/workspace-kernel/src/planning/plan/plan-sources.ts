@@ -177,7 +177,6 @@ export const withRegistryPackageReads = <A, E, R>(
         (ref): ref is Extract<ExtensionRef, { refType: "registry" }> =>
           ref.refType === "registry" &&
           ref.source.location.href === first.source.location.href &&
-          ref.source.name === first.source.name &&
           Option.isSome(ref.integrity),
       ) ||
       (yield* NetworkDisabled) ||

@@ -11,7 +11,7 @@ import {
 import { preapprovedPlanExecution } from "@agentxm/workspace-kernel/planning/testing";
 import { captureCopiedDirectory } from "@agentxm/workspace-kernel/locations";
 import { observeConfiguredSkillLocations } from "@agentxm/workspace-kernel/projection";
-import { EnableExtension } from "./set-activation.js";
+import { EnableExtension } from "../index.js";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import type { ExtensionType } from "@agentxm/extension-model/unstable/extensions";
 

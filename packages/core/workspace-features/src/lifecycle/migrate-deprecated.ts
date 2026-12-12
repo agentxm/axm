@@ -28,9 +28,9 @@ import {
   prepareExecutionCandidate,
   resolveExecutionCandidate,
 } from "@agentxm/workspace-kernel/planning";
-import { InstallExtensions, withInstallReleaseAge } from "./install/install-extensions.js";
+import { prepareCompositeInstallExtensions, withInstallReleaseAge } from "./install/install-extensions.js";
 import {
-  UninstallExtensions,
+  prepareCompositeUninstallExtensions,
   type PrepareUninstallRequirements,
 } from "./uninstall/uninstall-extensions.js";
 import { resolveRootUninstallIntent } from "./uninstall/root-intent.js";
@@ -47,7 +47,7 @@ export interface MigrationRow {
 }
 
 const review = Effect.fn("MigrateDeprecated.review")(function* (notices: ReadonlyArray<Notice>) {
-  const graph = yield* (yield* DesiredStateReader).graph();
+  const graph = yield* DesiredStateReader.graph;
   const byFqn = new Map(
     graph.nodes.flatMap((node) =>
       node.identity.authority === "registry" ? [[node.identity.fqn, node] as const] : [],
@@ -177,7 +177,7 @@ const preparePlan = Effect.fn("MigrateDeprecated.preparePlan")(function* (
     targets.set(key, locator);
   }
   const installs = yield* Effect.forEach([...targets.values()], (replacementFqn) =>
-    InstallExtensions.prepareForComposite({
+    prepareCompositeInstallExtensions({
       type: Option.none(),
       subject: { kind: "source", source: replacementFqn },
       selectors: {},
@@ -191,7 +191,7 @@ const preparePlan = Effect.fn("MigrateDeprecated.preparePlan")(function* (
     }),
   );
   const removals = yield* Effect.forEach(changes, ({ source }) =>
-    UninstallExtensions.prepareForComposite({ type: Option.none(), selector: source }),
+    prepareCompositeUninstallExtensions({ type: Option.none(), selector: source }),
   );
   const children = [...installs, ...removals].map((candidate) => candidate.execution);
   const location = yield* WorkspaceLocation;

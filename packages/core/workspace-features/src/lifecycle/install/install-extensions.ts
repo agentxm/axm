@@ -1029,7 +1029,7 @@ const prepareInstallExtensions = (request: InstallExtensionsRequest) =>
  * child's steps, risk conditions and configured-agent operations and seals
  * them in its own candidate.
  */
-const prepareCompositeInstallExtensions = (request: InstallExtensionsRequest) =>
+export const prepareCompositeInstallExtensions = (request: InstallExtensionsRequest) =>
   settleInstallExtensions(request, (plan) => prepareCompositeChildPlan(plan));
 
 // -----------------------------------------------------------------------------
@@ -1119,8 +1119,7 @@ function previewOrApplyInstallExtensions(
 
 /**
  * Prepare an install, or call `select` and `plan` separately to present the source
- * selection. Use `prepareForComposite` only when an enclosing plan owns execution. Selection
- * or planning failures prevent application. A stale candidate cannot be applied.
+ * selection. Selection or planning failures prevent application. A stale candidate cannot be applied.
  *
  * By default `previewOrApply` reports whether instruction files need setup. Omit that read
  * with `{ instructionStatus: false }`.
@@ -1141,6 +1140,5 @@ export const InstallExtensions = {
   select: selectInstallExtensions,
   plan: planInstallExtensions,
   prepare: prepareInstallExtensions,
-  prepareForComposite: prepareCompositeInstallExtensions,
   previewOrApply: previewOrApplyInstallExtensions,
 } as const;

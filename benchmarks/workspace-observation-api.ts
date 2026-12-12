@@ -193,8 +193,6 @@ const allocations = [
     [composite, registry],
     "Direct composition of source selection and planning",
   ),
-  allocation("lifecycle", "InstallExtensions", ["prepareForComposite"], ["migrate"], [composite]),
-  allocation("lifecycle", "UninstallExtensions", ["prepareForComposite"], ["migrate"], [composite]),
   allocation("lifecycle", "MigrateDeprecated", pair, ["migrate"], [composite, writes]),
   allocation("lifecycle", "PromoteAuthoredPack", pair, ["packs unpack"], [composite, writes]),
   allocation("lifecycle", "DemoteToExternalSource", pair, ["demote"], [composite, writes]),

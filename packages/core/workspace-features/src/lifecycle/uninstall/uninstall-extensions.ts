@@ -579,7 +579,7 @@ const prepareUninstallExtensions = (request: UninstallExtensionsRequest) =>
  * child's steps, risk conditions and configured-agent operations and seals
  * them in its own candidate.
  */
-const prepareCompositeUninstallExtensions = (request: UninstallExtensionsRequest) =>
+export const prepareCompositeUninstallExtensions = (request: UninstallExtensionsRequest) =>
   settleUninstallExtensions(request, prepareCompositeChildPlan);
 
 // -----------------------------------------------------------------------------
@@ -598,8 +598,7 @@ const previewOrApplyUninstallExtensions = (
 
 /**
  * Plan withdrawal by name, pattern or registry identity. A request without a type requires a
- * fully qualified identity. Invalid selections fail before execution. Use
- * `prepareForComposite` to include the changes in a larger plan.
+ * fully qualified identity. Invalid selections fail before execution.
  *
  * @example
  * ```ts
@@ -610,6 +609,5 @@ const previewOrApplyUninstallExtensions = (
  */
 export const UninstallExtensions = {
   prepare: prepareUninstallExtensions,
-  prepareForComposite: prepareCompositeUninstallExtensions,
   previewOrApply: previewOrApplyUninstallExtensions,
 } as const;

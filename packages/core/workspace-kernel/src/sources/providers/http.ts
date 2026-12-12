@@ -176,8 +176,15 @@ const acceptedOffer = (
 export const findHttpSource = (
   source: HttpSource,
   options: SourceFindOptions,
-  accepted?: HttpArtifactSnapshot,
-  currentOffers?: ReadonlyArray<HttpPackageOffer>,
+  {
+    accepted,
+    currentOffers,
+    scratch,
+  }: {
+    readonly accepted?: HttpArtifactSnapshot | undefined;
+    readonly currentOffers?: ReadonlyArray<HttpPackageOffer>;
+    readonly scratch?: FileSystem.FileSystem;
+  } = {},
 ) =>
   Effect.gen(function* () {
     if (source.kind !== "archive" && options.type !== "skill" && options.type !== "*") return [];
@@ -255,17 +262,19 @@ export const findHttpSource = (
             ),
         }),
       );
+      // Read the offer in the workspace phase, but acquire and register its
+      // immutable snapshot with the same private filesystem used by fetch.
       const inspect =
+        scratch === undefined ? read : Effect.provideService(read, FileSystem.FileSystem, scratch);
+      const retained =
         packages !== undefined && accepted === undefined
-          ? retainOnSuccess(packages.scope, read)
-          : read;
-      // During one read phase all consumers of a direct archive see one
-      // offer. Each still selects its own package and component from it.
+          ? retainOnSuccess(packages.scope, inspect)
+          : inspect;
       const acquired = yield* packages !== undefined &&
       accepted === undefined &&
       source.kind === "archive"
-        ? packages.offer(yield* artifactKey(source.url.href), inspect)
-        : inspect;
+        ? packages.offer(yield* artifactKey(source.url.href), retained)
+        : retained;
       remainingEntries -= acquired.entries;
       const candidates = yield* discoverConventionRefs(
         { type: "local", path: acquired.directory },

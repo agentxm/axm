@@ -227,11 +227,17 @@ export const SourceHostProvidersLive: Layer.Layer<
               ),
             ).pipe(
               Effect.flatMap((offers) =>
-                findHttpSource(source, options, undefined, offers).pipe(Effect.provide(depLayer)),
+                findHttpSource(source, options, { currentOffers: offers }).pipe(
+                  Effect.provide(depLayer),
+                ),
               ),
             );
           }
-          return findHttpSource(source, options, snapshot).pipe(Effect.provide(depLayer));
+          if (snapshot === undefined && source.kind === "archive")
+            return findHttpSource(source, options, { scratch: fs }).pipe(withObservedSourceFiles);
+          return findHttpSource(source, options, { accepted: snapshot }).pipe(
+            Effect.provide(depLayer),
+          );
         }
         case "local": {
           const selected = localSourceForWorkspace(source);

@@ -6,6 +6,7 @@ import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Schema from "effect/Schema";
+import { runtimePinsFromMise } from "./ci-toolchain.js";
 import { releaseVersionFromTag, requireFullSha } from "./release-identity.js";
 import { releaseValidation } from "./release-process.js";
 import { readReleaseVersion, releaseSnapshotLayer } from "./release-runtime.js";
@@ -28,14 +29,24 @@ const program = Effect.gen(function* () {
           `Release package versions (${releaseVersion}) do not match release tag (${version}).`,
         );
     });
+    // Recovery can verify an older candidate. Tool versions belong to the
+    // trusted tooling checkout, while release identity belongs to the snapshot.
+    const fs = yield* FileSystem.FileSystem;
+    const mise = yield* fs.readFileString("mise.toml");
+    const pins = yield* releaseValidation("Read verifier versions from mise.toml", () =>
+      runtimePinsFromMise(mise),
+    );
+    const metadata = [
+      `tag=${tag}`,
+      `version=${version}`,
+      `sha=${sha}`,
+      `toolchain=${JSON.stringify(pins)}`,
+    ].join("\n");
     const githubOutput = yield* Config.String("GITHUB_OUTPUT").pipe(Config.withDefault(""));
     if (githubOutput !== "") {
-      const fs = yield* FileSystem.FileSystem;
-      yield* fs.writeFileString(githubOutput, `tag=${tag}\nversion=${version}\nsha=${sha}\n`, {
-        flag: "a",
-      });
+      yield* fs.writeFileString(githubOutput, `${metadata}\n`, { flag: "a" });
     }
-    yield* Console.log(`tag=${tag}\nversion=${version}\nsha=${sha}`);
+    yield* Console.log(metadata);
   }).pipe(Effect.provide(releaseSnapshotLayer(sha)));
 });
 

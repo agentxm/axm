@@ -303,6 +303,14 @@ package's production input on its own `test` and `typecheck` targets instead.
 Clean-checkout verification must not rely on a previously populated package
 `dist` directory.
 
+`axm:resolve-release-meta -- <tag> <sha>` checks the release identity against
+the selected commit. It reads the exact Node.js, pnpm and Bun versions from
+`mise.toml` in the trusted tooling checkout, including during recovery of an
+older release. The installer and package verification jobs use those versions
+and check out the selected commit. Both use Corepack to provide `pnpm.cmd` on
+Windows. The two jobs set `COREPACK_ENABLE_PROJECT_SPEC=0` so an older
+candidate's `packageManager` field cannot override the activated pnpm version.
+
 `axm:reconcile-github-release -- <prepare|publish> <tag> <sha>` owns exact draft
 GitHub Release creation and final publication with bounded state readback.
 `axm:publish-bootstrap-prerelease -- <sha> <workflow-run-id> [branch-ref]` owns

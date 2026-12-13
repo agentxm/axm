@@ -2,12 +2,13 @@ import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 
 import YAML from "yaml";
+import { runtimePinsFromMise } from "./ci-toolchain.ts";
 
 const read = (path) => readFileSync(path, "utf8");
 const errors = [];
 const ciWorkflow = read(".github/workflows/ci.yml");
 const ciJobs = YAML.parse(ciWorkflow).jobs;
-const releaseWorkflow = read(".github/workflows/publish.yml");
+const releaseJobs = YAML.parse(read(".github/workflows/publish.yml")).jobs;
 const nxManifest = JSON.parse(read("nx.json"));
 const packageManifest = JSON.parse(read("package.json"));
 const workspaceConfig = read("pnpm-workspace.yaml");
@@ -16,12 +17,12 @@ const cliE2eProjectManifest = JSON.parse(read("apps/cli-e2e/project.json"));
 const workflowSources = readdirSync(".github/workflows")
   .filter((path) => /\.ya?ml$/u.test(path))
   .map((path) => [path, read(`.github/workflows/${path}`)]);
-const mise = read("mise.toml");
+const pins = runtimePinsFromMise(read("mise.toml"));
 const packageManagerPnpmVersion = /^pnpm@(\d+\.\d+\.\d+)$/u.exec(
   packageManifest.packageManager ?? "",
 )?.[1];
-const miseNodeVersion = /^node\s*=\s*"([^"]+)"$/mu.exec(mise)?.[1];
-const miseBunVersion = /^bun\s*=\s*"([^"]+)"$/mu.exec(mise)?.[1];
+const actionStep = (job, action) =>
+  job?.steps.find((step) => step.uses === action || step.uses?.startsWith(`${action}@`));
 const requireText = (subject, text, message) => {
   if (!subject.includes(text)) errors.push(message);
 };
@@ -31,11 +32,9 @@ if (
 ) {
   errors.push("package.json packageManager must pin an exact pnpm 12+ version");
 } else {
-  requireText(
-    mise,
-    `pnpm = "${packageManagerPnpmVersion}"`,
-    "mise.toml pnpm version must match packageManager",
-  );
+  if (pins.pnpm !== packageManagerPnpmVersion) {
+    errors.push("mise.toml pnpm version must match packageManager");
+  }
   try {
     const activePnpmVersion = execFileSync("pnpm", ["--version"], {
       encoding: "utf8",
@@ -49,38 +48,28 @@ if (
     const detail = error instanceof Error ? error.message : String(error);
     errors.push(`pnpm version verification failed: ${detail}`);
   }
+}
 
-  const releaseCorepackSetupCount =
-    releaseWorkflow.split(`corepack prepare pnpm@${packageManagerPnpmVersion} --activate`).length -
-    1;
-  if (releaseCorepackSetupCount !== 2) {
-    errors.push("both Windows release verification jobs must activate packageManager pnpm");
+// Read the expanded steps so the same checks cover both Windows-capable matrices.
+const release = releaseJobs.release;
+if (
+  !actionStep(release, "./.github/actions/setup-workspace") ||
+  release.outputs?.toolchain !== "${{ steps.release_meta.outputs.toolchain }}"
+) {
+  errors.push("the release tooling checkout must supply the verifier toolchain");
+}
+const verifierPin = (tool) => `\${{ fromJSON(needs.release.outputs.toolchain).${tool} }}`;
+for (const name of ["install-verify", "package-verify"]) {
+  const job = releaseJobs[name];
+  const corepack = job?.steps.find((step) => step.run?.includes("corepack enable"));
+  if (
+    job?.env?.COREPACK_ENABLE_PROJECT_SPEC !== "0" ||
+    actionStep(job, "actions/setup-node")?.with?.["node-version"] !== verifierPin("node") ||
+    !corepack?.run.includes(`corepack prepare pnpm@${verifierPin("pnpm")} --activate`) ||
+    actionStep(job, "oven-sh/setup-bun")?.with?.["bun-version"] !== verifierPin("bun")
+  ) {
+    errors.push(`${name} must use the release toolchain with Corepack for pnpm`);
   }
-  requireText(
-    releaseWorkflow,
-    "uses: ./.github/actions/setup-workspace",
-    "the primary release job must use the canonical workspace toolchain setup",
-  );
-}
-
-// The Windows release-verification matrices cannot use the setup-workspace
-// composite — publish.yml records why — so those jobs duplicate mise.toml's
-// toolchain versions instead of reading them. Hold the duplication to the
-// authority so an installer or package is never verified on an undeclared
-// toolchain.
-if (miseNodeVersion !== undefined) {
-  requireText(
-    releaseWorkflow,
-    `node-version: ${miseNodeVersion}`,
-    "the Corepack installer-verification job must duplicate the mise.toml Node version exactly",
-  );
-}
-if (miseBunVersion !== undefined) {
-  requireText(
-    releaseWorkflow,
-    `bun-version: ${miseBunVersion}`,
-    "the Corepack installer-verification job must duplicate the mise.toml Bun version exactly",
-  );
 }
 
 // One published name per unit of work: workflows reach this checker through
@@ -138,12 +127,11 @@ for (const entry of workspaceManifest.minimumReleaseAgeExclude ?? []) {
 const preflight = ciJobs["verify-pr-preflight"];
 const proposedVerification = ciJobs["verify-pr"];
 const mainCacheWarming = ciJobs["warm-main-caches"];
-const usesAction = (job, action) => job?.steps.some((step) => step.uses?.startsWith(`${action}@`));
 for (const job of [preflight, proposedVerification]) {
   if (
-    !usesAction(job, "actions/cache/restore") ||
-    usesAction(job, "actions/cache/save") ||
-    usesAction(job, "actions/cache")
+    !actionStep(job, "actions/cache/restore") ||
+    actionStep(job, "actions/cache/save") ||
+    actionStep(job, "actions/cache")
   ) {
     errors.push("proposed-change verification must restore caches without saving them");
   }
@@ -157,7 +145,7 @@ if (
   errors.push("source partitions must depend on a single successful proposed-change preflight");
 }
 if (
-  !usesAction(mainCacheWarming, "actions/cache/save") ||
+  !actionStep(mainCacheWarming, "actions/cache/save") ||
   mainCacheWarming.if !==
     "github.event_name == 'schedule' || (inputs.verify_sha && github.ref == 'refs/heads/main')"
 ) {

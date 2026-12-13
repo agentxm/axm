@@ -1,6 +1,7 @@
 /** One domain-planned semantic closure, executed by the existing workspace transaction engine. */
 import {
   type ProjectionRequirements,
+  CurrentProjectionOwners,
   changedContributors,
   combinedOwners,
   planProjections,
@@ -201,8 +202,16 @@ export const buildReconciliationClosure = <E, R>(
     );
     const exposureRefs = runnableChildren.flatMap(({ step }) => step.exposureRefs ?? []);
     const packageSources = runnableChildren.flatMap(({ step }) => step.packageSources ?? []);
-    const execute = (projections?: ClosureProjections<R>) =>
-      runWorkspaceTransaction({
+    const run = Effect.gen(function* () {
+      const inherited = yield* CurrentProjectionOwners;
+      // Grouping combines every participating owner. Nested Packs contribute
+      // their canonical changes before the group publishes the combined plans.
+      const projections = args.projections?.owners.every(({ type }) =>
+        inherited.some((owner) => owner.type === type),
+      )
+        ? undefined
+        : args.projections;
+      return yield* runWorkspaceTransaction({
         ...(args.preTransition === undefined
           ? {}
           : { precondition: args.preTransition.pipe(Effect.mapError(args.toStepFailure)) }),
@@ -222,7 +231,7 @@ export const buildReconciliationClosure = <E, R>(
                     Effect.flatMap((result) => failedStep(step.label, result)),
                     Effect.map((result) => ({
                       result,
-                      owners: step.contribution?.owners ?? [],
+                      owners: step.projectionOwners ?? [],
                       subjects: step.subjects ?? [],
                       coverage,
                       id: step.key ?? step.label,
@@ -230,6 +239,8 @@ export const buildReconciliationClosure = <E, R>(
                     })),
                   ),
                 { concurrency: 1 },
+              ).pipe(
+                Effect.provideService(CurrentProjectionOwners, projections?.owners ?? inherited),
               );
               const publication =
                 projections === undefined ? undefined : yield* projections.finalize(children);
@@ -334,6 +345,7 @@ export const buildReconciliationClosure = <E, R>(
           } satisfies ProjectionResult;
         }),
       );
+    });
 
     const step = {
       label: args.label,
@@ -343,12 +355,8 @@ export const buildReconciliationClosure = <E, R>(
       ...(packageSources.length === 0 ? {} : { packageSources }),
       ...(exposureRefs.length === 0 ? {} : { exposureRefs }),
       ...(executionPreferences.length === 0 ? {} : { executionPreferences }),
-      run: execute(args.projections),
-      ...(args.projections === undefined
-        ? {}
-        : {
-            contribution: { owners: args.projections.owners, run: execute() },
-          }),
+      run,
+      ...(args.projections === undefined ? {} : { projectionOwners: args.projections.owners }),
     };
     return readinessWarnings.length === 0
       ? { ...step, readiness: "ready" as const }
@@ -420,22 +428,13 @@ export const groupRetainedPackageSteps = <R>(args: {
       );
       const owners = refused
         ? []
-        : combinedOwners(steps.flatMap((step) => step.contribution?.owners ?? []));
+        : combinedOwners(steps.flatMap((step) => step.projectionOwners ?? []));
       return buildReconciliationClosure<never, R | ProjectionRequirements>({
         projections: planProjections(owners),
         label: steps.map((step) => step.label).join(", "),
         message: args.message,
         artifact: { ...args.artifact, path: first.artifact?.path ?? args.artifact.path },
-        children: steps.map((step) => ({
-          step:
-            owners.length > 0 &&
-            step.contribution !== undefined &&
-            (step.contribution.owners.length > 0 ||
-              step.subjects?.some((subject) => owners.some(({ type }) => type === subject.type)))
-              ? { ...step, run: step.contribution.run }
-              : step,
-          coverage: "eligible" as const,
-        })),
+        children: steps.map((step) => ({ step, coverage: "eligible" as const })),
         acceptedResolutions: args.acceptedResolutions,
         validate: Effect.void,
         toStepFailure: args.toStepFailure,

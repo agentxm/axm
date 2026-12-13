@@ -11,15 +11,10 @@ import {
   type ExtensionTypeMatrixRow,
   type MatrixExtensionType,
 } from "./__generated__/extension-type-matrix.js";
-import { normalizeWorkspacePaths, runCli } from "./utils.js";
+import { comparableStderr, normalizeWorkspacePaths, runCli } from "./utils.js";
 import { refreshAuthoredWorkspacePackState } from "./e2e/workspace-pack-state.js";
 import { initRegistryWorkspace, publishExtension } from "./test-support/registry-workspace.js";
-import {
-  lockPackage,
-  lockfilePath,
-  readLockfile,
-  type LockDocument,
-} from "./test-support/lockfile.js";
+import { boundPackage, lockfilePath, readLockfile } from "./test-support/lockfile.js";
 
 const OWNER = "@test";
 const PUBLISH_ENV = { AXM_TOKEN: "e2e-test-token" };
@@ -43,23 +38,10 @@ export const executionBinding = {
     "Runs the real CLI process against the built artifact, proving argv parsing, registry acquisition, exit codes, and on-disk workspace state that in-memory execution cannot observe.",
 } as const;
 
-/**
- * Install surfaces come from the generated extension-type matrix, so the suite
- * has a row per extension type. A new type appears here as a new row and has to
- * be answered for with a publisher below.
- */
 type InstallSurface = ExtensionTypeMatrixRow["plural"];
 type SettingsKey = Exclude<InstallSurface, "mcps"> | "mcpServers";
 
-type Publisher = (
-  registryPath: string,
-  name: string,
-  options?: PackPublishOptions,
-) => Promise<void>;
-
-interface PackPublishOptions {
-  readonly dependencies?: Record<string, string>;
-}
+type Publisher = (registryPath: string, name: string) => Promise<void>;
 
 interface PlanResultUnit {
   readonly id: string;
@@ -98,7 +80,6 @@ interface PlanResult {
 }
 
 interface JsonCommandResult {
-  readonly exitCode: number;
   readonly stdout: {
     readonly ok: boolean;
     readonly outcome: string;
@@ -124,21 +105,15 @@ const initWorkspace = (workspacePath: string, registryPath: string) =>
     minimumReleaseAge: "0s",
   });
 
-const publishSkillToRegistry = (registryPath: string, name: string) =>
-  publishExtension({
-    registryLocation: `file://${registryPath}`,
-    owner: OWNER,
-    plural: "skills",
-    name,
-  });
-
-const publishSubagentToRegistry = (registryPath: string, name: string) =>
-  publishExtension({
-    registryLocation: `file://${registryPath}`,
-    owner: OWNER,
-    plural: "subagents",
-    name,
-  });
+const publishScaffolded =
+  (plural: Exclude<InstallSurface, "mcps" | "packs">): Publisher =>
+  (registryPath, name) =>
+    publishExtension({
+      registryLocation: `file://${registryPath}`,
+      owner: OWNER,
+      plural,
+      name,
+    });
 
 const publishMcpServerToRegistry = async (registryPath: string, name: string) => {
   const version = "1.0.0";
@@ -213,19 +188,10 @@ const publishMcpServerToRegistry = async (registryPath: string, name: string) =>
 const publishPackToRegistry = async (
   registryPath: string,
   name: string,
-  options: PackPublishOptions = {
-    dependencies: {
-      [registryFqn("skills", `${name}-skill`)]: "*",
-    },
-  },
+  dependencies: Record<string, string>,
 ) => {
   const workspace = createTempDir();
-
   try {
-    if (options.dependencies?.[registryFqn("skills", `${name}-skill`)] !== undefined) {
-      await publishSkillToRegistry(registryPath, `${name}-skill`);
-    }
-
     await initWorkspace(workspace.path, registryPath);
 
     const createResult = await runCli(["packs", "new", name, "--owner", OWNER], {
@@ -233,22 +199,10 @@ const publishPackToRegistry = async (
     });
     expect(createResult.exitCode).toBe(0);
 
-    if (Object.keys(options).length > 0) {
-      const manifestPath = path.join(workspace.path, "packs", name, "pack.json");
-      const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf-8"));
-      fs.writeFileSync(
-        manifestPath,
-        `${JSON.stringify(
-          {
-            ...manifest,
-            ...options,
-          },
-          null,
-          2,
-        )}\n`,
-      );
-      refreshAuthoredWorkspacePackState(workspace.path, OWNER, name);
-    }
+    const manifestPath = path.join(workspace.path, "packs", name, "pack.json");
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf-8"));
+    fs.writeFileSync(manifestPath, `${JSON.stringify({ ...manifest, dependencies }, null, 2)}\n`);
+    refreshAuthoredWorkspacePackState(workspace.path, OWNER, name);
 
     const publishResult = await runCli(["packs", "publish", registryFqn("packs", name)], {
       cwd: workspace.path,
@@ -260,61 +214,21 @@ const publishPackToRegistry = async (
   }
 };
 
-/**
- * Scaffold-then-publish for the types whose `new` and `publish` verbs need no
- * per-type arguments beyond the owner. Skills and subagents scaffold per agent
- * and MCP servers are assembled as a raw archive, so those keep bespoke
- * publishers above.
- */
-const publishScaffoldedToRegistry =
-  (surface: InstallSurface) => async (registryPath: string, name: string) => {
-    const workspace = createTempDir();
-
-    try {
-      await initWorkspace(workspace.path, registryPath);
-
-      const createResult = await runCli([surface, "new", name, "--owner", OWNER], {
-        cwd: workspace.path,
-      });
-      expect(createResult.exitCode).toBe(0);
-
-      const publishResult = await runCli([surface, "publish", registryFqn(surface, name)], {
-        cwd: workspace.path,
-        env: PUBLISH_ENV,
-      });
-      expect(publishResult.exitCode).toBe(0);
-    } finally {
-      workspace.cleanup();
-    }
-  };
-
 const readSettings = (workspacePath: string) =>
   JSON.parse(fs.readFileSync(path.join(workspacePath, "axm.json"), "utf-8"));
 
-/** The surface's binding (an `[[mcp]]` row for MCPs) together with the record it accepts. */
-const lockEntryForSurface = (
-  lockfile: LockDocument,
-  surface: InstallSurface,
-  name: string,
-): unknown => {
-  const binding =
-    surface === "mcps"
-      ? lockfile.mcp?.find((entry) => entry.name === name || entry.name.endsWith(`/mcps/${name}`))
-      : lockfile[surface]?.[name];
-  return binding === undefined
-    ? undefined
-    : { binding, record: lockPackage(lockfile, binding.package) };
-};
-
-const normalizeLockEntry = (value: unknown) => {
-  const copy = JSON.parse(JSON.stringify(value));
-
-  if (typeof copy === "object" && copy !== null) {
-    delete copy["installedAt"];
-    delete copy["updatedAt"];
-  }
-
-  return copy;
+const installedSkill = (workspacePath: string, name: string) => {
+  const settings = readSettings(workspacePath).skills?.[name];
+  expect(settings).toBeDefined();
+  const lock = readLockfile(lockfilePath(workspacePath));
+  const directory = extensionDirForSurface(workspacePath, "skills", name);
+  expect(fs.existsSync(directory)).toBe(true);
+  return {
+    settings,
+    binding: lock.skills?.[name],
+    record: boundPackage(lock, "skills", name),
+    files: snapshotTree(directory),
+  };
 };
 
 /**
@@ -356,99 +270,25 @@ const runJsonCommand = async (
   expect(stdout.result.contract).toBe("plan-result-v4");
   expectReconciledUnits(stdout.result);
   return {
-    exitCode: result.exitCode,
     stdout,
     stderr: result.stderr,
   };
 };
 
-const expectConfiguredEntriesInstalled = (
-  workspacePath: string,
-  surface: InstallSurface,
-  names: ReadonlyArray<string>,
-) => {
-  const settingsKey = settingsKeyForSurface(surface);
-  const settings = readSettings(workspacePath);
-  const lockfile = readLockfile(lockfilePath(workspacePath));
-  const settingsSection = settings[settingsKey] ?? {};
-
-  for (const name of names) {
-    expect(settingsSection[name]).toBeDefined();
-    expect(lockEntryForSurface(lockfile, surface, name)).toBeDefined();
-    expect(fs.existsSync(extensionDirForSurface(workspacePath, surface, name))).toBe(true);
-  }
-};
-
-/**
- * Publish helper per extension type. Keyed by the generated union, so a new
- * extension type fails compile here until its publish-then-install round trip
- * exists.
- */
-const PUBLISHERS: Record<MatrixExtensionType, Publisher> = {
-  skill: publishSkillToRegistry,
-  subagent: publishSubagentToRegistry,
+// Every leaf in the generated matrix needs a publisher for the Pack journey.
+const PUBLISHERS: Record<Exclude<MatrixExtensionType, "pack">, Publisher> = {
+  skill: publishScaffolded("skills"),
+  subagent: publishScaffolded("subagents"),
   "mcp-server": publishMcpServerToRegistry,
-  pack: publishPackToRegistry,
-  hook: publishScaffoldedToRegistry("hooks"),
-  knowledge: publishScaffoldedToRegistry("knowledge"),
-  rule: publishScaffoldedToRegistry("rules"),
+  hook: publishScaffolded("hooks"),
+  knowledge: publishScaffolded("knowledge"),
+  rule: publishScaffolded("rules"),
 };
 
 // A release-age evaluation reports the wall-clock instant it was made; parity
 // between two invocations is over every other field and whether both report one.
 const comparableResult = ({ evaluatedAt, ...result }: PlanResult, workspacePath: string) =>
   normalizeWorkspacePaths({ ...result, evaluated: evaluatedAt !== undefined }, workspacePath);
-
-// Progress events carry a wall-clock `atMs` by design; parity between two
-// invocations is over the event sequence with that free field folded out.
-const comparableStderr = (stderr: string): string => {
-  const acquisitions: string[] = [];
-  const ordered = stderr
-    .split("\n")
-    .map((line) => {
-      try {
-        const parsed: unknown = JSON.parse(line);
-        if (
-          typeof parsed === "object" &&
-          parsed !== null &&
-          "event" in parsed &&
-          typeof parsed.event === "object" &&
-          parsed.event !== null
-        ) {
-          const entries = Object.entries(parsed.event);
-          const started = entries.some(
-            ([key, value]) => key === "_tag" && value === "OperationStarted",
-          );
-          // The root form and the typed form label the operation differently
-          // by design; parity is over every other field of the lifecycle.
-          const comparable = Object.fromEntries(
-            entries.filter(([key]) => key !== "atMs" && !(started && key === "name")),
-          );
-          if (
-            entries.some(([key, value]) => key === "_tag" && value === "UnitResolved") &&
-            entries.some(
-              ([key, value]) =>
-                key === "unitId" &&
-                typeof value === "string" &&
-                value.startsWith("registry-extract:"),
-            )
-          ) {
-            const withoutSequence = Object.fromEntries(
-              Object.entries(comparable).filter(([key]) => key !== "seq"),
-            );
-            acquisitions.push(JSON.stringify({ ...parsed, event: withoutSequence }));
-            return undefined;
-          }
-          return JSON.stringify({ ...parsed, event: comparable });
-        }
-        return line;
-      } catch {
-        return line;
-      }
-    })
-    .filter((line) => line !== undefined);
-  return JSON.stringify({ ordered, acquisitions: acquisitions.sort() });
-};
 
 const expectCleanWorkspace = async (workspacePath: string, context: string): Promise<void> => {
   const result = await runCli(["lint"], { cwd: workspacePath });
@@ -467,11 +307,11 @@ describe("axm install", () => {
       for (const row of leafRows) {
         await PUBLISHERS[row.type](registryDir.path, memberName(row));
       }
-      await publishPackToRegistry(registryDir.path, packName, {
-        dependencies: Object.fromEntries(
-          leafRows.map((row) => [registryFqn(row.plural, memberName(row)), "*"]),
-        ),
-      });
+      await publishPackToRegistry(
+        registryDir.path,
+        packName,
+        Object.fromEntries(leafRows.map((row) => [registryFqn(row.plural, memberName(row)), "*"])),
+      );
 
       await initWorkspace(workspace.path, registryDir.path);
       const settingsPath = path.join(workspace.path, "axm.json");
@@ -587,77 +427,57 @@ describe("axm install", () => {
     }
   }, 300_000);
 
-  it.each(EXTENSION_TYPE_MATRIX.filter((row) => row.type === "skill"))(
-    "matches $plural install output and workspace state for $label registry FQNs",
-    async (row) => {
-      const surface = row.plural;
-      const publishToRegistry = PUBLISHERS[row.type];
-      const registryDir = createTempDir("axm-registry-");
-      const rootWorkspace = createTempDir();
-      const surfaceWorkspace = createTempDir();
-      // Named from the type rather than a de-pluralized surface, which would
-      // yield "knowledg". The MCP shortening keeps the historical fixture name.
-      const name = `root-${row.type}`.replace("-mcp-server", "-mcp");
+  it("matches skills install output and workspace state for a registry Skill", async () => {
+    const name = "root-skill";
+    const registryDir = createTempDir("axm-registry-");
+    const rootWorkspace = createTempDir();
+    const surfaceWorkspace = createTempDir();
 
-      try {
-        await publishToRegistry(registryDir.path, name);
+    try {
+      await PUBLISHERS.skill(registryDir.path, name);
 
-        await initWorkspace(rootWorkspace.path, registryDir.path);
-        await initWorkspace(surfaceWorkspace.path, registryDir.path);
+      await initWorkspace(rootWorkspace.path, registryDir.path);
+      await initWorkspace(surfaceWorkspace.path, registryDir.path);
 
-        const fqn = registryFqn(surface, name);
+      const fqn = registryFqn("skills", name);
 
-        const rootResult = await runJsonCommand(rootWorkspace.path, ["install"], [fqn]);
-        const surfaceResult = await runJsonCommand(
-          surfaceWorkspace.path,
-          [surface, "install"],
-          [fqn],
-        );
+      const rootResult = await runJsonCommand(rootWorkspace.path, ["install"], [fqn]);
+      const surfaceResult = await runJsonCommand(
+        surfaceWorkspace.path,
+        ["skills", "install"],
+        [fqn],
+      );
 
-        expect(rootResult.exitCode).toBe(surfaceResult.exitCode);
-        expect(rootResult.stdout.result.candidateId).toMatch(/^[0-9a-f]{64}$/);
-        expect(surfaceResult.stdout.result.candidateId).toMatch(/^[0-9a-f]{64}$/);
-        // Candidate id and footprint compare too: identity is content-addressed
-        // relative to the workspace base, and every mutating surface runs
-        // under the operation lifecycle that records the footprint.
-        expect(comparableResult(rootResult.stdout.result, rootWorkspace.path)).toEqual(
-          comparableResult(surfaceResult.stdout.result, surfaceWorkspace.path),
-        );
-        expect(comparableStderr(rootResult.stderr)).toBe(comparableStderr(surfaceResult.stderr));
+      expect(rootResult.stdout.result.candidateId).toMatch(/^[0-9a-f]{64}$/);
+      // Candidate id and footprint compare too: identity is content-addressed
+      // relative to the workspace base, and every mutating surface runs
+      // under the operation lifecycle that records the footprint.
+      expect(comparableResult(rootResult.stdout.result, rootWorkspace.path)).toEqual(
+        comparableResult(surfaceResult.stdout.result, surfaceWorkspace.path),
+      );
+      expect(comparableStderr(rootResult.stderr)).toEqual(comparableStderr(surfaceResult.stderr));
 
-        const rootFootprint = (rootResult.stdout.result.footprint ?? []).map(
-          (entry) => `${entry.change} ${entry.path}`,
-        );
-        expect(rootFootprint).toContain("modified axm.json");
-        expect(rootFootprint).toContain("modified axm.lock");
-        expect(rootFootprint).toContain(
-          `created ${path
-            .relative(rootWorkspace.path, extensionDirForSurface(rootWorkspace.path, surface, name))
-            .split(path.sep)
-            .join("/")}`,
-        );
+      const rootFootprint = (rootResult.stdout.result.footprint ?? []).map(
+        (entry) => `${entry.change} ${entry.path}`,
+      );
+      expect(rootFootprint).toContain("modified axm.json");
+      expect(rootFootprint).toContain("modified axm.lock");
+      expect(rootFootprint).toContain(
+        `created ${path
+          .relative(rootWorkspace.path, extensionDirForSurface(rootWorkspace.path, "skills", name))
+          .split(path.sep)
+          .join("/")}`,
+      );
 
-        const settingsKey = settingsKeyForSurface(surface);
-        const rootSettings = readSettings(rootWorkspace.path);
-        const surfaceSettings = readSettings(surfaceWorkspace.path);
-        expect(rootSettings[settingsKey][name]).toEqual(surfaceSettings[settingsKey][name]);
-
-        const rootLockfile = readLockfile(lockfilePath(rootWorkspace.path));
-        const surfaceLockfile = readLockfile(lockfilePath(surfaceWorkspace.path));
-        expect(normalizeLockEntry(lockEntryForSurface(rootLockfile, surface, name))).toEqual(
-          normalizeLockEntry(lockEntryForSurface(surfaceLockfile, surface, name)),
-        );
-
-        expect(snapshotTree(extensionDirForSurface(rootWorkspace.path, surface, name))).toEqual(
-          snapshotTree(extensionDirForSurface(surfaceWorkspace.path, surface, name)),
-        );
-      } finally {
-        registryDir.cleanup();
-        rootWorkspace.cleanup();
-        surfaceWorkspace.cleanup();
-      }
-    },
-  );
+      expect(installedSkill(rootWorkspace.path, name)).toEqual(
+        installedSkill(surfaceWorkspace.path, name),
+      );
+    } finally {
+      registryDir.cleanup();
+      rootWorkspace.cleanup();
+      surfaceWorkspace.cleanup();
+    }
+  });
 
   it("installs only the exact source-qualified registry skill", async () => {
     const registryDir = createTempDir("axm-registry-");
@@ -666,8 +486,8 @@ describe("axm install", () => {
     const other = "qualified-other";
 
     try {
-      await publishSkillToRegistry(registryDir.path, target);
-      await publishSkillToRegistry(registryDir.path, other);
+      await PUBLISHERS.skill(registryDir.path, target);
+      await PUBLISHERS.skill(registryDir.path, other);
       await initWorkspace(workspace.path, registryDir.path);
 
       const result = await runJsonCommand(
@@ -677,7 +497,9 @@ describe("axm install", () => {
       );
 
       expect(result.stdout.outcome).toBe("applied");
-      expectConfiguredEntriesInstalled(workspace.path, "skills", [target]);
+      expect(installedSkill(workspace.path, target).binding?.name).toBe(
+        registryFqn("skills", target),
+      );
       expect(readSettings(workspace.path).skills?.[other]).toBeUndefined();
       expect(fs.existsSync(extensionDirForSurface(workspace.path, "skills", other))).toBe(false);
     } finally {
@@ -693,8 +515,8 @@ describe("axm install", () => {
     const replacement = registryFqn("skills", "new-review");
 
     try {
-      await publishSkillToRegistry(registryDir.path, "old-review");
-      await publishSkillToRegistry(registryDir.path, "new-review");
+      await PUBLISHERS.skill(registryDir.path, "old-review");
+      await PUBLISHERS.skill(registryDir.path, "new-review");
       await initWorkspace(workspace.path, registryDir.path);
 
       const installed = await runJsonCommand(workspace.path, ["install"], [source]);

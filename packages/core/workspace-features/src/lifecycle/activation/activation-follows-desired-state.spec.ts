@@ -830,45 +830,40 @@ describe("Activation follows desired state", () => {
     },
   );
 
-  it.effect.each(["user"] as const)(
-    "refuses enabling a subagent with no compatible target in %s scope",
-    (scope) => {
-      const world = makeInstallWorld({
-        scope,
-        settings: {
-          agents: ["cline"],
-          subagents: { review: { source: "@acme/subagents/review", enabled: false } },
-        },
-      });
-      cleanups.push(world.cleanup);
-      const { workspace, registry } = world;
-      registry.writeSubagent("review", [{ version: "1.0.0", body: "Review." }]);
-      return workspace
-        .provide(
-          Effect.gen(function* () {
-            const installed = yield* applyInstallAcceptingExecutionChanges(
-              installRequest({
-                type: "subagent",
-                subject: { kind: "source", source: "@acme/subagents/review" },
-              }),
-            );
-            expect(installed.units, JSON.stringify(installed)).toEqual(
-              expect.arrayContaining([expect.objectContaining({ state: "committed" })]),
-            );
-            const before = { project: workspace.snapshot(), home: workspace.homeSnapshot() };
-            const result = yield* Effect.result(
-              applyActivation({ type: "subagent", name: "review", enabled: true }),
-            );
-            expect(JSON.stringify(result)).toContain("No configured runtime");
-            expect({ project: workspace.snapshot(), home: workspace.homeSnapshot() }).toEqual(
-              before,
-            );
-            expect(workspace.exists(".cline/skills/review/SKILL.md")).toBe(false);
-          }),
-        )
-        .pipe(Effect.provide(NodeServices.layer));
-    },
-  );
+  it.effect("refuses enabling a subagent with no compatible target in user scope", () => {
+    const world = makeInstallWorld({
+      scope: "user",
+      settings: {
+        agents: ["cline"],
+        subagents: { review: { source: "@acme/subagents/review", enabled: false } },
+      },
+    });
+    cleanups.push(world.cleanup);
+    const { workspace, registry } = world;
+    registry.writeSubagent("review", [{ version: "1.0.0", body: "Review." }]);
+    return workspace
+      .provide(
+        Effect.gen(function* () {
+          const installed = yield* applyInstallAcceptingExecutionChanges(
+            installRequest({
+              type: "subagent",
+              subject: { kind: "source", source: "@acme/subagents/review" },
+            }),
+          );
+          expect(installed.units, JSON.stringify(installed)).toEqual(
+            expect.arrayContaining([expect.objectContaining({ state: "committed" })]),
+          );
+          const before = { project: workspace.snapshot(), home: workspace.homeSnapshot() };
+          const result = yield* Effect.result(
+            applyActivation({ type: "subagent", name: "review", enabled: true }),
+          );
+          expect(JSON.stringify(result)).toContain("No configured runtime");
+          expect({ project: workspace.snapshot(), home: workspace.homeSnapshot() }).toEqual(before);
+          expect(workspace.exists(".cline/skills/review/SKILL.md")).toBe(false);
+        }),
+      )
+      .pipe(Effect.provide(NodeServices.layer));
+  });
 
   it.effect(
     "disabling an MCP server fails when a configured agent refuses the manifest write",

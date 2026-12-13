@@ -93,14 +93,7 @@ export const parseLockfile = (text: string): LockDocument =>
 export const readLockfile = (file: string): LockDocument =>
   parseLockfile(fs.readFileSync(file, "utf8"));
 
-/** The retained package record whose `id` is `id`; fails when there is none. */
-export const lockPackage = (lock: LockDocument, id: string): LockPackage => {
-  const record = lock.package?.find((candidate) => candidate.id === id);
-  if (record === undefined) throw new Error(`Expected a retained package record ${id}`);
-  return record;
-};
-
-/** The retained package record a binding points at; fails when the binding is absent. */
+/** Require both the binding and its retained package record. */
 export const boundPackage = (
   lock: LockDocument,
   table: LockBindingTable,
@@ -108,5 +101,8 @@ export const boundPackage = (
 ): LockPackage => {
   const binding = lock[table]?.[alias];
   if (binding === undefined) throw new Error(`Expected a ${table} binding for ${alias}`);
-  return lockPackage(lock, binding.package);
+  const record = lock.package?.find((candidate) => candidate.id === binding.package);
+  if (record === undefined)
+    throw new Error(`Expected a retained package record ${binding.package}`);
+  return record;
 };

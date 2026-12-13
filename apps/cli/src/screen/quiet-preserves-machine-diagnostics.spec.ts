@@ -49,10 +49,10 @@ describe("Quiet machine diagnostics", () => {
   // `apps/cli-e2e/src/quiet-machine-output.e2e.test.ts`, bound to this
   // requirement through that file's `executionBinding`.
   // Progress present without quiet is the lifecycle specification's install example.
-  it.effect.each([true])("quiet=%s preserves diagnostics and the result", (quiet) => {
+  it.effect("quiet mode preserves diagnostics and the result", () => {
     const workspace = makeSpecWorkspace({
       screen: { kind: "machine" },
-      flags: { json: true, quiet },
+      flags: { json: true, quiet: true },
     });
     cleanups.push(workspace.cleanup);
     const source = writeLocalSkillPackage(workspace.root, { name: "quiet-example" });

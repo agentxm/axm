@@ -40,13 +40,11 @@ describe("Supported companion package ecosystems", () => {
       }),
   );
 
-  it.effect.each([{ value: "vers:pypi/>=2.31.0", ecosystem: "pypi" }] as const)(
-    "accepts a compatibility range in the concrete ecosystem $ecosystem",
-    ({ value, ecosystem }) =>
-      Effect.gen(function* () {
-        const range = yield* decodeRange(value);
-        expect(range.scheme).toBe(ecosystem);
-      }),
+  it.effect("accepts a compatibility range in the concrete ecosystem pypi", () =>
+    Effect.gen(function* () {
+      const range = yield* decodeRange("vers:pypi/>=2.31.0");
+      expect(range.scheme).toBe("pypi");
+    }),
   );
 
   it.effect.each([

@@ -94,7 +94,7 @@ describe("Plugin skill layouts", () => {
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
-  it.effect.each(["string"] as const)("Cursor %s paths replace default discovery", (shape) =>
+  it.effect("Cursor string paths replace default discovery", () =>
     Effect.gen(function* () {
       const root = yield* (yield* FileSystem.FileSystem).makeTempDirectoryScoped({
         prefix: "axm-cursor-plugin-",
@@ -104,7 +104,7 @@ describe("Plugin skill layouts", () => {
         ".cursor-plugin/plugin.json",
         JSON.stringify({
           name: "reviews",
-          skills: shape === "string" ? "./extra" : ["./extra"],
+          skills: "./extra",
           future: { quiet: true },
         }),
       );

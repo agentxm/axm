@@ -205,9 +205,9 @@ describe("authority at shared MCP files", () => {
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
-  it.effect.each(["user"] as const)(
-    "projects OpenCode secrets into the exact nested %s destination and preserves sibling settings",
-    (scope) =>
+  it.effect(
+    "projects OpenCode secrets into the exact nested user destination and preserves sibling settings",
+    () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
@@ -228,7 +228,7 @@ describe("authority at shared MCP files", () => {
           const targets = yield* syncInlineMcpServerToAgents(["opencode"], {
             workspaceRoot: root,
             nativeDirectoryInputs: { skillsDirectoryOverrides: {}, xdgConfigRoot: xdg },
-            scope,
+            scope: "user",
             serverName: "context",
 
             entry: {
@@ -659,7 +659,7 @@ describe("authority at shared MCP files", () => {
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
-  it.effect.each([true])("literal defaults are refused without native interpolation: %s", () =>
+  it.effect("literal defaults are refused without native interpolation", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;

@@ -213,9 +213,9 @@ describe("Removing a coding agent", () => {
     });
   });
 
-  it.effect.each(["body"] as const)(
-    "restores membership when a retained native Subagent %s changes before final validation",
-    (change) => {
+  it.effect(
+    "restores membership when a retained native Subagent body changes before final validation",
+    () => {
       const retainedPath = ".claude/agents/planner.md";
       let foreign = "";
       let changed = false;
@@ -281,7 +281,7 @@ describe("Removing a coding agent", () => {
         const settingsBefore = fixture.readFile("axm.json");
         const departingBefore = fixture.readFile(".opencode/agents/planner.md");
         const retainedBefore = fixture.readFile(retainedPath);
-        foreign = retainedBefore.replace("Plan carefully", `Foreign ${change}`);
+        foreign = retainedBefore.replace("Plan carefully", "Foreign body");
         expect(foreign).not.toBe(retainedBefore);
         armed = true;
         yield* removeAgent(fixture, "opencode");
@@ -324,9 +324,9 @@ describe("Removing a coding agent", () => {
     "knowledge/reference/src/index.md": '---\nokf_version: "0.2"\n---\n\n# Reference\n',
   };
 
-  it.effect.each([{ kind: "Rules", body: "Keep every change reviewable." }])(
-    "restores membership when retained $kind content changes during removal",
-    ({ body }) => {
+  it.effect(
+    "restores membership when retained Rule content changes during removal",
+    () => {
       let armed = false;
       let changed = false;
       let foreign = "";
@@ -362,6 +362,7 @@ describe("Removing a coding agent", () => {
         const synced = yield* decodePlan(fixture.rendererState.results.at(-1));
         expect(synced.result.outcome).toBe("applied");
         const settingsBefore = fixture.readFile("axm.json");
+        const body = "Keep every change reviewable.";
         const retainedBefore = fixture.readFile("AGENTS.md");
         expect(fixture.readFile("CLAUDE.md")).toBe(retainedBefore);
         expect(retainedBefore).toContain(body);
@@ -581,75 +582,71 @@ describe("Removing a coding agent", () => {
     });
   });
 
-  it.effect.each(["trae"] as const)(
-    "retains the literal shared vendor Skill and MCP locations after removing %s",
-    (departing) => {
-      const remaining = departing === "trae" ? "trae-cn" : "trae";
-      const fixture = makeAgentMembershipFixture({
-        machine: true,
-        settings: {
-          owner: "@acme",
-          agents: [departing, remaining],
-          skills: { [SKILL]: { source: "workspace", enabled: true } },
-          mcpServers: {
-            context: { connection: { transport: "stdio", command: "node", args: ["server.js"] } },
-          },
+  it.effect("retains shared Skill and MCP locations for trae-cn after removing trae", () => {
+    const fixture = makeAgentMembershipFixture({
+      machine: true,
+      settings: {
+        owner: "@acme",
+        agents: ["trae", "trae-cn"],
+        skills: { [SKILL]: { source: "workspace", enabled: true } },
+        mcpServers: {
+          context: { connection: { transport: "stdio", command: "node", args: ["server.js"] } },
         },
-        files: {
-          [`skills/${SKILL}/skill.json`]: SKILL_MANIFEST,
-          [`skills/${SKILL}/src/SKILL.md`]: SKILL_BODY,
-          ".trae/mcp.json": '{"mcpServers":{"foreign":{"command":"keep-me"}}}\n',
-        },
-      });
-      cleanups.push(fixture.cleanup);
-      const decodeResult = () => decodePlan(fixture.rendererState.results.at(-1));
-      return Effect.gen(function* () {
-        yield* fixture.provide(handleSync({ preview: false }));
-        const first = yield* decodeResult();
-        expect(first.result.outcome).toBe("applied");
-        for (const suffix of [`.trae/skills/${SKILL}`, ".trae/mcp.json"]) {
-          const units = first.result.nativeLocations.filter(
-            (unit) =>
-              unit.address.path.endsWith(suffix) &&
-              (unit.address.kind !== "key-path" || unit.address.keys.at(-1) === "context"),
-          );
-          expect(units).toHaveLength(1);
-          expect(units[0]?.configuredConsumers).toEqual(["trae", "trae-cn"]);
-        }
-        const nativeBefore = fixture.snapshotOf(".trae");
-        const sourceBefore = fixture.snapshotOf("skills");
-        const mcpBefore = fixture.readFile(".trae/mcp.json");
-        expect(mcpBefore).toContain('"keep-me"');
-        expect(fixture.readFile(`.trae/skills/${SKILL}/SKILL.md`)).toBe(SKILL_BODY);
+      },
+      files: {
+        [`skills/${SKILL}/skill.json`]: SKILL_MANIFEST,
+        [`skills/${SKILL}/src/SKILL.md`]: SKILL_BODY,
+        ".trae/mcp.json": '{"mcpServers":{"foreign":{"command":"keep-me"}}}\n',
+      },
+    });
+    cleanups.push(fixture.cleanup);
+    const decodeResult = () => decodePlan(fixture.rendererState.results.at(-1));
+    return Effect.gen(function* () {
+      yield* fixture.provide(handleSync({ preview: false }));
+      const first = yield* decodeResult();
+      expect(first.result.outcome).toBe("applied");
+      for (const suffix of [`.trae/skills/${SKILL}`, ".trae/mcp.json"]) {
+        const units = first.result.nativeLocations.filter(
+          (unit) =>
+            unit.address.path.endsWith(suffix) &&
+            (unit.address.kind !== "key-path" || unit.address.keys.at(-1) === "context"),
+        );
+        expect(units).toHaveLength(1);
+        expect(units[0]?.configuredConsumers).toEqual(["trae", "trae-cn"]);
+      }
+      const nativeBefore = fixture.snapshotOf(".trae");
+      const sourceBefore = fixture.snapshotOf("skills");
+      const mcpBefore = fixture.readFile(".trae/mcp.json");
+      expect(mcpBefore).toContain('"keep-me"');
+      expect(fixture.readFile(`.trae/skills/${SKILL}/SKILL.md`)).toBe(SKILL_BODY);
 
-        yield* removeAgent(fixture, departing);
-        const removed = yield* decodeResult();
-        expect(removed.result.outcome).toBe("applied");
-        expect(fixture.readSettings()["agents"]).toEqual([remaining]);
-        expect(fixture.snapshotOf(".trae")).toEqual(nativeBefore);
-        expect(fixture.snapshotOf("skills")).toEqual(sourceBefore);
-        expect(fixture.readFile(".trae/mcp.json")).toBe(mcpBefore);
-        for (const suffix of [`.trae/skills/${SKILL}`, ".trae/mcp.json"]) {
-          const retained = removed.result.nativeLocations.filter(
-            (unit) =>
-              unit.address.path.endsWith(suffix) &&
-              (unit.address.kind !== "key-path" || unit.address.keys.at(-1) === "context"),
-          );
-          expect(retained).toHaveLength(1);
-          expect(retained[0]).toMatchObject({
-            state: "retained",
-            configuredConsumers: [remaining],
-          });
-        }
-        expect(removed.result.nativeLocationCounts.changed).toBe(0);
+      yield* removeAgent(fixture, "trae");
+      const removed = yield* decodeResult();
+      expect(removed.result.outcome).toBe("applied");
+      expect(fixture.readSettings()["agents"]).toEqual(["trae-cn"]);
+      expect(fixture.snapshotOf(".trae")).toEqual(nativeBefore);
+      expect(fixture.snapshotOf("skills")).toEqual(sourceBefore);
+      expect(fixture.readFile(".trae/mcp.json")).toBe(mcpBefore);
+      for (const suffix of [`.trae/skills/${SKILL}`, ".trae/mcp.json"]) {
+        const retained = removed.result.nativeLocations.filter(
+          (unit) =>
+            unit.address.path.endsWith(suffix) &&
+            (unit.address.kind !== "key-path" || unit.address.keys.at(-1) === "context"),
+        );
+        expect(retained).toHaveLength(1);
+        expect(retained[0]).toMatchObject({
+          state: "retained",
+          configuredConsumers: ["trae-cn"],
+        });
+      }
+      expect(removed.result.nativeLocationCounts.changed).toBe(0);
 
-        const settled = fixture.snapshot();
-        yield* fixture.provide(handleSync({ preview: false }));
-        expect(fixture.snapshot()).toEqual(settled);
-        expect((yield* decodeResult()).result.outcome).toBe("no-op");
-      });
-    },
-  );
+      const settled = fixture.snapshot();
+      yield* fixture.provide(handleSync({ preview: false }));
+      expect(fixture.snapshot()).toEqual(settled);
+      expect((yield* decodeResult()).result.outcome).toBe("no-op");
+    });
+  });
 
   const PLANNER_FILES = {
     "subagents/planner/subagent.json": JSON.stringify({

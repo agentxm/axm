@@ -504,37 +504,35 @@ describe("Terminal failure reporting", () => {
     }),
   );
 
-  it.effect.each(["ENOSPC"] as const)(
-    "an output %s failure preserves its reason and reports once",
-    (reason) =>
-      Effect.gen(function* () {
-        const reports = yield* reportsOf(withCliErrorHandling(writeSuccess, envelope), {
-          brokenStdout: true,
-          outputReason: reason,
-        });
+  it.effect("an output ENOSPC failure preserves its reason and reports once", () =>
+    Effect.gen(function* () {
+      const reports = yield* reportsOf(withCliErrorHandling(writeSuccess, envelope), {
+        brokenStdout: true,
+        outputReason: "ENOSPC",
+      });
 
-        expectOneReport(reports, {
-          phase: "output",
-          kind: `output.stdout.${reason.toLowerCase()}`,
-          category: "internal",
-          handled: true,
-          command: "list",
-        });
-        const observed = yield* observe(withCliErrorHandling(writeSuccess, envelope), {
-          mode: "all",
-          brokenStdout: true,
-          outputReason: reason,
-        });
-        expect(observed.result).toEqual({ _tag: "ProcessOutcome", exitCode: 10 });
-        expect(observed.output.filter((entry) => entry.channel === "stdout")).toEqual([]);
-        expect(observed.output.map((entry) => entry.content).join("")).toContain(
-          `Could not write stdout (${reason}).`,
-        );
-        expect(
-          Option.isSome(observed.diagnostic) &&
-            observed.diagnostic.value.causes.some((cause) => cause.message.includes(reason)),
-        ).toBe(true);
-      }),
+      expectOneReport(reports, {
+        phase: "output",
+        kind: "output.stdout.enospc",
+        category: "internal",
+        handled: true,
+        command: "list",
+      });
+      const observed = yield* observe(withCliErrorHandling(writeSuccess, envelope), {
+        mode: "all",
+        brokenStdout: true,
+        outputReason: "ENOSPC",
+      });
+      expect(observed.result).toEqual({ _tag: "ProcessOutcome", exitCode: 10 });
+      expect(observed.output.filter((entry) => entry.channel === "stdout")).toEqual([]);
+      expect(observed.output.map((entry) => entry.content).join("")).toContain(
+        "Could not write stdout (ENOSPC).",
+      );
+      expect(
+        Option.isSome(observed.diagnostic) &&
+          observed.diagnostic.value.causes.some((cause) => cause.message.includes("ENOSPC")),
+      ).toBe(true);
+    }),
   );
 
   it.effect("a usage error before any command runs is reported once, in the bootstrap phase", () =>

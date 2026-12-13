@@ -457,65 +457,60 @@ describe("Uninstall a directly desired extension", () => {
     },
   );
 
-  it.effect.each(["body"] as const)(
-    "rolls back Pack withdrawal when a retained member's %s changes",
-    (change) => {
-      const { workspace, registry } = world();
-      registry.writeSubagent("planner", [{ version: "1.0.0", body: "Plan carefully." }]);
-      registry.writePack("planning", [
-        { version: "1.0.0", dependencies: { "@acme/subagents/planner": "^1.0.0" } },
-      ]);
-      return workspace
-        .provide(
-          Effect.gen(function* () {
-            for (const [type, source] of [
-              ["subagent", "@acme/subagents/planner"],
-              ["pack", "@acme/packs/planning"],
-            ] as const) {
-              const installed = yield* applyInstallAcceptingExecutionChanges(
-                installRequest({ type, subject: { kind: "source", source } }),
-              );
-              expect(deriveOperationOutcome(installed), JSON.stringify(installed)).toBe("applied");
-            }
-            const settingsBefore = workspace.readFile("axm.json");
-            const nativePath = ".claude/agents/planner.md";
-            const nativeBefore = workspace.readFile(nativePath);
-            const changed = nativeBefore.replace("Plan carefully.", `Foreign ${change}.`);
-            expect(changed).not.toBe(nativeBefore);
-            const writer = yield* SettingsWriter;
-            let corrupted = false;
-            const result = yield* applyUninstall(
-              uninstallRequest({ type: "pack", selector: "planning" }),
-            ).pipe(
-              Effect.provideService(SettingsWriter, {
-                ...writer,
-                removeEntry: (type, name) =>
-                  writer.removeEntry(type, name).pipe(
-                    Effect.tap(() =>
-                      Effect.sync(() => {
-                        if (type === "pack") {
-                          workspace.writeFile(nativePath, changed);
-                          corrupted = true;
-                        }
-                      }),
-                    ),
-                  ),
-              }),
+  it.effect("rolls back Pack withdrawal when a retained member's body changes", () => {
+    const { workspace, registry } = world();
+    registry.writeSubagent("planner", [{ version: "1.0.0", body: "Plan carefully." }]);
+    registry.writePack("planning", [
+      { version: "1.0.0", dependencies: { "@acme/subagents/planner": "^1.0.0" } },
+    ]);
+    return workspace
+      .provide(
+        Effect.gen(function* () {
+          for (const [type, source] of [
+            ["subagent", "@acme/subagents/planner"],
+            ["pack", "@acme/packs/planning"],
+          ] as const) {
+            const installed = yield* applyInstallAcceptingExecutionChanges(
+              installRequest({ type, subject: { kind: "source", source } }),
             );
-            expect(corrupted).toBe(true);
-            expect(deriveOperationOutcome(result)).not.toBe("applied");
-            expect(workspace.readFile("axm.json")).toBe(settingsBefore);
-            expect(
-              workspace.exists(
-                `${fileRegistryPackagePath(registry, "packs", "planning")}/pack.json`,
-              ),
-            ).toBe(true);
-            expect(workspace.readFile(nativePath)).toBe(changed);
-          }),
-        )
-        .pipe(Effect.provide(NodeServices.layer));
-    },
-  );
+            expect(deriveOperationOutcome(installed), JSON.stringify(installed)).toBe("applied");
+          }
+          const settingsBefore = workspace.readFile("axm.json");
+          const nativePath = ".claude/agents/planner.md";
+          const nativeBefore = workspace.readFile(nativePath);
+          const changed = nativeBefore.replace("Plan carefully.", "Foreign body.");
+          expect(changed).not.toBe(nativeBefore);
+          const writer = yield* SettingsWriter;
+          let corrupted = false;
+          const result = yield* applyUninstall(
+            uninstallRequest({ type: "pack", selector: "planning" }),
+          ).pipe(
+            Effect.provideService(SettingsWriter, {
+              ...writer,
+              removeEntry: (type, name) =>
+                writer.removeEntry(type, name).pipe(
+                  Effect.tap(() =>
+                    Effect.sync(() => {
+                      if (type === "pack") {
+                        workspace.writeFile(nativePath, changed);
+                        corrupted = true;
+                      }
+                    }),
+                  ),
+                ),
+            }),
+          );
+          expect(corrupted).toBe(true);
+          expect(deriveOperationOutcome(result)).not.toBe("applied");
+          expect(workspace.readFile("axm.json")).toBe(settingsBefore);
+          expect(
+            workspace.exists(`${fileRegistryPackagePath(registry, "packs", "planning")}/pack.json`),
+          ).toBe(true);
+          expect(workspace.readFile(nativePath)).toBe(changed);
+        }),
+      )
+      .pipe(Effect.provide(NodeServices.layer));
+  });
 
   it.effect.each(localLifecycleRows)("removes the unneeded $label footprint", (row) => {
     const created = world();

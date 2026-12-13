@@ -322,20 +322,20 @@ describe("Sync preview purity", () => {
       .pipe(Effect.provide(NodeServices.layer));
   });
 
-  it.effect.each([{ agent: "claude-code", key: "AXM_CLAUDE_SKILLS_DIR" }])(
-    "refuses a stale proposal after $key changes and replans its native location",
-    ({ agent, key }) =>
+  it.effect(
+    "refuses a stale proposal after AXM_CLAUDE_SKILLS_DIR changes and replans its native location",
+    () =>
       Effect.gen(function* () {
         const directory = yield* Ref.make("native/first");
         const workspace = makeSyncFixture({
           settings: {
             owner: "@acme",
-            agents: [agent],
+            agents: ["claude-code"],
             skills: { [SKILL]: `./vendor/${SKILL}` },
           },
           configureConfigProvider: (original) =>
             ConfigProvider.make((path) =>
-              path[0] === key
+              path[0] === "AXM_CLAUDE_SKILLS_DIR"
                 ? Ref.get(directory).pipe(Effect.map(ConfigProvider.makeValue))
                 : original.load(path),
             ),

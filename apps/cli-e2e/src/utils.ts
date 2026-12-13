@@ -1,6 +1,8 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 
 import {
   createBinaryRunner,
@@ -89,3 +91,19 @@ export const normalizeWorkspacePaths = (value: unknown, workspacePath: string): 
   }
   return value;
 };
+
+const jsonObject = Schema.Record(Schema.String, Schema.Unknown);
+const parseLine = Schema.decodeUnknownOption(Schema.fromJsonString(jsonObject));
+
+/** Root and typed commands differ in start label and timing. Keep every event in order. */
+export const comparableStderr = (stderr: string) =>
+  stderr.split("\n").map((line) => {
+    const message = parseLine(line);
+    if (Option.isNone(message)) return line;
+    const event = message.value["event"];
+    if (message.value["type"] !== "progress" || !Schema.is(jsonObject)(event)) return line;
+    const fields = Object.entries(event).filter(
+      ([key]) => key !== "atMs" && !(key === "name" && event["_tag"] === "OperationStarted"),
+    );
+    return { ...message.value, event: Object.fromEntries(fields) };
+  });

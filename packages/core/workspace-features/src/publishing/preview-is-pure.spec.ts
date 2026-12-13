@@ -206,22 +206,17 @@ describe("Publish preview purity", () => {
     { type: "pack", settingsKey: "packs", name: "starter" },
   ] as const;
 
-  const typeWorld = (row: (typeof authoredTypes)[number], authored: boolean) => {
-    const world = makePublishWorld({
-      settings: authored ? { [row.settingsKey]: { [row.name]: { source: "workspace" } } } : {},
-    });
-    worlds.push(world);
-    if (authored) world.write(row.type, { name: row.name });
-    const before = world.snapshotProtectedState(PUBLISH_PROTECTED_STATE);
-    world.writes.splice(0);
-    return { world, before };
-  };
-
   it.effect.each(authoredTypes)(
     "a previewed $type publish admits the authored $type and changes no protected state",
     (row) =>
       Effect.gen(function* () {
-        const { world, before } = typeWorld(row, true);
+        const world = makePublishWorld({
+          settings: { [row.settingsKey]: { [row.name]: { source: "workspace" } } },
+        });
+        worlds.push(world);
+        world.write(row.type, { name: row.name });
+        const before = world.snapshotProtectedState(PUBLISH_PROTECTED_STATE);
+        world.writes.splice(0);
 
         const outcome = yield* world.provide(
           runPublish(requestFor(world, { types: [row.type], preview: true })),
@@ -245,14 +240,17 @@ describe("Publish preview purity", () => {
 
   // An empty selection settles before any per-type preparation, so one type
   // represents it.
-  it.effect.each([authoredTypes[0]])(
-    "a previewed $type publish with nothing authored selects nothing and changes nothing",
-    (row) =>
+  it.effect(
+    "a previewed Skill publish with nothing authored selects nothing and changes nothing",
+    () =>
       Effect.gen(function* () {
-        const { world, before } = typeWorld(row, false);
+        const world = makePublishWorld({ settings: {} });
+        worlds.push(world);
+        const before = world.snapshotProtectedState(PUBLISH_PROTECTED_STATE);
+        world.writes.splice(0);
 
         const outcome = yield* world.provide(
-          runPublish(requestFor(world, { types: [row.type], preview: true })),
+          runPublish(requestFor(world, { types: ["skill"], preview: true })),
         );
 
         expectProtectedStateUntouched(world, before);

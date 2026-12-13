@@ -395,11 +395,14 @@ describe("type-group subagent update of a member a direct pin and Packs share", 
       : undefined;
   };
 
-  it.effect.each(["alias-qualified"] as const)(
-    "advances a %s direct pin to the pin, not the newest version every Pack admits, and names the Packs that hold it back",
-    (spelling) =>
+  it.effect(
+    "honors an alias-qualified direct pin and names the Packs that hold back the latest release",
+    () =>
       Effect.gen(function* () {
-        const workspace = yield* acceptedThenRedeclared(SHARED_MEMBER_PIN.inside, spelling);
+        const workspace = yield* acceptedThenRedeclared(
+          SHARED_MEMBER_PIN.inside,
+          "alias-qualified",
+        );
 
         const resolution = expectResolved(
           yield* workspace.provide(typeGroupSubagentUpdate(SHARED_SUBAGENT.name)),

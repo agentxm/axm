@@ -74,47 +74,45 @@ describe("native physical addresses", () => {
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
-  it.effect.each(["xdg"] as const)(
-    "refuses a declared %s root nested inside another workspace",
-    () =>
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        const sandbox = yield* fs
-          .makeTempDirectoryScoped()
-          .pipe(Effect.flatMap(resolveNativeReferent));
-        const home = path.join(sandbox, "home");
-        const owner = path.join(home, ".axm", "workspace");
-        const project = path.join(sandbox, "project");
-        const nativeRoot = path.join(project, "nested", "native");
-        yield* fs.makeDirectory(owner, { recursive: true });
-        yield* fs.makeDirectory(nativeRoot, { recursive: true });
-        yield* fs.writeFileString(path.join(project, "axm.json"), "{}");
-        const roots = nativeAuthorityRoots(
-          path,
-          { workspaceRoot: home, scope: "user" },
-          {
-            skillsDirectoryOverrides: {},
-            xdgConfigRoot: nativeRoot,
-          },
-        );
-        const refused = yield* assertNativeMutationWithinRoots(
-          roots,
-          path.join(nativeRoot, "config.json"),
-          "content",
-          owner,
-        ).pipe(Effect.flip);
-        expect(refused.reason).toBe("workspace-conflict");
-        expect(yield* fs.readDirectory(nativeRoot)).toEqual([]);
-        // An initialized nested project remains authorized for its own output.
-        yield* fs.writeFileString(path.join(nativeRoot, "axm.json"), "{}");
-        yield* assertNativeMutationWithinRoots(
-          [nativeRoot],
-          path.join(nativeRoot, "config.json"),
-          "content",
-          nativeRoot,
-        );
-      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  it.effect("refuses a declared XDG root nested inside another workspace", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const sandbox = yield* fs
+        .makeTempDirectoryScoped()
+        .pipe(Effect.flatMap(resolveNativeReferent));
+      const home = path.join(sandbox, "home");
+      const owner = path.join(home, ".axm", "workspace");
+      const project = path.join(sandbox, "project");
+      const nativeRoot = path.join(project, "nested", "native");
+      yield* fs.makeDirectory(owner, { recursive: true });
+      yield* fs.makeDirectory(nativeRoot, { recursive: true });
+      yield* fs.writeFileString(path.join(project, "axm.json"), "{}");
+      const roots = nativeAuthorityRoots(
+        path,
+        { workspaceRoot: home, scope: "user" },
+        {
+          skillsDirectoryOverrides: {},
+          xdgConfigRoot: nativeRoot,
+        },
+      );
+      const refused = yield* assertNativeMutationWithinRoots(
+        roots,
+        path.join(nativeRoot, "config.json"),
+        "content",
+        owner,
+      ).pipe(Effect.flip);
+      expect(refused.reason).toBe("workspace-conflict");
+      expect(yield* fs.readDirectory(nativeRoot)).toEqual([]);
+      // An initialized nested project remains authorized for its own output.
+      yield* fs.writeFileString(path.join(nativeRoot, "axm.json"), "{}");
+      yield* assertNativeMutationWithinRoots(
+        [nativeRoot],
+        path.join(nativeRoot, "config.json"),
+        "content",
+        nativeRoot,
+      );
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   it.effect("coalesces different-depth parent aliases but keeps leaf links separate", () =>

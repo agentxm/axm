@@ -185,18 +185,16 @@ describe("Settings-selected default Registry", () => {
     ),
   );
 
-  it.effect.each([
-    { configured: "http://localhost:4300/", rendered: "http://localhost:4300" },
-  ] as const)("canonicalizes $configured to its origin", ({ configured, rendered }) =>
+  it.effect("canonicalizes a local HTTP Registry URL to its origin", () =>
     withFixture(
       (fixture) =>
         writeSettings(fixture.projectSettings, {
           defaultRegistry: "company",
-          sources: [source("company", configured)],
+          sources: [source("company", "http://localhost:4300/")],
         }),
       (fixture) =>
         Effect.gen(function* () {
-          expect((yield* select(fixture)).href).toBe(rendered);
+          expect((yield* select(fixture)).href).toBe("http://localhost:4300");
         }),
     ),
   );

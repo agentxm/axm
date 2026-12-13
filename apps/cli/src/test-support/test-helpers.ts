@@ -1,6 +1,7 @@
 import type { RegistryClientFactory } from "@agentxm/registry-client";
 import { PlanSources, makePlanSources } from "@agentxm/workspace-kernel/planning";
 import type { NativeEntryRemoval } from "@agentxm/workspace-kernel/locations";
+import { OperationExitLive } from "../cli-runtime/operation-exit.js";
 import { makeRegistryContextLayer } from "../runtime.js";
 import { decodeRegistryEndpointSync } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
 import { RegistryClientFactoryTest, RegistryContextTest } from "@agentxm/registry-client/testing";
@@ -451,6 +452,7 @@ export const makeCliTestContext = (opts?: {
     platformLayer,
   );
   const baseLayer = Layer.mergeAll(
+    OperationExitLive,
     platformLayer,
     Layer.succeed(AgentExecutableResolver, { exists: () => Effect.succeed(false) }),
     Layer.provide(WorkspaceFileWriteLocksLive, platformLayer),

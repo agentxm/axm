@@ -6,6 +6,7 @@ import * as Exit from "effect/Exit";
 
 import { handleError } from "./handle-error.js";
 import { isProcessOutcome, isProcessFailure } from "./process-outcome.js";
+import type { OperationExit } from "./operation-exit.js";
 import { withGracefulShutdown } from "./graceful-shutdown.js";
 import { resolveVerbosityFromArgv } from "../cli-flags/resolve-verbosity.js";
 import { resolveFormatFromArgv } from "./resolve-format.js";
@@ -18,7 +19,7 @@ import { appErrorCodeForExit } from "../app-error/index.js";
  * adapter only selects the fallback Output used when bootstrap itself fails.
  */
 export const runCliMain = async <A, E>(
-  execute: (args: ReadonlyArray<string>) => Effect.Effect<A, E>,
+  execute: (args: ReadonlyArray<string>) => Effect.Effect<A, E, OperationExit>,
   options?: {
     readonly args?: ReadonlyArray<string> | undefined;
     readonly traceCommandRoutes?: ReadonlyArray<string>;

@@ -10,6 +10,7 @@ import type { OperationEvent } from "@agentxm/workspace-kernel/operations";
 import { ProgressEventSchema } from "../screen/machine-events.js";
 import { outputState } from "../screen/output.js";
 import { Dimensions, outputSink } from "../screen/streams.js";
+import { OperationExitLive } from "../cli-runtime/operation-exit.js";
 import { JsonEnvelopeSchema } from "../cli-runtime/json-envelope.js";
 
 export interface TestScreenState {
@@ -90,5 +91,5 @@ export const makeTestScreen = (options: { machine?: boolean; interactive?: boole
       );
     }),
   );
-  return { layer, state };
+  return { layer: Layer.merge(layer, OperationExitLive), state };
 };

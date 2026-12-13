@@ -18,7 +18,7 @@ import {
 } from "@agentxm/workspace-features/configuration";
 import { agentFlag, jsonFlag, replaceUnrecordedFlag, Verbosity } from "../cli-flags/index.js";
 
-import { processOutcome, withArgvTracking } from "../cli-runtime/index.js";
+import { withArgvTracking } from "../cli-runtime/index.js";
 
 import { setupTelemetryMode, setupTelemetryNotice } from "./setup/telemetry-notice.js";
 import { ExitCode } from "../app-error/index.js";
@@ -245,7 +245,7 @@ export const handleSetup = Effect.fn("Setup.handle")(function* (args: HandleSetu
             },
           },
         ];
-        yield* emitResult(
+        return yield* emitResult(
           { result: prepared.outcome },
           SetupDocumentSchema,
           () => [...setupApprovalRequiredDoc(missing), ...suggestionsDoc(suggestions)],
@@ -259,7 +259,6 @@ export const handleSetup = Effect.fn("Setup.handle")(function* (args: HandleSetu
             promotedResultFields: ["outcome"],
           },
         );
-        return processOutcome(ExitCode.Usage);
       }
 
       // A scope that is already set up changes nothing, so its verdict stands
@@ -357,7 +356,7 @@ export const handleSetup = Effect.fn("Setup.handle")(function* (args: HandleSetu
         outcome: result.outcome,
         exitCode: result.outcome === "failed" ? ExitCode.Issues : ExitCode.Success,
       } satisfies import("../cli-runtime/result-completion.js").ResultCompletion;
-      yield* emitResult(
+      return yield* emitResult(
         { result },
         SetupDocumentSchema,
         () =>
@@ -368,7 +367,6 @@ export const handleSetup = Effect.fn("Setup.handle")(function* (args: HandleSetu
           }),
         { suggestions, completion, promotedResultFields: ["outcome"] },
       );
-      return processOutcome(completion.exitCode);
     }),
   );
 });

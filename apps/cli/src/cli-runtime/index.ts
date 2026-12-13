@@ -29,11 +29,7 @@ export {
   startProductActivity,
   type ProductActivityIntent,
 } from "./telemetry.js";
-export {
-  OperationExitLive,
-  getOperationExitCode,
-  setOperationSettlement,
-} from "./operation-exit.js";
+export { OperationExitLive, getOperationExitCode } from "./operation-exit.js";
 export { recordCommandCompletion } from "./command-completion.js";
 export { CommandArgv, withArgvTracking } from "./command-argv.js";
 export {

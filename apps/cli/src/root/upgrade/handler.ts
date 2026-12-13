@@ -26,13 +26,9 @@ import {
 
 import { makeAppError, type AppError } from "../../app-error/index.js";
 import { Verbosity } from "../../cli-flags/index.js";
-import {
-  processOutcome,
-  setCommandSemanticProperties,
-  summarizeCommandOutcome,
-} from "../../cli-runtime/index.js";
+import { setCommandSemanticProperties, summarizeCommandOutcome } from "../../cli-runtime/index.js";
 import { ExecutionDirectory } from "../../execution-directory.js";
-import type { ResultCompletion } from "../../cli-runtime/result-completion.js";
+import type { ResultVerdict } from "../../cli-runtime/result-completion.js";
 import { emitResult } from "../../screen/index.js";
 
 import { withLiveOperation } from "../../operation-lifecycle.js";
@@ -128,11 +124,7 @@ const upgradeSuggestions = (
   return [{ description: "Verify installed version", cmd: "axm --version" }];
 };
 
-const upgradeCompletion = (
-  result: UpgradeAssessmentResult,
-  preview: boolean,
-): ResultCompletion => ({
-  mode: preview ? "preview" : "apply",
+const upgradeCompletion = (result: UpgradeAssessmentResult): ResultVerdict => ({
   outcome: result.outcome,
   exitCode: result.outcome === "failed" || result.outcome === "indeterminate" ? 1 : 0,
 });
@@ -162,13 +154,12 @@ export const handleUpgrade = Effect.fn("Upgrade.handle")(function* (args: Upgrad
       Effect.map(toUpgradeAssessment),
       Effect.mapError(upgradeFailedToAppError),
     ),
-    (result) => upgradeCompletion(result, preview),
+    upgradeCompletion,
   );
 
-  const completion = upgradeCompletion(result, preview);
   yield* setCommandSemanticProperties(
     summarizeCommandOutcome({
-      outcome: completion.outcome,
+      outcome: result.outcome,
       subjectType: "unknown",
       sourceKind: "git",
       appliedCount: result.outcome === "applied" ? 1 : 0,
@@ -177,15 +168,13 @@ export const handleUpgrade = Effect.fn("Upgrade.handle")(function* (args: Upgrad
     }),
   );
   const suggestions = upgradeSuggestions(result);
-  yield* emitResult(
+  return yield* emitResult(
     { result },
     UpgradeDocumentSchema,
     () => upgradeView(result, verbosity.level, suggestions),
     {
       suggestions,
-      completion,
       promotedResultFields: ["outcome"],
     },
   );
-  return processOutcome(completion.exitCode);
 });

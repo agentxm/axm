@@ -40,7 +40,7 @@ import {
   loginSuccessSuggestions,
 } from "./view.js";
 import { withLiveOperation } from "../../operation-lifecycle.js";
-import type { ResultCompletion } from "../../cli-runtime/result-completion.js";
+import type { ResultVerdict } from "../../cli-runtime/result-completion.js";
 
 const LoginNoOpResultSchema = Schema.Struct({
   status: Schema.Literal("already-logged-in"),
@@ -60,8 +60,7 @@ const LoginNoOpSuggestions = [
   { description: "Sign in again with a different account", cmd: "axm login --yes" },
 ] satisfies ReadonlyArray<SuggestedAction>;
 
-const loginCompletion = (outcome: LoginOutcome): ResultCompletion => ({
-  mode: "apply",
+const loginCompletion = (outcome: LoginOutcome): ResultVerdict => ({
   outcome:
     outcome._tag === "PendingApproval"
       ? "pending-human"
@@ -79,7 +78,7 @@ const emitLoginOutcome = (outcome: LoginOutcome, webOrigin: string) =>
         { result: outcome.result },
         LoginDocumentSchema,
         () => loginSuccessDoc(outcome.result, webOrigin),
-        { completion: loginCompletion(outcome), suggestions: loginSuccessSuggestions(webOrigin) },
+        { suggestions: loginSuccessSuggestions(webOrigin) },
       );
     }
     if (outcome._tag === "PendingApproval") {
@@ -88,7 +87,6 @@ const emitLoginOutcome = (outcome: LoginOutcome, webOrigin: string) =>
         DeviceLoginPendingDocumentSchema,
         () => pendingApprovalDoc(outcome.result),
         {
-          completion: loginCompletion(outcome),
           suggestions: pendingDeviceSuggestions(outcome.result),
         },
       );
@@ -98,7 +96,7 @@ const emitLoginOutcome = (outcome: LoginOutcome, webOrigin: string) =>
       registryHost: outcome.registryHost,
       handle: outcome.handle,
     };
-    yield* emitResult(
+    return yield* emitResult(
       { result },
       LoginNoOpDocumentSchema,
       () =>
@@ -106,7 +104,6 @@ const emitLoginOutcome = (outcome: LoginOutcome, webOrigin: string) =>
           suggestions: LoginNoOpSuggestions,
         }),
       {
-        completion: loginCompletion(outcome),
         suggestions: LoginNoOpSuggestions,
       },
     );

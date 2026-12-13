@@ -4,7 +4,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { Param, Argument, Command, Flag } from "effect/cli";
 
-import { emitResult, recordDoc } from "../../screen/index.js";
+import { recordDoc } from "../../screen/index.js";
 import { archivalDoc, deprecationDoc } from "./view.js";
 import { withArgvTracking } from "../../cli-runtime/index.js";
 import {
@@ -20,7 +20,6 @@ import {
 import {
   ArchivePublishedExtension,
   DeprecatePublishedExtension,
-  RegistryTransitionSchema,
   registryTransition,
   RetirePublishedVersion,
   type RegistryTransition,
@@ -32,85 +31,49 @@ import {
 import { failureToAppError } from "../../app-error/conversions.js";
 
 import { withRuntime } from "../../runtime.js";
-import { withLiveOperation } from "../../operation-lifecycle.js";
+import { runRegistryTransition } from "./transition.js";
 
 const categoryValues = ["broken", "security", "accidental", "other"] as const;
 
-/**
- * Render one Registry transition. It is a remote effect: the document says so
- * rather than claiming an atomicity or a rollback the CLI cannot deliver.
- */
-const emitRegistryTransition = (transition: RegistryTransition) =>
-  Effect.gen(function* () {
-    yield* emitResult(
-      transition,
-      RegistryTransitionSchema,
-      () => recordDoc({ tone: "ok", verdict: transition.message }),
-      {
-        completion: {
-          mode: "apply",
-          outcome: transition.disposition === "already-current" ? "no-op" : "applied",
-          exitCode: 0,
-        },
-      },
-    );
-  });
+const retirement = (transition: RegistryTransition) => ({
+  transition,
+  human: () => recordDoc({ tone: "ok", verdict: transition.message }),
+});
 
-export const handleYank = Effect.fn("Yank.handle")(
-  function* (input: {
-    readonly ref: string;
-    readonly allVersions: boolean;
-    readonly category: Option.Option<YankCategory>;
-    readonly message: Option.Option<string>;
-  }) {
-    const category = Option.getOrUndefined(input.category);
-    const message = Option.getOrUndefined(input.message);
-    yield* emitRegistryTransition(
-      yield* withLiveOperation(
-        { name: `Yank ${input.ref}`, mode: "apply" },
-        RetirePublishedVersion.yank({
-          ref: input.ref,
-          allVersions: input.allVersions,
-          ...(category === undefined ? {} : { category }),
-          ...(message === undefined ? {} : { message }),
-        }),
-        (transition) => ({
-          mode: "apply",
-          outcome: transition.disposition === "already-current" ? "no-op" : "applied",
-          exitCode: 0,
-        }),
-      ),
-    );
-  },
-  Effect.mapError(failureToAppError),
-  Effect.asVoid,
-);
+export const handleYank = Effect.fn("Yank.handle")(function* (input: {
+  readonly ref: string;
+  readonly allVersions: boolean;
+  readonly category: Option.Option<YankCategory>;
+  readonly message: Option.Option<string>;
+}) {
+  const category = Option.getOrUndefined(input.category);
+  const message = Option.getOrUndefined(input.message);
+  yield* runRegistryTransition(
+    `Yank ${input.ref}`,
+    RetirePublishedVersion.yank({
+      ref: input.ref,
+      allVersions: input.allVersions,
+      ...(category === undefined ? {} : { category }),
+      ...(message === undefined ? {} : { message }),
+    }),
+    retirement,
+  );
+}, Effect.mapError(failureToAppError));
 
-export const handleUnyank = Effect.fn("Unyank.handle")(
-  function* (ref: string) {
-    yield* emitRegistryTransition(
-      yield* withLiveOperation(
-        { name: `Restore ${ref}`, mode: "apply" },
-        RetirePublishedVersion.unyank(ref),
-        (transition) => ({
-          mode: "apply",
-          outcome: transition.disposition === "already-current" ? "no-op" : "applied",
-          exitCode: 0,
-        }),
-      ),
-    );
-  },
-  Effect.mapError(failureToAppError),
-  Effect.asVoid,
-);
+export const handleUnyank = Effect.fn("Unyank.handle")(function* (ref: string) {
+  yield* runRegistryTransition(`Restore ${ref}`, RetirePublishedVersion.unyank(ref), retirement);
+}, Effect.mapError(failureToAppError));
 
-const emitDeprecationTransition = (
-  action: "deprecate" | "undeprecate",
-  registry: string,
-  transition: DeprecationTransition,
-) =>
-  emitResult(
-    registryTransition({
+const deprecation =
+  (action: "deprecate" | "undeprecate") =>
+  ({
+    registry,
+    transition,
+  }: {
+    readonly registry: string;
+    readonly transition: DeprecationTransition;
+  }) => ({
+    transition: registryTransition({
       action,
       registry,
       fqn: transition.target,
@@ -123,65 +86,42 @@ const emitDeprecationTransition = (
           ? `Guidance for ${transition.target} is already current`
           : `Updated guidance for ${transition.target}`,
     }),
-    RegistryTransitionSchema,
-    () => deprecationDoc(transition),
-    {
-      completion: {
-        mode: "apply",
-        outcome: transition.disposition === "unchanged" ? "no-op" : "applied",
-        exitCode: 0,
-      },
-    },
+    human: () => deprecationDoc(transition),
+  });
+
+export const handleDeprecate = Effect.fn("Deprecate.handle")(function* (input: {
+  readonly ref: string;
+  readonly reason: Option.Option<DeprecationReason>;
+  readonly message: Option.Option<string>;
+  readonly replacement: Option.Option<string>;
+  readonly clearMessage: boolean;
+  readonly clearReplacement: boolean;
+}) {
+  yield* runRegistryTransition(
+    `Deprecate ${input.ref}`,
+    DeprecatePublishedExtension.deprecate(input),
+    deprecation("deprecate"),
   );
+}, Effect.mapError(failureToAppError));
 
-export const handleDeprecate = Effect.fn("Deprecate.handle")(
-  function* (input: {
-    readonly ref: string;
-    readonly reason: Option.Option<DeprecationReason>;
-    readonly message: Option.Option<string>;
-    readonly replacement: Option.Option<string>;
-    readonly clearMessage: boolean;
-    readonly clearReplacement: boolean;
-  }) {
-    const written = yield* withLiveOperation(
-      { name: `Deprecate ${input.ref}`, mode: "apply" },
-      DeprecatePublishedExtension.deprecate(input),
-      (written) => ({
-        mode: "apply",
-        outcome: written.transition.disposition === "unchanged" ? "no-op" : "applied",
-        exitCode: 0,
-      }),
-    );
-    yield* emitDeprecationTransition("deprecate", written.registry, written.transition);
-  },
-  Effect.mapError(failureToAppError),
-  Effect.asVoid,
-);
+export const handleUndeprecate = Effect.fn("Undeprecate.handle")(function* (ref: string) {
+  yield* runRegistryTransition(
+    `Restore ${ref}`,
+    DeprecatePublishedExtension.undeprecate(ref),
+    deprecation("undeprecate"),
+  );
+}, Effect.mapError(failureToAppError));
 
-export const handleUndeprecate = Effect.fn("Undeprecate.handle")(
-  function* (ref: string) {
-    const written = yield* withLiveOperation(
-      { name: `Restore ${ref}`, mode: "apply" },
-      DeprecatePublishedExtension.undeprecate(ref),
-      (written) => ({
-        mode: "apply",
-        outcome: written.transition.disposition === "unchanged" ? "no-op" : "applied",
-        exitCode: 0,
-      }),
-    );
-    yield* emitDeprecationTransition("undeprecate", written.registry, written.transition);
-  },
-  Effect.mapError(failureToAppError),
-  Effect.asVoid,
-);
-
-const emitArchivalTransition = (
-  action: "archive" | "unarchive",
-  registry: string,
-  transition: ArchivalTransition,
-) =>
-  emitResult(
-    registryTransition({
+const archival =
+  (action: "archive" | "unarchive") =>
+  ({
+    registry,
+    transition,
+  }: {
+    readonly registry: string;
+    readonly transition: ArchivalTransition;
+  }) => ({
+    transition: registryTransition({
       action,
       registry,
       fqn: transition.target,
@@ -194,54 +134,28 @@ const emitArchivalTransition = (
           ? `${transition.target} is already current`
           : `Updated archival of ${transition.target}`,
     }),
-    RegistryTransitionSchema,
-    () => archivalDoc(transition),
-    {
-      completion: {
-        mode: "apply",
-        outcome: transition.disposition === "unchanged" ? "no-op" : "applied",
-        exitCode: 0,
-      },
-    },
+    human: () => archivalDoc(transition),
+  });
+
+export const handleArchive = Effect.fn("Archive.handle")(function* (input: {
+  readonly ref: string;
+  readonly message: Option.Option<string>;
+  readonly clearMessage: boolean;
+}) {
+  yield* runRegistryTransition(
+    `Archive ${input.ref}`,
+    ArchivePublishedExtension.archive(input),
+    archival("archive"),
   );
+}, Effect.mapError(failureToAppError));
 
-export const handleArchive = Effect.fn("Archive.handle")(
-  function* (input: {
-    readonly ref: string;
-    readonly message: Option.Option<string>;
-    readonly clearMessage: boolean;
-  }) {
-    const written = yield* withLiveOperation(
-      { name: `Archive ${input.ref}`, mode: "apply" },
-      ArchivePublishedExtension.archive(input),
-      (written) => ({
-        mode: "apply",
-        outcome: written.transition.disposition === "unchanged" ? "no-op" : "applied",
-        exitCode: 0,
-      }),
-    );
-    yield* emitArchivalTransition("archive", written.registry, written.transition);
-  },
-  Effect.mapError(failureToAppError),
-  Effect.asVoid,
-);
-
-export const handleUnarchive = Effect.fn("Unarchive.handle")(
-  function* (ref: string) {
-    const written = yield* withLiveOperation(
-      { name: `Unarchive ${ref}`, mode: "apply" },
-      ArchivePublishedExtension.unarchive(ref),
-      (written) => ({
-        mode: "apply",
-        outcome: written.transition.disposition === "unchanged" ? "no-op" : "applied",
-        exitCode: 0,
-      }),
-    );
-    yield* emitArchivalTransition("unarchive", written.registry, written.transition);
-  },
-  Effect.mapError(failureToAppError),
-  Effect.asVoid,
-);
+export const handleUnarchive = Effect.fn("Unarchive.handle")(function* (ref: string) {
+  yield* runRegistryTransition(
+    `Unarchive ${ref}`,
+    ArchivePublishedExtension.unarchive(ref),
+    archival("unarchive"),
+  );
+}, Effect.mapError(failureToAppError));
 
 const yankConfig = {
   registry: registryFlag,

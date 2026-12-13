@@ -5,22 +5,21 @@ import {
   awaitDrained,
   settleOperation,
   type OperationMode,
-  type SettledOutcome,
 } from "@agentxm/workspace-kernel/operations";
 import {
-  getOperationSettlement,
-  setOperationSettlement,
+  recordOperationSettlement,
   type OperationSettlement,
+  type OperationExit,
 } from "./operation-exit.js";
 import { setCommandSemanticProperties } from "./telemetry.js";
 import { failureToAppError } from "../app-error/conversions.js";
 import { exitCodeFor } from "../app-error/index.js";
 
 /** One producer decision, shared by the result, lifecycle, telemetry and exit. */
-export interface ResultCompletion extends OperationSettlement {
-  readonly mode: OperationMode;
-  readonly outcome: SettledOutcome;
-}
+export type ResultCompletion = OperationSettlement;
+
+/** The live operation already owns its mode. */
+export type ResultVerdict = Omit<ResultCompletion, "mode">;
 
 /** Expected cancellation and typed failures keep their meaning after operation start. */
 export const failedResultCompletion = (mode: OperationMode, error: unknown): ResultCompletion => {
@@ -46,24 +45,22 @@ export const failedResultCompletion = (mode: OperationMode, error: unknown): Res
   };
 };
 
-export const completeResult = (completion: ResultCompletion): Effect.Effect<void> =>
-  Effect.gen(function* () {
-    yield* setOperationSettlement(completion);
-    yield* setCommandSemanticProperties({ "cli.outcome": completion.outcome });
-    yield* settleOperation(completion.outcome);
-    yield* awaitDrained;
-  });
-
-/** Immediate read documents need no operation lifecycle or workspace services. */
-export const resultCompletion = (explicit?: ResultCompletion): Effect.Effect<ResultCompletion> =>
-  Effect.gen(function* () {
-    if (explicit !== undefined) {
-      yield* completeResult(explicit);
-      return explicit;
-    }
-    const recorded = yield* getOperationSettlement;
-    if (Option.isSome(recorded)) return recorded.value;
-    const completed: ResultCompletion = { mode: "query", outcome: "completed", exitCode: 0 };
-    yield* completeResult(completed);
-    return completed;
-  });
+/** Record and publish one decision per invocation. A later renderer reuses it.
+ * A document with no live operation or explicit verdict is an immediate read. */
+export const resultCompletion = (
+  completion: ResultCompletion = { mode: "query", outcome: "completed", exitCode: 0 },
+): Effect.Effect<ResultCompletion, never, OperationExit> =>
+  Effect.uninterruptibleMask((restore) =>
+    Effect.gen(function* () {
+      const recorded = yield* recordOperationSettlement(completion);
+      if (Option.isSome(recorded)) return recorded.value;
+      yield* setCommandSemanticProperties({ "cli.outcome": completion.outcome });
+      yield* settleOperation(completion.outcome);
+      yield* restore(
+        awaitDrained.pipe(
+          Effect.timeoutOrElse({ duration: "5 seconds", orElse: () => Effect.void }),
+        ),
+      );
+      return completion;
+    }),
+  );

@@ -14,7 +14,7 @@ import { makeAppError, ExitCode } from "../../app-error/index.js";
 
 import { emitResult } from "../../screen/index.js";
 import { knowledgeLintDoc } from "./lint-view.js";
-import { processOutcome, withArgvTracking } from "../../cli-runtime/index.js";
+import { withArgvTracking } from "../../cli-runtime/index.js";
 import { readOnlyCapabilities, withCommandCapabilities } from "../shared/command-capabilities.js";
 
 import { withRuntime, withWorkspace } from "../../runtime.js";
@@ -44,28 +44,14 @@ export const handleKnowledgeLint = Effect.fn("Knowledge.lint")(function* (
       },
     ),
     (result) => ({
-      mode: "query",
       outcome: "completed",
       exitCode: result.errorCount > 0 ? ExitCode.Issues : ExitCode.Success,
     }),
   );
   const document = result.document;
-  yield* emitResult(
-    document,
-    KnowledgeLintQueryResultSchema,
-    () => knowledgeLintDoc(document, result),
-    {
-      completion: {
-        mode: "query",
-        outcome: "completed",
-        exitCode: result.errorCount > 0 ? ExitCode.Issues : ExitCode.Success,
-      },
-    },
+  return yield* emitResult(document, KnowledgeLintQueryResultSchema, () =>
+    knowledgeLintDoc(document, result),
   );
-  // Exit non-zero without a second stdout document: the findings above are the
-  // command's only output, so signal failure with an exit code rather than an
-  // AppError envelope (mirrors `axm lint`).
-  return processOutcome(result.errorCount > 0 ? ExitCode.Issues : ExitCode.Success);
 });
 
 const lintConfig = {

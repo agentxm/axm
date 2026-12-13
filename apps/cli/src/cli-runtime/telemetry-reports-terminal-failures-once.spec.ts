@@ -33,6 +33,7 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
+import { OperationExitLive } from "./operation-exit.js";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
@@ -154,6 +155,7 @@ const recordingStreams = (brokenStdout: boolean, reason: OutputWriteFailed["reas
 /** The machine-output screen, flags, and platform one invocation runs with. */
 const invocationLayer = (streams: ReturnType<typeof recordingStreams>) =>
   Layer.mergeAll(
+    OperationExitLive,
     Layer.provide(outputState({ machine: true }), streams.layer),
     TestFlagsLayer({ json: true }),
     Layer.provideMerge(WorkspaceFileWriteLocksLive, NativePlatformTest),

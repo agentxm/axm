@@ -237,7 +237,6 @@ const handleRevokeToken = Effect.fn("AuthTokenRevoke.handle")(
       ],
       {
         suggestions: RevokeTokenSuggestions,
-        completion: { mode: "apply", outcome: "applied", exitCode: 0 },
       },
     );
   },

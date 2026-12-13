@@ -11,7 +11,7 @@ import {
 
 import { ExitCode, makeAppError } from "../../../app-error/index.js";
 import { ABSENT, emitResult, tableDoc, type ViewColumn } from "../../../screen/index.js";
-import { processOutcome, withArgvTracking } from "../../../cli-runtime/index.js";
+import { withArgvTracking } from "../../../cli-runtime/index.js";
 import {
   readOnlyCapabilities,
   withCommandCapabilities,
@@ -47,7 +47,6 @@ export const handleKnowledgeConceptResolve = Effect.fnUntraced(function* (
       (failure) => Effect.fail(knowledgeFailureToAppError(failure)),
     ),
     (result) => ({
-      mode: "query",
       outcome: "completed",
       exitCode:
         result.outcome === "not-found"
@@ -74,38 +73,22 @@ export const handleKnowledgeConceptResolve = Effect.fnUntraced(function* (
     });
   }
   const output = resolved.document;
-  const success = output.outcome === "resolved";
-  yield* emitResult(
-    output,
-    KnowledgeConceptResolveOutputSchema,
-    () => {
-      if (output.outcome === "resolved" && output.candidate !== undefined) {
-        return `${sanitizeKnowledgeTerminalText(`${output.candidate.ref.bundle}#${output.candidate.ref.conceptId}`)}\n`;
-      } else if (output.outcome === "ambiguous" && output.candidates !== undefined) {
-        return tableDoc(
-          output.candidates.map(({ ref, title, reason }) => ({
-            concept: sanitizeKnowledgeTerminalText(`${ref.bundle}#${ref.conceptId}`),
-            title: sanitizeKnowledgeTerminalText(title ?? ABSENT),
-            reason,
-          })),
-          candidateColumns,
-          { caption: "Ambiguous concept reference" },
-        );
-      }
-      return [];
-    },
-    {
-      completion: {
-        mode: "query",
-        outcome: "completed",
-        exitCode: success ? ExitCode.Success : ExitCode.Conflict,
-      },
-    },
-  );
-  if (!success) {
-    return processOutcome(ExitCode.Conflict);
-  }
-  return processOutcome(ExitCode.Success);
+  return yield* emitResult(output, KnowledgeConceptResolveOutputSchema, () => {
+    if (output.outcome === "resolved" && output.candidate !== undefined) {
+      return `${sanitizeKnowledgeTerminalText(`${output.candidate.ref.bundle}#${output.candidate.ref.conceptId}`)}\n`;
+    } else if (output.outcome === "ambiguous" && output.candidates !== undefined) {
+      return tableDoc(
+        output.candidates.map(({ ref, title, reason }) => ({
+          concept: sanitizeKnowledgeTerminalText(`${ref.bundle}#${ref.conceptId}`),
+          title: sanitizeKnowledgeTerminalText(title ?? ABSENT),
+          reason,
+        })),
+        candidateColumns,
+        { caption: "Ambiguous concept reference" },
+      );
+    }
+    return [];
+  });
 });
 
 const resolveConfig = {

@@ -8,9 +8,8 @@ import {
   KnowledgeDiscovery,
 } from "@agentxm/workspace-features/knowledge-query";
 
-import { ExitCode } from "../../../app-error/index.js";
 import { emitResult, errorDoc } from "../../../screen/index.js";
-import { processOutcome, withArgvTracking } from "../../../cli-runtime/index.js";
+import { withArgvTracking } from "../../../cli-runtime/index.js";
 import {
   readOnlyCapabilities,
   withCommandCapabilities,
@@ -19,7 +18,7 @@ import {
 import { withRuntime, withWorkspace } from "../../../runtime.js";
 import { scopeConfig } from "../flags.js";
 import { knowledgeConceptFailures } from "../knowledge-errors.js";
-import { failKnowledgeCorpusChanging } from "./failures.js";
+import { knowledgeQueryCompletion, failKnowledgeCorpusChanging } from "./failures.js";
 import { sanitizeKnowledgeTerminalText } from "./terminal-text.js";
 
 export const handleKnowledgeConceptGet = Effect.fnUntraced(function* (
@@ -36,31 +35,19 @@ export const handleKnowledgeConceptGet = Effect.fnUntraced(function* (
       }),
       knowledgeConceptFailures,
     ),
-    (result) => ({
-      mode: "query",
-      outcome: "completed",
-      exitCode:
-        result.outcome === "corpus-changing" || result.outcome === "revision-changed"
-          ? ExitCode.Conflict
-          : ExitCode.Success,
-    }),
+    (result) => knowledgeQueryCompletion(result.outcome),
   );
   if (result.outcome === "corpus-changing") return yield* failKnowledgeCorpusChanging();
   if (result.outcome === "revision-changed") {
-    yield* emitResult(
-      result.document,
-      KnowledgeConceptGetOutputSchema,
-      () => errorDoc("Knowledge concept revision changed; fetch the current revision"),
-      { completion: { mode: "query", outcome: "completed", exitCode: ExitCode.Conflict } },
+    return yield* emitResult(result.document, KnowledgeConceptGetOutputSchema, () =>
+      errorDoc("Knowledge concept revision changed; fetch the current revision"),
     );
-    return processOutcome(ExitCode.Conflict);
   }
-  yield* emitResult(result.document, KnowledgeConceptGetOutputSchema, () => {
+  return yield* emitResult(result.document, KnowledgeConceptGetOutputSchema, () => {
     const concept = result.document.concept;
     const content = (options?.raw === true ? concept?.raw : concept?.body) ?? "";
     return `${sanitizeKnowledgeTerminalText(content)}${content.endsWith("\n") ? "" : "\n"}`;
   });
-  return processOutcome(ExitCode.Success);
 });
 
 const getConfig = {

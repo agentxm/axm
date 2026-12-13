@@ -36,13 +36,13 @@ export const makeOperationExit = Effect.gen(function* () {
   };
 });
 
-/** Record the exit code the operation's outcome mapped to. No-op when absent. */
-export const setOperationSettlement = (settlement: OperationSettlement): Effect.Effect<void> =>
-  Effect.gen(function* () {
-    const service = yield* Effect.serviceOption(OperationExit);
-    if (Option.isNone(service)) return;
-    yield* Ref.set(service.value.ref, Option.some(settlement));
-  });
+/** Keep the first producer decision and return any earlier one. */
+export const recordOperationSettlement = (settlement: OperationSettlement) =>
+  OperationExit.use(({ ref }) =>
+    Ref.getAndUpdate(ref, (current) =>
+      Option.isSome(current) ? current : Option.some(settlement),
+    ),
+  );
 
 export const getOperationSettlement: Effect.Effect<Option.Option<OperationSettlement>> = Effect.gen(
   function* () {

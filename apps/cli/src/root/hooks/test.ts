@@ -4,7 +4,7 @@ import { TestHook } from "@agentxm/workspace-features/authoring";
 import { HookTestResultSchema, observeUnit } from "@agentxm/workspace-kernel/operations";
 import { withLiveOperation } from "../../operation-lifecycle.js";
 import { withRuntime, withWorkspace } from "../../runtime.js";
-import { withArgvTracking, processOutcome } from "../../cli-runtime/index.js";
+import { withArgvTracking } from "../../cli-runtime/index.js";
 import { failureToAppError } from "../../app-error/conversions.js";
 import { emitResult, headlineDoc, tableDoc } from "../../screen/index.js";
 import { scopeFlag } from "../../cli-flags/scope-flag.js";
@@ -31,39 +31,26 @@ const handleHookTest = Effect.fn("Hooks.test")(function* (args: {
       }).pipe(Effect.mapError(failureToAppError)),
     ),
     (result) => ({
-      mode: "apply",
       outcome: result.passed ? "completed" : "failed",
       exitCode: result.passed ? 0 : 1,
     }),
   );
-  yield* emitResult(
-    result,
-    HookTestResultSchema,
-    () => [
-      ...headlineDoc(
-        result.passed ? "ok" : "error",
-        result.passed ? "Hook extension fixtures passed" : "Hook extension fixtures failed",
-      ),
-      ...tableDoc(
-        result.fixtures,
-        [
-          { header: "Fixture", value: (row) => row.fixture },
-          { header: "Protocol", value: (row) => row.protocol },
-          { header: "Result", value: (row) => row.outcome },
-          { header: "Detail", value: (row) => row.detail },
-        ],
-        { caption: "Explicit package execution; native host invocation was not observed" },
-      ),
-    ],
-    {
-      completion: {
-        mode: "apply",
-        outcome: result.passed ? "completed" : "failed",
-        exitCode: result.passed ? 0 : 1,
-      },
-    },
-  );
-  return processOutcome(result.passed ? 0 : 1);
+  return yield* emitResult(result, HookTestResultSchema, () => [
+    ...headlineDoc(
+      result.passed ? "ok" : "error",
+      result.passed ? "Hook extension fixtures passed" : "Hook extension fixtures failed",
+    ),
+    ...tableDoc(
+      result.fixtures,
+      [
+        { header: "Fixture", value: (row) => row.fixture },
+        { header: "Protocol", value: (row) => row.protocol },
+        { header: "Result", value: (row) => row.outcome },
+        { header: "Detail", value: (row) => row.detail },
+      ],
+      { caption: "Explicit package execution; native host invocation was not observed" },
+    ),
+  ]);
 });
 const config = {
   directory: Argument.String("directory").pipe(

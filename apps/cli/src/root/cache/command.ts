@@ -57,18 +57,11 @@ const handleCacheVerify = Effect.fn("Cache.verify")(function* () {
     { name: "Verify archive cache", mode: "apply" },
     observeUnit({ id: "verify", label: "cached archives" }, cache.verify()),
     (result) => ({
-      mode: "apply",
       outcome: result.corruptRemoved === 0 ? "no-op" : "applied",
       exitCode: 0,
     }),
   );
-  yield* emitResult({ result }, CacheVerifyOutputSchema, () => cacheVerifyDoc(result), {
-    completion: {
-      mode: "apply",
-      outcome: result.corruptRemoved === 0 ? "no-op" : "applied",
-      exitCode: 0,
-    },
-  });
+  yield* emitResult({ result }, CacheVerifyOutputSchema, () => cacheVerifyDoc(result));
 });
 
 const handleCachePrune = Effect.fn("Cache.prune")(function* () {
@@ -77,18 +70,11 @@ const handleCachePrune = Effect.fn("Cache.prune")(function* () {
     { name: "Prune archive cache", mode: "apply" },
     observeUnit({ id: "prune", label: "expired and excess archives" }, cache.prune()),
     (result) => ({
-      mode: "apply",
       outcome: result.removed === 0 ? "no-op" : "applied",
       exitCode: 0,
     }),
   );
-  yield* emitResult({ result }, CachePruneOutputSchema, () => cachePruneDoc(result), {
-    completion: {
-      mode: "apply",
-      outcome: result.removed === 0 ? "no-op" : "applied",
-      exitCode: 0,
-    },
-  });
+  yield* emitResult({ result }, CachePruneOutputSchema, () => cachePruneDoc(result));
 });
 
 const statusConfig = {} as const;

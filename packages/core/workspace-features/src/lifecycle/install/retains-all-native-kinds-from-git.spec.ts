@@ -1,6 +1,5 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { execFileSync } from "node:child_process";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -9,14 +8,13 @@ import { defineSpecification } from "@agentxm/specification-metadata";
 import { installableExtensionTypes } from "@agentxm/extension-model/unstable/extensions/installable-types";
 import { deriveOperationOutcome } from "@agentxm/workspace-kernel/operations";
 import { LockfileReader, LockfileSchema } from "@agentxm/workspace-kernel/workspace-state";
-import { localLifecycleRows } from "./test-helpers.js";
+import { nativePackages, serveGitPackages } from "./test-helpers.js";
 import {
   applyInstallAcceptingExecutionChanges,
   gitPackagePath,
   installRequest,
   makeInstallWorld,
 } from "../../testing/install-world.js";
-import { serveBareRepository } from "../../testing/git-repositories.js";
 import { applyUninstall, uninstallRequest } from "../uninstall/test-helpers.js";
 
 export const specification = defineSpecification({
@@ -50,74 +48,8 @@ describe("Native Git package retention", () => {
           Effect.sync(() => makeInstallWorld({ scope })),
           (world) => Effect.sync(world.cleanup),
         );
-        const source = path.join(world.workspace.root, "upstream");
-        const nameFor = (type: string) => (layout === "shared" ? "shared" : `native-${type}`);
-        for (const row of localLifecycleRows) row.writePackage(source, { name: nameFor(row.type) });
-        if (layout === "shared") {
-          const root = path.join(source, "vendor/shared/src");
-          // The shared Markdown also belongs to the native Knowledge corpus.
-          for (const file of ["RULE.md", "shared.md", "SKILL.md"]) {
-            const target = path.join(root, file);
-            const body = fs.readFileSync(target, "utf8");
-            fs.writeFileSync(
-              target,
-              body.startsWith("---\n")
-                ? body.replace("---\n", "---\ntype: Reference\n")
-                : `---\ntype: Reference\n---\n${body}`,
-            );
-          }
-        }
-        for (const type of ["mcp-server", "pack"] as const) {
-          const name = nameFor(type);
-          const root = path.join(source, "vendor", name);
-          fs.mkdirSync(root, { recursive: true });
-          const manifest = {
-            owner: "@acme",
-            type,
-            name,
-            version: "1.0.0",
-            ...(type === "pack"
-              ? { dependencies: {} }
-              : {
-                  server: {
-                    name: "io.acme/shared",
-                    description: "Fixture",
-                    version: "1.0.0",
-                    remotes: [{ type: "streamable-http", url: "https://example.test/mcp" }],
-                  },
-                }),
-          };
-          fs.writeFileSync(
-            path.join(root, type === "pack" ? "pack.json" : "mcp.json"),
-            JSON.stringify(manifest),
-          );
-        }
-        for (const name of new Set(installableExtensionTypes.map(nameFor))) {
-          fs.writeFileSync(
-            path.join(source, "vendor", name, "companion.txt"),
-            "Complete native package.\n",
-          );
-        }
-        for (const args of [
-          ["init", "--initial-branch=main"],
-          ["add", "."],
-          [
-            "-c",
-            "user.name=Fixture",
-            "-c",
-            "user.email=fixture@example.test",
-            "commit",
-            "-m",
-            "Native fixture",
-          ],
-        ])
-          execFileSync("git", args, { cwd: source, stdio: "ignore" });
-        const remote = yield* Effect.acquireRelease(
-          Effect.promise(() =>
-            serveBareRepository({ root: world.workspace.root, source, name: "native" }),
-          ),
-          (remote) => Effect.sync(remote.stop),
-        );
+        const { nameFor, write } = nativePackages(layout);
+        const remote = yield* serveGitPackages("native", write);
         yield* world.workspace.provide(
           Effect.gen(function* () {
             const retained = (type: string) =>

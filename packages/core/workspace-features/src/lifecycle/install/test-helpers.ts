@@ -1,9 +1,18 @@
 /** Install conformance rows and settings reads for this feature's own tests and specifications. */
 
+import { execFileSync } from "node:child_process";
+import * as fs from "node:fs";
+import * as path from "node:path";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import { expect } from "@effect/vitest";
 
-import type { InstallableExtensionType } from "@agentxm/extension-model/unstable/extensions/installable-types";
+import {
+  installableExtensionTypes,
+  type InstallableExtensionType,
+} from "@agentxm/extension-model/unstable/extensions/installable-types";
 
+import { serveBareRepository } from "../../testing/git-repositories.js";
 import type { LifecycleFixture } from "../testing.js";
 import {
   writeLocalHookPackage,
@@ -163,3 +172,83 @@ export const contentUnder = (
   Object.entries(workspace.snapshot()).filter(
     ([relative]) => relative === directory || relative.startsWith(`${directory}/`),
   );
+
+/** Serve an immutable snapshot for the lifetime of the example, including ignored fixture files. */
+export const serveGitPackages = (name: string, write: (source: string) => void) =>
+  Effect.gen(function* () {
+    const platform = yield* FileSystem.FileSystem;
+    const root = yield* platform.makeTempDirectoryScoped({ prefix: "axm-install-git-" });
+    const source = path.join(root, "source");
+    fs.mkdirSync(source);
+    write(source);
+    const git = (...args: string[]) => execFileSync("git", args, { cwd: source, stdio: "ignore" });
+    git("init", "--initial-branch=main");
+    git("add", "--force", ".");
+    git(
+      "-c",
+      "user.name=Fixture",
+      "-c",
+      "user.email=fixture@example.test",
+      "commit",
+      "-m",
+      "fixture",
+    );
+    return yield* Effect.acquireRelease(
+      Effect.promise(() => serveBareRepository({ root, source, name })),
+      (remote) => Effect.sync(remote.stop),
+    );
+  });
+
+/** The same seven package kinds are acquired through Git and HTTP archives. */
+export const nativePackages = (layout: "shared" | "separate") => {
+  const nameFor = (type: string) => (layout === "shared" ? "shared" : `native-${type}`);
+  const write = (source: string) => {
+    for (const row of localLifecycleRows) row.writePackage(source, { name: nameFor(row.type) });
+    if (layout === "shared") {
+      const root = path.join(source, "vendor/shared/src");
+      // The shared Markdown also belongs to the native Knowledge corpus.
+      for (const file of ["RULE.md", "shared.md", "SKILL.md"]) {
+        const target = path.join(root, file);
+        const body = fs.readFileSync(target, "utf8");
+        fs.writeFileSync(
+          target,
+          body.startsWith("---\n")
+            ? body.replace("---\n", "---\ntype: Reference\n")
+            : `---\ntype: Reference\n---\n${body}`,
+        );
+      }
+    }
+    for (const type of ["mcp-server", "pack"] as const) {
+      const name = nameFor(type);
+      const root = path.join(source, "vendor", name);
+      fs.mkdirSync(root, { recursive: true });
+      const manifest = {
+        owner: "@acme",
+        type,
+        name,
+        version: "1.0.0",
+        ...(type === "pack"
+          ? { dependencies: {} }
+          : {
+              server: {
+                name: "io.acme/shared",
+                description: "Fixture",
+                version: "1.0.0",
+                remotes: [{ type: "streamable-http", url: "https://example.test/mcp" }],
+              },
+            }),
+      };
+      fs.writeFileSync(
+        path.join(root, type === "pack" ? "pack.json" : "mcp.json"),
+        JSON.stringify(manifest),
+      );
+    }
+    for (const name of new Set(installableExtensionTypes.map(nameFor))) {
+      fs.writeFileSync(
+        path.join(source, "vendor", name, "companion.txt"),
+        "Complete native package.\n",
+      );
+    }
+  };
+  return { nameFor, write };
+};

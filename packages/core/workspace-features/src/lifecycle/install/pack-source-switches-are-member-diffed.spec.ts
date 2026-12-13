@@ -1,7 +1,4 @@
-import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import * as fs from "node:fs";
-import * as net from "node:net";
-import * as os from "node:os";
 import * as path from "node:path";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -12,6 +9,7 @@ import { defineSpecification } from "@agentxm/specification-metadata";
 import type { PlanExecution } from "@agentxm/workspace-kernel/operations";
 import { interactiveOnlyPlanExecution } from "@agentxm/workspace-kernel/planning/testing";
 
+import { serveGitPackages } from "./test-helpers.js";
 import { makeLifecycleFixture } from "../testing.js";
 import { makeFileRegistry } from "@agentxm/registry-client/testing";
 import { InstallExtensions, type InstallExtensionsRequest } from "./install-extensions.js";
@@ -43,41 +41,6 @@ const execution: PlanExecution = interactiveOnlyPlanExecution({
   arguments: [],
 });
 
-interface GitFixture {
-  readonly url: string;
-  readonly cleanup: () => void;
-}
-
-const availablePort = (): Promise<number> =>
-  new Promise((resolve, reject) => {
-    const server = net.createServer();
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      const address = server.address();
-      if (address === null || typeof address === "string") {
-        server.close();
-        reject(new Error("Expected an allocated TCP port"));
-        return;
-      }
-      server.close((error) => (error === undefined ? resolve(address.port) : reject(error)));
-    });
-  });
-
-const awaitGitDaemon = (process: ChildProcess): Promise<void> =>
-  new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => reject(new Error("Git fixture did not become ready")), 5_000);
-    const ready = (chunk: Buffer) => {
-      if (!chunk.toString().includes("Ready to rumble")) return;
-      clearTimeout(timeout);
-      resolve();
-    };
-    process.stderr?.on("data", ready);
-    process.once("exit", (code) => {
-      clearTimeout(timeout);
-      reject(new Error(`Git fixture exited before readiness with status ${String(code)}`));
-    });
-  });
-
 const writeSkill = (source: string, name: string): void => {
   const root = path.join(source, "skills", name);
   fs.mkdirSync(path.join(root, "src"), { recursive: true });
@@ -97,12 +60,9 @@ const writeSkill = (source: string, name: string): void => {
   );
 };
 
-const makeGitPackFixture = (registryUrl: string): Effect.Effect<GitFixture> =>
-  Effect.promise(async () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "axm-pack-switch-git-"));
-    const source = path.join(root, "source");
+const makeGitPackFixture = (registryUrl: string) =>
+  serveGitPackages(PACK, (source) => {
     const packRoot = path.join(source, "packs", PACK);
-    const repository = path.join(root, "toolkit.git");
     fs.mkdirSync(packRoot, { recursive: true });
     for (const name of ["migrated", "removed"]) writeSkill(source, name);
     fs.writeFileSync(
@@ -131,42 +91,6 @@ const makeGitPackFixture = (registryUrl: string): Effect.Effect<GitFixture> =>
         },
       })}\n`,
     );
-    execFileSync("git", ["init", "--quiet", "--initial-branch=main"], { cwd: source });
-    execFileSync("git", ["config", "user.email", "test@example.com"], { cwd: source });
-    execFileSync("git", ["config", "user.name", "Test"], { cwd: source });
-    execFileSync("git", ["add", "."], { cwd: source });
-    execFileSync("git", ["commit", "--quiet", "-m", "fixture"], { cwd: source });
-    execFileSync("git", ["clone", "--quiet", "--bare", source, repository]);
-
-    const port = await availablePort();
-    const daemon = spawn(
-      "git",
-      [
-        "daemon",
-        "--verbose",
-        "--reuseaddr",
-        "--export-all",
-        `--base-path=${root}`,
-        "--listen=127.0.0.1",
-        `--port=${String(port)}`,
-        root,
-      ],
-      { stdio: ["ignore", "ignore", "pipe"] },
-    );
-    try {
-      await awaitGitDaemon(daemon);
-    } catch (error) {
-      daemon.kill();
-      fs.rmSync(root, { recursive: true, force: true });
-      throw error;
-    }
-    return {
-      url: `git://127.0.0.1:${String(port)}/toolkit.git`,
-      cleanup: () => {
-        daemon.kill();
-        fs.rmSync(root, { recursive: true, force: true });
-      },
-    };
   });
 
 const resolveInstall = (request: InstallExtensionsRequest) =>
@@ -214,7 +138,6 @@ describe("Pack source switches", () => {
           },
         ]);
         const git = yield* makeGitPackFixture(registry.source.location);
-        cleanups.push(git.cleanup);
         const workspace = makeLifecycleFixture({
           sources: "live",
           confirmation: { available: true, answer: "approved" },
@@ -321,7 +244,6 @@ describe("Pack source switches", () => {
         },
       ]);
       const git = yield* makeGitPackFixture(registry.source.location);
-      cleanups.push(git.cleanup);
       const workspace = makeLifecycleFixture({
         sources: "live",
         settings: {

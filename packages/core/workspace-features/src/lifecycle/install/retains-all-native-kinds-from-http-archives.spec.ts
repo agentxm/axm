@@ -20,7 +20,7 @@ import {
   withPreparationResources,
 } from "@agentxm/workspace-kernel/workspace-state";
 import { InstallExtensions } from "./install-extensions.js";
-import { localLifecycleRows } from "./test-helpers.js";
+import { nativePackages } from "./test-helpers.js";
 import {
   applyInstallAcceptingExecutionChanges,
   installRequest,
@@ -91,53 +91,8 @@ describe("Native HTTPS archive package retention", () => {
           (workspace) => Effect.sync(workspace.cleanup),
         );
         const source = path.join(workspace.root, "upstream");
-        const nameFor = (type: string) => (layout === "shared" ? "shared" : `native-${type}`);
-        for (const row of localLifecycleRows) row.writePackage(source, { name: nameFor(row.type) });
-        if (layout === "shared") {
-          const root = path.join(source, "vendor/shared/src");
-          // The shared Markdown also belongs to the native Knowledge corpus.
-          for (const file of ["RULE.md", "shared.md", "SKILL.md"]) {
-            const target = path.join(root, file);
-            const body = fs.readFileSync(target, "utf8");
-            fs.writeFileSync(
-              target,
-              body.startsWith("---\n")
-                ? body.replace("---\n", "---\ntype: Reference\n")
-                : `---\ntype: Reference\n---\n${body}`,
-            );
-          }
-        }
-        for (const type of ["mcp-server", "pack"] as const) {
-          const name = nameFor(type);
-          const root = path.join(source, "vendor", name);
-          fs.mkdirSync(root, { recursive: true });
-          const manifest = {
-            owner: "@acme",
-            type,
-            name,
-            version: "1.0.0",
-            ...(type === "pack"
-              ? { dependencies: {} }
-              : {
-                  server: {
-                    name: "io.acme/shared",
-                    description: "Fixture",
-                    version: "1.0.0",
-                    remotes: [{ type: "streamable-http", url: "https://example.test/mcp" }],
-                  },
-                }),
-          };
-          fs.writeFileSync(
-            path.join(root, type === "pack" ? "pack.json" : "mcp.json"),
-            JSON.stringify(manifest),
-          );
-        }
-        for (const name of new Set(installableExtensionTypes.map(nameFor))) {
-          fs.writeFileSync(
-            path.join(source, "vendor", name, "companion.txt"),
-            "Complete native package.\n",
-          );
-        }
+        const { nameFor, write } = nativePackages(layout);
+        write(source);
         const archive = () =>
           zipSync(
             Object.fromEntries(

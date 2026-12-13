@@ -174,10 +174,6 @@ export const DeviceLoginPendingResultSchema = Schema.Struct({
 
 export type DeviceLoginPendingResult = typeof DeviceLoginPendingResultSchema.Type;
 
-export const DeviceLoginPendingDocumentSchema = Schema.Struct({
-  result: DeviceLoginPendingResultSchema,
-});
-
 /**
  * The side effect that makes a device handoff easy to complete: the
  * verification page in a browser where one may open. What it achieved travels

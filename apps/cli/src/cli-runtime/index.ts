@@ -1,13 +1,8 @@
 export type { OutputFormat } from "./output-mode.js";
 export { LogEventSchema } from "../screen/machine-events.js";
 export { JsonErrorEnvelopeSchema } from "./json-envelope.js";
-export {
-  JsonHelpDocSchema,
-  JsonVersionDocSchema,
-  toJsonHelpDoc,
-  type JsonHelpDoc,
-} from "./json-help-doc.js";
-export { processOutcome, type ProcessOutcome } from "./process-outcome.js";
+export { toJsonHelpDoc, type JsonHelpDoc } from "./json-help-doc.js";
+export { processOutcome } from "./process-outcome.js";
 export { hasExplicitJsonFlag, hasPlainFlag, resolveFormatFromArgv } from "./resolve-format.js";
 export { classifyError } from "./handle-error.js";
 export { ResolvePlanInteractionLive } from "./resolve-plan-interaction-live.js";

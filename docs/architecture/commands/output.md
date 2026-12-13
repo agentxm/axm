@@ -121,10 +121,16 @@ plan because it creates no local artifact.
 
 ## Contract authority
 
-Effect schemas own published wire shapes. The single register in
-`apps/cli/src/machine-output-contracts.ts` classifies every command path by
-result family, output policy, operation modes, completion owner, and explicit
-liveness. Coverage compares it with the real command tree and capabilities.
+Each command declares its modes and effects through its capabilities. Help
+and schema discovery read those declarations from the command tree.
+`apps/cli/src/machine-output-contracts.ts` assigns each command path a result
+family, output policy, completion owner, and progress behavior.
+
+The same Effect schemas encode payloads for stdout and define the published
+fields of `result`. For example, a plan reports `mode` and `outcome` in the
+envelope. The plan payload schema omits both fields. A query can still use
+`outcome` inside its result when that field describes the requested data.
+Coverage checks that every registered path has exactly one classification.
 Process checks validate actual stdout against the schemas discovered from the
 built CLI and check result, lifecycle, and exit agreement. Executable
 specifications own the required scenarios; command tests witness them.

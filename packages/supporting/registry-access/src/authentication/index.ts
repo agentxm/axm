@@ -27,9 +27,9 @@ export type { MeResponse, TokenListOptions } from "./auth-client.js";
 export { AuthClient } from "./auth-client.js";
 export { webOriginForRegistry } from "./web-origin.js";
 export type { DeviceLoginPendingResult } from "./device-login.js";
-export { DeviceLoginInteraction, DeviceLoginPendingDocumentSchema } from "./device-login.js";
+export { DeviceLoginInteraction, DeviceLoginPendingResultSchema } from "./device-login.js";
 
-export { LoginDocumentSchema } from "./login-output.js";
+export { LoginResultSchema } from "./login-output.js";
 export type {
   AuthLoginPresenterService,
   AuthLoginProgress,

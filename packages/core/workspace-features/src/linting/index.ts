@@ -7,8 +7,8 @@
 export { type LintView } from "./catalog-contexts.js";
 export { lintSelectedSubjects } from "./run/lint-selected-subjects.js";
 
-// `--json` document schema + derived types
-export { LintJsonDocumentSchema, type LintJsonDocument } from "./json-schema.js";
+// `--json` document schema
+export { LintJsonDocumentSchema } from "./json-schema.js";
 export { type FindingCounts, type RenderedFinding } from "./runner.js";
 export { DETERMINED_REPAIR_RULE_IDS } from "./run/settings.js";
 

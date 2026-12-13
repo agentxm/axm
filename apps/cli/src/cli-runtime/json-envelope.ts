@@ -11,7 +11,7 @@ import {
 import { collectSensitiveStrings, redactCredentialText } from "@agentxm/host-primitives";
 import { HumanHandoffActionSchema } from "@agentxm/registry-protocol/unstable/human-handoff";
 import * as Schema from "effect/Schema";
-import * as Predicate from "effect/Predicate";
+import * as Struct from "effect/Struct";
 import type { ResultCompletion } from "./result-completion.js";
 
 import {
@@ -60,7 +60,23 @@ export const JsonErrorEnvelopeSchema = Schema.Struct({
 });
 export type JsonErrorEnvelope = typeof JsonErrorEnvelopeSchema.Type;
 
-const JsonSuccessEnvelopeSchema = Schema.Struct({
+/** Keep field documentation when projecting a domain result or specializing
+ * an envelope. The new shape gets its own identity in the published schema. */
+export const projectResultSchema = <
+  From extends Schema.Struct.Fields,
+  To extends Schema.Struct.Fields,
+>(
+  source: Schema.Struct<From>,
+  project: (fields: From) => To,
+) => {
+  const annotations = Schema.resolveAnnotations(source);
+  const schema = source.mapFields(project);
+  return annotations === undefined
+    ? schema
+    : schema.annotate(Struct.pick(annotations, ["title", "description"]));
+};
+
+export const JsonSuccessEnvelopeSchema = Schema.Struct({
   ok: Schema.Literal(true),
   mode: OperationModeSchema,
   outcome: SettledOutcomeSchema,
@@ -74,7 +90,7 @@ const JsonSuccessEnvelopeSchema = Schema.Struct({
 });
 export type JsonSuccessEnvelope = typeof JsonSuccessEnvelopeSchema.Type;
 
-const JsonOperationFailureEnvelopeSchema = Schema.Struct({
+export const JsonOperationFailureEnvelopeSchema = Schema.Struct({
   ok: Schema.Literal(false),
   mode: OperationModeSchema,
   outcome: SettledOutcomeSchema,
@@ -100,21 +116,9 @@ export const JsonEnvelopeSchema = Schema.Union([
   description: "Structured JSON success or error envelope for machine-readable CLI output.",
 });
 
-const normalizeResult = (payload: unknown): unknown => {
-  if (
-    Predicate.isObject(payload) &&
-    Object.keys(payload).length === 1 &&
-    Object.hasOwn(payload, "result")
-  ) {
-    return Reflect.get(payload, "result");
-  }
-  return payload === undefined ? {} : payload;
-};
-
 export const makeJsonSuccessEnvelope = (args: {
   readonly completion: ResultCompletion;
-  readonly payload?: unknown;
-  readonly promotedResultFields?: ReadonlyArray<"mode" | "outcome">;
+  readonly result: unknown;
   readonly diagnosticId?: string;
   readonly summary?: string;
   readonly suggestions?: ReadonlyArray<FailureSuggestedAction>;
@@ -122,7 +126,7 @@ export const makeJsonSuccessEnvelope = (args: {
   ok: args.completion.exitCode === 0,
   mode: args.completion.mode,
   outcome: args.completion.outcome,
-  result: promoteResultFields(normalizeResult(args.payload), args.promotedResultFields),
+  result: args.result,
   ...(args.completion.exitCode !== 0 && args.diagnosticId !== undefined
     ? { diagnosticId: args.diagnosticId }
     : {}),
@@ -131,16 +135,6 @@ export const makeJsonSuccessEnvelope = (args: {
     ? { suggestions: args.suggestions.map((suggestion) => redactSuggestedAction(suggestion)) }
     : {}),
 });
-
-const promoteResultFields = (
-  payload: unknown,
-  fields: ReadonlyArray<"mode" | "outcome"> = [],
-): unknown =>
-  fields.length > 0 && Predicate.isObject(payload)
-    ? Object.fromEntries(
-        Object.entries(payload).filter(([key]) => !fields.some((field) => field === key)),
-      )
-    : payload;
 
 export const makeJsonErrorEnvelope = (args: {
   readonly code: ErrorCode;

@@ -16,15 +16,11 @@ import {
   withCommandCapabilities,
 } from "../shared/command-capabilities.js";
 
-const LogoutResultSchema = Schema.Struct({
+export const LogoutResultSchema = Schema.Struct({
   status: Schema.Literals(["not-logged-in", "logged-out", "logged-out-local-only"] as const),
   registryHost: Schema.String,
   handle: Schema.optional(Schema.String),
 });
-const LogoutDocumentFields = {
-  result: LogoutResultSchema,
-} satisfies Schema.Struct.Fields;
-export const LogoutDocumentSchema = Schema.Struct(LogoutDocumentFields);
 
 type LogoutResult = typeof LogoutResultSchema.Type;
 type LogoutStatus = LogoutResult["status"];
@@ -62,8 +58,8 @@ export const handleLogout = Effect.fn("AuthLogout.handle")(
     };
     const suggestions = logoutSuggestions(status);
     yield* emitResult(
-      { result },
-      LogoutDocumentSchema,
+      result,
+      LogoutResultSchema,
       () => {
         const identity = result.handle === undefined ? "" : ` as ${result.handle}`;
         if (status === "logged-out-local-only")

@@ -17,17 +17,15 @@ import { WorkspaceRecords } from "@agentxm/workspace-kernel/workspace-state";
 import { handleAgentsRemove } from "./remove.js";
 import { handleSync } from "../sync/handler.js";
 import { withProjectionOutputPosture } from "../../runtime.js";
-import type { TestScreenState } from "../../test-support/test-screen.js";
-import { PlanResolutionDocumentSchema } from "../../operation-output.js";
+import { PlanResolutionPayloadSchema, PlanResolutionResultSchema } from "../../operation-output.js";
 
-const decodePlan = (envelope: TestScreenState["results"][number] | undefined) =>
-  Schema.decodeUnknownEffect(PlanResolutionDocumentSchema)({
-    result: {
-      ...(typeof envelope?.result === "object" ? envelope.result : {}),
-      mode: envelope?.mode,
-      outcome: envelope?.outcome,
-    },
-  });
+const decodePlan = Schema.decodeUnknownEffect(
+  Schema.Struct({
+    mode: PlanResolutionResultSchema.fields.mode,
+    outcome: PlanResolutionResultSchema.fields.outcome,
+    result: PlanResolutionPayloadSchema,
+  }),
+);
 
 export const specification = defineSpecification({
   requirement: "cli/agents/remove/removes-membership-and-owned-outputs",
@@ -360,7 +358,7 @@ describe("Removing a coding agent", () => {
       return Effect.gen(function* () {
         yield* fixture.provide(handleSync({ preview: false }));
         const synced = yield* decodePlan(fixture.rendererState.results.at(-1));
-        expect(synced.result.outcome).toBe("applied");
+        expect(synced.outcome).toBe("applied");
         const settingsBefore = fixture.readFile("axm.json");
         const body = "Keep every change reviewable.";
         const retainedBefore = fixture.readFile("AGENTS.md");
@@ -372,7 +370,7 @@ describe("Removing a coding agent", () => {
         yield* removeAgent(fixture, "claude-code");
         const removed = yield* decodePlan(fixture.rendererState.results.at(-1));
         expect(changed).toBe(true);
-        expect(removed.result.outcome).not.toBe("applied");
+        expect(removed.outcome).not.toBe("applied");
         expect(fixture.readFile("axm.json")).toBe(settingsBefore);
         expect(fixture.readFile("AGENTS.md")).toBe(foreign);
         // The external region edit survives; the transaction restores its own alias retirement.
@@ -395,12 +393,12 @@ describe("Removing a coding agent", () => {
       return Effect.gen(function* () {
         yield* fixture.provide(handleSync({ preview: false }));
         const synced = yield* decodePlan(fixture.rendererState.results.at(-1));
-        expect(synced.result.outcome).toBe("applied");
+        expect(synced.outcome).toBe("applied");
         const retainedBefore = fixture.readFile("AGENTS.md");
         expect(fixture.readFile("CLAUDE.md")).toBe(retainedBefore);
         yield* removeAgent(fixture, "claude-code");
         const removed = yield* decodePlan(fixture.rendererState.results.at(-1));
-        expect(removed.result.outcome).toBe("applied");
+        expect(removed.outcome).toBe("applied");
         expect(fixture.readSettings()["agents"]).toEqual(["codex"]);
         expect(fixture.exists("CLAUDE.md")).toBe(false);
         expect(fixture.readFile("AGENTS.md")).toBe(retainedBefore);
@@ -513,7 +511,7 @@ describe("Removing a coding agent", () => {
     return Effect.gen(function* () {
       yield* fixture.provide(handleSync({ preview: false }));
       const first = yield* decodeResult();
-      expect(first.result.outcome).toBe("applied");
+      expect(first.outcome).toBe("applied");
       const shared = first.result.nativeLocations.filter(
         (unit) =>
           unit.address.path === `${fixture.root}/.mcp.json` &&
@@ -544,7 +542,7 @@ describe("Removing a coding agent", () => {
 
       yield* removeAgent(fixture, "claude-code");
       const removed = yield* decodeResult();
-      expect(removed.result.outcome).toBe("applied");
+      expect(removed.outcome).toBe("applied");
       expect(fixture.readSettings()["agents"]).toEqual(["github-copilot-cli"]);
       expect(fixture.readSettings()["mcpServers"]).toEqual(declarationBefore);
       expect(fixture.readFile(".mcp.json")).toBe(nativeBefore);
@@ -577,7 +575,7 @@ describe("Removing a coding agent", () => {
 
       const settled = fixture.snapshot();
       yield* fixture.provide(handleSync({ preview: false }));
-      expect((yield* decodeResult()).result.outcome).toBe("no-op");
+      expect((yield* decodeResult()).outcome).toBe("no-op");
       expect(fixture.snapshot()).toEqual(settled);
     });
   });
@@ -604,7 +602,7 @@ describe("Removing a coding agent", () => {
     return Effect.gen(function* () {
       yield* fixture.provide(handleSync({ preview: false }));
       const first = yield* decodeResult();
-      expect(first.result.outcome).toBe("applied");
+      expect(first.outcome).toBe("applied");
       for (const suffix of [`.trae/skills/${SKILL}`, ".trae/mcp.json"]) {
         const units = first.result.nativeLocations.filter(
           (unit) =>
@@ -622,7 +620,7 @@ describe("Removing a coding agent", () => {
 
       yield* removeAgent(fixture, "trae");
       const removed = yield* decodeResult();
-      expect(removed.result.outcome).toBe("applied");
+      expect(removed.outcome).toBe("applied");
       expect(fixture.readSettings()["agents"]).toEqual(["trae-cn"]);
       expect(fixture.snapshotOf(".trae")).toEqual(nativeBefore);
       expect(fixture.snapshotOf("skills")).toEqual(sourceBefore);
@@ -644,7 +642,7 @@ describe("Removing a coding agent", () => {
       const settled = fixture.snapshot();
       yield* fixture.provide(handleSync({ preview: false }));
       expect(fixture.snapshot()).toEqual(settled);
-      expect((yield* decodeResult()).result.outcome).toBe("no-op");
+      expect((yield* decodeResult()).outcome).toBe("no-op");
     });
   });
 

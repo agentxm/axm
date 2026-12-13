@@ -9,8 +9,8 @@ import {
   LocalInspectionDocumentSchema,
   ExtensionInventoryDocumentSchema,
 } from "@agentxm/workspace-features/inspection";
-import { PublishResultSchema } from "@agentxm/workspace-features/publishing";
-import { PlanResolutionDocumentSchema, toPlanResolutionResult } from "./operation-output.js";
+import { PublishPayloadSchema } from "./root/publish/result.js";
+import { PlanResolutionPayloadSchema, toPlanResolutionResult } from "./operation-output.js";
 import { emitResult, type Output } from "./screen/output.js";
 import type { OperationExit } from "./cli-runtime/operation-exit.js";
 import type { OutputWriteFailed } from "./screen/streams.js";
@@ -143,9 +143,8 @@ describe("Reference output budgets", () => {
     return measure(
       "restoration-50",
       256 * 1024,
-      emitResult({ result }, PlanResolutionDocumentSchema, () => [], {
+      emitResult(result, PlanResolutionPayloadSchema, () => [], {
         completion: { mode: "apply", outcome: "applied", exitCode: 0 },
-        promotedResultFields: ["mode", "outcome"],
       }),
     );
   });
@@ -164,9 +163,8 @@ describe("Reference output budgets", () => {
     return measure(
       "publication-3",
       64 * 1024,
-      emitResult(result, PublishResultSchema, () => [], {
+      emitResult(result, PublishPayloadSchema, () => [], {
         completion: { mode: "preview", outcome: "previewed", exitCode: 0 },
-        promotedResultFields: ["mode"],
       }),
     );
   });

@@ -3,7 +3,7 @@ import * as Schema from "effect/Schema";
 
 import type { Handle } from "@agentxm/extension-model/unstable/extensions/handle";
 
-const LoginResultSchema = Schema.Struct({
+export const LoginResultSchema = Schema.Struct({
   status: Schema.Literal("logged-in"),
   registryHost: Schema.String,
   handle: Schema.optional(Schema.String),
@@ -11,10 +11,6 @@ const LoginResultSchema = Schema.Struct({
   email: Schema.optional(Schema.String),
 });
 
-const LoginDocumentFields = {
-  result: LoginResultSchema,
-} satisfies Schema.Struct.Fields;
-export const LoginDocumentSchema = Schema.Struct(LoginDocumentFields);
 export type LoginResult = typeof LoginResultSchema.Type;
 
 /** Who a sign-in signed in as, read from the Registry once credentials are issued. */

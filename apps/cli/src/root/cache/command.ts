@@ -16,31 +16,25 @@ import {
   withCommandCapabilities,
 } from "../shared/command-capabilities.js";
 
-const CacheStatusSchema = Schema.Struct({
+export const CacheStatusOutputSchema = Schema.Struct({
   entries: Schema.Number,
   bytes: Schema.Number,
   maxBytes: Schema.Number,
   maxAgeDays: Schema.Number,
 });
 
-export const CacheStatusOutputSchema = CacheStatusSchema;
-
-const CacheVerifySchema = Schema.Struct({
+export const CacheVerifyOutputSchema = Schema.Struct({
   checked: Schema.Number,
   valid: Schema.Number,
   corruptRemoved: Schema.Number,
 });
 
-export const CacheVerifyOutputSchema = Schema.Struct({ result: CacheVerifySchema });
-
-const CachePruneSchema = Schema.Struct({
+export const CachePruneOutputSchema = Schema.Struct({
   removed: Schema.Number,
   bytesFreed: Schema.Number,
   remaining: Schema.Number,
   remainingBytes: Schema.Number,
 });
-
-export const CachePruneOutputSchema = Schema.Struct({ result: CachePruneSchema });
 
 const handleCacheStatus = Effect.fn("Cache.status")(function* () {
   const cache = yield* makeUserArchiveCache();
@@ -61,7 +55,7 @@ const handleCacheVerify = Effect.fn("Cache.verify")(function* () {
       exitCode: 0,
     }),
   );
-  yield* emitResult({ result }, CacheVerifyOutputSchema, () => cacheVerifyDoc(result));
+  yield* emitResult(result, CacheVerifyOutputSchema, () => cacheVerifyDoc(result));
 });
 
 const handleCachePrune = Effect.fn("Cache.prune")(function* () {
@@ -74,7 +68,7 @@ const handleCachePrune = Effect.fn("Cache.prune")(function* () {
       exitCode: 0,
     }),
   );
-  yield* emitResult({ result }, CachePruneOutputSchema, () => cachePruneDoc(result));
+  yield* emitResult(result, CachePruneOutputSchema, () => cachePruneDoc(result));
 });
 
 const statusConfig = {} as const;

@@ -61,14 +61,10 @@ const TokenListDocumentFields = {
 } satisfies Schema.Struct.Fields;
 export const TokenListDocumentSchema = Schema.Struct(TokenListDocumentFields);
 
-const RevokeTokenResultSchema = Schema.Struct({
+export const RevokeTokenResultSchema = Schema.Struct({
   status: Schema.Literal("revoked"),
   tokenId: Schema.String,
 });
-const RevokeTokenDocumentFields = {
-  result: RevokeTokenResultSchema,
-} satisfies Schema.Struct.Fields;
-export const RevokeTokenDocumentSchema = Schema.Struct(RevokeTokenDocumentFields);
 
 const RevokeTokenSuggestions = [
   { description: "List remaining tokens", cmd: "axm token list" },
@@ -226,8 +222,8 @@ const handleRevokeToken = Effect.fn("AuthTokenRevoke.handle")(
     );
 
     yield* emitResult(
-      { result: { status: "revoked", tokenId } },
-      RevokeTokenDocumentSchema,
+      { status: "revoked", tokenId },
+      RevokeTokenResultSchema,
       () => [
         textFormat.headline({
           tone: "ok",

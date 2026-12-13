@@ -11,6 +11,8 @@ import * as Option from "effect/Option";
  */
 
 import * as Effect from "effect/Effect";
+import * as Struct from "effect/Struct";
+import { projectResultSchema } from "../../cli-runtime/json-envelope.js";
 
 import { PublishResultSchema, type PublishResult } from "@agentxm/workspace-features/publishing";
 import { type SuggestedAction } from "@agentxm/registry-protocol/unstable/suggested-action";
@@ -27,6 +29,8 @@ import {
 import { publishDoc } from "./view.js";
 import { operationExitCode, type OperationVerdict } from "../../operation-exit-code.js";
 import type { ResultCompletion } from "../../cli-runtime/result-completion.js";
+
+export const PublishPayloadSchema = projectResultSchema(PublishResultSchema, Struct.omit(["mode"]));
 
 const publishBrowserSuggestions = (result: PublishResult): ReadonlyArray<SuggestedAction> =>
   result.execution.outcomes.flatMap((item) =>
@@ -90,7 +94,7 @@ export const emitPublishResult = (
     yield* setCommandSemanticProperties(summarizeCommandOutcome(summary));
     yield* emitResult(
       result,
-      PublishResultSchema,
+      PublishPayloadSchema,
       () =>
         publishDoc(result, {
           verbosity: verbosity.level,
@@ -106,7 +110,6 @@ export const emitPublishResult = (
         ...(suggestions.length === 0 ? {} : { suggestions }),
         ...withoutSuggestions,
         completion: { ...completion, ...(failure === undefined ? {} : { failure }) },
-        promotedResultFields: ["mode"],
       },
     );
     return completion;

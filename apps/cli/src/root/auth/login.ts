@@ -16,8 +16,8 @@ import {
   login,
   selectedRegistry,
   webOriginForRegistry,
-  DeviceLoginPendingDocumentSchema,
-  LoginDocumentSchema,
+  DeviceLoginPendingResultSchema,
+  LoginResultSchema,
   type LoginOutcome,
 } from "@agentxm/registry-access/authentication";
 
@@ -42,16 +42,12 @@ import {
 import { withLiveOperation } from "../../operation-lifecycle.js";
 import type { ResultVerdict } from "../../cli-runtime/result-completion.js";
 
-const LoginNoOpResultSchema = Schema.Struct({
+export const LoginNoOpResultSchema = Schema.Struct({
   status: Schema.Literal("already-logged-in"),
   registryHost: Schema.String,
   handle: Schema.String,
 });
 
-const LoginNoOpDocumentFields = {
-  result: LoginNoOpResultSchema,
-} satisfies Schema.Struct.Fields;
-export const LoginNoOpDocumentSchema = Schema.Struct(LoginNoOpDocumentFields);
 type LoginNoOpResult = typeof LoginNoOpResultSchema.Type;
 
 const LoginNoOpSuggestions = [
@@ -75,16 +71,16 @@ const emitLoginOutcome = (outcome: LoginOutcome, webOrigin: string) =>
   Effect.gen(function* () {
     if (outcome._tag === "SignedIn") {
       return yield* emitResult(
-        { result: outcome.result },
-        LoginDocumentSchema,
+        outcome.result,
+        LoginResultSchema,
         () => loginSuccessDoc(outcome.result, webOrigin),
         { suggestions: loginSuccessSuggestions(webOrigin) },
       );
     }
     if (outcome._tag === "PendingApproval") {
       return yield* emitResult(
-        { result: outcome.result },
-        DeviceLoginPendingDocumentSchema,
+        outcome.result,
+        DeviceLoginPendingResultSchema,
         () => pendingApprovalDoc(outcome.result),
         {
           suggestions: pendingDeviceSuggestions(outcome.result),
@@ -97,8 +93,8 @@ const emitLoginOutcome = (outcome: LoginOutcome, webOrigin: string) =>
       handle: outcome.handle,
     };
     return yield* emitResult(
-      { result },
-      LoginNoOpDocumentSchema,
+      result,
+      LoginNoOpResultSchema,
       () =>
         successDoc(`Already signed in to ${result.registryHost} as ${result.handle}`, {
           suggestions: LoginNoOpSuggestions,

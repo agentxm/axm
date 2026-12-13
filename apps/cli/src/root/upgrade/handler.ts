@@ -15,7 +15,8 @@ import {
   applyUpgrade,
 } from "@agentxm/cli-maintenance/self-update/application";
 import * as Effect from "effect/Effect";
-import * as Schema from "effect/Schema";
+import * as Struct from "effect/Struct";
+import { projectResultSchema } from "../../cli-runtime/json-envelope.js";
 
 import { HOMEBREW_FORMULA } from "@agentxm/cli-maintenance/self-update/adapters/native";
 import {
@@ -35,7 +36,10 @@ import { withLiveOperation } from "../../operation-lifecycle.js";
 import { loadVersion } from "../../version.js";
 import { upgradeView } from "./view.js";
 
-export const UpgradeDocumentSchema = Schema.Struct({ result: UpgradeAssessmentResultSchema });
+export const UpgradePayloadSchema = projectResultSchema(
+  UpgradeAssessmentResultSchema,
+  Struct.omit(["outcome"]),
+);
 
 /**
  * The capability chose the category and the sentence at construction, so the
@@ -169,12 +173,11 @@ export const handleUpgrade = Effect.fn("Upgrade.handle")(function* (args: Upgrad
   );
   const suggestions = upgradeSuggestions(result);
   return yield* emitResult(
-    { result },
-    UpgradeDocumentSchema,
+    result,
+    UpgradePayloadSchema,
     () => upgradeView(result, verbosity.level, suggestions),
     {
       suggestions,
-      promotedResultFields: ["outcome"],
     },
   );
 });

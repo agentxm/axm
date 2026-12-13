@@ -9,7 +9,8 @@ import {
   TARGET_VERSION,
   runUpgradeCommand,
 } from "../../test-support/upgrade-harness.js";
-import { UpgradeDocumentSchema } from "./handler.js";
+import { UpgradeAssessmentResultSchema } from "@agentxm/cli-maintenance/self-update/adapters/cli";
+import { UpgradePayloadSchema } from "./handler.js";
 
 export const specification = defineSpecification({
   requirement: "cli/upgrade/machine-result-is-upgrade-assessment",
@@ -26,17 +27,16 @@ export const specification = defineSpecification({
   openQuestions: [],
 });
 
-const { outcome: OutcomeSchema, ...assessmentFields } = UpgradeDocumentSchema.fields.result.fields;
 const UpgradeWireSchema = Schema.Struct({
   ok: Schema.Boolean,
   mode: Schema.Literals(["preview", "apply"]),
-  outcome: OutcomeSchema,
-  result: Schema.Struct(assessmentFields),
+  outcome: UpgradeAssessmentResultSchema.fields.outcome,
+  result: UpgradePayloadSchema,
 });
 
 describe("Upgrade assessment contract", () => {
   it("requires every decision and evidence section in the versioned result", () => {
-    const fields = UpgradeDocumentSchema.fields.result.fields;
+    const fields = UpgradeAssessmentResultSchema.fields;
     expect(Object.keys(fields).sort()).toEqual(
       [
         "canonical",

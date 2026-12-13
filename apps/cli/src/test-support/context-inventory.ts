@@ -26,7 +26,7 @@ import { PublishResultSchema } from "@agentxm/workspace-features/publishing";
 import { KnowledgeConceptCapabilitiesOutputSchema } from "@agentxm/workspace-features/knowledge-query";
 import { ExtensionInventorySchema } from "@agentxm/workspace-kernel/workspace-state";
 
-import { PlanResolutionDocumentSchema } from "../operation-output.js";
+import { PlanResolutionResultSchema } from "../operation-output.js";
 
 const strings = Schema.Array(Schema.String);
 const member = Schema.Union([Schema.String, Schema.Boolean, Schema.Null]);
@@ -156,7 +156,7 @@ const machineDocumentKinds = (): ReadonlyArray<string> => {
 /** Public field access is explicit; there is no generic schema traversal. */
 export const observeContextPopulations = () => {
   const inventoryRow = ExtensionInventorySchema.fields.items.value.fields;
-  const plan = PlanResolutionDocumentSchema.fields.result.fields;
+  const plan = PlanResolutionResultSchema.fields;
   const unit = plan.units.value.fields;
   const block = plan.blocking.schema.members[0].fields;
   const publicationItem = PublishResultSchema.fields.execution.fields.outcomes.value.fields;

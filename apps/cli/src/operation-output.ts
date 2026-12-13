@@ -60,6 +60,8 @@ import {
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import * as Struct from "effect/Struct";
+import { projectResultSchema } from "./cli-runtime/json-envelope.js";
 
 import { Verbosity } from "./cli-flags/index.js";
 import { SuggestedActionSchema } from "@agentxm/registry-protocol/unstable/suggested-action";
@@ -545,14 +547,11 @@ export const PlanResolutionResultSchema = Schema.Struct({
 });
 export type PlanResolutionResult = typeof PlanResolutionResultSchema.Type;
 
-const PlanResolutionDocumentFields = {
-  result: PlanResolutionResultSchema,
-} satisfies Schema.Struct.Fields;
-export const PlanResolutionDocumentSchema = Schema.Struct(PlanResolutionDocumentFields).annotate({
-  identifier: "PlanResolutionDocument",
-  title: "Plan Resolution Document",
-  description: "Top-level machine-output payload for a resolved AXM operation.",
-});
+/** The envelope reports mode and outcome from the settled operation. */
+export const PlanResolutionPayloadSchema = projectResultSchema(
+  PlanResolutionResultSchema,
+  Struct.omit(["mode", "outcome"]),
+);
 
 // -----------------------------------------------------------------------------
 // Projection
@@ -1315,8 +1314,8 @@ export const emitOperationResolution = (
             [resolution.failure?.metadata, ...resolution.units.map((unit) => unit.error?.metadata)],
           );
     yield* emitResult(
-      { result },
-      PlanResolutionDocumentSchema,
+      result,
+      PlanResolutionPayloadSchema,
       () => {
         const unsettled = new Set(unsettledUnits(resolution).map((unit) => targetName(unit.label)));
         return operationDoc(resolution, {
@@ -1342,7 +1341,6 @@ export const emitOperationResolution = (
           exitCode,
           ...(failure === undefined ? {} : { failure }),
         },
-        promotedResultFields: ["mode", "outcome"],
         ...(Option.isSome(diagnostic) ? { diagnosticId: diagnostic.value.eventId } : {}),
       },
     );

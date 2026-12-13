@@ -3,6 +3,8 @@ import {
   type ExtensionRef,
 } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 import * as Effect from "effect/Effect";
+import { makeWorkspaceObservation, observationInputIdentity } from "../../operations/index.js";
+import { freezeWorkspaceValue } from "../desired/freeze-value.js";
 import {
   BUNDLED_SKILL_OWNER,
   bundledSkillCanonicalRoot,
@@ -299,6 +301,12 @@ const lockEntryLabels: Record<InstallableExtensionType, string> = {
   pack: "Pack",
 };
 
+// Callers first establish reachability and select the accepted row. Only the
+// reconstruction of that row is shared, within this workspace read phase.
+const observeAcceptedRef = makeWorkspaceObservation<ExtensionRef, AcceptedCanonicalRefError>(
+  "documents",
+);
+
 /** The ref the accepted row already read for `type` and `name` is restored from. */
 const refFromAcceptedEntry = <T extends InstallableExtensionType>(
   type: T,
@@ -313,12 +321,28 @@ const refFromAcceptedEntry = <T extends InstallableExtensionType>(
     const path = yield* Path.Path;
     const location = yield* WorkspaceLocation;
     const settings = yield* SettingsReader;
-    const ref = yield* lockEntryToRef[type](name, entry, lockRefDeps(location, settings, path));
-    if (ref.type === "mcp-server" && (ref.refType === "local" || ref.refType === "git-hosted")) {
-      const nativeComponent = (yield* settings.entries("mcp-server"))[name]?.nativeComponent;
-      if (nativeComponent !== undefined) return { ...ref, nativeComponent };
-    }
-    return ref;
+    const key = JSON.stringify([
+      type,
+      name,
+      observationInputIdentity(entry),
+      observationInputIdentity(location),
+      observationInputIdentity(settings),
+    ]);
+    return yield* observeAcceptedRef(
+      key,
+      Effect.gen(function* () {
+        const ref = yield* lockEntryToRef[type](name, entry, lockRefDeps(location, settings, path));
+        if (
+          ref.type === "mcp-server" &&
+          (ref.refType === "local" || ref.refType === "git-hosted")
+        ) {
+          const nativeComponent = (yield* settings.entries("mcp-server"))[name]?.nativeComponent;
+          if (nativeComponent !== undefined)
+            return freezeWorkspaceValue({ ...ref, nativeComponent });
+        }
+        return freezeWorkspaceValue(ref);
+      }),
+    );
   });
 
 const refFromAcceptedResolution = <T extends InstallableExtensionType>(

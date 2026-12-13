@@ -9,9 +9,21 @@
  * @internal Test-only. Not part of the package's public API.
  */
 
+import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import type { PlanExecution } from "@agentxm/workspace-kernel/operations";
 
-import type { CreatableExtensionType, CreateExtensionRequest } from "../create/create-extension.js";
+import {
+  CreateExtension,
+  type CreatableExtensionType,
+  type CreateExtensionRequest,
+} from "../create/create-extension.js";
+import {
+  applyExecution,
+  authoringWorkspaceEnvironment,
+  makeAuthoringWorkspace,
+  previewExecution,
+} from "./authoring-workspace.js";
 
 /** A creation request for `type` under `name`, with an optional owner override. */
 export const createRequestFor = (
@@ -21,9 +33,7 @@ export const createRequestFor = (
 ): CreateExtensionRequest => {
   switch (type) {
     case "skill":
-      return { type, name, owner };
     case "subagent":
-      return { type, name, owner };
     case "pack":
       return { type, name, owner };
     case "rule":
@@ -44,3 +54,28 @@ export const createRequestFor = (
       return { type, name, owner, description: Option.none(), nonInteractive: true };
   }
 };
+
+/** Each example previews and applies the same request in its own temporary project. */
+export const creationFixture = (
+  type: CreatableExtensionType,
+  name: string,
+  agents: ReadonlyArray<string> = ["claude-code"],
+) =>
+  Effect.gen(function* () {
+    const workspace = yield* Effect.acquireRelease(
+      Effect.sync(() => makeAuthoringWorkspace({ owner: "@acme", agents })),
+      (workspace) => Effect.sync(workspace.cleanup),
+    );
+    const { layer, interaction } = authoringWorkspaceEnvironment(workspace);
+    const create = (execution: PlanExecution, owner?: string) =>
+      CreateExtension.prepare(createRequestFor(type, name, Option.fromUndefinedOr(owner))).pipe(
+        Effect.flatMap((candidate) => CreateExtension.previewOrApply(candidate, execution)),
+        Effect.provide(layer),
+      );
+    return {
+      workspace,
+      interaction,
+      preview: (owner?: string) => create(previewExecution, owner),
+      apply: create(applyExecution),
+    };
+  });

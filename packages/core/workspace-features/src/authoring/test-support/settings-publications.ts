@@ -3,7 +3,6 @@ import * as path from "node:path";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
-import { NativePlatformTest } from "@agentxm/workspace-kernel/locations/testing";
 import { authoringWorkspaceEnvironment, type AuthoringWorkspace } from "./authoring-workspace.js";
 
 /** Physical rename and byte-read receipts below the document publisher. */
@@ -47,7 +46,7 @@ export const observeSettingsPublications = (world: AuthoringWorkspace) => {
           ),
       });
     }),
-  ).pipe(Layer.provideMerge(NativePlatformTest));
+  );
 
   return {
     publications,

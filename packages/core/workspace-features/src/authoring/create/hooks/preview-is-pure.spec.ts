@@ -1,18 +1,10 @@
 import * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
 import { describe, expect, it } from "@effect/vitest";
-import { afterEach } from "vitest";
 
 import { defineSpecification } from "@agentxm/specification-metadata";
 import { deriveOperationOutcome } from "@agentxm/workspace-kernel/operations";
 
-import { CreateExtension } from "../../index.js";
-import {
-  authoringWorkspaceLayer,
-  makeAuthoringWorkspace,
-  previewExecution,
-  type AuthoringWorkspace,
-} from "../../test-support/authoring-workspace.js";
+import { creationFixture } from "../../test-support/create-requests.js";
 
 export const specification = defineSpecification({
   requirement: "cli/hooks/new/preview-is-pure",
@@ -35,62 +27,36 @@ export const specification = defineSpecification({
 const HOOK = "tool-audit";
 
 describe("Hook creation preview purity", () => {
-  const cleanups: Array<() => void> = [];
-  afterEach(() => {
-    for (const cleanup of cleanups.splice(0)) cleanup();
-  });
-
-  const workspace = (): AuthoringWorkspace => {
-    const created = makeAuthoringWorkspace({ owner: "@acme", agents: ["claude-code"] });
-    cleanups.push(created.cleanup);
-    return created;
-  };
-
-  const previewCreation = (target: AuthoringWorkspace, owner: Option.Option<string>) =>
-    Effect.gen(function* () {
-      const candidate = yield* CreateExtension.prepare({
-        type: "hook",
-        name: HOOK,
-        owner,
-        runtime: "bash",
-        protocol: "claude-code",
-        event: "PreToolUse",
-        matcher: Option.none(),
-      });
-      return yield* CreateExtension.previewOrApply(candidate, previewExecution);
-    }).pipe(Effect.provide(authoringWorkspaceLayer(target)));
+  const fixture = creationFixture("hook", HOOK);
 
   it.effect("a previewed creation changes no protected state", () =>
     Effect.gen(function* () {
-      const created = workspace();
-      const before = created.tree();
+      const { workspace, preview } = yield* fixture;
+      const before = workspace.snapshot();
 
-      const resolution = yield* previewCreation(created, Option.none());
+      const resolution = yield* preview();
 
       expect(deriveOperationOutcome(resolution)).toBe("previewed");
       expect(resolution.units).toEqual([
         expect.objectContaining({ label: `@acme/hooks/${HOOK}`, state: "ready" }),
       ]);
-      expect(created.tree()).toEqual(before);
-      expect(created.exists(`hooks/${HOOK}`)).toBe(false);
-      expect(created.exists(".claude/settings.json")).toBe(false);
-      expect(JSON.stringify(created.settings())).not.toContain(HOOK);
+      expect(workspace.snapshot()).toEqual(before);
     }),
   );
 
   it.effect("a previewed creation the workspace refuses changes nothing", () =>
     Effect.gen(function* () {
-      const created = workspace();
-      const before = created.tree();
+      const { workspace, preview } = yield* fixture;
+      const before = workspace.snapshot();
 
-      const failure = yield* previewCreation(created, Option.some("@other")).pipe(Effect.flip);
+      const failure = yield* preview("@other").pipe(Effect.flip);
 
       expect(failure).toMatchObject({
         _tag: "AuthoringOwnerMismatch",
         requested: "@other",
         configured: "@acme",
       });
-      expect(created.tree()).toEqual(before);
+      expect(workspace.snapshot()).toEqual(before);
     }),
   );
 });

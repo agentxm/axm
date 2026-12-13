@@ -1,5 +1,6 @@
 import { PlanSources, makePlanSources } from "@agentxm/workspace-kernel/planning";
 import * as Effect from "effect/Effect";
+import type * as FileSystem from "effect/FileSystem";
 import * as HttpClient from "effect/http/HttpClient";
 import { ArtifactHttpClient } from "@agentxm/workspace-kernel/sources";
 /**
@@ -75,27 +76,10 @@ export interface AuthoringWorkspace {
   readonly writeSettings: (value: unknown) => void;
   /** The lockfile text, or an empty string when there is none. */
   readonly lockfileText: () => string;
-  /** Every workspace-relative path that exists under a directory, sorted. */
-  readonly tree: () => ReadonlyArray<string>;
-  /**
-   * Byte-exact content of a subtree: workspace-relative path mapped to
-   * `"directory"` or `"file:<base64>"`. Two snapshots are equal only when
-   * every path and every byte is unchanged; a missing root snapshots empty.
-   */
+  /** Snapshot file bytes, directory entries and link targets relative to the selected root. */
   readonly snapshot: (relativePath?: string) => Readonly<Record<string, string>>;
   readonly cleanup: () => void;
 }
-
-const walk = (root: string, directory: string): ReadonlyArray<string> => {
-  const entries = fs.existsSync(directory)
-    ? fs.readdirSync(directory, { withFileTypes: true })
-    : [];
-  return entries.flatMap((entry) => {
-    const absolute = nodePath.join(directory, entry.name);
-    const relative = nodePath.relative(root, absolute);
-    return entry.isDirectory() ? walk(root, absolute) : [relative];
-  });
-};
 
 /**
  * Create a temporary project workspace whose settings name an owner and the
@@ -140,7 +124,6 @@ export const makeAuthoringWorkspace = (
     },
     lockfileText: () =>
       fs.existsSync(absolute("axm.lock")) ? fs.readFileSync(absolute("axm.lock"), "utf-8") : "",
-    tree: () => [...walk(root, root)].sort(),
     snapshot,
     cleanup: () => {
       fs.rmSync(root, { recursive: true, force: true });
@@ -162,9 +145,9 @@ export const authoringWorkspaceLayer = (workspace: AuthoringWorkspace) =>
  * never prompts at all, so the recorded calls are evidence the specifications
  * assert on directly.
  */
-export const authoringWorkspaceEnvironment = (
+export const authoringWorkspaceEnvironment = <Extra = never>(
   workspace: AuthoringWorkspace,
-  native = NativePlatformTest,
+  ...overrides: Array<Layer.Layer<Extra, never, FileSystem.FileSystem>>
 ) => {
   // Nothing in a creation prompts, so the interaction records what it was
   // asked and answers without a person.
@@ -178,7 +161,8 @@ export const authoringWorkspaceEnvironment = (
   );
   const platform = Layer.provideMerge(
     WorkspaceFileWriteLocksLive,
-    Layer.mergeAll(native, FetchHttpClient.layer),
+    // Install filesystem overrides before any workspace service captures the platform.
+    Layer.provideMerge(Layer.mergeAll(FetchHttpClient.layer, ...overrides), NativePlatformTest),
   );
   const presence = Layer.provideMerge(
     AgentPresenceProbeLive,

@@ -1,19 +1,10 @@
 import * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
 import { describe, expect, it } from "@effect/vitest";
-import { afterEach } from "vitest";
 
 import { defineSpecification } from "@agentxm/specification-metadata";
 import { deriveOperationOutcome } from "@agentxm/workspace-kernel/operations";
 
-import { CreateExtension } from "../../index.js";
-import {
-  applyExecution,
-  authoringWorkspaceLayer,
-  makeAuthoringWorkspace,
-  previewExecution,
-  type AuthoringWorkspace,
-} from "../../test-support/authoring-workspace.js";
+import { creationFixture } from "../../test-support/create-requests.js";
 
 export const specification = defineSpecification({
   requirement: "cli/knowledge/new/preview-is-pure",
@@ -36,58 +27,33 @@ export const specification = defineSpecification({
 const BUNDLE = "platform";
 
 describe("Knowledge bundle creation preview purity", () => {
-  const cleanups: Array<() => void> = [];
-  afterEach(() => {
-    for (const cleanup of cleanups.splice(0)) cleanup();
-  });
-
-  const workspace = (): AuthoringWorkspace => {
-    const created = makeAuthoringWorkspace({ owner: "@acme", agents: ["claude-code"] });
-    cleanups.push(created.cleanup);
-    return created;
-  };
-
-  const createBundle = (target: AuthoringWorkspace, mode: "preview" | "apply") =>
-    Effect.gen(function* () {
-      const candidate = yield* CreateExtension.prepare({
-        type: "knowledge",
-        name: BUNDLE,
-        owner: Option.none(),
-        description: Option.none(),
-      });
-      return yield* CreateExtension.previewOrApply(
-        candidate,
-        mode === "preview" ? previewExecution : applyExecution,
-      );
-    }).pipe(Effect.provide(authoringWorkspaceLayer(target)));
+  const fixture = creationFixture("knowledge", BUNDLE);
 
   it.effect("a previewed creation changes no protected state", () =>
     Effect.gen(function* () {
-      const created = workspace();
-      const before = created.tree();
+      const { workspace, preview } = yield* fixture;
+      const before = workspace.snapshot();
 
-      const resolution = yield* createBundle(created, "preview");
+      const resolution = yield* preview();
 
       expect(deriveOperationOutcome(resolution)).toBe("previewed");
       expect(resolution.units).toEqual([
         expect.objectContaining({ label: `@acme/knowledge/${BUNDLE}`, state: "ready" }),
       ]);
-      expect(created.tree()).toEqual(before);
-      expect(created.exists(`knowledge/${BUNDLE}`)).toBe(false);
-      expect(JSON.stringify(created.settings())).not.toContain(BUNDLE);
+      expect(workspace.snapshot()).toEqual(before);
     }),
   );
 
   it.effect("a previewed creation of an already-authored bundle changes nothing", () =>
     Effect.gen(function* () {
-      const created = workspace();
-      yield* createBundle(created, "apply");
-      const before = created.tree();
+      const { workspace, preview, apply } = yield* fixture;
+      yield* apply;
+      const before = workspace.snapshot();
 
-      const failure = yield* createBundle(created, "preview").pipe(Effect.flip);
+      const failure = yield* preview().pipe(Effect.flip);
 
       expect(failure).toMatchObject({ _tag: "CreateNameConfigured", name: BUNDLE });
-      expect(created.tree()).toEqual(before);
+      expect(workspace.snapshot()).toEqual(before);
     }),
   );
 });

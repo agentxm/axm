@@ -7,7 +7,6 @@ import { afterEach, describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
-import { NativePlatformTest } from "@agentxm/workspace-kernel/locations/testing";
 import {
   computePackageContentHash,
   workspaceQuery,
@@ -190,7 +189,7 @@ describe("hook fixture execution receipts", () => {
             }),
         });
       }),
-    ).pipe(Layer.provideMerge(NativePlatformTest));
+    );
     const environment = authoringWorkspaceEnvironment(arranged.workspace, counted);
     return workspaceQuery(
       Effect.gen(function* () {

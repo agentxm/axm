@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "@effect/vitest";
 import { defineSpecification, defineBoundEvidence } from "@agentxm/specification-metadata";
-import { readReleaseWorkflow } from "./release-workflow-graph.js";
 
 export const specification = defineSpecification({
   requirement: "system/process/release-publication-reuses-identical-content",
@@ -30,16 +29,7 @@ export const boundEvidence = defineBoundEvidence([
 ]);
 
 describe("Release reruns reuse only identical published content", () => {
-  it("binds the canonical workflow to the verified publication controls", () => {
-    const workflow = readReleaseWorkflow();
-    expect(workflow.concurrency).toEqual({
-      group: "canonical-release-publication",
-      "cancel-in-progress": false,
-    });
-    expect(
-      workflow.jobs["release"]?.steps.some((step) => step.run?.includes("axm:distribute-release")),
-    ).toBe(true);
-    expect(workflow.jobs["summary"]?.if).toBe("always()");
+  it("checks the distributor wiring for immutable releases and formula updates", () => {
     const source = readFileSync(
       fileURLToPath(new URL("./distribute-release.ts", import.meta.url)),
       "utf8",

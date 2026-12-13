@@ -182,7 +182,7 @@ describe("Canonical release workflow", () => {
         (run) => run.includes("axm:reconcile-github-release") && run.includes("prepare"),
       );
       const distributed = steps.findIndex(
-        (run, index) => index > prepared && run.includes("axm:distribute-release"),
+        (run) => run.includes("axm:distribute-release") && !run.includes("--preflight"),
       );
       expect(checksummed).toBeGreaterThan(-1);
       expect(validated).toBeGreaterThan(checksummed);

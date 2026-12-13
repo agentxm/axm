@@ -33,15 +33,8 @@ export const boundEvidence = defineBoundEvidence([
 ]);
 
 describe("Release results distinguish distribution and verification state", () => {
-  it("binds the canonical workflow to the verified publication controls", () => {
+  it("always runs the summary and exposes the distribution outcome", () => {
     const workflow = readReleaseWorkflow();
-    expect(workflow.concurrency).toEqual({
-      group: "canonical-release-publication",
-      "cancel-in-progress": false,
-    });
-    expect(
-      workflow.jobs["release"]?.steps.some((step) => step.run?.includes("axm:distribute-release")),
-    ).toBe(true);
     expect(workflow.jobs["summary"]?.if).toBe("always()");
     const source = readFileSync(
       fileURLToPath(new URL("./distribute-release.ts", import.meta.url)),

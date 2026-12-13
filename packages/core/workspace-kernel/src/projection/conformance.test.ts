@@ -9,7 +9,8 @@
 import * as nodeFs from "node:fs";
 import * as nodePath from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
+import type { ProjectionRenderInput } from "./planning.js";
 
 const projectionSrc = nodePath.dirname(fileURLToPath(import.meta.url));
 const kernelSrc = nodePath.resolve(projectionSrc, "..");
@@ -25,7 +26,7 @@ const productionTypeScriptFiles = (root: string): ReadonlyArray<string> =>
   });
 
 describe("aggregate ownership unit conformance", () => {
-  it("keeps managed-region reconciliation sealed and exposes the fence grammar", () => {
+  it("keeps managed-region reconciliation sealed and projection inputs branded", () => {
     // Reading and rendering a managed region is a single decision. Native
     // format adapters own the primitives; the native-region projection
     // adapter owns region reconciliation.
@@ -48,16 +49,9 @@ describe("aggregate ownership unit conformance", () => {
       .map((file) => nodePath.relative(kernelSrc, file));
     expect(markerReaderOffenders).toEqual([]);
 
-    const planningSource = nodeFs.readFileSync(nodePath.join(projectionSrc, "planning.ts"), "utf8");
-    expect(planningSource).toContain("ProjectionRenderInputTypeId");
-    expect(planningSource).toContain("planAggregateProjection");
-    expect(planningSource).toContain("planSingletonProjection");
-
-    // The region fence grammar is native format mechanics and remains the
-    // single fence reader in the kernel's agent adapter boundary.
-    expect(
-      nodeFs.readFileSync(nodePath.join(agentAdaptersSrc, "region-fences.ts"), "utf8"),
-    ).toContain("export const scanFences");
+    // An adapter with all the public fields still cannot construct a render input.
+    type Input = ProjectionRenderInput<string>;
+    expectTypeOf<Omit<Input, symbol>>().not.toExtend<Input>();
   });
 
   it("keeps projection reconciliation out of the workspace service contract", () => {

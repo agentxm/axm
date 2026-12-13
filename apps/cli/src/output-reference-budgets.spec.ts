@@ -12,6 +12,7 @@ import {
 import { PublishResultSchema } from "@agentxm/workspace-features/publishing";
 import { PlanResolutionDocumentSchema, toPlanResolutionResult } from "./operation-output.js";
 import { emitResult, type Output } from "./screen/output.js";
+import type { OperationExit } from "./cli-runtime/operation-exit.js";
 import type { OutputWriteFailed } from "./screen/streams.js";
 import {
   humanScreenLayer,
@@ -49,7 +50,7 @@ export const specification = defineSpecification({
 const measure = <E>(
   name: string,
   budget: number,
-  action: Effect.Effect<void, E | OutputWriteFailed, Output>,
+  action: Effect.Effect<unknown, E | OutputWriteFailed, OperationExit | Output>,
   human = false,
 ) =>
   Effect.gen(function* () {

@@ -26,7 +26,7 @@ import {
 } from "../../cli-runtime/index.js";
 import { publishDoc } from "./view.js";
 import { operationExitCode, type OperationVerdict } from "../../operation-exit-code.js";
-import { completeResult, type ResultCompletion } from "../../cli-runtime/result-completion.js";
+import type { ResultCompletion } from "../../cli-runtime/result-completion.js";
 
 const publishBrowserSuggestions = (result: PublishResult): ReadonlyArray<SuggestedAction> =>
   result.execution.outcomes.flatMap((item) =>
@@ -88,7 +88,6 @@ export const emitPublishResult = (
         ? {}
         : { withoutSuggestions: options.withoutSuggestions };
     yield* setCommandSemanticProperties(summarizeCommandOutcome(summary));
-    yield* completeResult({ ...completion, ...(failure === undefined ? {} : { failure }) });
     yield* emitResult(
       result,
       PublishResultSchema,

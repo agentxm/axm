@@ -122,7 +122,13 @@ describe("Shared ordinary completion", () => {
             Effect.succeed({ content }),
             () => completion,
           );
-          yield* emitResult(data, Schema.Struct({ content: Schema.String }), () => []);
+          const delivered = yield* emitResult(
+            data,
+            Schema.Struct({ content: Schema.String }),
+            () => [],
+          );
+          expect(delivered.exitCode).toBe(completion.exitCode);
+          expect(yield* getOperationExitCode).toEqual(Option.some(completion.exitCode));
           const stdout = streams.state.stdout.join("");
           const wire = Schema.decodeUnknownSync(JsonEnvelopeSchema)(JSON.parse(stdout));
           expect(wire).toEqual({

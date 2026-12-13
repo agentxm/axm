@@ -1,6 +1,7 @@
 import type { OutputWriteFailed } from "../../screen/index.js";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import type { OperationExit } from "../../cli-runtime/operation-exit.js";
 import * as Schema from "effect/Schema";
 import { Param, Argument, CliError, Command } from "effect/cli";
 
@@ -173,7 +174,11 @@ const resolveCommandPath = (
 export const handleHelpPath = (
   path: ReadonlyArray<string>,
   root: Command.Command.Any,
-): Effect.Effect<void, AppError | CliError.ShowHelp | OutputWriteFailed, Output> => {
+): Effect.Effect<
+  void,
+  AppError | CliError.ShowHelp | OutputWriteFailed,
+  Output | OperationExit
+> => {
   if (path.length === 0) return writeHelpTopicIndex();
 
   const [singleTopic] = path;

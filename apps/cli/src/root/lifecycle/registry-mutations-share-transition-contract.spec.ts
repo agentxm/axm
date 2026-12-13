@@ -15,6 +15,7 @@ import {
   makeCliTestContext,
   makeWorkspaceHandlerTestContext,
 } from "../../test-support/test-helpers.js";
+import { getOperationSettlement } from "../../cli-runtime/operation-exit.js";
 import { writeWorkspaceFiles } from "../../test-support/test-stubs.js";
 import { handleVisibilitySet, handleVisibilityReconcile } from "../visibility/handler.js";
 import {
@@ -188,6 +189,7 @@ for (const [action, alreadyCurrentRows] of [
                 httpClient,
                 wsOptions: { projectRoot: root },
               });
+              const outcome = alreadyCurrent ? "no-op" : "applied";
               yield* Effect.gen(function* () {
                 switch (action) {
                   case "yank":
@@ -227,6 +229,13 @@ for (const [action, alreadyCurrentRows] of [
                     yield* handleVisibilityReconcile(fqn);
                     break;
                 }
+                expect(yield* getOperationSettlement).toEqual(
+                  Option.some({
+                    mode: "apply",
+                    outcome,
+                    exitCode: 0,
+                  }),
+                );
               }).pipe(
                 Effect.provide(
                   Layer.mergeAll(
@@ -236,7 +245,12 @@ for (const [action, alreadyCurrentRows] of [
                   ),
                 ),
               );
-              expect(context.rendererState.results).toHaveLength(1);
+              expect(context.rendererState.results).toMatchObject([
+                { mode: "apply", outcome, ok: true },
+              ]);
+              expect(
+                context.rendererState.events.filter((event) => event._tag === "OperationSettled"),
+              ).toMatchObject([{ outcome }]);
               const result = yield* Schema.decodeUnknownEffect(
                 Schema.toEncoded(RegistryTransitionSchema),
               )(context.rendererState.results[0]?.result);

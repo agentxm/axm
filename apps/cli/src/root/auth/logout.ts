@@ -42,7 +42,6 @@ export const handleLogout = Effect.fn("AuthLogout.handle")(
       { name: `Sign out of ${registry.host}`, mode: "apply" },
       logout(registry),
       (outcome) => ({
-        mode: "apply",
         outcome: outcome._tag === "NotSignedIn" ? "no-op" : "applied",
         exitCode: 0,
       }),
@@ -93,11 +92,6 @@ export const handleLogout = Effect.fn("AuthLogout.handle")(
       },
       {
         suggestions,
-        completion: {
-          mode: "apply",
-          outcome: outcome._tag === "NotSignedIn" ? "no-op" : "applied",
-          exitCode: 0,
-        },
       },
     );
   },

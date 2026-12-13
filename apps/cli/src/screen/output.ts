@@ -22,7 +22,9 @@ import {
 
 import { promptAvailability, Verbosity } from "../cli-flags/index.js";
 import { makeJsonSuccessEnvelope } from "../cli-runtime/json-envelope.js";
-import { resultCompletion } from "../cli-runtime/result-completion.js";
+import { resultCompletion, type ResultCompletion } from "../cli-runtime/result-completion.js";
+import type { OperationExit } from "../cli-runtime/operation-exit.js";
+import { processOutcome, type ProcessOutcome } from "../cli-runtime/process-outcome.js";
 import { promptRequired, type InteractiveGuard } from "./ask/ask.js";
 
 import { parkedOnWait, runWait, type WaitSurface } from "./wait/run.js";
@@ -50,7 +52,6 @@ import { terminalPolicy } from "./output-policy.js";
 import { ensureNewline, streamPaintWidth } from "./presenter-helpers.js";
 
 import type { FailureSuggestedAction } from "@agentxm/workspace-kernel/operations";
-import type { ResultCompletion } from "../cli-runtime/result-completion.js";
 
 export interface LogRecord {
   readonly level: "trace" | "debug" | "info" | "warn" | "error" | "fatal";
@@ -354,40 +355,41 @@ export const emitDocument = <S extends Schema.Top>(
   data: Schema.Schema.Type<S>,
   schema: S,
   resultOptions?: ResultOptions,
-): Effect.Effect<boolean, OutputWriteFailed, S["EncodingServices"]> => {
-  if (!out.machine) return resultCompletion(resultOptions?.completion).pipe(Effect.as(false));
-  return Effect.all({
-    encoded: encodeJson(data, schema),
-    completion: resultCompletion(resultOptions?.completion),
-  }).pipe(
-    Effect.map(
-      ({ encoded, completion }) =>
-        `${JSON.stringify(
-          makeJsonSuccessEnvelope({
-            completion,
-            payload: encoded,
-            ...(resultOptions?.promotedResultFields === undefined
-              ? {}
-              : { promotedResultFields: resultOptions.promotedResultFields }),
-            ...(resultOptions?.diagnosticId === undefined
-              ? {}
-              : { diagnosticId: resultOptions.diagnosticId }),
-            ...(resultOptions?.summary === undefined ? {} : { summary: resultOptions.summary }),
-            suggestions: visibleSuggestions(resultOptions),
-          }),
-        )}\n`,
-    ),
-    withWork("axm.cli.render", {
-      attributes: {
-        "axm.output.channel": "stdout",
-        "axm.output.format": "json",
-        "axm.work.executed": 1,
-      },
-    }),
-    Effect.flatMap((content) => writeJson(out, content)),
-    Effect.as(true),
-  );
-};
+): Effect.Effect<ProcessOutcome, OutputWriteFailed, OperationExit | S["EncodingServices"]> =>
+  Effect.gen(function* () {
+    // Drain progress before encoding or writing. Delivery cannot change the
+    // producer's verdict, even when the destination fails.
+    const completion = yield* resultCompletion(resultOptions?.completion);
+    if (out.machine)
+      yield* encodeJson(data, schema).pipe(
+        Effect.map(
+          (encoded) =>
+            `${JSON.stringify(
+              makeJsonSuccessEnvelope({
+                completion,
+                payload: encoded,
+                ...(resultOptions?.promotedResultFields === undefined
+                  ? {}
+                  : { promotedResultFields: resultOptions.promotedResultFields }),
+                ...(resultOptions?.diagnosticId === undefined
+                  ? {}
+                  : { diagnosticId: resultOptions.diagnosticId }),
+                ...(resultOptions?.summary === undefined ? {} : { summary: resultOptions.summary }),
+                suggestions: visibleSuggestions(resultOptions),
+              }),
+            )}\n`,
+        ),
+        withWork("axm.cli.render", {
+          attributes: {
+            "axm.output.channel": "stdout",
+            "axm.output.format": "json",
+            "axm.work.executed": 1,
+          },
+        }),
+        Effect.flatMap((content) => writeJson(out, content)),
+      );
+    return processOutcome(completion.exitCode);
+  });
 
 /** Select the output projection once; machine mode never evaluates a human view. */
 export const emitResult = <S extends Schema.Top>(
@@ -395,16 +397,25 @@ export const emitResult = <S extends Schema.Top>(
   schema: S,
   human: () => Lines | string,
   options?: ResultOptions,
-): Effect.Effect<void, OutputWriteFailed, Output | S["EncodingServices"]> =>
+): Effect.Effect<
+  ProcessOutcome,
+  OutputWriteFailed,
+  OperationExit | Output | S["EncodingServices"]
+> =>
   Effect.gen(function* () {
     const screen = yield* Output;
-    if (!(yield* emitDocument(screen, data, schema, options))) {
+    const outcome = yield* emitDocument(screen, data, schema, options);
+    if (!screen.machine) {
       const document = human();
-      if (typeof document === "string" || options?.diagnosticId === undefined)
-        return yield* writeResult(screen, document);
-      yield* writeResult(screen, [
-        ...document,
-        textFormat.paragraph({ tone: "dim", text: `Diagnostic ID: ${options.diagnosticId}` }),
-      ]);
+      yield* writeResult(
+        screen,
+        typeof document === "string" || options?.diagnosticId === undefined
+          ? document
+          : [
+              ...document,
+              textFormat.paragraph({ tone: "dim", text: `Diagnostic ID: ${options.diagnosticId}` }),
+            ],
+      );
     }
+    return outcome;
   });

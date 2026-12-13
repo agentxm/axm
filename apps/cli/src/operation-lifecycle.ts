@@ -60,7 +60,6 @@ import {
   type AtomicityClass,
   type OperationMode,
   type OperationPresentation,
-  type SettledOutcome,
   renderCommandInvocation,
   type CommandInvocation,
 } from "@agentxm/workspace-kernel/operations";
@@ -69,9 +68,9 @@ import * as Ref from "effect/Ref";
 
 import { OperationInvocation } from "./cli-runtime/operation-invocation.js";
 import {
-  completeResult,
+  resultCompletion,
   failedResultCompletion,
-  type ResultCompletion,
+  type ResultVerdict,
 } from "./cli-runtime/result-completion.js";
 import { observeLifecycleForTracing } from "./cli-runtime/lifecycle-tracing.js";
 import { annotateInvocationTrace } from "./cli-runtime/trace-invocation.js";
@@ -106,16 +105,8 @@ export interface LiveOperationArgs {
   /** Operation name observers render; never a formatted phrase. */
   readonly name: string;
   readonly mode: OperationMode;
-  /** Outcome a successful body settles with; `completed` for non-plan operations. */
-  readonly successOutcome?: SettledOutcome;
   readonly productActivity?: ProductActivityIntent;
 }
-
-const settledOutcomeForExit = (
-  exit: Exit.Exit<unknown, unknown>,
-  success: SettledOutcome,
-): SettledOutcome =>
-  Exit.isSuccess(exit) ? success : Cause.hasInterruptsOnly(exit.cause) ? "interrupted" : "failed";
 
 /**
  * Run a body as one observed operation: create the lifecycle broadcast,
@@ -128,7 +119,7 @@ const settledOutcomeForExit = (
 export const withLiveOperation = <A, E, R>(
   args: LiveOperationArgs,
   body: Effect.Effect<A, E, R>,
-  completion?: (value: A) => ResultCompletion,
+  completion?: (value: A) => ResultVerdict,
 ) =>
   Effect.scoped(
     Effect.gen(function* () {
@@ -156,40 +147,6 @@ export const withLiveOperation = <A, E, R>(
         mode: args.mode,
       }));
       return yield* body.pipe(
-        Effect.tap((value) =>
-          Effect.gen(function* () {
-            if (yield* lifecycle.settled) return;
-            yield* completeResult(
-              completion?.(value) ?? {
-                mode: args.mode,
-                outcome:
-                  args.successOutcome ??
-                  (args.mode === "query"
-                    ? "completed"
-                    : args.mode === "preview"
-                      ? "previewed"
-                      : "applied"),
-                exitCode: 0,
-              },
-            );
-          }),
-        ),
-        Effect.onExit((exit) =>
-          Effect.gen(function* () {
-            if (Exit.isSuccess(exit)) return;
-            // Delivery failure cannot rewrite the producer's already settled effects.
-            if (yield* lifecycle.settled) return;
-            yield* completeResult(
-              Cause.hasInterruptsOnly(exit.cause)
-                ? {
-                    mode: args.mode,
-                    outcome: "interrupted",
-                    exitCode: SignalExitCode[yield* requestedInterruptionSignal],
-                  }
-                : failedResultCompletion(args.mode, Cause.squash(exit.cause)),
-            );
-          }),
-        ),
         withSharedGitDiscoveryCheckouts,
         withPreparationResources,
         Effect.provideService(OperationRequestBudget, requestBudget),
@@ -205,18 +162,36 @@ export const withLiveOperation = <A, E, R>(
             }),
           ended: (requestId) => publishWaitEnded(`registry-retry:${requestId}`),
         }),
-        Effect.provideService(OperationLifecycle, lifecycle),
         Effect.onExit((exit) =>
-          lifecycle
-            .settle(settledOutcomeForExit(exit, args.successOutcome ?? "completed"))
-            .pipe(
-              Effect.andThen(
-                lifecycle.drained.await.pipe(
-                  Effect.timeoutOrElse({ duration: "5 seconds", orElse: () => Effect.void }),
-                ),
-              ),
-            ),
+          Effect.gen(function* () {
+            // Some producers settle before delivery. Neither delivery failures nor
+            // an interruption during delivery can replace their acknowledged effects.
+            if (yield* lifecycle.settled) return;
+            if (Exit.isSuccess(exit)) {
+              const decision: ResultVerdict = completion?.(exit.value) ?? {
+                outcome:
+                  args.mode === "query"
+                    ? "completed"
+                    : args.mode === "preview"
+                      ? "previewed"
+                      : "applied",
+                exitCode: 0,
+              };
+              yield* resultCompletion({ ...decision, mode: args.mode });
+              return;
+            }
+            yield* resultCompletion(
+              Cause.hasInterruptsOnly(exit.cause)
+                ? {
+                    mode: args.mode,
+                    outcome: "interrupted",
+                    exitCode: SignalExitCode[yield* requestedInterruptionSignal],
+                  }
+                : failedResultCompletion(args.mode, Cause.squash(exit.cause)),
+            );
+          }),
         ),
+        Effect.provideService(OperationLifecycle, lifecycle),
       );
     }),
   ).pipe(Effect.withSpan("axm.cli.operation", {}, { captureStackTrace: false }));

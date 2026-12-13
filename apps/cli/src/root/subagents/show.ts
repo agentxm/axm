@@ -7,7 +7,7 @@ import { Command, Flag } from "effect/cli";
 import { AGENT_IDS } from "@agentxm/extension-model/unstable/agent-capabilities/identity";
 import { RenderSubagent, SubagentRenderResultSchema } from "@agentxm/workspace-features/inspection";
 
-import { processOutcome, withArgvTracking } from "../../cli-runtime/index.js";
+import { withArgvTracking } from "../../cli-runtime/index.js";
 import { makeAppError, ExitCode } from "../../app-error/index.js";
 import { inspectionFailureToAppError } from "../../feature-errors.js";
 import { withLiveOperation } from "../../operation-lifecycle.js";
@@ -39,45 +39,33 @@ export const handleSubagentRender = Effect.fn("Subagents.render")(function* (
       Effect.mapError(inspectionFailureToAppError),
     ),
     (result) => ({
-      mode: "query",
       outcome: "completed",
       exitCode: result.status === "rendered" ? ExitCode.Success : ExitCode.Issues,
     }),
   );
   const supported = result.status === "rendered";
-  yield* emitResult(
-    result,
-    SubagentRenderResultSchema,
-    () =>
-      recordDoc({
-        tone: supported ? "neutral" : "warn",
-        verdict: `${result.fqn} for ${result.agentId}`,
-        facts: [result.status],
-        ...(result.status === "unsupported"
-          ? { notes: [result.reason] }
-          : {
-              fields: [
-                { label: "Implementation", value: result.mode },
-                { label: "Native name", value: result.nativeName },
-              ],
-            }),
-        conditions: result.qualifications.map((qualification) =>
-          conditionDoc({ tone: "info", title: qualification }),
-        ),
-        sections: result.artifacts.map((artifact) => ({
-          title: artifact.path,
-          children: [textFormat.raw({ content: artifact.content })],
-        })),
-      }),
-    {
-      completion: {
-        mode: "query",
-        outcome: "completed",
-        exitCode: supported ? ExitCode.Success : ExitCode.Issues,
-      },
-    },
+  return yield* emitResult(result, SubagentRenderResultSchema, () =>
+    recordDoc({
+      tone: supported ? "neutral" : "warn",
+      verdict: `${result.fqn} for ${result.agentId}`,
+      facts: [result.status],
+      ...(result.status === "unsupported"
+        ? { notes: [result.reason] }
+        : {
+            fields: [
+              { label: "Implementation", value: result.mode },
+              { label: "Native name", value: result.nativeName },
+            ],
+          }),
+      conditions: result.qualifications.map((qualification) =>
+        conditionDoc({ tone: "info", title: qualification }),
+      ),
+      sections: result.artifacts.map((artifact) => ({
+        title: artifact.path,
+        children: [textFormat.raw({ content: artifact.content })],
+      })),
+    }),
   );
-  return processOutcome(supported ? ExitCode.Success : ExitCode.Issues);
 });
 
 export const showCommand = Command.make("show", config, (args) =>

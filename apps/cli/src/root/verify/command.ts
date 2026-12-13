@@ -25,7 +25,7 @@ import { makeAppError, type AppError } from "../../app-error/index.js";
 import { failureToAppError } from "../../app-error/conversions.js";
 import { registryFlag } from "../../cli-flags/index.js";
 
-import { processOutcome, withArgvTracking } from "../../cli-runtime/index.js";
+import { withArgvTracking } from "../../cli-runtime/index.js";
 import { ExecutionDirectory, resolveExecutionPath } from "../../execution-directory.js";
 import { LearnMore, formatLearnMore } from "../../formatter.js";
 import { withLiveOperation } from "../../operation-lifecycle.js";
@@ -152,24 +152,20 @@ export const handleVerify = Effect.fn("Verify.handle")(function* (input: {
       Effect.mapError(failureToAppError),
     ),
     (verified) => ({
-      mode: "query",
       outcome: "completed",
       exitCode: verified.verdict.ok ? 0 : 1,
     }),
   );
-  const exitCode = document.verdict.ok ? 0 : 1;
   const suggestions: ReadonlyArray<FailureSuggestedAction> =
     yield* unavailableExtensionSuggestions(document);
-  yield* emitResult(
+  return yield* emitResult(
     document,
     ReleaseVerificationDocumentSchema,
     () => releaseVerificationDoc(document, suggestions),
     {
-      completion: { mode: "query", outcome: "completed", exitCode },
       ...(suggestions.length === 0 ? {} : { suggestions }),
     },
   );
-  return processOutcome(exitCode);
 });
 
 const verifyConfig = {

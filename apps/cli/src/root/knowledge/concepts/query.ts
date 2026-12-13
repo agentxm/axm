@@ -12,7 +12,7 @@ import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace
 
 import { LearnMore, formatLearnMore } from "../../../formatter.js";
 import { ABSENT, count, emitResult, inventoryDoc, type ViewColumn } from "../../../screen/index.js";
-import { processOutcome, withArgvTracking } from "../../../cli-runtime/index.js";
+import { withArgvTracking } from "../../../cli-runtime/index.js";
 import {
   readOnlyCapabilities,
   withCommandCapabilities,
@@ -21,7 +21,11 @@ import { withRuntime, withWorkspace } from "../../../runtime.js";
 import { withLiveOperation } from "../../../operation-lifecycle.js";
 import { scopeConfig } from "../flags.js";
 import { knowledgeCorpusFailures } from "../knowledge-errors.js";
-import { failKnowledgeCorpusChanging, failKnowledgeCursorExpired } from "./failures.js";
+import {
+  knowledgeQueryCompletion,
+  failKnowledgeCorpusChanging,
+  failKnowledgeCursorExpired,
+} from "./failures.js";
 import { sanitizeKnowledgeTerminalText } from "./terminal-text.js";
 
 interface ConceptRow {
@@ -64,16 +68,12 @@ export const handleKnowledgeConceptQuery = Effect.fnUntraced(function* (
       { id: "index", label: "installed knowledge" },
       Effect.catchTags(KnowledgeDiscovery.query({ scope, ...args }), knowledgeCorpusFailures),
     ),
-    (result) => ({
-      mode: "query",
-      outcome: "completed",
-      exitCode: result.outcome === "corpus-changing" || result.outcome === "cursor-expired" ? 6 : 0,
-    }),
+    (result) => knowledgeQueryCompletion(result.outcome),
   );
   if (result.outcome === "corpus-changing") return yield* failKnowledgeCorpusChanging();
   if (result.outcome === "cursor-expired") return yield* failKnowledgeCursorExpired();
   const page = result.page;
-  yield* emitResult(page, KnowledgeConceptQueryPageSchema, () => {
+  return yield* emitResult(page, KnowledgeConceptQueryPageSchema, () => {
     const rows = page.items.map(({ ref, title, matchedFields }) => ({
       bundle: sanitizeKnowledgeTerminalText(ref.bundle),
       concept: sanitizeKnowledgeTerminalText(ref.conceptId),
@@ -87,7 +87,6 @@ export const handleKnowledgeConceptQuery = Effect.fnUntraced(function* (
       empty: { statement: "No installed knowledge concepts match the query" },
     });
   });
-  return processOutcome(0);
 });
 
 const optionalString = (name: string, description: string) =>

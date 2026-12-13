@@ -19,18 +19,16 @@ import {
   LintJsonDocumentSchema,
   LintWorkspace,
   type LintSelection,
-  type LintJsonDocument,
   type LintWorkspaceResult,
 } from "@agentxm/workspace-features/linting";
 
 import { ExitCode } from "../../app-error/index.js";
 
 import { Verbosity } from "../../cli-flags/index.js";
-import { processOutcome } from "../../cli-runtime/index.js";
 import { lintFailureToAppError } from "../../feature-errors.js";
 import { lintDoc } from "./view.js";
 import { withLiveOperation } from "../../operation-lifecycle.js";
-import type { ResultCompletion } from "../../cli-runtime/result-completion.js";
+import type { ResultVerdict } from "../../cli-runtime/result-completion.js";
 import { toLintHumanFindings } from "./human-findings.js";
 
 const LintJsonDocumentFields = {
@@ -44,12 +42,6 @@ export interface HandleLintArgs {
   readonly strict: boolean;
   readonly preview?: boolean;
 }
-
-const emitJsonDocument = (doc: LintJsonDocument, completion: ResultCompletion) =>
-  Effect.gen(function* () {
-    const screen = yield* Output;
-    return yield* emitDocument(screen, { result: doc }, LintResultDocumentSchema, { completion });
-  });
 
 /** Findings are lint's primary result, so the ledger goes to stdout whole. */
 const emitHumanOutput = (args: {
@@ -83,8 +75,7 @@ const emitHumanOutput = (args: {
 
 export const handleLint = Effect.fn("Lint.handle")(function* (args: HandleLintArgs) {
   const mode = args.selection.fix ? (args.preview === true ? "preview" : "apply") : "query";
-  const decide = (result: LintWorkspaceResult): ResultCompletion => ({
-    mode,
+  const decide = (result: LintWorkspaceResult): ResultVerdict => ({
     outcome:
       mode === "query"
         ? "completed"
@@ -115,17 +106,20 @@ export const handleLint = Effect.fn("Lint.handle")(function* (args: HandleLintAr
     decide,
   );
 
-  const completion = decide(result);
-  const { exitCode } = completion;
-  const handledByMachine = yield* emitJsonDocument(result.document, completion);
-  if (!handledByMachine) {
+  const screen = yield* Output;
+  const outcome = yield* emitDocument(
+    screen,
+    { result: result.document },
+    LintResultDocumentSchema,
+  );
+  if (!screen.machine) {
     yield* emitHumanOutput({
       result,
       selection: args.selection,
       workspace: args.workspace,
-      exitCode,
+      exitCode: outcome.exitCode,
     });
   }
 
-  return processOutcome(exitCode);
+  return outcome;
 });

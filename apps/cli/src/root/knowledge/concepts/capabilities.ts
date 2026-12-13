@@ -8,7 +8,7 @@ import {
 } from "@agentxm/workspace-features/knowledge-query";
 
 import { emitResult } from "../../../screen/index.js";
-import { processOutcome, withArgvTracking } from "../../../cli-runtime/index.js";
+import { withArgvTracking } from "../../../cli-runtime/index.js";
 import {
   readOnlyCapabilities,
   withCommandCapabilities,
@@ -17,7 +17,7 @@ import {
 import { withRuntime, withWorkspace } from "../../../runtime.js";
 import { scopeConfig } from "../flags.js";
 import { knowledgeCorpusFailures } from "../knowledge-errors.js";
-import { failKnowledgeCorpusChanging } from "./failures.js";
+import { knowledgeQueryCompletion, failKnowledgeCorpusChanging } from "./failures.js";
 
 const handleKnowledgeConceptCapabilities = Effect.fnUntraced(function* () {
   const result = yield* withLiveOperation(
@@ -31,16 +31,16 @@ const handleKnowledgeConceptCapabilities = Effect.fnUntraced(function* () {
         knowledgeCorpusFailures.KnowledgeCorpusUnavailable,
       ),
     ),
+    (result) => knowledgeQueryCompletion(result.outcome),
   );
   if (result.outcome === "corpus-changing") return yield* failKnowledgeCorpusChanging();
   const output = result.document;
-  yield* emitResult(
+  return yield* emitResult(
     output,
     KnowledgeConceptCapabilitiesOutputSchema,
     () =>
       `Knowledge discovery ${output.capabilities.contract}\nBundles  ${String(output.bundleCount)}\nConcepts ${String(output.conceptCount)}\nCorpus   ${output.corpusFingerprint}\n`,
   );
-  return processOutcome(0);
 });
 
 const capabilitiesConfig = { ...scopeConfig } as const;

@@ -15,6 +15,7 @@ import { outputSink, Dimensions } from "../screen/streams.js";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
+import { OperationExitLive, type OperationExit } from "../cli-runtime/operation-exit.js";
 import { Output, outputState } from "../screen/index.js";
 
 export interface RecordedWrite {
@@ -76,8 +77,11 @@ export const makeRecordingStreams = (options?: RecordingStreamOptions): Recordin
 export const machineScreenLayer = (
   streams: RecordingStreams,
   options?: { readonly quiet?: boolean },
-): Layer.Layer<Output> =>
-  Layer.provide(outputState({ machine: true, quiet: options?.quiet === true }), streams.layer);
+): Layer.Layer<Output | OperationExit> =>
+  Layer.merge(
+    OperationExitLive,
+    Layer.provide(outputState({ machine: true, quiet: options?.quiet === true }), streams.layer),
+  );
 
 /**
  * Production formatting and delivery through the recording
@@ -87,19 +91,22 @@ export const machineScreenLayer = (
 export const humanScreenLayer = (
   streams: RecordingStreams,
   options?: { readonly env?: NodeJS.ProcessEnv; readonly quiet?: boolean },
-): Layer.Layer<Output> => {
-  return Layer.provide(
-    Layer.unwrap(
-      Effect.map(
-        terminalPolicy.pipe(
-          Effect.provideService(
-            ConfigProvider.ConfigProvider,
-            ConfigProvider.fromEnvRecord(options?.env ?? {}, { preserveEmptyStrings: true }),
+): Layer.Layer<Output | OperationExit> => {
+  return Layer.merge(
+    OperationExitLive,
+    Layer.provide(
+      Layer.unwrap(
+        Effect.map(
+          terminalPolicy.pipe(
+            Effect.provideService(
+              ConfigProvider.ConfigProvider,
+              ConfigProvider.fromEnvRecord(options?.env ?? {}, { preserveEmptyStrings: true }),
+            ),
           ),
+          (policy) => outputState({ ...policy, quiet: options?.quiet === true }),
         ),
-        (policy) => outputState({ ...policy, quiet: options?.quiet === true }),
       ),
+      streams.layer,
     ),
-    streams.layer,
   );
 };

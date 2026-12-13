@@ -10,7 +10,7 @@ import {
 } from "@agentxm/workspace-features/knowledge-query";
 
 import { ABSENT, count, emitResult, inventoryDoc, type ViewColumn } from "../../../screen/index.js";
-import { processOutcome, withArgvTracking } from "../../../cli-runtime/index.js";
+import { withArgvTracking } from "../../../cli-runtime/index.js";
 import {
   readOnlyCapabilities,
   withCommandCapabilities,
@@ -19,7 +19,7 @@ import {
 import { withRuntime, withWorkspace } from "../../../runtime.js";
 import { scopeConfig } from "../flags.js";
 import { knowledgeConceptFailures } from "../knowledge-errors.js";
-import { failKnowledgeCorpusChanging } from "./failures.js";
+import { knowledgeQueryCompletion, failKnowledgeCorpusChanging } from "./failures.js";
 import { sanitizeKnowledgeTerminalText } from "./terminal-text.js";
 
 interface RelatedRow {
@@ -50,15 +50,11 @@ export const handleKnowledgeConceptRelated = Effect.fnUntraced(function* (
       KnowledgeDiscovery.related({ reference, maximumDepth, includeIndexBacklinks }),
       knowledgeConceptFailures,
     ),
-    (result) => ({
-      mode: "query",
-      outcome: "completed",
-      exitCode: result.outcome === "corpus-changing" ? 6 : 0,
-    }),
+    (result) => knowledgeQueryCompletion(result.outcome),
   );
   if (result.outcome === "corpus-changing") return yield* failKnowledgeCorpusChanging();
   const output = result.document;
-  yield* emitResult(output, KnowledgeConceptRelatedOutputSchema, () => {
+  return yield* emitResult(output, KnowledgeConceptRelatedOutputSchema, () => {
     const rows = output.items.map(({ depth, relation, ref, title }) => ({
       depth,
       relation,
@@ -72,7 +68,6 @@ export const handleKnowledgeConceptRelated = Effect.fnUntraced(function* (
       empty: { statement: "No related installed knowledge concepts found" },
     });
   });
-  return processOutcome(0);
 });
 
 const relatedConfig = {

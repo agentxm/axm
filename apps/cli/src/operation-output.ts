@@ -15,13 +15,11 @@ import {
   ExecutionChangeSchema,
   UnitDispositionSchema,
   UnitStateSchema,
-  awaitDrained,
   countUnitStates,
   deriveOperationOutcome,
   makeOperationResolution,
   OperationLifecycle,
   renderConfirmationRecoveryCommand,
-  settleOperation,
   unitsByStableIdentity,
   type CommandInvocation,
   type FailureSuggestedAction,
@@ -67,7 +65,6 @@ import { Verbosity } from "./cli-flags/index.js";
 import { SuggestedActionSchema } from "@agentxm/registry-protocol/unstable/suggested-action";
 import {
   setCommandSemanticProperties,
-  setOperationSettlement,
   summarizeCommandOutcome,
   type CommandOutcomeSummary,
   type SourceKind,
@@ -1317,19 +1314,6 @@ export const emitOperationResolution = (
             ],
             [resolution.failure?.metadata, ...resolution.units.map((unit) => unit.error?.metadata)],
           );
-    yield* setOperationSettlement({
-      mode: resolution.mode,
-      outcome,
-      exitCode,
-      ...(failure === undefined ? {} : { failure }),
-    });
-
-    // Live-to-settled handoff: the terminal lifecycle event lands and every
-    // lossless observer (frame collapse, machine writer) drains before the
-    // settled document prints, so the two contracts never overlap.
-    yield* settleOperation(outcome);
-    yield* awaitDrained;
-
     yield* emitResult(
       { result },
       PlanResolutionDocumentSchema,

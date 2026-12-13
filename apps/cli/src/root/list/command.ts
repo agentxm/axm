@@ -80,7 +80,10 @@ export const handleList = Effect.fn("List.handle")(function* (args: ListHandlerA
     ),
   );
   const document: ExtensionListDocument = result.document;
-  if (yield* emitDocument(screen, document, ExtensionListDocumentSchema)) return;
+  if (screen.machine) {
+    yield* emitDocument(screen, document, ExtensionListDocumentSchema);
+    return;
+  }
   const coverage = document.coverage;
   const emptyState =
     result.items.length === 0 && filter === "all" ? yield* emptyInventory() : undefined;

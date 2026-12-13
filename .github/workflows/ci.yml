@@ -253,8 +253,8 @@ jobs:
           HEAD_SHA: ${{ needs.classify.outputs.head }}
         run: git diff --check "$BASE_SHA...$HEAD_SHA" -- '*.md' '*.mdx'
 
-  verify-pr:
-    name: Verify proposed change - ${{ matrix.partition }}
+  verify-pr-preflight:
+    name: Check proposed change
     needs: classify
     if: >-
       needs.classify.outputs.change == 'true' &&
@@ -262,9 +262,96 @@ jobs:
       needs.classify.outputs.release-artifacts != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      NX_PARALLEL: "1"
+      NX_BASE: ${{ needs.classify.outputs.base }}
+      NX_HEAD: ${{ needs.classify.outputs.head }}
+    steps:
+      - &checkout-change
+        name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - &setup-source-toolchain
+        name: Set up workspace toolchain
+        uses: ./.github/actions/setup-workspace
+        with:
+          remote-cache-bypass: ${{ vars.NX_SKIP_REMOTE_CACHE }}
+          remote-cache-url: ${{ vars.NX_REMOTE_CACHE_URL }}
+          remote-cache-token: ${{ secrets.NX_REMOTE_CACHE_READ_TOKEN }}
+          install: "false"
+
+      - name: Create local main ref for release detection
+        if: github.event_name == 'pull_request'
+        run: git fetch --no-tags origin main:main
+
+      - &restore-pnpm-store
+        name: Restore pnpm store
+        id: pnpm-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/axm-ci-cache/pnpm-store
+          key: axm-ci-pnpm-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            axm-ci-pnpm-v1-${{ runner.os }}-${{ runner.arch }}-
+
+      - &install-frozen
+        name: Install frozen dependencies
+        id: install
+        env:
+          pnpm_config_store_dir: ${{ runner.temp }}/axm-ci-cache/pnpm-store
+        run: |
+          pnpm install --frozen-lockfile
+          echo "pnpm_config_store_dir=$pnpm_config_store_dir" >> "$GITHUB_ENV"
+
+      - name: Check release plan
+        id: release-plan
+        if: needs.classify.outputs.release-preparation != 'true'
+        run: pnpm run release:plan:check
+
+      - name: Check repository prerequisites
+        id: preflight
+        run: pnpm run verify:pr:preflight
+
+      - name: Report all dependency advisories
+        id: advisories
+        if: always() && steps.install.outcome == 'success'
+        continue-on-error: true
+        run: pnpm exec nx run axm:audit:report --outputStyle=static
+
+      - name: Summarize proposed-change prerequisites
+        if: always()
+        env:
+          INSTALL_OUTCOME: ${{ steps.install.outcome }}
+          RELEASE_PLAN_OUTCOME: ${{ steps.release-plan.outcome }}
+          PREFLIGHT_OUTCOME: ${{ steps.preflight.outcome }}
+          ADVISORY_OUTCOME: ${{ steps.advisories.outcome }}
+        run: |
+          {
+            echo "## Proposed-change prerequisites"
+            echo
+            echo "| Signal | Result |"
+            echo "| --- | --- |"
+            echo "| Frozen dependencies | ${INSTALL_OUTCOME:-not-run} |"
+            echo "| Release plan | ${RELEASE_PLAN_OUTCOME:-not-run} |"
+            echo "| Repository prerequisites | ${PREFLIGHT_OUTCOME:-not-run} |"
+            echo "| Advisory report (nonblocking) | ${ADVISORY_OUTCOME:-not-run} |"
+            echo "| Affected base | $NX_BASE |"
+            echo "| Verified head | $NX_HEAD |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  verify-pr:
+    name: Verify proposed change - ${{ matrix.partition }}
+    needs: [classify, verify-pr-preflight]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
     strategy:
       fail-fast: false
-      matrix:
+      matrix: &source-partitions
         include:
           - partition: workspace-features-1
             exclude: "*,!workspace-features"
@@ -290,54 +377,17 @@ jobs:
       SOURCE_EXCLUDE: ${{ matrix.exclude }}
       SOURCE_SHARD: ${{ matrix.shard }}
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
+      - *checkout-change
+      - *setup-source-toolchain
+      - *restore-pnpm-store
+      - *install-frozen
 
-      - name: Set up workspace toolchain
-        uses: ./.github/actions/setup-workspace
-        with:
-          remote-cache-bypass: ${{ vars.NX_SKIP_REMOTE_CACHE }}
-          remote-cache-url: ${{ vars.NX_REMOTE_CACHE_URL }}
-          remote-cache-token: ${{ secrets.NX_REMOTE_CACHE_READ_TOKEN }}
-          install: "false"
+      - &clear-source-evidence
+        name: Clear prior workspace evidence
+        run: rm -rf "$GITHUB_WORKSPACE/test-results"
 
-      - name: Create local main ref for release detection
-        if: github.event_name == 'pull_request'
-        run: git fetch --no-tags origin main:main
-
-      - name: Restore pnpm store
-        id: pnpm-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/axm-ci-cache/pnpm-store
-          key: axm-ci-pnpm-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: |
-            axm-ci-pnpm-v1-${{ runner.os }}-${{ runner.arch }}-
-
-      - name: Install frozen dependencies
-        id: install
-        env:
-          pnpm_config_store_dir: ${{ runner.temp }}/axm-ci-cache/pnpm-store
-        run: |
-          pnpm install --frozen-lockfile
-          echo "pnpm_config_store_dir=$pnpm_config_store_dir" >> "$GITHUB_ENV"
-
-      - name: Check release plan
-        id: release-plan
-        if: needs.classify.outputs.release-preparation != 'true'
-        run: pnpm run release:plan:check
-
-      - name: Check repository prerequisites
-        id: preflight
-        run: |
-          # Start one report set for this job; later phases preserve it.
-          rm -rf test-results
-          pnpm run verify:pr:preflight
-
-      - name: Isolate verification scratch space
+      - &isolate-source-scratch
+        name: Isolate verification scratch space
         run: |
           verification_tmp="$(mktemp -d "$RUNNER_TEMP/axm-verification.XXXXXX")"
           echo "TMPDIR=$verification_tmp" >> "$GITHUB_ENV"
@@ -400,8 +450,6 @@ jobs:
           PNPM_CACHE_HIT: ${{ steps.pnpm-cache.outputs.cache-hit }}
           PNPM_CACHE_PATH: ${{ runner.temp }}/axm-ci-cache/pnpm-store
           INSTALL_OUTCOME: ${{ steps.install.outcome }}
-          RELEASE_PLAN_OUTCOME: ${{ steps.release-plan.outcome }}
-          PREFLIGHT_OUTCOME: ${{ steps.preflight.outcome }}
           VERIFY_OUTCOME: ${{ steps.verify.outcome }}
           ARTIFACT_OUTCOME: ${{ steps.artifacts.outcome }}
           E2E_OUTCOME: ${{ steps.e2e.outcome }}
@@ -429,8 +477,6 @@ jobs:
             echo "| Signal | Result |"
             echo "| --- | --- |"
             echo "| Frozen dependencies | ${INSTALL_OUTCOME:-not-run} |"
-            echo "| Release plan | ${RELEASE_PLAN_OUTCOME:-not-run} |"
-            echo "| Repository prerequisites | ${PREFLIGHT_OUTCOME:-not-run} |"
             echo "| Affected source | ${VERIFY_OUTCOME:-not-run} |"
             echo "| Source partition | $SOURCE_PARTITION |"
             echo "| Test projects selected | ${TESTS_SELECTED:-not-run} |"
@@ -442,15 +488,10 @@ jobs:
             echo "| Affected base | $NX_BASE |"
             echo "| Verified head | $NX_HEAD |"
             echo
-            echo 'Step durations separate setup, prerequisite checks, source, artifacts, E2E, and reporting.'
+            echo 'Step durations separate setup, source, artifacts, E2E, and reporting.'
             echo "Completed Nx invocations retain timing/cache profiles in test-results-pr-$SOURCE_PARTITION: nx-source-profile.json, nx-artifacts-profile.json, and nx-e2e-profile.json."
-            echo 'Each profile covers its final Nx command; prerequisite checks and whole-job duration remain visible in the steps above.'
+            echo 'Each profile covers its final Nx command in this partition.'
           } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Report all dependency advisories
-        if: always() && steps.install.outcome == 'success'
-        continue-on-error: true
-        run: pnpm exec nx run axm:audit:report --outputStyle=static
 
       - name: Upload JUnit artifacts
         if: always()
@@ -497,22 +538,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up workspace toolchain
-        uses: ./.github/actions/setup-workspace
-        with:
-          remote-cache-bypass: ${{ vars.NX_SKIP_REMOTE_CACHE }}
-          remote-cache-url: ${{ vars.NX_REMOTE_CACHE_URL }}
-          remote-cache-token: ${{ secrets.NX_REMOTE_CACHE_READ_TOKEN }}
-          install: "false"
-
-      - name: Restore pnpm store
-        id: pnpm-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/axm-ci-cache/pnpm-store
-          key: axm-ci-pnpm-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: |
-            axm-ci-pnpm-v1-${{ runner.os }}-${{ runner.arch }}-
+      - *setup-source-toolchain
+      - *restore-pnpm-store
 
       - name: Install workspace dependencies
         env:
@@ -536,20 +563,7 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - partition: workspace-features-1
-            exclude: "*,!workspace-features"
-            shard: "1/2"
-          - partition: workspace-features-2
-            exclude: "*,!workspace-features"
-            shard: "2/2"
-          - partition: cli
-            exclude: "*,!cli"
-            shard: ""
-          - partition: remaining-projects
-            exclude: workspace-features,cli
-            shard: ""
+      matrix: *source-partitions
     permissions:
       checks: write
       contents: read
@@ -571,13 +585,8 @@ jobs:
           remote-cache-url: ${{ vars.NX_REMOTE_CACHE_URL }}
           remote-cache-token: ${{ secrets.NX_REMOTE_CACHE_READ_TOKEN }}
 
-      - name: Clear prior workspace evidence
-        run: rm -rf "$GITHUB_WORKSPACE/test-results"
-
-      - name: Isolate verification scratch space
-        run: |
-          verification_tmp="$(mktemp -d "$RUNNER_TEMP/axm-verification.XXXXXX")"
-          echo "TMPDIR=$verification_tmp" >> "$GITHUB_ENV"
+      - *clear-source-evidence
+      - *isolate-source-scratch
 
       - name: Verify workspace
         id: verify
@@ -1079,6 +1088,7 @@ jobs:
       - specification-verdict
       - extension-lint
       - documentation
+      - verify-pr-preflight
       - verify-pr
       - verify-main
       - verify-e2e

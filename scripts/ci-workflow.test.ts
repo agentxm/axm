@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 import YAML from "yaml";
+import { classifyCiChanges, requiredCiJobs } from "./classify-ci-changes.js";
 
 const repoRoot = path.resolve(fileURLToPath(new URL(".", import.meta.url)), "..");
 
@@ -36,6 +37,19 @@ const readWorkflow = (): { readonly jobs: Readonly<Record<string, unknown>> } =>
 };
 
 describe("aggregate required verification", () => {
+  it("uses the same source partitions for proposed and full verification", () => {
+    const { jobs } = readWorkflow();
+    const proposed = jobs["verify-pr"];
+    if (typeof proposed !== "object" || proposed === null || !("strategy" in proposed)) {
+      throw new Error("Proposed changes must partition the source checks.");
+    }
+    expect(proposed.strategy).toMatchObject({
+      "fail-fast": false,
+      matrix: { include: expect.any(Array) },
+    });
+    expect(jobs["verify-main"]).toMatchObject({ strategy: proposed.strategy });
+  });
+
   it("one always-run aggregate job gates on every applicable check", () => {
     const workflow = readWorkflow();
     const required = workflow.jobs["required"];
@@ -113,6 +127,28 @@ describe("aggregate required verification", () => {
           result === "success" ? 0 : 1,
         );
       }
+      const sourceJobs = requiredCiJobs(
+        classifyCiChanges(["apps/cli/src/main.ts"]),
+        "pull_request",
+      );
+      const sourceSelection = JSON.stringify(sourceJobs);
+      // Skips are ordinary for optional jobs. The classifier must make both
+      // the prerequisite and its downstream matrix mandatory for a source PR.
+      for (const job of ["verify-pr-preflight", "verify-pr"]) {
+        expect(run(sourceSelection, { ...allSuccess, [job]: { result: "skipped" } }).status).toBe(
+          1,
+        );
+      }
+      const missingPreflight = { ...allSuccess };
+      delete missingPreflight["verify-pr-preflight"];
+      expect(run(sourceSelection, missingPreflight).status).toBe(1);
+      expect(
+        run(sourceSelection, {
+          ...allSuccess,
+          "verify-pr-preflight": { result: "failure" },
+          "verify-pr": { result: "skipped" },
+        }).status,
+      ).toBe(1);
       expect(run("", allSuccess).status).toBe(1);
       expect(run("not JSON", allSuccess).status).toBe(1);
       expect(run("[]", allSuccess).status).toBe(1);

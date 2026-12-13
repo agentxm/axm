@@ -6,6 +6,7 @@ import YAML from "yaml";
 const read = (path) => readFileSync(path, "utf8");
 const errors = [];
 const ciWorkflow = read(".github/workflows/ci.yml");
+const ciJobs = YAML.parse(ciWorkflow).jobs;
 const releaseWorkflow = read(".github/workflows/publish.yml");
 const nxManifest = JSON.parse(read("nx.json"));
 const packageManifest = JSON.parse(read("package.json"));
@@ -134,22 +135,31 @@ for (const entry of workspaceManifest.minimumReleaseAgeExclude ?? []) {
   }
 }
 
-const proposedVerification =
-  /^ {2}verify-pr:[\s\S]*?(?=^ {2}warm-main-caches:)/mu.exec(ciWorkflow)?.[0] ?? "";
-const mainCacheWarming =
-  /^ {2}warm-main-caches:[\s\S]*?(?=^ {2}verify-main:)/mu.exec(ciWorkflow)?.[0] ?? "";
-if (
-  !proposedVerification.includes("uses: actions/cache/restore@") ||
-  proposedVerification.includes("uses: actions/cache/save@") ||
-  proposedVerification.includes("uses: actions/cache@")
-) {
-  errors.push("proposed-change verification must restore caches without saving them");
+const preflight = ciJobs["verify-pr-preflight"];
+const proposedVerification = ciJobs["verify-pr"];
+const mainCacheWarming = ciJobs["warm-main-caches"];
+const usesAction = (job, action) => job?.steps.some((step) => step.uses?.startsWith(`${action}@`));
+for (const job of [preflight, proposedVerification]) {
+  if (
+    !usesAction(job, "actions/cache/restore") ||
+    usesAction(job, "actions/cache/save") ||
+    usesAction(job, "actions/cache")
+  ) {
+    errors.push("proposed-change verification must restore caches without saving them");
+  }
 }
 if (
-  !mainCacheWarming.includes("uses: actions/cache/save@") ||
-  !mainCacheWarming.includes(
-    "github.event_name == 'schedule' || (inputs.verify_sha && github.ref == 'refs/heads/main')",
-  )
+  preflight?.strategy !== undefined ||
+  preflight?.["continue-on-error"] ||
+  !proposedVerification?.needs?.includes("verify-pr-preflight") ||
+  proposedVerification?.if !== undefined
+) {
+  errors.push("source partitions must depend on a single successful proposed-change preflight");
+}
+if (
+  !usesAction(mainCacheWarming, "actions/cache/save") ||
+  mainCacheWarming.if !==
+    "github.event_name == 'schedule' || (inputs.verify_sha && github.ref == 'refs/heads/main')"
 ) {
   errors.push("scheduled and exact default-branch CI must produce the shared dependency cache");
 }
@@ -189,13 +199,33 @@ requireText(
   "pnpm exec nx run axm:audit:dependencies",
   "ci:workspace must run the audit gate",
 );
-requireText(
-  proposedVerification,
-  "pnpm run verify:pr:preflight",
-  "CI must run the audited prerequisites before source verification",
-);
-requireText(ciWorkflow, "pnpm exec nx run axm:audit:report", "CI must report all advisories");
-requireText(ciWorkflow, "continue-on-error: true", "the all-advisory report must be nonblocking");
+const preflightStep = (command) => {
+  const runs = (step) => step.run?.includes(command);
+  const steps = preflight?.steps.filter(runs) ?? [];
+  if (steps.length !== 1 || proposedVerification?.steps.some(runs)) {
+    errors.push(`proposed changes must run ${command} once before partitioning`);
+  }
+  return steps[0];
+};
+const plan = preflightStep("pnpm run release:plan:check");
+const prerequisites = preflightStep("pnpm run verify:pr:preflight");
+const report = preflightStep("pnpm exec nx run axm:audit:report");
+if (
+  plan?.if !== "needs.classify.outputs.release-preparation != 'true'" ||
+  plan?.["continue-on-error"] ||
+  prerequisites?.if !== undefined ||
+  prerequisites?.["continue-on-error"]
+) {
+  errors.push(
+    "require the audited prerequisites and exempt only release preparation from planning",
+  );
+}
+if (
+  report?.if !== "always() && steps.install.outcome == 'success'" ||
+  report?.["continue-on-error"] !== true
+) {
+  errors.push("report all advisories after a successful install without blocking verification");
+}
 requireText(
   packageManifest.scripts?.ci ?? "",
   "pnpm run ci:workspace",

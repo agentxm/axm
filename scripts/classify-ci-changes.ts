@@ -253,17 +253,16 @@ export const requiredCiJobs = (
   if (event !== "pull_request" && event !== "push") return required;
 
   required.push("commit-history");
-  const selected = (check: CiCheck, job: string) => {
-    if (selection.checks[check].selected) required.push(job);
+  const selected = (check: CiCheck, ...jobs: string[]) => {
+    if (selection.checks[check].selected) required.push(...jobs);
   };
   selected("documentation", "documentation");
   selected("workflow-security", "workflow-validation");
   selected("specification-verdict", "specification-verdict");
   selected("extension-lint", "extension-lint");
-  selected("source", "verify-pr");
+  selected("source", "verify-pr-preflight", "verify-pr");
   selected("cli-e2e", "verify-e2e");
-  selected("windows", "windows-workspace");
-  selected("windows", "binary-smoke");
+  selected("windows", "windows-workspace", "binary-smoke");
   return required;
 };
 

@@ -74,6 +74,7 @@ describe("classifyCiChanges", () => {
         "commit-history",
         "specification-verdict",
         "extension-lint",
+        "verify-pr-preflight",
         "verify-pr",
         "verify-e2e",
         "windows-workspace",

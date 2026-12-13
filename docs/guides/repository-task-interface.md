@@ -187,21 +187,28 @@ automation and scheduled coverage; it is not the routine substitute for
 `verify:affected`.
 
 `verify:pr` composes that gate as `verify:pr:preflight`, `verify:affected`,
-`axm:verify-artifacts`, and `test:e2e:affected`. CI exposes the source and
-packed-artifact phases as separate steps alongside the existing CLI E2E shards,
-using the same Nx affected range for every partition. This makes setup, checks,
-source computation, packaging, and reporting durations distinguishable. The
-proposed-change job preserves a separate native Nx profile for source,
-artifacts, and remaining E2E; each profile describes its final Nx invocation,
-not earlier commands in the phase. Step outcomes remain the gate authority.
-Proposed-change prerequisites check formatting in the affected range through
-the existing Nx command; full-workspace CI retains the full formatting scan.
+`axm:verify-artifacts`, and `test:e2e:affected`. On pull requests and selected
+ordinary main revisions that require source checks, the hosted
+`verify-pr-preflight` job checks the release plan and runs `verify:pr:preflight`
+once for the affected range. Release preparation skips only the release-plan
+check. The `verify-pr` source partitions start after that job succeeds.
+Required CI checks both jobs. Each partition checks out the revision, installs
+frozen dependencies and uses the same Nx base and head as the preflight.
+
+CI exposes the source and packed-artifact phases as separate steps alongside
+the CLI E2E shards. Each proposed-change partition preserves separate native
+Nx profiles for the source, artifact and remaining E2E phases it runs.
+Each profile describes the final Nx invocation in that phase. Step outcomes
+remain the gate authority. Proposed-change prerequisites check formatting in
+the affected range. Full-workspace CI retains the full formatting scan.
 After changing formatter configuration or its toolchain, run the full
 `format:check` locally to verify its effect on unchanged files too.
+
 Hosted source verification uses native Nx project selection and Vitest file
-shards. The matrix in [CI](../../.github/workflows/ci.yml) owns the partition
-inventory. Feature static checks run on the first feature shard; each shard
-runs its owning test target with `--shard`, retaining prerequisite builds.
+shards. Proposed and full verification share the source matrix in
+[CI](../../.github/workflows/ci.yml). Feature static checks run on the first
+feature shard. Each shard runs its owning test target with `--shard`, retaining
+prerequisite builds.
 Other partitions run the complete source workflow. Global prerequisites remain
 covered by those complete workflows. A dedicated CLI partition prevents the
 CLI suite from serializing the remaining source work.
@@ -232,7 +239,8 @@ local reproduction command.
 and `ci:workspace`. It fails for high or critical advisories in production
 dependencies. Those are the classes with the clearest runtime exposure; lower
 severities and development dependencies are reported by the fresh
-`axm:audit:report` target in the proposed-change CI job. That reporting step is
+`axm:audit:report` target once in the proposed-change preflight, even if a
+check after dependency installation fails. That reporting step is
 nonblocking, so a newly published lower-severity advisory does not fail an
 unrelated pull request. A new production high advisory can fail an unrelated
 pull request; that is the deliberate detection point. Registry errors fail the

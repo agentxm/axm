@@ -36,9 +36,12 @@ describe("terminal design gallery", () => {
     "paints $label within the terminal",
     async ({ fixture, terminal, label, snapshot }) => {
       const lines = paintFixture(fixture, terminal, { colors: false });
-      // Unbroken copy targets and lines copied from child tools may exceed
-      // the terminal width. They must still appear intact in the wide report.
-      const natural = paintText(fixture.doc, { width: "unbounded", colors: false }).join("\n");
+      const plain = lines.join("\n");
+      const colored = paintFixture(fixture, terminal, { colors: true }).join("\n");
+      expect(stripTerminalFormatting(colored), label).toBe(plain);
+
+      // Only overflow needs a comparison with the unbounded document.
+      let natural: string | undefined;
       const verbatim = fixture.verbatim?.split("\n").map((line) => line.trim()) ?? [];
       for (const value of verbatim)
         expect(
@@ -53,12 +56,13 @@ describe("terminal design gallery", () => {
           const diagnosticId = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u.test(line.trim());
           if (id === undefined && !diagnosticId && !verbatim.includes(line.trim()))
             expect(line.trim(), label).toMatch(/^(?:axm |https?:\/\/)/u);
+          natural ??= paintText(fixture.doc, { width: "unbounded", colors: false }).join("\n");
           expect(natural, label).toContain(id ?? line.trim());
         }
         expect(line, `${label} trailing whitespace: ${JSON.stringify(line)}`).not.toMatch(/\s$/u);
       }
       if (snapshot) {
-        await expect(`${lines.join("\n")}\n`).toMatchFileSnapshot(`./__snapshots__/${label}.txt`);
+        await expect(`${plain}\n`).toMatchFileSnapshot(`./__snapshots__/${label}.txt`);
       }
     },
   );
@@ -74,14 +78,6 @@ describe("terminal design gallery", () => {
       );
     }).pipe(Effect.provide(NodeServices.layer)),
   );
-
-  it.each(gallery)("paints $name identically with color on and off", (fixture) => {
-    for (const terminal of sizesAt(fixture, checkWidthsOf(fixture))) {
-      const plain = paintFixture(fixture, terminal, { colors: false }).join("\n");
-      const colored = paintFixture(fixture, terminal, { colors: true }).join("\n");
-      expect(stripTerminalFormatting(colored)).toBe(plain);
-    }
-  });
 
   it.each(gallery)("paints $name with seven-bit glyphs only", (fixture) => {
     const lines = paintFixture(

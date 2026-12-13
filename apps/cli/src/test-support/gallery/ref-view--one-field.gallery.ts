@@ -14,4 +14,6 @@ const refViewOneField: Lines = [textFormat.raw({ content: "1.4.0" })];
 export default galleryModule({
   name: "ref-view--one-field",
   doc: refViewOneField,
+  verbatim: "1.4.0",
+  snapshotWidths: [80],
 });

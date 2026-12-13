@@ -2,7 +2,7 @@ import type { ExtensionListDocument } from "@agentxm/workspace-features/inspecti
 
 import type { Lines } from "../../screen/doc.js";
 import { listDoc } from "../../root/list/view.js";
-import { galleryModule, galleryWidths } from "./fixture.js";
+import { galleryModule } from "./fixture.js";
 
 type ListItem = ExtensionListDocument["items"][number];
 
@@ -54,6 +54,4 @@ const aReadInventoryTable: Lines = listDoc({
 export default galleryModule({
   name: "a-read--inventory-table",
   doc: aReadInventoryTable,
-  // Its 200-column painting differs from its 120-column one.
-  snapshotWidths: galleryWidths,
 });

@@ -162,8 +162,6 @@ interface TargetedUpdateRequest {
   readonly reinstall?: boolean;
   /** The Registry FQN, optionally carrying a version range. */
   readonly source: string;
-  /** Whether prompts may be asked while the plan is built. */
-  readonly nonInteractive: boolean;
 }
 
 /** Sweep the configured entries, optionally narrowed by type and selection. */
@@ -180,7 +178,6 @@ interface ConfiguredUpdateRequest {
   readonly selector?: ConfiguredUpdateSelector;
   readonly planName: string;
   readonly planDescription: Option.Option<string>;
-  readonly nonInteractive: boolean;
 }
 
 /** Everything `axm update` and every `<type> update` can ask for. */
@@ -416,7 +413,6 @@ const planResolvedTarget = Effect.fnUntraced(function* (args: {
   readonly reinstall: boolean;
   readonly ref: ExtensionRef;
   readonly versionRange: Option.Option<VersionRange>;
-  readonly nonInteractive: boolean;
   readonly releaseAgeEvaluation: ReleaseAgeEvaluation;
 }) {
   const { intent, ref, versionRange } = args;
@@ -477,7 +473,6 @@ const planResolvedTarget = Effect.fnUntraced(function* (args: {
         sourceKey,
         versionRange: Option.map(versionRange, (range) => range),
         force: args.reinstall,
-        nonInteractive: args.nonInteractive,
       });
     }
     case "pack": {
@@ -489,7 +484,6 @@ const planResolvedTarget = Effect.fnUntraced(function* (args: {
           ? { dependencyResolver: acceptedPackDependencyResolver(args.releaseAgeEvaluation) }
           : {}),
         versionRange,
-        nonInteractive: args.nonInteractive,
         releaseAgeEvaluation: args.releaseAgeEvaluation,
         heldRelease: TARGETED_UPDATE_HELD_RELEASE_POLICY,
       };
@@ -726,7 +720,6 @@ const prepareTargeted = Effect.fnUntraced(function* (request: TargetedUpdateRequ
                   steps: [
                     yield* buildPackMemberStep({
                       ref: yield* requirePackMemberRef(intent, selected.ref),
-                      nonInteractive: request.nonInteractive,
                       strictAgentSync: true,
                       force: request.reinstall === true,
                       toStepFailure: (yield* StepFailureConversion).toStepFailure,
@@ -744,7 +737,6 @@ const prepareTargeted = Effect.fnUntraced(function* (request: TargetedUpdateRequ
           durableRange,
           reinstall: request.reinstall === true,
           ref: selected.ref,
-          nonInteractive: request.nonInteractive,
           releaseAgeEvaluation,
           ...(targetedContext === undefined ? {} : { context: targetedContext }),
         });
@@ -803,7 +795,6 @@ const planTargetedDirect = Effect.fnUntraced(function* (args: {
   readonly durableRange: Option.Option<VersionRange>;
   readonly reinstall: boolean;
   readonly ref: ExtensionRef;
-  readonly nonInteractive: boolean;
   readonly releaseAgeEvaluation: ReleaseAgeEvaluation;
   readonly context?: TargetedUpdateContext;
 }) {
@@ -814,7 +805,6 @@ const planTargetedDirect = Effect.fnUntraced(function* (args: {
     reinstall: args.reinstall,
     ref: args.ref,
     versionRange: args.durableRange,
-    nonInteractive: args.nonInteractive,
     releaseAgeEvaluation: args.releaseAgeEvaluation,
   });
 
@@ -885,7 +875,6 @@ const prepareConfigured = Effect.fnUntraced(function* (request: ConfiguredUpdate
     type: request.type,
     planName: request.planName,
     planDescription: request.planDescription,
-    nonInteractive: request.nonInteractive,
     reinstall: request.reinstall === true,
     ...(names === undefined ? {} : { names }),
   });

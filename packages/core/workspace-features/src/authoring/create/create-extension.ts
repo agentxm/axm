@@ -178,13 +178,6 @@ interface CreatePackRequest extends CreateRequestBase {
 interface CreateMcpServerRequest extends CreateRequestBase {
   readonly type: "mcp-server";
   readonly description: Option.Option<string>;
-  /**
-   * Whether the invoking surface can prompt for a connection input the
-   * manifest requires. A new server scaffolds a placeholder package with no
-   * required inputs, so this only decides how a hand-edited manifest behaves
-   * on a second run.
-   */
-  readonly nonInteractive: boolean;
 }
 
 /** What an author asked to create. */
@@ -797,7 +790,6 @@ const prepareCreateExtension: (
         // An MCP server's canonical content is realized by the install
         // operation rather than by its manager, so the authored closure names
         // that realization instead of the manager's default.
-        const nonInteractive = request.nonInteractive;
         return authoredPackageStep(yield* McpServerManager, {
           ...common,
           ...authoredTarget({ type: "mcp-server", name }),
@@ -805,7 +797,6 @@ const prepareCreateExtension: (
           materializeInstall: (ref) =>
             materializeAuthoredMcpServer({
               ref,
-              nonInteractive,
             }),
           buildArtifact: ({ change, materialization }) =>
             authoredNativeArtifact({

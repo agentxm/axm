@@ -30,7 +30,6 @@ interface ConfiguredPackIntentArgs {
   readonly name: string;
   readonly source: string;
   readonly releaseAgeEvaluation: ConfiguredReleaseAgePolicy;
-  readonly nonInteractive: boolean;
   readonly forceCanonical?: boolean;
 }
 
@@ -70,7 +69,6 @@ export const prepareConfiguredPackIntent: (args: ConfiguredPackIntentArgs) => Ef
       Effect.mapError(configuredEntryResolutionRefused(args.name)),
     );
     const shared = {
-      nonInteractive: args.nonInteractive,
       releaseAgeEvaluation: evaluation,
       heldRelease: INSTALL_HELD_RELEASE_POLICY,
       ...(args.forceCanonical === true ? { forceCanonical: true } : {}),

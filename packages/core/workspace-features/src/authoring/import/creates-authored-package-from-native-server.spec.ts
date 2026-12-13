@@ -80,7 +80,6 @@ describe("Converting a native MCP server into an authored package", () => {
               type: "mcp-server",
               target: `@acme/mcps/${targetName}`,
               enable: true,
-              nonInteractive: true,
               discovery: nativeMcpDiscovery(created),
             });
             return yield* ImportNativeExtension.previewOrApply(candidate, applyExecution);

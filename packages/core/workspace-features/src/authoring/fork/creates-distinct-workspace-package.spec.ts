@@ -87,7 +87,6 @@ describe("Forking a managed package", () => {
         target: request.target,
         from: Option.none(),
         enable: request.enable,
-        nonInteractive: true,
       });
       return yield* ForkExtension.previewOrApply(candidate, applyExecution);
     }).pipe(Effect.scoped, Effect.provide(authoringWorkspaceLayer(target)));

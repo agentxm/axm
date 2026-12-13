@@ -34,7 +34,6 @@ describe("ImportNativeExtension", () => {
             type: "mcp-server",
             target: "@acme/mcps/context",
             enable: false,
-            nonInteractive: true,
             discovery: nativeMcpDiscovery(created),
           });
           const before = created.read(".mcp.json");
@@ -66,7 +65,6 @@ describe("ImportNativeExtension", () => {
             type: "mcp-server",
             target: "@acme/mcps/context",
             enable: true,
-            nonInteractive: true,
             discovery,
           });
           const authority = yield* NativeWriteAuthority;

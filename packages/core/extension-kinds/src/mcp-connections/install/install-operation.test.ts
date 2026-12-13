@@ -240,7 +240,6 @@ const makeOp = (
   return {
     name: "install-mcp-server",
     args: {
-      nonInteractive: true,
       ref,
       force: false,
       declaration: { name: ref.server.name, versionRange: Option.none() },

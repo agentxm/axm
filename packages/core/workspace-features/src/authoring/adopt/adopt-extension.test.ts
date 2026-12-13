@@ -100,7 +100,7 @@ describe("Adopting a workspace package", () => {
         const candidate = yield* workspaceQuery(
           Effect.gen(function* () {
             if (second) yield* observePackageContentHash(packageRoot);
-            return yield* AdoptExtension.prepare({ fqn, nonInteractive: true });
+            return yield* AdoptExtension.prepare({ fqn });
           }),
         );
         // Both forms commit to the package observed by the adoption decision.
@@ -129,7 +129,7 @@ describe("Adopting a workspace package", () => {
       yield* writer.removeAccepted("rule", "review");
       const before = created.snapshot(`${ACQUIRED}/rules/review`);
 
-      const candidate = yield* AdoptExtension.prepare({ fqn, nonInteractive: true });
+      const candidate = yield* AdoptExtension.prepare({ fqn });
       const result = yield* AdoptExtension.previewOrApply(candidate, applyExecution);
 
       expect(result.units.some((unit) => unit.state === "committed")).toBe(true);
@@ -169,7 +169,6 @@ describe("Adopting a workspace package", () => {
         const lock = created.lockfileText();
         const candidate = yield* AdoptExtension.prepare({
           fqn: "@acme/skills/review",
-          nonInteractive: true,
         });
         const result = yield* AdoptExtension.previewOrApply(candidate, applyExecution);
         expect(result.units.some((unit) => unit.state === "committed")).toBe(false);
@@ -191,7 +190,7 @@ describe("Adopting a workspace package", () => {
   ) =>
     Effect.gen(function* () {
       const { packageRoot, fqn } = yield* arrange(created, mode);
-      const prepared = yield* AdoptExtension.prepare({ fqn, nonInteractive: true });
+      const prepared = yield* AdoptExtension.prepare({ fqn });
       beforeApply(packageRoot);
       return yield* AdoptExtension.previewOrApply(prepared, applyExecution);
     }).pipe(Effect.provide(authoringWorkspaceLayer(created)));

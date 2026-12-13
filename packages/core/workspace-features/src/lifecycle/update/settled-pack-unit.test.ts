@@ -83,7 +83,6 @@ const swept = () =>
       type: Option.none(),
       planName: "Update extensions",
       planDescription: Option.none(),
-      nonInteractive: true,
     }),
   ).pipe(
     Effect.map((result) =>

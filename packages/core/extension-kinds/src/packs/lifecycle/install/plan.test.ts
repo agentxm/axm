@@ -41,9 +41,7 @@ describe("pack install source grammar", () => {
     );
 
   const parse = (owner: string, source: string) =>
-    Effect.scoped(parsePackInstallRequest({ source, nonInteractive: true })).pipe(
-      Effect.provide(workspaceOwnedBy(owner)),
-    );
+    Effect.scoped(parsePackInstallRequest(source)).pipe(Effect.provide(workspaceOwnedBy(owner)));
 
   it.effect("resolves bare pack-name@version with default owner", () =>
     Effect.gen(function* () {

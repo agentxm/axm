@@ -69,7 +69,6 @@ describe("Fork refusal", () => {
               row.fault === "different-type" ? "@acme/subagents/custom" : "@acme/skills/custom",
             from: Option.none(),
             enable: false,
-            nonInteractive: true,
           });
           return yield* ForkExtension.previewOrApply(candidate, applyExecution);
         }).pipe(Effect.scoped, Effect.provide(authoringWorkspaceLayer(created)), Effect.flip);
@@ -92,7 +91,6 @@ describe("Fork refusal", () => {
         target: "@acme/skills/custom",
         from: Option.none(),
         enable: false,
-        nonInteractive: true,
       }).pipe(Effect.scoped, Effect.provide(authoringWorkspaceLayer(created)), Effect.flip);
 
       expect(failure).toMatchObject({
@@ -109,7 +107,6 @@ describe("Fork refusal", () => {
         target: "@acme/skills/custom",
         from: Option.some("@acme/skills/second"),
         enable: false,
-        nonInteractive: true,
       }).pipe(Effect.scoped, Effect.provide(authoringWorkspaceLayer(created)));
 
       expect(candidate.sourceFqn).toBe("@acme/skills/second");

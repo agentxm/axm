@@ -66,7 +66,6 @@ describe("Opt-in activation of an imported MCP package", () => {
               type: "mcp-server",
               target: "@acme/mcps/context",
               enable: enabled,
-              nonInteractive: true,
               discovery: nativeMcpDiscovery(created),
             });
             return yield* ImportNativeExtension.previewOrApply(candidate, applyExecution);

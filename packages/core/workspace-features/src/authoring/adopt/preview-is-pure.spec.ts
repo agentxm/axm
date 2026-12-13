@@ -54,7 +54,7 @@ describe("Adopt preview purity", () => {
     return {
       environment,
       run: Effect.gen(function* () {
-        const candidate = yield* AdoptExtension.prepare({ fqn, nonInteractive: true });
+        const candidate = yield* AdoptExtension.prepare({ fqn });
         return yield* AdoptExtension.previewOrApply(candidate, previewExecution);
       }).pipe(Effect.provide(environment.layer)),
     };

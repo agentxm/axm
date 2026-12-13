@@ -55,7 +55,7 @@ describe("Adopting an authored package in place", () => {
 
   const adopt = (target: AuthoringWorkspace, fqn: string, execution: PlanExecution) =>
     Effect.gen(function* () {
-      const candidate = yield* AdoptExtension.prepare({ fqn, nonInteractive: true });
+      const candidate = yield* AdoptExtension.prepare({ fqn });
       return yield* AdoptExtension.previewOrApply(candidate, execution);
     }).pipe(Effect.provide(authoringWorkspaceLayer(target)));
 

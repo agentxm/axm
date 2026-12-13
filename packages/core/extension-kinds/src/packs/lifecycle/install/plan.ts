@@ -128,7 +128,6 @@ export interface PackInstallIntent extends PackGraphSelectionRequest {
   readonly selectedUpdate?: PackGraphSelection;
   /** All aggregate sources selected by the enclosing install, for preflight only. */
   readonly projectionRefs?: ReadonlyArray<ExtensionRef>;
-  readonly nonInteractive: boolean;
   /**
    * Reacquire the Pack's canonical content instead of reusing the installed
    * tree. Recovery sets this because the observed tree already diverged from
@@ -146,7 +145,6 @@ export interface ParsedPackInstallRequest {
   readonly inputKind:
     "name-input" | "name-input-with-version" | "registry-pattern-input" | "source-locator-input";
   readonly sourceResolution?: string;
-  readonly nonInteractive: boolean;
 }
 
 /** One pack source lookup. */
@@ -263,20 +261,13 @@ const failureDetail = (cause: unknown): string | undefined => {
 /** The reference a Pack refused for a held member release carries. */
 const HELD_PACK_RELEASE_BLOCKER_ID = "minimum-release-age";
 
-/** What a pack install command supplies before anything is parsed. */
-export interface PackInstallArgs {
-  readonly source: string;
-  readonly nonInteractive: boolean;
-}
-
 /** Read the pack source grammar: which owner, which pack, which range. */
 export const parsePackInstallRequest: (
-  args: PackInstallArgs,
+  source: string,
 ) => Effect.Effect<ParsedPackInstallRequest, OperationRefused, ResolveInstallRequirements> =
-  Effect.fnUntraced(function* (args: PackInstallArgs) {
+  Effect.fnUntraced(function* (source: string) {
     const settings = yield* SettingsReader;
-    const trimmed = args.source.trim();
-    const policy = { nonInteractive: args.nonInteractive } as const;
+    const trimmed = source.trim();
     const parsed = parseRegistryInstallTarget(trimmed, {
       expectedType: "pack",
       allowBareName: true,
@@ -309,7 +300,6 @@ export const parsePackInstallRequest: (
             packName: Option.none<ExtensionName>(),
             versionRange: Option.none<VersionRange>(),
             resolvedInput: trimmed,
-            ...policy,
           };
       }
     }
@@ -321,7 +311,6 @@ export const parsePackInstallRequest: (
         packName: Option.some(parsed.success.name),
         versionRange: Option.fromUndefinedOr(parsed.success.versionRange),
         resolvedInput: trimmed,
-        ...policy,
       };
     }
 
@@ -369,7 +358,6 @@ export const parsePackInstallRequest: (
       versionRange,
       resolvedInput,
       sourceResolution: `${trimmed} -> ${resolvedInput}`,
-      ...policy,
     };
   });
 
@@ -571,7 +559,6 @@ export const finalizePackInstallIntent = (
 ): PackInstallIntent => ({
   packToInstall: discovery.ref,
   versionRange: request.versionRange,
-  nonInteractive: request.nonInteractive,
   releaseAgeEvaluation: policy.releaseAgeEvaluation,
   heldRelease: policy.heldRelease,
 });
@@ -1005,7 +992,6 @@ export const planPackInstall: (
               authorizeDistributionSelection: true,
               nativeInsertionEligible:
                 desiredReachability(graph, targetFromRef(ref)).decision === "not-reached",
-              nonInteractive: intent.nonInteractive,
               strictAgentSync: true,
               desiredEnabled:
                 proposedGraph.nodes.find(

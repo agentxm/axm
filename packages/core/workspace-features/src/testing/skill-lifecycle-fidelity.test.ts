@@ -175,7 +175,6 @@ describe("Skill lifecycle fidelity", () => {
                 const candidate = yield* UpdateExtensions.prepare({
                   kind: "targeted",
                   source: "@acme/skills/review-package@0.2.0",
-                  nonInteractive: true,
                 });
                 if (candidate.outcome === "nothing-configured")
                   throw new Error("Expected configured Skill update");

@@ -30,12 +30,10 @@ import {
 /** `axm update <fqn>`: advance the one extension the person named. */
 export const targetedUpdateRequest = (args: {
   readonly source: string;
-  readonly nonInteractive?: boolean;
   readonly reinstall?: boolean;
 }): UpdateRequest => ({
   kind: "targeted",
   source: args.source,
-  nonInteractive: args.nonInteractive ?? true,
   reinstall: args.reinstall ?? false,
 });
 
@@ -46,7 +44,6 @@ export const configuredUpdateRequest = (args: {
   readonly nameFilters?: ReadonlyArray<string>;
   readonly planName?: string;
   readonly planDescription?: string;
-  readonly nonInteractive?: boolean;
   readonly reinstall?: boolean;
 }): UpdateRequest => ({
   kind: "configured",
@@ -62,7 +59,6 @@ export const configuredUpdateRequest = (args: {
       }),
   planName: args.planName ?? "Update extensions",
   planDescription: Option.fromUndefinedOr(args.planDescription),
-  nonInteractive: args.nonInteractive ?? true,
   reinstall: args.reinstall ?? false,
 });
 

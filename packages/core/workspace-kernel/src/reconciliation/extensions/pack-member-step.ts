@@ -67,7 +67,6 @@ export interface PackMemberStepArgs {
   readonly ref: PackMemberRef;
   readonly authorizeDistributionSelection?: boolean;
   readonly nativeInsertionEligible?: boolean;
-  readonly nonInteractive: boolean;
   /**
    * Whether an agent that cannot accept the member refuses the whole closure.
    * Install and update are strict; sync and recovery degrade and report.
@@ -263,7 +262,6 @@ export const buildPackMemberStep: (
               ...(args.nativeInsertionEligible === undefined
                 ? {}
                 : { nativeInsertionEligible: args.nativeInsertionEligible }),
-              nonInteractive: args.nonInteractive,
               force: args.force === true,
               strictAgentSync: Option.some(args.strictAgentSync),
             },

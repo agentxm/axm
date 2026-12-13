@@ -254,7 +254,6 @@ const handleTargetedUpdateBody = Effect.fn("Update.handleTargeted")(function* (
     kind: "targeted",
     reinstall: args.reinstall,
     source,
-    nonInteractive: false,
   });
   if (candidate.outcome === "nothing-configured") {
     yield* emitNoOpOutcome({

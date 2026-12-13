@@ -215,11 +215,6 @@ export interface NativeMcpDiscovery {
 interface ImportNativeMcpServerRequest extends ImportRequestBase {
   readonly type: "mcp-server";
   readonly discovery: NativeMcpDiscovery;
-  /**
-   * Whether the invoking surface can prompt for a connection input the
-   * converted manifest requires.
-   */
-  readonly nonInteractive: boolean;
 }
 
 /** What a person asked to import. */
@@ -952,7 +947,6 @@ const prepareImportNativeExtension: (
               Effect.andThen(
                 materializeAuthoredMcpServer({
                   ref,
-                  nonInteractive: request.nonInteractive,
                   // The authored declaration is the last axm.json write before this install.
                   entryJustPublished: true,
                 }),

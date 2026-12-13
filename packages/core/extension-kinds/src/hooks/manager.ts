@@ -11,7 +11,7 @@ import {
   type HookManagerService,
   acceptedResolutionFor,
   NO_MATERIALIZATION_OBSERVATION,
-  type HookMaterializationFacts,
+  type HashedMaterializationFacts,
   HookManager,
   acquireCanonicalForRef,
   verifyWorkspaceRefLocation,
@@ -91,7 +91,6 @@ import type {
   ConfiguredAgentOutcome,
   HookEvidenceStatus,
 } from "@agentxm/workspace-kernel/operations";
-import { makeWorkspaceRelativeSourcePath } from "@agentxm/extension-model/unstable/path-types";
 import type { SourceHash } from "@agentxm/extension-model/unstable/sources/source-hash";
 import {
   type HookBinding,
@@ -1543,15 +1542,6 @@ export const HookManagerLive = Layer.effect(
       );
       const packageRoot = materialized.packageRoot;
 
-      const workspaceRelativeLocalSourcePath =
-        ref.refType === "local"
-          ? makeWorkspaceRelativeSourcePath(
-              path,
-              baseDir,
-              ref.sourcePath ?? fromFileLocation(ref.location),
-            )
-          : Option.none<string>();
-
       // Otherwise a workspace package's strict walk framed the hash; any
       // other package is hashed here.
       const sourceHash = yield* operations.prepare(
@@ -1570,20 +1560,15 @@ export const HookManagerLive = Layer.effect(
       return {
         observation: NO_MATERIALIZATION_OBSERVATION,
         treeIntegrity: Option.some(materialized.treeIntegrity),
-        acquired: Option.some({
-          ref,
-          workspaceRelativeLocalSourcePath,
-          sourceHash,
-          treeIntegrity: materialized.treeIntegrity,
-        }),
-      } satisfies HookMaterializationFacts;
+        sourceHash: Option.some(sourceHash),
+      } satisfies HashedMaterializationFacts;
     });
 
     // Explicit lifecycle removal selects native registrations before discarding their package.
-    const withdrawn: HookMaterializationFacts = {
+    const withdrawn: HashedMaterializationFacts = {
       observation: NO_MATERIALIZATION_OBSERVATION,
       treeIntegrity: Option.none(),
-      acquired: Option.none(),
+      sourceHash: Option.none(),
     };
     /**
      * Select the native registrations the current output authority expects
@@ -1694,11 +1679,7 @@ export const HookManagerLive = Layer.effect(
       materializeUninstall,
       materializeDeactivate,
 
-      acceptedResolution: ({ ref, materialization }) =>
-        acceptedResolutionFor({
-          ref,
-          acquired: Option.flatMap(materialization, (facts) => facts.acquired),
-        }),
+      acceptedResolution: (args) => acceptedResolutionFor({ ...args, path, baseDir }),
     };
   }),
 );

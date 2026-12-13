@@ -28,6 +28,7 @@ import * as Context from "effect/Context";
 
 import type {
   CanonicalMaterializationRequirements,
+  HashedMaterializationFacts,
   ManagerRequirements,
   MaterializationFacts,
   MaterializationObservation,
@@ -48,7 +49,6 @@ import type {
 import type { FootprintRecorder, WorkspaceTransactionScope } from "../settlement/index.js";
 import type { McpAuth, McpBinding, McpDistribution } from "../agent-adapters/index.js";
 import type { ParsedManifestSource } from "@agentxm/extension-content";
-import type { SourceHash } from "@agentxm/extension-model/unstable/sources/source-hash";
 import type {
   ProjectionDigest,
   TreeIntegrity,
@@ -77,57 +77,17 @@ import type {
 // Per-type materialization facts
 // -----------------------------------------------------------------------------
 
-/** The content identity a canonical acquisition established, when it ran. */
-interface AcquiredContentFacts extends MaterializationFacts {
-  /** Absent for workspace-authored packages, which carry no accepted tree. */
-  readonly treeIntegrity: Option.Option<TreeIntegrity>;
-}
-
 /** What a skill materialization observed. */
-export interface SkillMaterializationFacts extends AcquiredContentFacts {
+export interface SkillMaterializationFacts extends MaterializationFacts {
   /** The realized Skill body directory, when the operation materialized its content. */
   readonly skillSrcPath?: string;
-}
-
-/** What a subagent materialization observed. */
-export interface SubagentMaterializationFacts extends AcquiredContentFacts {
-  readonly sourceHash: Option.Option<SourceHash>;
-}
-
-/** What a rule materialization observed, including the ref it accepted. */
-export interface RuleMaterializationFacts extends AcquiredContentFacts {
-  readonly acquired: Option.Option<{
-    readonly ref: RuleExtensionRef;
-    readonly workspaceRelativeLocalSourcePath: Option.Option<string>;
-    readonly sourceHash: SourceHash;
-    readonly treeIntegrity: TreeIntegrity;
-  }>;
-}
-
-/** What a hook materialization observed, including the ref it accepted. */
-export interface HookMaterializationFacts extends AcquiredContentFacts {
-  readonly acquired: Option.Option<{
-    readonly ref: HookExtensionRef;
-    readonly workspaceRelativeLocalSourcePath: Option.Option<string>;
-    readonly sourceHash: SourceHash;
-    readonly treeIntegrity: TreeIntegrity;
-  }>;
-}
-
-/** What a Knowledge materialization observed. */
-export interface KnowledgeMaterializationFacts extends MaterializationFacts {
-  readonly acquired: Option.Option<{
-    readonly workspaceRelativeLocalSourcePath: Option.Option<string>;
-    readonly sourceHash: SourceHash;
-    readonly treeIntegrity?: TreeIntegrity;
-  }>;
 }
 
 /**
  * What an MCP server materialization observed. A withdrawal also reports which
  * shared registry resolution its lockfile entry may release.
  */
-export interface McpServerMaterializationFacts extends AcquiredContentFacts {
+export interface McpServerMaterializationFacts extends MaterializationFacts {
   readonly removal: Option.Option<{
     readonly resolutionKey: Option.Option<string>;
     readonly retainShared: boolean;
@@ -320,31 +280,31 @@ export interface SubagentManagerService
   extends
     InstallMaterialization<
       SubagentExtensionRef,
-      SubagentMaterializationFacts,
+      HashedMaterializationFacts,
       ExtensionManagerFailure,
       ManagerRequirements
     >,
     AuthorMaterialization<
       SubagentExtensionRef,
-      SubagentMaterializationFacts,
+      HashedMaterializationFacts,
       ExtensionManagerFailure,
       ManagerRequirements
     >,
     SynchronizeMaterialization<
       SubagentExtensionRef,
-      SubagentMaterializationFacts,
+      HashedMaterializationFacts,
       ExtensionManagerFailure,
       ManagerRequirements
     >,
     UninstallMaterialization<
       ExtensionTargetFor<SubagentExtensionRef>,
-      SubagentMaterializationFacts,
+      HashedMaterializationFacts,
       ExtensionManagerFailure,
       ManagerRequirements
     > {
   readonly materializeDeactivate: (args: {
     readonly target: ExtensionTargetFor<SubagentExtensionRef>;
-  }) => Effect.Effect<SubagentMaterializationFacts, ExtensionManagerFailure, ManagerRequirements>;
+  }) => Effect.Effect<HashedMaterializationFacts, ExtensionManagerFailure, ManagerRequirements>;
   /** Package-specific coverage, distinct from the catalog's generic host capability. */
   readonly configuredAgentOutcomesForRef: (
     ref: SubagentExtensionRef,
@@ -409,31 +369,31 @@ export interface RuleManagerService
   extends
     InstallMaterialization<
       RuleExtensionRef,
-      RuleMaterializationFacts,
+      HashedMaterializationFacts,
       ExtensionManagerFailure,
       ManagerRequirements
     >,
     AuthorMaterialization<
       RuleExtensionRef,
-      RuleMaterializationFacts,
+      HashedMaterializationFacts,
       ExtensionManagerFailure,
       ManagerRequirements
     >,
     SynchronizeMaterialization<
       RuleExtensionRef,
-      RuleMaterializationFacts,
+      HashedMaterializationFacts,
       ExtensionManagerFailure,
       ManagerRequirements
     >,
     UninstallMaterialization<
       ExtensionTargetFor<RuleExtensionRef>,
-      RuleMaterializationFacts,
+      HashedMaterializationFacts,
       ExtensionManagerFailure,
       ManagerRequirements
     > {
   readonly materializeDeactivate: (args: {
     readonly target: ExtensionTargetFor<RuleExtensionRef>;
-  }) => Effect.Effect<RuleMaterializationFacts, ExtensionManagerFailure, ManagerRequirements>;
+  }) => Effect.Effect<HashedMaterializationFacts, ExtensionManagerFailure, ManagerRequirements>;
   readonly aggregateProjectionObservation: Effect.Effect<
     MaterializationObservation,
     ExtensionManagerFailure,
@@ -506,31 +466,31 @@ export interface HookManagerService
   extends
     InstallMaterialization<
       HookExtensionRef,
-      HookMaterializationFacts,
+      HashedMaterializationFacts,
       ExtensionManagerFailure,
       ManagerRequirements
     >,
     AuthorMaterialization<
       HookExtensionRef,
-      HookMaterializationFacts,
+      HashedMaterializationFacts,
       ExtensionManagerFailure,
       ManagerRequirements
     >,
     SynchronizeMaterialization<
       HookExtensionRef,
-      HookMaterializationFacts,
+      HashedMaterializationFacts,
       ExtensionManagerFailure,
       ManagerRequirements
     >,
     UninstallMaterialization<
       ExtensionTargetFor<HookExtensionRef>,
-      HookMaterializationFacts,
+      HashedMaterializationFacts,
       ExtensionManagerFailure,
       ManagerRequirements
     > {
   readonly materializeDeactivate: (args: {
     readonly target: ExtensionTargetFor<HookExtensionRef>;
-  }) => Effect.Effect<HookMaterializationFacts, ExtensionManagerFailure, ManagerRequirements>;
+  }) => Effect.Effect<HashedMaterializationFacts, ExtensionManagerFailure, ManagerRequirements>;
   readonly prepareProjection: (
     refs: ReadonlyArray<HookExtensionRef>,
     options?: NativeProjectionOptions,
@@ -615,31 +575,31 @@ export interface KnowledgeManagerService
   extends
     InstallMaterialization<
       KnowledgeExtensionRef,
-      KnowledgeMaterializationFacts,
+      HashedMaterializationFacts,
       ExtensionManagerFailure,
       ManagerRequirements
     >,
     AuthorMaterialization<
       KnowledgeExtensionRef,
-      KnowledgeMaterializationFacts,
+      HashedMaterializationFacts,
       ExtensionManagerFailure,
       ManagerRequirements
     >,
     SynchronizeMaterialization<
       KnowledgeExtensionRef,
-      KnowledgeMaterializationFacts,
+      HashedMaterializationFacts,
       ExtensionManagerFailure,
       ManagerRequirements
     >,
     UninstallMaterialization<
       ExtensionTargetFor<KnowledgeExtensionRef>,
-      KnowledgeMaterializationFacts,
+      HashedMaterializationFacts,
       ExtensionManagerFailure,
       ManagerRequirements
     > {
   readonly materializeDeactivate: (args: {
     readonly target: ExtensionTargetFor<KnowledgeExtensionRef>;
-  }) => Effect.Effect<KnowledgeMaterializationFacts, ExtensionManagerFailure, ManagerRequirements>;
+  }) => Effect.Effect<HashedMaterializationFacts, ExtensionManagerFailure, ManagerRequirements>;
   readonly aggregateProjectionObservation: Effect.Effect<
     MaterializationObservation,
     ExtensionManagerFailure,

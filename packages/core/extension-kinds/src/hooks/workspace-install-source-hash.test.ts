@@ -165,7 +165,7 @@ const listedInstall = Effect.gen(function* () {
         ref,
         ...(preparedSourceHash === undefined ? {} : { preparedSourceHash }),
       });
-      return Option.map(facts.acquired, (acquired) => acquired.sourceHash);
+      return facts.sourceHash;
     });
   return { listed: { root: ref.location, hash: ref.sourceHash }, install };
 });

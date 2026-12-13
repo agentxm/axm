@@ -47,7 +47,6 @@ export const NO_MATERIALIZATION_FACTS = {
   observation: NO_MATERIALIZATION_OBSERVATION,
   treeIntegrity: Option.none(),
   sourceHash: Option.none(),
-  acquired: Option.none(),
   removal: Option.none(),
 } as const;
 

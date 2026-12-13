@@ -1,6 +1,8 @@
 /** Native materialization output and adapter requirements. */
 import type * as FileSystem from "effect/FileSystem";
+import type * as Option from "effect/Option";
 import type * as Path from "effect/Path";
+import type { SourceHash } from "@agentxm/extension-model/unstable/sources/source-hash";
 import type { RegistryClientFactory } from "@agentxm/registry-client";
 
 import type { NativeWriteAuthority } from "../agent-adapters/index.js";
@@ -10,6 +12,7 @@ import type {
   DesiredStateReader,
   LockfileReader,
   SettingsReader,
+  TreeIntegrity,
   WorkspaceLocation,
 } from "../workspace-state/index.js";
 
@@ -50,11 +53,16 @@ export const NO_MATERIALIZATION_OBSERVATION: MaterializationObservation = {
 };
 
 /**
- * What native materialization observed. Each projecting kind extends this with the
- * content identity its own settings and lockfile writes need; the closure
- * recipes carry the value from `materializeInstall` to those writes and to the
- * step's artifact without inspecting the extension.
+ * The result a projecting manager carries from `materializeInstall` to the
+ * settings and lockfile writes and the step's artifact.
  */
 export interface MaterializationFacts {
   readonly observation: MaterializationObservation;
+  /** The integrity of the materialized tree, when the manager measured it. */
+  readonly treeIntegrity: Option.Option<TreeIntegrity>;
+}
+
+/** A package install that also observes the source content hash. */
+export interface HashedMaterializationFacts extends MaterializationFacts {
+  readonly sourceHash: Option.Option<SourceHash>;
 }

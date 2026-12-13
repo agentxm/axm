@@ -52,7 +52,7 @@ import {
   acceptedResolutionFor,
   type ManagerRequirements,
   NO_MATERIALIZATION_OBSERVATION,
-  type KnowledgeMaterializationFacts,
+  type HashedMaterializationFacts,
   type ExtensionManagerFailure,
   KnowledgeManager,
   type KnowledgeManagerService,
@@ -96,10 +96,7 @@ import {
   assertNativeMutationWithinRoots,
   nativeAuthorityRoots,
 } from "@agentxm/workspace-kernel/locations";
-import {
-  makeWorkspaceRelativeSourcePath,
-  makeWorkspaceRelativePath,
-} from "@agentxm/extension-model/unstable/path-types";
+import { makeWorkspaceRelativePath } from "@agentxm/extension-model/unstable/path-types";
 
 import { withSharedGitDiscoveryCheckouts } from "@agentxm/workspace-kernel/sources";
 import {
@@ -174,23 +171,10 @@ export const KnowledgeManagerLive = Layer.effect(
     const baseDir = location.baseDir;
     const lastProjection = yield* Ref.make(NO_MATERIALIZATION_OBSERVATION);
 
-    const acquiredFacts = (
-      prepared: {
-        readonly sourceHash: SourceHash;
-        readonly treeIntegrity?: TreeIntegrity;
-      },
-      workspaceRelativeLocalSourcePath: Option.Option<string>,
-    ): KnowledgeMaterializationFacts => ({
+    const withdrawn: HashedMaterializationFacts = {
       observation: NO_MATERIALIZATION_OBSERVATION,
-      acquired: Option.some({
-        workspaceRelativeLocalSourcePath,
-        sourceHash: prepared.sourceHash,
-        ...(prepared.treeIntegrity === undefined ? {} : { treeIntegrity: prepared.treeIntegrity }),
-      }),
-    });
-    const withdrawn: KnowledgeMaterializationFacts = {
-      observation: NO_MATERIALIZATION_OBSERVATION,
-      acquired: Option.none(),
+      sourceHash: Option.none(),
+      treeIntegrity: Option.none(),
     };
 
     const canonicalPathForRef = (ref: KnowledgeExtensionRef): string =>
@@ -1262,17 +1246,13 @@ export const KnowledgeManagerLive = Layer.effect(
     const acquireCanonical: KnowledgeManagerService["materializeInstall"] = Effect.fn(
       "KnowledgeManager.materializeInstall",
     )(function* ({ ref, force, nativeInsertionEligible }) {
-      const workspaceRelativeLocalSourcePath =
-        ref.refType === "local"
-          ? makeWorkspaceRelativeSourcePath(
-              path,
-              baseDir,
-              ref.sourcePath ?? fromFileLocation(ref.location),
-            )
-          : Option.none<string>();
       const prepared = yield* preparePackage(ref, force === true, nativeInsertionEligible);
       yield* prepared.commit;
-      return acquiredFacts(prepared, workspaceRelativeLocalSourcePath);
+      return {
+        observation: NO_MATERIALIZATION_OBSERVATION,
+        sourceHash: Option.some(prepared.sourceHash),
+        treeIntegrity: Option.fromUndefinedOr(prepared.treeIntegrity),
+      };
     }, Effect.scoped);
 
     return {
@@ -1323,17 +1303,7 @@ export const KnowledgeManagerLive = Layer.effect(
         }),
       materializeUninstall,
       materializeDeactivate,
-      acceptedResolution: ({ ref, materialization }) =>
-        acceptedResolutionFor({
-          ref,
-          acquired: Option.flatMap(materialization, (facts) =>
-            Option.flatMap(facts.acquired, ({ treeIntegrity, ...identity }) =>
-              treeIntegrity === undefined
-                ? Option.none()
-                : Option.some({ ...identity, treeIntegrity }),
-            ),
-          ),
-        }),
+      acceptedResolution: (args) => acceptedResolutionFor({ ...args, path, baseDir }),
     } satisfies KnowledgeManagerService;
   }),
 );

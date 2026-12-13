@@ -6,7 +6,7 @@ import {
   RuleManager,
   type MaterializationObservation,
   NO_MATERIALIZATION_OBSERVATION,
-  type RuleMaterializationFacts,
+  type HashedMaterializationFacts,
   acquireCanonicalForRef,
   verifyWorkspaceRefLocation,
   captureManagerServices,
@@ -67,10 +67,7 @@ import {
 } from "@agentxm/workspace-kernel/projection";
 import { decodeExtensionNameSync, formatFqn } from "@agentxm/extension-model/unstable/extensions";
 import { parseFrontmatterEffect } from "@agentxm/extension-content";
-import {
-  makeWorkspaceRelativeSourcePath,
-  makeWorkspaceRelativePath,
-} from "@agentxm/extension-model/unstable/path-types";
+import { makeWorkspaceRelativePath } from "@agentxm/extension-model/unstable/path-types";
 import {
   RULE_BODY_FILENAME,
   type RuleManifest,
@@ -687,14 +684,6 @@ export const RuleManagerLive = Layer.effect(
         Option.isNone(preparedHash),
       );
       const packageRoot = materialized.packageRoot;
-      const workspaceRelativeLocalSourcePath =
-        ref.refType === "local"
-          ? makeWorkspaceRelativeSourcePath(
-              path,
-              baseDir,
-              ref.sourcePath ?? fromFileLocation(ref.location),
-            )
-          : Option.none<string>();
 
       // Otherwise a workspace package's strict walk framed the hash; any
       // other package is hashed here.
@@ -714,21 +703,16 @@ export const RuleManagerLive = Layer.effect(
       return {
         observation: NO_MATERIALIZATION_OBSERVATION,
         treeIntegrity: Option.some(materialized.treeIntegrity),
-        acquired: Option.some({
-          ref,
-          workspaceRelativeLocalSourcePath,
-          sourceHash,
-          treeIntegrity: materialized.treeIntegrity,
-        }),
-      } satisfies RuleMaterializationFacts;
+        sourceHash: Option.some(sourceHash),
+      } satisfies HashedMaterializationFacts;
     });
 
     // Canonical removal only. The shared operation flow re-renders the region
     // after settings and lock removal, once the target has left the graph.
-    const withdrawn: RuleMaterializationFacts = {
+    const withdrawn: HashedMaterializationFacts = {
       observation: NO_MATERIALIZATION_OBSERVATION,
       treeIntegrity: Option.none(),
-      acquired: Option.none(),
+      sourceHash: Option.none(),
     };
     const materializeUninstall: RuleManagerService["materializeUninstall"] = Effect.fn(
       "RuleManager.materializeUninstall",
@@ -792,11 +776,7 @@ export const RuleManagerLive = Layer.effect(
       materializeUninstall,
       materializeDeactivate,
 
-      acceptedResolution: ({ ref, materialization }) =>
-        acceptedResolutionFor({
-          ref,
-          acquired: Option.flatMap(materialization, (facts) => facts.acquired),
-        }),
+      acceptedResolution: (args) => acceptedResolutionFor({ ...args, path, baseDir }),
     } satisfies RuleManagerService;
   }),
 );

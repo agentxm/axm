@@ -222,10 +222,9 @@ describe("portable React Router skill acquisition", () => {
       }
       const resolution = yield* acceptedResolutionFor({
         ref,
-        acquired: Option.some({
-          treeIntegrity: materialized.treeIntegrity,
-          workspaceRelativeLocalSourcePath: Option.none(),
-        }),
+        path: pathService,
+        baseDir: tempDir,
+        materialization: Option.some({ treeIntegrity: Option.some(materialized.treeIntegrity) }),
       });
       const lockEntry = Option.getOrUndefined(resolution)?.entry;
       expect(lockEntry).toMatchObject({

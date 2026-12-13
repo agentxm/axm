@@ -13,6 +13,9 @@
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import type * as Path from "effect/Path";
+import { fromFileLocation } from "@agentxm/host-primitives";
+import { makeWorkspaceRelativeSourcePath } from "@agentxm/extension-model/unstable/path-types";
 import { extensionTypeToPlural } from "@agentxm/extension-model/unstable/extensions/common";
 import type { InstallableExtensionType } from "@agentxm/extension-model/unstable/extensions/installable-types";
 import { extensionRefName } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
@@ -35,6 +38,7 @@ import {
   type SubagentLockEntry,
   type TreeIntegrity,
 } from "../workspace-state/index.js";
+import type { MaterializationFacts } from "./manager-contract.js";
 
 /**
  * A lock entry was requested for an acquired extension whose install left no
@@ -45,11 +49,9 @@ export class InstallStateMissing extends Data.TaggedError("InstallStateMissing")
   readonly name: string;
 }> {}
 
-/** The content identity a canonical acquisition established, as the lockfile records it. */
-interface AcquiredContentIdentity {
-  readonly treeIntegrity: TreeIntegrity;
-  /** Workspace-root-relative local source path; `None` for non-local refs. */
-  readonly workspaceRelativeLocalSourcePath: Option.Option<string>;
+interface ResolutionWorkspace {
+  readonly path: Path.Path;
+  readonly baseDir: string;
 }
 
 type AcquirableRef =
@@ -61,10 +63,9 @@ type AcquirableRef =
 
 type AcquiredRef = Exclude<AcquirableRef, { readonly refType: "workspace" }>;
 
-interface AcceptedResolutionInput<TRef extends AcquirableRef> {
+interface AcceptedResolutionInput<TRef extends AcquirableRef> extends ResolutionWorkspace {
   readonly ref: TRef;
-  /** What acquisition established; `None` when no acquisition ran or it left no identity. */
-  readonly acquired: Option.Option<AcquiredContentIdentity>;
+  readonly materialization: Option.Option<Pick<MaterializationFacts, "treeIntegrity">>;
 }
 
 type AcceptedResolutionEffect<TEntry> = Effect.Effect<
@@ -77,7 +78,11 @@ type AcceptedResolutionEffect<TEntry> = Effect.Effect<
  * content identity. Only a skill may omit its owner (a portable skill), so
  * only a skill can produce an entry without one.
  */
-const lockEntry = (ref: AcquiredRef, acquired: AcquiredContentIdentity): SkillLockEntry => {
+const lockEntry = (
+  ref: AcquiredRef,
+  treeIntegrity: TreeIntegrity,
+  workspace: ResolutionWorkspace,
+): SkillLockEntry => {
   switch (ref.refType) {
     case "http":
       return {
@@ -89,7 +94,7 @@ const lockEntry = (ref: AcquiredRef, acquired: AcquiredContentIdentity): SkillLo
         },
         identity: { name: ref.name, ...(ref.owner === undefined ? {} : { owner: ref.owner }) },
         resolved: ref.snapshot,
-        treeIntegrity: acquired.treeIntegrity,
+        treeIntegrity,
       };
     case "git-hosted": {
       const selection = {
@@ -98,7 +103,7 @@ const lockEntry = (ref: AcquiredRef, acquired: AcquiredContentIdentity): SkillLo
         commit: ref.gitCommitSha,
         tree: ref.gitTreeSha,
         name: ref.name,
-        treeIntegrity: acquired.treeIntegrity,
+        treeIntegrity,
       };
       const entry =
         ref.owner === undefined
@@ -115,7 +120,14 @@ const lockEntry = (ref: AcquiredRef, acquired: AcquiredContentIdentity): SkillLo
     case "local": {
       const path =
         ref.sourcePath ??
-        Option.getOrElse(acquired.workspaceRelativeLocalSourcePath, () => ref.source.path);
+        Option.getOrElse(
+          makeWorkspaceRelativeSourcePath(
+            workspace.path,
+            workspace.baseDir,
+            fromFileLocation(ref.location),
+          ),
+          () => ref.source.path,
+        );
       return ref.owner === undefined
         ? {
             source: {
@@ -124,13 +136,13 @@ const lockEntry = (ref: AcquiredRef, acquired: AcquiredContentIdentity): SkillLo
               ...(ref.distribution === undefined ? {} : { distribution: ref.distribution }),
             },
             identity: { name: ref.name },
-            resolved: { tree: acquired.treeIntegrity },
-            treeIntegrity: acquired.treeIntegrity,
+            resolved: { tree: treeIntegrity },
+            treeIntegrity,
           }
         : pathSourceLockFields({
             path,
             name: ref.name,
-            treeIntegrity: acquired.treeIntegrity,
+            treeIntegrity,
             owner: ref.owner,
           });
     }
@@ -142,7 +154,7 @@ const lockEntry = (ref: AcquiredRef, acquired: AcquiredContentIdentity): SkillLo
         version: ref.version,
         integrity: Option.getOrElse(ref.integrity, () => ""),
         publisherBindingId: ref.publisherBindingId,
-        treeIntegrity: acquired.treeIntegrity,
+        treeIntegrity,
       });
   }
 };
@@ -163,10 +175,11 @@ const lockEntry = (ref: AcquiredRef, acquired: AcquiredContentIdentity): SkillLo
  * import type { WorkspaceSkillRef } from "@agentxm/extension-model/unstable/extensions/refs/skill"
  * import { acceptedResolutionFor } from "@agentxm/workspace-kernel/materialization"
  * import * as Option from "effect/Option"
+ * import type * as Path from "effect/Path"
  *
  * // A workspace skill has no acquired tree and needs no lock entry.
- * const workspaceEntry = (ref: WorkspaceSkillRef) =>
- *   acceptedResolutionFor({ ref, acquired: Option.none() })
+ * const workspaceEntry = (ref: WorkspaceSkillRef, path: Path.Path, baseDir: string) =>
+ *   acceptedResolutionFor({ ref, path, baseDir, materialization: Option.none() })
  * ```
  */
 export function acceptedResolutionFor(
@@ -187,11 +200,12 @@ export function acceptedResolutionFor(
 export function acceptedResolutionFor(
   input: AcceptedResolutionInput<AcquirableRef>,
 ): AcceptedResolutionEffect<SkillLockEntry> {
-  const { ref, acquired } = input;
+  const { ref, materialization } = input;
   return Effect.gen(function* () {
     if (ref.refType === "workspace") return Option.none();
     const name = extensionRefName(ref);
-    if (Option.isNone(acquired)) {
+    const treeIntegrity = Option.flatMap(materialization, (facts) => facts.treeIntegrity);
+    if (Option.isNone(treeIntegrity)) {
       return yield* new InstallStateMissing({ type: ref.type, name });
     }
     if (ref.refType === "registry") {
@@ -200,6 +214,6 @@ export function acceptedResolutionFor(
         ref.version,
       );
     }
-    return Option.some({ key: name, entry: lockEntry(ref, acquired.value) });
+    return Option.some({ key: name, entry: lockEntry(ref, treeIntegrity.value, input) });
   });
 }

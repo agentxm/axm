@@ -21,6 +21,7 @@ export {
   // declaration emit must be able to; knip skips exports tagged public.
   /** @public */
   type CanonicalMaterializationRequirements,
+  type HashedMaterializationFacts,
   type ManagerRequirements,
   type MaterializationObservation,
 } from "./manager-contract.js";
@@ -50,9 +51,7 @@ export {
   type HookManagerService,
   type PreparedHookProjection,
   type PreparedHookWriterRoutes,
-  type HookMaterializationFacts,
   type KnowledgeManagerService,
-  type KnowledgeMaterializationFacts,
   type KnowledgeSyncResult,
   type InstallMcpServerOperation,
   type McpConnectionInstallRequirements,
@@ -60,10 +59,8 @@ export {
   type McpServerManagerService,
   type PackMaterializationFacts,
   type RuleManagerService,
-  type RuleMaterializationFacts,
   type SkillMaterializationFacts,
   type SubagentManagerService,
-  type SubagentMaterializationFacts,
 } from "./managers.js";
 
 // Failure vocabulary

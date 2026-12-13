@@ -18,7 +18,6 @@ import {
 } from "@agentxm/extension-content";
 import type { SubagentExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/subagent";
 import { isConfigurableAgentId } from "@agentxm/extension-model/unstable/agent-capabilities/identity";
-import { makeWorkspaceRelativeSourcePath } from "@agentxm/extension-model/unstable/path-types";
 import {
   assertNativeMutationWithinRoots,
   combineNativeLocationOutcomes,
@@ -48,7 +47,7 @@ import {
 import {
   SubagentManager,
   type SubagentManagerService,
-  type SubagentMaterializationFacts,
+  type HashedMaterializationFacts,
   acceptedResolutionFor,
   acquireCanonicalForRef,
   verifyWorkspaceRefLocation,
@@ -940,7 +939,7 @@ export const SubagentManagerLive = Layer.effect(
             .map(({ file }) => ({ path: file.unit, agentIds: file.agentIds }))
             .sort((a, b) => a.path.localeCompare(b.path)),
         },
-      } satisfies SubagentMaterializationFacts;
+      } satisfies HashedMaterializationFacts;
     });
     const makeMaterializeRemoval = (
       retainCanonical: boolean,
@@ -1263,31 +1262,10 @@ export const SubagentManagerLive = Layer.effect(
         }),
       materializeUninstall: makeMaterializeRemoval(false),
       materializeDeactivate: makeMaterializeRemoval(true),
-      acceptedResolution: Effect.fn("SubagentManager.acceptedResolution")(function* ({
-        ref,
-        materialization,
-      }: {
-        readonly ref: SubagentExtensionRef;
-        readonly materialization: Option.Option<SubagentMaterializationFacts>;
-      }) {
-        const workspaceRelativeLocalSourcePath =
-          ref.refType === "local"
-            ? makeWorkspaceRelativeSourcePath(
-                path,
-                baseDir,
-                ref.sourcePath ?? fromFileLocation(ref.location),
-              )
-            : Option.none();
-        return yield* acceptedResolutionFor({
-          ref,
-          acquired: Option.map(
-            Option.flatMap(materialization, (facts) =>
-              Option.map(facts.treeIntegrity, (treeIntegrity) => ({ treeIntegrity })),
-            ),
-            (identity) => ({ ...identity, workspaceRelativeLocalSourcePath }),
-          ),
-        });
-      }),
+      acceptedResolution: Effect.fn("SubagentManager.acceptedResolution")(
+        (args: Parameters<SubagentManagerService["acceptedResolution"]>[0]) =>
+          acceptedResolutionFor({ ...args, path, baseDir }),
+      ),
     } satisfies SubagentManagerService;
   }),
 );

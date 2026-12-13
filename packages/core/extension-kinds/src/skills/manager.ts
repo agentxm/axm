@@ -22,7 +22,6 @@ import {
  */
 
 import * as FileSystem from "effect/FileSystem";
-import { fromFileLocation } from "@agentxm/host-primitives";
 import * as Path from "effect/Path";
 import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
@@ -46,7 +45,6 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
 import type { SkillExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/skill";
-import { makeWorkspaceRelativeSourcePath } from "@agentxm/extension-model/unstable/path-types";
 import { SkillDefinitionInvalid } from "./errors.js";
 import {
   CodingAgentRepository,
@@ -623,31 +621,10 @@ export const SkillManagerLive = Layer.effect(
       prepareUninstall,
       materializeDeactivate,
 
-      acceptedResolution: Effect.fn("SkillManager.acceptedResolution")(function* ({
-        ref,
-        materialization,
-      }: {
-        readonly ref: SkillExtensionRef;
-        readonly materialization: Option.Option<SkillMaterializationFacts>;
-      }) {
-        const workspaceRelativeLocalSourcePath =
-          ref.refType === "local"
-            ? makeWorkspaceRelativeSourcePath(
-                path,
-                baseDir,
-                ref.sourcePath ?? fromFileLocation(ref.location),
-              )
-            : Option.none();
-        return yield* acceptedResolutionFor({
-          ref,
-          acquired: Option.map(
-            Option.flatMap(materialization, (facts) =>
-              Option.map(facts.treeIntegrity, (treeIntegrity) => ({ treeIntegrity })),
-            ),
-            (identity) => ({ ...identity, workspaceRelativeLocalSourcePath }),
-          ),
-        });
-      }),
+      acceptedResolution: Effect.fn("SkillManager.acceptedResolution")(
+        (args: Parameters<SkillManagerService["acceptedResolution"]>[0]) =>
+          acceptedResolutionFor({ ...args, path, baseDir }),
+      ),
     } satisfies SkillManagerService;
   }),
 );

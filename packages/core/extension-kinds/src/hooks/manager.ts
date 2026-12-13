@@ -14,7 +14,8 @@ import {
   type HashedMaterializationFacts,
   HookManager,
   acquireCanonicalForRef,
-  verifyWorkspaceRefLocation,
+  materializeWorkspacePackage,
+  observeInstalledPackage,
   captureManagerServices,
   makeBaseManagerMembers,
   listMaterializableFromAccepted,
@@ -413,37 +414,12 @@ export const HookManagerLive = Layer.effect(
     // so the closure reads back what the render projected.
     const lastProjection = yield* Ref.make(NO_MATERIALIZATION_OBSERVATION);
 
-    // Serialize re-materialization of the same package within a process: sync
-    // renders every agent target concurrently, and each render pass materializes
-    // the same hook extensions, so without this the remove+copy steps race on one
-    // package dir.
-    const materializePackage = (
-      ref: HookExtensionRef,
-      force: boolean,
-      nativeInsertionEligible: boolean,
-      frameContentHash: boolean,
-    ) =>
-      Effect.scoped(
-        Effect.flatMap(
-          RcMap.get(packageMaterializeLocks, `${baseDir}\u0000${ref.hook.name}`),
-          (lock) =>
-            lock.withPermits(1)(
-              materializePackageUnlocked(ref, force, nativeInsertionEligible, frameContentHash),
-            ),
-        ),
-      );
-
-    /**
-     * The package root and its materialized-tree integrity. A workspace
-     * package's strict walk also frames its package content hash when
-     * `frameContentHash` is set; every other package hashes nothing here.
-     */
-    const materializePackageUnlocked = (
-      ref: HookExtensionRef,
-      force: boolean,
-      nativeInsertionEligible: boolean,
-      frameContentHash: boolean,
-    ) =>
+    const materializePackage = ({
+      ref,
+      force,
+      nativeInsertionEligible,
+      preparedSourceHash,
+    }: Parameters<HookManagerService["materializeInstall"]>[0]) =>
       Effect.gen(function* () {
         const canonicalPath = computeExtensionPathsForLayout(
           path.join,
@@ -453,42 +429,30 @@ export const HookManagerLive = Layer.effect(
           ref.name,
         ).canonicalPath;
         if (ref.refType === "workspace") {
-          yield* verifyWorkspaceRefLocation({
-            ref,
-            scope: location.scope,
-            canonicalPath,
-            invalid: (detail) => new HookDefinitionInvalid({ detail }),
-          });
-          if (!frameContentHash)
-            return {
-              packageRoot: ref.location,
-              treeIntegrity: yield* provide(computeMaterializedTreeIntegrity(ref.location)),
-              contentHash: Option.none<SourceHash>(),
-            };
-          const digests = yield* provide(computeMaterializedTreeDigests(ref.location));
-          return {
-            packageRoot: ref.location,
-            treeIntegrity: digests.treeIntegrity,
-            contentHash: Option.some(digests.contentHash),
-          };
+          return yield* provide(
+            materializeWorkspacePackage(
+              {
+                ref,
+                scope: location.scope,
+                canonicalPath,
+                invalid: (detail) => new HookDefinitionInvalid({ detail }),
+              },
+              preparedSourceHash,
+            ),
+          );
         }
-        const acquired = yield* acquireCanonicalForRef({
+        return yield* acquireCanonicalForRef({
           ref,
           baseDir,
           canonicalPath,
           accepted: yield* lockfile.entry("hook", ref.hook.name),
-          force,
-          nativeInsertionEligible,
+          force: force === true,
+          nativeInsertionEligible: nativeInsertionEligible === true,
           copyFailure: {
             code: "validation",
             detail: (target) => `Failed to copy hook extension files to ${target}`,
           },
         });
-        return {
-          packageRoot: acquired.packageRoot,
-          treeIntegrity: acquired.treeIntegrity,
-          contentHash: Option.none<SourceHash>(),
-        };
       });
 
     const readManifest = (packageRoot: string) =>
@@ -1524,44 +1488,19 @@ export const HookManagerLive = Layer.effect(
 
     const materializeInstall: HookManagerService["materializeInstall"] = Effect.fn(
       "HookManager.materializeInstall",
-    )(function* ({ ref, force, nativeInsertionEligible, preparedSourceHash }) {
-      // A caller's hash of this exact workspace package root stands for the
-      // hash here: nothing in this install writes the package tree. A
-      // workspace package's root is its location.
-      const preparedHash =
-        ref.refType === "workspace" &&
-        preparedSourceHash !== undefined &&
-        path.resolve(preparedSourceHash.root) === path.resolve(ref.location)
-          ? Option.some(preparedSourceHash.hash)
-          : Option.none<SourceHash>();
-      const materialized = yield* materializePackage(
-        ref,
-        force === true,
-        nativeInsertionEligible === true,
-        Option.isNone(preparedHash),
+    )(function* (args) {
+      // Concurrent renders can install the same Hook. Serialize only its
+      // package replacement and release the permit before reading the manifest.
+      const materialized = yield* Effect.scoped(
+        Effect.flatMap(
+          RcMap.get(packageMaterializeLocks, `${baseDir}\u0000${args.ref.hook.name}`),
+          (lock) => lock.withPermits(1)(materializePackage(args)),
+        ),
       );
-      const packageRoot = materialized.packageRoot;
-
-      // Otherwise a workspace package's strict walk framed the hash; any
-      // other package is hashed here.
-      const sourceHash = yield* operations.prepare(
+      return yield* operations.prepare(
         "observations",
-        Effect.gen(function* () {
-          yield* readManifest(packageRoot);
-          return yield* Option.match(
-            Option.orElse(preparedHash, () => materialized.contentHash),
-            {
-              onSome: Effect.succeed,
-              onNone: () => observePackageContentHash(packageRoot),
-            },
-          );
-        }),
+        observeInstalledPackage(materialized, readManifest),
       );
-      return {
-        observation: NO_MATERIALIZATION_OBSERVATION,
-        treeIntegrity: Option.some(materialized.treeIntegrity),
-        sourceHash: Option.some(sourceHash),
-      } satisfies HashedMaterializationFacts;
     });
 
     // Explicit lifecycle removal selects native registrations before discarding their package.

@@ -15,7 +15,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { RegistryTransportTest } from "@agentxm/registry-client/testing";
-import { NativePlatformTest } from "@agentxm/workspace-kernel/locations/testing";
+import { NativePlatformTest, workObservations } from "@agentxm/workspace-kernel/locations/testing";
 import { RuleManager } from "@agentxm/workspace-kernel/materialization";
 import { WorkspaceFileWriteLocksLive } from "@agentxm/workspace-kernel/settlement/live";
 import {
@@ -145,19 +145,28 @@ const listedInstall = Effect.gen(function* () {
         ...(preparedSourceHash === undefined ? {} : { preparedSourceHash }),
       })
       .pipe(Effect.map((facts) => facts.sourceHash));
-  return install;
+  return { listed: { root: ref.location, hash: ref.sourceHash }, install };
 });
 
 describe("RuleManager.materializeInstall of a workspace-authored package", () => {
-  it.effect("never records a hash handed over for another package root", () => {
+  it.effect("computes the package hash only when the listed root differs", () => {
     const root = writeAuthoredPackage();
     const elsewhere = nodePath.join(baseDir, "elsewhere");
     writeFiles(elsewhere, { "other.txt": "other\n" });
     return Effect.gen(function* () {
-      const install = yield* listedInstall;
+      const { listed, install } = yield* listedInstall;
       const fresh = yield* computePackageContentHash(root);
       const foreign = yield* computePackageContentHash(elsewhere);
-      expect(yield* install({ root: elsewhere, hash: foreign })).toEqual(Option.some(fresh));
+      const work = workObservations(false);
+      expect(yield* install(listed).pipe(work.provide)).toEqual(Option.some(fresh));
+      expect(work.facts.some((fact) => fact.kind === "axm.hash.package")).toBe(false);
+      expect(yield* install({ root: elsewhere, hash: foreign }).pipe(work.provide)).toEqual(
+        Option.some(fresh),
+      );
+      expect(work.facts.filter((fact) => fact.kind === "axm.hash.package")).toHaveLength(1);
+      expect(work.facts.filter((fact) => fact.kind === "axm.hash.materialized-tree")).toHaveLength(
+        2,
+      );
     }).pipe(Effect.provide(managerLayer()));
   });
 });

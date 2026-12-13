@@ -15,6 +15,12 @@ import {
   extensionRefName,
 } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 import { fromFileLocation } from "@agentxm/host-primitives";
+import type { SourceHash } from "@agentxm/extension-model/unstable/sources/source-hash";
+import {
+  NO_MATERIALIZATION_OBSERVATION,
+  type HashedMaterializationFacts,
+} from "./manager-contract.js";
+import type { PreparedSourceHash } from "./ports/transition-materialization.js";
 import type {
   LockEntry,
   PathTraversalDetected,
@@ -24,6 +30,8 @@ import type {
 import {
   selectCanonicalTreeForReuse,
   computeMaterializedTreeIntegrity,
+  computeMaterializedTreeDigests,
+  observePackageContentHash,
   MaterializedTreeInvalid,
   LockfileReader,
   retainedBindingMatchesRef,
@@ -335,13 +343,17 @@ export const acquireCanonicalForRef = <E = never>(
     ),
   );
 
-/** Admit a workspace ref only at the canonical authored location. */
-export const verifyWorkspaceRefLocation = <Err>(args: {
+interface WorkspaceRefLocation<Err> {
   readonly ref: Extract<ExtensionRef, { readonly refType: "workspace" }>;
   readonly scope: "project" | "user";
   readonly canonicalPath: string;
   readonly invalid: (detail: string) => Err;
-}): Effect.Effect<void, Err, Path.Path> =>
+}
+
+/** Admit a workspace ref only at the canonical authored location. */
+export const verifyWorkspaceRefLocation = <Err>(
+  args: WorkspaceRefLocation<Err>,
+): Effect.Effect<void, Err, Path.Path> =>
   Effect.gen(function* () {
     const path = yield* Path.Path;
     if (
@@ -353,4 +365,44 @@ export const verifyWorkspaceRefLocation = <Err>(args: {
       );
     }
     yield* selectPublishedPackage(args.canonicalPath);
+  });
+
+/**
+ * An authored package stays in place. Always walk it for integrity, computing
+ * its content hash in the same walk unless the caller already hashed this root.
+ */
+export const materializeWorkspacePackage = <Err>(
+  args: WorkspaceRefLocation<Err>,
+  prepared?: PreparedSourceHash,
+) =>
+  Effect.gen(function* () {
+    yield* verifyWorkspaceRefLocation(args);
+    const path = yield* Path.Path;
+    const packageRoot = args.ref.location;
+    if (prepared !== undefined && path.resolve(prepared.root) === path.resolve(packageRoot)) {
+      return {
+        packageRoot,
+        treeIntegrity: yield* computeMaterializedTreeIntegrity(packageRoot),
+        contentHash: prepared.hash,
+      };
+    }
+    return { packageRoot, ...(yield* computeMaterializedTreeDigests(packageRoot)) };
+  });
+
+/** Validate the installed manifest before observing any outstanding package hash. */
+export const observeInstalledPackage = <E, R>(
+  installed: Pick<AcquiredCanonical, "packageRoot" | "treeIntegrity"> & {
+    readonly contentHash?: SourceHash;
+  },
+  readManifest: (root: string) => Effect.Effect<unknown, E, R>,
+) =>
+  Effect.gen(function* () {
+    const { packageRoot, treeIntegrity, contentHash } = installed;
+    yield* readManifest(packageRoot);
+    const sourceHash = contentHash ?? (yield* observePackageContentHash(packageRoot));
+    return {
+      observation: NO_MATERIALIZATION_OBSERVATION,
+      treeIntegrity: Option.some(treeIntegrity),
+      sourceHash: Option.some(sourceHash),
+    } satisfies HashedMaterializationFacts;
   });

@@ -17,7 +17,7 @@ import * as Schema from "effect/Schema";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import { RegistryTransportTest } from "@agentxm/registry-client/testing";
-import { NativePlatformTest } from "@agentxm/workspace-kernel/locations/testing";
+import { NativePlatformTest, workObservations } from "@agentxm/workspace-kernel/locations/testing";
 import { HookManager } from "@agentxm/workspace-kernel/materialization";
 import { WorkspaceFileWriteLocksLive } from "@agentxm/workspace-kernel/settlement/live";
 import {
@@ -171,6 +171,22 @@ const listedInstall = Effect.gen(function* () {
 });
 
 describe("HookManager.materializeInstall of a workspace-authored package", () => {
+  it.effect("reuses the listing hash for the same resolved root and still checks integrity", () => {
+    writeAuthoredPackage();
+    return Effect.gen(function* () {
+      const { listed, install } = yield* listedInstall;
+      const work = workObservations(false);
+      const sourceHash = yield* install({ root: `${listed.root}/.`, hash: listed.hash }).pipe(
+        work.provide,
+      );
+      expect(sourceHash).toEqual(Option.some(listed.hash));
+      expect(work.facts.filter((fact) => fact.kind === "axm.hash.materialized-tree")).toHaveLength(
+        1,
+      );
+      expect(work.facts.some((fact) => fact.kind === "axm.hash.package")).toBe(false);
+    }).pipe(Effect.provide(managerLayer()));
+  });
+
   it.effect("records its own package hash when no hash or another root's is handed over", () => {
     const root = writeAuthoredPackage();
     const elsewhere = nodePath.join(baseDir, "elsewhere");

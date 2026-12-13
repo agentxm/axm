@@ -89,7 +89,12 @@ export {
   listMaterializableFromDisk,
   makeBaseManagerMembers,
 } from "./manager-kit.js";
-export { acquireCanonicalForRef, verifyWorkspaceRefLocation } from "./acquire-canonical.js";
+export {
+  acquireCanonicalForRef,
+  materializeWorkspacePackage,
+  observeInstalledPackage,
+  verifyWorkspaceRefLocation,
+} from "./acquire-canonical.js";
 
 // The materialization and agent-integration failure families
 export { materializationFailures } from "./step-failure.js";

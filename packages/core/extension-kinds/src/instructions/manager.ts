@@ -8,7 +8,8 @@ import {
   NO_MATERIALIZATION_OBSERVATION,
   type HashedMaterializationFacts,
   acquireCanonicalForRef,
-  verifyWorkspaceRefLocation,
+  materializeWorkspacePackage,
+  observeInstalledPackage,
   captureManagerServices,
   makeBaseManagerMembers,
   listMaterializableFromAccepted,
@@ -28,9 +29,6 @@ import {
   AcceptedResolutionWriter,
   enabledConfiguredEntries,
   computeExtensionPathsForLayout,
-  observePackageContentHash,
-  computeMaterializedTreeIntegrity,
-  computeMaterializedTreeDigests,
   acceptedCanonicalOwnership,
   capturedManifestFor,
   stableJson,
@@ -72,8 +70,6 @@ import {
   RULE_BODY_FILENAME,
   type RuleManifest,
 } from "@agentxm/extension-model/unstable/rules/manifest-schema";
-import type { RuleExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/rule";
-import type { SourceHash } from "@agentxm/extension-model/unstable/sources/source-hash";
 import {
   assertNoPhysicalOverlap,
   assertNativeMutationWithinRoots,
@@ -199,17 +195,12 @@ export const RuleManagerLive = Layer.effect(
       };
     });
 
-    /**
-     * The package root and its materialized-tree integrity. A workspace
-     * package's strict walk also frames its package content hash when
-     * `frameContentHash` is set; every other package hashes nothing here.
-     */
-    const materializePackage = (
-      ref: RuleExtensionRef,
-      force: boolean,
-      nativeInsertionEligible: boolean,
-      frameContentHash: boolean,
-    ) =>
+    const materializePackage = ({
+      ref,
+      force,
+      nativeInsertionEligible,
+      preparedSourceHash,
+    }: Parameters<RuleManagerService["materializeInstall"]>[0]) =>
       Effect.gen(function* () {
         const canonicalPath = computeExtensionPathsForLayout(
           path.join,
@@ -219,43 +210,31 @@ export const RuleManagerLive = Layer.effect(
           ref.name,
         ).canonicalPath;
         if (ref.refType === "workspace") {
-          yield* verifyWorkspaceRefLocation({
-            ref,
-            scope: location.scope,
-            canonicalPath,
-            invalid: (detail) => new RuleDefinitionInvalid({ detail }),
-          });
-          if (!frameContentHash)
-            return {
-              packageRoot: ref.location,
-              treeIntegrity: yield* provide(computeMaterializedTreeIntegrity(ref.location)),
-              contentHash: Option.none<SourceHash>(),
-            };
-          const digests = yield* provide(computeMaterializedTreeDigests(ref.location));
-          return {
-            packageRoot: ref.location,
-            treeIntegrity: digests.treeIntegrity,
-            contentHash: Option.some(digests.contentHash),
-          };
+          return yield* provide(
+            materializeWorkspacePackage(
+              {
+                ref,
+                scope: location.scope,
+                canonicalPath,
+                invalid: (detail) => new RuleDefinitionInvalid({ detail }),
+              },
+              preparedSourceHash,
+            ),
+          );
         }
-        const acquired = yield* acquireCanonicalForRef({
+        return yield* acquireCanonicalForRef({
           ref,
           baseDir,
           canonicalPath,
           publicationReadback: { textDigests: [`src/${RULE_BODY_FILENAME}`] },
           accepted: yield* lockfile.entry("rule", ref.rule.name),
-          force,
-          nativeInsertionEligible,
+          force: force === true,
+          nativeInsertionEligible: nativeInsertionEligible === true,
           copyFailure: {
             code: "validation",
             detail: (target) => `Failed to copy rule package files to ${target}`,
           },
         });
-        return {
-          packageRoot: acquired.packageRoot,
-          treeIntegrity: acquired.treeIntegrity,
-          contentHash: Option.none<SourceHash>(),
-        };
       });
 
     const readManifest = (packageRoot: string) =>
@@ -667,44 +646,12 @@ export const RuleManagerLive = Layer.effect(
 
     const materializeInstall: RuleManagerService["materializeInstall"] = Effect.fn(
       "RuleManager.materializeInstall",
-    )(function* ({ ref, force, nativeInsertionEligible, preparedSourceHash }) {
-      // A caller's hash of this exact workspace package root stands for the
-      // hash here: nothing in this install writes the package tree. A
-      // workspace package's root is its location.
-      const preparedHash =
-        ref.refType === "workspace" &&
-        preparedSourceHash !== undefined &&
-        path.resolve(preparedSourceHash.root) === path.resolve(ref.location)
-          ? Option.some(preparedSourceHash.hash)
-          : Option.none<SourceHash>();
-      const materialized = yield* materializePackage(
-        ref,
-        force === true,
-        nativeInsertionEligible === true,
-        Option.isNone(preparedHash),
-      );
-      const packageRoot = materialized.packageRoot;
-
-      // Otherwise a workspace package's strict walk framed the hash; any
-      // other package is hashed here.
-      const sourceHash = yield* operations.prepare(
+    )(function* (args) {
+      const materialized = yield* materializePackage(args);
+      return yield* operations.prepare(
         "observations",
-        Effect.gen(function* () {
-          yield* readManifest(packageRoot);
-          return yield* Option.match(
-            Option.orElse(preparedHash, () => materialized.contentHash),
-            {
-              onSome: Effect.succeed,
-              onNone: () => observePackageContentHash(packageRoot),
-            },
-          );
-        }),
+        observeInstalledPackage(materialized, readManifest),
       );
-      return {
-        observation: NO_MATERIALIZATION_OBSERVATION,
-        treeIntegrity: Option.some(materialized.treeIntegrity),
-        sourceHash: Option.some(sourceHash),
-      } satisfies HashedMaterializationFacts;
     });
 
     // Canonical removal only. The shared operation flow re-renders the region

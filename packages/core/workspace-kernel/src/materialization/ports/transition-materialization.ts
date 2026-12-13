@@ -85,6 +85,12 @@ interface MaterializationPresence<E, R> {
   }) => Effect.Effect<boolean, E, R>;
 }
 
+/** A content hash from this closure's listing of an unchanged workspace package. */
+export interface PreparedSourceHash {
+  readonly root: string;
+  readonly hash: SourceHash;
+}
+
 interface MaterializationAcquisition<
   TRef extends ExtensionRef,
   TFacts,
@@ -102,7 +108,7 @@ interface MaterializationAcquisition<
      * manager records it in place of hashing only when its package root is
      * exactly this root.
      */
-    readonly preparedSourceHash?: { readonly root: string; readonly hash: SourceHash };
+    readonly preparedSourceHash?: PreparedSourceHash;
   }) => Effect.Effect<TFacts, E, R>;
   /** The transition records accepted content identity with its desired-state changes. */
   readonly acceptedResolution: (args: {

@@ -1,3 +1,13 @@
+## 0.54.1 (2026-12-13)
+
+### 🩹 Fixes
+
+- Simplify local trace admission and share installation checks for local packages, Hooks, and Rules. ([4455ec808](https://github.com/agentxm/axm/commit/4455ec808))
+
+### ❤️ Thank You
+
+- Craig Smitham
+
 ## 0.54.0 (2026-12-12)
 
 ### 🩹 Fixes

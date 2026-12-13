@@ -59,7 +59,6 @@ export {
   classifyPublisherBindingTransition,
   describePublisherBindingTransition,
   publisherTransitionWarning,
-  registryBindingProposal,
   type PublisherBindingTransition,
 } from "./publisher-binding.js";
 

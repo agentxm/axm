@@ -22,15 +22,12 @@
 
 import * as Option from "effect/Option";
 
-import {
-  extensionRefName,
-  type ExtensionRef,
-} from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
+import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 import {
   type ExtensionType,
   toExtensionTypePlural,
 } from "@agentxm/extension-model/unstable/extensions";
-import type { RegistryBindingProposal } from "../operations/index.js";
+import type { PlannedPackageSource } from "../operations/index.js";
 
 export interface PublisherBindingTransition {
   readonly extensionType: ExtensionType;
@@ -44,39 +41,30 @@ export interface PublisherBindingTransition {
   readonly proposed: string;
 }
 
-/** The structured proposal an extension ref makes, when it is a Registry ref. */
-export const registryBindingProposal = (ref: ExtensionRef): RegistryBindingProposal | undefined =>
-  ref.refType === "registry"
-    ? {
-        extensionType: ref.type,
-        target: extensionRefName(ref),
-        owner: ref.owner,
-        packageName: ref.name,
-        version: ref.version,
-        publisherBindingId: ref.publisherBindingId,
-      }
-    : undefined;
-
 /**
  * Classify one proposed acceptance against the accepted resolution for the
  * same configured target. Only a Registry binding replacing a different
  * Registry binding is a publisher change.
  */
-export const classifyPublisherBindingTransition = (args: {
+export const classifyPublisherBindingTransition = ({
+  accepted,
+  proposed: { ref, target },
+}: {
   readonly accepted: Option.Option<ExtensionRef>;
-  readonly proposed: RegistryBindingProposal;
+  readonly proposed: PlannedPackageSource;
 }): Option.Option<PublisherBindingTransition> =>
-  Option.flatMap(args.accepted, (accepted) =>
-    accepted.refType === "registry" &&
-    accepted.type === args.proposed.extensionType &&
-    accepted.publisherBindingId !== args.proposed.publisherBindingId
+  Option.flatMap(accepted, (previous) =>
+    ref.refType === "registry" &&
+    previous.refType === "registry" &&
+    previous.type === ref.type &&
+    previous.publisherBindingId !== ref.publisherBindingId
       ? Option.some({
-          extensionType: args.proposed.extensionType,
-          target: args.proposed.target,
-          owner: args.proposed.owner,
-          packageName: args.proposed.packageName,
-          accepted: accepted.publisherBindingId,
-          proposed: args.proposed.publisherBindingId,
+          extensionType: ref.type,
+          target,
+          owner: ref.owner,
+          packageName: ref.name,
+          accepted: previous.publisherBindingId,
+          proposed: ref.publisherBindingId,
         })
       : Option.none(),
   );

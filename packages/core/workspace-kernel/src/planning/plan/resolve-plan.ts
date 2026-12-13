@@ -42,6 +42,7 @@ import {
   executedUnits,
   makeOperationResolution,
   plannedUnits,
+  acquisitionRefsForStep,
   unitIdOf,
   type OperationBlock,
   type OperationFootprintEntry,
@@ -65,7 +66,6 @@ import {
 } from "../../operations/index.js";
 import { ProjectionOutputPosture, REPLACE_UNRECORDED_FLAG } from "../../projection/index.js";
 import {
-  acquisitionRefsForStep,
   registryExposureRefsForStep,
   validateRegistryExposure,
   withRegistryExposure,

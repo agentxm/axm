@@ -19,7 +19,6 @@ import {
   classifyPublisherBindingTransition,
   describePublisherBindingTransition,
   publisherTransitionWarning,
-  registryBindingProposal,
   type PublisherBindingTransition,
 } from "@agentxm/workspace-kernel/resolution";
 import type { Plan, PlanRiskCondition, PlannedJobStep } from "@agentxm/workspace-kernel/operations";
@@ -100,68 +99,56 @@ export const withPublisherTrust = <R, O>(
   | Path.Path
 > =>
   Effect.gen(function* () {
-    const bindings = (step: PlannedJobStep<R, O>) => [
-      ...(step.registryBinding === undefined ? [] : [step.registryBinding]),
-      ...(step.sourceBinding === undefined
-        ? []
-        : [step.sourceBinding.ref, ...(step.sourceBinding.members ?? [])]
-      )
-        .concat(step.acquisitionRefs ?? [])
-        .flatMap((ref) => {
-          const binding = registryBindingProposal(ref);
-          return binding === undefined ? [] : [binding];
-        }),
-    ];
-    const proposals = plan.jobs.flatMap((job) => job.steps.flatMap(bindings));
-    if (proposals.length === 0) return plan;
-
-    const unreadable: Array<string> = [];
+    const unreadable = new Set<string>();
     const transitionsByKey = new Map<string, PublisherBindingTransition>();
-    for (const proposed of proposals) {
-      const accepted = yield* acceptedResolutionRef({
-        type: proposed.extensionType,
-        name: proposed.target,
-      }).pipe(Effect.option);
-      if (Option.isNone(accepted)) {
-        unreadable.push(`${proposed.extensionType}:${proposed.target}`);
-        continue;
-      }
-      const transition = classifyPublisherBindingTransition({
-        accepted: accepted.value,
-        proposed,
-      });
-      if (Option.isSome(transition)) {
-        transitionsByKey.set(`${proposed.extensionType}:${proposed.target}`, transition.value);
-      }
-    }
-
-    const transitions = [...transitionsByKey.values()];
-    const marked: Plan<R, O> = {
-      ...plan,
-      jobs: plan.jobs.map((job) => ({
-        ...job,
-        steps: job.steps.map((step) => {
-          const transitions = new Map(
-            bindings(step).flatMap((binding) => {
-              const key = `${binding.extensionType}:${binding.target}`;
-              const transition = transitionsByKey.get(key);
-              return transition === undefined ? [] : [[key, transition] as const];
-            }),
-          );
-          return [...transitions.values()].reduce(stepWithTransitionWarning, step);
-        }),
-      })),
-    };
+    const jobs = yield* Effect.forEach(plan.jobs, (job) =>
+      Effect.gen(function* () {
+        const steps = yield* Effect.forEach(job.steps, (step) =>
+          Effect.gen(function* () {
+            if (step.readiness === "error") return step;
+            const changes = new Map<string, PublisherBindingTransition>();
+            for (const proposed of step.packageSources ?? []) {
+              if (proposed.ref.refType !== "registry") continue;
+              const key = `${proposed.ref.type}:${proposed.target}`;
+              const accepted = yield* acceptedResolutionRef({
+                type: proposed.ref.type,
+                name: proposed.target,
+              }).pipe(Effect.option);
+              if (Option.isNone(accepted)) {
+                unreadable.add(key);
+                continue;
+              }
+              const transition = classifyPublisherBindingTransition({
+                accepted: accepted.value,
+                proposed,
+              });
+              if (Option.isSome(transition)) {
+                changes.set(key, transition.value);
+                transitionsByKey.set(key, transition.value);
+              }
+            }
+            return [...changes.values()].reduce<PlannedJobStep<R, O>>(
+              stepWithTransitionWarning,
+              step,
+            );
+          }),
+        );
+        return { ...job, steps };
+      }),
+    );
+    if (transitionsByKey.size === 0 && unreadable.size === 0) return plan;
     const blocked: PlanRiskCondition | undefined =
-      unreadable.length === 0
+      unreadable.size === 0
         ? undefined
         : {
             level: "blocked",
             id: ACCEPTED_RESOLUTION_UNREADABLE_ID,
-            detail: `The accepted resolution for ${unreadable.join(", ")} could not be read, so the proposed publisher binding cannot be checked.`,
+            detail: `The accepted resolution for ${[...unreadable].join(", ")} could not be read, so the proposed publisher binding cannot be checked.`,
             errorCode: "conflict",
           };
-    const withTrust = withPublisherTrustConditions(marked, transitions);
+    const withTrust = withPublisherTrustConditions({ ...plan, jobs }, [
+      ...transitionsByKey.values(),
+    ]);
     return blocked === undefined
       ? withTrust
       : { ...withTrust, riskConditions: [...(withTrust.riskConditions ?? []), blocked] };

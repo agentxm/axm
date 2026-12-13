@@ -899,9 +899,9 @@ const activationStep = (candidate: SettledActivation): PlannedJobStep<Activation
       onNone: () => [],
       onSome: (collected) => collected.steps.flatMap((step) => step.executionPreferences ?? []),
     }),
-    acquisitionRefs: Option.match(realization.materialization, {
+    packageSources: Option.match(realization.materialization, {
       onNone: () => [],
-      onSome: (collected) => collected.steps.flatMap((step) => step.acquisitionRefs ?? []),
+      onSome: (collected) => collected.steps.flatMap((step) => step.packageSources ?? []),
     }),
     run: Effect.gen(function* () {
       if (Option.isSome(candidate.refusal)) return yield* candidate.refusal.value;

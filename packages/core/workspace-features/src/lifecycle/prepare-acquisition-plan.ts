@@ -12,6 +12,8 @@ import {
 import {
   installRefused,
   type Plan,
+  type PlannedPackageSource,
+  type AcceptedContentObservation,
   type PlannedJobStep,
 } from "@agentxm/workspace-kernel/operations";
 import { instructionReadinessDetail } from "@agentxm/workspace-kernel/projection";
@@ -43,6 +45,78 @@ const restoresAcceptedRow = (identity: { readonly authority: string }) =>
   identity.authority === "http" ||
   identity.authority === "path";
 
+/** Select bytes for an already targeted source. Authorization is checked separately. */
+const needsAcquisition = (
+  { ref, target: name, acquire }: PlannedPackageSource,
+  reinstall: boolean,
+  observedContent: ReadonlyArray<AcceptedContentObservation> | undefined,
+) =>
+  Effect.gen(function* () {
+    if (!acquire) return false;
+    // Registry decisions use release identity. A retained on-disk
+    // selection is checked with its bound canonical path below.
+    if (reinstall || ref.refType !== "registry") return true;
+    const target = { type: ref.type, name };
+    const inspectionRefused = (cause: unknown) =>
+      installRefused({
+        category: "internal",
+        detail: `Accepted content for ${ref.name} could not be inspected`,
+        cause,
+      });
+    const offersOtherContent = (accepted: Option.Option<ExtensionRef>) =>
+      Option.isNone(accepted) ||
+      accepted.value.refType !== "registry" ||
+      sourceRefContentKey(accepted.value) !== sourceRefContentKey(ref);
+    // An observation the planner made of exactly this package in
+    // this phase decides as observing it again would.
+    const observed = observedContent?.find(
+      ({ type, name }) => type === target.type && name === target.name,
+    );
+    const planned =
+      observed === undefined ? undefined : Effect.succeed(observed.usable !== undefined);
+    const observeUsable =
+      planned ??
+      usableAcceptedCanonical(target).pipe(
+        Effect.mapError(inspectionRefused),
+        Effect.map(Option.isSome),
+      );
+    // A usable package of a node restoring its accepted row
+    // restores exactly the ref reconstructed from that row, so
+    // its observation alone decides.
+    const observeRestorable =
+      planned ??
+      usableAcceptedCanonicalObservation(target).pipe(
+        Effect.mapError(inspectionRefused),
+        Effect.map(Option.isSome),
+      );
+    // A sourced Registry, Git, HTTP, or path node restores exactly
+    // the ref its accepted row records. When that ref already
+    // offers other content, the proposal acquires whatever the
+    // accepted copy holds, so the copy is observed only for the
+    // accepted content itself.
+    const desired = (yield* DesiredStateReader.graph.pipe(
+      Effect.mapError(inspectionRefused),
+    )).nodes.find((node) => node.type === target.type && node.name === target.name);
+    if (desired?.source !== undefined && restoresAcceptedRow(desired.identity)) {
+      const recorded = yield* Effect.result(acceptedLockedResolutionRef(target));
+      if (Result.isSuccess(recorded)) {
+        if (offersOtherContent(recorded.success)) return true;
+        return !(yield* observeRestorable);
+      }
+    }
+    if (!(yield* observeUsable)) return true;
+    const accepted = yield* acceptedLockedResolutionRef(target).pipe(
+      Effect.mapError((cause) =>
+        installRefused({
+          category: "internal",
+          detail: `Accepted resolution for ${ref.name} could not be read`,
+          cause,
+        }),
+      ),
+    );
+    return offersOtherContent(accepted);
+  });
+
 /** Install and update settle external acquisitions through the same planner path. */
 export const prepareAcquisitionPlan = <R>(input: Plan<R>, reinstall: boolean) =>
   Effect.gen(function* () {
@@ -65,131 +139,46 @@ export const prepareAcquisitionPlan = <R>(input: Plan<R>, reinstall: boolean) =>
                 return settled;
               }
               const { acceptedContent: observedContent, ...step } = planned;
-              const refs =
-                step.acquisitionRefs ??
-                (step.sourceBinding === undefined
-                  ? []
-                  : [step.sourceBinding.ref, ...(step.sourceBinding.members ?? [])]);
-              const boundRefs =
-                step.sourceBinding === undefined
-                  ? refs
-                  : [step.sourceBinding.ref, ...(step.sourceBinding.members ?? [])];
-              const targetOf = (ref: ExtensionRef) => ({
-                type: ref.type,
-                name:
-                  ref.type === "mcp-server"
-                    ? step.sourceBinding?.extensionType === "mcp-server"
-                      ? step.sourceBinding.target
-                      : ref.server.name
-                    : ref.name,
-              });
-              let acquisitionRefs = yield* Effect.filter(refs, (ref) =>
-                Effect.gen(function* () {
-                  if (ref.refType === "workspace") return false;
-                  // Registry decisions use release identity. A retained on-disk
-                  // selection is checked with its bound canonical path below.
-                  if (reinstall || ref.refType !== "registry") return true;
-                  const target = targetOf(ref);
-                  const inspectionRefused = (cause: unknown) =>
-                    installRefused({
-                      category: "internal",
-                      detail: `Accepted content for ${ref.name} could not be inspected`,
-                      cause,
-                    });
-                  const offersOtherContent = (accepted: Option.Option<ExtensionRef>) =>
-                    Option.isNone(accepted) ||
-                    accepted.value.refType !== "registry" ||
-                    sourceRefContentKey(accepted.value) !== sourceRefContentKey(ref);
-                  // An observation the planner made of exactly this package in
-                  // this phase decides as observing it again would.
-                  const observed = observedContent?.find(
-                    ({ type, name }) => type === target.type && name === target.name,
-                  );
-                  const planned =
-                    observed === undefined
-                      ? undefined
-                      : Effect.succeed(observed.usable !== undefined);
-                  const observeUsable =
-                    planned ??
-                    usableAcceptedCanonical(target).pipe(
-                      Effect.mapError(inspectionRefused),
-                      Effect.map(Option.isSome),
-                    );
-                  // A usable package of a node restoring its accepted row
-                  // restores exactly the ref reconstructed from that row, so
-                  // its observation alone decides.
-                  const observeRestorable =
-                    planned ??
-                    usableAcceptedCanonicalObservation(target).pipe(
-                      Effect.mapError(inspectionRefused),
-                      Effect.map(Option.isSome),
-                    );
-                  // A sourced Registry, Git, HTTP, or path node restores exactly
-                  // the ref its accepted row records. When that ref already
-                  // offers other content, the proposal acquires whatever the
-                  // accepted copy holds, so the copy is observed only for the
-                  // accepted content itself.
-                  const desired = (yield* DesiredStateReader.graph.pipe(
-                    Effect.mapError(inspectionRefused),
-                  )).nodes.find((node) => node.type === target.type && node.name === target.name);
-                  if (desired?.source !== undefined && restoresAcceptedRow(desired.identity)) {
-                    const recorded = yield* Effect.result(acceptedLockedResolutionRef(target));
-                    if (Result.isSuccess(recorded)) {
-                      if (offersOtherContent(recorded.success)) return true;
-                      return !(yield* observeRestorable);
-                    }
-                  }
-                  if (!(yield* observeUsable)) return true;
-                  const accepted = yield* acceptedLockedResolutionRef(target).pipe(
-                    Effect.mapError((cause) =>
-                      installRefused({
-                        category: "internal",
-                        detail: `Accepted resolution for ${ref.name} could not be read`,
-                        cause,
-                      }),
-                    ),
-                  );
-                  return offersOtherContent(accepted);
-                }),
+              const packageSources = yield* Effect.forEach(step.packageSources ?? [], (source) =>
+                Effect.map(needsAcquisition(source, reinstall, observedContent), (acquire) => ({
+                  ...source,
+                  acquire,
+                })),
               );
               // Check replacement authority before offering the write. A damaged
               // root blocks only this unit, leaving independent updates eligible.
               const canonicalPaths: Array<string> = [];
-              for (const ref of boundRefs) {
-                const target = targetOf(ref);
+              for (const source of packageSources) {
+                const { ref, target: name } = source;
                 const unreadable = (cause: unknown) =>
                   installRefused({
                     category: "internal",
                     detail: `Accepted path for ${ref.name} could not be read`,
                     cause,
                   });
-                const prior = yield* acceptedLockedPackage(target).pipe(
+                const prior = yield* acceptedLockedPackage({ type: ref.type, name }).pipe(
                   Effect.mapError(unreadable),
                 );
                 if (Option.isNone(prior)) continue;
                 canonicalPaths.push(prior.value.path);
-                const selected = acquisitionRefs.find(
-                  (candidate) =>
-                    candidate.type === ref.type && targetOf(candidate).name === target.name,
-                );
-                if (selected === undefined) continue;
+                if (!source.acquire) continue;
                 if (
                   !reinstall &&
-                  selectsRetainedPackage(path, selected, prior.value.path, prior.value.entry) &&
+                  selectsRetainedPackage(path, ref, prior.value.path, prior.value.entry) &&
                   (yield* observedTreeMatchesAccepted(prior.value.path, prior.value.entry))
                 ) {
-                  acquisitionRefs = acquisitionRefs.filter((candidate) => candidate !== selected);
+                  source.acquire = false;
                   continue;
                 }
                 const verified = yield* Effect.result(
                   verifyPackageRemoval(
                     prior.value.path,
                     prior.value.entry,
-                    selected.refType === "local"
+                    ref.refType === "local"
                       ? {
                           source: yield* acquiredDirectoryForRef(
-                            selected,
-                            fromFileLocation(selected.location),
+                            ref,
+                            fromFileLocation(ref.location),
                           ).pipe(Effect.mapError(unreadable)),
                         }
                       : undefined,
@@ -215,7 +204,7 @@ export const prepareAcquisitionPlan = <R>(input: Plan<R>, reinstall: boolean) =>
               }
               return {
                 ...step,
-                acquisitionRefs,
+                packageSources,
                 materialPaths: [...(step.materialPaths ?? []), ...canonicalPaths],
               };
             }),

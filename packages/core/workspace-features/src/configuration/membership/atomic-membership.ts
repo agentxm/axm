@@ -335,13 +335,7 @@ export const makeAtomicMembershipSteps = <Requirements, Output>(
     // Any displayed step can enter the shared transaction; each carries the whole admission boundary.
     const exposureRefs = executable.flatMap((step) => step.exposureRefs ?? []);
     const executionPreferences = executable.flatMap((step) => step.executionPreferences ?? []);
-    const acquisitionRefs = executable.flatMap(
-      (step) =>
-        step.acquisitionRefs ??
-        (step.sourceBinding === undefined
-          ? []
-          : [step.sourceBinding.ref, ...(step.sourceBinding.members ?? [])]),
-    );
+    const packageSources = executable.flatMap((step) => step.packageSources ?? []);
     let resultIndex = 0;
 
     // Every step now runs the shared transaction, so the transaction scope and
@@ -355,7 +349,7 @@ export const makeAtomicMembershipSteps = <Requirements, Output>(
           ...step,
           exposureRefs,
           executionPreferences,
-          acquisitionRefs,
+          packageSources,
           run: sharedTransition.pipe(
             Effect.flatMap((results) => {
               const result = results[index];

@@ -5,7 +5,11 @@ import * as Path from "effect/Path";
 import type { SkillExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/skill";
 import { observeSourceRefContentKey } from "@agentxm/workspace-kernel/acquisition";
 import { nativeUnitKey } from "@agentxm/workspace-kernel/locations";
-import type { OperationResolution, Plan } from "@agentxm/workspace-kernel/operations";
+import {
+  acquisitionRefsForStep,
+  type OperationResolution,
+  type Plan,
+} from "@agentxm/workspace-kernel/operations";
 import { toStepKey } from "@agentxm/workspace-kernel/reconciliation";
 import {
   acceptedLockedResolutionRef,
@@ -42,7 +46,7 @@ export const collectSkillAcquisitions = <R>(plan: Plan<R>, freshOnly: boolean) =
       plan.jobs.flatMap((job) => job.steps),
       (step) =>
         Effect.gen(function* () {
-          const skills = (step.acquisitionRefs ?? []).filter(
+          const skills = acquisitionRefsForStep(step).filter(
             (ref): ref is SkillExtensionRef => ref.type === "skill",
           );
           const retained = freshOnly

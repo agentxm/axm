@@ -399,8 +399,6 @@ const blockedStep = <R, O>(
   artifact,
   ...(step.agentOutcomes === undefined ? {} : { agentOutcomes: step.agentOutcomes }),
   ...(step.registryLifecycle === undefined ? {} : { registryLifecycle: step.registryLifecycle }),
-  ...(step.registryBinding === undefined ? {} : { registryBinding: step.registryBinding }),
-  ...(step.sourceBinding === undefined ? {} : { sourceBinding: step.sourceBinding }),
   blockingConditionIds: [SOURCE_SWITCH_STATE_CONDITION_ID],
 });
 
@@ -417,12 +415,17 @@ export const withSourceSwitches = <R, O>(
     for (const job of plan.jobs) {
       const steps: Array<PlannedJobStep<R, O>> = [];
       for (const step of job.steps) {
-        const proposal = step.sourceBinding;
+        // A source switch describes a single selected subject. A Pack owns the
+        // switch of its entire graph, while a grouped transition has no single root.
+        const subject = step.subjects?.length === 1 ? step.subjects[0] : undefined;
+        const proposal = step.packageSources?.find(
+          ({ ref, target }) => ref.type === subject?.type && target === subject.name,
+        );
         if (proposal === undefined || proposal.ref.refType === "workspace") {
           steps.push(step);
           continue;
         }
-        const target = { type: proposal.extensionType, name: proposal.target };
+        const target = { type: proposal.ref.type, name: proposal.target };
         const inspectionRefused = (cause: unknown) =>
           installRefused({
             category: "internal",
@@ -525,10 +528,14 @@ export const withSourceSwitches = <R, O>(
         const afterGuarantees: ReadonlyArray<string> =
           sourceFamily(proposal.ref) === "registry" ? REGISTRY_GUARANTEES : [];
         const packMembers =
-          proposal.extensionType === "pack" &&
-          proposal.members !== undefined &&
-          proposal.previousMembers !== undefined
-            ? yield* classifyPackMembers(previous.value, proposal.previousMembers, proposal.members)
+          proposal.ref.type === "pack" && step.previousPackMembers !== undefined
+            ? yield* classifyPackMembers(
+                previous.value,
+                step.previousPackMembers,
+                (step.packageSources ?? []).flatMap(({ ref }) =>
+                  ref.type === "pack" ? [] : [ref],
+                ),
+              )
             : undefined;
         const added = packMembers?.flatMap((member) =>
           member.disposition === "added" ? [member.member] : [],

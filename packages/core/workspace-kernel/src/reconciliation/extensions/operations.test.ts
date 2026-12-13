@@ -290,9 +290,7 @@ describe("buildUnchangedUpdateStep", () => {
         warnings: ["@acme/skills/review@1.0.0 is yanked"],
         settled: true,
       });
-      expect(step).not.toHaveProperty("sourceBinding");
-      expect(step).not.toHaveProperty("registryBinding");
-      expect(step).not.toHaveProperty("acquisitionRefs");
+      expect(step).not.toHaveProperty("packageSources");
       expect(step).not.toHaveProperty("exposureRefs");
       const artifact = {
         path: "agent_extensions/registry.agentxm.ai/@acme/skills/review",

@@ -31,11 +31,7 @@ import type { ConfiguredAgentOutcome } from "./configured-agent-outcome.js";
 import type { DeprecationView } from "@agentxm/extension-model/unstable/extensions/deprecation";
 import type { ArchivalView } from "@agentxm/extension-model/unstable/extensions/archival";
 import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
-import type {
-  RegistryBindingProposal,
-  ReleaseAgeOperationEvidence,
-  SourceBindingProposal,
-} from "./evidence.js";
+import type { PlannedPackageSource, ReleaseAgeOperationEvidence } from "./evidence.js";
 
 import type { HookConfigurationValues } from "@agentxm/extension-model/unstable/hooks/manifest-schema";
 
@@ -365,11 +361,14 @@ interface PlannedStepCommon {
   readonly artifact?: JobStepArtifact;
   readonly agentOutcomes?: ReadonlyArray<ConfiguredAgentOutcome>;
   readonly registryLifecycle?: RegistryLifecycleEvidence;
-  readonly registryBinding?: RegistryBindingProposal;
-  readonly sourceBinding?: SourceBindingProposal;
-  /** External source trees required by a grouped semantic closure. */
-  readonly acquisitionRefs?: ReadonlyArray<ExtensionRef>;
-  /** Accepted-package observations this planning phase made for `acquisitionRefs`. */
+  /** The sources this unit selects, including retained members of a shared package. */
+  readonly packageSources?: ReadonlyArray<PlannedPackageSource>;
+  /** Accepted members of the Pack graph this proposal replaces. */
+  readonly previousPackMembers?: ReadonlyArray<{
+    readonly ref: ExtensionRef;
+    readonly retained: boolean;
+  }>;
+  /** Accepted packages observed earlier in this planning read phase. */
   readonly acceptedContent?: ReadonlyArray<AcceptedContentObservation>;
   /** Exact external sources this step makes agent-readable, including retained content. */
   readonly exposureRefs?: ReadonlyArray<ExtensionRef>;
@@ -381,6 +380,12 @@ interface PlannedStepCommon {
    */
   readonly settled?: true;
 }
+
+/** Only runnable sources requiring bytes participate in acquisition. */
+export const acquisitionRefsForStep = (step: PlannedJobStep<unknown, unknown>) =>
+  step.readiness === "error"
+    ? []
+    : (step.packageSources ?? []).filter((source) => source.acquire).map((source) => source.ref);
 
 export interface ReadyJobStep<Requirements = never, Output = never> extends PlannedStepCommon {
   readonly readiness: "ready";

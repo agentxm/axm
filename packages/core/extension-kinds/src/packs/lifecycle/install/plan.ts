@@ -80,6 +80,8 @@ import {
 import {
   operationPresentation,
   type AcceptedContentObservation,
+  type PlannedPackageSource,
+  plannedPackageSource,
   type JobStepArtifactTarget,
   type Plan,
   type PlannedJobStep,
@@ -859,12 +861,12 @@ export const planPackInstall: (
       members: ReadonlyArray<ExtensionRef>,
       hooks: ReadonlyArray<AcceptedContentObservation> = [],
     ) {
-      const acquisitionRefs: ExtensionRef[] = [];
+      const packageSources: PlannedPackageSource[] = [];
       const acceptedContent: AcceptedContentObservation[] = [];
       const retained: AcceptedContentObservation[] = [];
       for (const ref of members) {
         if (intent.forceCanonical === true || ref.type === "pack" || ref.refType === "workspace") {
-          acquisitionRefs.push(ref);
+          packageSources.push(plannedPackageSource(ref));
           continue;
         }
         const target = { type: ref.type, name: extensionRefName(ref) };
@@ -883,13 +885,14 @@ export const planPackInstall: (
           observed.usable &&
           observed.usable.contentKey === (yield* observeSourceRefContentKey(ref))
         ) {
+          packageSources.push(plannedPackageSource(ref, { acquire: false }));
           retained.push(observed);
         } else {
-          acquisitionRefs.push(ref);
+          packageSources.push(plannedPackageSource(ref));
           acceptedContent.push(observed);
         }
       }
-      return { acquisitionRefs, acceptedContent: Object.freeze(acceptedContent), retained };
+      return { packageSources, acceptedContent: Object.freeze(acceptedContent), retained };
     });
     const prepareProjections = Effect.fnUntraced(function* (
       types: ReadonlySet<ExtensionRef["type"]>,
@@ -1002,7 +1005,7 @@ export const planPackInstall: (
       { concurrency: 1 },
     );
 
-    const { acquisitionRefs, acceptedContent } = yield* Effect.fromResult(inspection);
+    const { packageSources, acceptedContent } = yield* Effect.fromResult(inspection);
 
     const { previousMembers, dropped: unresolvedDroppedTargets } = yield* packMemberWithdrawals({
       pack: intent.packToInstall,
@@ -1237,7 +1240,7 @@ export const planPackInstall: (
             {
               ...graphStep,
               subjects: [{ type: "pack", name: intent.packToInstall.pack.name }],
-              acquisitionRefs,
+              packageSources,
               ...(acceptedContent.length === 0 ? {} : { acceptedContent }),
               exposureRefs: [
                 ...refs.filter(
@@ -1249,13 +1252,7 @@ export const planPackInstall: (
                 ...exposures,
                 ...withdrawnExposures,
               ],
-              sourceBinding: {
-                extensionType: "pack",
-                target: intent.packToInstall.pack.name,
-                ref: intent.packToInstall,
-                members: refs.filter((ref) => ref.type !== "pack"),
-                previousMembers,
-              },
+              previousPackMembers: previousMembers,
             },
           ],
         },

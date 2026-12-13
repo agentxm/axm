@@ -1,4 +1,3 @@
-import { fileRegistryPackagePath } from "../testing/install-world.js";
 import * as fs from "node:fs";
 import * as nodePath from "node:path";
 
@@ -35,7 +34,12 @@ import {
   type RegistrySubagentVersion,
 } from "@agentxm/registry-client/testing";
 import { InstallExtensions, type InstallExtensionsRequest } from "./install/install-extensions.js";
-import { installRequest } from "../testing/install-world.js";
+import {
+  applyInstallAcceptingExecutionChanges,
+  fileRegistryPackagePath,
+  installRequest,
+  makeInstallWorld,
+} from "../testing/install-world.js";
 import { UpdateExtensions, type UpdateRequest } from "./update/update-extensions.js";
 import { configuredUpdateRequest, targetedUpdateRequest } from "./update/test-helpers.js";
 
@@ -192,6 +196,35 @@ describe("Publisher changes", () => {
   afterEach(() => {
     for (const cleanup of cleanups.splice(0)) cleanup();
   });
+
+  it.effect("checks the accepted publisher under the local MCP connection name", () =>
+    Effect.gen(function* () {
+      const { registry, workspace, cleanup } = makeInstallWorld();
+      cleanups.push(cleanup);
+      registry.writeMcp("context", [{ version: "1.0.0" }]);
+      const request = (version: string) =>
+        installRequest({
+          type: "mcp-server",
+          subject: { kind: "source", source: `@acme/mcps/context@${version}` },
+          localName: "work-context",
+        });
+      const installed = yield* workspace.provide(
+        applyInstallAcceptingExecutionChanges(request("^1.0.0")),
+      );
+      expect(deriveOperationOutcome(installed)).toBe("applied");
+      registry.writeMcp("context", [{ version: "2.0.0" }, { version: "1.0.0" }]);
+      republishUnderBinding(registry, "mcps", "context", REPUBLISHED_BINDING);
+
+      const before = workspace.snapshot();
+      const changed = request("^2.0.0");
+      const preview = yield* workspace.provide(resolveInstall(changed, previewPlanExecution));
+      expect(preview.riskConditions).toEqual(expect.arrayContaining([publisherCondition]));
+      // Accept the independent execution change. The publisher still needs a person.
+      const applied = yield* workspace.provide(applyInstallAcceptingExecutionChanges(changed));
+      expect(applied.blocking?.class).toBe("approval-required");
+      expect(workspace.snapshot()).toEqual(before);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
 
   it.effect.each(["configured", "targeted"] as const)(
     "%s Pack reinstall checks the current publisher of an accepted member",

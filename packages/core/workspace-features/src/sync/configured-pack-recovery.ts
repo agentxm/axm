@@ -40,7 +40,11 @@ import {
   type ConfiguredReleaseAgePolicy,
   normalizeReleaseAgeRecords,
 } from "@agentxm/workspace-kernel/resolution";
-import { type PlannedJobStep, OperationRefused } from "@agentxm/workspace-kernel/operations";
+import {
+  type PlannedJobStep,
+  plannedPackageSource,
+  OperationRefused,
+} from "@agentxm/workspace-kernel/operations";
 import {
   prepareConfiguredPackIntent,
   readProposedGraph,
@@ -332,9 +336,9 @@ export const collectConfiguredPackRecovery = (args: {
           const memberSteps = yield* Effect.forEach(memberRefs, (ref) =>
             recoveryStep({ ref, adapter: args.adapter }),
           );
-          const acquisitionRefs = yield* Effect.forEach(memberRefs, (ref) =>
+          const memberSources = yield* Effect.forEach(memberRefs, (ref) =>
             Effect.gen(function* () {
-              if (ref.refType === "workspace") return undefined;
+              if (ref.refType === "workspace") return plannedPackageSource(ref);
               const target = targetFromRef(ref).name;
               const accepted = yield* acceptedLockedResolutionRef({ type: ref.type, name: target });
               if (
@@ -342,14 +346,15 @@ export const collectConfiguredPackRecovery = (args: {
                 (yield* observeSourceRefContentKey(accepted.value)) !==
                   (yield* observeSourceRefContentKey(ref))
               )
-                return ref;
+                return plannedPackageSource(ref);
               // A first acceptance judges members against the proposed graph;
               // an accepted Pack already contributes its recorded routes. A
               // member without a proposed node was never observed and is
               // acquired.
               const observed = memberObservations.find((entry) => entry.ref === ref)?.observed;
-              if (observed === undefined) return ref;
-              return observed.observation.status === "usable" ? undefined : ref;
+              return plannedPackageSource(ref, {
+                acquire: observed?.observation.status !== "usable",
+              });
             }),
           ).pipe(
             Effect.mapError((cause) =>
@@ -404,7 +409,7 @@ export const collectConfiguredPackRecovery = (args: {
                     }
                   }).pipe(Effect.mapError(args.adapter.toStepFailure)),
                 })),
-                acquisitionRefs: [packRef, ...acquisitionRefs.filter((ref) => ref !== undefined)],
+                packageSources: [plannedPackageSource(packRef), ...memberSources],
                 key,
                 subjects: [{ type: "pack" as const, name }],
               },

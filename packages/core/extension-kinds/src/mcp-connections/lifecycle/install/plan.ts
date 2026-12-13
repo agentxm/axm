@@ -71,8 +71,7 @@ import {
   registryLoginSuggestions,
 } from "@agentxm/workspace-kernel/sources";
 import {
-  type RegistryBindingProposal,
-  type SourceBindingProposal,
+  plannedPackageSource,
   operationPresentation,
   type Plan,
   installRefused,
@@ -725,22 +724,6 @@ export const planMcpServerInstall: (
     ),
   );
 
-  const sourceBinding = {
-    extensionType: "mcp-server",
-    target: intent.localName,
-    ref: intent.ref,
-  } satisfies SourceBindingProposal;
-  const registryBinding: RegistryBindingProposal | undefined =
-    intent.ref.refType === "registry"
-      ? {
-          extensionType: "mcp-server",
-          target: intent.localName,
-          owner: intent.ref.owner,
-          packageName: intent.ref.name,
-          version: intent.ref.version,
-          publisherBindingId: intent.ref.publisherBindingId,
-        }
-      : undefined;
   const lifecycleWarnings = extensionRefLifecycleWarnings(intent.ref);
   const registryLifecycle = extensionRefRegistryLifecycle(intent.ref);
   const currentGraph = yield* DesiredStateReader.graph.pipe(
@@ -811,13 +794,12 @@ export const planMcpServerInstall: (
             ...(lifecycleWarnings.length === 0
               ? { readiness: "ready" as const }
               : { readiness: "warn" as const, warnings: lifecycleWarnings }),
-            sourceBinding,
+            packageSources: [plannedPackageSource(intent.ref, { target: intent.localName })],
             executionPreferences,
             exposureRefs,
             ...(intent.ref.refType === "local"
               ? { materialPaths: [fromFileLocation(intent.ref.location)] }
               : {}),
-            ...(registryBinding === undefined ? {} : { registryBinding }),
             ...(registryLifecycle === undefined ? {} : { registryLifecycle }),
             run: runWorkspaceTransaction({
               transition: installMcpServer({

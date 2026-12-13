@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import * as Effect from "effect/Effect";
+import * as Result from "effect/Result";
 
 import { parserRejection } from "./test-support/parser-probe.js";
 import { validateCommandPath } from "./validate-command-path.js";
@@ -28,27 +29,36 @@ export const specification = defineSpecification({
 
 describe("Unknown command help", () => {
   for (const command of [["find"], ["skills", "bogus"]]) {
-    it.effect(`${command.join(" ")} preserves the same parser diagnostic with help`, () =>
-      Effect.gen(function* () {
-        const ordinary = yield* parserRejection(command);
-        for (const flag of ["--help", "-h", "--version"]) {
-          const withHelp = yield* validateCommandPath(rootCommand, [...command, flag]).pipe(
-            Effect.provide(baseLayer),
-            Effect.flip,
-          );
-          expect(withHelp).toEqual(ordinary);
+    it.effect(
+      `${command.join(" ")} preserves the same parser diagnostic with help or version`,
+      () =>
+        Effect.gen(function* () {
           for (const format of ["text", "json"] as const) {
-            expect(classifyError(withHelp, format)).toMatchObject({ exitCode: 2 });
-            const actual = classifyError(withHelp, format);
+            const output = format === "json" ? ["--json"] : [];
+            const ordinary = yield* parserRejection([...command, ...output]);
             const expected = classifyError(ordinary, format);
-            expect(actual.stderr).toEqual(expected.stderr);
-            expect(actual.stdout).toEqual(expected.stdout);
-            expect(classifyError(withHelp, format).stderr?.join("\n")).toContain(
-              command.length > 1 ? "axm skills --help" : "axm --help",
-            );
+            for (const flag of ["--help", "-h", "--version"]) {
+              const argv = [...command, flag, ...output];
+              const result = yield* validateCommandPath(rootCommand, argv).pipe(
+                Effect.provide(baseLayer),
+                Effect.result,
+              );
+              if (Result.isSuccess(result)) {
+                return yield* Effect.die(
+                  new Error(`Accepted unknown command: axm ${argv.join(" ")}`),
+                );
+              }
+              expect(result.failure, argv.join(" ")).toEqual(ordinary);
+              const actual = classifyError(result.failure, format);
+              expect(actual.exitCode).toBe(2);
+              expect(actual.stderr).toEqual(expected.stderr);
+              expect(actual.stdout).toEqual(expected.stdout);
+              expect(actual.stderr?.join("\n")).toContain(
+                command.length > 1 ? "axm skills --help" : "axm --help",
+              );
+            }
           }
-        }
-      }),
+        }),
     );
   }
 });

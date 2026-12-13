@@ -17,7 +17,7 @@ export const OutputContractSummarySchema = Schema.Struct({
 });
 export type OutputContractSummary = typeof OutputContractSummarySchema.Type;
 
-export const commandOutputModes = (
+const commandOutputModes = (
   capabilities: CommandCapabilities,
 ): ReadonlyArray<"query" | "preview" | "apply"> => {
   const effects = [capabilities.effect, ...(capabilities.modes ?? []).map((mode) => mode.effect)];
@@ -42,15 +42,15 @@ const commandEffects = (capabilities: CommandCapabilities): string =>
 /** One register supplies human help, machine help, and focused discovery. */
 export const outputContractSummary = (
   path: string,
-  capabilities?: CommandCapabilities,
+  capabilities: CommandCapabilities | undefined,
 ): OutputContractSummary | undefined => {
   const family = MACHINE_OUTPUT_CONTRACT_ROWS.find((row) => row.path === path)?.family;
-  return family === undefined
+  return family === undefined || capabilities === undefined
     ? undefined
     : {
         class: family.outputClass,
-        modes: capabilities === undefined ? family.modes : commandOutputModes(capabilities),
-        effects: capabilities === undefined ? family.effects : commandEffects(capabilities),
+        modes: commandOutputModes(capabilities),
+        effects: commandEffects(capabilities),
         meaning: family.rationale,
         schemaCommand: `axm schema${path === "axm" ? "" : ` ${path.slice(4)}`}`,
       };

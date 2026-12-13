@@ -82,8 +82,6 @@ export interface ResultOptions extends SuggestionOptions {
   /** A machine envelope's summary; the human document states its own facts. */
   readonly summary?: string;
   readonly completion?: ResultCompletion;
-  /** Explicit owner-declared fields promoted to the ordinary result envelope. */
-  readonly promotedResultFields?: ReadonlyArray<"mode" | "outcome">;
   readonly diagnosticId?: string;
 }
 
@@ -367,10 +365,7 @@ export const emitDocument = <S extends Schema.Top>(
             `${JSON.stringify(
               makeJsonSuccessEnvelope({
                 completion,
-                payload: encoded,
-                ...(resultOptions?.promotedResultFields === undefined
-                  ? {}
-                  : { promotedResultFields: resultOptions.promotedResultFields }),
+                result: encoded,
                 ...(resultOptions?.diagnosticId === undefined
                   ? {}
                   : { diagnosticId: resultOptions.diagnosticId }),

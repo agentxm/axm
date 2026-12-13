@@ -6,7 +6,7 @@ export type SchemaObject = Readonly<Record<string, unknown>>;
 
 const isSchemaObject = Predicate.isReadonlyObject;
 
-export const schemaNode = (value: unknown): SchemaNode => {
+const schemaNode = (value: unknown): SchemaNode => {
   if (typeof value === "boolean" || isSchemaObject(value)) return value;
   throw new Error("Malformed bundled JSON Schema node");
 };
@@ -55,7 +55,7 @@ const annotatedAlternative = (node: SchemaNode, siblings: SchemaObject): SchemaN
       : { allOf: [node, siblings] };
 
 /** Expand alternatives without merging their properties into an optional-field bag. */
-export const schemaAlternatives = (
+const schemaAlternatives = (
   node: SchemaNode,
   document: SchemaObject,
   seen: ReadonlySet<string> = new Set(),

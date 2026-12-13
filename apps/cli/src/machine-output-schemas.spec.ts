@@ -84,6 +84,27 @@ describe("Published route result schemas", () => {
     visit(published);
   });
 
+  it("restricts cache verification to its declared apply mode and one result payload", () => {
+    const decode = validatorFor("axm cache verify");
+    const result = { checked: 3, valid: 2, corruptRemoved: 1 };
+    const stdout = { ok: true, mode: "apply", outcome: "applied", result };
+    expect(decode(stdout)).toEqual(stdout);
+    expect(() => decode({ ...stdout, mode: "query" })).toThrow();
+    expect(() => decode({ ...stdout, result: { result } })).toThrow();
+  });
+
+  it("keeps a Knowledge query's own outcome distinct from the operation outcome", () => {
+    const decode = validatorFor("axm knowledge concepts get");
+    const stdout = {
+      ok: false,
+      mode: "query",
+      outcome: "failed",
+      result: { outcome: "failed", reason: "corpus-changing" },
+    };
+    expect(decode(stdout)).toEqual(stdout);
+    expect(() => decode({ ...stdout, result: { reason: "corpus-changing" } })).toThrow();
+  });
+
   it("validates a typed inventory and rejects its superseded representation", () => {
     const decode = validatorFor("axm skills list");
     const item = {

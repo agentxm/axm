@@ -27,7 +27,8 @@ import * as Effect from "effect/Effect";
 import { identity } from "effect/Function";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import * as Schema from "effect/Schema";
+import * as Struct from "effect/Struct";
+import { projectResultSchema } from "../cli-runtime/json-envelope.js";
 
 import { toAppError } from "../app-error/conversions.js";
 import { coerceConfigurationFailure } from "../feature-errors.js";
@@ -61,10 +62,7 @@ const setupCapabilities = {
   effect: "workspace",
 } satisfies CommandCapabilities;
 
-const SetupDocumentFields = {
-  result: SetupOutcomeSchema,
-} satisfies Schema.Struct.Fields;
-export const SetupDocumentSchema = Schema.Struct(SetupDocumentFields);
+export const SetupPayloadSchema = projectResultSchema(SetupOutcomeSchema, Struct.omit(["outcome"]));
 
 const setupCandidateArguments = (args: {
   readonly scope: WorkspaceScope;
@@ -246,8 +244,8 @@ export const handleSetup = Effect.fn("Setup.handle")(function* (args: HandleSetu
           },
         ];
         return yield* emitResult(
-          { result: prepared.outcome },
-          SetupDocumentSchema,
+          prepared.outcome,
+          SetupPayloadSchema,
           () => [...setupApprovalRequiredDoc(missing), ...suggestionsDoc(suggestions)],
           {
             suggestions,
@@ -256,7 +254,6 @@ export const handleSetup = Effect.fn("Setup.handle")(function* (args: HandleSetu
               outcome: "blocked",
               exitCode: ExitCode.Usage,
             },
-            promotedResultFields: ["outcome"],
           },
         );
       }
@@ -357,15 +354,15 @@ export const handleSetup = Effect.fn("Setup.handle")(function* (args: HandleSetu
         exitCode: result.outcome === "failed" ? ExitCode.Issues : ExitCode.Success,
       } satisfies import("../cli-runtime/result-completion.js").ResultCompletion;
       return yield* emitResult(
-        { result },
-        SetupDocumentSchema,
+        result,
+        SetupPayloadSchema,
         () =>
           setupResultDoc(result, {
             verbosity: verbosity.level,
             suggestions,
             displayDirectory: (directory) => formatDisplayPath(path, directory),
           }),
-        { suggestions, completion, promotedResultFields: ["outcome"] },
+        { suggestions, completion },
       );
     }),
   );

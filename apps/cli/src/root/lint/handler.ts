@@ -13,7 +13,6 @@ import { emitDocument, writeResult, Output } from "../../screen/index.js";
 
 import { currentProjectName } from "../../project-name.js";
 import * as Effect from "effect/Effect";
-import * as Schema from "effect/Schema";
 
 import {
   LintJsonDocumentSchema,
@@ -30,11 +29,6 @@ import { lintDoc } from "./view.js";
 import { withLiveOperation } from "../../operation-lifecycle.js";
 import type { ResultVerdict } from "../../cli-runtime/result-completion.js";
 import { toLintHumanFindings } from "./human-findings.js";
-
-const LintJsonDocumentFields = {
-  result: LintJsonDocumentSchema,
-} satisfies Schema.Struct.Fields;
-export const LintResultDocumentSchema = Schema.Struct(LintJsonDocumentFields);
 
 export interface HandleLintArgs {
   readonly selection: LintSelection;
@@ -107,11 +101,7 @@ export const handleLint = Effect.fn("Lint.handle")(function* (args: HandleLintAr
   );
 
   const screen = yield* Output;
-  const outcome = yield* emitDocument(
-    screen,
-    { result: result.document },
-    LintResultDocumentSchema,
-  );
+  const outcome = yield* emitDocument(screen, result.document, LintJsonDocumentSchema);
   if (!screen.machine) {
     yield* emitHumanOutput({
       result,

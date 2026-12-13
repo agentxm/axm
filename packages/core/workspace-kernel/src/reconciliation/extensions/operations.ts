@@ -12,7 +12,7 @@ import {
   type JobStepArtifact,
   type JobStepResult,
   type PlannedJobStep,
-  type RegistryBindingProposal,
+  plannedPackageSource,
 } from "../../operations/index.js";
 import { fromFileLocation } from "@agentxm/host-primitives";
 /**
@@ -728,27 +728,6 @@ export const buildInstallOperation = <
   const lifecycleWarnings = extensionRefLifecycleWarnings(args.ref);
   const registryLifecycle = extensionRefRegistryLifecycle(args.ref);
 
-  // The proposed Registry identity travels with the step as structured data,
-  // so trust classification compares bindings rather than reading warnings.
-  const registryBinding: RegistryBindingProposal | undefined =
-    args.ref.refType === "registry"
-      ? {
-          extensionType: args.ref.type,
-          target: target.name,
-          owner: args.ref.owner,
-          packageName: args.ref.name,
-          version: args.ref.version,
-          publisherBindingId: args.ref.publisherBindingId,
-        }
-      : undefined;
-  const sourceBinding =
-    args.ref.refType === "workspace"
-      ? undefined
-      : {
-          extensionType: args.ref.type,
-          target: target.name,
-          ref: args.ref,
-        };
   const materialize = runInstallOperation(manager, args, {});
   const execution =
     args.enclosingClosure === undefined && manager.observedProjectionPlans !== undefined
@@ -765,10 +744,11 @@ export const buildInstallOperation = <
     ...(args.plannedArtifact === undefined ? {} : { artifact: args.plannedArtifact }),
     ...execution,
     ...(registryLifecycle === undefined ? {} : { registryLifecycle }),
-    ...(registryBinding === undefined ? {} : { registryBinding }),
-    ...(sourceBinding === undefined ? {} : { sourceBinding }),
+    ...(args.ref.refType === "workspace"
+      ? {}
+      : { packageSources: [plannedPackageSource(args.ref)] }),
     exposureRefs: [
-      ...(sourceBinding === undefined ? [] : [args.ref]),
+      ...(args.ref.refType === "workspace" ? [] : [args.ref]),
       ...(args.projectionExposureRefs ?? []),
     ],
     ...(args.hookConfiguration === undefined
@@ -812,7 +792,7 @@ export const planIndividualInstall = <
     return {
       ...step,
       exposureRefs: [],
-      acquisitionRefs: [],
+      packageSources: [plannedPackageSource(args.ref, { acquire: false })],
       run: runInstallOperation(manager, args, undefined),
     };
   });
@@ -1150,7 +1130,7 @@ export const buildMaterializeOperation = <
     ...(registryLifecycle === undefined ? {} : { registryLifecycle }),
     ...(args.ref.refType === "workspace" || args.force !== true
       ? {}
-      : { acquisitionRefs: [args.ref] }),
+      : { packageSources: [plannedPackageSource(args.ref)] }),
     ...(args.ref.refType === "workspace" || args.desiredActivation === false
       ? {}
       : { exposureRefs: [args.ref] }),

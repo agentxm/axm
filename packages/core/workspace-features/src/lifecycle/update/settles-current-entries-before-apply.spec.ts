@@ -11,7 +11,11 @@ import { expect, it } from "@effect/vitest";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import { toExtensionTypePlural } from "@agentxm/extension-model/unstable/extensions/common";
 import { extensionRefName } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
-import { deriveOperationOutcome, warningText } from "@agentxm/workspace-kernel/operations";
+import {
+  deriveOperationOutcome,
+  acquisitionRefsForStep,
+  warningText,
+} from "@agentxm/workspace-kernel/operations";
 import { PlanSources } from "@agentxm/workspace-kernel/planning";
 import { preapprovedPlanExecution } from "@agentxm/workspace-kernel/planning/testing";
 import { previewPlanExecution } from "@agentxm/workspace-kernel/operations";
@@ -150,7 +154,7 @@ it.effect(
             // A current entry is planned with nothing to acquire and nothing to expose.
             for (const step of previewed.execution.plan.jobs.flatMap((job) => job.steps))
               if (STEADY.includes(step.key ?? ""))
-                expect([step.key, step.acquisitionRefs ?? [], step.exposureRefs ?? []]).toEqual([
+                expect([step.key, acquisitionRefsForStep(step), step.exposureRefs ?? []]).toEqual([
                   step.key,
                   [],
                   [],

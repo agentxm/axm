@@ -28,6 +28,7 @@ import { decodeExtensionNameSync } from "@agentxm/extension-model/unstable/exten
 import type { SkillExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/skill";
 
 import {
+  plannedPackageSource,
   OperationJournal,
   makeOperationJournal,
   type Plan,
@@ -251,7 +252,7 @@ describe("previewOrApply", () => {
                 readiness: "ready",
                 key: "skill:broken",
                 label: "broken",
-                acquisitionRefs: [failedRef],
+                packageSources: [plannedPackageSource(failedRef)],
                 run: Effect.sync(() => {
                   failedApplied = true;
                   return { result: "success" as const, message: "installed" };
@@ -261,7 +262,7 @@ describe("previewOrApply", () => {
                 readiness: "ready",
                 key: "skill:healthy",
                 label: "healthy",
-                acquisitionRefs: [healthyRef],
+                packageSources: [plannedPackageSource(healthyRef)],
                 run: Effect.sync(() => {
                   healthyApplied = true;
                   return { result: "success" as const, message: "installed" };
@@ -320,7 +321,7 @@ describe("previewOrApply", () => {
                 readiness: "ready",
                 key: "skill:example",
                 label: "example",
-                acquisitionRefs: [ref],
+                packageSources: [plannedPackageSource(ref)],
                 run: Effect.sync(() => {
                   applied = true;
                   return { result: "success" as const, message: "installed" };

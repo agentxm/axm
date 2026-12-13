@@ -42,7 +42,12 @@ import {
 import { decodeVersionSync } from "@agentxm/extension-model/unstable/version-constraints";
 import type { RegistrySkillRef } from "@agentxm/extension-model/unstable/extensions/refs/skill";
 import { defineSpecification } from "@agentxm/specification-metadata";
-import { applyPlanExecution, deriveOperationOutcome, type Plan } from "../../operations/index.js";
+import {
+  applyPlanExecution,
+  deriveOperationOutcome,
+  plannedPackageSource,
+  type Plan,
+} from "../../operations/index.js";
 import { prepareExecutionCandidate, resolveExecutionCandidate } from "../index.js";
 import { makeSpecContext, makeSpecWorkspace } from "./__tests__/plan-spec-support.js";
 
@@ -303,7 +308,7 @@ describe("Registry eligibility at exposure", () => {
                   readiness: "ready" as const,
                   key: `skill:${index}`,
                   label: `step-${index}`,
-                  acquisitionRefs: warm ? [exposureRef] : [],
+                  packageSources: [plannedPackageSource(exposureRef, { acquire: warm })],
                   exposureRefs: noExposure ? [] : [exposureRef],
                   run: Effect.sync(() => {
                     exposed += 1;

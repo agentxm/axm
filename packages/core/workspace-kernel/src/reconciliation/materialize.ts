@@ -112,6 +112,7 @@ import {
   type PlannedJobStep,
   OperationRefused,
   materializationTransitionLabel,
+  plannedPackageSource,
   type MaterializationTransition,
 } from "../operations/index.js";
 
@@ -425,7 +426,9 @@ const buildMcpServerSyncOperation = ({
       ? { readiness: "ready" as const }
       : { readiness: "warn" as const, warnings: lifecycleWarnings }),
     ...(registryLifecycle === undefined ? {} : { registryLifecycle }),
-    ...(ref.refType === "workspace" || !force ? {} : { acquisitionRefs: [ref] }),
+    ...(ref.refType === "workspace" || !force
+      ? {}
+      : { packageSources: [plannedPackageSource(ref)] }),
     run: manager
       .installConnection({
         name: "install-mcp-server",

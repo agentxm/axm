@@ -1,4 +1,4 @@
-import { warningText } from "@agentxm/workspace-kernel/operations";
+import { acquisitionRefsForStep, warningText } from "@agentxm/workspace-kernel/operations";
 import * as fs from "node:fs";
 import * as nodePath from "node:path";
 import { zipSync } from "fflate";
@@ -288,7 +288,7 @@ it.effect.each([
             subjects: step?.subjects,
             settled: step?.settled,
             members: step?.artifact?.members?.map((member) => member.id),
-            acquisitionRefs: step?.acquisitionRefs ?? [],
+            acquisitionRefs: step === undefined ? [] : acquisitionRefsForStep(step),
             exposureRefs: step?.exposureRefs ?? [],
           }).toEqual({
             label: PACK,

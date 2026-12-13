@@ -200,13 +200,7 @@ export const buildReconciliationClosure = <E, R>(
       ({ step }) => step.executionPreferences ?? [],
     );
     const exposureRefs = runnableChildren.flatMap(({ step }) => step.exposureRefs ?? []);
-    const acquisitionRefs = runnableChildren.flatMap(
-      ({ step }) =>
-        step.acquisitionRefs ??
-        (step.sourceBinding === undefined
-          ? []
-          : [step.sourceBinding.ref, ...(step.sourceBinding.members ?? [])]),
-    );
+    const packageSources = runnableChildren.flatMap(({ step }) => step.packageSources ?? []);
     const execute = (projections?: ClosureProjections<R>) =>
       runWorkspaceTransaction({
         ...(args.preTransition === undefined
@@ -346,7 +340,7 @@ export const buildReconciliationClosure = <E, R>(
       ...transitionEvidence,
       materialPaths,
       artifact: plannedArtifact,
-      ...(acquisitionRefs.length === 0 ? {} : { acquisitionRefs }),
+      ...(packageSources.length === 0 ? {} : { packageSources }),
       ...(exposureRefs.length === 0 ? {} : { exposureRefs }),
       ...(executionPreferences.length === 0 ? {} : { executionPreferences }),
       run: execute(args.projections),
@@ -364,14 +358,7 @@ export const buildReconciliationClosure = <E, R>(
 /** Both acquired and already present proposed components create dependencies.
  * An error has no proposal. Its accepted subject can still couple a write. */
 export const proposedPackageRefs = <R>(step: PlannedJobStep<R>) =>
-  step.readiness === "error"
-    ? []
-    : [
-        ...(step.acquisitionRefs ?? []),
-        ...(step.sourceBinding === undefined
-          ? []
-          : [step.sourceBinding.ref, ...(step.sourceBinding.members ?? [])]),
-      ];
+  step.readiness === "error" ? [] : (step.packageSources ?? []).map(({ ref }) => ref);
 
 /** Collect retention keys for the external packages proposed by a planned step. */
 export const retainedPackageKeysForStep = <R>(step: PlannedJobStep<R>) =>

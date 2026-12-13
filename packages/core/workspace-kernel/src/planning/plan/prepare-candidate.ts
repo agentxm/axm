@@ -16,6 +16,7 @@ import * as Effect from "effect/Effect";
 import * as Path from "effect/Path";
 import * as Result from "effect/Result";
 import {
+  acquisitionRefsForStep,
   StepFailure,
   observeUnit,
   publishPhaseStarted,
@@ -44,7 +45,6 @@ import {
 } from "./execution-candidate.js";
 import { withPhaseSpan } from "./operation-phase.js";
 import { preflightPackagePlacement } from "./package-placement.js";
-import { acquisitionRefsForStep } from "./registry-exposure.js";
 
 /** The readiness blockers a plan's error steps contribute beyond declared conditions. */
 export const readinessBlockersOf = <Requirements, Output>(plan: Plan<Requirements, Output>) => {

@@ -20,6 +20,7 @@ export {
   type MaterializationTransition,
 } from "./materialization-transition.js";
 export {
+  acquisitionRefsForStep,
   BlockingClassSchema,
   defaultOperationPresentation,
   operationPresentation,
@@ -201,8 +202,9 @@ export {
 } from "./configured-agent-outcome.js";
 
 // Evidence carried from resolution into the plan and its resolution.
+export { plannedPackageSource } from "./evidence.js";
 export type {
-  RegistryBindingProposal,
+  PlannedPackageSource,
   ReleaseAgeBypassRecord,
   ReleaseAgeHoldbackRecord,
   ReleaseAgeOperationEvidence,
@@ -211,7 +213,6 @@ export type {
   // declaration emit must be able to; knip skips exports tagged public.
   /** @public */
   ReleaseAgeRecordBase,
-  SourceBindingProposal,
 } from "./evidence.js";
 
 // The refusal a workspace operation settles with, and the lifecycle family's helper.

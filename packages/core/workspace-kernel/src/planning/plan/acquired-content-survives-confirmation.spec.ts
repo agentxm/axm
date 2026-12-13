@@ -16,7 +16,7 @@ import { defineSpecification } from "@agentxm/specification-metadata";
 
 import { SourceNotResolvable } from "../../sources/index.js";
 import { makeSpecContext, makeSpecWorkspace } from "./__tests__/plan-spec-support.js";
-import { deriveOperationOutcome, type Plan } from "../../operations/index.js";
+import { deriveOperationOutcome, plannedPackageSource, type Plan } from "../../operations/index.js";
 import { promptablePlanExecution } from "./plan-execution-fixtures.js";
 import { prepareExecutionCandidate, resolveExecutionCandidate } from "../index.js";
 
@@ -93,7 +93,7 @@ describe("Acquired content through confirmation", () => {
                 readiness: "ready",
                 key: "skill:review",
                 label: "review",
-                acquisitionRefs: [ref],
+                packageSources: [plannedPackageSource(ref)],
                 run: Effect.sync(() => {
                   applied = true;
                   return { result: "success" as const, message: "installed" };

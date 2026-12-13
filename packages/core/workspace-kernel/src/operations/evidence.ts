@@ -1,14 +1,16 @@
 /**
  * Evidence an operation carries from resolution into its plan and its
  * resolution: the minimum-release-age holdback and bypass records, and the
- * Registry and source bindings a step proposes to accept.
+ * package sources a step proposes to accept.
  *
  * @experimental This API is unstable and may change without notice.
  * @packageDocumentation
  */
 
-import type { ExtensionType } from "@agentxm/extension-model/unstable/extensions/common";
-import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
+import {
+  extensionRefName,
+  type ExtensionRef,
+} from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 
 export interface ReleaseAgeRecordBase {
   readonly reason: "minimum-release-age";
@@ -45,36 +47,22 @@ export interface ReleaseAgeOperationEvidence {
 }
 
 /**
- * The Registry identity a step proposes to accept. Trust classification
- * compares it with the accepted resolution for the same configured target,
- * so a change of publisher is identified from structured data rather than
- * from warning text.
+ * A selected package and its configured name, even when the accepted tree
+ * already supplies the bytes. Registry access and execution consent depend
+ * on what the step exposes, independently of this acquisition decision.
  */
-export interface RegistryBindingProposal {
-  readonly extensionType: ExtensionType;
-  /** The configured (local) name whose accepted resolution the step replaces. */
+export interface PlannedPackageSource {
+  readonly ref: ExtensionRef;
   readonly target: string;
-  readonly owner: string;
-  readonly packageName: string;
-  readonly version: string;
-  readonly publisherBindingId: string;
+  readonly acquire: boolean;
 }
 
-/**
- * A source acceptance proposed by a lifecycle plan step.
- *
- * The full ref stays inside the in-memory candidate. Public operation output
- * receives only the sanitized source-switch evidence derived from it.
- */
-export interface SourceBindingProposal {
-  readonly extensionType: ExtensionType;
-  readonly target: string;
-  readonly ref: ExtensionRef;
-  /** Target Pack graph, when the proposal represents one atomic Pack switch. */
-  readonly members?: ReadonlyArray<ExtensionRef>;
-  /** Accepted Pack members from the exact graph the transition replaces. */
-  readonly previousMembers?: ReadonlyArray<{
-    readonly ref: ExtensionRef;
-    readonly retained: boolean;
-  }>;
-}
+/** Bind the configured name once. An MCP alias can differ from the package name. */
+export const plannedPackageSource = (
+  ref: ExtensionRef,
+  options?: { readonly target?: string; readonly acquire?: boolean },
+): PlannedPackageSource => ({
+  ref,
+  target: options?.target ?? extensionRefName(ref),
+  acquire: ref.refType !== "workspace" && (options?.acquire ?? true),
+});

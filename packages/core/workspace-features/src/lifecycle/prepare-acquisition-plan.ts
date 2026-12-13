@@ -23,7 +23,6 @@ import {
   observedTreeMatchesAccepted,
   acceptedLockedResolutionRef,
   DesiredStateReader,
-  freezeWorkspaceValue,
   usableAcceptedCanonical,
   usableAcceptedCanonicalObservation,
   WorkspaceLocation,
@@ -34,7 +33,7 @@ import {
   kernelFailureToStepFailure,
   StepFailureConversion,
 } from "@agentxm/workspace-kernel/reconciliation";
-import { withPublisherTrust, type ReconstructedAcceptedRef } from "./publisher-binding.js";
+import { withPublisherTrust } from "./publisher-binding.js";
 import { withSourceSwitches } from "./source-switch.js";
 
 /** Authorities whose accepted ref is reconstructed from the accepted row alone. */
@@ -47,10 +46,6 @@ const restoresAcceptedRow = (identity: { readonly authority: string }) =>
 /** Install and update settle external acquisitions through the same planner path. */
 export const prepareAcquisitionPlan = <R>(input: Plan<R>, reinstall: boolean) =>
   Effect.gen(function* () {
-    // Accepted refs this call reconstructs from the phase's accepted rows,
-    // each frozen when recorded; publisher trust and the source switch
-    // reconstruct only targets missing here.
-    const reconstructed: Array<ReconstructedAcceptedRef> = [];
     const conversion = yield* StepFailureConversion;
     const path = yield* Path.Path;
     // Every acceptance a plan proposes is classified against the accepted
@@ -140,10 +135,6 @@ export const prepareAcquisitionPlan = <R>(input: Plan<R>, reinstall: boolean) =>
                   if (desired?.source !== undefined && restoresAcceptedRow(desired.identity)) {
                     const recorded = yield* Effect.result(acceptedLockedResolutionRef(target));
                     if (Result.isSuccess(recorded)) {
-                      if (Option.isSome(recorded.success))
-                        reconstructed.push(
-                          freezeWorkspaceValue({ ...target, ref: recorded.success.value }),
-                        );
                       if (offersOtherContent(recorded.success)) return true;
                       return !(yield* observeRestorable);
                     }
@@ -233,9 +224,8 @@ export const prepareAcquisitionPlan = <R>(input: Plan<R>, reinstall: boolean) =>
         }),
       ),
     };
-    const shared = freezeWorkspaceValue(reconstructed);
-    const trusted = yield* withPublisherTrust(plan, shared);
-    const sourceAware = yield* withSourceSwitches(trusted, shared);
+    const trusted = yield* withPublisherTrust(plan);
+    const sourceAware = yield* withSourceSwitches(trusted);
     // Standalone components have their own unit IDs. An unkeyed Pack
     // closure prepares its members together. A held selector writes nothing.
     const touchesInstructionSurface = (step: PlannedJobStep<R>) =>

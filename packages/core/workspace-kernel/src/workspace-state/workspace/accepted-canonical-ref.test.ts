@@ -24,12 +24,16 @@ import { decodeAbsolutePathSync } from "@agentxm/extension-model/unstable/path-t
 import { exactVersion, extensionName, handle, storedLockfileFixture } from "../testing.js";
 import {
   acceptedCanonicalObservation,
+  acceptedLockedResolutionRef,
+  acceptedResolutionRef,
   acceptedCanonicalOwnership,
   prepareAcceptedCanonicalTransition,
   usableAcceptedCanonicalRef,
 } from "./accepted-canonical-ref.js";
 import { resolveWorkspaceExtensionRef } from "./configured-entry-resolution/workspace-ref.js";
 import { DesiredStateReader } from "./desired-state-reader.js";
+import { prepareWorkspaceRead, verifyWorkspaceRead } from "./workspace-operations.js";
+import { AcceptedResolutionWriter } from "./accepted-resolution-writer.js";
 import { DesiredStateWriter } from "./desired-state-writer.js";
 import { McpSourceKey } from "./mcp-source-identity.js";
 import { WorkspaceLocation } from "./location.js";
@@ -300,6 +304,66 @@ const desiredNode = (
   }).pipe(Effect.provideContext(project.services));
 
 describe("accepted row lookups", () => {
+  it.effect(
+    "shares an immutable selected row only within its phase and rechecks reachability",
+    () =>
+      Effect.gen(function* () {
+        const project = yield* acceptedRowsProject();
+        const target = { type: "skill", name: "review" } as const;
+        const detached = { type: "skill", name: "detached" } as const;
+        yield* Effect.gen(function* () {
+          const writer = yield* AcceptedResolutionWriter;
+          yield* writer.setAccepted("skill", detached.name, {
+            ...project.skillEntry,
+            identity: { ...project.skillEntry.identity, name: extensionName(detached.name) },
+          });
+          const read = Effect.gen(function* () {
+            const locked = Option.getOrUndefined(yield* acceptedLockedResolutionRef(target));
+            if (locked?.refType !== "registry") return expect.unreachable("Missing Registry Skill");
+            const desired = Option.getOrUndefined(yield* acceptedResolutionRef(target));
+            expect(desired).toBe(locked);
+            expect(desired).toMatchObject({ version: "1.0.0" });
+            expect(Object.isFrozen(locked.source.location)).toBe(true);
+            expect(Object.isFrozen(locked)).toBe(true);
+            expect(Option.isSome(yield* acceptedLockedResolutionRef(detached))).toBe(true);
+            expect(yield* acceptedResolutionRef(detached)).toEqual(Option.none());
+          });
+          yield* prepareWorkspaceRead(read, "documents");
+          yield* writer.setAccepted("skill", target.name, {
+            ...project.skillEntry,
+            resolved: { ...project.skillEntry.resolved, version: exactVersion("2.0.0") },
+          });
+          const current = yield* verifyWorkspaceRead(acceptedResolutionRef(target));
+          expect(Option.getOrUndefined(current)).toMatchObject({ version: "2.0.0" });
+        }).pipe(Effect.provideContext(project.services));
+      }).pipe(Effect.scoped, Effect.provide(nodePlatform)),
+  );
+
+  it.effect("restores distinct local MCP names that share one accepted source row", () =>
+    Effect.gen(function* () {
+      const project = yield* acceptedRowsProject();
+      yield* Context.get(project.services, DesiredStateWriter).declare("mcp-server", {
+        name: "reference",
+        resolutionKey: McpSourceKey.fromLockEntry(project.mcpEntry),
+        lockEntry: project.mcpEntry,
+        versionRange: Option.none(),
+      });
+      const read = (name: string) => acceptedResolutionRef({ type: "mcp-server", name });
+      const [first, second] = yield* prepareWorkspaceRead(
+        Effect.all([read("docs"), read("reference")]),
+        "observations",
+      ).pipe(Effect.provideContext(project.services));
+      expect(Option.getOrUndefined(first)).toMatchObject({
+        name: "docs",
+        server: { name: "docs" },
+      });
+      expect(Option.getOrUndefined(second)).toMatchObject({
+        name: "docs",
+        server: { name: "reference" },
+      });
+    }).pipe(Effect.scoped, Effect.provide(nodePlatform)),
+  );
+
   it.effect(
     "reads package ownership without opening its contents and preserves a newly shared binding",
     () =>

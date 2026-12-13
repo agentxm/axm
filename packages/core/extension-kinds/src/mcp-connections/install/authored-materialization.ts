@@ -29,7 +29,6 @@ import { installMcpServer } from "./install-operation.js";
  */
 export const materializeAuthoredMcpServer = (args: {
   readonly ref: McpServerExtensionRef;
-  readonly nonInteractive: boolean;
   /**
    * Set only by a route whose authored declaration published this
    * connection's settings entry as the closure's last `axm.json` write before
@@ -47,7 +46,6 @@ export const materializeAuthoredMcpServer = (args: {
     args: {
       ref: args.ref,
       authorizeDistributionSelection: true,
-      nonInteractive: args.nonInteractive,
       force: false,
       ...(args.entryJustPublished === true ? { entryJustPublished: true } : {}),
     },

@@ -162,7 +162,6 @@ describe("Install locally named MCP connections", () => {
               bind: [],
               bindEnv: [],
               force: false,
-              nonInteractive: true,
             });
             const source = yield* resolveMcpServerSourceRequest(parsed);
             const intent = yield* finalizeMcpServerInstallIntent(

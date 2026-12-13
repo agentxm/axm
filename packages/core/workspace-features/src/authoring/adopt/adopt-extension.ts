@@ -118,11 +118,6 @@ import { authoringRefused } from "../errors.js";
 interface AdoptExtensionRequest {
   /** Canonical, owner-qualified identity of the package being adopted. */
   readonly fqn: string;
-  /**
-   * Whether the invoking surface can prompt for a connection input an MCP
-   * server's manifest requires.
-   */
-  readonly nonInteractive: boolean;
 }
 
 // -----------------------------------------------------------------------------
@@ -541,7 +536,6 @@ const prepareAdoptExtension: (
           materializeInstall: (ref) =>
             materializeAuthoredMcpServer({
               ref,
-              nonInteractive: request.nonInteractive,
             }),
           buildArtifact: ({ change, materialization }) =>
             authoredNativeArtifact({
@@ -599,7 +593,7 @@ const previewOrApplyAdoptExtension = (
  * @example
  * ```ts
  * import { AdoptExtension } from "@agentxm/workspace-features/authoring"
- * const plan = AdoptExtension.prepare({ fqn: "@owner/skills/review", nonInteractive: true })
+ * const plan = AdoptExtension.prepare({ fqn: "@owner/skills/review" })
  * ```
  */
 export const AdoptExtension = {

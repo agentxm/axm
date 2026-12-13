@@ -56,7 +56,6 @@ describe("Fork preview purity", () => {
           target: fqn,
           from: Option.none(),
           enable: false,
-          nonInteractive: true,
         });
         return yield* ForkExtension.previewOrApply(candidate, previewExecution);
       }).pipe(Effect.scoped, Effect.provide(environment.layer)),

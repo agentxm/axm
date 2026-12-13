@@ -58,7 +58,6 @@ describe("MCP package conversion preview purity", () => {
               type: "mcp-server",
               target: "@acme/mcps/context",
               enable,
-              nonInteractive: true,
               discovery: nativeMcpDiscovery(created),
             });
             return {

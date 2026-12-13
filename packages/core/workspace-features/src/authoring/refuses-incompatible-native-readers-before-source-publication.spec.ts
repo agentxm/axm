@@ -93,12 +93,10 @@ describe("authored native projection preflight", () => {
               target: `@acme/${row.plural}/review-fork`,
               from: Option.none(),
               enable: true,
-              nonInteractive: true,
             });
           } else {
             yield* AdoptExtension.prepare({
               fqn: `@acme/${row.plural}/review`,
-              nonInteractive: true,
             });
           }
         });

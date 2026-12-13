@@ -173,11 +173,6 @@ interface InstallMcpServerOperationArgs {
   readonly bindings?: ReadonlyArray<McpBinding>;
   readonly auth?: McpAuth;
   /**
-   * Whether the invoking surface can prompt for missing required inputs.
-   * The transport boundary resolves flag, CI, and TTY state.
-   */
-  readonly nonInteractive: boolean;
-  /**
    * Set only by a route that published this connection's settings entry,
    * under the connection's own name, as the last `axm.json` write before
    * this install in the same closure settlement under the workspace

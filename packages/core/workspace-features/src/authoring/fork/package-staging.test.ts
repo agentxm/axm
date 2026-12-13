@@ -171,7 +171,6 @@ it.effect("fork refuses an identity changed between package selection and privat
       target: "@acme/skills/copied",
       from: Option.none(),
       enable: false,
-      nonInteractive: true,
     }).pipe(Effect.flip, Effect.provide(recordingAuthoringWorkspaceLayer(data, host)));
     expect(error).toMatchObject({ _tag: "ForkPackageConflict" });
     expect(reads).toBe(2);

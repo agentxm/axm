@@ -90,7 +90,6 @@ export interface McpServerInstallIntent {
   readonly sourceKey: McpSourceKey;
   readonly versionRange: Option.Option<string>;
   readonly force: boolean;
-  readonly nonInteractive: boolean;
   readonly authorizeSelection?: boolean;
   readonly bindingRequests?: ReadonlyArray<McpBindingRequest>;
   readonly distributionId?: string;
@@ -110,7 +109,6 @@ export interface ParsedMcpServerInstallRequest {
   readonly versionRange: Option.Option<VersionRange>;
   readonly resolvedInput: string;
   readonly force: boolean;
-  readonly nonInteractive: boolean;
   readonly bindingRequests?: ReadonlyArray<McpBindingRequest>;
   readonly distributionId?: string;
   readonly nativeOauth?: boolean;
@@ -216,7 +214,6 @@ export interface McpServerInstallArgs {
   readonly distributionId?: string;
   readonly nativeOauth?: boolean;
   readonly force: boolean;
-  readonly nonInteractive: boolean;
 }
 
 /** Read the MCP source grammar and settle the local connection name. */
@@ -263,7 +260,6 @@ export const parseMcpServerInstallRequest: (
             versionRange: Option.none<VersionRange>(),
             resolvedInput: trimmed,
             force: args.force,
-            nonInteractive: args.nonInteractive,
             ...preferences,
           };
       }
@@ -277,7 +273,6 @@ export const parseMcpServerInstallRequest: (
         versionRange: Option.fromUndefinedOr(parsed.success.versionRange),
         resolvedInput: trimmed,
         force: args.force,
-        nonInteractive: args.nonInteractive,
         ...preferences,
       };
     }
@@ -318,7 +313,6 @@ export const parseMcpServerInstallRequest: (
       versionRange: Option.none<VersionRange>(),
       resolvedInput: `${owner}/mcps/${parsed.success.name}`,
       force: args.force,
-      nonInteractive: args.nonInteractive,
       ...preferences,
     };
   });
@@ -545,7 +539,6 @@ export const finalizeMcpServerInstallIntent: (
       sourceKey,
       versionRange: request.versionRange,
       force: request.force,
-      nonInteractive: request.nonInteractive,
       authorizeSelection: true,
       bindingRequests: request.bindingRequests ?? [],
       ...(request.distributionId === undefined ? {} : { distributionId: request.distributionId }),
@@ -833,7 +826,6 @@ export const planMcpServerInstall: (
                   ref: intent.ref,
                   localName: intent.localName,
                   sourceKey: intent.sourceKey,
-                  nonInteractive: intent.nonInteractive,
                   force: intent.force,
                   declaration: { name: intent.localName, versionRange: intent.versionRange },
                   ...preferences,

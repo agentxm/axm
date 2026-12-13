@@ -137,11 +137,6 @@ interface ForkExtensionRequest {
   readonly from: Option.Option<string>;
   /** Materialize the fork immediately instead of leaving it declared and inert. */
   readonly enable: boolean;
-  /**
-   * Whether the invoking surface can prompt for a connection input an MCP
-   * server's manifest requires.
-   */
-  readonly nonInteractive: boolean;
 }
 
 // -----------------------------------------------------------------------------
@@ -534,7 +529,6 @@ const prepareForkExtension: (
             materializeInstall: (ref) =>
               materializeAuthoredMcpServer({
                 ref,
-                nonInteractive: request.nonInteractive,
                 // The authored declaration is the last axm.json write before this install.
                 entryJustPublished: true,
               }),

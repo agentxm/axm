@@ -62,7 +62,7 @@ describe("Adopting existing packages", () => {
 
   const adopt = (target: AuthoringWorkspace, fqn: string) =>
     Effect.gen(function* () {
-      const candidate = yield* AdoptExtension.prepare({ fqn, nonInteractive: true });
+      const candidate = yield* AdoptExtension.prepare({ fqn });
       return yield* AdoptExtension.previewOrApply(candidate, applyExecution);
     }).pipe(Effect.provide(authoringWorkspaceLayer(target)));
 

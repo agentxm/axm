@@ -214,11 +214,6 @@ interface WorkspaceUpdateCollectionRequest extends WorkspaceUpdateNameSelection 
   readonly reinstall: boolean;
   readonly entries: ReadonlyArray<readonly [string, { readonly source?: string | undefined }]>;
   readonly releaseAgeEvaluation: ConfiguredReleaseAgePolicy;
-  /**
-   * Whether the invoking surface can prompt while a planned advance runs.
-   * MCP connections and Pack members are the only advances that would ask.
-   */
-  readonly nonInteractive: boolean;
 }
 
 type WorkspaceUpdateCollectorContext =
@@ -716,7 +711,6 @@ const resolveMcpServerIntent = (
   source: string,
   releaseAgeEvaluation: ConfiguredReleaseAgePolicy,
   effective: DesiredEffectiveConstraint,
-  nonInteractive: boolean,
   reinstall: boolean,
 ) =>
   Effect.gen(function* () {
@@ -733,7 +727,6 @@ const resolveMcpServerIntent = (
           localName: decodeExtensionNameSync(name),
           versionRange,
           force: reinstall || reacquiresContent(ref),
-          nonInteractive,
         }) satisfies Omit<McpServerInstallIntent, "sourceKey">,
     });
     if (resolution.kind !== "selected") return resolution;
@@ -761,7 +754,6 @@ const preparePackRef = (
   name: string,
   source: string,
   releaseAgeEvaluation: ConfiguredReleaseAgePolicy,
-  nonInteractive: boolean,
   reinstall: boolean,
 ) =>
   Effect.gen(function* () {
@@ -778,7 +770,6 @@ const preparePackRef = (
           forceCanonical: reinstall,
           ...(reinstall ? { dependencyResolver: acceptedPackDependencyResolver(evaluation) } : {}),
           versionRange,
-          nonInteractive,
           releaseAgeEvaluation: evaluation,
           heldRelease: WORKSPACE_UPDATE_HELD_RELEASE_POLICY,
         }) satisfies PackInstallIntent,
@@ -991,7 +982,6 @@ const collectMcpServerPlans = (
                     source,
                     selection.releaseAgeEvaluation,
                     effective,
-                    selection.nonInteractive,
                     selection.reinstall,
                   ),
                   (intent) => planMcpServerInstall(intent),
@@ -1063,7 +1053,6 @@ const collectPackPlans = (selection: WorkspaceUpdateCollectionRequest) =>
               name,
               entry.source,
               selection.releaseAgeEvaluation,
-              selection.nonInteractive,
               selection.reinstall,
             ).pipe(
               Effect.result,
@@ -1449,8 +1438,6 @@ export interface WorkspaceUpdatePlanRequest {
   readonly planDescription: Option.Option<string>;
   /** Installed names the caller's selector resolved to; omit to update all. */
   readonly names?: ReadonlyArray<string>;
-  /** Whether the invoking surface can prompt while the planned advance runs. */
-  readonly nonInteractive: boolean;
 }
 
 const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdatePlanRequest) {
@@ -1495,7 +1482,6 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
           ([name]) => names === undefined || names.has(name),
         ),
         releaseAgeEvaluation,
-        nonInteractive: args.nonInteractive,
         reinstall: args.reinstall === true,
       } satisfies WorkspaceUpdateCollectionRequest;
     });
@@ -1621,7 +1607,6 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
         });
         const plan = buildPackMemberStep({
           ref: resolved.ref,
-          nonInteractive: args.nonInteractive,
           strictAgentSync: true,
           force: args.reinstall === true || resolved.ref.refType !== "registry",
           desiredEnabled: node.enabled,

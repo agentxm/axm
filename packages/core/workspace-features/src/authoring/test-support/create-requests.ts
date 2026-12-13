@@ -39,6 +39,7 @@ export const createRequestFor = (
     case "rule":
       return { type, name, owner, title: Option.none() };
     case "knowledge":
+    case "mcp-server":
       return { type, name, owner, description: Option.none() };
     case "hook":
       return {
@@ -50,8 +51,6 @@ export const createRequestFor = (
         event: "PreToolUse",
         matcher: Option.none(),
       };
-    case "mcp-server":
-      return { type, name, owner, description: Option.none(), nonInteractive: true };
   }
 };
 

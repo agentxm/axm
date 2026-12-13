@@ -124,7 +124,6 @@ const handleWorkspaceUpdateBody = Effect.fn("Update.handleConfigured")(function*
     type: args.type,
     planName: args.planName,
     planDescription: args.planDescription,
-    nonInteractive: false,
     ...(args.selector === undefined ? {} : { selector: args.selector }),
   });
 

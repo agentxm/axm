@@ -51,7 +51,6 @@ describe("Creating an MCP server", () => {
           name: "review",
           owner: Option.none(),
           description: Option.some("Workspace server"),
-          nonInteractive: true,
         });
         return yield* CreateExtension.previewOrApply(candidate, applyExecution);
       }).pipe(Effect.provide(authoringWorkspaceLayer(created)));

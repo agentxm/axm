@@ -116,7 +116,6 @@ const recoveryStep = (args: {
     }
     return yield* buildPackMemberStep({
       ref,
-      nonInteractive: true,
       strictAgentSync: false,
       toStepFailure: adapter.toStepFailure,
     });
@@ -219,7 +218,6 @@ export const collectConfiguredPackRecovery = (args: {
           name,
           source: entry.source,
           releaseAgeEvaluation,
-          nonInteractive: true,
           // Recovery is only for absent content or a first acceptance. Present
           // drift requires preserving the conflicting package first.
           forceCanonical: true,

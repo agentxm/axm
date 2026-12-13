@@ -381,8 +381,7 @@ const subagentSyncArtifact = (args: {
  * Reconciling an MCP server means re-running its install operation: a server
  * is realized into each agent's native configuration rather than into a
  * canonical tree, so there is nothing to copy into place. Settings are
- * skipped because a sweep never changes what the workspace declared, and the
- * run is non-interactive because reconciliation must not stop to prompt.
+ * skipped because a sweep never changes what the workspace declared.
  */
 const buildMcpServerSyncOperation = ({
   manager,
@@ -433,7 +432,6 @@ const buildMcpServerSyncOperation = ({
         args: {
           ref,
           ...Option.match(sourceKey, { onNone: () => ({}), onSome: (key) => ({ sourceKey: key }) }),
-          nonInteractive: true,
           force,
           ...(entryJustPublished ? { entryJustPublished: true } : {}),
           ...(expectedTreeIntegrity === undefined ? {} : { expectedTreeIntegrity }),

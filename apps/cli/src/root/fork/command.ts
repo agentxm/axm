@@ -1,5 +1,3 @@
-import { canPrompt, Output } from "../../screen/index.js";
-
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { Param, Argument, Command, Flag } from "effect/cli";
@@ -43,13 +41,11 @@ const handleFork = (args: ForkHandlerArgs) =>
   );
 
 const handleForkBody = Effect.fn("Fork.handle")(function* (args: ForkHandlerArgs) {
-  const nonInteractive = !(yield* canPrompt(yield* Output));
   const candidate = yield* ForkExtension.prepare({
     source: args.source,
     target: args.target,
     from: args.from,
     enable: args.enable,
-    nonInteractive,
   }).pipe(Effect.mapError(failureToAppError));
 
   const { execution, recovery } = yield* makePlanInvocation(

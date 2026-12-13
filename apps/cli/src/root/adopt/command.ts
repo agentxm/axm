@@ -1,5 +1,3 @@
-import { canPrompt, Output } from "../../screen/index.js";
-
 import * as Effect from "effect/Effect";
 import { Param, Argument, Command } from "effect/cli";
 
@@ -32,8 +30,7 @@ const handleAdopt = (args: AdoptHandlerArgs) =>
   );
 
 const handleAdoptBody = Effect.fn("Adopt.handle")(function* (args: AdoptHandlerArgs) {
-  const nonInteractive = !(yield* canPrompt(yield* Output));
-  const candidate = yield* AdoptExtension.prepare({ fqn: args.fqn, nonInteractive }).pipe(
+  const candidate = yield* AdoptExtension.prepare({ fqn: args.fqn }).pipe(
     Effect.mapError(failureToAppError),
   );
   const { execution, recovery } = yield* makePublicPositionalPlanInvocation(

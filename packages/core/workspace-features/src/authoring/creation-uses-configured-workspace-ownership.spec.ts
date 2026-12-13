@@ -180,7 +180,6 @@ describe("Workspace author ownership", () => {
               type: "mcp-server",
               target: owner === "different" ? "@other/mcps/context" : "@acme/mcps/context",
               enable: true,
-              nonInteractive: true,
               discovery: nativeMcpDiscovery(created),
             });
             return yield* ImportNativeExtension.previewOrApply(candidate, applyExecution);

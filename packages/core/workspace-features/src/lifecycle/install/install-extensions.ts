@@ -394,7 +394,6 @@ const openTypeChoice = (
             ? {}
             : { distributionId: request.distributionId }),
           ...(request.nativeOauth === undefined ? {} : { nativeOauth: request.nativeOauth }),
-          nonInteractive: request.nonInteractive,
         });
         const sourceRequest = yield* resolveMcpServerSourceRequest(parsed);
         const implicitSelectors = Option.toArray(parsed.serverName);
@@ -438,10 +437,7 @@ const openTypeChoice = (
         );
       }
       case "pack": {
-        const parsed = yield* parsePackInstallRequest({
-          source,
-          nonInteractive: request.nonInteractive,
-        });
+        const parsed = yield* parsePackInstallRequest(source);
         const sourceRequest = yield* resolvePackSourceRequest(parsed);
         const effectiveSelectors =
           selectors.length > 0 ? selectors : Option.toArray(sourceRequest.packName);

@@ -1,5 +1,3 @@
-import { canPrompt, Output } from "../../screen/index.js";
-
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { Param, Argument, Command, Flag } from "effect/cli";
@@ -71,12 +69,10 @@ const prepareImport = Effect.fnUntraced(function* (args: McpsImportArgs) {
   const discovered = yield* AdoptMcpServers.discover([args.name]).pipe(
     Effect.mapError(failureToAppError),
   );
-  const nonInteractive = !(yield* canPrompt(yield* Output));
   return yield* ImportNativeExtension.prepare({
     type: "mcp-server",
     target: args.target,
     enable: args.enable,
-    nonInteractive,
     discovery: discoveryFrom(discovered.preflight),
   }).pipe(Effect.mapError(failureToAppError));
 }, prepareWorkspaceRead("observations"));

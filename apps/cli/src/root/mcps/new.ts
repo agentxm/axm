@@ -1,5 +1,3 @@
-import { canPrompt, Output } from "../../screen/index.js";
-import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
 import {
@@ -9,21 +7,17 @@ import {
 } from "../shared/create-extension-command.js";
 
 const handleMcpServersNew = (args: NewExtensionArgs) =>
-  Effect.gen(function* () {
-    const nonInteractive = !(yield* canPrompt(yield* Output));
-    return yield* runCreateExtensionCommand({
-      preview: args.preview,
-      request: {
-        type: "mcp-server",
-        name: args.name,
-        owner: args.owner,
-        description: Option.filter(args.description, (description) => description.length > 0),
-        nonInteractive,
-      },
-      suggestions: (candidate) => [
-        { description: `Edit \`${candidate.entryPath}\` to configure the MCP server` },
-      ],
-    });
+  runCreateExtensionCommand({
+    preview: args.preview,
+    request: {
+      type: "mcp-server",
+      name: args.name,
+      owner: args.owner,
+      description: Option.filter(args.description, (description) => description.length > 0),
+    },
+    suggestions: (candidate) => [
+      { description: `Edit \`${candidate.entryPath}\` to configure the MCP server` },
+    ],
   });
 
 export const newCommand = makePerTypeNewCommand("mcp-server", {

@@ -37,7 +37,7 @@ import {
   type OperationRefused,
 } from "@agentxm/workspace-kernel/operations";
 import type { PrepareInstallRequirements } from "./install/vocabulary.js";
-import { mapStepResult, sourceResolutionRefused } from "@agentxm/workspace-kernel/reconciliation";
+import { sourceResolutionRefused } from "@agentxm/workspace-kernel/reconciliation";
 import {
   computeDistributionTreeIntegrity,
   resolveFileSelection,
@@ -371,7 +371,7 @@ const attachEvidence = <R, O>(
 ): PlannedJobStep<R, O> => {
   const artifact = switchArtifact(step.artifact, fallbackArtifact, evidence);
   const warning = `Source authority changes from ${evidence.before.family} to ${evidence.after.family}`;
-  const execution = mapStepResult(step, (result) =>
+  const run = Effect.map(step.run, (result) =>
     result.result === "error"
       ? result
       : {
@@ -380,8 +380,8 @@ const attachEvidence = <R, O>(
         },
   );
   return step.readiness === "warn"
-    ? { ...step, artifact, warnings: [...step.warnings, warning], ...execution }
-    : { ...step, readiness: "warn", artifact, warnings: [warning], ...execution };
+    ? { ...step, artifact, warnings: [...step.warnings, warning], run }
+    : { ...step, readiness: "warn", artifact, warnings: [warning], run };
 };
 
 const blockedStep = <R, O>(

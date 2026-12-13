@@ -174,6 +174,20 @@ it.effect.each([
                   ["@acme/packs/reviewing", "committed"],
                 ],
           );
+          if (direct) {
+            const [rule, ...packMembers] = update.units[0]?.artifact?.members ?? [];
+            expect(rule).toMatchObject({ id: "rule:policy", changed: both });
+            expect(rule?.artifact.members).toBeUndefined();
+            expect(rule?.artifact.nativeLocations?.map(({ state }) => state)).toEqual([
+              both ? "updated" : "unchanged",
+            ]);
+            expect(packMembers.map((member) => member.id)).toEqual(packs);
+            for (const member of packMembers) {
+              expect(
+                member.artifact.members?.filter(({ id }) => id === "projection:aggregate-units"),
+              ).toHaveLength(1);
+            }
+          }
           if (coupled && !direct) {
             const members = update.units[0]?.artifact?.members ?? [];
             expect(members.map((member) => member.id)).toEqual(packs);

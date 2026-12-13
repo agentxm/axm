@@ -34,7 +34,6 @@ export {
 } from "./install-vocabulary.js";
 export {
   packProjections,
-  mapStepResult,
   directInstallProjection,
   prepareHookProjection,
 } from "./aggregate-projection-step.js";

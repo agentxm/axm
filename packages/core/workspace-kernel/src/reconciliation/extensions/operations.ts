@@ -56,6 +56,7 @@ import {
   withPublishedPackageReads,
 } from "../../workspace-state/index.js";
 import { declareMaterialization, recordMaterialization } from "./declaration.js";
+import { CurrentProjectionOwners, type AggregateUnitOwner } from "../aggregate-projection-step.js";
 import { observeSatisfiedInstall } from "./satisfied-install.js";
 import type { UnchangedResolution } from "./unchanged-resolution.js";
 import { registrySourcePath } from "./registry-source-artifact.js";
@@ -395,6 +396,8 @@ export interface InstallOperationArgs<
   readonly declaration?: { readonly name: string; readonly versionRange: Option.Option<string> };
   /** When true, re-materialize unconditionally (repair path for forced reinstalls). */
   readonly force?: boolean;
+  /** A directly selected owner participates in any shared transaction it joins. */
+  readonly projectionOwners?: ReadonlyArray<AggregateUnitOwner>;
   /** A Pack validates its graph. A direct selection still checks member presence. */
   readonly enclosingClosure?: "pack" | "selection";
   /**
@@ -475,9 +478,13 @@ const runInstallOperation = Effect.fnUntraced(
   function* <TRef extends ExtensionRef, TMaterialization, F, R>(
     manager: InstallMaterialization<TRef, TMaterialization, CallerStepFailure<F>, R>,
     args: InstallOperationArgs<TRef, TMaterialization, F, R>,
-    projection: MaterializationProjection<CallerStepFailure<F>, R> | undefined,
+    intent: "install" | "verify",
   ): Effect.fn.Return<JobStepResult, CallerStepFailure<F> | StepFailure, R | RecipeRequirements> {
     const target = targetFromRef(args.ref);
+    const publishHere =
+      manager.observedProjectionPlans !== undefined &&
+      args.enclosingClosure === undefined &&
+      !(yield* CurrentProjectionOwners).some(({ type }) => type === target.type);
     // The write-free preflight shares one document view; it ends before the
     // transaction, whose readers and writers observe the workspace afresh.
     const { priorGraph, satisfied, priorAuthority, installedBefore, unchangedPresentation } =
@@ -517,8 +524,7 @@ const runInstallOperation = Effect.fnUntraced(
               ? Option.none()
               : yield* observeSatisfiedInstall(args);
           const priorAuthority =
-            Option.isNone(satisfied) &&
-            (target.type === "hook" || target.type === "rule" || target.type === "knowledge")
+            Option.isNone(satisfied) && publishHere
               ? yield* captureAgentOutputAuthority()
               : undefined;
           const installedBefore =
@@ -559,7 +565,7 @@ const runInstallOperation = Effect.fnUntraced(
             }),
       } satisfies JobStepResult;
     }
-    if (projection === undefined)
+    if (intent === "verify")
       return yield* new StepFailure({
         category: "conflict",
         detail: `The previously satisfied ${toLabel(target)} changed. Retry the install to review it.`,
@@ -631,10 +637,12 @@ const runInstallOperation = Effect.fnUntraced(
                     yield* manager.materializeDeactivate({ target });
                   }
                   yield* cleanupSupersededCanonical;
-                  const projectionWarnings = yield* applyManagerProjectionPlans(
-                    projection,
-                    installProjectionOptions(priorGraph, priorAuthority, [args.ref]),
-                  );
+                  const projectionWarnings = publishHere
+                    ? yield* applyManagerProjectionPlans(
+                        manager,
+                        installProjectionOptions(priorGraph, priorAuthority, [args.ref]),
+                      )
+                    : NO_PROJECTION_WARNINGS;
                   return { materialization, projectionWarnings };
                 }).pipe((settle) =>
                   manager.observedProjectionPlans === undefined ? settle : observePublished(settle),
@@ -722,33 +730,27 @@ export const buildInstallOperation = <
 >(
   manager: InstallMaterialization<TRef, TMaterialization, CallerStepFailure<F>, R>,
   args: InstallOperationArgs<TRef, TMaterialization, F, R>,
+  intent: "install" | "verify" = "install",
 ): PlannedJobStep<R | RecipeRequirements> => {
   const target = targetFromRef(args.ref);
   const companionPkgs = args.ref.refType === "registry" ? args.ref.packages : [];
   const lifecycleWarnings = extensionRefLifecycleWarnings(args.ref);
   const registryLifecycle = extensionRefRegistryLifecycle(args.ref);
 
-  const materialize = runInstallOperation(manager, args, {});
-  const execution =
-    args.enclosingClosure === undefined && manager.observedProjectionPlans !== undefined
-      ? {
-          run: runInstallOperation(manager, args, manager),
-          contribution: { owners: [], run: materialize },
-        }
-      : { run: materialize };
   const base = {
     key: toStepKey(target),
     subjects: [target],
     label: toLabelWithCompanions(target, companionPkgs),
     materialPaths: sourceMaterialPaths(args.ref),
     ...(args.plannedArtifact === undefined ? {} : { artifact: args.plannedArtifact }),
-    ...execution,
+    run: runInstallOperation(manager, args, intent),
+    ...(args.projectionOwners === undefined ? {} : { projectionOwners: args.projectionOwners }),
     ...(registryLifecycle === undefined ? {} : { registryLifecycle }),
     ...(args.ref.refType === "workspace"
       ? {}
-      : { packageSources: [plannedPackageSource(args.ref)] }),
+      : { packageSources: [plannedPackageSource(args.ref, { acquire: intent === "install" })] }),
     exposureRefs: [
-      ...(args.ref.refType === "workspace" ? [] : [args.ref]),
+      ...(args.ref.refType === "workspace" || intent === "verify" ? [] : [args.ref]),
       ...(args.projectionExposureRefs ?? []),
     ],
     ...(args.hookConfiguration === undefined
@@ -781,20 +783,13 @@ export const planIndividualInstall = <
   args: InstallOperationArgs<TRef, TMaterialization, F, R>,
 ) =>
   Effect.gen(function* () {
-    const step = buildInstallOperation(manager, args);
-    if (args.ref.refType !== "registry" || step.readiness === "error") return step;
+    if (args.ref.refType !== "registry") return buildInstallOperation(manager, args);
     const satisfied = yield* observeSatisfiedInstall(args).pipe(
       Effect.mapError((cause) =>
         installRefused({ category: cause.category, detail: cause.detail, cause }),
       ),
     );
-    if (Option.isNone(satisfied)) return step;
-    return {
-      ...step,
-      exposureRefs: [],
-      packageSources: [plannedPackageSource(args.ref, { acquire: false })],
-      run: runInstallOperation(manager, args, undefined),
-    };
+    return buildInstallOperation(manager, args, Option.isSome(satisfied) ? "verify" : "install");
   });
 
 /** Report only what selection established. No installation or native evidence is implied. */

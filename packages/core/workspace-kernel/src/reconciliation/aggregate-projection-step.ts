@@ -1,3 +1,4 @@
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import type { ExtensionType } from "@agentxm/extension-model/unstable/extensions";
 import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
@@ -6,8 +7,6 @@ import type {
   JobStepResult,
   PlannedJobStep,
   StepFailure,
-  ReadyJobStep,
-  WarnJobStep,
 } from "../operations/index.js";
 import {
   HookManager,
@@ -122,27 +121,18 @@ export const aggregateOwners = Effect.fnUntraced(function* ({
   return owners;
 });
 
-/** A contributor has its own transaction when selected alone. In an atomic
- * group the containing transition runs its materialization and owns the output. */
-export type ProjectionStep<R, O = never> = PlannedJobStep<R, O> & {
-  readonly contribution?: {
-    readonly owners: ReadonlyArray<AggregateUnitOwner>;
-    readonly run: Effect.Effect<JobStepResult<O>, StepFailure, R>;
-  };
+/** A component always has one execution. Its containing transaction can
+ * combine the owners before any component starts writing. */
+export type ProjectionStep<R> = PlannedJobStep<R> & {
+  readonly projectionOwners?: ReadonlyArray<AggregateUnitOwner>;
 };
 
-/** Source-switch facts and release warnings travel with a component in either scope. */
-export const mapStepResult = <R, O>(
-  step: ProjectionStep<R, O> & (ReadyJobStep<R, O> | WarnJobStep<R, O>),
-  map: (result: JobStepResult<O>) => JobStepResult<O>,
-) => ({
-  run: Effect.map(step.run, map),
-  ...(step.contribution === undefined
-    ? {}
-    : {
-        contribution: { ...step.contribution, run: Effect.map(step.contribution.run, map) },
-      }),
-});
+/** Only the members of a publishing transaction inherit its owners. Independent
+ * steps on the same path still publish and roll back within their own scope. */
+export const CurrentProjectionOwners = Context.Reference<ReadonlyArray<AggregateUnitOwner>>(
+  "@agentxm/workspace-kernel/reconciliation/CurrentProjectionOwners",
+  { defaultValue: () => [] },
+);
 
 export const combinedOwners = (all: ReadonlyArray<AggregateUnitOwner>) =>
   managers.flatMap(([type]) => {
@@ -212,7 +202,10 @@ export const directInstallProjection = (
     readonly message: string;
   },
 ) => {
-  if (args.refs.length < 2) return { member: {}, steps: [] };
+  if (args.refs.length < 2) {
+    const { type, manager, options } = args;
+    return { member: { projectionOwners: [{ type, manager, options }] }, steps: [] };
+  }
   const step: PlannedJobStep<ProjectionRequirements> = {
     key: args.key,
     ...(args.type === "hook" ? {} : { requiresInstructionReadiness: true }),
@@ -337,14 +330,14 @@ const attributeProjections = (
           ...(changedHere && result.artifact.change === "unchanged"
             ? { change: "updated" as const }
             : {}),
-          ...(owners.length === 0
-            ? {}
-            : {
+          ...(subjects.some(({ type }) => type === "pack")
+            ? {
                 members: [
                   ...(result.artifact.members ?? []),
                   { id: unit.key, label: unit.label, changed: changedHere, artifact },
                 ],
-              }),
+              }
+            : {}),
         },
       },
     };

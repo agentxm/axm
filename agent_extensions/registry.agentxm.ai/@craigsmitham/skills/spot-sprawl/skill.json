@@ -1,0 +1,26 @@
+{
+  "$schema": "https://axm.sh/schemas/skill.schema.json",
+  "owner": "@craigsmitham",
+  "type": "skill",
+  "name": "spot-sprawl",
+  "version": "0.3.0",
+  "description": "Find avoidable work in maintaining code, configuration, infrastructure, and delivery tooling. Recommend the changes that would save the most upkeep while preserving what people rely on.",
+  "keywords": [
+    "code review",
+    "maintenance burden",
+    "dead code",
+    "duplication",
+    "idiomatic",
+    "dependencies",
+    "custom code",
+    "configuration",
+    "technical debt"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/craigsmitham/agent-extensions",
+    "directory": "skills/spot-sprawl"
+  },
+  "homepage": "https://github.com/craigsmitham/agent-extensions",
+  "license": "MIT"
+}

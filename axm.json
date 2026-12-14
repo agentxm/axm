@@ -15,7 +15,8 @@
     "testing": "workspace",
     "agent-extension-engineering": "workspace",
     "seq-search-and-query": "workspace",
-    "delivery": "@craigsmitham/skills/delivery@^0.3.0"
+    "delivery": "@craigsmitham/skills/delivery@^0.3.0",
+    "spot-sprawl": "agentxm:@craigsmitham/skills/spot-sprawl"
   },
   "knowledge": {
     "agentxm": "agentxm:@agentxm/knowledge/agentxm@1.6.1",

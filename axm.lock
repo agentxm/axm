@@ -218,6 +218,14 @@ publisher = "hbnd_01ks5vvdf0fx08m9gcaq7y2wv7"
 tree = "sha256-tree-v2:85771df93798e812e673c29e5167fa1081606b1ad734393371a17110e90f74a2"
 
 [[package]]
+id = "registry.agentxm.ai/@craigsmitham/skills/spot-sprawl"
+source = { registry = "https://registry.agentxm.ai" }
+version = "0.3.0"
+archive = "sha512-8KBc4qmay8JOAdBY+QOr9q2A9Bg2DQbLOHpurkrSeiNYdJ0b0BjESlJTL/8bAZk4wwAULVaZaoh7SIdud5NJ2w=="
+publisher = "hbnd_01ks5vvdf0fx08m9gcaq7y2wv7"
+tree = "sha256-tree-v2:183896b69f0cf95a5ccd2f9e61e71005a06be381313a44ee40ec05ccdb908275"
+
+[[package]]
 id = "registry.agentxm.ai/@craigsmitham/skills/stabilize"
 source = { registry = "https://registry.agentxm.ai" }
 version = "0.1.1"
@@ -247,6 +255,7 @@ prune = { package = "registry.agentxm.ai/@craigsmitham/skills/prune", name = "@c
 refresh = { package = "registry.agentxm.ai/@craigsmitham/skills/refresh", name = "@craigsmitham/skills/refresh" }
 research = { package = "registry.agentxm.ai/@craigsmitham/skills/research", name = "@craigsmitham/skills/research" }
 simplify = { package = "registry.agentxm.ai/@craigsmitham/skills/simplify", name = "@craigsmitham/skills/simplify" }
+spot-sprawl = { package = "registry.agentxm.ai/@craigsmitham/skills/spot-sprawl", name = "@craigsmitham/skills/spot-sprawl" }
 stabilize = { package = "registry.agentxm.ai/@craigsmitham/skills/stabilize", name = "@craigsmitham/skills/stabilize" }
 
 [subagents]

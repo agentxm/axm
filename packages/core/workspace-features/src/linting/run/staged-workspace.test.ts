@@ -217,8 +217,13 @@ describe("Git-index workspace materialization of nested directories", () => {
 
   it.effect("rejects index names that would be rewritten by UTF-8 decoding", () =>
     Effect.gen(function* () {
-      fs.writeFileSync(Buffer.concat([Buffer.from(root + "/"), Buffer.from([255])]), "bytes");
-      git(root, ["add", "."]);
+      // Git accepts raw index paths even on filesystems that require UTF-8.
+      const blob = git(root, ["rev-parse", "HEAD:a/1"]).trim();
+      execFileSync("git", ["update-index", "-z", "--index-info"], {
+        cwd: root,
+        env: { ...isolatedGitEnvironment(), GIT_TERMINAL_PROMPT: "0" },
+        input: Buffer.concat([Buffer.from(`100644 ${blob}\t`), Buffer.from([0xff, 0])]),
+      });
       const failure = yield* materializeGitIndexWorkspace(root).pipe(Effect.flip);
       expect(failure.detail).toBe("Git index path is not valid UTF-8");
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),

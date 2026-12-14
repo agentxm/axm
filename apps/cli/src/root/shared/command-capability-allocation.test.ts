@@ -85,7 +85,11 @@ describe("Command interaction capability declarations", () => {
   it("every assessment route owns a preview-purity specification", () => {
     const missing: Array<string> = [];
     for (const route of PREVIEW_ROUTES) {
-      const identity = ["cli", ...route.path, "preview-is-pure"].join("/");
+      // A route rename preserves the requirement's stable identity.
+      const identity =
+        formatRoute(route.path) === "axm init"
+          ? "cli/setup/preview-is-pure"
+          : ["cli", ...route.path, "preview-is-pure"].join("/");
       // The obligation is that the identity is owned exactly once. A
       // specification is authored beside the source it binds, so the file may
       // live under `specifications/` or in its owning package; and an identity

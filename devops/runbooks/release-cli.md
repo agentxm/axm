@@ -85,10 +85,11 @@ candidate state in the [specification catalog](../../specifications/catalog.md).
 
 The exact asset inventory is `EXPECTED_RELEASE_ASSETS` in
 [`scripts/release-checksums.ts`](../../scripts/release-checksums.ts). It includes
-native binaries, the binaries-only `SHA256SUMS` manifest, and release content:
-installers, generated catalogs, and JSON Schemas.
+native binaries, the binaries-only `SHA256SUMS` manifest, and seventeen content assets.
+These include three native installers, the `setup.md` guide, the generated agent
+catalog and CLI reference, and eleven JSON Schemas.
 
-CI stages the installer, catalog, and schema files as one exact-commit release-content
+CI stages these content files as one exact-commit release-content
 artifact. Publication downloads that artifact beside the five exact-commit
 binaries, generates `SHA256SUMS` for the binaries only, rejects missing or
 undeclared files, and applies the same immutable upload and integrity read-back
@@ -205,7 +206,7 @@ retains that evidence.
    Resolve the release identity from the resulting `main` commit. That release commit
    must complete the `ci.yml` workflow successfully before
    publishing. That exact run compiles and smoke-tests the native binaries,
-   stages the installer/schema content, packs the fixed npm cohort once,
+   stages the release content, packs the fixed npm cohort once,
    verifies reproducible bytes and package contents, and uploads all three
    artifact families with commit identity. CI
    artifacts are retained for 90 days. A successful `Verify release <sha>` run continues

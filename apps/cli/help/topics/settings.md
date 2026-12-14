@@ -227,7 +227,7 @@ official `skills.axm` entry or an official Pack member declares it; when neither
 exists, the workspace has not selected the skill and lint reports only an
 informational discovery fact for its absence.
 
-`axm setup` seeds the official skill when it creates a new workspace. Adopting
+`axm init` seeds the official skill when it creates a new workspace. Adopting
 an existing `axm.json` preserves that workspace's declared skills. To opt in
 later, run `axm skills install @agentxm/skills/axm --bundled`.
 

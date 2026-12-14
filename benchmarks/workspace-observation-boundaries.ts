@@ -583,7 +583,7 @@ export const independentPort = (
       ],
     };
   if (
-    route === "setup" &&
+    route === "init" &&
     exit !== 0 &&
     args.includes("--instructions") &&
     args.some((arg) => arg.startsWith("../"))
@@ -606,7 +606,7 @@ export const independentPort = (
         },
       ],
     };
-  if (route === "setup" && exit === 0 && outcome === "no-op") {
+  if (route === "init" && exit === 0 && outcome === "no-op") {
     const packages = "<workspace>/agent_extensions";
     const source = packages + "/registry.agentxm.ai/@agentxm/skills/axm/src";
     const sourceCalls = operands[source] ?? {};
@@ -648,7 +648,7 @@ export const independentPort = (
     };
   }
   if (
-    route === "setup" &&
+    route === "init" &&
     args.includes("--preview") &&
     exit === 0 &&
     documents.every((row) => row.target === "<workspace>/axm.lock" && row.outcome === "missing")

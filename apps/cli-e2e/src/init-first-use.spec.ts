@@ -8,9 +8,9 @@ import { makeEnvironmentProcessFixture } from "./test-support/environment-proces
 
 export const specification = defineSpecification({
   requirement: "cli/setup/first-use-plan-and-migration",
-  title: "First setup describes its writes and preserves instruction content",
+  title: "First initialization describes its writes and preserves instruction content",
   statement:
-    "First setup shall describe the same configuration, bundled skill, native targets, instruction choice, migration, retained files, warnings and blockers in human and machine previews before approval, with a blocked preview remaining a successful read-only assessment and offering no apply command, report observed changes after apply, and replace only the regular instruction file used to seed its missing canonical source after verifying identical content, while preserving other instruction files and the Git index; a differing instruction file AXM has no record of writing stops setup before any write unless replacement is explicit.",
+    "First initialization shall describe the same configuration, bundled skill, native targets, instruction choice, migration, retained files, warnings and blockers in human and machine previews before approval, with a blocked preview remaining a successful read-only assessment and offering no apply command, report observed changes after apply, and replace only the regular instruction file used to seed its missing canonical source after verifying identical content, while preserving other instruction files and the Git index; a differing instruction file AXM has no record of writing stops initialization before any write unless replacement is explicit.",
   class: "functional",
   role: "experience",
   goals: ["workspace-intent-fidelity", "safe-repetition"],
@@ -44,7 +44,7 @@ const targets = (stdout: string) =>
     (step) => step.artifact?.targets ?? [],
   );
 
-describe("First setup plan and migration", () => {
+describe("First initialization plan and migration", () => {
   it("sets up signed out without Git while reporting leftover links and preserving lazy state", async () => {
     const fixture = makeEnvironmentProcessFixture();
     try {
@@ -52,7 +52,7 @@ describe("First setup plan and migration", () => {
       const leftover = path.join(fixture.applicationHome, ".claude/skills/axm");
       fs.mkdirSync(path.dirname(leftover), { recursive: true });
       fs.symlinkSync(missingTarget, leftover, "dir");
-      const args = ["setup", "--scope", "project", "--agent", "claude-code", "--non-interactive"];
+      const args = ["init", "--scope", "project", "--agent", "claude-code", "--non-interactive"];
       const human = await fixture.run([...args, "--preview"], { AXM_TELEMETRY: "off" });
       expect(human.exitCode, human.stdout + human.stderr).toBe(0);
       expect(human.stdout + human.stderr).toContain("Telemetry: off.");
@@ -90,7 +90,7 @@ describe("First setup plan and migration", () => {
       fs.mkdirSync(path.join(fixture.invoking, "nested"));
       fs.writeFileSync(path.join(fixture.invoking, "nested/AGENTS.md"), "Nested instructions\n");
       execFileSync("git", ["add", "CLAUDE.md"], { cwd: fixture.invoking });
-      const args = ["setup", "--scope", "project", "--agent", "claude-code", "--non-interactive"];
+      const args = ["init", "--scope", "project", "--agent", "claude-code", "--non-interactive"];
       const preview = await fixture.run([...args, "--preview", "--json"]);
       expect(preview.exitCode, preview.stdout + preview.stderr).toBe(0);
       const planned = targets(preview.stdout)
@@ -133,7 +133,7 @@ describe("First setup plan and migration", () => {
       fs.writeFileSync(path.join(fixture.invoking, "AGENTS.md"), "Canonical instructions\n");
       fs.writeFileSync(path.join(fixture.invoking, "CLAUDE.md"), "Different instructions\n");
       const args = [
-        "setup",
+        "init",
         "--yes",
         "--scope",
         "project",
@@ -170,7 +170,7 @@ describe("First setup plan and migration", () => {
       });
       expect(previewDocument).not.toMatchObject({
         suggestions: expect.arrayContaining([
-          expect.objectContaining({ description: "Apply setup" }),
+          expect.objectContaining({ description: "Initialize workspace" }),
         ]),
       });
       const human = await fixture.run(args.filter((arg) => arg !== "--json").concat("--preview"));
@@ -211,7 +211,7 @@ describe("First setup plan and migration", () => {
     const fixture = makeEnvironmentProcessFixture();
     try {
       const args = [
-        "setup",
+        "init",
         "--scope",
         "project",
         "--agent",
@@ -226,7 +226,7 @@ describe("First setup plan and migration", () => {
       expect(JSON.parse(preview.stdout)).toMatchObject({
         suggestions: [
           expect.objectContaining({
-            description: "Apply setup",
+            description: "Initialize workspace",
             cmd: expect.stringContaining("--instructions AGENTS.md"),
           }),
         ],
@@ -272,7 +272,7 @@ describe("First setup plan and migration", () => {
         const source = "Literal off source content.\n";
         fs.writeFileSync(path.join(fixture.invoking, "off"), source);
         const result = await fixture.run([
-          "setup",
+          "init",
           "--scope",
           "project",
           "--agent",

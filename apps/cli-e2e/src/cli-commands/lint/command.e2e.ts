@@ -157,7 +157,7 @@ describe("axm lint (e2e)", () => {
       try {
         const env = { HOME: temp.path, AXM_USER_HOME: temp.path, DO_NOT_TRACK: "1" };
         const setup = await runCli(
-          ["setup", "--scope", "project", "--agent", "claude-code", "--yes", "--non-interactive"],
+          ["init", "--scope", "project", "--agent", "claude-code", "--yes", "--non-interactive"],
           { cwd: temp.path, env },
         );
         expect(setup.exitCode, `${setup.stderr}\n${setup.stdout}`).toBe(0);
@@ -213,7 +213,7 @@ describe("axm lint (e2e)", () => {
       try {
         initializeGit(temp.path);
         const setup = await runCli(
-          ["setup", "--yes", "--scope", "project", "--agent", "claude-code", "--non-interactive"],
+          ["init", "--yes", "--scope", "project", "--agent", "claude-code", "--non-interactive"],
           {
             cwd: temp.path,
             env: { DO_NOT_TRACK: "1" },

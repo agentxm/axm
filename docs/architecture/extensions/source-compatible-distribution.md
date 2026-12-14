@@ -176,7 +176,7 @@ procurement guidance supplies AXM routing without editing the upstream skill.
 First use has two forms, chosen by whether a person can answer.
 
 Where a prompt can open, an applied first install is setup followed by the
-install: after the selection it asks what `axm setup` asks, shows setup's plan,
+install: after the selection it asks what `axm init` asks, shows setup's plan,
 and on approval sets the workspace up in setup's own transaction before the
 install opens it. Instruction files are enrolled only by that explicit answer.
 A failed install after an approved setup leaves the workspace set up, and the

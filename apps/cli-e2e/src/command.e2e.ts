@@ -74,7 +74,7 @@ describe("axm mcps", () => {
     const workspace = createTempDir();
     try {
       const setup = await runCli(
-        ["setup", "--yes", "--scope", "project", "--agent", "claude-code"],
+        ["init", "--yes", "--scope", "project", "--agent", "claude-code"],
         {
           cwd: workspace.path,
         },

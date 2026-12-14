@@ -42,10 +42,10 @@ Top-level `instructionFiles` settings record the workspace choice. An absent
 value means the capability has not been configured. An object enables it by
 default and records the canonical `fileName` and `gitignoreAliases` preference.
 The literal `false` disables reconciliation. Re-enabling establishes the
-requested preferences again. Project setup accepts the same choice through
-`--instructions <source-file|off>`; rerunning setup preserves a settled choice.
+requested preferences again. Project initialization accepts the same choice through
+`--instructions <source-file|off>`; rerunning `axm init` preserves a settled choice.
 
-Enabled management is valid before there is content. Setup creates no new empty
+Enabled management is valid before there is content. `axm init` creates no new empty
 canonical file, aliases, or alias-only ignore entries. Existing files remain
 untouched. Discovery uses actual canonical sources, relevant alias entries,
 recorded projection evidence, and real pending contribution writes to establish
@@ -70,7 +70,7 @@ its approved plan may seed a missing canonical file from an existing regular
 instruction file and replace that seeded-from file with the planned alias. Apply
 rechecks that both files still equal the approved seed before replacement; a
 changed file refuses the transaction. Other existing instruction files remain
-untouched. Setup leaves the Git index unchanged and explains how to stop tracking
+untouched. `axm init` leaves the Git index unchanged and explains how to stop tracking
 a generated alias with `git rm --cached`.
 
 Enabling instruction management does not enable

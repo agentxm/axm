@@ -72,7 +72,7 @@ describe("First install where a person can answer", () => {
         expect.stringContaining("Select agents to configure"),
         expect.stringContaining("Sync instructions to the selected agents?"),
         expect.stringContaining("Instructions source"),
-        expect.stringContaining("Apply setup for 1 agent?"),
+        expect.stringContaining("Initialize workspace for 1 agent?"),
       ]);
       const output = rendered(screen.state);
       expect(output).toContain("before installing skills/review");
@@ -80,7 +80,7 @@ describe("First install where a person can answer", () => {
         output.indexOf("Select agents to configure"),
       );
       expect(output).not.toContain("bundled AXM skill");
-      expect(output).toContain("Set up AXM for claude-code");
+      expect(output).toContain("Initialized workspace for claude-code");
       const settings: unknown = JSON.parse(fs.readFileSync("axm.json", "utf8"));
       expect(settings).toMatchObject({
         agents: ["claude-code"],
@@ -108,7 +108,7 @@ describe("First install where a person can answer", () => {
       expect(screen.state.script.views).toEqual([
         expect.stringContaining("Select at least one skill"),
         expect.stringContaining("Sync instructions to the selected agents?"),
-        expect.stringContaining("Apply setup for 1 agent?"),
+        expect.stringContaining("Initialize workspace for 1 agent?"),
       ]);
       expect(JSON.parse(fs.readFileSync("axm.json", "utf8"))).toMatchObject({
         agents: ["codex"],

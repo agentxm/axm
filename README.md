@@ -31,13 +31,21 @@
   across package ecosystems including JavaScript, Python, Java, .NET, Go,
   Rust, Ruby, and more
 
-## Installation
+## Set up AXM
 
-**Ask your agent to install AXM:**
+Give your coding agent this prompt.
 
+```text
+Set up AXM for this project using https://axm.sh/setup.md
 ```
-Follow these install instructions to set up AXM: https://axm.sh/install.md
-```
+
+The agent can reuse a working CLI, help install or upgrade it when needed,
+and check the project. If the workspace is ready, skip to discovery below.
+
+### Install manually
+
+If AXM is missing, choose one method. The standalone installers and Homebrew
+work without Node.js. npm requires Node.js ≥24.21.0.
 
 **macOS / Linux:**
 
@@ -71,23 +79,24 @@ npm install -g axm.sh
 
 ## Getting started
 
-Initialize AXM in your project. AXM detects your installed agents and creates
-root `axm.json`; acquired packages and accepted external resolutions are kept
-in `agent_extensions/` and `axm.lock`, while `.axm/` is runtime scratch.
-AXM leaves Git attributes and formatter policy to the repository; exclude
-`agent_extensions/` from tools that rewrite files.
+In a new project, run `axm init` and review the proposed agents and files.
+Use `axm init --scope user` for your personal workspace. If your team has
+already committed `axm.json`, run `axm sync --preview` and review the plan
+before `axm sync`. Existing projects keep their settings.
 
-```bash
-axm setup
-```
+Commit the project's `axm.json`, `axm.lock` and acquired `agent_extensions/`
+packages. Exclude acquired content from tools that rewrite files. AXM creates
+local `.axm/` runtime state as needed.
 
-See what's recommended for your project:
+### Discover extensions
+
+See what's recommended for your project.
 
 ```bash
 axm discover
 ```
 
-Install an extension and AXM wires it into every agent in your workspace:
+Install a selected extension for supported agents in your workspace.
 
 ```bash
 axm install @acme/skills/code-review

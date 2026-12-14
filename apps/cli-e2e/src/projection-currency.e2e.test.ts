@@ -73,7 +73,7 @@ describe("generated projection currency at the process boundary", () => {
         DO_NOT_TRACK: "1",
       };
       const setup = await runCli(
-        ["setup", "--scope", "project", "--agent", "claude-code", "--yes", "--non-interactive"],
+        ["init", "--scope", "project", "--agent", "claude-code", "--yes", "--non-interactive"],
         { cwd: temp.path, env },
       );
       expect(setup.exitCode, `${setup.stderr}\n${setup.stdout}`).toBe(0);

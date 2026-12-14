@@ -17,7 +17,7 @@ export const specification = defineSpecification({
     "The primary examples execute the actual shell installer and then execute its printed commands against a version-answering fixture; bound installed evidence exercises the commands with real AXM on each supported installer shell.",
   methods: ["example"],
   derivedFrom: [
-    "install.md",
+    "setup.md",
     "apps/cli/site-content/docs/quickstart.md",
     "apps/cli-e2e/src/install-verification.e2e.test.ts",
   ],

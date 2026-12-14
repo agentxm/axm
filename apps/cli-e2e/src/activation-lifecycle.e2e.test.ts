@@ -236,7 +236,7 @@ describe("extension activation lifecycle", () => {
 
     try {
       const setup = await runCli(
-        ["setup", "--scope", "project", "--agent", "claude-code", "--yes", "--non-interactive"],
+        ["init", "--scope", "project", "--agent", "claude-code", "--yes", "--non-interactive"],
         { cwd: temp.path },
       );
       expect(setup.exitCode, setup.stdout + setup.stderr).toBe(0);

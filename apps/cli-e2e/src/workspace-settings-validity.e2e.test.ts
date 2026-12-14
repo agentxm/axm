@@ -44,12 +44,12 @@ describe("project workspace settings validity prerequisite", () => {
 
     try {
       const projectSetup = await runCli(
-        ["setup", "--scope", "project", "--agent", "claude-code", "--yes", "--non-interactive"],
+        ["init", "--scope", "project", "--agent", "claude-code", "--yes", "--non-interactive"],
         { cwd: workspace.path, env },
       );
       expect(projectSetup.exitCode, projectSetup.stdout + projectSetup.stderr).toBe(0);
       const userSetup = await runCli(
-        ["setup", "--scope", "user", "--agent", "claude-code", "--yes", "--non-interactive"],
+        ["init", "--scope", "user", "--agent", "claude-code", "--yes", "--non-interactive"],
         { cwd: workspace.path, env },
       );
       expect(userSetup.exitCode, userSetup.stdout + userSetup.stderr).toBe(0);

@@ -367,7 +367,7 @@ const workspaceStateFailureToStepFailure = (error: WorkspaceStateFailure): StepF
         suggestions: [
           {
             description: "Create the workspace.",
-            invocation: { command: ["setup"], arguments: [] },
+            invocation: { command: ["init"], arguments: [] },
           },
         ],
       });

@@ -19,7 +19,7 @@ describe("axm skills uninstall", () => {
     const temp = createTempDir();
     try {
       await runCli(
-        ["setup", "--yes", "--scope", "project", "--non-interactive", "--agent", "claude-code"],
+        ["init", "--yes", "--scope", "project", "--non-interactive", "--agent", "claude-code"],
         {
           cwd: temp.path,
         },

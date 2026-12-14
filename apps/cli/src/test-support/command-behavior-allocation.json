@@ -8120,7 +8120,7 @@
         }
       ]
     },
-    "setup": {
+    "init": {
       "flags": [
         {
           "name": "scope",

@@ -88,14 +88,14 @@ pin together to `24.21.0`.
 - A user installing through `npm install -g axm.sh` on Node 22 sees an
   `EBADENGINE` warning, and an install fails outright only under
   `engine-strict=true`. The install script and Homebrew paths are unaffected.
-- `apps/cli/site-content/install.md` states the `≥24.21.0` requirement on the
+- `apps/cli/site-content/setup.md` states the `≥24.21.0` requirement on the
   npm option, so the published guidance and the manifest agree.
 - The compiler now refuses `node:` APIs newer than the 24 line. Code written
   against the former `@types/node` 26 surface that relied on such an API fails
   type checking and must be rewritten against the floor.
 - Raising the floor again is one change touching `mise.toml`, ten `engines`
   declarations, the `@types/node` catalog entry and its Dependabot ceiling,
-  `publish.yml`'s two literal copies, `CONTRIBUTING.md`, and `install.md`.
+  `publish.yml`'s two literal copies, `CONTRIBUTING.md`, and `setup.md`.
   `check:ci-toolchain` fails the build if the `mise.toml` and `publish.yml`
   copies disagree.
 

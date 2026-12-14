@@ -13,9 +13,10 @@ import { makeSetupFixture, runSetup, type SetupFixture } from "./test-helpers.js
 
 export const specification = defineSpecification({
   requirement: "cli/setup/preview-resolves-inputs-without-prompts",
-  title: "A setup preview resolves every input it would otherwise ask about, and says how",
+  title:
+    "An initialization preview resolves every input it would otherwise ask about, and says how",
   statement:
-    "When setup runs in preview mode, it shall resolve evidence-backed inputs and disclose when an agent choice is still required among the inputs an interactive run would ask about — the coding agents to configure and the instruction source to use — without raising a prompt, shall present the same candidate whether or not the request preapproved it, and shall name how each default was chosen. Project membership shall default only from project evidence; workstation evidence shall remain unselected suggestions, while user scope may select workstation evidence. The candidate report shall exclude undetected, unselected catalog entries. An explicit instruction source or off choice shall bypass its questions and agree between preview and apply.",
+    "When axm init runs in preview mode, it shall resolve evidence-backed inputs and disclose when an agent choice is still required among the inputs an interactive run would ask about — the coding agents to configure and the instruction source to use — without raising a prompt, shall present the same candidate whether or not the request preapproved it, and shall name how each default was chosen. Project membership shall default only from project evidence; workstation evidence shall remain unselected suggestions, while user scope may select workstation evidence. The candidate report shall exclude undetected, unselected catalog entries. An explicit instruction source or off choice shall bypass its questions and agree between preview and apply.",
   class: "functional",
   role: "experience",
   goals: ["workspace-intent-fidelity", "safe-repetition"],
@@ -37,7 +38,7 @@ const expectNoPrompt = (fixture: SetupFixture): void => {
   expect(state.confirmSetupPlanCalls).toEqual([]);
 };
 
-describe("Setup preview input resolution", () => {
+describe("Initialization preview input resolution", () => {
   const cleanups: Array<() => void> = [];
   afterEach(() => {
     for (const cleanup of cleanups.splice(0)) {

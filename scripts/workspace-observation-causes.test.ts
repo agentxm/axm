@@ -144,7 +144,7 @@ it("allows one bundled Skill referent stat per observed setup output link on a r
     outcome = "no-op",
   ) =>
     independentPort(
-      { route: "setup", args: [], exitCode: 0, outcome },
+      { route: "init", args: [], exitCode: 0, outcome },
       { [target]: calls },
       [{ target: "<workspace>/axm.json" }],
       rows,
@@ -345,7 +345,7 @@ it("requires publication of the selected settings between planning and first-use
         name: admit ? "Setup.admitInstructionProjection" : "Setup.planInstructionProjection",
         spanId: "s" + sequence,
       },
-      { name: "Setup.handle", spanId: "setup" },
+      { name: "Init.handle", spanId: "init" },
     ],
   });
   const stages = [read(false, 0), read(true, 1)];

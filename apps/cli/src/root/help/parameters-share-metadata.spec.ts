@@ -55,7 +55,7 @@ describe("Shared parameter records", () => {
           path,
         ).toEqual(row?.globalOptions);
         const scope = help.flags.find((flag) => flag.name === "scope");
-        if (scope !== undefined && path !== "axm setup") {
+        if (scope !== undefined && path !== "axm init") {
           expect(scope, path).toMatchObject({
             description: "Workspace scope",
             choices: [{ value: "project" }, { value: "user" }],

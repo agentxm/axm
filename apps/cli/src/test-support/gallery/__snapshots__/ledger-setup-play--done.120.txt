@@ -1,4 +1,4 @@
-Set up AXM for Claude Code, Codex, and Cursor  8 created, 1 updated
+Initialized workspace for Claude Code, Codex, and Cursor  8 created, 1 updated
  ●   Hook: AXM cannot write Cursor hooks yet.
 
 Next

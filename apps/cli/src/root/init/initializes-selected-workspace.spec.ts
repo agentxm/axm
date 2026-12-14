@@ -12,13 +12,13 @@ import { makeSetupSpecContext } from "../../test-support/setup-harness.js";
 import { snapshotTree } from "@agentxm/test-support";
 import { WorkspaceInitializationInteractionLive } from "../../workspace-initialization-interaction-live.js";
 import { rendered } from "../../test-support/test-screen.js";
-import { handleSetup } from "../setup.js";
+import { handleInit } from "../init.js";
 
 export const specification = defineSpecification({
   requirement: "cli/setup/initializes-selected-workspace",
-  title: "Setup initializes the selected workspace",
+  title: "axm init initializes the selected workspace",
   statement:
-    "When setup is approved for an uninitialized directory, AXM shall create the selected workspace settings, lockfile, and bundled AXM skill for the chosen agents while preserving other scopes and requiring an explicit affirmative answer to proceed interactively without agents.",
+    "When axm init is approved for an uninitialized directory, AXM shall create the selected workspace settings, lockfile, and bundled AXM skill for the chosen agents while preserving other scopes and requiring an explicit affirmative answer to proceed interactively without agents.",
   class: "functional",
   role: "experience",
   goals: ["workspace-intent-fidelity", "agent-interoperability"],
@@ -41,7 +41,7 @@ describe("Workspace initialization", () => {
   it.effect("declines an empty agent set on Enter and accepts it on explicit approval", () => {
     const context = makeSetupSpecContext();
     cleanups.push(context.cleanup);
-    const run = handleSetup({
+    const run = handleInit({
       scope: "project",
       instructions: { fileName: "AGENTS.md" },
     }).pipe(
@@ -50,7 +50,7 @@ describe("Workspace initialization", () => {
     return Effect.gen(function* () {
       const before = snapshotTree(context.root);
       yield* run;
-      expect(rendered(context.rendererState)).toContain("Set up without agents?");
+      expect(rendered(context.rendererState)).toContain("Initialize without agents?");
       expect(snapshotTree(context.root)).toEqual(before);
       context.rendererState.script.keys.push(["enter"], ["y"]);
       yield* run;
@@ -73,7 +73,7 @@ describe("Workspace initialization", () => {
       const beforeOther = snapshotTree(otherRoot);
 
       return Effect.gen(function* () {
-        yield* handleSetup({ scope, scopeExplicit: true, agents: ["claude-code"], yes: true });
+        yield* handleInit({ scope, scopeExplicit: true, agents: ["claude-code"], yes: true });
 
         const workspaceRoot = scope === "project" ? context.root : context.userWorkspaceRoot;
         const settings: unknown = JSON.parse(

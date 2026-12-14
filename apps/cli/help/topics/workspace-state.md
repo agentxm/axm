@@ -405,7 +405,7 @@ work, and override flags do not bypass that check. The error names the lockfile
 path plus its observed and supported versions.
 
 A lockfile that declares a newer version needs a newer AXM: run `axm upgrade`
-before accessing the workspace again. Do not run setup, delete or replace the
+before accessing the workspace again. Do not run `axm init`, delete or replace the
 lockfile, restore an older copy, or try to downgrade its version. The newer
 state may contain meaning the installed AXM does not understand.
 

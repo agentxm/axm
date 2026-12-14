@@ -10,9 +10,9 @@ import { makeSetupFixture, runSetup, type SetupFixture } from "./test-helpers.js
 
 export const specification = defineSpecification({
   requirement: "cli/setup/preview-is-pure",
-  title: "Setup preview describes the workspace it would create without creating it",
+  title: "Initialization preview describes the workspace it would create without creating it",
   statement:
-    "When setup runs in preview mode, it shall report the workspace it would initialize with a previewed outcome and shall not create settings, the lockfile, the runtime directory, instruction files, or any agent output, whether or not preapproval accompanies the preview.",
+    "When axm init runs in preview mode, it shall report the workspace it would initialize with a previewed outcome and shall not create settings, the lockfile, the runtime directory, instruction files, or any agent output, whether or not preapproval accompanies the preview.",
   class: "functional",
   role: "experience",
   goals: ["safe-repetition", "workspace-intent-fidelity"],
@@ -34,7 +34,7 @@ const expectNoPrompt = (fixture: SetupFixture): void => {
   expect(state.confirmSetupPlanCalls).toEqual([]);
 };
 
-describe("Setup preview purity", () => {
+describe("Initialization preview purity", () => {
   const cleanups: Array<() => void> = [];
   afterEach(() => {
     for (const cleanup of cleanups.splice(0)) {

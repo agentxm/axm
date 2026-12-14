@@ -80,7 +80,7 @@ interface ActualAgent {
 /**
  * Classification of an agent by combining declared + actual evidence. The
  * three values mirror today's "managed agent" / "unmanaged agent" / "missing"
- * classifications used by `axm setup` and lint diagnostics.
+ * classifications used by `axm init` and lint diagnostics.
  *
  * - `managed-and-present` — settings declares the agent AND scanners observed
  *   evidence in the workspace.

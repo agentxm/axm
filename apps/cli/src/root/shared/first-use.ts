@@ -4,7 +4,7 @@ import { canPrompt, writeNote, Output, headlineDoc, list } from "../../screen/in
  * settings yet.
  *
  * Where a person can answer, first use is setup: the same questions, plan, and
- * approval `axm setup` raises, applied before the command's own work. Where
+ * approval `axm init` raises, applied before the command's own work. Where
  * nobody can answer, or under a preview, it is the minimal state the command
  * needs — the agents it was given or the project names — and the instruction
  * choice stays open for setup to settle later.
@@ -40,7 +40,7 @@ import { ExecutionDirectory } from "../../execution-directory.js";
 import { coerceConfigurationFailure } from "../../feature-errors.js";
 import { setupWorkspaceLayer, withWorkspace } from "../../runtime.js";
 
-import { setupTitleDoc } from "../setup/view.js";
+import { initTitleDoc } from "../init/view.js";
 import { formatDisplayPath } from "./display-path.js";
 
 const NO_AGENTS_DETECTED = "No coding agents were detected for this workspace";
@@ -160,7 +160,7 @@ const screenFailure = (cause: unknown) =>
   });
 
 /**
- * Set the scope up as `axm setup` does, asking what it asks. Agents a request
+ * Set the scope up as `axm init` does, asking what it asks. Agents a request
  * names settle that question; a declined plan cancels the command that needed
  * the workspace, having written nothing. A caller that has just found the
  * settings absent, with nothing asked or written since, may hand that absence
@@ -195,7 +195,7 @@ export const setUpFirstUse = (args: {
     }
     yield* writeNote(
       screen,
-      setupTitleDoc({
+      initTitleDoc({
         preview: false,
         where: formatDisplayPath(path, path.dirname(prepared.settingsPath)),
         scope: args.scope,
@@ -208,11 +208,13 @@ export const setUpFirstUse = (args: {
       Effect.mapError(coerceConfigurationFailure),
     );
     if (transition.cancelled) {
-      return yield* new WorkspaceInitializationCancelled({ message: "Setup cancelled" });
+      return yield* new WorkspaceInitializationCancelled({ message: "Initialization cancelled" });
     }
     const agentIds = transition.settings.agents ?? [];
     const outcome =
-      agentIds.length > 0 ? `Set up AXM for ${list(agentIds)}` : "Set up AXM without agents";
+      agentIds.length > 0
+        ? `Initialized workspace for ${list(agentIds)}`
+        : "Initialized workspace without agents";
     yield* writeNote(screen, headlineDoc("ok", outcome)).pipe(Effect.mapError(screenFailure));
     const setUp: FirstUse = { _tag: "SetUp" };
     return setUp;

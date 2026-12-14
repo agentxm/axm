@@ -243,7 +243,7 @@ duplicate dependency names before constructing a Pack's dependency map.
 An unsupported positive-integer `version` is newer than the running AXM. The
 diagnosis reports the observed and supported versions, and machine output
 carries those same facts in a structured problem. The only safe route is to
-upgrade AXM; the CLI does not suggest setup, restoration, removal, or
+upgrade AXM; the CLI does not suggest `axm init`, restoration, removal, or
 downgrade. This diagnosis also wins when a known current-scope lockfile is
 newer but current settings are absent.
 

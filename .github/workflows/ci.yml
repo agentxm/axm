@@ -1012,7 +1012,7 @@ jobs:
           remote-cache-url: ${{ vars.NX_REMOTE_CACHE_URL }}
           remote-cache-token: ${{ secrets.NX_REMOTE_CACHE_READ_TOKEN }}
 
-      - name: Produce exact installers and published schemas
+      - name: Stage native installers, setup guide, reference, catalog and schemas
         run: pnpm exec nx run axm:produce-release-content --outputStyle=static
 
       - name: Upload exact release content

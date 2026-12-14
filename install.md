@@ -1,1 +1,0 @@
-apps/cli/site-content/install.md

@@ -1,5 +1,5 @@
 /**
- * Generate the bundled @agentxm/skills/axm source that `axm setup` materializes
+ * Generate the bundled @agentxm/skills/axm source that `axm init` materializes
  * into a new workspace. Reads the canonical workspace-authored package under
  * skills/axm so the bundled constants never drift from the published skill.
  */

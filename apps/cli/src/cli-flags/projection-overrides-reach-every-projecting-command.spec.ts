@@ -55,7 +55,7 @@ const REPLACING_ROUTES = [
   "enable",
   "install",
   "instructions enable",
-  "setup",
+  "init",
   "sync",
   "update",
   ...TYPES.flatMap((type) => [`${type} enable`, `${type} install`, `${type} update`]),

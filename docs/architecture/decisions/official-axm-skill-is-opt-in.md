@@ -36,7 +36,7 @@ undeclared workspace receives an informational discoverability finding and no
 compatibility result. A declared workspace retains compatibility errors and
 recovery when its official skill is absent, unreadable, or incompatible.
 
-`axm setup` may seed the declaration when it creates a new workspace. It does
+`axm init` may seed the declaration when it creates a new workspace. It does
 not turn the skill into a workspace invariant or add it while adopting existing
 desired state.
 

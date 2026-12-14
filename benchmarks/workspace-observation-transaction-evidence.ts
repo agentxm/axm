@@ -125,7 +125,7 @@ export const transactionPaths: ReadonlyArray<DirectPath> = [
   },
   {
     id: "setup-selected-scope",
-    routes: ["setup", "skills install"],
+    routes: ["init", "skills install"],
     production: [
       feature("configuration/setup/setup-workspace.ts"),
       feature("configuration/setup/initialization.ts"),

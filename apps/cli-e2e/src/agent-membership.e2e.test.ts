@@ -33,7 +33,7 @@ describe("atomic agent membership lifecycle", () => {
     const temp = createTempDir("axm-agent-membership-");
     try {
       const setup = await runCli(
-        ["setup", "--scope", "project", "--agent", "claude-code", "--yes", "--non-interactive"],
+        ["init", "--scope", "project", "--agent", "claude-code", "--yes", "--non-interactive"],
         { cwd: temp.path },
       );
       expect(setup.exitCode, `${setup.stderr}\n${setup.stdout}`).toBe(0);

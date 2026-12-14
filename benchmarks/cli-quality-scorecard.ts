@@ -155,7 +155,7 @@ const run = Effect.gen(function* () {
     const origin = origins.get(key);
     const s =
       c.scenario === "setup/prompt"
-        ? { id: c.scenario, args: ["setup", "--scope", "user"] }
+        ? { id: c.scenario, args: ["init", "--scope", "user"] }
         : scenarios(f).find((row) => row.id === c.scenario);
     if (!s) return yield* fixtureFailure("Unbound quality scenario: " + c.scenario);
     const dir = path.join(output, c.key, String(round));

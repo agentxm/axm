@@ -31,7 +31,7 @@ const setupScope = async (
   env: Readonly<Record<string, string>>,
 ) => {
   const result = await runCli(
-    ["setup", "--scope", scope, "--agent", "claude-code", "--yes", "--non-interactive"],
+    ["init", "--scope", scope, "--agent", "claude-code", "--yes", "--non-interactive"],
     { cwd, env },
   );
   expect(result.exitCode, result.stdout + result.stderr).toBe(0);

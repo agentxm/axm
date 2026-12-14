@@ -191,7 +191,7 @@ settings remain machine-local under `~/.axm/workspace/`.
 
 ## Missing and invalid settings
 
-A missing settings file contains no expressed workspace choices. Setup or a
+A missing settings file contains no expressed workspace choices. `axm init` or a
 lifecycle command may create it when that command clearly expresses new
 configuration; read-only commands and sync do not reconstruct it from installed
 files or lock state.

@@ -27,7 +27,7 @@ export const specification = defineSpecification({
   goals: ["workspace-intent-fidelity", "agent-interoperability", "actionable-diagnostics"],
   methods: ["contract", "example"],
   derivedFrom: [
-    "axm setup --agent",
+    "axm init --agent",
     "axm install --agent",
     "axm skills list --agent",
     "axm subagents list --agent",
@@ -47,7 +47,7 @@ export const specification = defineSpecification({
  * Installation does not narrow an extension to a subset of workspace agents.
  */
 const AGENT_SELECTION_COMMANDS = [
-  "axm setup",
+  "axm init",
   "axm install",
   "axm show",
   "axm check",
@@ -133,8 +133,8 @@ describe("Unsupported agent identifiers", () => {
   // builders; subagent show assembles its own command.
   const rejectionRows = [
     {
-      command: "axm setup",
-      args: ["setup", "--yes", "--scope", "project", "--non-interactive", "--agent", "bogus"],
+      command: "axm init",
+      args: ["init", "--yes", "--scope", "project", "--non-interactive", "--agent", "bogus"],
     },
     { command: "axm install", args: ["install", "./skills", "--agent", "bogus"] },
     { command: "axm show", args: ["show", "example", "--agent", "bogus"] },

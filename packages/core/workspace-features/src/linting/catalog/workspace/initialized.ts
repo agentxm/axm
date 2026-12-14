@@ -10,7 +10,7 @@
  * when `axm.json` is missing, so a fresh workspace surfaces exactly one
  * finding from this rule.
  *
- * Advisory-only — scaffolding a workspace is a multi-step `axm setup` command;
+ * Advisory-only — scaffolding a workspace is a multi-step `axm init` command;
  * keeping it a suggestion scopes autofix to Operation-expressible mutations.
  *
  * @experimental This API is unstable and may change without notice.

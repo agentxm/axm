@@ -31,7 +31,7 @@ const operands = (route: string) => {
   const verb = subcommand ?? group;
   if (route === "agents add") return ["cursor"];
   if (route === "agents remove") return ["claude-code"];
-  if (group === "instructions" || verb === "sync" || verb === "setup" || verb === "update")
+  if (group === "instructions" || verb === "sync" || verb === "init" || verb === "update")
     return [];
   const type = subcommand === undefined ? "skills" : group;
   const subject = "@acme/" + type + "/example";

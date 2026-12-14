@@ -20,7 +20,7 @@ import { agentFlag, jsonFlag, replaceUnrecordedFlag, Verbosity } from "../cli-fl
 
 import { withArgvTracking } from "../cli-runtime/index.js";
 
-import { setupTelemetryMode, setupTelemetryNotice } from "./setup/telemetry-notice.js";
+import { initTelemetryMode, initTelemetryNotice } from "./init/telemetry-notice.js";
 import { ExitCode } from "../app-error/index.js";
 import { type WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
 import * as Effect from "effect/Effect";
@@ -43,31 +43,31 @@ import {
   withCommandCapabilities,
   type CommandCapabilities,
 } from "./shared/command-capabilities.js";
-import { setupApprovalRequiredDoc, setupResultDoc, setupTitleDoc } from "./setup/view.js";
+import { initApprovalRequiredDoc, initResultDoc, initTitleDoc } from "./init/view.js";
 import { AXM_SKILL_VERSION } from "../__generated__/bundled-axm-skill.js";
 import { ProjectionOutputPosture } from "@agentxm/workspace-kernel/projection";
 import { installBundledAxmSkill } from "@agentxm/extension-kinds/skills";
 
 /**
- * Setup applies a documented unattended candidate when explicitly asked to,
+ * Initialization applies a documented unattended candidate when explicitly asked to,
  * and it assesses that same candidate under `--preview` without asking.
  */
-const setupCapabilities = {
+const initCapabilities = {
   preview: true,
   preapproval: {
-    purpose: "applying unattended setup defaults with an explicit scope and agents",
+    purpose: "initializing a workspace with explicit scope and agents",
   },
   trust: [],
   inputs: "explicit-or-documented-defaults",
   effect: "workspace",
 } satisfies CommandCapabilities;
 
-export const SetupPayloadSchema = projectResultSchema(SetupOutcomeSchema, Struct.omit(["outcome"]));
+export const InitPayloadSchema = projectResultSchema(SetupOutcomeSchema, Struct.omit(["outcome"]));
 
-const setupCandidateArguments = (args: {
+const initCandidateArguments = (args: {
   readonly scope: WorkspaceScope;
   readonly agentIds: ReadonlyArray<string>;
-  readonly instructions: HandleSetupArgs["instructions"];
+  readonly instructions: HandleInitArgs["instructions"];
   readonly replaceUnrecorded: boolean;
 }): ReadonlyArray<CommandInvocationArgument> => {
   const source = args.instructions === false ? "off" : (args.instructions?.fileName ?? "AGENTS.md");
@@ -85,23 +85,23 @@ const setupCandidateArguments = (args: {
   ];
 };
 
-const setupSuggestions = (args: {
+const initSuggestions = (args: {
   readonly status: SetupOutcome["status"];
   readonly blocked: boolean;
   readonly instructions: SetupOutcome["instructions"];
-  readonly requestedInstructions: HandleSetupArgs["instructions"];
+  readonly requestedInstructions: HandleInitArgs["instructions"];
   readonly replaceUnrecorded: boolean;
   readonly hasDetectedAgents: boolean;
   readonly agentIds: ReadonlyArray<string>;
   readonly scope: WorkspaceScope;
-  /** This run settled the instruction choice of a workspace that already existed. */
-  readonly completed: boolean;
+  /** Only the instruction decision is open in an existing workspace. */
+  readonly settingsExist: boolean;
   /** The workspace exists and has never settled its instruction choice. */
   readonly instructionChoiceOpen: boolean;
 }): ReadonlyArray<FailureSuggestedAction> => {
-  const arguments_ = setupCandidateArguments({
+  const arguments_ = initCandidateArguments({
     scope: args.scope,
-    agentIds: args.agentIds,
+    agentIds: args.settingsExist ? [] : args.agentIds,
     instructions:
       args.instructions === undefined
         ? args.requestedInstructions
@@ -112,20 +112,20 @@ const setupSuggestions = (args: {
   });
   if (args.status === "preview" && args.blocked)
     return [{ description: "Resolve the blocked targets and preview again" }];
-  if (args.status === "preview" && args.agentIds.length === 0) {
+  if (args.status === "preview" && !args.settingsExist && args.agentIds.length === 0) {
     return [
       {
         description: "Choose coding agents",
-        invocation: { command: ["setup"], arguments: arguments_ },
+        invocation: { command: ["init"], arguments: arguments_ },
       },
     ];
   }
   if (args.status === "preview") {
     return [
       {
-        description: "Apply setup",
+        description: args.settingsExist ? "Complete instruction settings" : "Initialize workspace",
         invocation: {
-          command: ["setup"],
+          command: ["init"],
           arguments: [
             recoverySwitch("--yes", true),
             recoverySwitch("--non-interactive", true),
@@ -143,7 +143,7 @@ const setupSuggestions = (args: {
       {
         description: "Preview instruction settings for installed Rules and Knowledge",
         invocation: {
-          command: ["setup"],
+          command: ["init"],
           arguments: [
             recoverySwitch("--preview", true),
             recoverySwitch("--non-interactive", true),
@@ -172,19 +172,19 @@ const setupSuggestions = (args: {
             },
           },
         ];
-  if (args.completed && args.instructions?.enabled)
+  if (args.status === "initialized" && args.settingsExist && args.instructions?.enabled)
     return [
       {
         description: "Bring installed Rules and Knowledge into the instruction files",
         invocation: { command: ["sync"], arguments: [] },
       },
     ];
-  return args.status === "initialized" && !args.completed && args.scope === "project"
+  return args.status === "initialized" && !args.settingsExist && args.scope === "project"
     ? [{ description: "Discover recommended extensions", cmd: "axm discover" }]
     : [];
 };
 
-export interface HandleSetupArgs {
+export interface HandleInitArgs {
   readonly scope: WorkspaceScope;
   readonly instructions?: false | { readonly fileName: string };
   readonly agents?: ReadonlyArray<string>;
@@ -193,9 +193,9 @@ export interface HandleSetupArgs {
   readonly scopeExplicit?: boolean;
 }
 
-export const handleSetup = Effect.fn("Setup.handle")(function* (args: HandleSetupArgs) {
+export const handleInit = Effect.fn("Init.handle")(function* (args: HandleInitArgs) {
   return yield* withLiveOperation(
-    { name: "Set up AXM", mode: args.preview === true ? "preview" : "apply" },
+    { name: "Initialize workspace", mode: args.preview === true ? "preview" : "apply" },
     Effect.gen(function* () {
       const screen = yield* Output;
       const path = yield* Path.Path;
@@ -204,7 +204,7 @@ export const handleSetup = Effect.fn("Setup.handle")(function* (args: HandleSetu
       const json = yield* jsonFlag;
       const machineOutput = Option.getOrElse(json, () => false);
       const nonInteractive = !(yield* canPrompt(screen));
-      const telemetryMode = yield* setupTelemetryMode;
+      const telemetryMode = yield* initTelemetryMode;
       const telemetryEnabled = telemetryMode !== "off";
 
       const prepared = yield* SetupWorkspace.prepare({
@@ -227,13 +227,13 @@ export const handleSetup = Effect.fn("Setup.handle")(function* (args: HandleSetu
         ];
         const suggestions = [
           {
-            description: "Preview the setup candidate",
+            description: "Preview workspace initialization",
             invocation: {
-              command: ["setup"],
+              command: ["init"],
               arguments: [
                 recoverySwitch("--preview", true),
                 recoverySwitch("--non-interactive", true),
-                ...setupCandidateArguments({
+                ...initCandidateArguments({
                   scope: args.scope,
                   agentIds: args.agents ?? [],
                   instructions: args.instructions,
@@ -245,8 +245,8 @@ export const handleSetup = Effect.fn("Setup.handle")(function* (args: HandleSetu
         ];
         return yield* emitResult(
           prepared.outcome,
-          SetupPayloadSchema,
-          () => [...setupApprovalRequiredDoc(missing), ...suggestionsDoc(suggestions)],
+          InitPayloadSchema,
+          () => [...initApprovalRequiredDoc(missing), ...suggestionsDoc(suggestions)],
           {
             suggestions,
             completion: {
@@ -259,12 +259,12 @@ export const handleSetup = Effect.fn("Setup.handle")(function* (args: HandleSetu
       }
 
       // A scope that is already set up changes nothing, so its verdict stands
-      // alone; a first setup opens its record with the title line, ahead of the
+      // alone; initialization opens its record with the title line, ahead of the
       // questions it asks.
       if (!prepared.settingsExist && !machineOutput && verbosity.level !== "quiet") {
         yield* writeNote(
           screen,
-          setupTitleDoc({
+          initTitleDoc({
             preview: args.preview === true,
             where: formatDisplayPath(path, path.dirname(prepared.settingsPath)),
             scope: args.scope,
@@ -278,12 +278,12 @@ export const handleSetup = Effect.fn("Setup.handle")(function* (args: HandleSetu
         verbosity.level !== "quiet"
       ) {
         yield* writeNote(screen, [
-          textFormat.paragraph({ text: setupTelemetryNotice(telemetryMode) }),
+          textFormat.paragraph({ text: initTelemetryNotice(telemetryMode) }),
         ]);
       }
 
       // The bundled AXM skill is a lifecycle installation, not a configuration
-      // decision, so the application supplies it; setup applies it inside the
+      // decision, so the application supplies it. AXM applies it inside the
       // initialization closure so a skill that cannot be installed leaves no
       // half-initialized workspace behind.
       const { result, transition } = yield* Effect.gen(function* () {
@@ -309,7 +309,7 @@ export const handleSetup = Effect.fn("Setup.handle")(function* (args: HandleSetu
       // takes one; the running command tree says which routes do.
       const scopedRoutes = yield* ScopedRoutes;
       const followUp = suggestionsForScope(
-        setupSuggestions({
+        initSuggestions({
           status: result.status,
           blocked: result.blockedCount > 0,
           instructions: result.instructions,
@@ -321,7 +321,7 @@ export const handleSetup = Effect.fn("Setup.handle")(function* (args: HandleSetu
             ) === true,
           agentIds: result.agents.map((agent) => agent.id),
           scope: transition.location.scope,
-          completed: transition.completed,
+          settingsExist: prepared.settingsExist,
           instructionChoiceOpen:
             result.status === "already-initialized" &&
             transition.location.scope === "project" &&
@@ -340,7 +340,7 @@ export const handleSetup = Effect.fn("Setup.handle")(function* (args: HandleSetu
       const migrationSuggestions =
         result.status === "initialized"
           ? migratedAliases.map((target) => ({
-              description: `If ${target.path} is tracked, stop tracking the generated alias; setup leaves the Git index unchanged`,
+              description: `If ${target.path} is tracked, stop tracking the generated alias; AXM leaves the Git index unchanged`,
               cmd: `git rm --cached -- '${target.path.replaceAll("'", "'\\''")}'`,
             }))
           : [];
@@ -355,9 +355,10 @@ export const handleSetup = Effect.fn("Setup.handle")(function* (args: HandleSetu
       } satisfies import("../cli-runtime/result-completion.js").ResultCompletion;
       return yield* emitResult(
         result,
-        SetupPayloadSchema,
+        InitPayloadSchema,
         () =>
-          setupResultDoc(result, {
+          initResultDoc(result, {
+            settingsExist: prepared.settingsExist,
             verbosity: verbosity.level,
             suggestions,
             displayDirectory: (directory) => formatDisplayPath(path, directory),
@@ -368,31 +369,29 @@ export const handleSetup = Effect.fn("Setup.handle")(function* (args: HandleSetu
   );
 });
 
-const setupConfig = {
+const initConfig = {
   scope: Flag.Literals("scope", ["project", "user"] as const).pipe(
-    Param.withDescription("Configuration scope; required when applying unattended setup defaults"),
+    Param.withDescription("Workspace scope, required when initializing a new workspace unattended"),
     Flag.optional,
   ),
-  agent: agentFlag.pipe(
-    Param.withDescription("Configure these coding agents instead of auto-detection"),
-  ),
+  agent: agentFlag.pipe(Param.withDescription("Select coding agents for a new workspace")),
   instructions: Flag.String("instructions").pipe(
     Param.withDescription(
       "Project instruction source filename, or off to leave instruction files alone",
     ),
     Flag.optional,
   ),
-  yes: preapprovalCapabilityFlag(setupCapabilities),
+  yes: preapprovalCapabilityFlag(initCapabilities),
   preview: previewCapabilityFlag(),
   replaceUnrecorded: replaceUnrecordedFlag,
 } as const;
 
-export const setupCommand = Command.make(
-  "setup",
-  setupConfig,
+export const initCommand = Command.make(
+  "init",
+  initConfig,
   ({ scope, agent, instructions, yes, preview, replaceUnrecorded }) => {
     const resolvedScope = Option.getOrElse(scope, () => "project" as const);
-    return handleSetup({
+    return handleInit({
       scope: resolvedScope,
       scopeExplicit: Option.isSome(scope),
       ...(Option.isSome(instructions)
@@ -404,21 +403,21 @@ export const setupCommand = Command.make(
     }).pipe(withProjectionOutputPosture({ replaceUnrecorded }), withRuntime());
   },
 ).pipe(
-  withArgvTracking(setupConfig),
-  withCommandCapabilities(setupCapabilities),
-  Command.withDescription("Set up AXM in the current project"),
+  withArgvTracking(initConfig),
+  withCommandCapabilities(initCapabilities),
+  Command.withDescription("Initialize a project or user workspace"),
   Command.withExamples([
-    { command: "axm setup", description: "Preview, confirm, and initialize project setup" },
+    { command: "axm init", description: "Review and initialize the current project" },
     {
-      command: "axm setup --preview --scope project --json --non-interactive",
-      description: "Preview the exact unattended setup candidate without writing",
+      command: "axm init --preview --scope project --json --non-interactive",
+      description: "Preview workspace initialization without writing",
     },
     {
-      command: "axm setup --scope user",
+      command: "axm init --scope user",
       description: "Initialize the user workspace in ~/.axm/workspace/",
     },
     {
-      command: "axm setup --agent claude-code --agent cursor",
+      command: "axm init --agent claude-code --agent cursor",
       description: "Initialize with specific agents",
     },
   ]),

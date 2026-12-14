@@ -8,7 +8,7 @@ import {
   selectAgentsPrompt,
   instructionSourcePrompt,
   instructionSyncPrompt,
-  setupPlanPrompt,
+  initPlanPrompt,
 } from "../../../workspace-initialization-interaction-live.js";
 
 export const sampleAsks: ReadonlyArray<{
@@ -39,8 +39,8 @@ export const sampleAsks: ReadonlyArray<{
       ),
   },
   { name: "apply-changes", ask: () => applyChangesPrompt("Install @acme/skills/review") },
-  { name: "apply-setup", ask: () => setupPlanPrompt(2) },
-  { name: "apply-without-agents", ask: () => setupPlanPrompt(0) },
+  { name: "apply-setup", ask: () => initPlanPrompt(2) },
+  { name: "apply-without-agents", ask: () => initPlanPrompt(0) },
   { name: "instruction-file", ask: () => customSourcePrompt },
   {
     name: "instruction-source",

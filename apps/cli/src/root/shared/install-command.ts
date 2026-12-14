@@ -165,8 +165,8 @@ const complete = <R, E, PrepareR>(
       ? [
           {
             description:
-              "Instruction files are not set up, so agents do not see installed Rules or Knowledge yet; set them up",
-            invocation: { command: ["setup"], arguments: [] },
+              "Instruction files are not set up. Complete instruction settings so agents can use installed Rules and Knowledge.",
+            invocation: { command: ["init"], arguments: [] },
           },
           ...args.suggestions,
         ]

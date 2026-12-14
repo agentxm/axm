@@ -6,8 +6,8 @@ description: Install AXM and begin managing extensions in a project
 # Quickstart
 
 For the maintained installation and onboarding walkthrough, see
-[Getting started](https://axm.sh/docs/getting-started). For agent-driven
-installation, use [the installation instructions](https://axm.sh/install.md).
+[Getting started](https://axm.sh/docs/getting-started). For agent-assisted
+setup on a new or existing machine, use [the setup guide](https://axm.sh/setup.md).
 
 Once the executable is installed, `axm help getting-started` provides the
 installed version's offline setup instructions. Public discovery, public

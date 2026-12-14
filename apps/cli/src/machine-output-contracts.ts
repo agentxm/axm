@@ -474,19 +474,19 @@ const instructionsFamily = defineResultFamily({
   humanOutputKind: "mixed",
 });
 
-const setupFamily = defineResultFamily({
-  id: "setup",
+const initFamily = defineResultFamily({
+  id: "init",
   assessment: {
     kind: "operation",
     preflight:
-      "Setup owner validates absent-scope initialization or the remaining explicit instruction choice.",
+      "The workspace owner validates absent-scope initialization or the remaining explicit instruction choice.",
     postcondition:
       "Verify declared settings and initial owned output; existing agent membership is not rewritten.",
-    evidence: "Setup result and nested operation resolution.",
-    modes: "Preview is read-only; apply uses the setup transaction, never general repair.",
+    evidence: "Initialization result and nested operation resolution.",
+    modes: "Preview is read-only; apply uses the initialization transaction, never general repair.",
   },
   liveness: "progress",
-  rationale: "Use --json for detected agents and setup results.",
+  rationale: "Use --json for detected agents and initialization results.",
   humanOutputKind: "mutation",
 });
 
@@ -659,7 +659,7 @@ export const MACHINE_OUTPUT_CONTRACT_ROWS: ReadonlyArray<MachineOutputContractRo
   ...rowsFor(lintFamily, ["axm lint"]),
   ...rowsFor(extensionListFamily, ["axm list"]),
   ...rowsFor(instructionsFamily, ["axm instructions status"]),
-  ...rowsFor(setupFamily, ["axm setup"]),
+  ...rowsFor(initFamily, ["axm init"]),
   ...rowsFor(shareFamily, ["axm share"]),
   ...rowsFor(upgradeFamily, ["axm upgrade"]),
   ...rowsFor(viewFamily, ["axm view"]),

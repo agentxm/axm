@@ -19,7 +19,7 @@ export const EXPECTED_CONTENT_ASSETS = [
   "install.sh",
   "install.ps1",
   "install.cmd",
-  "install.md",
+  "setup.md",
   "agent-catalog.json",
   "cli-reference.json",
   "agent-extensions.schema.json",

@@ -19,7 +19,7 @@ import { scopeFlag } from "../../cli-flags/scope-flag.js";
 import { readOnlyCapabilities, withCommandCapabilities } from "../shared/command-capabilities.js";
 import { lifecycleCell } from "./lifecycle-cell.js";
 import { withRuntime, withWorkspace } from "../../runtime.js";
-import { SET_UP_AXM_WORKSPACE } from "../suggested-actions.js";
+import { INITIALIZE_WORKSPACE } from "../suggested-actions.js";
 import { failureToAppError } from "../../app-error/conversions.js";
 
 export interface AgentsListArgs {
@@ -64,7 +64,7 @@ export const handleAgentsList = Effect.fn("Agents.list")(function* (args: Agents
     }).pipe(Effect.mapError(failureToAppError)),
   );
 
-  const suggestions = inventory.items.length === 0 ? [SET_UP_AXM_WORKSPACE] : [];
+  const suggestions = inventory.items.length === 0 ? [INITIALIZE_WORKSPACE] : [];
 
   yield* emitResult(
     inventory,

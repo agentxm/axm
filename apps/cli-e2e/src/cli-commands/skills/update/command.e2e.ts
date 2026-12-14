@@ -13,7 +13,7 @@ import { boundPackage, readLockfile } from "../../../test-support/lockfile.js";
 
 const setupWorkspaceWithoutBundledSkill = async (cwd: string): Promise<void> => {
   const setup = await runCli(
-    ["setup", "--yes", "--scope", "project", "--agent", "claude-code", "--non-interactive"],
+    ["init", "--yes", "--scope", "project", "--agent", "claude-code", "--non-interactive"],
     { cwd },
   );
   expect(setup.exitCode).toBe(0);

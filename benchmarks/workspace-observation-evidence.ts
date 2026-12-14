@@ -127,7 +127,7 @@ const processDecision = (
     return candidates.filter(
       (o) => o.args.includes("--preview") && o.mode === "preview" && o.exitCode === 0,
     );
-  if (row.route === "setup" && row.parameters.includes("flag:instructions"))
+  if (row.route === "init" && row.parameters.includes("flag:instructions"))
     return candidates.filter((o) => o.scenario.startsWith("controls/setup-instructions-"));
   if (
     row.route === "instructions enable" &&

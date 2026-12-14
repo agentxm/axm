@@ -15,7 +15,7 @@ child exit code on stderr, including expected failures.
 | To check   | Run after `pnpm run lab scenario`                   | Look for                                                                         |
 | ---------- | --------------------------------------------------- | -------------------------------------------------------------------------------- |
 | Discovery  | `help`, `command-help`, `version`, `usage-error`    | Usage, examples and correction for a mistyped flag                               |
-| Setup      | `setup`, `setup-preview`, `setup-unattended`        | Agent selection, confirmation and missing input                                  |
+| Initialize | `init`, `init-preview`, `init-unattended`           | Agent selection, confirmation and missing input                                  |
 | Selection  | `first-install`, `install`                          | First use versus an existing project                                             |
 | Recovery   | `first-install-failed`, `first-install-partial`     | Setup persists, the existing skill survives and successful installs stand        |
 | Results    | `preview`, `apply`, `empty`, `no-change`, `current` | Compare an empty project with installed skills already at their current versions |
@@ -23,12 +23,12 @@ child exit code on stderr, including expected failures.
 | Automation | `json`, `quiet-json`, `json-error`                  | One stdout document and separate stderr diagnostics                              |
 
 On first use, submit an empty agent selection and check that Enter declines
-setup. Repeat with an agent selected. In the recovery scenarios a pre-existing
+initialization. Repeat with an agent selected. In the recovery scenarios a pre-existing
 skill at `.agents/skills/review` blocks one install. Compare the outcome when a
 second skill can still install.
 
 Try `pnpm run lab scenario apply --ascii --plain` and
-`pnpm run lab scenario apply | cat`. Use a short terminal for setup. Cancel
+`pnpm run lab scenario apply | cat`. Use a short terminal for `init`. Cancel
 once with Ctrl+C, then repeat and submit. Redirect stdout and check that you
 can still answer questions on stderr. To inspect just the machine document,
 run `pnpm --silent run lab scenario json 2>/dev/null`.
@@ -66,7 +66,7 @@ inspect `width-keep--long-names` to check full publisher identities.
   through the current output code. Each recording identifies its operations,
   modes and recorded outcomes. Replays have no live workspace or registry.
   Use the linked result example to inspect recovery details.
-- `pnpm run lab run --size 80x24 --frames --steps 'await:Select agents,ctrl+c' -- setup`
+- `pnpm run lab run --size 80x24 --frames --steps 'await:Select agents,ctrl+c' -- init`
   drives the source CLI in a pseudo-terminal. Check that cancellation leaves
   the context readable and the terminal usable.
 

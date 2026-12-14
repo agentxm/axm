@@ -149,7 +149,7 @@ describe("First install", () => {
       const args = ["--all", "--agent", "claude-code", "--non-interactive"];
       const knowledge = await fixture.run(["install", source, ...args]);
       expect(knowledge.exitCode, knowledge.stdout + knowledge.stderr).toBe(0);
-      expect(knowledge.stdout).toContain("axm setup");
+      expect(knowledge.stdout).toContain("axm init");
       expect(knowledge.stdout).toContain("Instruction files are not set up");
       expect(fs.existsSync(path.join(fixture.invoking, "AGENTS.md"))).toBe(false);
       const skill = await fixture.run(["install", writeSource(fixture.root), ...args]);

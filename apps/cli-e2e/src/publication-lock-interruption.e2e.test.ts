@@ -31,7 +31,7 @@ describe("publication lock interruption", () => {
     const args = ["skills", "publish", "@test/skills/shared", "--json"];
     try {
       const setup = await runCli(
-        ["setup", "--yes", "--scope", "project", "--agent", "claude-code", "--non-interactive"],
+        ["init", "--yes", "--scope", "project", "--agent", "claude-code", "--non-interactive"],
         { cwd: workspace.path, env, timeout: 30_000 },
       );
       expect(setup.exitCode, setup.stderr).toBe(0);

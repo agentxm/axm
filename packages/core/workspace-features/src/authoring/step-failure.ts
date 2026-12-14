@@ -234,7 +234,7 @@ const renderAuthoringFailureDetails = (error: AuthoringFamilyFailure): StepFailu
         suggestions: [
           {
             description: `Set \`owner\` in \`${error.settingsPath}\` before modifying this pack.`,
-            invocation: { command: ["setup"], arguments: [] },
+            invocation: { command: ["init"], arguments: [] },
           },
         ],
       });

@@ -80,7 +80,7 @@ describe("agents list.handler", () => {
       Effect.gen(function* () {
         yield* handleAgentsList({ detected: false, available: false });
 
-        expect(rendererState.docs.map((entry) => entry.doc).join("")).toContain("axm setup");
+        expect(rendererState.docs.map((entry) => entry.doc).join("")).toContain("axm init");
       }),
     );
   });

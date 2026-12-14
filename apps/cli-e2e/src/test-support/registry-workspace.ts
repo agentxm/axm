@@ -17,7 +17,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 export interface RegistryWorkspaceOptions {
-  /** The directory `axm setup` runs in. */
+  /** The directory `axm init` runs in. */
   readonly path: string;
   /** The Registry location every source resolves against. */
   readonly location: string;
@@ -49,7 +49,7 @@ const settingsPathFor = (options: RegistryWorkspaceOptions): string => {
 export const initRegistryWorkspace = async (options: RegistryWorkspaceOptions) => {
   const scope = options.scope ?? "project";
   const agents = (options.agents ?? ["claude-code"]).flatMap((agent) => ["--agent", agent]);
-  const setup = await runCli(["setup", "--yes", "--scope", scope, ...agents], {
+  const setup = await runCli(["init", "--yes", "--scope", scope, ...agents], {
     cwd: options.path,
     env: { ...(options.env ?? registryEnv()) },
   });

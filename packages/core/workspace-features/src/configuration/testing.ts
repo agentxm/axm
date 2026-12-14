@@ -186,10 +186,10 @@ export const WorkspaceInitializationInteractionTest = (
           overrides.selectInstructionSource?.(options) ?? Effect.succeed(options.defaultFileName)
         );
       }),
-    confirmSetupPlan: (agentCount) =>
+    confirmSetupPlan: (target) =>
       Effect.gen(function* () {
-        state.confirmSetupPlanCalls.push(agentCount);
-        return yield* overrides.confirmSetupPlan?.(agentCount) ?? Effect.succeed(true);
+        state.confirmSetupPlanCalls.push(target);
+        return yield* overrides.confirmSetupPlan?.(target) ?? Effect.succeed(true);
       }),
     presentAgentScan: (scan) =>
       Effect.sync(() => {

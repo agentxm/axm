@@ -173,7 +173,7 @@ describe("exact source/compiled Seq evidence", () => {
         const setup = yield* run(
           "compiled",
           [
-            "setup",
+            "init",
             "--yes",
             "--scope",
             "project",

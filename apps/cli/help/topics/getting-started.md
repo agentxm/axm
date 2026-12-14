@@ -1,9 +1,14 @@
 # Getting started
 
-Use this when the current workspace has never been managed by AXM before. It
-walks through first-time setup. Finish when setup and verification succeed in the
-selected scope. For later workspace operations, `axm help basic-usage` explains
-its files and authority.
+To check the installation and workspace with a coding agent, send this prompt.
+
+```text
+Set up AXM for this project using https://axm.sh/setup.md
+```
+
+If the workspace is ready, skip to using AXM. Public installation, public
+discovery and local setup work without signing in. Private extensions and
+publishing have their own sign-in steps.
 
 <!-- axm:extension-type-list -->
 
@@ -13,94 +18,87 @@ AXM manages skills, MCP servers, subagents, rules, hook extensions, knowledge bu
 
 A workspace is the project (or user) directory whose extensions AXM tracks.
 
-## Confirm AXM is installed
+## Choose the workspace
+
+Work in the intended project, or use `-C <directory>`. If your team has already
+committed `axm.json`, run `axm sync --preview` first. Review pending work before
+running `axm sync`. A missing `.axm/` directory is normal until runtime state
+is needed. If settings or a lockfile cannot be read, follow the reported
+recovery before changing anything.
+
+For a new project, run `axm init`. For a personal workspace, run
+`axm init --scope user`. Review the proposed agents, files and capabilities.
+Project detections are preselected for a project. Workstation-only detections
+are suggestions there. With no agents selected, Enter cancels the final
+confirmation. Answer yes explicitly to create a workspace without agents.
+
+On first initialization, AXM writes the selected settings and lockfile and
+installs the bundled AXM skill. It may add runtime and transaction entries to
+`.gitignore`. It leaves Git attributes and formatter policy to the repository.
+Exclude acquired `agent_extensions/` content from automatic rewrites. See
+`axm help basic-usage` for the commit policy. If the host blocks an operation,
+review its scope and request only the permission needed for that operation.
+
+## Install directly or complete instruction settings
+
+`axm install <source>` also works in a new workspace. Interactive installation
+asks the initialization questions after you select what to install. Cancelling
+the selection or declining the plan leaves the workspace untouched. Once
+approved, the workspace remains even if the extension installation fails.
+This path installs only the selected extensions.
+
+An unattended first install can leave the project's instruction choice open.
+Run `axm init` to complete it. Existing agents and extensions stay in place.
+Preview `axm sync` before bringing installed Rules or Knowledge into instruction
+files. Repeating `axm init` preserves a settled choice and existing membership.
+Use `axm instructions enable` or `axm instructions disable` for later policy
+changes.
+
+## Preview and apply without prompts
 
 ```bash
-axm --version
+axm init --preview --scope project --json --non-interactive
 ```
 
-If this fails, follow the install bootstrap at `https://axm.sh/install.md`
-before continuing. Do not invent a runner fallback such as `bunx`, `pnpx`, or
-`npx` — they skip `axm setup` and split state across cached versions.
+Check `result.status`, `result.blockedCount` and the targets in `result.steps`.
+A preview can exit successfully with blockers or an unresolved agent choice.
+An `already-initialized` workspace with settled settings needs no initialization.
+For a new workspace, review `result.agents`, `result.agentCandidates` and
+`result.scopeSupport`. Repeat `--agent <id>` for each approved agent.
 
-## If the host blocks an operation
+For projects, specify `--instructions AGENTS.md`, a custom filename, or
+`--instructions off`. Use `./off` for a file literally named off. Omission
+defaults to enabled `AGENTS.md` for preview and unattended initialization.
+Interactive initialization asks. With no instruction content, enabling
+management records the choice and defers file creation until needed.
+Review migrations and conflicts. `--yes` never authorizes replacing
+unrecorded files. Omit `--instructions` for user scope.
 
-Use the coding agent's native permission flow for the exact AXM command or
-filesystem/network operation it blocked. Review that operation's scope before
-allowing it; setup needs no blanket all-commands tool grant.
-
-## Initialize the workspace
-
-Run setup in the project you want AXM to manage:
+Preview the final candidate with the chosen values.
 
 ```bash
-axm setup
+axm init --scope project --agent claude-code --instructions AGENTS.md --preview --json --non-interactive
 ```
 
-Setup is initialization-only. When the selected scope has no settings, it
-detects project and workstation signals separately, presents the proposed agent
-set and file plan, and asks for confirmation before it writes `axm.json` and the
-initial agent membership. Ignored `.axm/` runtime state is created on demand;
-its absence after setup is valid. Project signals are preselected for project setup;
-when no project evidence exists, workstation detections remain visible but
-unselected. If you choose no agents, pressing Enter at the final confirmation
-cancels setup. Answer yes explicitly to create the workspace without agents.
-Running setup again is a no-op, even
-when different `--agent` flags are supplied, with one exception described
-below. `axm help basic-usage` explains those files and their commit policy
-when you need that reference.
-
-Installing into a project that has no settings starts the same setup once you
-have selected what to install, so `axm install <source>` is also a way in.
-Once approved and completed, setup remains in place even if installation fails.
-An install that cannot ask — in CI, or driven by an agent — establishes only the
-agents and the selection, and records no instruction-file choice. Rules and
-Knowledge reach agents through instruction files, so that install names
-`axm setup` as its next step. Setup then asks the instruction questions it
-would have asked, or takes the documented default under `--yes`, and leaves
-agent membership and installed extensions as they are. Follow it with
-`axm sync` to bring installed Rules and Knowledge into the instruction files.
-
-Setup may add AXM runtime and package-transaction entries to `.gitignore` in a
-Git-managed project. It does not edit `.gitattributes` or formatter
-configuration. Exclude acquired `agent_extensions/` content from mutating
-formatters, lint fixes, and save-time rewrites; `axm help workspace-state`
-explains strict package integrity and how to diagnose checkout-only drift.
-
-For automation, preview the exact candidate first:
+Only after approval, apply that exact plan.
 
 ```bash
-axm setup --preview --scope project --json --non-interactive
+axm init --scope project --agent claude-code --instructions AGENTS.md --yes --json --non-interactive
 ```
 
-Review `result.agents`, `result.agentCandidates`, `result.scopeSupport`, and
-`result.steps`, then apply that exact agent set with explicit approval and
-scope:
+First unattended initialization requires `--yes`, explicit `--scope` and at
+least one `--agent`. Missing approval returns `approval-required` without
+writing. For an existing project with an open instruction choice, omit the
+agent flags and approve just the instruction change.
 
-```bash
-axm setup --yes --scope project --agent claude-code --non-interactive
-```
-
-Repeat `--agent <id>` for every approved agent and carry the resolved instruction
-choice with `--instructions AGENTS.md` (or a custom source filename), or
-`--instructions off`. Omission defaults to enabled `AGENTS.md` for preview and
-unattended setup, and asks interactively. This project-only option settles an
-unresolved choice; use `axm instructions enable/disable` for later changes.
-A file literally named off is selected with `--instructions ./off`.
-
-Enabled setup with no instruction content creates no empty source or aliases.
-Its recorded choice is settled; lint and sync do not require scaffolding. Existing
-content or the first eligible Rule/Knowledge contribution creates the required
-source and aliases through reconciliation. Existing source and alias conflicts
-remain protected and visible in the exact preview.
-
-Repeat `--agent <id>` for every approved agent. An unattended first setup that
-omits `--yes`, an explicit `--scope`, or all `--agent` flags exits with the
-stable reason `approval-required` and writes nothing.
+Verify with `axm lint --scope project --json` and
+`axm sync --scope project --preview --fail-on-change --json`. Inspect any
+pending work or failures before applying a reviewed sync plan. Repeat the
+checks after changes. Substitute `--scope user` throughout for user scope.
 
 ## Understand scope support
 
-Setup reports the effective scope contract for every extension category and
+`axm init` reports the effective scope contract for every extension category and
 selected agent. Each `result.scopeSupport[*].outcomes[*]` row has a stable
 `status`, `reasonCode`, and human-readable `reason`:
 
@@ -120,7 +118,7 @@ scope; setup never silently reads or writes the other scope. Human output lists
 only the outcomes that are not `supported`, with their reasons; the JSON matrix
 carries every outcome.
 
-Setup previews include selected and detected candidates. For the complete catalog,
+Initialization previews include selected and detected candidates. For the complete catalog,
 use `axm agents list --available --json`; the interactive picker still offers all
 valid choices.
 
@@ -130,7 +128,7 @@ membership from evidence. Machine rows use `projectDetected` and `userDetected`;
 `userDetected` means workstation evidence, not user-scope AXM membership or
 proof of installation. `--detected` selects either kind of evidence, including
 when combined with `--available`. If you adopt another coding agent later, run `axm agents add <id>`;
-use `axm agents remove <id>` when retiring one. Do not rerun setup or hand-edit
+use `axm agents remove <id>` when retiring one. Do not rerun `axm init` or hand-edit
 `settings.agents`, because the membership commands also create or remove the
 owned per-agent artifacts for installed extensions atomically.
 

@@ -1,8 +1,8 @@
 import { type FailureSuggestedAction } from "@agentxm/workspace-kernel/operations";
 
-export const SET_UP_AXM_WORKSPACE = {
-  description: "Set up AXM in this workspace",
-  invocation: { command: ["setup"], arguments: [] },
+export const INITIALIZE_WORKSPACE = {
+  description: "Initialize this workspace",
+  invocation: { command: ["init"], arguments: [] },
 } as const satisfies FailureSuggestedAction;
 
 export const INSPECT_INSTALLED = {

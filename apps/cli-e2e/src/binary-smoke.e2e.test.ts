@@ -194,7 +194,7 @@ describe("compiled binary smoke", () => {
         );
       }
       const setup = await runBinary(
-        ["setup", "--yes", "--scope", "project", "--agent", "claude-code", "--non-interactive"],
+        ["init", "--yes", "--scope", "project", "--agent", "claude-code", "--non-interactive"],
         {
           cwd: temp.path,
           env: environment,

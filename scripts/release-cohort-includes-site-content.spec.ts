@@ -24,7 +24,7 @@ export const specification = defineSpecification({
   requirement: "system/process/release-cohort-includes-site-content",
   title: "Release cohort includes public site content",
   statement:
-    "Each stable release shall publish the four installer documents, the generated agent catalog and CLI reference, and eleven generated JSON Schemas as immutable GitHub Release assets from the exact release commit, in addition to the five native binaries and their binaries-only SHA256SUMS manifest, and shall reject any undeclared release asset.",
+    "Each stable release shall publish the three native installers and setup.md guide, the generated agent catalog and CLI reference, and eleven generated JSON Schemas as immutable GitHub Release assets from the exact release commit, in addition to the five native binaries and their binaries-only SHA256SUMS manifest, and shall reject any undeclared release asset.",
   class: "process",
   role: "supporting",
   goals: ["trustworthy-distribution", "dependable-change-process"],
@@ -35,7 +35,7 @@ export const specification = defineSpecification({
   derivedFrom: [],
   supersedes: [],
   assumptions: [
-    "The generated agent catalog, CLI reference, schemas, and installer documents in the release commit are the content intended for that release.",
+    "The generated agent catalog, CLI reference, schemas, native installers, and setup guide in the release commit are the content intended for that release.",
   ],
   openQuestions: [],
 });
@@ -57,6 +57,11 @@ describe("Release site-content cohort", () => {
         .join("\n");
       yield* fs.writeFileString(join(directory, CHECKSUM_MANIFEST), `${checksums}\n`);
       const validated = yield* validateReleaseAssets(directory);
+      for (const name of ["install.sh", "install.cmd", "install.ps1", "setup.md"]) {
+        expect(yield* fs.readFile(join(directory, name))).toEqual(
+          yield* fs.readFile(join(repositoryRoot, "apps/cli/site-content", name)),
+        );
+      }
       expect(EXPECTED_CONTENT_ASSETS).toHaveLength(17);
       expect(EXPECTED_RELEASE_ASSETS).toHaveLength(23);
       expect([...validated.keys()]).toEqual([...EXPECTED_BINARY_ASSETS].sort());

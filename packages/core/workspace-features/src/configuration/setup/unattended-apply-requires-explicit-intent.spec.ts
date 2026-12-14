@@ -10,9 +10,9 @@ import { makeSetupFixture, runSetup, type SetupFixture } from "./test-helpers.js
 
 export const specification = defineSpecification({
   requirement: "cli/setup/unattended-apply-requires-explicit-intent",
-  title: "An unattended setup applies only what the request said explicitly",
+  title: "Unattended initialization applies only what the request said explicitly",
   statement:
-    "When setup would apply unattended to a workspace that has no settings, AXM shall apply only when preapproval, an explicit scope, and at least one explicit agent are all present, and shall otherwise report that approval is required without writing anything. Preapproval never implies replacing a differing instruction alias AXM has no record of writing.",
+    "When axm init would apply unattended to a workspace that has no settings, AXM shall apply only when preapproval, an explicit scope, and at least one explicit agent are all present, and shall otherwise report that approval is required without writing anything. Preapproval never implies replacing a differing instruction alias AXM has no record of writing.",
   class: "functional",
   role: "experience",
   goals: ["workspace-intent-fidelity", "machine-automation"],

@@ -64,7 +64,7 @@ describe("axm knowledge lifecycle", () => {
     const temp = createTempDir();
     try {
       const setup = await runCli(
-        ["setup", "--yes", "--scope", "project", "--agent", "claude-code", "--non-interactive"],
+        ["init", "--yes", "--scope", "project", "--agent", "claude-code", "--non-interactive"],
         { cwd: temp.path },
       );
       expect(setup.exitCode, setup.stdout + setup.stderr).toBe(0);
@@ -140,7 +140,7 @@ describe("axm knowledge lifecycle", () => {
         ].join("\n"),
       );
       const setup = await runCli(
-        ["setup", "--yes", "--scope", "project", "--agent", "claude-code", "--non-interactive"],
+        ["init", "--yes", "--scope", "project", "--agent", "claude-code", "--non-interactive"],
         { cwd: temp.path },
       );
       expect(setup.exitCode, setup.stdout + setup.stderr).toBe(0);
@@ -269,7 +269,7 @@ describe("axm knowledge lifecycle", () => {
       );
 
       const setup = await runCli(
-        ["setup", "--yes", "--scope", "project", "--agent", "claude-code", "--non-interactive"],
+        ["init", "--yes", "--scope", "project", "--agent", "claude-code", "--non-interactive"],
         { cwd: temp.path },
       );
       expect(setup.exitCode, setup.stdout + setup.stderr).toBe(0);
@@ -467,7 +467,7 @@ describe("axm knowledge lifecycle", () => {
       const sourceRoot = path.join(temp.path, "knowledge-source");
       createKnowledgePackage(sourceRoot);
       await runCli(
-        ["setup", "--yes", "--scope", "project", "--agent", "claude-code", "--non-interactive"],
+        ["init", "--yes", "--scope", "project", "--agent", "claude-code", "--non-interactive"],
         { cwd: temp.path },
       );
 

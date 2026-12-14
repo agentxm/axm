@@ -85,7 +85,7 @@ describe("Application-resource home", () => {
       const platformBefore = snapshotTree(fixture.platformHome);
       const projectBefore = snapshotTree(fixture.invoking);
       const result = await fixture.run([
-        "setup",
+        "init",
         "--scope",
         "user",
         "--agent",

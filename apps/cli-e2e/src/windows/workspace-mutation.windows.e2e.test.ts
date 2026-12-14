@@ -63,7 +63,7 @@ describe("Windows workspace mutation contract", () => {
       git(["config", "user.name", "Test"]);
       expectSuccess(
         await runCli(
-          ["setup", "--yes", "--scope", "project", "--agent", "claude-code", "--non-interactive"],
+          ["init", "--yes", "--scope", "project", "--agent", "claude-code", "--non-interactive"],
           { cwd: workspace.path, env },
         ),
       );
@@ -129,7 +129,7 @@ describe("Windows workspace mutation contract", () => {
       expectSuccess(
         await runCli(
           [
-            "setup",
+            "init",
             "--yes",
             "--scope",
             "project",
@@ -190,7 +190,7 @@ describe("Windows workspace mutation contract", () => {
 
       expectSuccess(
         await runCli(
-          ["setup", "--yes", "--scope", "user", "--agent", "hermes", "--json", "--non-interactive"],
+          ["init", "--yes", "--scope", "user", "--agent", "hermes", "--json", "--non-interactive"],
           { cwd: workspace.path, env },
         ),
       );

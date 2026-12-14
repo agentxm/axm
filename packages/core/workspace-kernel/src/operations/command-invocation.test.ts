@@ -30,12 +30,12 @@ describe("safe invocation rendering", () => {
     expect(
       renderCommandInvocation(
         {
-          command: ["setup"],
+          command: ["init"],
           arguments: [recoveryOption("--instructions", publicRecoveryValue("team's rules.md"))],
         },
         "powershell",
       ),
-    ).toBe("axm setup --instructions 'team''s rules.md'");
+    ).toBe("axm init --instructions 'team''s rules.md'");
   });
 
   it("classifies credential-bearing locators as protected without retaining their value", () => {

@@ -204,7 +204,7 @@ describe("Parameter roles", () => {
           "Select everything the source offers",
         );
       }
-      for (const route of ["axm login", "axm setup", "axm demote"]) {
+      for (const route of ["axm login", "axm init", "axm demote"]) {
         const help = helpFor(files, route);
         expect(help.flags.find(({ name }) => name === "yes")?.description, route).toMatch(
           /^Approve .+ in advance$/,

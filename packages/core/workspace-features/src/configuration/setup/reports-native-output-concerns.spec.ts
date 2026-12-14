@@ -10,9 +10,10 @@ import { makeSetupFixture, runSetup } from "./test-helpers.js";
 
 export const specification = defineSpecification({
   requirement: "cli/setup/reports-native-output-concerns",
-  title: "Setup discloses relevant native leftovers before approval and preserves user links",
+  title:
+    "Initialization discloses relevant native leftovers before approval and preserves user links",
   statement:
-    "Setup shall report broken native links and same-name user collisions relevant to its proposed outputs before approval using lint's classifications, re-observe on apply, and preserve unowned links and their targets.",
+    "Initialization shall report broken native links and same-name user collisions relevant to its proposed outputs before approval using lint's classifications, re-observe on apply, and preserve unowned links and their targets.",
   class: "functional",
   role: "experience",
   goals: ["actionable-diagnostics", "safe-repetition"],

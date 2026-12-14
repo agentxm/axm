@@ -24,11 +24,11 @@ axm skills install https://example.com/review/SKILL.md --agent claude-code
 
 On first install, `--agent` establishes workspace destinations. Repeat it for
 each agent. Existing workspaces keep their configured destinations. Where a
-prompt can open, a first install runs setup after you select what to install:
-it asks for agents and instruction files, shows setup's plan, and installs once
+prompt can open, a first install asks the `axm init` questions after selection.
+It shows the agent and instruction file plan and installs once
 you approve it. Unattended, it needs no setup, Registry sign-in, or bundled
 skills, and it records no instruction-file choice; `axm help getting-started`
-explains how setup settles that later. Use `--preview` to inspect the operation
+explains how `axm init` settles that later. Use `--preview` to inspect the operation
 first.
 
 Plugin skills retain their package context, including inactive siblings and

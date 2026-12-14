@@ -27,17 +27,17 @@ import { WorkspaceInitializationInteractionTest } from "@agentxm/workspace-featu
 import { decodeAbsolutePathSync } from "@agentxm/extension-model/unstable/path-types";
 import { ExecutionDirectory } from "../execution-directory.js";
 import { AXM_SKILL_JSON, AXM_SKILL_SOURCE_FILES } from "../__generated__/bundled-axm-skill.js";
-import { handleSetup } from "./setup.js";
+import { handleInit } from "./init.js";
 
 const bundledSkillRoot = (): string =>
   path.join(process.cwd(), "agent_extensions", "registry.agentxm.ai", "@agentxm", "skills", "axm");
 
-const makeSetupTestContext = (opts?: {
-  readonly flags?: { nonInteractive?: boolean };
+const makeInitTestContext = (opts?: {
+  readonly flags?: { nonInteractive?: boolean; json?: boolean };
   readonly confirmSetup?: boolean;
   readonly syncInstructions?: boolean;
 }) => {
-  const renderer = makeTestScreen();
+  const renderer = makeTestScreen({ machine: opts?.flags?.json === true });
   const syncInstructionsOverride = opts?.syncInstructions;
   const workspaceInitInteraction = WorkspaceInitializationInteractionTest({
     ...(opts?.confirmSetup === undefined
@@ -82,10 +82,11 @@ const makeSetupTestContext = (opts?: {
     bundledSkillInstalled: (): boolean =>
       fs.existsSync(path.join(bundledSkillRoot(), "skill.json")),
     promptState: workspaceInitInteraction.state,
+    output: renderer.state,
   };
 };
 
-describe("setup.handler", () => {
+describe("init.handler", () => {
   let tempDir: string;
   let homeDir: string;
   let originalCwd: string;
@@ -94,7 +95,7 @@ describe("setup.handler", () => {
   beforeEach(() => {
     originalCwd = process.cwd();
     originalHome = process.env["HOME"];
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "setup-handler-test-"));
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "init-handler-test-"));
     homeDir = path.join(tempDir, "home");
     fs.mkdirSync(homeDir, { recursive: true });
     process.chdir(tempDir);
@@ -111,12 +112,60 @@ describe("setup.handler", () => {
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
+  it.effect("completes only instruction settings when the configured agent list is empty", () => {
+    const preview = makeInitTestContext({
+      flags: { json: true, nonInteractive: true },
+    });
+    const settings = path.join(tempDir, "axm.json");
+    const original = JSON.stringify({ agents: [] });
+    fs.writeFileSync(settings, original);
+    const request = { scope: "project", scopeExplicit: true, instructions: false } as const;
+    const apply = makeInitTestContext({ flags: { json: true, nonInteractive: true } });
+    return Effect.gen(function* () {
+      yield* preview.provide(handleInit({ ...request, preview: true }));
+      expect(preview.output.results.at(-1)).toMatchObject({
+        result: { status: "preview", agents: [], previewDefaults: { agents: "configured" } },
+        suggestions: [
+          {
+            description: "Complete instruction settings",
+            cmd: "axm init --yes --non-interactive --scope project --instructions off",
+          },
+        ],
+      });
+      expect(fs.readFileSync(settings, "utf8")).toBe(original);
+      yield* apply.provide(handleInit({ ...request, yes: true }));
+      expect(JSON.parse(fs.readFileSync(settings, "utf8"))).toMatchObject({
+        agents: [],
+        instructionFiles: false,
+      });
+      expect(apply.bundledSkillInstalled()).toBe(false);
+      expect(apply.promptState.selectAgentsCalls).toEqual([]);
+    });
+  });
+
+  it.effect("asks about the pending instruction choice without asking to initialize again", () => {
+    const { provide, promptState } = makeInitTestContext({
+      flags: { nonInteractive: false },
+      confirmSetup: false,
+    });
+    const settings = path.join(tempDir, "axm.json");
+    const original = JSON.stringify({ agents: [] });
+    fs.writeFileSync(settings, original);
+    return provide(
+      Effect.gen(function* () {
+        yield* handleInit({ scope: "project", instructions: false });
+        expect(promptState.confirmSetupPlanCalls).toEqual(["instructions"]);
+        expect(fs.readFileSync(settings, "utf8")).toBe(original);
+      }),
+    );
+  });
+
   it.effect("materializes the bundled AXM skill byte for byte from the executable asset", () => {
-    const { provide } = makeSetupTestContext();
+    const { provide } = makeInitTestContext();
 
     return provide(
       Effect.gen(function* () {
-        yield* handleSetup({ scope: "project", agents: ["claude-code"] });
+        yield* handleInit({ scope: "project", agents: ["claude-code"] });
 
         expect(
           JSON.parse(fs.readFileSync(path.join(bundledSkillRoot(), "skill.json"), "utf-8")),
@@ -131,7 +180,7 @@ describe("setup.handler", () => {
   });
 
   it.effect("preserves existing gitignore content and newline style when adding entries", () => {
-    const { provide } = makeSetupTestContext({
+    const { provide } = makeInitTestContext({
       flags: { nonInteractive: false },
       syncInstructions: false,
     });
@@ -142,7 +191,7 @@ describe("setup.handler", () => {
         const gitignorePath = path.join(tempDir, ".gitignore");
         fs.writeFileSync(gitignorePath, "existing\r\n");
 
-        yield* handleSetup({ scope: "project", agents: ["claude-code"] });
+        yield* handleInit({ scope: "project", agents: ["claude-code"] });
 
         expect(fs.readFileSync(gitignorePath, "utf-8")).toBe(
           "existing\r\n/.axm/\r\n*.axm-staging/\r\n*.axm-backup/\r\n",
@@ -152,14 +201,14 @@ describe("setup.handler", () => {
   });
 
   it.effect("leaves project setup untouched when interactive confirmation is declined", () => {
-    const { provide, bundledSkillInstalled, promptState } = makeSetupTestContext({
+    const { provide, bundledSkillInstalled, promptState } = makeInitTestContext({
       flags: { nonInteractive: false },
       confirmSetup: false,
     });
 
     return provide(
       Effect.gen(function* () {
-        yield* handleSetup({ scope: "project" });
+        yield* handleInit({ scope: "project" });
 
         expect(promptState.confirmSetupPlanCalls).toHaveLength(1);
         expect(bundledSkillInstalled()).toBe(false);
@@ -171,7 +220,7 @@ describe("setup.handler", () => {
   });
 
   it.effect("rolls back first-time setup when bundled skill installation fails", () => {
-    const { provide } = makeSetupTestContext({
+    const { provide } = makeInitTestContext({
       flags: { nonInteractive: true },
     });
 
@@ -184,7 +233,7 @@ describe("setup.handler", () => {
         fs.mkdirSync(canonicalParent, { recursive: true });
         fs.chmodSync(canonicalParent, 0o555);
 
-        const settled = yield* handleSetup({
+        const settled = yield* handleInit({
           scope: "project",
           agents: ["claude-code"],
         }).pipe(Effect.exit);
@@ -201,14 +250,14 @@ describe("setup.handler", () => {
   });
 
   it.effect("fails when the existing settings file is invalid JSON", () => {
-    const { provide } = makeSetupTestContext();
+    const { provide } = makeInitTestContext();
 
     return provide(
       Effect.gen(function* () {
         fs.writeFileSync(path.join(tempDir, "axm.json"), "not valid json {{{");
         fs.writeFileSync(path.join(tempDir, "axm.lock"), "version = 1\n");
 
-        const error = yield* handleSetup({ scope: "project" }).pipe(Effect.flip);
+        const error = yield* handleInit({ scope: "project" }).pipe(Effect.flip);
         expect(error).toBeInstanceOf(AppError);
         expect(fs.readFileSync(path.join(tempDir, "axm.json"), "utf-8")).toBe("not valid json {{{");
       }),

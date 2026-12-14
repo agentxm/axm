@@ -615,11 +615,11 @@ People and agents can understand invalid workspace state and recover it through 
 - Supersedes: `cli/whoami/refreshes-rejected-stored-credentials`
 - Source: [`packages/supporting/registry-access/src/adapters/renews-the-stored-session-once.spec.ts`](../packages/supporting/registry-access/src/adapters/renews-the-stored-session-once.spec.ts)
 
-##### Setup discloses relevant native leftovers before approval and preserves user links
+##### Initialization discloses relevant native leftovers before approval and preserves user links
 
 - Requirement: `cli/setup/reports-native-output-concerns`
 - Owner: `workspace-features`
-- Statement: Setup shall report broken native links and same-name user collisions relevant to its proposed outputs before approval using lint's classifications, re-observe on apply, and preserve unowned links and their targets.
+- Statement: Initialization shall report broken native links and same-name user collisions relevant to its proposed outputs before approval using lint's classifications, re-observe on apply, and preserve unowned links and their targets.
 - Class: functional
 - Role: experience
 - Product goals: `actionable-diagnostics`, `safe-repetition`
@@ -2997,7 +2997,7 @@ AXM works on every supported operating system, runtime, shell, and filesystem.
 - Boundary: process; selection: per-change
 - Boundary rationale: The primary examples execute the actual shell installer and then execute its printed commands against a version-answering fixture; bound installed evidence exercises the commands with real AXM on each supported installer shell.
 - Methods: example
-- Derived from: `install.md`, `apps/cli/site-content/docs/quickstart.md`, `apps/cli-e2e/src/install-verification.e2e.test.ts`
+- Derived from: `setup.md`, `apps/cli/site-content/docs/quickstart.md`, `apps/cli-e2e/src/install-verification.e2e.test.ts`
 - Open questions: Must native installers preserve existing shell profile files and persistent user PATH, leaving those edits to explicit user action? The current profile-preservation witness does not itself establish that obligation.
 - Limitation: Primary examples exercise POSIX shell commands with a version-answering fixture, not AXM functionality. PowerShell and cmd command behavior remains in the existing real Windows installed-product matrix. Retires when: Retain successful installed-boundary execution of the printed commands against real AXM for every supported shell.
 - Additional evidence: installed via [`apps/cli-e2e/src/install-verification.e2e.test.ts`](../apps/cli-e2e/src/install-verification.e2e.test.ts) — Runs the installer scripts on the selected shell against a controlled layout or, when explicitly selected, the production distribution with latest and exact version selection. Checks checksum-specific rejection, custom destination placement, executable PATH and absolute-path guidance, and a working installed product. Profile and prior-binary preservation remain observations beyond the installation owner's current meaning.
@@ -3752,11 +3752,11 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 - Additional evidence: process via [`apps/cli-e2e/src/concurrent-session-renewal.e2e.test.ts`](../apps/cli-e2e/src/concurrent-session-renewal.e2e.test.ts) — Only separate processes over one credential home exercise the cross-process file lock and the re-read under it; an in-memory permit shared by fibers proves neither.
 - Source: [`packages/supporting/registry-access/src/credentials/concurrent-renewal-spends-one-refresh-token.spec.ts`](../packages/supporting/registry-access/src/credentials/concurrent-renewal-spends-one-refresh-token.spec.ts)
 
-##### Setup preview describes the workspace it would create without creating it
+##### Initialization preview describes the workspace it would create without creating it
 
 - Requirement: `cli/setup/preview-is-pure`
 - Owner: `workspace-features`
-- Statement: When setup runs in preview mode, it shall report the workspace it would initialize with a previewed outcome and shall not create settings, the lockfile, the runtime directory, instruction files, or any agent output, whether or not preapproval accompanies the preview.
+- Statement: When axm init runs in preview mode, it shall report the workspace it would initialize with a previewed outcome and shall not create settings, the lockfile, the runtime directory, instruction files, or any agent output, whether or not preapproval accompanies the preview.
 - Class: functional
 - Role: experience
 - Product goals: `safe-repetition`, `workspace-intent-fidelity`
@@ -4671,7 +4671,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Product goals: `workspace-intent-fidelity`, `agent-interoperability`, `actionable-diagnostics`
 - Boundary: memory; selection: per-change
 - Methods: contract, example
-- Derived from: `axm setup --agent`, `axm install --agent`, `axm skills list --agent`, `axm subagents list --agent`, `cli/sync/realizes-desired-state`, `cli/agents/membership-changes-realize-affected-outputs`
+- Derived from: `axm init --agent`, `axm install --agent`, `axm skills list --agent`, `axm subagents list --agent`, `cli/sync/realizes-desired-state`, `cli/agents/membership-changes-realize-affected-outputs`
 - Assumptions: The agent catalog shipped with the CLI is the only source of supported agent identifiers, so an identifier outside it can be refused without consulting the workspace.
 - Additional evidence: process via [`apps/cli-e2e/src/typed-inspection-agent-filters.e2e.test.ts`](../apps/cli-e2e/src/typed-inspection-agent-filters.e2e.test.ts) — Runs the real subagent show parser and runtime to prove inspection filters cannot be combined with rendering, and that the usage error precedes workspace validation without writes.
 - Source: [`apps/cli/src/cli-flags/agent-selection-is-membership-or-filter.spec.ts`](../apps/cli/src/cli-flags/agent-selection-is-membership-or-filter.spec.ts)
@@ -5553,11 +5553,11 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Additional evidence: process via [`apps/cli-e2e/src/root-activation.e2e.test.ts`](../apps/cli-e2e/src/root-activation.e2e.test.ts) — Runs the built CLI to exercise root FQN disable and enable of an authored skill, inspect settings after apply, and prove preview writes nothing.
 - Source: [`packages/core/workspace-features/src/lifecycle/activation/root-activation-accepts-unversioned-fqns.spec.ts`](../packages/core/workspace-features/src/lifecycle/activation/root-activation-accepts-unversioned-fqns.spec.ts)
 
-##### Setup treats coding-agent membership as a set
+##### Initialization treats coding-agent membership as a set
 
 - Requirement: `cli/setup/agent-membership-is-a-set`
 - Owner: `workspace-features`
-- Statement: When setup resolves coding-agent membership, it shall offer each configurable agent exactly once however many configuration, detection, or suggestion sources name that agent, and shall record the resolved membership as a set, so overlapping evidence or a repeated request never yields a duplicated agent or an unwritable workspace.
+- Statement: When axm init resolves coding-agent membership, it shall offer each configurable agent exactly once however many configuration, detection, or suggestion sources name that agent, and shall record the resolved membership as a set, so overlapping evidence or a repeated request never yields a duplicated agent or an unwritable workspace.
 - Class: functional
 - Role: experience
 - Product goals: `workspace-intent-fidelity`
@@ -5567,11 +5567,11 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Derived from: `packages/core/workspace-features/src/configuration/setup/agent-selection.ts`
 - Source: [`packages/core/workspace-features/src/configuration/setup/agent-membership-is-a-set.spec.ts`](../packages/core/workspace-features/src/configuration/setup/agent-membership-is-a-set.spec.ts)
 
-##### Setup discloses effective telemetry before changes
+##### Initialization discloses effective telemetry before changes
 
 - Requirement: `cli/setup/discloses-effective-telemetry`
 - Owner: `cli`
-- Statement: Human setup previews and final interactive confirmation shall disclose effective all, errors-only, or off telemetry before applying workspace changes, following existing environment precedence without persisting a separate consent setting.
+- Statement: Human initialization previews and final interactive confirmation shall disclose effective all, errors-only, or off telemetry before applying workspace changes, following existing environment precedence without persisting a separate consent setting.
 - Class: functional
 - Role: experience
 - Product goals: `workspace-intent-fidelity`
@@ -5579,26 +5579,26 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Boundary rationale: The application preview runs against a real temporary workspace and the production confirmation adapter exposes its disclosure through the screen question seam.
 - Methods: example
 - Derived from: `system/security/telemetry-consent-and-precedence`
-- Source: [`apps/cli/src/root/setup/discloses-effective-telemetry.spec.ts`](../apps/cli/src/root/setup/discloses-effective-telemetry.spec.ts)
+- Source: [`apps/cli/src/root/init/discloses-effective-telemetry.spec.ts`](../apps/cli/src/root/init/discloses-effective-telemetry.spec.ts)
 
-##### First setup describes its writes and preserves instruction content
+##### First initialization describes its writes and preserves instruction content
 
 - Requirement: `cli/setup/first-use-plan-and-migration`
 - Owner: `cli-e2e`
-- Statement: First setup shall describe the same configuration, bundled skill, native targets, instruction choice, migration, retained files, warnings and blockers in human and machine previews before approval, with a blocked preview remaining a successful read-only assessment and offering no apply command, report observed changes after apply, and replace only the regular instruction file used to seed its missing canonical source after verifying identical content, while preserving other instruction files and the Git index; a differing instruction file AXM has no record of writing stops setup before any write unless replacement is explicit.
+- Statement: First initialization shall describe the same configuration, bundled skill, native targets, instruction choice, migration, retained files, warnings and blockers in human and machine previews before approval, with a blocked preview remaining a successful read-only assessment and offering no apply command, report observed changes after apply, and replace only the regular instruction file used to seed its missing canonical source after verifying identical content, while preserving other instruction files and the Git index; a differing instruction file AXM has no record of writing stops initialization before any write unless replacement is explicit.
 - Class: functional
 - Role: experience
 - Product goals: `workspace-intent-fidelity`, `safe-repetition`
 - Boundary: process; selection: per-change
 - Boundary rationale: The shipped CLI owns the confirmation display, bundled installation, filesystem migration, and resulting report.
 - Methods: example
-- Source: [`apps/cli-e2e/src/setup-first-use.spec.ts`](../apps/cli-e2e/src/setup-first-use.spec.ts)
+- Source: [`apps/cli-e2e/src/init-first-use.spec.ts`](../apps/cli-e2e/src/init-first-use.spec.ts)
 
-##### Setup initializes the selected workspace
+##### axm init initializes the selected workspace
 
 - Requirement: `cli/setup/initializes-selected-workspace`
 - Owner: `cli`
-- Statement: When setup is approved for an uninitialized directory, AXM shall create the selected workspace settings, lockfile, and bundled AXM skill for the chosen agents while preserving other scopes and requiring an explicit affirmative answer to proceed interactively without agents.
+- Statement: When axm init is approved for an uninitialized directory, AXM shall create the selected workspace settings, lockfile, and bundled AXM skill for the chosen agents while preserving other scopes and requiring an explicit affirmative answer to proceed interactively without agents.
 - Class: functional
 - Role: experience
 - Product goals: `workspace-intent-fidelity`, `agent-interoperability`
@@ -5606,14 +5606,14 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Boundary rationale: Creating the settings document and lockfile belongs to the configuration feature while the bundled official skill travels with the executable, so the application layer that composes both is the lowest layer at which one initialization produces all three; the artifacts it writes are files in a real directory.
 - Methods: example
 - Derived from: `cli/setup/unattended-apply-requires-explicit-intent`
-- Additional evidence: process via [`apps/cli-e2e/src/init.e2e.test.ts`](../apps/cli-e2e/src/init.e2e.test.ts) — This Vitest entrypoint executes the imported cli-commands/setup/command.e2e.ts scenarios through real CLI processes. They observe bundled files, unattended setup prerequisites, and repeat setup preserving declared configuration. Imported source bytes remain part of the repository execution inputs; this binding attributes evidence to the selected entrypoint, not to an import alone.
-- Source: [`apps/cli/src/root/setup/initializes-selected-workspace.spec.ts`](../apps/cli/src/root/setup/initializes-selected-workspace.spec.ts)
+- Additional evidence: process via [`apps/cli-e2e/src/init.e2e.test.ts`](../apps/cli-e2e/src/init.e2e.test.ts) — This Vitest entrypoint executes the imported cli-commands/init/command.e2e.ts scenarios through real CLI processes. They observe bundled files, unattended initialization prerequisites, and repeated initialization preserving declared configuration. Imported source bytes remain part of the repository execution inputs; this binding attributes evidence to the selected entrypoint, not to an import alone.
+- Source: [`apps/cli/src/root/init/initializes-selected-workspace.spec.ts`](../apps/cli/src/root/init/initializes-selected-workspace.spec.ts)
 
-##### A setup preview resolves every input it would otherwise ask about, and says how
+##### An initialization preview resolves every input it would otherwise ask about, and says how
 
 - Requirement: `cli/setup/preview-resolves-inputs-without-prompts`
 - Owner: `workspace-features`
-- Statement: When setup runs in preview mode, it shall resolve evidence-backed inputs and disclose when an agent choice is still required among the inputs an interactive run would ask about — the coding agents to configure and the instruction source to use — without raising a prompt, shall present the same candidate whether or not the request preapproved it, and shall name how each default was chosen. Project membership shall default only from project evidence; workstation evidence shall remain unselected suggestions, while user scope may select workstation evidence. The candidate report shall exclude undetected, unselected catalog entries. An explicit instruction source or off choice shall bypass its questions and agree between preview and apply.
+- Statement: When axm init runs in preview mode, it shall resolve evidence-backed inputs and disclose when an agent choice is still required among the inputs an interactive run would ask about — the coding agents to configure and the instruction source to use — without raising a prompt, shall present the same candidate whether or not the request preapproved it, and shall name how each default was chosen. Project membership shall default only from project evidence; workstation evidence shall remain unselected suggestions, while user scope may select workstation evidence. The candidate report shall exclude undetected, unselected catalog entries. An explicit instruction source or off choice shall bypass its questions and agree between preview and apply.
 - Class: functional
 - Role: experience
 - Product goals: `workspace-intent-fidelity`, `safe-repetition`
@@ -5623,11 +5623,11 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Derived from: `cli/setup/preview-is-pure`
 - Source: [`packages/core/workspace-features/src/configuration/setup/preview-resolves-inputs-without-prompts.spec.ts`](../packages/core/workspace-features/src/configuration/setup/preview-resolves-inputs-without-prompts.spec.ts)
 
-##### Repeated setup preserves the existing workspace
+##### Repeated initialization preserves the existing workspace
 
 - Requirement: `cli/setup/rerun-preserves-existing-configuration`
 - Owner: `workspace-features`
-- Statement: When setup runs against an initialized workspace, AXM shall preserve its settings, lockfile, authored content, and agent outputs even if different agents are supplied, directing membership changes to the agent commands, except that it shall settle an instruction-management choice the project workspace has never recorded: asking where a prompt can open, applying an explicit instruction choice or the documented default under preapproval, and otherwise leaving the choice open. Settling that choice shall block, with a recovery, on a differing alias AXM has no record of writing rather than silently preserving it, and shall refuse a lockfile version this CLI does not read before writing anything.
+- Statement: When axm init runs against an initialized workspace, AXM shall preserve its settings, lockfile, authored content, and agent outputs even if different agents are supplied, directing membership changes to the agent commands, except that it shall settle an instruction-management choice the project workspace has never recorded: asking where a prompt can open, applying an explicit instruction choice or the documented default under preapproval, and otherwise leaving the choice open. Settling that choice shall block, with a recovery, on a differing alias AXM has no record of writing rather than silently preserving it, and shall refuse a lockfile version this CLI does not read before writing anything.
 - Class: functional
 - Role: experience
 - Product goals: `workspace-intent-fidelity`, `safe-repetition`
@@ -5635,14 +5635,14 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Boundary rationale: Production setup runs against native temporary project and user directories; persisted state and untouched scope are observed on disk.
 - Methods: example
 - Derived from: `cli/setup/initializes-selected-workspace`
-- Additional evidence: process via [`apps/cli-e2e/src/init.e2e.test.ts`](../apps/cli-e2e/src/init.e2e.test.ts) — This Vitest entrypoint executes the imported cli-commands/setup/command.e2e.ts scenarios through real CLI processes. They observe bundled files, unattended setup prerequisites, and repeat setup preserving declared configuration. Imported source bytes remain part of the repository execution inputs; this binding attributes evidence to the selected entrypoint, not to an import alone.
+- Additional evidence: process via [`apps/cli-e2e/src/init.e2e.test.ts`](../apps/cli-e2e/src/init.e2e.test.ts) — This Vitest entrypoint executes the imported cli-commands/init/command.e2e.ts scenarios through real CLI processes. They observe bundled files, unattended initialization prerequisites, and repeated initialization preserving declared configuration. Imported source bytes remain part of the repository execution inputs; this binding attributes evidence to the selected entrypoint, not to an import alone.
 - Source: [`packages/core/workspace-features/src/configuration/setup/rerun-preserves-existing-configuration.spec.ts`](../packages/core/workspace-features/src/configuration/setup/rerun-preserves-existing-configuration.spec.ts)
 
-##### An unattended setup applies only what the request said explicitly
+##### Unattended initialization applies only what the request said explicitly
 
 - Requirement: `cli/setup/unattended-apply-requires-explicit-intent`
 - Owner: `workspace-features`
-- Statement: When setup would apply unattended to a workspace that has no settings, AXM shall apply only when preapproval, an explicit scope, and at least one explicit agent are all present, and shall otherwise report that approval is required without writing anything. Preapproval never implies replacing a differing instruction alias AXM has no record of writing.
+- Statement: When axm init would apply unattended to a workspace that has no settings, AXM shall apply only when preapproval, an explicit scope, and at least one explicit agent are all present, and shall otherwise report that approval is required without writing anything. Preapproval never implies replacing a differing instruction alias AXM has no record of writing.
 - Class: functional
 - Role: experience
 - Product goals: `workspace-intent-fidelity`, `machine-automation`
@@ -5650,7 +5650,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Boundary rationale: Production setup runs against native temporary project and user directories; persisted state and untouched scope are observed on disk.
 - Methods: decision-table
 - Derived from: `cli/machine-mode-never-prompts`
-- Additional evidence: process via [`apps/cli-e2e/src/init.e2e.test.ts`](../apps/cli-e2e/src/init.e2e.test.ts) — This Vitest entrypoint executes the imported cli-commands/setup/command.e2e.ts scenarios through real CLI processes. They observe bundled files, unattended setup prerequisites, and repeat setup preserving declared configuration. Imported source bytes remain part of the repository execution inputs; this binding attributes evidence to the selected entrypoint, not to an import alone.
+- Additional evidence: process via [`apps/cli-e2e/src/init.e2e.test.ts`](../apps/cli-e2e/src/init.e2e.test.ts) — This Vitest entrypoint executes the imported cli-commands/init/command.e2e.ts scenarios through real CLI processes. They observe bundled files, unattended initialization prerequisites, and repeated initialization preserving declared configuration. Imported source bytes remain part of the repository execution inputs; this binding attributes evidence to the selected entrypoint, not to an import alone.
 - Source: [`packages/core/workspace-features/src/configuration/setup/unattended-apply-requires-explicit-intent.spec.ts`](../packages/core/workspace-features/src/configuration/setup/unattended-apply-requires-explicit-intent.spec.ts)
 
 ##### Bundled official-skill recovery rewrites the settings entry to bundled ownership and retires the Registry resolution
@@ -8988,14 +8988,14 @@ Publishing and acquiring extensions preserves integrity, provenance, and immutab
 
 - Requirement: `system/process/release-cohort-includes-site-content`
 - Owner: `axm`
-- Statement: Each stable release shall publish the four installer documents, the generated agent catalog and CLI reference, and eleven generated JSON Schemas as immutable GitHub Release assets from the exact release commit, in addition to the five native binaries and their binaries-only SHA256SUMS manifest, and shall reject any undeclared release asset.
+- Statement: Each stable release shall publish the three native installers and setup.md guide, the generated agent catalog and CLI reference, and eleven generated JSON Schemas as immutable GitHub Release assets from the exact release commit, in addition to the five native binaries and their binaries-only SHA256SUMS manifest, and shall reject any undeclared release asset.
 - Class: process
 - Role: supporting
 - Product goals: `trustworthy-distribution`, `dependable-change-process`
 - Boundary: repository; selection: per-change
 - Boundary rationale: The committed CI and publication workflows define the exact producer, artifact inventory, and immutable GitHub Release publication path.
 - Methods: contract
-- Assumptions: The generated agent catalog, CLI reference, schemas, and installer documents in the release commit are the content intended for that release.
+- Assumptions: The generated agent catalog, CLI reference, schemas, native installers, and setup guide in the release commit are the content intended for that release.
 - Source: [`scripts/release-cohort-includes-site-content.spec.ts`](../scripts/release-cohort-includes-site-content.spec.ts)
 
 ##### Release automation uses only public distribution boundaries

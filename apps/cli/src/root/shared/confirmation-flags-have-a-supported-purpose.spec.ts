@@ -5,7 +5,7 @@ import { afterEach } from "vitest";
 
 import { handleDemote } from "../demote/command.js";
 import { handleLogin } from "../auth/login.js";
-import { handleSetup } from "../setup.js";
+import { handleInit } from "../init.js";
 
 import { defineSpecification } from "@agentxm/specification-metadata";
 import {
@@ -57,7 +57,7 @@ export const specification = defineSpecification({
  */
 const PREAPPROVAL_PURPOSES: Readonly<Record<string, string>> = {
   "axm demote": "replacing workspace source authority with an external package",
-  "axm setup": "applying unattended setup defaults with an explicit scope and agents",
+  "axm init": "initializing a workspace with explicit scope and agents",
   "axm login": "starting a new sign-in when a valid session already exists",
 };
 
@@ -175,7 +175,7 @@ describe("Advance approval", () => {
     );
   });
 
-  describe("axm setup", () => {
+  describe("axm init", () => {
     const unattended = () => {
       const context = makeSetupSpecContext({
         machine: true,
@@ -192,7 +192,7 @@ describe("Advance approval", () => {
         Effect.gen(function* () {
           const context = unattended();
 
-          const exit = yield* handleSetup({
+          const exit = yield* handleInit({
             scope: "project",
             scopeExplicit: true,
             agents: ["claude-code"],
@@ -219,7 +219,7 @@ describe("Advance approval", () => {
         Effect.gen(function* () {
           const context = unattended();
 
-          yield* handleSetup({
+          yield* handleInit({
             scope: "project",
             scopeExplicit: true,
             agents: ["claude-code"],

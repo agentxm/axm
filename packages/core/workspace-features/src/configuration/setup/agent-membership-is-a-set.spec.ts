@@ -10,9 +10,9 @@ import { makeSetupFixture, runSetup, type SetupFixture } from "./test-helpers.js
 
 export const specification = defineSpecification({
   requirement: "cli/setup/agent-membership-is-a-set",
-  title: "Setup treats coding-agent membership as a set",
+  title: "Initialization treats coding-agent membership as a set",
   statement:
-    "When setup resolves coding-agent membership, it shall offer each configurable agent exactly once however many configuration, detection, or suggestion sources name that agent, and shall record the resolved membership as a set, so overlapping evidence or a repeated request never yields a duplicated agent or an unwritable workspace.",
+    "When axm init resolves coding-agent membership, it shall offer each configurable agent exactly once however many configuration, detection, or suggestion sources name that agent, and shall record the resolved membership as a set, so overlapping evidence or a repeated request never yields a duplicated agent or an unwritable workspace.",
   class: "functional",
   role: "experience",
   goals: ["workspace-intent-fidelity"],

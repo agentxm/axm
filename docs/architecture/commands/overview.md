@@ -20,7 +20,7 @@ the CLI easier to predict and invalid workspaces easier to recover.
 
 | Responsibility                 | Commands                                                                                                | Result                                                                                                              |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Initialize a workspace         | `setup`                                                                                                 | An uninitialized scope receives explicit starting configuration.                                                    |
+| Initialize a workspace         | `init`                                                                                                  | Create starting configuration or complete an open project instruction choice.                                       |
 | Configure coding agents        | `agents add` and `agents remove`                                                                        | The durable target set and affected owned outputs change together.                                                  |
 | Configure instruction files    | `instructions`                                                                                          | Instruction-file management is inspected, enabled, or disabled explicitly.                                          |
 | Assess a selected local scope  | `check` and typed `check`                                                                               | Bounded compatibility, ownership, lint, and convergence evidence with explicit coverage; no mutation.               |
@@ -57,7 +57,7 @@ No command is a fallback owner for work that lacks a clear home:
 - lifecycle commands do not repair unrelated workspace state;
 - type command groups do not define different lifecycle policy from root
   commands;
-- setup does not reconstruct intent from observed files or become a repair
+- `init` does not reconstruct intent from observed files or become a repair
   workflow;
 - inspection commands do not mutate the state they report; and
 - upgrade does not discover stability from package-manager publication state;

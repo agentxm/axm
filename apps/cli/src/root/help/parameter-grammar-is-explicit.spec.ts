@@ -114,8 +114,8 @@ describe("Explicit parameter grammar", () => {
         ).toBe("Continue from the cursor returned by the previous page");
       expect(files.get("axm token revoke")?.args?.[0]?.description).toBe("Token ID to revoke");
       expect(
-        files.get("axm setup")?.flags.find(({ name }) => name === "scope")?.description,
-      ).toContain("; required when ");
+        files.get("axm init")?.flags.find(({ name }) => name === "scope")?.description,
+      ).toContain("required when initializing a new workspace unattended");
       expect(
         files.get("axm subagents import")?.flags.find(({ name }) => name === "source-agent")
           ?.description,

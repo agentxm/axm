@@ -65,7 +65,7 @@ describe("An interrupted workspace change", () => {
     const userHome = createTempDir();
     try {
       const setup = await runCli(
-        ["setup", "--yes", "--scope", "project", "--agent", "claude-code"],
+        ["init", "--yes", "--scope", "project", "--agent", "claude-code"],
         { cwd: workspace.path },
       );
       expect(setup.exitCode, setup.stderr).toBe(0);

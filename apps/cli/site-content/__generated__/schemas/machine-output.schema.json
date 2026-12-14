@@ -39,7 +39,7 @@
     { "$ref": "#/$defs/family.workspace-lint" },
     { "$ref": "#/$defs/family.extension-list" },
     { "$ref": "#/$defs/family.instructions-status" },
-    { "$ref": "#/$defs/family.setup" },
+    { "$ref": "#/$defs/family.init" },
     { "$ref": "#/$defs/family.workspace-share" },
     { "$ref": "#/$defs/family.upgrade" },
     { "$ref": "#/$defs/family.registry-view" },
@@ -11496,7 +11496,7 @@
       ],
       "additionalProperties": false
     },
-    "payload.setup": {
+    "payload.init": {
       "type": "object",
       "properties": {
         "planName": { "type": "string" },
@@ -15085,7 +15085,7 @@
         { "$ref": "#/$defs/JsonVersionDocSchema" }
       ]
     },
-    "family.setup": {
+    "family.init": {
       "anyOf": [
         {
           "type": "object",
@@ -15093,7 +15093,7 @@
             "ok": { "type": "boolean", "enum": [true] },
             "mode": { "type": "string", "enum": ["preview", "apply"] },
             "outcome": { "$ref": "#/$defs/SettledOutcome" },
-            "result": { "$ref": "#/$defs/payload.setup" },
+            "result": { "$ref": "#/$defs/payload.init" },
             "summary": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
             "suggestions": {
               "anyOf": [
@@ -15114,7 +15114,7 @@
             "mode": { "type": "string", "enum": ["preview", "apply"] },
             "outcome": { "$ref": "#/$defs/SettledOutcome" },
             "diagnosticId": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
-            "result": { "$ref": "#/$defs/payload.setup" },
+            "result": { "$ref": "#/$defs/payload.init" },
             "summary": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
             "suggestions": {
               "anyOf": [
@@ -16439,12 +16439,12 @@
       "meaning": "Shows the current instruction sync settings.",
       "schemaCommand": "axm schema instructions status"
     },
-    "axm setup": {
+    "axm init": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Use --json for detected agents and setup results.",
-      "schemaCommand": "axm schema setup"
+      "meaning": "Use --json for detected agents and initialization results.",
+      "schemaCommand": "axm schema init"
     },
     "axm share": {
       "class": "structured-result",
@@ -16635,7 +16635,7 @@
     "axm lint": { "$ref": "#/$defs/family.workspace-lint" },
     "axm list": { "$ref": "#/$defs/family.extension-list" },
     "axm instructions status": { "$ref": "#/$defs/family.instructions-status" },
-    "axm setup": { "$ref": "#/$defs/family.setup" },
+    "axm init": { "$ref": "#/$defs/family.init" },
     "axm share": { "$ref": "#/$defs/family.workspace-share" },
     "axm upgrade": { "$ref": "#/$defs/family.upgrade" },
     "axm view": { "$ref": "#/$defs/family.registry-view" },

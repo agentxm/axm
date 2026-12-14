@@ -31,7 +31,7 @@ describe("Root enable and disable", () => {
       return result;
     };
     try {
-      await run(["setup", "--yes", "--scope", "project", "--agent", "claude-code"]);
+      await run(["init", "--yes", "--scope", "project", "--agent", "claude-code"]);
       const settings: unknown = JSON.parse(fs.readFileSync(settingsPath, "utf8"));
       if (typeof settings !== "object" || settings === null || Array.isArray(settings))
         throw new Error("Expected workspace settings");

@@ -123,7 +123,7 @@ export interface WorkspaceInitializationInteractionService {
     readonly choices: ReadonlyArray<InstructionSourceChoice>;
   }) => Effect.Effect<string, WorkspaceInitializationCancelled | OperationRefused>;
   readonly confirmSetupPlan: (
-    agentCount: number,
+    target: number | "instructions",
   ) => Effect.Effect<boolean, WorkspaceInitializationCancelled | OperationRefused>;
   /** Present the agent scan summary. The implementation owns all wording. */
   readonly presentAgentScan: (scan: SetupAgentScan) => Effect.Effect<void, OperationRefused>;

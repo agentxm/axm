@@ -10,13 +10,13 @@ import { TestFlagsLayer } from "../../cli-flags/index.js";
 import { makeTestScreen } from "../../test-support/test-screen.js";
 import { makeSetupSpecContext } from "../../test-support/setup-harness.js";
 import { WorkspaceInitializationInteractionLive } from "../../workspace-initialization-interaction-live.js";
-import { handleSetup } from "../setup.js";
+import { handleInit } from "../init.js";
 
 export const specification = defineSpecification({
   requirement: "cli/setup/discloses-effective-telemetry",
-  title: "Setup discloses effective telemetry before changes",
+  title: "Initialization discloses effective telemetry before changes",
   statement:
-    "Human setup previews and final interactive confirmation shall disclose effective all, errors-only, or off telemetry before applying workspace changes, following existing environment precedence without persisting a separate consent setting.",
+    "Human initialization previews and final interactive confirmation shall disclose effective all, errors-only, or off telemetry before applying workspace changes, following existing environment precedence without persisting a separate consent setting.",
   class: "functional",
   role: "experience",
   goals: ["workspace-intent-fidelity"],
@@ -62,7 +62,7 @@ describe("Early telemetry disclosure", () => {
     const before = snapshotTree(context.root);
     return context.provide(
       Effect.gen(function* () {
-        yield* handleSetup({ scope: "project", agents: ["claude-code"], preview: true });
+        yield* handleInit({ scope: "project", agents: ["claude-code"], preview: true });
         expect(JSON.stringify(context.rendererState.docs)).toContain(notice);
         expect(snapshotTree(context.root)).toEqual(before);
         expect(context.exists("axm.json")).toBe(false);
@@ -77,7 +77,7 @@ describe("Early telemetry disclosure", () => {
       yield* interaction.confirmSetupPlan(1);
       const output = renderer.state.docs.map(({ doc }) => doc).join("");
       expect(output.split(notice)).toHaveLength(2);
-      expect(output.indexOf(notice)).toBeLessThan(output.indexOf("Apply setup"));
+      expect(output.indexOf(notice)).toBeLessThan(output.indexOf("Initialize workspace"));
     }).pipe(
       Effect.provide(
         Layer.mergeAll(

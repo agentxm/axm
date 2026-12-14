@@ -30,14 +30,14 @@ import { projectDirectoryName } from "../../project-name.js";
  * The title line setup opens with, like every command whose result carries a
  * ledger: what it is doing and where, stated once so no row repeats it.
  */
-export const setupTitleDoc = (args: {
+export const initTitleDoc = (args: {
   readonly preview: boolean;
   /** The directory setup acts in; the title names a project by its last segment. */
   readonly where: string;
   readonly scope: WorkspaceScope;
 }): Lines => {
   const project = args.scope === "project" ? projectDirectoryName(args.where) : undefined;
-  return titleDoc(args.preview ? "Previewing setup" : "Setting up AXM", {
+  return titleDoc(args.preview ? "Previewing initialization" : "Initializing workspace", {
     scope: args.scope,
     ...(project === undefined ? {} : { project }),
   });
@@ -47,7 +47,7 @@ export const setupTitleDoc = (args: {
  * What the scan found, as the first line of the record: it reads like the
  * answers that follow it, with how much it found at the value column.
  */
-export const setupAgentScanDoc = (scan: SetupAgentScan): Lines => [
+export const initAgentScanDoc = (scan: SetupAgentScan): Lines => [
   textFormat.headline({
     tone: "ok",
     text: `Detected ${count(scan.project.length + scan.workstationOnly.length, "agent")}`,
@@ -61,7 +61,7 @@ export const setupAgentScanDoc = (scan: SetupAgentScan): Lines => [
       tone: "warn",
       title: `${agent.name} is retired and was not selected automatically.`,
       children: [
-        textFormat.paragraph({ text: `To opt in, run \`axm setup --agent ${agent.id}\`.` }),
+        textFormat.paragraph({ text: `To opt in, run \`axm init --agent ${agent.id}\`.` }),
       ],
     }),
   ),
@@ -139,7 +139,7 @@ const planDetail = (detail: SetupPlanDetail): string => {
 };
 
 /** The plan ledger the apply gate asks about: one row per target setup would touch. */
-export const setupPlanDoc = (rows: ReadonlyArray<SetupPlanRow>): Lines => [
+export const initPlanDoc = (rows: ReadonlyArray<SetupPlanRow>): Lines => [
   textFormat.ledger({
     columns: planColumns,
     rows: rows.map((row) => {
@@ -287,30 +287,31 @@ const previewDefaultPhrase = (result: SetupOutcome): string | undefined => {
       return `${String(result.agents.length)} of ${String(detected.length)} detected agents selected. Excluded ${list(excluded)}`;
     }
     case "configured":
-      return "using configured agents";
+      return result.agents.length === 0 ? "no agents configured" : "using configured agents";
     case "choice-required":
-      return "choose agents before unattended setup";
+      return "choose agents before unattended initialization";
     case "explicit":
     case undefined:
       return undefined;
   }
 };
 
-export const setupApprovalRequiredDoc = (
+export const initApprovalRequiredDoc = (
   missing: ReadonlyArray<string> = ["--scope", "--agent", "--yes"],
 ): Lines =>
   verdictDoc({
     ledger: false,
     tone: "warn",
-    verdict: "Setup is blocked",
+    verdict: "Initialization is blocked",
     aside: [NO_CHANGES_MADE],
-    reason: `Review the preview first. Unattended setup requires ${list(missing)}.`,
+    reason: `Review the preview first. Unattended initialization requires ${list(missing)}.`,
     blocked: true,
   });
 
-export const setupResultDoc = (
+export const initResultDoc = (
   result: SetupOutcome,
   options: {
+    readonly settingsExist: boolean;
     readonly verbosity: VerbosityLevel;
     readonly suggestions: ReadonlyArray<SuggestedAction>;
     readonly displayDirectory: (directory: string) => string;
@@ -328,7 +329,7 @@ export const setupResultDoc = (
         }),
       ];
     case "approval-required":
-      return [...setupApprovalRequiredDoc(), ...next];
+      return [...initApprovalRequiredDoc(), ...next];
     case "already-initialized":
       return [textFormat.headline({ tone: "ok", text: result.message ?? "" }), ...next];
     case "preview":
@@ -337,8 +338,10 @@ export const setupResultDoc = (
           tone: result.blockedCount > 0 ? "warn" : "neutral",
           text: emphatic(
             result.blockedCount > 0
-              ? "Setup preview has blocked targets"
-              : `Would set up AXM ${agentsPhrase(result.agents.length)}`,
+              ? "Initialization preview has blocked targets"
+              : options.settingsExist
+                ? "Would complete instruction settings"
+                : `Would initialize workspace ${agentsPhrase(result.agents.length)}`,
           ),
           aside: factParts([previewDefaultPhrase(result), NO_CHANGES_MADE]),
         }),
@@ -355,9 +358,11 @@ export const setupResultDoc = (
           tone: "ok",
           verdict: true,
           text: emphatic(
-            result.agents.length === 0
-              ? "Set up AXM without agents"
-              : `Set up AXM for ${list(result.agents.map(({ name }) => name))}`,
+            options.settingsExist
+              ? (result.message ?? "Completed instruction settings")
+              : result.agents.length === 0
+                ? "Initialized workspace without agents"
+                : `Initialized workspace for ${list(result.agents.map(({ name }) => name))}`,
           ),
           aside: factParts(changeTally(rows)),
         }),

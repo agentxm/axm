@@ -1,5 +1,5 @@
 /**
- * E2E tests for the `axm setup` command.
+ * E2E tests for the `axm init` command.
  */
 
 import * as fs from "node:fs";
@@ -11,8 +11,8 @@ import { LOCKFILE_VERSION, readLockfile } from "../../test-support/lockfile.js";
 
 // Process evidence for this module is bound by the init.e2e.test.ts Vitest entrypoint.
 
-const approvedProjectSetup = [
-  "setup",
+const approvedProjectInit = [
+  "init",
   "--yes",
   "--scope",
   "project",
@@ -21,12 +21,12 @@ const approvedProjectSetup = [
   "--non-interactive",
 ] as const;
 
-describe("axm setup", () => {
+describe("axm init", () => {
   describe("with --yes and --non-interactive", () => {
     it("creates the project contract at the workspace root", async () => {
       const temp = createTempDir();
       try {
-        const result = await runCli(approvedProjectSetup, { cwd: temp.path });
+        const result = await runCli(approvedProjectInit, { cwd: temp.path });
 
         expect(result.exitCode).toBe(0);
 
@@ -60,13 +60,13 @@ describe("axm setup", () => {
     it("does not change membership when rerun with a different explicit agent", async () => {
       const temp = createTempDir();
       try {
-        const first = await runCli(approvedProjectSetup, { cwd: temp.path });
+        const first = await runCli(approvedProjectInit, { cwd: temp.path });
         expect(first.exitCode, `${first.stderr}\n${first.stdout}`).toBe(0);
         const settingsPath = path.join(temp.path, "axm.json");
         const before = fs.readFileSync(settingsPath);
 
         const second = await runCli(
-          ["setup", "--scope", "project", "--agent", "cursor", "--yes", "--non-interactive"],
+          ["init", "--scope", "project", "--agent", "cursor", "--yes", "--non-interactive"],
           {
             cwd: temp.path,
           },
@@ -84,7 +84,7 @@ describe("axm setup", () => {
     it("requires approval, explicit scope, and agents before writing", async () => {
       const temp = createTempDir();
       try {
-        const result = await runCli(["setup", "--non-interactive", "--json"], {
+        const result = await runCli(["init", "--non-interactive", "--json"], {
           cwd: temp.path,
         });
 

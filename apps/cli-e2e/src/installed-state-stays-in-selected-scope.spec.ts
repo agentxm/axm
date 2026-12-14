@@ -48,7 +48,7 @@ describe("Installed state stays in the selected scope", () => {
           fixture.run(["-C", fixture.selected, ...args, "--non-interactive", "--json"]);
         for (const initializedScope of ["project", "user"]) {
           const setup = await run([
-            "setup",
+            "init",
             "--yes",
             "--scope",
             initializedScope,

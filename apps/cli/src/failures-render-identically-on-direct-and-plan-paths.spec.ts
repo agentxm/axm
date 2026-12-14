@@ -1098,7 +1098,7 @@ describe("A failure reads the same on the direct and plan paths", () => {
         expect(plan).toEqual(direct);
         expect(direct.suggestions).toEqual(
           expect.arrayContaining([
-            expect.objectContaining({ cmd: expect.stringContaining("axm setup") }),
+            expect.objectContaining({ cmd: expect.stringContaining("axm init") }),
           ]),
         );
       }

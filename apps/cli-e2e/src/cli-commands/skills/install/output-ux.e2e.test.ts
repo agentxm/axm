@@ -18,7 +18,7 @@ describe("axm skills install output UX", () => {
     const temp = createTempDir();
     try {
       await runCli(
-        ["setup", "--yes", "--scope", "project", "--agent", "claude-code", "--agent", "cursor"],
+        ["init", "--yes", "--scope", "project", "--agent", "claude-code", "--agent", "cursor"],
         {
           cwd: temp.path,
         },

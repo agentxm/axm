@@ -4,7 +4,7 @@
   "command": {
     "name": "axm",
     "aliases": [],
-    "description": "Manage extensions for AI coding agents.\n  Start with axm setup --preview to see what would change in this project.",
+    "description": "Manage extensions for AI coding agents.\n  Start with axm init --preview to see what would change in this project.",
     "arguments": [],
     "options": [],
     "globalOptions": [
@@ -72,7 +72,7 @@
       }
     ],
     "examples": [
-      { "command": "axm setup", "description": "Start managing extensions in your project" },
+      { "command": "axm init", "description": "Initialize the current project" },
       {
         "command": "axm install @acme/skills/code-review",
         "description": "Add a code review skill to your agents"
@@ -86,9 +86,9 @@
     ],
     "subcommands": [
       {
-        "name": "setup",
+        "name": "init",
         "aliases": [],
-        "description": "Set up AXM in the current project",
+        "description": "Initialize a project or user workspace",
         "arguments": [],
         "options": [
           {
@@ -96,7 +96,7 @@
             "aliases": [],
             "type": "choice",
             "required": false,
-            "description": "Configuration scope; required when applying unattended setup defaults",
+            "description": "Workspace scope, required when initializing a new workspace unattended",
             "choices": [{ "value": "project" }, { "value": "user" }]
           },
           {
@@ -104,7 +104,7 @@
             "aliases": [],
             "type": "choice",
             "required": false,
-            "description": "Configure these coding agents instead of auto-detection",
+            "description": "Select coding agents for a new workspace",
             "variadic": { "min": 0 },
             "choices": [
               { "value": "adal" },
@@ -188,7 +188,7 @@
             "aliases": ["-y"],
             "type": "boolean",
             "required": false,
-            "description": "Approve applying unattended setup defaults with an explicit scope and agents in advance",
+            "description": "Approve initializing a workspace with explicit scope and agents in advance",
             "default": false
           },
           {
@@ -210,20 +210,17 @@
         ],
         "globalOptions": [],
         "examples": [
+          { "command": "axm init", "description": "Review and initialize the current project" },
           {
-            "command": "axm setup",
-            "description": "Preview, confirm, and initialize project setup"
+            "command": "axm init --preview --scope project --json --non-interactive",
+            "description": "Preview workspace initialization without writing"
           },
           {
-            "command": "axm setup --preview --scope project --json --non-interactive",
-            "description": "Preview the exact unattended setup candidate without writing"
-          },
-          {
-            "command": "axm setup --scope user",
+            "command": "axm init --scope user",
             "description": "Initialize the user workspace in ~/.axm/workspace/"
           },
           {
-            "command": "axm setup --agent claude-code --agent cursor",
+            "command": "axm init --agent claude-code --agent cursor",
             "description": "Initialize with specific agents"
           }
         ],

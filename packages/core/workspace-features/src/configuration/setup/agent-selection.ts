@@ -185,11 +185,11 @@ export const selectSetupAgents = (args: {
         const label = unrecognized.length === 1 ? "agent" : "agents";
         return yield* configurationRefused({
           category: "validation",
-          detail: `Unrecognized setup ${label}: ${unrecognized.join(", ")}`,
+          detail: `Unrecognized coding ${label}: ${unrecognized.join(", ")}`,
           suggestions: [
             {
-              description: "Show available setup agents.",
-              invocation: { command: ["setup"], arguments: [recoverySwitch("--help", true)] },
+              description: "Review workspace initialization options.",
+              invocation: { command: ["init"], arguments: [recoverySwitch("--help", true)] },
             },
           ],
         });

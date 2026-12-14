@@ -10,7 +10,15 @@ AXM manages skills, MCP servers, subagents, rules, hook extensions, knowledge bu
 
 > AXM is in early alpha. Commands and contracts may change.
 
-## Install
+## Set up AXM
+
+Ask your coding agent to check the installation and workspace.
+
+```text
+Set up AXM for this project using https://axm.sh/setup.md
+```
+
+For a manual npm installation, use Node.js ≥24.21.0.
 
 ```bash
 npm install --global axm.sh
@@ -21,8 +29,11 @@ Other installers and current platform support are documented at
 
 ## Start
 
+Run `axm init` for a new project or `axm init --scope user` for a personal
+workspace. In a configured clone, review `axm sync --preview` before applying
+`axm sync`. If setup is complete, start with discovery.
+
 ```bash
-axm setup
 axm discover
 axm install @owner/skills/example
 axm list

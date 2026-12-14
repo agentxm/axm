@@ -29,15 +29,21 @@ import {
   type WorkspaceInitializationInteractionService,
 } from "@agentxm/workspace-features/configuration";
 import type { OperationRefused } from "@agentxm/workspace-kernel/operations";
-import { setupTelemetryMode, setupTelemetryNotice } from "./root/setup/telemetry-notice.js";
-import { setupAgentScanDoc, setupPlanDoc } from "./root/setup/view.js";
+import { initTelemetryMode, initTelemetryNotice } from "./root/init/telemetry-notice.js";
+import { initAgentScanDoc, initPlanDoc } from "./root/init/view.js";
 
 const selectAgentsMessage = "Select agents to configure";
 const confirmInstructionSyncMessage = "Sync instructions to the selected agents?";
 const selectInstructionSourceMessage = "Instructions source";
 const customInstructionSourceMessage = "Instructions file name (relative to project root)";
-const confirmSetupPlanMessage = (agentCount: number) =>
-  agentCount === 0 ? "Set up without agents?" : `Apply setup for ${count(agentCount, "agent")}?`;
+type PlanTarget = Parameters<WorkspaceInitializationInteractionService["confirmSetupPlan"]>[0];
+
+const confirmSetupPlanMessage = (target: PlanTarget) =>
+  target === "instructions"
+    ? "Complete instruction settings?"
+    : target === 0
+      ? "Initialize without agents?"
+      : `Initialize workspace for ${count(target, "agent")}?`;
 
 /** Which agents the scan found, and which of them a person already chose. */
 type AgentFacts = Parameters<WorkspaceInitializationInteractionService["selectAgents"]>[0];
@@ -66,8 +72,8 @@ export const selectAgentsPrompt = (facts: AgentFacts, rows: number) => {
   });
 };
 
-export const setupPlanPrompt = (agentCount: number) =>
-  Prompt.Confirm({ message: confirmSetupPlanMessage(agentCount), initial: agentCount > 0 });
+export const initPlanPrompt = (target: PlanTarget) =>
+  Prompt.Confirm({ message: confirmSetupPlanMessage(target), initial: target !== 0 });
 
 export const instructionSyncPrompt = (
   options: Parameters<WorkspaceInitializationInteractionService["confirmInstructionSync"]>[0],
@@ -112,7 +118,7 @@ export const customSourcePrompt = Prompt.String({
 const cancelled = (error: { readonly message: string }) =>
   Effect.fail(new WorkspaceInitializationCancelled({ message: error.message }));
 
-const setupWording: AskFailureWording = {
+const initWording: AskFailureWording = {
   configuration: "Workspace interaction configuration could not be read.",
   output: "The workspace setup interaction could not be displayed.",
 };
@@ -127,7 +133,7 @@ const toInteractionFailure = (
 ): OperationRefused | WorkspaceInitializationCancelled =>
   error instanceof WorkspaceInitializationCancelled
     ? error
-    : configurationRefused(askFailureFields(error, setupWording));
+    : configurationRefused(askFailureFields(error, initWording));
 
 export const WorkspaceInitializationInteractionLive = Layer.effect(
   WorkspaceInitializationInteraction,
@@ -167,24 +173,24 @@ export const WorkspaceInitializationInteractionLive = Layer.effect(
           Effect.catchTag("QuestionCancelled", cancelled),
           Effect.mapError(toInteractionFailure),
         ),
-      confirmSetupPlan: (agentCount) =>
+      confirmSetupPlan: (target) =>
         Effect.gen(function* () {
-          const notice = setupTelemetryNotice(yield* setupTelemetryMode);
+          const notice = initTelemetryNotice(yield* initTelemetryMode);
           yield* writeNote(screen, headlineDoc("dim", notice));
-          if (agentCount === 0)
+          if (target === 0)
             yield* writeNote(
               screen,
               headlineDoc("warn", "No agents selected. AXM will skip agent-specific locations."),
             );
-          return yield* ask(screen, setupPlanPrompt(agentCount), {
-            message: confirmSetupPlanMessage(agentCount),
+          return yield* ask(screen, initPlanPrompt(target), {
+            message: confirmSetupPlanMessage(target),
           });
         }).pipe(
           Effect.catchTag("QuestionCancelled", cancelled),
           Effect.mapError(toInteractionFailure),
         ),
       presentAgentScan: (scan) =>
-        writeNote(screen, setupAgentScanDoc(scan)).pipe(
+        writeNote(screen, initAgentScanDoc(scan)).pipe(
           Effect.mapError((cause) =>
             configurationRefused({
               category: "internal",
@@ -194,11 +200,11 @@ export const WorkspaceInitializationInteractionLive = Layer.effect(
           ),
         ),
       presentSetupPlan: (rows) =>
-        writeNote(screen, setupPlanDoc(rows)).pipe(
+        writeNote(screen, initPlanDoc(rows)).pipe(
           Effect.mapError((cause) =>
             configurationRefused({
               category: "internal",
-              detail: "The setup plan could not be displayed.",
+              detail: "The initialization plan could not be displayed.",
               cause,
             }),
           ),

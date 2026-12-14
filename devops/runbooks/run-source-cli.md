@@ -30,7 +30,7 @@ Use a location-independent source entrypoint with AXM's directory selector when
 the CLI checkout and target workspace differ:
 
 ```bash
-/path/to/axm/scripts/axm-local -C /path/to/workspace setup --yes
+/path/to/axm/scripts/axm-local -C /path/to/workspace init --scope project --agent claude-code --instructions AGENTS.md --yes --non-interactive
 bun --conditions=axm-source /path/to/axm/apps/cli/src/main.ts -C /path/to/workspace list
 ```
 

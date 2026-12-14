@@ -282,7 +282,7 @@ type InstructionSkipReason = "no-convention" | "unverified-scope";
 
 /**
  * A single, branch-exhaustive answer to the three questions both the sync
- * engine and the `axm setup` plan preview ask about a configured agent:
+ * engine and the `axm init` plan preview ask about a configured agent:
  * is it syncable, what file/dir does it target, and by what mechanism.
  *
  * `relativeTarget` is relative to an instruction root so this stays free of

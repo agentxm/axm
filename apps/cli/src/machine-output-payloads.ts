@@ -41,7 +41,7 @@ import {
 } from "@agentxm/workspace-features/knowledge-query";
 import { LintJsonDocumentSchema } from "@agentxm/workspace-features/linting";
 import { InstructionsStatusOutputSchema } from "./root/instructions.js";
-import { SetupPayloadSchema } from "./root/setup.js";
+import { InitPayloadSchema } from "./root/init.js";
 import { ShareWorkspaceDocumentSchema } from "@agentxm/workspace-features/sharing";
 import {
   ExtensionListDocumentSchema,
@@ -109,7 +109,7 @@ export const resultPayloadSchemas = payloads({
   "workspace-lint": LintJsonDocumentSchema,
   "extension-list": ExtensionListDocumentSchema,
   "instructions-status": InstructionsStatusOutputSchema,
-  setup: SetupPayloadSchema,
+  init: InitPayloadSchema,
   "workspace-share": ShareWorkspaceDocumentSchema,
   upgrade: UpgradePayloadSchema,
   "registry-view": Schema.Union([ViewDocumentSchema, ViewFieldValueSchema]),

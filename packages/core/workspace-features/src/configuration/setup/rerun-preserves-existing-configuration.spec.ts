@@ -15,9 +15,9 @@ import { makeSetupFixture, runSetup } from "./test-helpers.js";
 
 export const specification = defineSpecification({
   requirement: "cli/setup/rerun-preserves-existing-configuration",
-  title: "Repeated setup preserves the existing workspace",
+  title: "Repeated initialization preserves the existing workspace",
   statement:
-    "When setup runs against an initialized workspace, AXM shall preserve its settings, lockfile, authored content, and agent outputs even if different agents are supplied, directing membership changes to the agent commands, except that it shall settle an instruction-management choice the project workspace has never recorded: asking where a prompt can open, applying an explicit instruction choice or the documented default under preapproval, and otherwise leaving the choice open. Settling that choice shall block, with a recovery, on a differing alias AXM has no record of writing rather than silently preserving it, and shall refuse a lockfile version this CLI does not read before writing anything.",
+    "When axm init runs against an initialized workspace, AXM shall preserve its settings, lockfile, authored content, and agent outputs even if different agents are supplied, directing membership changes to the agent commands, except that it shall settle an instruction-management choice the project workspace has never recorded: asking where a prompt can open, applying an explicit instruction choice or the documented default under preapproval, and otherwise leaving the choice open. Settling that choice shall block, with a recovery, on a differing alias AXM has no record of writing rather than silently preserving it, and shall refuse a lockfile version this CLI does not read before writing anything.",
   class: "functional",
   role: "experience",
   goals: ["workspace-intent-fidelity", "safe-repetition"],
@@ -31,7 +31,7 @@ export const specification = defineSpecification({
   openQuestions: [],
 });
 
-describe("Repeated setup", () => {
+describe("Repeated initialization", () => {
   const cleanups: Array<() => void> = [];
   afterEach(() => {
     for (const cleanup of cleanups.splice(0)) {
@@ -219,7 +219,7 @@ describe("Repeated setup", () => {
         Effect.gen(function* () {
           const before = fixture.snapshot();
 
-          // `axm setup` offers the override without setting it.
+          // `axm init` offers the override without setting it.
           const result = yield* Effect.result(
             runSetup(completion(fixture.root, { yes: true, nonInteractive: true })).pipe(
               Effect.provideService(ProjectionOutputPosture, { replaceUnrecorded: false }),

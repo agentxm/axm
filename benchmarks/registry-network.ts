@@ -207,7 +207,7 @@ const program = Effect.gen(function* () {
         fs.mkdirSync(empty, { recursive: true });
         fs.mkdirSync(home, { recursive: true });
         yield* invoke(empty, home, [
-          "setup",
+          "init",
           "--yes",
           "--scope",
           "project",

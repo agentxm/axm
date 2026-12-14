@@ -902,7 +902,7 @@ export const prepareObservabilityFixtures = Effect.fnUntraced(function* (
     const configure = (directory: string, agent: "claude-code" | "codex") =>
       Effect.gen(function* () {
         const configured = emptyTemplate(path.join(root, "registry-" + count, directory));
-        yield* invoke(configured, ["setup", "--yes", "--scope", "project", "--agent", agent]);
+        yield* invoke(configured, ["init", "--yes", "--scope", "project", "--agent", agent]);
         settings(configured, {
           owner: "@acme",
           agents: [agent],
@@ -1236,13 +1236,13 @@ export const prepareObservabilityFixtures = Effect.fnUntraced(function* (
   const bare = emptyTemplate(path.join(root, "bare"));
   scenarios.push({
     id: "local/setup",
-    command: "setup",
-    args: ["setup", "--yes", "--scope", "project", "--agent", "claude-code"],
+    command: "init",
+    args: ["init", "--yes", "--scope", "project", "--agent", "claude-code"],
     template: bare,
     condition: localCondition,
   });
   const local = emptyTemplate(path.join(root, "local"));
-  yield* invoke(local, ["setup", "--yes", "--scope", "project", "--agent", "claude-code"]);
+  yield* invoke(local, ["init", "--yes", "--scope", "project", "--agent", "claude-code"]);
   settings(local, {
     owner: "@acme",
     agents: ["claude-code"],

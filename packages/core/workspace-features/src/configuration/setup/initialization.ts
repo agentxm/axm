@@ -615,7 +615,7 @@ const applyProjectSetup = (args: {
       if (!safe)
         return yield* configurationRefused({
           category: "conflict",
-          detail: "Instruction content changed after setup planning; preview setup again",
+          detail: "Instruction content changed after planning. Preview initialization again",
         });
       yield* protectWorkspacePath(aliasPath);
       yield* fs.remove(aliasPath).pipe(
@@ -850,7 +850,7 @@ const configureProjectWorkspace = (args: {
     const confirmed =
       args.options.preview === true || unattended
         ? true
-        : yield* interaction.value.confirmSetupPlan(agentIds.length);
+        : yield* interaction.value.confirmSetupPlan(completing ? "instructions" : agentIds.length);
     if (!confirmed) {
       return {
         settings: args.existingSettings,

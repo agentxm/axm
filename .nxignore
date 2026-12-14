@@ -1,0 +1,3 @@
+# Prettier rejects explicitly named symlinks. Nx checks the guide at
+# apps/cli/site-content/setup.md and skips only the root convenience link.
+/setup.md

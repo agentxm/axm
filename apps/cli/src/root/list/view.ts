@@ -266,8 +266,8 @@ export const emptyInventory = (state: EmptyInventory): EmptyResult => {
         statement: "No AXM workspace in this project",
         next: [
           {
-            description: "Set up AXM in this project",
-            invocation: { command: ["setup"], arguments: [] },
+            description: "Initialize this project",
+            invocation: { command: ["init"], arguments: [] },
           },
         ],
       };

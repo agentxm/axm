@@ -222,7 +222,7 @@ it.live.each(rows)("binds selected workspace and subjects through $route", ({ ro
           expect(apply).not.toHaveBeenCalled();
         } else if (route === "skills handoff") {
           expect(handoff.mock.calls[0]?.[0]).toMatchObject({ all, workspaceAgents: [agent] });
-        } else if (route === "setup") {
+        } else if (route === "init") {
           expect(setup.mock.calls[0]?.[0]).toMatchObject({ scope, agents: [agent] });
         } else throw new Error("Missing agent-selection witness for " + route);
         expect(fs.existsSync(path.join(roots[scope], "axm.lock"))).toBe(false);

@@ -19,7 +19,7 @@ describe("fork and native import", () => {
     const temp = createTempDir();
     try {
       const setup = await runCli(
-        ["setup", "--yes", "--scope", "project", "--agent", "claude-code", "--non-interactive"],
+        ["init", "--yes", "--scope", "project", "--agent", "claude-code", "--non-interactive"],
         { cwd: temp.path },
       );
       expect(setup.exitCode, setup.stderr).toBe(0);
@@ -84,7 +84,7 @@ describe("fork and native import", () => {
     const temp = createTempDir();
     try {
       const setup = await runCli(
-        ["setup", "--yes", "--scope", "project", "--agent", "claude-code", "--non-interactive"],
+        ["init", "--yes", "--scope", "project", "--agent", "claude-code", "--non-interactive"],
         { cwd: temp.path },
       );
       expect(setup.exitCode, setup.stderr).toBe(0);
@@ -140,7 +140,7 @@ describe("fork and native import", () => {
           const run = (args: string[]) =>
             runCli([...args, "--non-interactive", "--json"], { cwd: fixture.path });
           const setup = await run([
-            "setup",
+            "init",
             "--yes",
             "--scope",
             "project",

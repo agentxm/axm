@@ -85,7 +85,7 @@ export const repeatedFlagControls = [
       ["subagents install", "subagent"],
     ] satisfies ReadonlyArray<readonly [string, string]>
   ).map(([route, flag]) => ({ ...control(route, flag), configKey: "selection" })),
-  control("setup", "agent", ["claude-code", "claude-code"]),
+  control("init", "agent", ["claude-code", "claude-code"]),
   control("skills handoff", "skill"),
   control("skills handoff", "agent", ["claude-code", "codex"]),
 ] satisfies ReadonlyArray<Control>;

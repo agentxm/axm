@@ -49,7 +49,7 @@ import { makeCommandTraceIdentity } from "./command-tracing.js";
 import { groupCapabilities, withCommandCapabilities } from "./root/shared/command-capabilities.js";
 import { ScopedRoutesLive } from "./root/shared/scoped-command.js";
 
-import { setupCommand } from "./root/setup.js";
+import { initCommand } from "./root/init.js";
 import { instructionsCommand } from "./root/instructions.js";
 import { agentsCommand } from "./root/agents/_agents.js";
 import { extensionTypeCommands } from "./root/extension-type-commands.js";
@@ -112,11 +112,11 @@ const helpCommand = makeHelpCommand(() => rootCommand);
  */
 export const rootCommand = Command.make(ROOT_COMMAND).pipe(
   Command.withDescription(
-    "Manage extensions for AI coding agents.\n  Start with axm setup --preview to see what would change in this project.",
+    "Manage extensions for AI coding agents.\n  Start with axm init --preview to see what would change in this project.",
   ),
   withCommandCapabilities(groupCapabilities),
   Command.withExamples([
-    { command: "axm setup", description: "Start managing extensions in your project" },
+    { command: "axm init", description: "Initialize the current project" },
     {
       command: "axm install @acme/skills/code-review",
       description: "Add a code review skill to your agents",
@@ -134,7 +134,7 @@ export const rootCommand = Command.make(ROOT_COMMAND).pipe(
   Command.withSubcommands([
     {
       group: "START HERE",
-      commands: [setupCommand, discoverCommand, helpCommand],
+      commands: [initCommand, discoverCommand, helpCommand],
     },
     {
       group: "EXTENSION TYPES",

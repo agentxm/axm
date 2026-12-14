@@ -57,7 +57,7 @@ confirmation it can approve in advance
 
 - `demote` approves replacing workspace source authority with the externally
   sourced package, the confirmable condition its plan always carries;
-- `setup` applies the documented unattended defaults together with an
+- `init` applies the documented unattended defaults together with an
   explicit scope and explicit agents;
 - `login` starts a new sign-in although a valid session already exists.
 
@@ -93,7 +93,7 @@ eligible mutation applies without a redundant prompt.
 A preview is speculative. It confirms nothing, consumes no approval, and
 grants none to a later invocation. On the commands that expose both flags,
 `--preview` with `--yes` yields the same candidate as `--preview` alone and
-opens no prompt (`cli/preview-does-not-consume-approval`). Setup preview
+opens no prompt (`cli/preview-does-not-consume-approval`). An `init` preview
 resolves the same documented defaults an unattended apply would use and
 reports them, so what is previewed is what `--yes` would apply
 (`cli/setup/preview-resolves-inputs-without-prompts`).
@@ -148,19 +148,19 @@ machine invocations block with the interactive recovery. Accepting a binding
 for the first time is not a change.
 [Sources and resolution](../workspace/sources.md) owns the binding itself.
 
-## Setup and login
+## Initialization and login
 
-`setup` initializes an absent scope. Its preview resolves inputs without
-prompting and reports the documented defaults it would apply. An unattended
+`init` initializes an absent scope. Its preview resolves inputs without
+prompting and reports the documented defaults it would apply. A first unattended
 apply — non-interactive, machine, or `--yes` — writes only with `--yes`, an
 explicit `--scope`, and at least one explicit `--agent`; anything less ends
 with the stable reason `approval-required` and writes nothing
 (`cli/setup/unattended-apply-requires-explicit-intent`). An interactive setup
-without `--yes` collects the same inputs at prompts. Rerunning setup on an
+without `--yes` collects the same inputs at prompts. Rerunning `init` on an
 initialized scope never changes agent membership or a settled instruction choice.
 An explicit project `--instructions <source-file|off>` bypasses only its instruction
 questions; it does not grant approval. It can settle a previously unresolved
-choice under the same approval rules. Later changes use the instruction commands.
+choice with approval, preserving existing membership even when it is empty. Later changes use the instruction commands.
 
 Project setup defaults membership only from project detections. Workstation-only
 signals remain visible, unselected choices; user setup continues to use workstation

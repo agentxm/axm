@@ -1,12 +1,12 @@
 import type { SetupOutcome, SetupPlanRow } from "@agentxm/workspace-features/configuration";
 
 import type { Lines } from "../../../screen/doc.js";
-import { setupAgentScanDoc, setupTitleDoc } from "../../../root/setup/view.js";
+import { initAgentScanDoc, initTitleDoc } from "../../../root/init/view.js";
 const WHERE = "~/code/storefront";
 /** The record as it opens: the title line and what the scan found. */
 export const setupOpening = (preview = false): Lines => [
-  ...setupTitleDoc({ preview, where: WHERE, scope: "project" }),
-  ...setupAgentScanDoc({
+  ...initTitleDoc({ preview, where: WHERE, scope: "project" }),
+  ...initAgentScanDoc({
     project: ["claude-code", "codex", "cursor"],
     workstationOnly: ["opencode"],
     retiredAgents: [],
@@ -54,8 +54,8 @@ const agents = [
 
 /** The outcome fields every setup report carries, around the ones a frame varies. */
 const outcomeBase = {
-  planName: "Set up AXM workspace",
-  planDescription: "Set up AXM (project)",
+  planName: "Initialize workspace",
+  planDescription: "Initialize project workspace",
   totalSteps: 0,
   readyCount: 0,
   warningCount: 0,
@@ -154,7 +154,7 @@ export const previewOutcome: SetupOutcome = {
   ...outcomeBase,
   outcome: "previewed",
   status: "preview",
-  message: "Setup plan ready",
+  message: "Initialization plan ready",
   agentCandidates: [
     ...agents.map((agent) => ({
       ...agent,

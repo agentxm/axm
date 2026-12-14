@@ -124,7 +124,7 @@ describe.skipIf(!ptyIsSupported)("the review gate under a pseudo-terminal", () =
 
 describe.skipIf(!ptyIsSupported)("axm prompts under a pseudo-terminal", () => {
   it("decodes keys in the agent selection and restores the terminal on interrupt", async () => {
-    const result = await runCliUnderPty(["setup", "--scope", "project"], {
+    const result = await runCliUnderPty(["init", "--scope", "project"], {
       home: tempDir("axm-pty-home-"),
       cwd: tempDir("axm-pty-workspace-"),
       env: { PATH: tempDir("axm-pty-path-") },
@@ -158,7 +158,7 @@ describe.skipIf(!ptyIsSupported)("setup's instructions source under a pseudo-ter
     const cwd = tempDir("axm-pty-workspace-");
     const refused = "/abs.md";
 
-    const result = await runCliUnderPty(["setup", "--scope", "project"], {
+    const result = await runCliUnderPty(["init", "--scope", "project"], {
       home: tempDir("axm-pty-home-"),
       cwd,
       columns: 100,
@@ -182,7 +182,7 @@ describe.skipIf(!ptyIsSupported)("setup's instructions source under a pseudo-ter
         ...Array.from({ length: refused.length }, () => ({ send: Keys.backspace.sequence })),
         { send: "docs/AGENTS.md" },
         { send: Keys.enter.sequence },
-        { awaiting: "Apply setup for 1 agent?" },
+        { awaiting: "Initialize workspace for 1 agent?" },
         { send: "n" },
       ],
     });
@@ -196,12 +196,12 @@ describe.skipIf(!ptyIsSupported)("setup's instructions source under a pseudo-ter
     expect(result.transcript).toContain("Enter a path relative to the project root.");
     expect(result.transcript).toContain("docs/AGENTS.md");
     // Setup opens with its title line, not a logo, and gates on a plan ledger.
-    expect(result.transcript).toMatch(/Setting up AXM {2}in /u);
+    expect(result.transcript).toMatch(/Initializing workspace {2}in /u);
     expect(result.transcript).toMatch(/Target +Plan +Detail/u);
     expect(result.transcript).toMatch(/ {3}docs\/AGENTS\.md +\S/u);
 
     // Declining the plan writes nothing, says so, and the terminal comes back.
-    expect(result.transcript).toMatch(/Apply setup for 1 agent\?.*no/u);
+    expect(result.transcript).toMatch(/Initialize workspace for 1 agent\?.*no/u);
     expect(result.transcript).toMatch(/Cancelled +no changes made/u);
     expect(result.timedOut, result.transcript).toBe(false);
     expect(fs.existsSync(path.join(cwd, "axm.json"))).toBe(false);

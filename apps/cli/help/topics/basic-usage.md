@@ -53,7 +53,7 @@ when you need additional explanation.
 
 _Extensions_ are agent extensions managed by AXM: skills, MCP servers, subagents, rules, hooks, knowledge bundles, and extension packs.
 
-After running `axm setup`, AXM configures project desired state in
+After running `axm init`, AXM configures project desired state in
 [`axm.json`](https://axm.sh/schemas/settings.schema.json) and accepted external
 resolutions in `axm.lock`. Installed extensions are listed in `axm.json`,
 sometimes with extended metadata. Management operations apply to every coding
@@ -62,7 +62,7 @@ agent configured in `$.agents`.
 Use `axm agents list` to inspect configured and detected coding agents. Use
 `axm agents add <id>` or `axm agents remove <id>` for day-2 agent changes so
 AXM also creates or removes the per-agent managed artifacts for installed
-extensions. `axm setup` initializes an absent scope; rerunning it never changes
+extensions. `axm init` initializes an absent scope. Rerunning it never changes
 existing agent membership, and only settles an instruction-file choice the
 project has not recorded yet.
 
@@ -178,7 +178,7 @@ when available. `--outdated` cannot be combined with either lifecycle flag.
 ### Project and user scope
 
 Installed-state commands accept `--scope project|user`; project is the default.
-The selected scope is isolated for setup, install, update, activation, listing,
+The selected scope is isolated for initialization, install, update, activation, listing,
 sync, lint, agent membership, and pack lifecycle operations.
 Runnable recovery suggestions retain a non-default user scope.
 
@@ -228,8 +228,8 @@ semantic risk.
 
 `--yes` (`-y`) exists on three commands, each for one documented confirmation:
 `demote` approves replacing workspace authority with the externally sourced
-package, `setup` applies the documented unattended defaults with an explicit
-scope and explicit agents, and `login` starts a new sign-in although a valid
+package, `init` approves unattended initialization with explicit scope and
+agents or completes an open project instruction choice, and `login` starts a new sign-in although a valid
 session exists. No other command accepts it. A preview never consumes an
 approval: `--preview` with `--yes` inspects the candidate and confirms nothing.
 

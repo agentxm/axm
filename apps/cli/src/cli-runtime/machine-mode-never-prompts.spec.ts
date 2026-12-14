@@ -10,7 +10,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { afterEach } from "vitest";
 
 import { ResolvePlanInteractionLive, classifyError } from "./index.js";
-import { handleSetup } from "../root/setup.js";
+import { handleInit } from "../root/init.js";
 import { getAppError, withCommandRoute } from "../test-support/test-helpers.js";
 import { handleDemote } from "../root/demote/command.js";
 import { handleInstall } from "../root/install/handler.js";
@@ -103,7 +103,7 @@ describe("Machine mode never prompts", () => {
         });
         cleanups.push(context.cleanup);
 
-        const exit = yield* handleSetup({ scope: "project", scopeExplicit: true }).pipe(
+        const exit = yield* handleInit({ scope: "project", scopeExplicit: true }).pipe(
           Effect.provide(context.layer),
           Effect.exit,
         );
@@ -258,7 +258,7 @@ describe("Machine mode never prompts", () => {
       });
       cleanups.push(context.cleanup);
 
-      yield* handleSetup({ scope: "project", scopeExplicit: true }).pipe(
+      yield* handleInit({ scope: "project", scopeExplicit: true }).pipe(
         Effect.provide(context.layer),
       );
 

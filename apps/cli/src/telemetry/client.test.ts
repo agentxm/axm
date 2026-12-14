@@ -17,7 +17,7 @@ const failure: TelemetryFailureReport = {
   category: "not_found",
   errorClass: "user",
   handled: true,
-  command: "setup",
+  command: "init",
 };
 
 const makeMockHttpClient = () => {

@@ -216,7 +216,7 @@ const nativeAuthority = (
     event.holder &&
     (names.includes("Plan.applyPlan") ||
       names.includes("LintWorkspace.fix") ||
-      (claim === "axm.publish.record-native-postimage" && names.includes("Setup.handle")))
+      (claim === "axm.publish.record-native-postimage" && names.includes("Init.handle")))
   ) {
     const changed = (event.mutation ?? 0) > 0 || replaced > 0;
     if (beforeNativeWrite.has(claim) || changed)
@@ -729,7 +729,7 @@ export const reconcileReads = (
         span.name === "Setup.admitInstructionProjection",
     );
     if (!stage) return undefined;
-    const setup = event.spans.find((span) => span.name === "Setup.handle");
+    const setup = event.spans.find((span) => span.name === "Init.handle");
     if (!setup || event.sequence === undefined)
       return { cause: undefined, identity: ["missing setup source owner"] };
     if (stage.name === "Setup.planInstructionProjection")

@@ -33,7 +33,7 @@ export const makeDirectoryFixture = () => {
 };
 
 export const unattendedProjectSetup = [
-  "setup",
+  "init",
   "--yes",
   "--scope",
   "project",

@@ -335,8 +335,8 @@ const prepareSetupWorkspace = (
         _tag: "ApprovalRequired",
         outcome: {
           outcome: "failed",
-          planName: "Set up AXM workspace",
-          planDescription: `Set up AXM (${request.scope})`,
+          planName: "Initialize workspace",
+          planDescription: `Initialize ${request.scope} workspace`,
           message: APPROVAL_REQUIRED_DETAIL,
           totalSteps: 0,
           readyCount: 0,
@@ -844,11 +844,11 @@ const reportSetupWorkspace = (
     const membershipRequested = (request.candidate.request.agents?.length ?? 0) > 0;
     const agentNames = agents.map((agent) => agent.name).join(", ");
     const message = cancelled
-      ? "Setup cancelled; no changes made"
+      ? "Initialization cancelled. No changes made."
       : wouldInitialize
         ? blockedCount > 0
-          ? "Setup plan blocked"
-          : "Setup plan ready"
+          ? "Initialization plan blocked"
+          : "Initialization plan ready"
         : completed
           ? instructions?.enabled === true
             ? "Configured instruction files for the existing workspace"
@@ -874,8 +874,10 @@ const reportSetupWorkspace = (
             : appliedCount > 0
               ? "applied"
               : "no-op",
-      planName: "Set up AXM workspace",
-      planDescription: `Set up AXM (${scope})`,
+      planName: completing ? "Complete instruction settings" : "Initialize workspace",
+      planDescription: completing
+        ? "Record the project instruction choice"
+        : `Initialize ${scope} workspace`,
       message,
       totalSteps: steps.length,
       readyCount,
@@ -899,10 +901,7 @@ const reportSetupWorkspace = (
       ...(resolvedStatus === "preview"
         ? {
             previewDefaults: {
-              agents:
-                completing && agentIds.length > 0
-                  ? ("configured" as const)
-                  : previewAgentDefault(agentCandidates),
+              agents: completing ? ("configured" as const) : previewAgentDefault(agentCandidates),
               ...(instructions === undefined
                 ? {}
                 : {

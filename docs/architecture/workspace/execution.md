@@ -109,8 +109,8 @@ The invocation keeps its selected Registry. A later workspace query observes
 edits. A Registry command can read those two documents without initializing a
 workspace. Staged data and proposed first-use settings have separate authority.
 
-Setup admits the requested scope before constructing workspace readers.
-Preview, completion of an existing setup, and its report use the selected
+`axm init` admits the requested scope before constructing workspace readers.
+Preview, completion of instruction settings, and its report use the selected
 workspace's ordinary readers. A write acquires the initialization lock and
 reads persisted settings again there. An explicitly selected publication source
 uses live package bytes during preparation and independently rebuilds the

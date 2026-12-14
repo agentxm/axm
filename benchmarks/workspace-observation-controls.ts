@@ -515,7 +515,7 @@ export const controlScenarios = (
       ...setup,
       id: "controls/setup-instructions-" + id,
       args: [
-        "setup",
+        "init",
         "--scope",
         scope,
         "--agent",

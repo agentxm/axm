@@ -93,7 +93,9 @@ describe("release cohort artifact manifest", () => {
       if (first === undefined) throw new Error("Expected release cohort package fixture.");
       writeFileSync(join(directory, first.filename), "different bytes");
 
-      const failure = yield* Effect.flip(validateReleaseCohort(directory, version, commit));
+      const failure = yield* Effect.flip(
+        validateReleaseCohort(directory, version, commit, new Map()),
+      );
       expect(failure.message).toContain(
         `Release cohort integrity mismatch: ${first.name}@${version}`,
       );
@@ -250,7 +252,7 @@ describe("CLI package bin ownership", () => {
       readFileSync(join(repoRoot, "apps/cli/package.json"), "utf8"),
     );
     expect(manifestJson).not.toHaveProperty("bin");
-    expect(manifestJson).toHaveProperty("publishConfig.bin.axm", "./dist/src/main.js");
+    expect(manifestJson).toHaveProperty("publishConfig.bin.axm", "./dist/src/npm-launcher.js");
     expect(manifestJson).toHaveProperty("files", expect.arrayContaining(["dist/src/"]));
   });
 });

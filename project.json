@@ -195,6 +195,21 @@
         "cwd": "."
       }
     },
+    "produce-preview": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["cli-maintenance:build"],
+      "cache": false,
+      "options": { "command": "bun scripts/produce-preview.ts", "cwd": "." }
+    },
+    "record-release-binary": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["cli-maintenance:build"],
+      "cache": false,
+      "options": {
+        "command": "bun scripts/release-binary.ts",
+        "cwd": "."
+      }
+    },
     "produce-release-cohort": {
       "executor": "nx:run-commands",
       "cache": false,
@@ -276,6 +291,7 @@
       "executor": "nx:run-commands",
       "cache": false,
       "dependsOn": [
+        "cli:compile-host",
         {
           "projects": "*",
           "target": "build"

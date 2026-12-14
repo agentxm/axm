@@ -41,6 +41,7 @@ it.effect("admits file Registry items independently without HTTP or credential l
       path,
       httpClient: HttpClient.make(() => Effect.die("Unexpected HTTP request")),
       authorization: {
+        observedCredential: () => Effect.succeed("unknown" as const),
         currentContext: () => Effect.die("Unexpected credential context lookup"),
         authorize: () => {
           throw new Error("Unexpected credential lookup");
@@ -100,6 +101,7 @@ describe("file Registry single-item content reads", () => {
       path,
       httpClient: HttpClient.make(() => Effect.die("Unexpected HTTP request")),
       authorization: {
+        observedCredential: () => Effect.succeed("unknown" as const),
         currentContext: () => Effect.die("Unexpected credential context lookup"),
         authorize: () => {
           throw new Error("Unexpected credential lookup");

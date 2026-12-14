@@ -414,6 +414,22 @@ importers:
       yaml:
         specifier: 'catalog:'
         version: 2.9.1
+    optionalDependencies:
+      '@agentxm/axm-darwin-arm64':
+        specifier: workspace:*
+        version: link:../../distribution/darwin-arm64
+      '@agentxm/axm-darwin-x64':
+        specifier: workspace:*
+        version: link:../../distribution/darwin-x64
+      '@agentxm/axm-linux-arm64':
+        specifier: workspace:*
+        version: link:../../distribution/linux-arm64
+      '@agentxm/axm-linux-x64':
+        specifier: workspace:*
+        version: link:../../distribution/linux-x64
+      '@agentxm/axm-win32-x64':
+        specifier: workspace:*
+        version: link:../../distribution/win32-x64
 
   apps/cli-e2e:
     devDependencies:
@@ -459,6 +475,16 @@ importers:
       yaml:
         specifier: 'catalog:'
         version: 2.9.1
+
+  distribution/darwin-arm64: {}
+
+  distribution/darwin-x64: {}
+
+  distribution/linux-arm64: {}
+
+  distribution/linux-x64: {}
+
+  distribution/win32-x64: {}
 
   packages/core/extension-content:
     dependencies:

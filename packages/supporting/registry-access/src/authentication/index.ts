@@ -42,7 +42,7 @@ export { selectedRegistry } from "./selected-registry.js";
 
 export { login, type LoginOutcome } from "./login.js";
 export { logout } from "./logout.js";
-export { currentIdentity, currentToken, isSignedIn } from "./identity.js";
+export { currentIdentity, currentToken, observedRegistryCredential } from "./identity.js";
 export { listTokens, revokeToken } from "./tokens.js";
 
 export {

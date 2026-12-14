@@ -1,3 +1,6 @@
+import { createHash } from "node:crypto";
+import platforms from "@agentxm/cli-maintenance/platforms.json" with { type: "json" };
+import { verifyPackageBinary } from "./verify-package-binary.js";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -23,6 +26,34 @@ import {
 import { VerificationFailed } from "./verification-process.js";
 
 describe("installed package verification", () => {
+  it.effect("checks the installed executable bytes from the wrapper's own dependency tree", () =>
+    Effect.gen(function* () {
+      const host = platforms.find(
+        ({ platform, arch }) => platform === process.platform && arch === process.arch,
+      );
+      if (!host)
+        return yield* new VerificationFailed({ detail: "No native package for this test host." });
+      const fs = yield* FileSystem.FileSystem;
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "axm-verified-binary-" });
+      const wrapper = join(root, "node_modules", "axm.sh");
+      const pkg = join(wrapper, "node_modules", host.packageName);
+      yield* fs.makeDirectory(pkg, { recursive: true });
+      yield* fs.writeFileString(join(wrapper, "package.json"), '{"name":"axm.sh"}');
+      yield* fs.writeFileString(
+        join(pkg, "package.json"),
+        JSON.stringify({ name: host.packageName }),
+      );
+      const file = join(pkg, host.platform === "win32" ? "axm.exe" : "axm");
+      const digest = createHash("sha256").update("verified").digest("hex");
+      yield* fs.writeFileString(file, "verified");
+      yield* verifyPackageBinary(wrapper, digest);
+      yield* fs.writeFileString(file, "substitute");
+      expect(yield* Effect.flip(verifyPackageBinary(wrapper, digest))).toMatchObject({
+        detail: expect.stringContaining("differs from the verified executable"),
+      });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
   it("passes Windows launchers as a single shell script with an isolated environment", () => {
     const env = { PATH: "C:\\tools" };
     const command = installedVerificationCommand(

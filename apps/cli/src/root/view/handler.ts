@@ -21,7 +21,7 @@ import {
 import type { ExtensionFqnParts } from "@agentxm/extension-model/unstable/extensions";
 import type { IdentifierResourceType } from "@agentxm/workspace-kernel/sources";
 
-import { isSignedIn } from "@agentxm/registry-access/authentication";
+import { observedRegistryCredential } from "@agentxm/registry-access/authentication";
 
 import { emitResult } from "../../screen/index.js";
 import { withLiveOperation } from "../../operation-lifecycle.js";
@@ -63,6 +63,7 @@ const readAndEmit = (args: {
   readonly parts: ExtensionFqnParts;
 }) =>
   Effect.gen(function* () {
+    const { endpoint } = args.targetRegistry;
     const hookContext =
       args.parts.type === "hook" && Option.isNone(args.field)
         ? {
@@ -79,12 +80,13 @@ const readAndEmit = (args: {
           {
             PublishedMetadataUnavailable: (failure: PublishedMetadataUnavailable) =>
               Effect.flatMap(
-                failure.reason === "not-found" &&
-                  isHttpRegistryEndpoint(args.targetRegistry.endpoint)
-                  ? isSignedIn(args.targetRegistry.endpoint, args.targetRegistry.defaultEndpoint)
+                failure.reason === "not-found" && isHttpRegistryEndpoint(endpoint)
+                  ? observedRegistryCredential(endpoint).pipe(
+                      Effect.map((observed) => observed === "absent"),
+                    )
                   : Effect.succeed(false),
-                (signedIn) =>
-                  Effect.fail(publishedMetadataUnavailableToAppError(failure, !signedIn)),
+                (offerSignIn) =>
+                  Effect.fail(publishedMetadataUnavailableToAppError(failure, offerSignIn)),
               ),
           },
         ),

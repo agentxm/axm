@@ -16,6 +16,7 @@
   },
   "sideEffects": false,
   "exports": {
+    "./platforms.json": "./src/self-update/domain/platforms.json",
     "./official-skill/domain": {
       "types": "./dist/src/official-skill/domain/index.d.ts",
       "axm-source": "./src/official-skill/domain/index.ts",
@@ -68,6 +69,7 @@
     }
   },
   "files": [
+    "src/self-update/domain/platforms.json",
     "dist/src/",
     "!**/*.map"
   ],

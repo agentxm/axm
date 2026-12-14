@@ -61,6 +61,7 @@ const recorded = (status = 200, headers: Record<string, string> = {}) => {
 
 /** Like the real authorization, it supplies a credential and never replaces one. */
 const presentingToken = Layer.succeed(RegistryRequestAuthorization, {
+  observedCredential: () => Effect.succeed("present" as const),
   currentContext: () =>
     Effect.succeed(new RegistryAuthorityContext({ id: "presenting-test-token", generation: 0 })),
   authorize: (_endpoint, client) =>

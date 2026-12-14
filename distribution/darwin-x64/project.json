@@ -1,0 +1,7 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "axm-darwin-x64",
+  "projectType": "library",
+  "root": "distribution/darwin-x64",
+  "tags": ["release:cli"]
+}

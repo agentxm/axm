@@ -88,8 +88,6 @@ import {
   resolveNativeEntry,
   type NativeEntryAddress,
 } from "@agentxm/workspace-kernel/locations";
-import type { CredentialStore } from "@agentxm/registry-access/credentials";
-import type { RegistryContext } from "@agentxm/registry-client";
 import {
   WorkspaceOperations,
   type DesiredStateWriter,
@@ -248,8 +246,6 @@ type PrepareCreateExtensionRequirements =
   | ManagerRequirements
   | FileSystem.FileSystem
   | Path.Path
-  | CredentialStore
-  | RegistryContext
   | SettingsWriter
   | WorkspaceLocation
   | SettingsReader

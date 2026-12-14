@@ -1,3 +1,4 @@
+import platforms from "./platforms.json" with { type: "json" };
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as semver from "semver";
@@ -57,14 +58,6 @@ export interface PlatformBinaryInfo {
   readonly arch: string;
 }
 
-const SUPPORTED_TARGETS: ReadonlyArray<PlatformBinaryInfo> = [
-  { platform: "darwin", arch: "arm64", binaryName: "axm-darwin-arm64" },
-  { platform: "darwin", arch: "x64", binaryName: "axm-darwin-x64" },
-  { platform: "linux", arch: "arm64", binaryName: "axm-linux-arm64" },
-  { platform: "linux", arch: "x64", binaryName: "axm-linux-x64" },
-  { platform: "win32", arch: "x64", binaryName: "axm-windows-x64.exe" },
-];
-
 /**
  * Look up a distribution binary by host and architecture. Unsupported combinations yield None.
  *
@@ -76,10 +69,12 @@ const SUPPORTED_TARGETS: ReadonlyArray<PlatformBinaryInfo> = [
  * ```
  */
 export const resolvePlatformBinary = (platform: string, arch: string) => {
-  const target = SUPPORTED_TARGETS.find(
+  const target: PlatformBinaryInfo | undefined = platforms.find(
     (candidate) => candidate.platform === platform && candidate.arch === arch,
   );
-  return Option.fromUndefinedOr(target);
+  return Option.fromUndefinedOr(target).pipe(
+    Option.map(({ platform, arch, binaryName }) => ({ platform, arch, binaryName })),
+  );
 };
 
 export type UpgradeAction = "noop-current" | "noop-newer" | "refuse" | "mutate" | "manual";

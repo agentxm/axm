@@ -76,7 +76,7 @@ const program = Effect.scoped(
       const publicationEnvironment = (name: string, exists: boolean) =>
         npmPublicationProcessEnvironment(name, exists, npmAuthentication, process.env);
       const checksums = yield* validateReleaseAssets(assets);
-      yield* validateReleaseCohort(npmCohort, version, releaseCommit);
+      yield* validateReleaseCohort(npmCohort, version, releaseCommit, checksums);
       const temporary = yield* fs.makeTempDirectoryScoped({ prefix: "axm-publication-" });
       const output = (key: string, value: string) => {
         const file = process.env["GITHUB_OUTPUT"];

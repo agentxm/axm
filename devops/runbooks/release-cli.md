@@ -206,9 +206,12 @@ retains that evidence.
    Resolve the release identity from the resulting `main` commit. That release commit
    must complete the `ci.yml` workflow successfully before
    publishing. That exact run compiles and smoke-tests the native binaries,
-   stages the release content, packs the fixed npm cohort once,
-   verifies reproducible bytes and package contents, and uploads all three
-   artifact families with commit identity. CI
+   records each executable's target, embedded version, commit and SHA-256,
+   and stages the release content. The npm job collects those five producers
+   from that run, packs the fixed cohort, and compares the extracted executables
+   with the producer digests. CI checks reproducibility and uploads all three
+   artifact families with commit identity. The public `SHA256SUMS` covers only
+   the five executables. Producer records stay inside CI. CI
    artifacts are retained for 90 days. A successful `Verify release <sha>` run continues
    automatically into `publish.yml`; the canonical release subject supplies
    the tag, and the completed run supplies the exact commit and CI run ID. No
@@ -241,7 +244,11 @@ retains that evidence.
    Required evidence
    includes exact-version bash installations on Linux/macOS, PowerShell and cmd
    on Windows, clean published npm installations on Linux/macOS/Windows,
-   pnpm and Yarn Classic on Linux, and macOS Homebrew installation.
+   pnpm on Linux and macOS, Yarn Classic on Linux, and Homebrew, a pinned
+   pnpm project and temporary npx on macOS. Compare the installed executable's
+   digest with the matching release asset after extraction. Preserve its
+   execute permission and the installed name `axm` (`axm.exe` on Windows).
+   Never re-sign a downloaded build to repair verification.
 
    Recovery uses the same workflow with the existing `release_tag`:
 
@@ -260,7 +267,8 @@ retains that evidence.
 
    npm publication preflights the complete cohort, then publishes in dependency
    order. Each package must have confirmed matching bytes before its consumers
-   can be published. A dependency failure stops subsequent publication; an
+   can be published. That includes all five exact-version optional packages
+   before `axm.sh`. A dependency failure stops subsequent publication. An
    ambiguous response gets readback within that package's observation window.
 
    GitHub Release assets are preflighted, uploaded serially, then read back
@@ -401,9 +409,11 @@ gh workflow run publish.yml \
 ```
 
 The workflow accepts only the exact current head of the named non-main branch
-and a successful CI run for that commit. It publishes the complete immutable
-npm cohort under a deterministic `preview` version and verifies an exact
-global installation. Pin the consumer to the resulting exact version. If the
+and a successful CI run for that commit. Both preview modes stamp the
+deterministic `preview` version before compilation. Five producers and a
+separate packing job run without publication credentials. The publisher uses
+the trusted tooling revision to check the source, version, package inventory
+and digests, publish the immutable cohort and verify an exact global install. Pin the consumer to the resulting exact version. If the
 branch advances, rerun CI and publish a new preview from the new head; an old
 preview remains immutable.
 
@@ -414,6 +424,27 @@ exist on npm. Inspect the names and ownership through the npm account before
 creating them. npm's [trusted-publisher setup](https://docs.npmjs.com/trusted-publishers/)
 requires an existing package, so the first publication needs an authenticated
 creation step.
+
+For the first native npm release, check all five names in the
+[platform inventory](../../packages/supporting/cli-maintenance/src/self-update/domain/platforms.json).
+Confirm scope ownership, packed sizes against npm limits, and install cost for a
+clean consumer. Use an authorized bootstrap preview before stable preparation.
+Verify each supported architecture and check existing consumers for dependencies
+on other platforms, musl, older CPUs or omitted optional dependencies. If an
+existing supported configuration cannot run, hold the cutover until a compatible
+build or an approved versioned transition is available. Keep the previous
+working version selectable.
+
+On a clean Mac with normal OS protections, verify the documented installer
+and package paths. For the same build and architecture, compare the installed
+digests, sign in to a test Registry, read account-only data and sign out across
+paths. Repeat with the npm path creating the session. Record the build, CPU,
+requesting application, approval count and outcome without credentials. A
+Gatekeeper refusal, silent fallback or a fresh approval for ordinary same-build
+reads needs investigation before claiming continuity. The disposable
+[Keychain test](../../apps/cli-e2e/src/binary-keychain.e2e.test.ts) covers
+unattended access, renewal, refusal and logout. Interactive acceptance and
+first publication remain separate checks.
 
 1. Create a short-lived npm credential with only the scope needed for those
    package creations and permission for authenticated CI publishing, following

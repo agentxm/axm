@@ -10,33 +10,13 @@ import * as Schema from "effect/Schema";
 import * as ChildProcess from "effect/process/ChildProcess";
 import { ChildProcessSpawner } from "effect/process/ChildProcessSpawner";
 
-export const compileTargets = [
-  {
-    target: "bun-darwin-arm64",
-    nativeAddon: "@napi-rs/keyring-darwin-arm64",
-    output: "axm-darwin-arm64",
-  },
-  {
-    target: "bun-darwin-x64",
-    nativeAddon: "@napi-rs/keyring-darwin-x64",
-    output: "axm-darwin-x64",
-  },
-  {
-    target: "bun-linux-arm64",
-    nativeAddon: "@napi-rs/keyring-linux-arm64-gnu",
-    output: "axm-linux-arm64",
-  },
-  {
-    target: "bun-linux-x64",
-    nativeAddon: "@napi-rs/keyring-linux-x64-gnu",
-    output: "axm-linux-x64",
-  },
-  {
-    target: "bun-windows-x64",
-    nativeAddon: "@napi-rs/keyring-win32-x64-msvc",
-    output: "axm-windows-x64.exe",
-  },
-] as const;
+import platforms from "@agentxm/cli-maintenance/platforms.json" with { type: "json" };
+
+export const compileTargets = platforms.map(({ platform, arch, binaryName }) => ({
+  target: `bun-${platform === "win32" ? "windows" : platform}-${arch}`,
+  nativeAddon: `@napi-rs/keyring-${platform}-${arch}${platform === "linux" ? "-gnu" : platform === "win32" ? "-msvc" : ""}`,
+  output: binaryName,
+}));
 
 class CompileError extends Data.TaggedError("CompileError")<{ readonly message: string }> {}
 

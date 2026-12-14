@@ -328,6 +328,14 @@ export const RegistryRequestAuthorizationLive = Layer.effect(
 
     return {
       authorize,
+      observedCredential: (endpoint: HttpRegistryEndpoint) =>
+        Ref.get(authorities).pipe(
+          Effect.map((current) => {
+            const observed = current.get(endpoint.href);
+            if (observed === undefined) return "unknown" as const;
+            return observed.kind === undefined ? ("absent" as const) : ("present" as const);
+          }),
+        ),
       currentContext: (endpoint: HttpRegistryEndpoint) =>
         credentialFor(endpoint, HttpClientRequest.get(endpoint.href)).pipe(
           Effect.flatMap((source) => observeAuthority(endpoint, source)),

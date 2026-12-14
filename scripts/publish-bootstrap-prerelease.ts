@@ -10,12 +10,8 @@ import * as Schema from "effect/Schema";
 import { releaseHttpLayer } from "./release-http.js";
 import * as semver from "semver";
 import { requireFullSha } from "./release-identity.js";
-import {
-  produceReleaseCohort,
-  stampBootstrapCohortReferences,
-  stampBootstrapManifest,
-  stampBootstrapSkillDocument,
-} from "./release-packages.js";
+import { validateReleaseCohort } from "./release-packages.js";
+import { verifiedBinaryDigests } from "./release-binary.js";
 import {
   contentIntegrity,
   isTransientPublicationError,
@@ -29,27 +25,16 @@ import {
   readNpmPublication,
 } from "./release-npm-publication.js";
 import { derivePreviewVersion } from "./release-preview-version.js";
-import {
-  AXM_SKILL_DOCUMENT_PATH,
-  AXM_SKILL_GENERATED_PATH,
-  AXM_SKILL_MANIFEST_PATH,
-} from "./release-skill-compatibility.js";
 import { loadNpmPublicationAuth, npmPublicationProcessEnvironment } from "./release-npm-auth.js";
-import { readProductionPackages } from "./production-packages.js";
-import {
-  captureReleaseCommand,
-  RELEASE_NX_ENV,
-  releaseValidation,
-  runReleaseCommand,
-} from "./release-process.js";
+import { captureReleaseCommand, releaseValidation, runReleaseCommand } from "./release-process.js";
 import {
   ReleaseSnapshot,
+  makeReleaseSnapshot,
   releaseSnapshotLayer,
   releaseRepository,
   readReleaseVersion,
   successfulReleaseCiRun,
 } from "./release-runtime.js";
-import { withReleaseFileSnapshots } from "./release-package-staging.js";
 
 const program = Effect.scoped(
   Effect.gen(function* () {
@@ -73,17 +58,22 @@ const program = Effect.scoped(
       return sequence;
     });
     return yield* Effect.gen(function* () {
-      const { packages: cohortPackages, root } = yield* ReleaseSnapshot;
+      const { packages: cohortPackages } = yield* ReleaseSnapshot;
+      const trusted = yield* makeReleaseSnapshot();
+      yield* releaseValidation("Verify preview publication scope", () => {
+        if (
+          trusted.packages.length !== cohortPackages.length ||
+          cohortPackages.some(({ name }) => !trusted.packages.some((pkg) => pkg.name === name))
+        ) {
+          throw new Error("The preview must use the trusted release cohort.");
+        }
+      });
       const repository = yield* releaseRepository;
       const npmAuthentication = yield* loadNpmPublicationAuth(
         ConfigProvider.fromEnvRecord(process.env),
       );
       const publicationEnvironment = (name: string, exists: boolean) =>
         npmPublicationProcessEnvironment(name, exists, npmAuthentication, process.env);
-      const head = yield* captureReleaseCommand("git", ["rev-parse", "HEAD"]);
-      yield* releaseValidation("Validate checked-out source", () => {
-        if (head !== sourceSha) throw new Error(`Checked-out source does not match ${sourceSha}.`);
-      });
       yield* runReleaseCommand("git", [
         "fetch",
         "origin",
@@ -105,56 +95,15 @@ const program = Effect.scoped(
         derivePreviewVersion({ base, sequence, shortSha: sourceSha.slice(0, 12) }),
       );
       const distTag = "preview";
-      const internalManifestPaths = (yield* readProductionPackages(root))
-        .filter(({ name }) => !cohortPackages.some((pkg) => pkg.name === name))
-        .map(({ directory }) => path.join(directory, "package.json"));
-      const temporary = yield* fs.makeTempDirectoryScoped({ prefix: "axm-bootstrap-prerelease-" });
-      const cohort = path.join(temporary, "cohort");
-      yield* fs.makeDirectory(cohort);
-      yield* withReleaseFileSnapshots(
-        [
-          ...cohortPackages.map((pkg) => pkg.path),
-          ...internalManifestPaths,
-          AXM_SKILL_MANIFEST_PATH,
-          AXM_SKILL_DOCUMENT_PATH,
-          AXM_SKILL_GENERATED_PATH,
-        ],
-        (snapshots) =>
-          Effect.gen(function* () {
-            for (const snapshot of snapshots) {
-              if (snapshot.path === AXM_SKILL_GENERATED_PATH) continue;
-              const stamped = yield* releaseValidation("Stamp preview source", () =>
-                snapshot.path === AXM_SKILL_DOCUMENT_PATH
-                  ? stampBootstrapSkillDocument(snapshot.text(), version)
-                  : internalManifestPaths.includes(snapshot.path)
-                    ? stampBootstrapCohortReferences(snapshot.text(), version, cohortPackages)
-                    : stampBootstrapManifest(
-                        snapshot.text(),
-                        snapshot.path,
-                        version,
-                        cohortPackages,
-                      ),
-              );
-              // Finish each small write before an interruption can start restoring the originals.
-              yield* Effect.uninterruptible(fs.writeFileString(snapshot.path, stamped));
-            }
-            yield* runReleaseCommand(
-              "pnpm",
-              [
-                "exec",
-                "nx",
-                "run-many",
-                "-t",
-                "build",
-                "--projects",
-                "tag:release:cli",
-                "--outputStyle=static",
-              ],
-              { env: RELEASE_NX_ENV, extendEnv: true },
-            );
-            yield* produceReleaseCohort(version, sourceSha, cohort);
-          }),
+      // This job runs trusted tooling. Only the read-only producers execute the
+      // selected source. Never run a build or a lifecycle script with npm access.
+      const cohort = path.resolve("release-npm");
+      const digests = yield* verifiedBinaryDigests(
+        path.resolve("release-binaries"),
+        version,
+        sourceSha,
       );
+      yield* validateReleaseCohort(cohort, version, sourceSha, digests);
 
       const tagStates = yield* Effect.forEach(
         cohortPackages,
@@ -192,6 +141,7 @@ const program = Effect.scoped(
                 [
                   "publish",
                   tarball,
+                  "--ignore-scripts",
                   "--provenance",
                   "--access",
                   "public",
@@ -237,9 +187,13 @@ const program = Effect.scoped(
       }
       const output = process.env["GITHUB_OUTPUT"];
       if (output !== undefined && output !== "")
-        yield* fs.writeFileString(output, `version=${version}\n`, { flag: "a" });
+        yield* fs.writeFileString(
+          output,
+          `version=${version}\nbinary_digests=${JSON.stringify(Object.fromEntries(digests))}\n`,
+          { flag: "a" },
+        );
       yield* Console.log(`Published bootstrap prerelease ${version} under npm ${distTag}.`);
-    }).pipe(Effect.provide(releaseSnapshotLayer()));
+    }).pipe(Effect.provide(releaseSnapshotLayer(sourceSha)));
   }),
 );
 

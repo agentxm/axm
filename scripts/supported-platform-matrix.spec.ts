@@ -137,6 +137,14 @@ describe("Supported platform matrix", () => {
         [...SUPPORTED_BINARIES].sort(),
       );
       expect(jobSteps(binarySmoke)).toContain("cli-e2e:binary-smoke-artifact");
+      expect(jobSteps(binarySmoke)).toContain("axm:record-release-binary");
+      expect(jobNeeds(readJob(jobs, "npm-cohort"))).toContain("binary-smoke");
+      const publication = readWorkflowJobs("publish.yml");
+      expect(
+        [...matrixValues(readJob(publication, "preview-binary"), "binary_name")].sort(),
+      ).toEqual([...SUPPORTED_BINARIES].sort());
+      expect(jobNeeds(readJob(publication, "preview-cohort"))).toContain("preview-binary");
+      expect(jobNeeds(readJob(publication, "bootstrap-prerelease"))).toContain("preview-cohort");
       expect(binarySmoke["if"]).toContain("needs.classify.outputs.release-artifacts");
       expect(jobNeeds(readJob(jobs, "required"))).toContain("binary-smoke");
     }),

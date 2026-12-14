@@ -47,6 +47,10 @@ export class RegistryAuthorityContext extends Data.Class<{
  * every client it builds for an HTTP(S) Registry.
  */
 export interface RegistryRequestAuthorizationService {
+  /** Evidence for recovery hints only. Reading this never looks up a credential. */
+  readonly observedCredential: (
+    endpoint: HttpRegistryEndpoint,
+  ) => Effect.Effect<"present" | "absent" | "unknown">;
   readonly currentContext: (
     endpoint: HttpRegistryEndpoint,
   ) => Effect.Effect<RegistryAuthorityContext, RegistryRequestFailed>;

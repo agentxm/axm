@@ -1,3 +1,4 @@
+import { stageNpmInstallation } from "./test-support/npm-installation.js";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as Effect from "effect/Effect";
@@ -79,10 +80,12 @@ describe.skipIf(process.platform !== "darwin")("compiled macOS credential storag
             ),
           );
           expect(signature.exitCode, signature.stderr).toBe(0);
-          const isolatedBinary = path.join(temp.path, "axm-native-smoke");
-          yield* Effect.sync(() => {
-            fs.copyFileSync(resolveBinaryPath(process.env), isolatedBinary);
+          const isolatedBinary = path.join(temp.path, "axm");
+          const { entry } = yield* Effect.sync(() => {
+            const binary = resolveBinaryPath(process.env);
+            fs.copyFileSync(binary, isolatedBinary);
             fs.chmodSync(isolatedBinary, 0o755);
+            return stageNpmInstallation(temp.path, binary);
           });
           const run = createBinaryRunner(isolatedBinary);
           // Keep the OS home so Security.framework can resolve user-domain preferences.
@@ -98,9 +101,9 @@ describe.skipIf(process.platform !== "darwin")("compiled macOS credential storag
             AXM_TOKEN_FILE: undefined,
             AXM_NO_UPDATE_CHECK: "1",
           };
-          const invoke = (args: ReadonlyArray<string>) =>
+          const invoke = (args: ReadonlyArray<string>, registry = auth.url) =>
             Effect.tryPromise(() =>
-              run([...args, "--registry", auth.url, "--json"], {
+              run([...args, "--registry", registry, "--json"], {
                 cwd: temp.path,
                 env: environment,
                 timeout: 20_000,
@@ -122,9 +125,73 @@ describe.skipIf(process.platform !== "darwin")("compiled macOS credential storag
             `registry:${auth.url}`,
             keychain,
           ]);
-          const identity = yield* invoke(["whoami", "--debug"]);
+          const wrapped = (args: ReadonlyArray<string>) =>
+            Effect.tryPromise(() =>
+              runCommand(process.execPath, [entry, ...args, "--registry", auth.url, "--json"], {
+                cwd: temp.path,
+                env: environment,
+                timeout: 20_000,
+              }),
+            );
+          const second = yield* startDeviceAuthServer({ initialOutcome: "approved" });
+          const secondLogin = yield* invoke(["login", "--wait-for-human", "10"], second.url);
+          expect(secondLogin.exitCode, secondLogin.stderr).toBe(0);
+          const identity = yield* wrapped(["whoami"]);
           expect(identity.exitCode, identity.stdout + identity.stderr).toBe(0);
           expect(identity.stdout).toContain("@alice");
+          const start = auth.requests().length;
+          auth.rejectNextIdentity();
+          const renewed = yield* wrapped(["whoami"]);
+          expect(renewed.exitCode, renewed.stdout + renewed.stderr).toBe(0);
+          expect(renewed.stdout).toContain("@alice");
+          expect(
+            auth
+              .requests()
+              .slice(start)
+              .map(({ pathname, status }) => [pathname, status]),
+          ).toEqual([
+            ["/v1/auth/me", 401],
+            ["/v1/auth/token", 200],
+            ["/v1/auth/me", 200],
+          ]);
+          // A distinct ad hoc identity cannot access the original item unattended.
+          // An explicit failure proves that a successful read above did not depend
+          // on interactive approval, retrying anonymously, or changing stores.
+          const other = path.join(temp.path, "different-build");
+          fs.copyFileSync(isolatedBinary, other);
+          const signed = yield* Effect.tryPromise(() =>
+            runCommand("/usr/bin/codesign", [
+              "--force",
+              "--sign",
+              "-",
+              "--identifier",
+              "ai.agentxm.test.other",
+              "--timestamp=none",
+              other,
+            ]),
+          );
+          expect(signed.exitCode, signed.stderr).toBe(0);
+          const refused = yield* Effect.tryPromise(() =>
+            createBinaryRunner(other)(["whoami", "--registry", auth.url, "--json"], {
+              cwd: temp.path,
+              env: environment,
+              timeout: 15_000,
+            }),
+          );
+          expect(refused.exitCode).not.toBe(0);
+          expect(JSON.parse(refused.stdout)).toMatchObject({
+            ok: false,
+            detail: expect.stringContaining("keychain"),
+          });
+          expect(fs.existsSync(fallback)).toBe(false);
+          expect((yield* invoke(["whoami"])).stdout).toContain("@alice");
+          const crossLogout = yield* wrapped(["logout"]);
+          expect(crossLogout.exitCode, crossLogout.stdout + crossLogout.stderr).toBe(0);
+          expect((yield* invoke(["whoami"])).exitCode).not.toBe(0);
+          expect((yield* invoke(["whoami"], second.url)).stdout).toContain("@alice");
+          const crossLogin = yield* wrapped(["login", "--wait-for-human", "10"]);
+          expect(crossLogin.exitCode, crossLogin.stdout + crossLogin.stderr).toBe(0);
+          expect((yield* invoke(["whoami"])).stdout).toContain("@alice");
           const signedOut = yield* invoke(["logout"]);
           expect(signedOut.exitCode, signedOut.stderr).toBe(0);
           expect(
@@ -140,6 +207,6 @@ describe.skipIf(process.platform !== "darwin")("compiled macOS credential storag
           expect(fs.existsSync(fallback)).toBe(false);
         }),
       ),
-    60_000,
+    120_000,
   );
 });

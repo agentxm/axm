@@ -31,8 +31,7 @@ import { WorkspaceFileWriteLocksLive } from "@agentxm/workspace-kernel/settlemen
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import { AgentPresenceProbeLive } from "@agentxm/workspace-kernel/agent-adapters/live";
-import { CredentialStoreTest } from "@agentxm/registry-access/testing";
-import { RegistryClientFactoryTest, RegistryContextTest } from "@agentxm/registry-client/testing";
+import { RegistryClientFactoryTest } from "@agentxm/registry-client/testing";
 import {
   AxmSkillCandidateGateLive,
   RegistryResolutionPolicyLive,
@@ -152,13 +151,6 @@ export const authoringWorkspaceEnvironment = <Extra = never>(
   // Nothing in a creation prompts, so the interaction records what it was
   // asked and answers without a person.
   const interaction = ResolvePlanInteractionTest();
-  // Owner resolution names the signed-in handle only when it has to refuse;
-  // an empty credential store and a placeholder Registry keep that lookup
-  // answerable without reaching a real keychain or network.
-  const identity = Layer.mergeAll(
-    CredentialStoreTest(),
-    RegistryContextTest("https://registry.example.com"),
-  );
   const platform = Layer.provideMerge(
     WorkspaceFileWriteLocksLive,
     // Install filesystem overrides before any workspace service captures the platform.
@@ -193,7 +185,7 @@ export const authoringWorkspaceEnvironment = <Extra = never>(
   return {
     layer: Layer.provideMerge(
       Layer.effect(PlanSources, makePlanSources),
-      Layer.mergeAll(managers, PlanInvocationTest, interaction.layer, identity),
+      Layer.mergeAll(managers, PlanInvocationTest, interaction.layer),
     ),
     /** Every plan presentation and confirmation the run asked for. */
     interaction: interaction.state,

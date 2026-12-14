@@ -54,6 +54,23 @@ to wherever a response points. A file Registry has no sign-in, and AXM reads
 no token source for it. Configure the durable Registry choice with
 `defaultRegistry` and `sources` in settings; see `axm help settings`.
 
+### Saved sessions on macOS
+
+Registry requests can return private results, so they can need your saved
+session even when a command also works anonymously. Local help and local
+workspace checks need no Keychain access.
+
+The npm command starts the same `axm` executable as a standalone install of
+that release and architecture. macOS can ask again after an upgrade, a change
+of architecture or a switch from an older Node-based CLI. Check the requesting
+application and the installed version before approving. If access is refused
+or the item cannot be read, AXM stops and leaves it in place. To try again,
+run `axm whoami` in an interactive terminal for the same Registry.
+
+JSON and non-interactive commands cannot request Keychain approval. For
+unattended access to the default Registry, use `AXM_TOKEN_FILE` or an
+eligible workload identity. CI ignores stored sessions.
+
 ## Publishing from GitHub Actions
 
 A GitHub Actions job granted `permissions: id-token: write` can authenticate

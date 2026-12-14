@@ -53,13 +53,14 @@
   },
   "files": [
     "dist/src/",
+    "!dist/src/main.js",
     "!**/*.map",
     "site-content/"
   ],
   "publishConfig": {
     "access": "public",
     "bin": {
-      "axm": "./dist/src/main.js"
+      "axm": "./dist/src/npm-launcher.js"
     }
   },
   "nx": {
@@ -96,5 +97,12 @@
     "typescript": "catalog:",
     "vitest": "catalog:",
     "yaml": "catalog:"
+  },
+  "optionalDependencies": {
+    "@agentxm/axm-darwin-arm64": "workspace:*",
+    "@agentxm/axm-darwin-x64": "workspace:*",
+    "@agentxm/axm-linux-arm64": "workspace:*",
+    "@agentxm/axm-linux-x64": "workspace:*",
+    "@agentxm/axm-win32-x64": "workspace:*"
   }
 }

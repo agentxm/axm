@@ -40,6 +40,7 @@ const projectDeclaration = Schema.Struct({
 const manifestDeclaration = Schema.Struct({
   name: Schema.String,
   dependencies: Schema.optional(Schema.Record(Schema.String, Schema.String)),
+  optionalDependencies: Schema.optional(Schema.Record(Schema.String, Schema.String)),
 });
 
 const decodeProject = Schema.decodeUnknownSync(Schema.fromJsonString(projectDeclaration));
@@ -116,7 +117,10 @@ export const resolveReleaseCohort = (snapshot: CohortSnapshot): readonly Release
       project: project.name ?? root.slice(root.lastIndexOf("/") + 1),
       tarballPrefix: tarballPrefixFor(manifest.name),
     });
-    dependencies.set(manifest.name, Object.keys(manifest.dependencies ?? {}));
+    dependencies.set(
+      manifest.name,
+      Object.keys({ ...manifest.dependencies, ...manifest.optionalDependencies }),
+    );
   }
 
   if (members.length === 0) {

@@ -1,3 +1,4 @@
+import platforms from "@agentxm/cli-maintenance/platforms.json" with { type: "json" };
 import { sha256File } from "./sha256-file.js";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -7,13 +8,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 
-export const EXPECTED_BINARY_ASSETS = [
-  "axm-darwin-arm64",
-  "axm-darwin-x64",
-  "axm-linux-arm64",
-  "axm-linux-x64",
-  "axm-windows-x64.exe",
-] as const;
+export const EXPECTED_BINARY_ASSETS = platforms.map(({ binaryName }) => binaryName);
 
 export const EXPECTED_CONTENT_ASSETS = [
   "install.sh",
@@ -136,6 +131,13 @@ if (import.meta.main)
         return yield* new ReleaseAssetError({ message: "Usage: release-checksums.ts" });
       yield* generateReleaseChecksums(RELEASE_ASSET_DIRECTORY);
       const checksums = yield* validateReleaseAssets(RELEASE_ASSET_DIRECTORY);
+      const output = process.env["GITHUB_OUTPUT"];
+      if (output)
+        yield* (yield* FileSystem.FileSystem).writeFileString(
+          output,
+          `binary_digests=${JSON.stringify(Object.fromEntries(checksums))}\n`,
+          { flag: "a" },
+        );
       yield* Console.log(
         `Validated ${checksums.size} binaries, ${EXPECTED_CONTENT_ASSETS.length} content assets, and ${CHECKSUM_MANIFEST} in ${RELEASE_ASSET_DIRECTORY}`,
       );

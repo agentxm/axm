@@ -54,8 +54,24 @@ installs and custom paths before installing another copy.
 | Homebrew                  | `brew install agentxm/tap/axm`                                        |
 | npm with Node.js ≥24.21.0 | `npm install -g axm.sh`                                               |
 
-For npm, check `node --version` first. Standalone and Homebrew installs do not
-require Node.js. Run the Command Prompt download in a temporary directory to
+AXM ships for macOS and glibc Linux (arm64 and x64) and Windows (x64).
+Check the [compiled runtime requirements](https://bun.com/docs/installation)
+for older CPUs and operating systems. Linux musl has no matching package.
+On an unsupported host keep the last working pin and report the compatibility
+gap before upgrading.
+
+For npm, check `node --version` and enable optional dependencies. Node's
+architecture selects the executable. If the platform package is missing or
+mismatched, reinstall the same version with the owning manager. Use
+`npm install -g --include=optional axm.sh@<version>` for a global npm install.
+Change project pins in the project and specify an exact version for temporary
+`npx` runs. Standalone and Homebrew installs work without Node.js.
+
+On macOS the native command accesses Keychain. An older session, a new build
+or a different architecture can require approval. If unattended access fails,
+see `axm help environment` and preserve the existing session.
+
+Run the Command Prompt download in a temporary directory to
 avoid overwriting a file. Honor `AXM_USER_HOME`, `AXM_INSTALL_DIR` and any
 approved `AXM_INSTALL_VERSION` for native installers.
 

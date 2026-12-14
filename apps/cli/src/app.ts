@@ -29,6 +29,8 @@ import {
   getOperationExitCode,
   withProcessTelemetry,
 } from "./cli-runtime/index.js";
+import { PrepareKeychain } from "@agentxm/registry-access/adapters";
+import { disallowKeychainPrompts } from "./cli-runtime/keychain-interaction.js";
 import { TelemetryClientLive } from "./telemetry/index.js";
 
 import { LearnMore, formatLearnMore } from "./formatter.js";
@@ -323,6 +325,11 @@ export const run = async (args: ReadonlyArray<string> = process.argv.slice(2)): 
   await runCliMain(
     (argv) => {
       const isJson = resolveFormatFromArgv(argv) === "json";
+      const isNonInteractive = resolveNonInteractiveFromArgv(argv, {
+        // eslint-disable-next-line no-restricted-properties -- Raw startup read before the configuration provider exists.
+        ci: process.env["CI"],
+        stdinIsTTY: process.stdin.isTTY,
+      });
       const startupRejection = rejectsTokenOutputAtStartup(argv);
       const commandProgram =
         startupRejection !== undefined
@@ -341,11 +348,7 @@ export const run = async (args: ReadonlyArray<string> = process.argv.slice(2)): 
         localVersion: version,
         inputs: {
           args: argv,
-          isNonInteractive: resolveNonInteractiveFromArgv(argv, {
-            // eslint-disable-next-line no-restricted-properties -- Raw startup read before the configuration provider exists.
-            ci: process.env["CI"],
-            stdinIsTTY: process.stdin.isTTY,
-          }),
+          isNonInteractive,
           isJsonOutput: isJson,
           isStderrTTY: stderrIsTTY(),
         },
@@ -359,6 +362,10 @@ export const run = async (args: ReadonlyArray<string> = process.argv.slice(2)): 
             // the registered route takes `--scope`; the tree says which do.
             ScopedRoutesLive(rootCommand),
           ),
+        ),
+        Effect.provideService(
+          PrepareKeychain,
+          isJson || isNonInteractive ? disallowKeychainPrompts : Effect.void,
         ),
         // One reporter, on the plain AXM transport, serves the invocation.
         withProcessTelemetry(

@@ -1,3 +1,6 @@
+import platforms from "@agentxm/cli-maintenance/platforms.json" with { type: "json" };
+import { nativeTarget, packNativePackage, validateNativePackage } from "./native-package.js";
+import { verifiedBinaryDigests } from "./release-binary.js";
 import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -84,20 +87,35 @@ export const validatePack = Effect.fnUntraced(function* (
   tarball: string,
   name: string,
   version: string,
+  digests?: ReadonlyMap<string, string>,
 ) {
   const { packages: cohort } = yield* ReleaseSnapshot;
   const fs = yield* FileSystem.FileSystem;
+  const content = yield* captureReleaseCommand("tar", ["-xOf", tarball, "package/package.json"]);
   const manifest = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(packedManifest))(
-    yield* captureReleaseCommand("tar", ["-xOf", tarball, "package/package.json"]),
+    content,
   );
   yield* releaseValidation("Validate packed coordinate", () => {
     if (manifest.private) throw new Error(`Packed release package ${name} is marked private.`);
     if (manifest.name !== name || manifest.version !== version)
       throw new Error(`Packed coordinate differs for ${name}.`);
-    if (name === "axm.sh" && !/^\.?\/?dist\/.*\.js$/u.test(manifest.bin?.["axm"] ?? ""))
+    if (
+      name === "axm.sh" &&
+      !/^\.?\/?dist\/src\/npm-launcher\.js$/u.test(manifest.bin?.["axm"] ?? "")
+    )
       throw new Error("Packed CLI must expose its compiled bin.");
   });
   if (name === "axm.sh") {
+    yield* releaseValidation("Validate CLI native dependencies", () => {
+      for (const { packageName } of platforms) {
+        if (
+          manifest.optionalDependencies?.[packageName] !== version ||
+          manifest.dependencies?.[packageName] !== undefined ||
+          !cohort.some(({ name }) => name === packageName)
+        )
+          throw new Error(`The CLI must select exactly ${packageName}@${version}.`);
+      }
+    });
     for (const bundled of ["@effect/platform-node", "@effect/platform-node-shared"]) {
       yield* releaseValidation("Validate bundled Effect dependency", () => {
         if (manifest.dependencies?.[bundled] !== undefined)
@@ -138,6 +156,10 @@ export const validatePack = Effect.fnUntraced(function* (
         );
     }
   });
+  const target = nativeTarget(name);
+  if (target !== undefined) {
+    yield* validateNativePackage(target, content, tarball, digests?.get(target.binaryName));
+  }
   const bytes = yield* fs.readFile(tarball);
   // publint has no cancellation hook. It decompresses and lints this copied
   // buffer in memory; interruption stops waiting, but that work may continue.
@@ -160,7 +182,15 @@ export const validatePack = Effect.fnUntraced(function* (
   });
 });
 
-export const packReleaseCohort = Effect.fnUntraced(function* (version: string, directory: string) {
+export const packReleaseCohort = Effect.fnUntraced(function* (
+  version: string,
+  directory: string,
+  binaries: {
+    readonly directory: string;
+    readonly digests: ReadonlyMap<string, string>;
+    readonly scope: "release" | "host";
+  },
+) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const { packages: cohort, root } = yield* ReleaseSnapshot;
@@ -173,9 +203,24 @@ export const packReleaseCohort = Effect.fnUntraced(function* (version: string, d
     ({ name }) => !published.has(name),
   );
   for (const pkg of cohort) {
+    const target = nativeTarget(pkg.name);
+    if (
+      binaries.scope === "host" &&
+      target !== undefined &&
+      (target.platform !== process.platform || target.arch !== process.arch)
+    )
+      continue;
     const filename = `${pkg.tarballPrefix}${version}.tgz`;
     for (const destination of [first, second]) {
-      if (pkg.name === "axm.sh" && internalPackages.length > 0) {
+      if (target !== undefined) {
+        yield* packNativePackage(
+          target,
+          path.join(root, pkg.path),
+          path.join(binaries.directory, target.binaryName),
+          path.join(root, "LICENSE"),
+          destination,
+        );
+      } else if (pkg.name === "axm.sh" && internalPackages.length > 0) {
         yield* packCliPackage({ repository: root, destination, internalPackages });
       } else {
         yield* runReleaseCommand(
@@ -186,7 +231,7 @@ export const packReleaseCohort = Effect.fnUntraced(function* (version: string, d
       }
     }
     const tarball = path.join(first, filename);
-    yield* validatePack(tarball, pkg.name, version);
+    yield* validatePack(tarball, pkg.name, version, binaries.digests);
     const firstBytes = yield* fs.readFile(tarball);
     const secondBytes = yield* fs.readFile(path.join(second, filename));
     yield* releaseValidation("Validate deterministic release pack", () => {
@@ -228,7 +273,13 @@ export const produceReleaseCohort = Effect.fnUntraced(function* (
     directory: outputDirectory,
     prefix: ".pack-",
   });
-  const packed = yield* packReleaseCohort(version, staging);
+  const directory = path.resolve("release-binaries");
+  const digests = yield* verifiedBinaryDigests(directory, version, commit);
+  const packed = yield* packReleaseCohort(version, staging, {
+    directory,
+    digests,
+    scope: "release",
+  });
   const { packages: cohort } = yield* ReleaseSnapshot;
   const packages = yield* Effect.forEach(cohort, (pkg) =>
     Effect.gen(function* () {
@@ -247,13 +298,14 @@ export const produceReleaseCohort = Effect.fnUntraced(function* (
     path.join(outputDirectory, RELEASE_COHORT_MANIFEST),
     `${JSON.stringify(manifest, undefined, 2)}\n`,
   );
-  return manifest;
+  return digests;
 }, Effect.scoped);
 
 export const validateReleaseCohort = Effect.fnUntraced(function* (
   directory: string,
   version: string,
   commit: string,
+  digests: ReadonlyMap<string, string>,
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -278,7 +330,7 @@ export const validateReleaseCohort = Effect.fnUntraced(function* (
       if (contentIntegrity(bytes) !== entry.integrity)
         throw new Error(`Release cohort integrity mismatch: ${pkg.name}@${version}.`);
     });
-    yield* validatePack(tarball, pkg.name, version);
+    yield* validatePack(tarball, pkg.name, version, digests);
   }
   return manifest;
 });

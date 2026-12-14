@@ -8,13 +8,9 @@
 import {
   Script,
   Homebrew,
-  Npm,
-  Pnpm,
-  Yarn,
+  methodName,
   Unknown,
   InstallMethodLiteral,
-  type DetectionSource,
-  type InstallMethodName,
   type InstallMethodType,
 } from "../../../domain/index.js";
 
@@ -26,8 +22,6 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Context from "effect/Context";
 
-import * as Config from "effect/Config";
-
 import {
   readFileStringIfPresent,
   resolveUserAxmHomePure,
@@ -37,7 +31,6 @@ import {
 const InstallMetaSchema = Schema.Struct({
   schemaVersion: Schema.Literal(2),
   method: InstallMethodLiteral,
-  managerMajorVersion: Schema.optional(Schema.Number),
   executablePath: Schema.optional(Schema.String),
 });
 type DetectionMeta = typeof InstallMetaSchema.Type;
@@ -57,12 +50,8 @@ export class InstallMethod extends Context.Service<InstallMethod, InstallMethodS
 export interface InstallMethodInputs {
   readonly execPath: string;
   readonly invocationPaths?: ReadonlyArray<string>;
-  readonly importMetaUrl: string;
   readonly homeDir: string;
   readonly platform: string;
-  readonly packageManager?: "npm" | "pnpm" | "yarn";
-  readonly packageManagerVersion?: string;
-  readonly managerOwnedExecutable?: string;
 }
 
 const normalizedPath = (value: string): string => value.replace(/\\/gu, "/");
@@ -82,78 +71,6 @@ const comparablePath = (value: string, platform: string): string => {
 
 const isWithinDirectory = (value: string, directory: string, platform: string): boolean =>
   comparablePath(value, platform).startsWith(`${comparablePath(directory, platform)}/`);
-
-const managerMajor = (version: string | undefined): number | undefined => {
-  if (version === undefined) return undefined;
-  const first = version.split(".")[0];
-  if (first === undefined || !/^\d+$/u.test(first)) return undefined;
-  return Number(first);
-};
-
-const methodName = (method: InstallMethodType): InstallMethodName | null => {
-  switch (method._tag) {
-    case "Script":
-      return "script";
-    case "Homebrew":
-      return "homebrew";
-    case "Npm":
-      return "npm";
-    case "Pnpm":
-      return "pnpm";
-    case "Yarn":
-      return "yarn";
-    case "Unknown":
-      return null;
-  }
-};
-
-const methodFromName = (
-  method: InstallMethodName,
-  inputs: InstallMethodInputs,
-  source: DetectionSource,
-  meta?: DetectionMeta,
-): InstallMethodType => {
-  const metadataExecutable = source === "install-metadata" ? meta?.executablePath : undefined;
-  const ownedExecutable = inputs.managerOwnedExecutable ?? metadataExecutable;
-  const fields = {
-    detectionSource: source,
-    evidence: [`${source}:${method}`],
-    confidence: source === "install-metadata" ? ("medium" as const) : ("high" as const),
-    ...(ownedExecutable === undefined ? {} : { managerOwnedExecutable: ownedExecutable }),
-  };
-  switch (method) {
-    case "script":
-      return new Script({ ...fields, execPath: metadataExecutable ?? inputs.execPath });
-    case "homebrew":
-      return new Homebrew({ ...fields, execPath: metadataExecutable ?? inputs.execPath });
-    case "npm":
-      return new Npm({ ...fields, importUrl: inputs.importMetaUrl });
-    case "pnpm":
-      return new Pnpm({ ...fields, importUrl: inputs.importMetaUrl });
-    case "yarn": {
-      const major = meta?.managerMajorVersion ?? managerMajor(inputs.packageManagerVersion);
-      return new Yarn({
-        ...fields,
-        importUrl: inputs.importMetaUrl,
-        ...(major === undefined ? {} : { managerMajorVersion: major }),
-      });
-    }
-  }
-};
-
-const methodFromManagerEvidence = (inputs: InstallMethodInputs): InstallMethodType | null => {
-  if (inputs.packageManager !== undefined) {
-    return methodFromName(inputs.packageManager, inputs, "package-manager-query");
-  }
-  const modulePath = normalizedPath(inputs.importMetaUrl).toLowerCase();
-  if (modulePath.includes("/.pnpm/") || modulePath.includes("/pnpm/global/")) {
-    return methodFromName("pnpm", inputs, "package-layout");
-  }
-  if (modulePath.includes("/yarn/global/") || modulePath.includes("/.yarn/")) {
-    return methodFromName("yarn", inputs, "package-layout");
-  }
-  return null;
-};
 
 const directMethod = (
   inputs: InstallMethodInputs,
@@ -238,42 +155,57 @@ export const detectFromInputs = (inputs: InstallMethodInputs) =>
         Effect.map((realPath) => ({ path: execPath, realPath })),
       ),
     );
+    // A package installation never inherits script metadata, a parent npm
+    // user agent, or the owner of a different installation. A shared store
+    // location alone is insufficient to distinguish global and local installs.
+    if (
+      executablePaths.some(({ path, realPath }) =>
+        [path, realPath].some((file) =>
+          comparablePath(file, inputs.platform).includes("/node_modules/"),
+        ),
+      )
+    ) {
+      const launcher = executablePaths.find(({ realPath }) =>
+        comparablePath(realPath, inputs.platform).endsWith(
+          "/node_modules/axm.sh/dist/src/npm-launcher.js",
+        ),
+      );
+      return new Unknown({
+        reason: "ambiguous",
+        detectionSource: "package-layout",
+        evidence: ["package-layout:node_modules"],
+        confidence: "low",
+        ...(launcher === undefined ? {} : { launcher }),
+      });
+    }
     const userAxmHome = resolveUserAxmHomePure(path.join, inputs.homeDir);
     const scriptBinPath = path.join(userAxmHome, "bin");
     const realScriptBinPath = yield* fs
       .realPath(scriptBinPath)
       .pipe(Effect.catch(() => Effect.succeed(scriptBinPath)));
     const direct = directMethod(inputs, executablePaths, scriptBinPath, realScriptBinPath);
-    const manager = methodFromManagerEvidence(inputs);
     const metaPath = path.join(userAxmHome, "install-meta.json");
     const meta = yield* readInstallMeta(fs, metaPath);
-    const metaMethod =
-      meta.status === "found"
-        ? methodFromName(meta.value.method, inputs, "install-metadata", meta.value)
-        : null;
-
-    if (direct !== null && metaMethod !== null && methodName(direct) !== methodName(metaMethod)) {
-      return conflicting([...(direct.evidence ?? []), ...(metaMethod.evidence ?? [])]);
+    if (meta.status === "found") {
+      const { method, executablePath } = meta.value;
+      const evidence = [`install-metadata:${method}`];
+      if (direct !== null && methodName(direct) !== method) {
+        return conflicting([...(direct.evidence ?? []), ...evidence]);
+      }
+      if (direct === null) {
+        const fields = {
+          detectionSource: "install-metadata" as const,
+          evidence,
+          confidence: "medium" as const,
+          execPath: executablePath ?? inputs.execPath,
+          ...(executablePath === undefined ? {} : { managerOwnedExecutable: executablePath }),
+        };
+        if (method === "script") return new Script(fields);
+        if (method === "homebrew") return new Homebrew(fields);
+      }
     }
     if (direct !== null) return direct;
-    if (manager !== null && metaMethod !== null && methodName(manager) !== methodName(metaMethod)) {
-      return conflicting([...(manager.evidence ?? []), ...(metaMethod.evidence ?? [])]);
-    }
-    if (manager !== null) return manager;
-    if (metaMethod !== null) return metaMethod;
 
-    if (normalizedPath(inputs.importMetaUrl).includes("node_modules")) {
-      return new Unknown({
-        reason: "ambiguous",
-        detectionSource: "module-url",
-        evidence: [
-          `module-url:${inputs.importMetaUrl}`,
-          "executable-path:miss",
-          `install-metadata:${meta.status}`,
-        ],
-        confidence: "low",
-      });
-    }
     return new Unknown({
       reason: "unknown",
       detectionSource: "unknown",
@@ -282,40 +214,19 @@ export const detectFromInputs = (inputs: InstallMethodInputs) =>
     });
   });
 
-const parseUserAgent = (
-  userAgent: Option.Option<string>,
-): Pick<InstallMethodInputs, "packageManager" | "packageManagerVersion"> => {
-  if (Option.isNone(userAgent)) return {};
-  const [managerWithVersion] = userAgent.value.split(/\s+/u);
-  const [manager, version] = managerWithVersion?.split("/") ?? [];
-  if (manager !== "npm" && manager !== "pnpm" && manager !== "yarn") return {};
-  return {
-    packageManager: manager,
-    ...(version === undefined ? {} : { packageManagerVersion: version }),
-  };
-};
-
-const detectionEnvironmentConfig = Config.all({
-  userAgent: Config.option(Config.String("npm_config_user_agent")),
-});
-
 export const InstallMethodLive = Layer.effect(
   InstallMethod,
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const pathService = yield* Path.Path;
     const platform = yield* Effect.sync(() => process.platform);
-    const environment = yield* detectionEnvironmentConfig;
-    const { userAgent } = environment;
     const argvExecutable = process.argv[0];
     const inputs: InstallMethodInputs = {
       execPath: process.execPath,
       invocationPaths:
         argvExecutable === undefined ? [process.argv0] : [process.argv0, argvExecutable],
-      importMetaUrl: import.meta.url,
       homeDir: yield* resolveUserHome(),
       platform,
-      ...parseUserAgent(userAgent),
     };
     return {
       detect: () =>

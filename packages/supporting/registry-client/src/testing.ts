@@ -70,6 +70,7 @@ export const RegistryContextTest = (url: string = testRegistryUrl): Layer.Layer<
  * authorizes is returned unchanged.
  */
 export const passThroughRegistryAuthorization: RegistryRequestAuthorizationService = {
+  observedCredential: () => Effect.succeed("unknown" as const),
   currentContext: () =>
     Effect.succeed(new RegistryAuthorityContext({ id: "anonymous-test-authority", generation: 0 })),
   authorize: (_endpoint, client) => client,

@@ -17,12 +17,8 @@ import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 
 import type { Handle } from "@agentxm/extension-model/unstable/extensions";
-import { CredentialStore, getCurrentUserHandle } from "@agentxm/registry-access/credentials";
-import { RegistryContext } from "@agentxm/registry-client";
-import { isHttpRegistryEndpoint } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
 import {
   SettingsReader,
-  type SettingsReaderService,
   SettingsWriter,
   WorkspaceLocation,
   type WorkspaceLocationService,
@@ -64,36 +60,6 @@ export const settingsRelativePath = (
 ): string => path.relative(location.baseDir, layout.settingsPath);
 
 /**
- * Owners the person could plausibly have meant, most local first.
- *
- * These are named in the refusal only. Neither the user-scope owner nor the
- * signed-in handle silently supplies authorship for the selected scope.
- */
-const ownerCandidates = (
-  settings: SettingsReaderService,
-): Effect.Effect<
-  ReadonlyArray<Handle>,
-  WorkspaceSettingsReadFailure,
-  CredentialStore | RegistryContext
-> =>
-  Effect.gen(function* () {
-    const configured = yield* settings.owner;
-    // A selection or keychain that cannot be read must not mask the ownership
-    // refusal that this lookup only decorates.
-    const defaultBound = yield* Effect.option((yield* RegistryContext).defaultBound);
-    const loggedIn =
-      Option.isSome(defaultBound) && isHttpRegistryEndpoint(defaultBound.value.endpoint)
-        ? yield* getCurrentUserHandle(defaultBound.value.endpoint).pipe(
-            Effect.catch(() => Effect.succeed(Option.none<Handle>())),
-          )
-        : Option.none<Handle>();
-    const candidates = new Set<Handle>();
-    if (Option.isSome(configured)) candidates.add(configured.value);
-    if (Option.isSome(loggedIn)) candidates.add(loggedIn.value);
-    return Array.from(candidates);
-  });
-
-/**
  * Resolve the owner an authoring command creates under, or refuse with the
  * facts that make the refusal recoverable.
  */
@@ -103,12 +69,7 @@ export const resolveAuthoringOwner = (
 ): Effect.Effect<
   AuthoringOwner,
   AuthoringOwnerRequired | AuthoringOwnerMismatch | WorkspaceSettingsReadFailure,
-  | WorkspaceLocation
-  | SettingsReader
-  | SettingsWriter
-  | Path.Path
-  | CredentialStore
-  | RegistryContext
+  WorkspaceLocation | SettingsReader | SettingsWriter | Path.Path
 > =>
   Effect.gen(function* () {
     const location = yield* WorkspaceLocation;
@@ -124,7 +85,7 @@ export const resolveAuthoringOwner = (
           subject: target.subject,
           command: target.command,
           name: target.name,
-          candidates: yield* ownerCandidates(settings),
+          candidates: Option.toArray(yield* settings.owner),
           settingsPath: settingsRelativePath(path, location, layout),
         });
       }

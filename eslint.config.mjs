@@ -1,6 +1,7 @@
 import effectEslint from "@effect/eslint-plugin";
 import nxPlugin from "@nx/eslint-plugin";
 import tseslint from "typescript-eslint";
+import cliPlatforms from "@agentxm/cli-maintenance/platforms.json" with { type: "json" };
 import * as jsoncParser from "jsonc-eslint-parser";
 import { capabilityBoundaries } from "@agentxm/workspace-conventions/capability-boundaries";
 import { sliceBoundaries } from "./tools/architecture/slices.mjs";
@@ -836,6 +837,9 @@ export default [
           checkObsoleteDependencies: true,
           checkVersionMismatches: true,
           ignoredDependencies: [
+            // The launcher resolves a computed native package name at runtime.
+            // The release contract validates these exact optional dependencies.
+            ...cliPlatforms.map(({ packageName }) => packageName),
             // Loaded through a computed dynamic-import specifier the static
             // graph cannot see (the registry-access credential-store keychain tier).
             "@napi-rs/keyring",

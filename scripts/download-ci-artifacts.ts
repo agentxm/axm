@@ -4,6 +4,7 @@ import * as Cause from "effect/Cause";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import { EXPECTED_BINARY_ASSETS } from "./release-checksums.js";
 import { releaseContentArtifactName } from "./release-content.js";
@@ -37,6 +38,8 @@ const program = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   yield* fs.makeDirectory(outputDir, { recursive: true });
   yield* fs.makeDirectory(npmOutputDir, { recursive: true });
+  const path = yield* Path.Path;
+  const stage = yield* fs.makeTempDirectoryScoped({ prefix: "axm-ci-binaries-" });
   for (const name of [...binaries, content, npm])
     yield* runReleaseCommand("gh", [
       "run",
@@ -47,12 +50,15 @@ const program = Effect.gen(function* () {
       "--name",
       name,
       "--dir",
-      name === npm ? npmOutputDir : outputDir,
+      name === npm ? npmOutputDir : name === content ? outputDir : stage,
     ]);
+  for (const binary of EXPECTED_BINARY_ASSETS)
+    yield* fs.copyFile(path.join(stage, binary), path.join(outputDir, binary));
 });
 
 NodeRuntime.runMain(
   program.pipe(
+    Effect.scoped,
     Effect.provide(NodeServices.layer),
     Effect.tapCause((cause) => Console.error(Cause.pretty(cause))),
   ),

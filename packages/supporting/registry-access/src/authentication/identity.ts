@@ -11,18 +11,27 @@
 
 import type * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import { RegistryRequestAuthorization } from "@agentxm/registry-client";
+import type { HttpRegistryEndpoint } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
 
 import type { Handle } from "@agentxm/extension-model/unstable/extensions/handle";
 
 import { AuthClient } from "./auth-client.js";
 import type { TokenPermissions } from "./tokens/permissions.js";
 import { isRejectedCredential, signedOut } from "./errors.js";
-import { hasRequestCredential, resolveRequiredToken } from "../credentials/token-resolution.js";
+import { resolveRequiredToken } from "../credentials/token-resolution.js";
 import type { SelectedRegistry } from "./selected-registry.js";
-import type {
-  HttpRegistryEndpoint,
-  RegistryEndpoint,
-} from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
+
+/** A recovery hint can use the outcome of an earlier request, never initiate a lookup. */
+export const observedRegistryCredential = (
+  endpoint: HttpRegistryEndpoint,
+): Effect.Effect<"unknown" | "absent" | "present"> =>
+  Effect.gen(function* () {
+    const authorization = yield* Effect.serviceOption(RegistryRequestAuthorization);
+    if (Option.isNone(authorization)) return "unknown";
+    return yield* authorization.value.observedCredential(endpoint);
+  });
 
 /** The Registry's canonical answer to "who is this credential". */
 interface RegistryIdentity {
@@ -84,17 +93,6 @@ export const requireSignedIn = Effect.fn("Identity.requireSignedIn")(function* (
 ) {
   yield* resolveRequiredToken(registry.endpoint, registry.defaultEndpoint);
 });
-
-/**
- * Whether this invocation carries a credential at all.
- *
- * Reads that a signed-out person may legitimately make still answer; this
- * only decides whether signing in is worth offering as a recovery, so it is
- * decided offline and a storage failure reads as signed out rather than
- * becoming the result.
- */
-export const isSignedIn = (endpoint: HttpRegistryEndpoint, defaultEndpoint: RegistryEndpoint) =>
-  hasRequestCredential(endpoint, defaultEndpoint).pipe(Effect.catch(() => Effect.succeed(false)));
 
 /** The token an invocation would present to the selected Registry. */
 export const currentToken = Effect.fn("Identity.currentToken")(function* (

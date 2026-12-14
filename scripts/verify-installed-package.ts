@@ -1,3 +1,6 @@
+import platforms from "@agentxm/cli-maintenance/platforms.json" with { type: "json" };
+import * as Schema from "effect/Schema";
+import { verifyPackageBinary } from "./verify-package-binary.js";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Cause from "effect/Cause";
@@ -30,6 +33,26 @@ export const installedVerificationCommand = (
       })
     : ChildProcess.make(command, args, { cwd: options.cwd, env: options.env, extendEnv: false });
 
+// pnpm can install each global under a distinct directory. npx uses
+// a per-invocation cache. Search only this verification's fresh prefix,
+// stopping at the first project level that owns the requested package.
+const verifyPrefix = Effect.fnUntraced(function* (prefix: string, digest: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const roots = [prefix];
+  for (const candidate of roots) {
+    const wrapper = path.join(candidate, "node_modules", "axm.sh");
+    if (yield* fs.exists(path.join(wrapper, "package.json"))) {
+      return yield* verifyPackageBinary(wrapper, digest);
+    }
+    for (const entry of yield* fs.readDirectoryEntries(candidate)) {
+      if (entry.type === "Directory" && entry.name !== "node_modules")
+        roots.push(path.join(candidate, entry.name));
+    }
+  }
+  return yield* new VerificationFailed({ detail: "axm.sh wrapper missing from the clean prefix." });
+});
+
 export const verifyInstalledPackage = Effect.fnUntraced(function* (
   args: ReadonlyArray<string>,
   environment: Readonly<Record<string, string | undefined>> = process.env,
@@ -52,7 +75,7 @@ export const verifyInstalledPackage = Effect.fnUntraced(function* (
   const env: Record<string, string | undefined> = {
     ...environment,
     AXM_NO_UPDATE_CHECK: "1",
-    AXM_TELEMETRY_DISABLED: "1",
+    AXM_TELEMETRY: "0",
   };
   if (windows) {
     // Windows inherits PATH case-insensitively, including the common `Path`
@@ -69,6 +92,13 @@ export const verifyInstalledPackage = Effect.fnUntraced(function* (
   delete env["FORCE_COLOR"];
   delete env["CLICOLOR_FORCE"];
   const reference = `axm.sh@${version}`;
+  const expected = environment["AXM_BINARY_DIGESTS"];
+  const digests =
+    expected === undefined
+      ? undefined
+      : yield* Schema.decodeUnknownEffect(
+          Schema.fromJsonString(Schema.Record(Schema.String, Schema.String)),
+        )(expected);
   yield* Effect.acquireUseRelease(
     fs.makeTempDirectory({ prefix: "axm-installed-package-" }),
     (root) =>
@@ -142,11 +172,43 @@ export const verifyInstalledPackage = Effect.fnUntraced(function* (
             reference,
           ]);
         }
+        const host = platforms.find(
+          (target) => target.platform === platform && target.arch === process.arch,
+        );
+        const digest = host && digests?.[host.binaryName];
+        if (digests !== undefined) {
+          if (!digest)
+            return yield* new VerificationFailed({ detail: "Missing verified executable digest." });
+          const prefix =
+            manager === "npm" ? path.join(root, windows ? "" : "lib") : path.join(root, "global");
+          yield* verifyPrefix(prefix, digest);
+        }
         yield* execute(
           windows ? path.join(root, "axm.cmd") : path.join(root, "bin", "axm"),
           ["--version"],
           true,
         );
+        if (platform === "darwin" && digest) {
+          if (manager === "npm") {
+            const cache = path.join(root, "npm-cache");
+            env["npm_config_cache"] = cache;
+            const run = ["--yes", "--package", reference, "--", "axm", "--version"];
+            yield* execute("npx", run, true);
+            yield* verifyPrefix(path.join(cache, "_npx"), digest);
+            yield* execute("npx", ["--offline", ...run], true);
+          } else if (manager === "pnpm") {
+            yield* fs.writeFileString(
+              path.join(cwd, "package.json"),
+              JSON.stringify({
+                private: true,
+                dependencies: { "axm.sh": version },
+              }),
+            );
+            yield* execute("pnpm", ["install", "--ignore-scripts", "--no-frozen-lockfile"]);
+            yield* verifyPackageBinary(path.join(cwd, "node_modules", "axm.sh"), digest);
+            yield* execute("pnpm", ["exec", "axm", "--version"], true);
+          }
+        }
       }),
     (root) =>
       fs

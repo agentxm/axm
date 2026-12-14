@@ -204,7 +204,7 @@ describe("credential operations preserve committed credentials", () => {
   );
 
   describe("reads after a native keychain call see the file as it is then", () => {
-    it.live("keeps a Registry written while the keychain write failed", () =>
+    it.live("reports the failed keychain write and leaves concurrent file updates intact", () =>
       Effect.gen(function* () {
         let file = "";
         const fixture = yield* storeFixture({
@@ -222,7 +222,7 @@ describe("credential operations preserve committed credentials", () => {
         });
         file = fixture.file;
         const observed = yield* fixture.run(save);
-        expect(Exit.isSuccess(observed.exit)).toBe(true);
+        expect(Exit.isFailure(observed.exit)).toBe(true);
         expect(
           Object.keys(decodeCredentialText(readCredentialText(file)).registries).sort(),
         ).toEqual([foreignRegistry, otherRegistry, registry].sort());

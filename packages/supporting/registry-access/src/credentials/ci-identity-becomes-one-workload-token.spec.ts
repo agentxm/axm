@@ -185,15 +185,20 @@ describe("GitHub Actions identity", () => {
     () => {
       const world = makeWorld({ idToken: "issued", exchange: "issued", readStatus: 200 });
       return Effect.gen(function* () {
+        const authorization = yield* RegistryRequestAuthorization;
+        const endpoint = decodeHttpRegistryEndpointSync(registry);
+        expect(yield* authorization.observedCredential(endpoint)).toBe("unknown");
         // A read before any command needed a credential goes out anonymously
         // and asks nothing of GitHub.
         yield* read(registry);
+        expect(yield* authorization.observedCredential(endpoint)).toBe("absent");
         expect(world.observed.idTokenRequests).toEqual([]);
         expect(world.observed.exchanges).toEqual([]);
 
         expect(yield* currentToken(selected)).toBe("fixture-workload-token");
         yield* read(registry);
         yield* read(otherRegistry);
+        expect(yield* authorization.observedCredential(endpoint)).toBe("present");
         expect(yield* currentToken(selected)).toBe("fixture-workload-token");
         // The workload token is held under the default Registry's key, so an
         // equivalent spelling of it finds the same token without exchanging.

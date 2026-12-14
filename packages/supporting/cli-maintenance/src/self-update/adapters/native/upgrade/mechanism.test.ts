@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { Homebrew, Script, Unknown } from "../../../domain/index.js";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -19,13 +20,26 @@ describe("delegated upgrades", () => {
       const trial = yield* runUpgradeTrial({
         method: new Unknown({
           reason: "ambiguous",
-          detectionSource: "module-url",
-          evidence: ["module-url:file:///legacy/node_modules/axm.sh/dist/main.js"],
+          detectionSource: "package-layout",
+          launcher: {
+            path: join(process.cwd(), "bin", "axm"),
+            realPath: join(
+              process.cwd(),
+              "node_modules",
+              "axm.sh",
+              "dist",
+              "src",
+              "npm-launcher.js",
+            ),
+          },
           confidence: "low",
         }),
         respond: (invocation: SubprocessInvocation) => {
           if (invocation.executable === "npm" && invocation.args.join(" ") === "root -g") {
-            return commandExited(`${process.cwd()}\n`);
+            return commandExited(join(process.cwd(), "node_modules"));
+          }
+          if (invocation.executable === "npm" && invocation.args.join(" ") === "prefix -g") {
+            return commandExited(process.cwd());
           }
           if (
             (invocation.executable === "pnpm" && invocation.args.join(" ") === "root -g") ||

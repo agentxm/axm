@@ -21,6 +21,7 @@ import { getOutput } from "./test-helpers.js";
 export const executionBinding = {
   requirements: [
     "system/installability/product-installs-through-supported-channels",
+    "system/installability/channels-share-the-verified-executable",
     "system/installability/native-installers-use-selected-directory",
     "system/installability/native-installers-explain-shell-access",
     "system/compatibility/supported-platform-matrix",
@@ -213,6 +214,12 @@ const createWindowsEnv = (
 };
 
 const verifyInstalledBinary = async (binaryPath: string) => {
+  const digest = (file: string) =>
+    crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+  const source = productionDistribution
+    ? parseJsonObject(process.env["AXM_BINARY_DIGESTS"] ?? "")[path.basename(fixtureBinaryPath)]
+    : digest(fixtureBinaryPath);
+  expect(digest(binaryPath)).toBe(source);
   const runBinary = createBinaryRunner(binaryPath);
   const result = await runBinary(["--version"]);
 

@@ -19,8 +19,8 @@ NodeRuntime.runMain(
     );
     return yield* Effect.gen(function* () {
       const version = yield* readReleaseVersion;
-      yield* produceReleaseCohort(version, commit, output);
-      yield* validateReleaseCohort(output, version, commit);
+      const digests = yield* produceReleaseCohort(version, commit, output);
+      yield* validateReleaseCohort(output, version, commit, digests);
       yield* Console.log(`Produced verified npm cohort ${version} for ${commit}.`);
     }).pipe(Effect.provide(releaseSnapshotLayer()));
   }).pipe(

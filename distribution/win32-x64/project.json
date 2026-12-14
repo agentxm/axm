@@ -1,0 +1,7 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "axm-win32-x64",
+  "projectType": "library",
+  "root": "distribution/win32-x64",
+  "tags": ["release:cli"]
+}

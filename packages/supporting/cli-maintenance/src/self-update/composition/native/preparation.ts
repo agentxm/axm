@@ -1,3 +1,5 @@
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import {
@@ -16,7 +18,12 @@ const InstallationInspectionLive = Layer.effect(
   InstallationInspection,
   Effect.gen(function* () {
     const run = makeCommandRunner(yield* Subprocess, (yield* UpgradeExecutionObserver).command);
-    return makeInstallationInspection(yield* InstallMethod, run);
+    return makeInstallationInspection(
+      yield* FileSystem.FileSystem,
+      yield* Path.Path,
+      yield* InstallMethod,
+      run,
+    );
   }),
 );
 

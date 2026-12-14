@@ -11,7 +11,6 @@ export {
   Unknown,
   InstallMethodLiteral,
   type DetectionSource,
-  type InstallMethodName,
   type InstallMethodType,
 } from "./installation.js";
 export {

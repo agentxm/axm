@@ -19,7 +19,6 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import { authVariableIsSet, readAuthVariable } from "../adapters/environment.js";
 
-import type { Handle } from "@agentxm/extension-model/unstable/extensions/handle";
 import type {
   HttpRegistryEndpoint,
   RegistryEndpoint,
@@ -55,25 +54,6 @@ const makeStoredTokenSource = (
     refresh_token: credentials.refresh_token,
     expires_at: credentials.expires_at,
     endpoint,
-  });
-
-/**
- * Read the locally-stored user handle for a Registry.
- *
- * Offline only — does not call the registry. Returns Option.none() when
- * persisted credentials are unsupported, no credentials are stored, or the
- * stored entry has no handle.
- */
-export const getCurrentUserHandle = (
-  endpoint: HttpRegistryEndpoint,
-): Effect.Effect<Option.Option<Handle>, RegistryAccessFailed, CredentialStore> =>
-  Effect.gen(function* () {
-    const store = yield* CredentialStore;
-    if (!store.allowsPersistedCredentials) {
-      return Option.none<Handle>();
-    }
-    const stored = yield* store.load(credentialKey(endpoint));
-    return Option.map(stored, (credentials) => credentials.handle);
   });
 
 /**
@@ -187,23 +167,6 @@ export const ambientCredentialSource: Effect.Effect<
     ? Option.some("github-actions" as const)
     : Option.none();
 });
-
-/**
- * Whether an invocation carries a credential for a Registry, decided offline:
- * the same sources in the same precedence as `resolveRequestToken`, except
- * that a GitHub Actions identity counts as present without being exchanged.
- */
-export const hasRequestCredential = (
-  endpoint: HttpRegistryEndpoint,
-  defaultEndpoint: RegistryEndpoint,
-): Effect.Effect<boolean, RegistryAccessFailed, CredentialStore> =>
-  Effect.gen(function* () {
-    if (ambientEligible(endpoint, defaultEndpoint)) {
-      if (Option.isSome(yield* resolveExplicitToken)) return true;
-      if (Option.isSome(yield* githubActionsIdentity)) return true;
-    }
-    return Option.isSome(yield* resolveStoredToken(endpoint));
-  });
 
 /**
  * The token the transport presents on a request, without starting an

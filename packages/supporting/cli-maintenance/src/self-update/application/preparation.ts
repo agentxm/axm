@@ -61,7 +61,9 @@ export const prepareUpgrade: (
       suggestions: [
         {
           description:
-            "Reinstall AXM with the script installer, Homebrew, npm, pnpm, or Yarn Classic, then retry.",
+            inspected.method.detectionSource === "package-layout"
+              ? "Update the project's axm.sh pin or select a version in your package manager. Global ownership could not be verified."
+              : "Reinstall AXM with the script installer, Homebrew, npm, pnpm, or Yarn Classic, then retry.",
         },
       ],
     });

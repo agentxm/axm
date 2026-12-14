@@ -2645,6 +2645,21 @@ Machine consumers can drive AgentXM surfaces non-interactively with complete, sc
 - Additional evidence: process via [`apps/cli-e2e/src/auth.e2e.test.ts`](../apps/cli-e2e/src/auth.e2e.test.ts) — This Vitest entrypoint executes the imported cli-commands/auth/token/token.e2e.ts scenarios through real CLI processes. They observe raw/JSON token stdout. Imported source bytes remain part of the repository execution inputs; this binding attributes evidence to the selected entrypoint, not to an import alone.
 - Source: [`packages/supporting/registry-access/src/credentials/credentials-follow-explicit-source-precedence.spec.ts`](../packages/supporting/registry-access/src/credentials/credentials-follow-explicit-source-precedence.spec.ts)
 
+##### Only Registry work and authentication require credentials
+
+- Requirement: `cli/credentials/access-follows-work`
+- Owner: `registry-access`
+- Statement: AXM shall leave stored sessions and workload exchange untouched during local operations, release checks and recovery suggestions, using only the credential evidence already obtained for the relevant Registry when offering sign-in guidance.
+- Class: functional
+- Role: experience
+- Product goals: `machine-automation`, `actionable-diagnostics`
+- Boundary: memory; selection: per-change
+- Boundary rationale: The live authorization service observes per-origin evidence over a recording credential store. Compiled commands bind separate evidence for local operations.
+- Methods: example
+- Derived from: `cli/reads-carry-the-invocations-credential`
+- Additional evidence: binary via [`apps/cli-e2e/src/binary-local-tracing.e2e.test.ts`](../apps/cli-e2e/src/binary-local-tracing.e2e.test.ts) — Runs the compiled CLI with a real local collector, checks disabled and enabled export, verifies stdout/stderr/exit equivalence, and proves ambient proxy settings do not redirect diagnostic traffic.
+- Source: [`packages/supporting/registry-access/src/adapters/credential-access-follows-work.spec.ts`](../packages/supporting/registry-access/src/adapters/credential-access-follows-work.spec.ts)
+
 ##### Environments without session storage require explicit tokens
 
 - Requirement: `cli/disabled-credential-persistence-requires-explicit-token`
@@ -2954,6 +2969,22 @@ AXM works on every supported operating system, runtime, shell, and filesystem.
 - Source: [`packages/supporting/registry-access/src/authentication/chooses-device-code-where-no-browser-can-open.spec.ts`](../packages/supporting/registry-access/src/authentication/chooses-device-code-where-no-browser-can-open.spec.ts)
 
 #### Quality
+
+##### Installation channels deliver one verified executable per version and target
+
+- Requirement: `system/installability/channels-share-the-verified-executable`
+- Owner: `axm`
+- Statement: For each supported release target the native installers, Homebrew where supported and the exact-version optional package selected by axm.sh shall deliver the same verified executable bytes, with the npm launcher preserving process input, output and termination and refusing unsupported or incomplete installations before running AXM.
+- Class: quality (installability)
+- Role: experience
+- Product goals: `platform-reach`, `trustworthy-distribution`
+- Boundary: repository; selection: per-change
+- Boundary rationale: The package selectors, dependency ordering and producer records are checked against the declared release inventory. Bound binary and installed executions verify process behavior and installed digests.
+- Methods: contract, example
+- Derived from: `system/installability/product-installs-through-supported-channels`
+- Additional evidence: binary via [`apps/cli-e2e/src/binary-launcher.e2e.test.ts`](../apps/cli-e2e/src/binary-launcher.e2e.test.ts) — The compiled platform artifact runs through the built launcher in an isolated package layout. A controlled process independently observes argument, input and interruption behavior.
+- Additional evidence: installed via [`apps/cli-e2e/src/install-verification.e2e.test.ts`](../apps/cli-e2e/src/install-verification.e2e.test.ts) — Runs the installer scripts on the selected shell against a controlled layout or, when explicitly selected, the production distribution with latest and exact version selection. Checks checksum-specific rejection, custom destination placement, executable PATH and absolute-path guidance, and a working installed product. Profile and prior-binary preservation remain observations beyond the installation owner's current meaning.
+- Source: [`scripts/channels-share-the-verified-executable.spec.ts`](../scripts/channels-share-the-verified-executable.spec.ts)
 
 ##### POSIX installer retries failed release downloads
 
@@ -7091,6 +7122,7 @@ Machine consumers can drive AgentXM surfaces non-interactively with complete, sc
 - Boundary rationale: The in-process CLI handler composes production workspace services over native temporary project and user directories; recorded output is observed alongside persisted state.
 - Methods: contract, decision-table
 - Derived from: `cli/lockfile-version-errors-expose-structured-problem`
+- Additional evidence: binary via [`apps/cli-e2e/src/binary-launcher.e2e.test.ts`](../apps/cli-e2e/src/binary-launcher.e2e.test.ts) — The compiled platform artifact runs through the built launcher in an isolated package layout. A controlled process independently observes argument, input and interruption behavior.
 - Additional evidence: process via [`apps/cli-e2e/src/diagnostic-controls-select-the-requested-detail.e2e.test.ts`](../apps/cli-e2e/src/diagnostic-controls-select-the-requested-detail.e2e.test.ts) — Only a real process shows the selected detail reaching rendered stderr: the built CLI parses the global flags itself, reads the environment it was given, and renders cause and stack through the production error screen.
 - Additional evidence: process via [`apps/cli-e2e/src/smoke.e2e.test.ts`](../apps/cli-e2e/src/smoke.e2e.test.ts) — Observes the shipped process streams under --json: exactly one stdout document per invocation, NDJSON diagnostics on stderr, and the redacted error envelope for failing and defect invocations — channel separation the in-memory renderer capture cannot prove.
 - Additional evidence: process via [`apps/cli-e2e/src/workspace-lockfile-rejections.e2e.test.ts`](../apps/cli-e2e/src/workspace-lockfile-rejections.e2e.test.ts) — Proves the shipped command wiring emits exit 9 and one structured error document, refuses a newer axm.lock with upgrade guidance without changing project bytes, and preserves typed tool values through an install while rejecting an unrepresentable value without overwriting prior bytes.
@@ -8588,11 +8620,11 @@ AXM works on every supported operating system, runtime, shell, and filesystem.
 
 #### Functional
 
-##### Standalone Apple desktop credentials use the native keychain with diagnosable fallback
+##### Mac installations share native credentials and respect access failures
 
 - Requirement: `cli/credentials/native-keychain-packaging`
 - Owner: `registry-access`
-- Statement: Supported standalone Apple desktop binaries shall write, read, and delete credentials through an accessible OS keychain without file fallback, while module-load and keychain-access failures shall carry distinct sanitized reasons and preserve restricted-file fallback integrity.
+- Statement: Supported Mac installations shall share credentials across copies of the same executable through the OS keychain, allow restricted-file recovery for a missing item or unavailable module, and stop with a sanitized error on native access failure without choosing or overwriting another credential.
 - Class: functional
 - Role: supporting
 - Product goals: `platform-reach`, `actionable-diagnostics`
@@ -8975,7 +9007,7 @@ Publishing and acquiring extensions preserves integrity, provenance, and immutab
 
 - Requirement: `cli/upgrade/ownership-precedes-release-selection`
 - Owner: `cli-maintenance`
-- Statement: Upgrade shall identify the installation owner before performing canonical release selection so unresolved ownership fails without an unnecessary release-authority request and every later availability and mutation decision is installer-specific.
+- Statement: Upgrade shall identify the installation owner before performing canonical release selection so unresolved ownership fails without an unnecessary release-authority request and every later availability and mutation decision is installer-specific, leaving project pins and temporary installs untouched.
 - Class: constraint
 - Role: supporting
 - Product goals: `trustworthy-distribution`, `actionable-diagnostics`
@@ -9073,7 +9105,7 @@ Publishing and acquiring extensions preserves integrity, provenance, and immutab
 
 - Requirement: `system/process/stable-cli-verifies-clean-package-installs`
 - Owner: `axm`
-- Statement: A stable CLI release shall verify that its published npm package executes from clean global npm, pnpm, and Yarn Classic installations and reports the exact release version; failure of any declared verification shall prevent the release from being reported complete.
+- Statement: A stable CLI release shall verify that clean global npm, pnpm and Yarn Classic installations, plus a pnpm project pin and temporary npx install on a Mac, run the verified executable and report the exact release version before claiming completion.
 - Class: process
 - Role: supporting
 - Product goals: `trustworthy-distribution`, `dependable-change-process`

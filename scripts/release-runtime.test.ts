@@ -128,6 +128,11 @@ describe("release cohort configuration", () => {
       expect(Reflect.get(release, "projects")).toEqual([`tag:${RELEASE_COHORT_TAG}`]);
       expect(Reflect.get(release, "projectsRelationship")).toBe("fixed");
       expect(cohort.map(({ name }) => name).sort()).toEqual([
+        "@agentxm/axm-darwin-arm64",
+        "@agentxm/axm-darwin-x64",
+        "@agentxm/axm-linux-arm64",
+        "@agentxm/axm-linux-x64",
+        "@agentxm/axm-win32-x64",
         "@agentxm/extension-content",
         "@agentxm/extension-model",
         "@agentxm/registry-protocol",

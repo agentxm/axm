@@ -20,7 +20,7 @@ describe("release checksums", () => {
       const file = (name: string) => path.join(directory, name);
       for (const name of [...EXPECTED_BINARY_ASSETS, ...EXPECTED_CONTENT_ASSETS])
         yield* fs.writeFileString(file(name), `contents:${name}`);
-      const first = file(EXPECTED_BINARY_ASSETS[0]);
+      const first = file("axm-darwin-arm64");
       yield* fs.writeFile(first, new Uint8Array(128 * 1024 + 1));
       yield* generateReleaseChecksums(directory);
       const validate = validateReleaseAssets(directory);

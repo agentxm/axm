@@ -118,7 +118,7 @@ type KeyringEntry = {
 type KeyringEntryConstructor = new (service: string, account: string) => KeyringEntry;
 
 export class KeyringUnavailable extends Data.TaggedError("KeyringUnavailable")<{
-  readonly reason: "module-load-failed" | "keychain-access-failed";
+  readonly reason: "module-load-failed";
 }> {}
 
 type CredentialOperation = "read" | "write" | "delete";
@@ -184,6 +184,12 @@ const nativeKeyringEntry = Effect.tryPromise({
   },
   catch: () => new KeyringUnavailable({ reason: "module-load-failed" }),
 });
+
+/** The process may disallow OS prompts. Apply that policy only on first native access. */
+export const PrepareKeychain = Context.Reference<Effect.Effect<void, RegistryAccessFailed>>(
+  "@agentxm/registry-access/PrepareKeychain",
+  { defaultValue: () => Effect.void },
+);
 
 /** Native-module boundary for the owning adapter's deterministic tests. */
 export const KeyringEntryLoader = Context.Reference<
@@ -555,9 +561,23 @@ const activeCredentials = (
 
 const keychainAccount = (registryUrl: string): string => `registry:${registryUrl}`;
 
+// The native binding returns null only for absence. It does not identify user
+// refusal separately from a locked or otherwise inaccessible item. Discard the
+// provider payload and stop before another store can supply or replace it.
+const keychainAccessFailure = (operation: CredentialOperation) =>
+  new RegistryAccessFailed({
+    category: "auth",
+    detail: `Failed to ${operation} OS keychain credentials`,
+    suggestions: [{ description: "Check keychain access and retry from an interactive terminal." }],
+    cause: { _tag: "KeychainAccessFailed", operation },
+  });
+
 const readKeychainCredentialFile = (
   registryUrl: string,
-  loadKeyringEntry: Effect.Effect<KeyringEntryConstructor, KeyringUnavailable>,
+  loadKeyringEntry: Effect.Effect<
+    KeyringEntryConstructor,
+    KeyringUnavailable | RegistryAccessFailed
+  >,
 ): Effect.Effect<Option.Option<CredentialFile>, RegistryAccessFailed | KeyringUnavailable> =>
   Effect.gen(function* () {
     const Entry = yield* loadKeyringEntry;
@@ -566,7 +586,7 @@ const readKeychainCredentialFile = (
         const entry = new Entry(KEYCHAIN_SERVICE, keychainAccount(registryUrl));
         return entry.getPassword();
       },
-      catch: () => new KeyringUnavailable({ reason: "keychain-access-failed" }),
+      catch: () => keychainAccessFailure("read"),
     });
     if (content === null) return Option.none<CredentialFile>();
     return yield* decodeCredentialFileFromJsonString(content).pipe(
@@ -585,7 +605,10 @@ const readKeychainCredentialFile = (
 const writeKeychainCredentialFile = (
   registryUrl: string,
   data: CredentialFile,
-  loadKeyringEntry: Effect.Effect<KeyringEntryConstructor, KeyringUnavailable>,
+  loadKeyringEntry: Effect.Effect<
+    KeyringEntryConstructor,
+    KeyringUnavailable | RegistryAccessFailed
+  >,
 ): Effect.Effect<void, RegistryAccessFailed | KeyringUnavailable> =>
   Effect.gen(function* () {
     const encoded = yield* Schema.encodeEffect(CredentialFileSchema)(data).pipe(
@@ -605,23 +628,27 @@ const writeKeychainCredentialFile = (
         const entry = new Entry(KEYCHAIN_SERVICE, keychainAccount(registryUrl));
         entry.setPassword(content);
       },
-      catch: () => new KeyringUnavailable({ reason: "keychain-access-failed" }),
+      catch: () => keychainAccessFailure("write"),
     });
   }).pipe(observeCredentialBackend("keychain", "write"));
 
 const deleteKeychainCredentialFile = (
   registryUrl: string,
-  loadKeyringEntry: Effect.Effect<KeyringEntryConstructor, KeyringUnavailable>,
+  loadKeyringEntry: Effect.Effect<
+    KeyringEntryConstructor,
+    KeyringUnavailable | RegistryAccessFailed
+  >,
 ): Effect.Effect<void, RegistryAccessFailed> =>
   Effect.gen(function* () {
     const Entry = yield* loadKeyringEntry.pipe(
-      Effect.mapError(
-        (cause) =>
+      Effect.catchTag("KeyringUnavailable", (cause) =>
+        Effect.fail(
           new RegistryAccessFailed({
             category: "auth",
             detail: `OS keychain module could not be loaded (${cause.reason})`,
             cause,
           }),
+        ),
       ),
     );
     yield* Effect.try({
@@ -629,12 +656,7 @@ const deleteKeychainCredentialFile = (
         const entry = new Entry(KEYCHAIN_SERVICE, keychainAccount(registryUrl));
         entry.deletePassword();
       },
-      catch: () =>
-        new RegistryAccessFailed({
-          category: "auth",
-          detail: "Failed to delete OS keychain credentials",
-          cause: new KeyringUnavailable({ reason: "keychain-access-failed" }),
-        }),
+      catch: () => keychainAccessFailure("delete"),
     });
   }).pipe(observeCredentialBackend("keychain", "delete"));
 
@@ -668,9 +690,9 @@ const detectEnvironment = Effect.gen(function* () {
 /**
  * Select storage tier based on detected environment.
  *
- * Use OS keychain by default, falling back to the restricted file backend when
- * keychain access is unavailable. Whether persistence is allowed is a separate
- * policy decision.
+ * Containers, remote shells and the development runtime use the restricted
+ * file backend directly. The default native tier permits file recovery on
+ * absence or an unavailable module. CI disallows persistence independently.
  */
 const selectTier = (env: EnvironmentInfo): StorageTier =>
   env.isContainer || env.isCI || env.isSSH || env.isGenericBunExecutable
@@ -692,7 +714,8 @@ export const CredentialStoreLive = Layer.effect(
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const keyringEntry = yield* KeyringEntryLoader;
+    const prepareKeychain = yield* Effect.cached(yield* PrepareKeychain);
+    const keyringEntry = (yield* KeyringEntryLoader).pipe(Effect.tap(() => prepareKeychain));
     const homeDir = yield* resolveUserHome().pipe(
       Effect.mapError(
         (cause) =>
@@ -746,14 +769,8 @@ export const CredentialStoreLive = Layer.effect(
         }
       });
 
-    // A read falls back silently. The auth middleware looks a credential up
-    // for every request origin, so a read happens on commands that never
-    // authenticate — `axm upgrade` reads the store on its way to GitHub. On a
-    // host without a reachable keychain that made an environment fact into a
-    // per-request warning on unrelated commands, and the fallback changes
-    // neither the outcome nor the reader's next action. The write below is
-    // where the tier matters, because there a credential lands in a file
-    // instead of the keychain.
+    // Only a missing entry or an unavailable module permits a file read.
+    // Once the native operation starts, a failure must reach the caller.
     const loadCredentialFile = (registryUrl: string, readFile = readStoredFile) =>
       storageTier === "keychain"
         ? readKeychainCredentialFile(registryUrl, keyringEntry).pipe(

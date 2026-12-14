@@ -32,6 +32,21 @@ describe("release cohort derivation", () => {
     expect(cohort.map(({ name }) => name)).toEqual(["@scope/model"]);
   });
 
+  it("orders optional platform packages before their consumer even when the name sorts later", () => {
+    const cohort = resolveReleaseCohort(
+      snapshotOf({
+        "apps/cli/project.json": project("cli", ["release:cli"]),
+        "apps/cli/package.json": JSON.stringify({
+          name: "axm.sh",
+          optionalDependencies: { "zz-native": "workspace:*" },
+        }),
+        "distribution/host/project.json": project("native", ["release:cli"]),
+        "distribution/host/package.json": manifest("zz-native"),
+      }),
+    );
+    expect(cohort.map(({ name }) => name)).toEqual(["zz-native", "axm.sh"]);
+  });
+
   it("orders every member after the cohort members it depends on", () => {
     const cohort = resolveReleaseCohort(
       snapshotOf({

@@ -1,0 +1,7 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "axm-linux-x64",
+  "projectType": "library",
+  "root": "distribution/linux-x64",
+  "tags": ["release:cli"]
+}

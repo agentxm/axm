@@ -18,6 +18,7 @@ const stableDiagnosticOutput = (output: string, succeeds: boolean) => {
 export const executionBinding = {
   requirements: [
     "cli/local-tracing-describes-operation-work",
+    "cli/credentials/access-follows-work",
     "cli/local-tracing-stays-local-and-private",
     "cli/local-tracing-preserves-outcomes",
     "cli/local-tracing-identifies-invocations",
@@ -146,6 +147,7 @@ describe("compiled local tracing", () => {
       }
       expect(payloads.join("")).toContain("axm.cli.invocation");
       expect(payloads.join("")).not.toContain(root.path);
+      expect(payloads.join("")).not.toContain("axm.auth.credential-backend");
     } finally {
       try {
         await close?.();
@@ -155,3 +157,72 @@ describe("compiled local tracing", () => {
     }
   });
 });
+
+it("does not touch saved credentials for local work or failure guidance", async () => {
+  const root = createTempDir();
+  const spans: string[] = [];
+  const server = http.createServer((request, response) => {
+    request.on("data", (chunk: unknown) => {
+      spans.push(String(chunk));
+    });
+    request.on("end", () => response.writeHead(200).end());
+  });
+  try {
+    const listener = await startHttpFixture(server);
+    try {
+      const run = createBinaryRunner(resolveBinaryPath(process.env));
+      const invoke = (args: readonly string[]) =>
+        run([...args, "--json"], {
+          cwd: root.path,
+          env: {
+            AXM_USER_HOME: root.path,
+            HOME: root.path,
+            USERPROFILE: root.path,
+            AXM_NO_UPDATE_CHECK: "1",
+            AXM_TELEMETRY: "0",
+            AXM_TOKEN: undefined,
+            AXM_TOKEN_FILE: undefined,
+            // Use a private file store for the positive control on every host.
+            SSH_CLIENT: "fixture",
+            AXM_TRACE: "1",
+            AXM_TRACE_ENDPOINT: `${listener.url}/v1/traces`,
+          },
+        });
+      const setup = await invoke([
+        "init",
+        "--yes",
+        "--scope",
+        "project",
+        "--agent",
+        "claude-code",
+        "--non-interactive",
+      ]);
+      expect(setup.exitCode, setup.stdout).toBe(0);
+      expect(spans.join("")).not.toContain("axm.auth.credential-backend");
+      for (const args of [
+        ["--help"],
+        ["help", "machine-output-schema"],
+        ["knowledge", "concepts", "query"],
+        ["skills", "new", "without-owner"],
+        ["sync", "--non-interactive"],
+      ]) {
+        const before = spans.length;
+        const result = await invoke(args);
+        expect(spans.length, args.join(" ")).toBeGreaterThan(before);
+        const trace = spans.slice(before).join("");
+        expect(trace).toContain("axm.cli.invocation");
+        expect(trace).not.toContain("axm.auth.credential-backend");
+        expect(trace).not.toContain("WorkloadCredentials.tokenFor");
+        if (args[0] === "skills") expect(result.stdout).toContain("owner");
+        if (args[0] === "sync") expect(result.exitCode, result.stdout).toBe(0);
+      }
+      const beforeIdentity = spans.length;
+      await invoke(["whoami"]);
+      expect(spans.slice(beforeIdentity).join("")).toContain("axm.auth.credential-backend");
+    } finally {
+      await listener.close();
+    }
+  } finally {
+    root.cleanup();
+  }
+}, 60_000);

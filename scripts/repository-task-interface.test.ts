@@ -243,6 +243,8 @@ describe("repository task interface", () => {
       "release-prepare-candidate",
       "reconcile-github-release",
       "publish-bootstrap-prerelease",
+      "produce-preview",
+      "record-release-binary",
       "specification-verdict",
       "distribute-release",
       "produce-release-content",

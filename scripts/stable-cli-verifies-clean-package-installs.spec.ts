@@ -7,7 +7,7 @@ export const specification = defineSpecification({
   requirement: "system/process/stable-cli-verifies-clean-package-installs",
   title: "Stable CLI verifies clean package-manager installs",
   statement:
-    "A stable CLI release shall verify that its published npm package executes from clean global npm, pnpm, and Yarn Classic installations and reports the exact release version; failure of any declared verification shall prevent the release from being reported complete.",
+    "A stable CLI release shall verify that clean global npm, pnpm and Yarn Classic installations, plus a pnpm project pin and temporary npx install on a Mac, run the verified executable and report the exact release version before claiming completion.",
   class: "process",
   role: "supporting",
   goals: ["trustworthy-distribution", "dependable-change-process"],
@@ -34,6 +34,9 @@ describe("Stable CLI package installation", () => {
           { os: "ubuntu-latest", manager: "npm" },
           { os: "ubuntu-latest", manager: "pnpm" },
           { os: "ubuntu-latest", manager: "yarn" },
+          { os: "macos-latest", manager: "npm" },
+          { os: "macos-latest", manager: "pnpm" },
+          { os: "windows-latest", manager: "npm" },
         ]),
       );
       expect(

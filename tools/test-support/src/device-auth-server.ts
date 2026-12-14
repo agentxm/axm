@@ -73,6 +73,7 @@ export const startDeviceAuthServer = ({
 } = {}) =>
   Effect.gen(function* () {
     let outcome = initialOutcome;
+    let rejectIdentity = false;
     const initialTokens = [seededToken, ...additionalTokens.map((id) => ({ ...seededToken, id }))];
     let tokens: Array<typeof FixtureToken.Type> = [...initialTokens];
     const requests: DeviceAuthRequest[] = [];
@@ -144,7 +145,9 @@ export const startDeviceAuthServer = ({
           sendJson(200, {});
           return;
         }
-        if (request.headers.authorization !== `Bearer ${sessionToken}`) {
+        const expired = rejectIdentity && pathname === "/v1/auth/me";
+        if (expired) rejectIdentity = false;
+        if (expired || request.headers.authorization !== `Bearer ${sessionToken}`) {
           sendJson(401, {
             type: "https://registry.agentxm.ai/v1/problems/unauthorized",
             code: "unauthorized",
@@ -211,6 +214,10 @@ export const startDeviceAuthServer = ({
       setOutcome: (next: DeviceOutcome) => {
         outcome = next;
       },
+      /** Refuse one identity read so a stored session must renew. */
+      rejectNextIdentity: () => {
+        rejectIdentity = true;
+      },
       /** Requests handled since startup or reset, in order. */
       requests: (): ReadonlyArray<DeviceAuthRequest> => requests.map((request) => ({ ...request })),
       /** Read the current poll outcome and token set. */
@@ -218,6 +225,7 @@ export const startDeviceAuthServer = ({
       /** Restore seeded state and clear the request log between runs. */
       reset: Effect.sync(() => {
         outcome = initialOutcome;
+        rejectIdentity = false;
         tokens = [...initialTokens];
         requests.length = 0;
       }),

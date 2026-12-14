@@ -19,9 +19,9 @@ import { credentialFileFixture, credentialKeyOf } from "./test-helpers.js";
 
 export const specification = defineSpecification({
   requirement: "cli/credentials/native-keychain-packaging",
-  title: "Standalone Apple desktop credentials use the native keychain with diagnosable fallback",
+  title: "Mac installations share native credentials and respect access failures",
   statement:
-    "Supported standalone Apple desktop binaries shall write, read, and delete credentials through an accessible OS keychain without file fallback, while module-load and keychain-access failures shall carry distinct sanitized reasons and preserve restricted-file fallback integrity.",
+    "Supported Mac installations shall share credentials across copies of the same executable through the OS keychain, allow restricted-file recovery for a missing item or unavailable module, and stop with a sanitized error on native access failure without choosing or overwriting another credential.",
   class: "functional",
   role: "supporting",
   goals: ["platform-reach", "actionable-diagnostics"],
@@ -92,32 +92,25 @@ const keychainFixture = (loadFailure = false) =>
   });
 
 describe("Credential keychain and restricted-file ownership", () => {
-  for (const reason of ["module-load-failed", "keychain-access-failed"] as const) {
-    it.live(
-      `identifies ${reason} without exposing native payloads and preserves secure fallback`,
-      () =>
-        Effect.gen(function* () {
-          const fixture = yield* keychainFixture(reason === "module-load-failed");
-          fixture.unavailable.add("read");
-          fixture.unavailable.add("write");
-          const messages: Array<unknown> = [];
-          const logger = Logger.make((entry) => {
-            messages.push(entry.message);
-          });
-          yield* Effect.gen(function* () {
-            const store = yield* CredentialStore;
-            yield* store.save(registry, handle, credentials);
-            expect(Option.getOrThrow(yield* store.load(registry)).access_token).toBe(
-              credentials.access_token,
-            );
-          }).pipe(Effect.provide(Layer.merge(fixture.nativeLayer, Logger.layer([logger]))));
-          expect(JSON.stringify(messages)).toContain(`OS keychain unavailable (${reason})`);
-          expect(JSON.stringify(messages)).not.toContain("fixture-sensitive-native-payload");
-          expect(JSON.stringify(messages)).not.toContain(credentials.access_token);
-          expect((yield* fixture.fs.stat(fixture.file)).mode & 0o777).toBe(0o600);
-        }).pipe(Effect.provide(NodeServices.layer)),
-    );
-  }
+  it.live("diagnoses a missing native module and protects the fallback file", () =>
+    Effect.gen(function* () {
+      const fixture = yield* keychainFixture(true);
+      const messages: Array<unknown> = [];
+      const logger = Logger.make((entry) => {
+        messages.push(entry.message);
+      });
+      yield* Effect.gen(function* () {
+        const store = yield* CredentialStore;
+        yield* store.save(registry, handle, credentials);
+        expect(Option.getOrThrow(yield* store.load(registry)).access_token).toBe(
+          credentials.access_token,
+        );
+      }).pipe(Effect.provide(Layer.merge(fixture.nativeLayer, Logger.layer([logger]))));
+      expect(JSON.stringify(messages)).toContain("OS keychain unavailable (module-load-failed)");
+      expect(JSON.stringify(messages)).not.toContain(credentials.access_token);
+      expect((yield* fixture.fs.stat(fixture.file)).mode & 0o777).toBe(0o600);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
 
   it.live("does not include token values in a credential decoding failure", () =>
     Effect.gen(function* () {
@@ -178,23 +171,39 @@ describe("Credential keychain and restricted-file ownership", () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  it.live("keeps the unavailable-keychain fallback without replacing another Registry", () =>
-    Effect.gen(function* () {
-      const fixture = yield* keychainFixture();
-      yield* Effect.flatMap(CredentialStore, (store) =>
-        store.save(otherRegistry, handle, credentials),
-      ).pipe(Effect.provide(fixture.layer));
-      fixture.unavailable.add("read");
-      fixture.unavailable.add("write");
-      yield* Effect.gen(function* () {
-        const store = yield* CredentialStore;
-        yield* store.save(registry, handle, credentials);
-        for (const origin of [registry, otherRegistry])
-          expect(Option.isSome(yield* store.load(origin))).toBe(true);
-      }).pipe(Effect.provide(fixture.nativeLayer));
-      expect((yield* fixture.fs.stat(fixture.file)).mode & 0o777).toBe(0o600);
-    }).pipe(Effect.provide(NodeServices.layer)),
-  );
+  for (const operation of ["read", "write"] as const) {
+    it.live(`stops on a refused keychain ${operation} even with a usable fallback`, () =>
+      Effect.gen(function* () {
+        const fixture = yield* keychainFixture();
+        yield* Effect.flatMap(CredentialStore, (store) =>
+          store.save(registry, handle, credentials),
+        ).pipe(Effect.provide(fixture.layer));
+        const before = yield* fixture.fs.readFileString(fixture.file);
+        fixture.unavailable.add(operation);
+        yield* Effect.gen(function* () {
+          const store = yield* CredentialStore;
+          if (operation === "read") {
+            const read = yield* Effect.flip(store.load(registry));
+            expect(read.detail).toBe("Failed to read OS keychain credentials");
+            expect(JSON.stringify(read)).not.toContain("fixture-sensitive");
+          }
+          const failure = yield* Effect.flip(
+            store.save(registry, handle, {
+              ...credentials,
+              access_token: "replacement",
+            }),
+          );
+          expect(failure).toMatchObject({
+            _tag: "RegistryAccessFailed",
+            detail: `Failed to ${operation} OS keychain credentials`,
+          });
+          expect(JSON.stringify(failure)).not.toContain("fixture-sensitive");
+          expect(fixture.entries.size).toBe(0);
+          expect(yield* fixture.fs.readFileString(fixture.file)).toBe(before);
+        }).pipe(Effect.provide(fixture.nativeLayer));
+      }).pipe(Effect.provide(NodeServices.layer)),
+    );
+  }
 
   it.live("reports a failed keychain deletion and preserves fallback credentials", () =>
     Effect.gen(function* () {

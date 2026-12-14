@@ -1,0 +1,27 @@
+{
+  "name": "@agentxm/axm-linux-arm64",
+  "version": "0.55.0",
+  "description": "AXM executable for linux arm64. Install axm.sh to use the CLI.",
+  "license": "FSL-1.1-MIT",
+  "homepage": "https://axm.sh",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/agentxm/axm.git",
+    "directory": "distribution/linux-arm64"
+  },
+  "os": [
+    "linux"
+  ],
+  "cpu": [
+    "arm64"
+  ],
+  "libc": [
+    "glibc"
+  ],
+  "files": [
+    "axm"
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

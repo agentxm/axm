@@ -13,7 +13,6 @@ import { type InstallMethodInputs, detectFromInputs } from "./install-method.js"
 
 const baseInputs: InstallMethodInputs = {
   execPath: "/usr/local/bin/bun",
-  importMetaUrl: "file:///usr/local/lib/axm/src/main.ts",
   homeDir: "/Users/testuser",
   platform: "darwin",
 };
@@ -48,7 +47,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("InstallMethod", (it) =
       }),
     );
 
-    it.effect("prefers the launched script executable over inherited package-manager state", () =>
+    it.effect("recognizes the launched script executable", () =>
       Effect.gen(function* () {
         const result = yield* detectFromInputs({
           ...baseInputs,
@@ -56,8 +55,6 @@ layer(NodeServices.layer, { excludeTestServices: true })("InstallMethod", (it) =
           invocationPaths: ["C:\\Users\\testuser\\.axm\\bin\\axm.exe"],
           homeDir: "C:\\Users\\testuser",
           platform: "win32",
-          packageManager: "pnpm",
-          packageManagerVersion: "10.14.0",
         });
         expect(result._tag).toBe("Script");
         if (result._tag === "Script") {
@@ -123,57 +120,26 @@ layer(NodeServices.layer, { excludeTestServices: true })("InstallMethod", (it) =
   // ---------------------------------------------------------------------------
 
   describe("Priority 3: package-manager layout", () => {
-    it.effect("does not guess npm from an ambiguous node_modules layout", () =>
+    it.effect("keeps package paths ambiguous until the global manager confirms ownership", () =>
       Effect.gen(function* () {
-        const inputs: InstallMethodInputs = {
-          ...baseInputs,
-          importMetaUrl: "file:///usr/local/lib/node_modules/axm.sh/dist/main.js",
-        };
-        const result = yield* detectFromInputs(inputs);
-        expect(result._tag).toBe("Unknown");
-        if (result._tag === "Unknown") {
-          expect(result.reason).toBe("ambiguous");
+        for (const directory of [
+          "/project",
+          "/cache/_npx/task",
+          "/opt/pnpm/global/5",
+          "/opt/yarn/global",
+        ]) {
+          const entry = directory + "/node_modules/axm.sh/dist/src/npm-launcher.js";
+          const result = yield* detectFromInputs({
+            ...baseInputs,
+            execPath: "/shared/.pnpm/node_modules/@agentxm/axm-darwin-arm64/axm",
+            invocationPaths: [entry],
+          });
+          expect(result).toMatchObject({
+            _tag: "Unknown",
+            reason: "ambiguous",
+            launcher: { path: entry },
+          });
         }
-      }),
-    );
-
-    it.effect("detects npm, pnpm, and Yarn Classic from explicit manager evidence", () =>
-      Effect.gen(function* () {
-        const npm = yield* detectFromInputs({ ...baseInputs, packageManager: "npm" });
-        const pnpm = yield* detectFromInputs({ ...baseInputs, packageManager: "pnpm" });
-        const yarn = yield* detectFromInputs({
-          ...baseInputs,
-          packageManager: "yarn",
-          packageManagerVersion: "1.22.22",
-        });
-        const modernYarn = yield* detectFromInputs({
-          ...baseInputs,
-          packageManager: "yarn",
-          packageManagerVersion: "4.9.2",
-        });
-
-        expect(npm._tag).toBe("Npm");
-        expect(pnpm._tag).toBe("Pnpm");
-        expect(yarn._tag).toBe("Yarn");
-        if (yarn._tag === "Yarn") expect(yarn.managerMajorVersion).toBe(1);
-        expect(modernYarn._tag).toBe("Yarn");
-        if (modernYarn._tag === "Yarn") expect(modernYarn.managerMajorVersion).toBe(4);
-      }),
-    );
-
-    it.effect("detects unambiguous pnpm and Yarn layouts", () =>
-      Effect.gen(function* () {
-        const pnpm = yield* detectFromInputs({
-          ...baseInputs,
-          importMetaUrl: "file:///opt/pnpm/global/5/node_modules/.pnpm/axm.sh/dist/main.js",
-        });
-        const yarn = yield* detectFromInputs({
-          ...baseInputs,
-          importMetaUrl: "file:///Users/test/.config/yarn/global/node_modules/axm.sh/main.js",
-          packageManagerVersion: "1.22.22",
-        });
-        expect(pnpm._tag).toBe("Pnpm");
-        expect(yarn._tag).toBe("Yarn");
       }),
     );
   });
@@ -212,7 +178,6 @@ layer(NodeServices.layer, { excludeTestServices: true })("InstallMethod", (it) =
           ...baseInputs,
           homeDir: tempDir,
           execPath: "/some/other/bin/bun",
-          importMetaUrl: "file:///some/other/path/main.ts",
         });
         expect(result._tag).toBe("Script");
         if (result._tag === "Script") {
@@ -247,26 +212,23 @@ layer(NodeServices.layer, { excludeTestServices: true })("InstallMethod", (it) =
       }),
     );
 
-    it.effect("treats package-manager and metadata disagreement as conflicting", () =>
+    it.effect("never uses a prior global installation to upgrade an npx command", () =>
       Effect.gen(function* () {
-        const metaPath = nodePath.join(tempDir, ".axm", "install-meta.json");
         nodeFs.writeFileSync(
-          metaPath,
+          nodePath.join(tempDir, ".axm", "install-meta.json"),
           JSON.stringify({
             schemaVersion: 2,
-            method: "npm",
-            installedAt: "2026-01-15T08:30:00.000Z",
+            method: "script",
+            executablePath: nodePath.join(tempDir, ".axm", "bin", "axm"),
           }),
         );
-        const result = yield* detectFromInputs({
-          ...baseInputs,
-          homeDir: tempDir,
-          importMetaUrl: "file:///opt/pnpm/global/5/node_modules/.pnpm/axm.sh/main.js",
-        });
-        expect(result._tag).toBe("Unknown");
-        if (result._tag === "Unknown") {
-          expect(result.reason).toBe("conflicting");
-        }
+        expect(
+          yield* detectFromInputs({
+            ...baseInputs,
+            homeDir: tempDir,
+            execPath: "/cache/_npx/version/node_modules/@agentxm/axm-darwin-arm64/axm",
+          }),
+        ).toMatchObject({ _tag: "Unknown", reason: "ambiguous" });
       }),
     );
   });

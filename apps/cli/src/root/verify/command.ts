@@ -9,8 +9,7 @@ import {
   isHttpRegistryEndpoint,
   parseRegistryEndpoint,
 } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
-import { isSignedIn } from "@agentxm/registry-access/authentication";
-import { resolveViewRegistry } from "@agentxm/workspace-features/inspection";
+import { observedRegistryCredential } from "@agentxm/registry-access/authentication";
 import {
   parseReleaseReference,
   ReleaseVerificationDocumentSchema,
@@ -118,12 +117,8 @@ const unavailableExtensionSuggestions = Effect.fnUntraced(function* (
   const endpoint = parseRegistryEndpoint(document.registry.endpoint);
   if (!unavailable || Result.isFailure(endpoint) || !isHttpRegistryEndpoint(endpoint.success))
     return [];
-  // The Registry that answered, addressed as view addresses it, decides
-  // whether ambient credentials applied; a selection failure offers nothing.
-  const target = yield* Effect.result(resolveViewRegistry(Option.some(endpoint.success.href)));
-  if (Result.isFailure(target)) return [];
-  const signedIn = yield* isSignedIn(endpoint.success, target.success.defaultEndpoint);
-  return signedIn ? [] : [signInIfPrivateSuggestion];
+  const observed = yield* observedRegistryCredential(endpoint.success);
+  return observed === "absent" ? [signInIfPrivateSuggestion] : [];
 });
 
 /**

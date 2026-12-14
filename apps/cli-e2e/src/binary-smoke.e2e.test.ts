@@ -246,14 +246,19 @@ describe("compiled binary smoke", () => {
         JSON.stringify({ method: "script", executablePath: installedBinary }),
       );
 
-      const result = await createBinaryRunner(installedBinary)(["upgrade", version, "--json"], {
-        env: {
-          AXM_USER_HOME: temp.path,
-          HOME: temp.path,
-          USERPROFILE: temp.path,
-          npm_config_user_agent: "",
+      const result = await createBinaryRunner(installedBinary)(
+        version.includes("-preview.")
+          ? ["upgrade", version.split("-preview.")[0] ?? "", "--preview", "--json"]
+          : ["upgrade", version, "--json"],
+        {
+          env: {
+            AXM_USER_HOME: temp.path,
+            HOME: temp.path,
+            USERPROFILE: temp.path,
+            npm_config_user_agent: "",
+          },
         },
-      });
+      );
 
       expect(result.exitCode, getOutput(result)).toBe(0);
       expect(parseInstallMethod(result.stdout), result.stdout).toBe("script");

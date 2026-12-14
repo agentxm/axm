@@ -16,8 +16,11 @@ drift rather than by decision. Four forces bear on the floor:
 - **`engines.node` is a published contract, but a narrow one.** Of the five
   documented install paths, only `npm install -g axm.sh` reads it. The install
   script and the Homebrew tap deliver a self-contained compiled binary and
-  never consult it. On the npm path the published `bin` is
-  `dist/src/main.js`, a real Node program, so the user's own Node runs it.
+  never consult it. On the npm path Node runs the published
+  [launcher](../../../apps/cli/src/npm-launcher.ts) and hosts consumers of
+  `axm.sh/runtime`. The launcher selects an exact-version platform dependency.
+  The same native executable handles commands and saved sessions across
+  package managers and standalone installs for that release and target.
 - **The break is warning-level, not a refusal.** npm treats an unsatisfied
   `engines` range as an `EBADENGINE` warning; it fails the install only when
   the user has set `engine-strict=true`. The repository ships no `.npmrc` that
@@ -36,18 +39,16 @@ Node 22 entered maintenance; Node 24 is the active LTS line.
 
 One floor, declared once and exercised where it is declared:
 
-- `mise.toml` pins Node `24.21.0`.
-- Every package manifest declares `engines: { "node": ">=24.21.0" }` — ten
-  manifests, including the published `axm.sh`.
-- The pnpm catalog declares `@types/node` `24.13.6`, on the 24 line, so the
+- Node consumers, including `axm.sh`, declare `engines.node` `>=24.21.0`.
+  The native packages contain executables and have no Node engine requirement.
+- The pnpm catalog pins `@types/node` on the 24 line, so the
   compiler admits only what the floor ships. The entry is an exact version
   rather than a range because the `overrides:` convergence entry
   `"@types/node@": "catalog:"` refuses anything else.
-- `publish.yml`'s two Windows release-verification jobs carry the
-  `node-version: 24.21.0` literal copies that `check:ci-toolchain` holds to
-  `mise.toml`.
-- `engines.node` and the `mise.toml` pin are the same version by construction,
-  so CI exercises the CLI on exactly the floor it declares.
+- The original development pin matched the floor. The current
+  [toolchain](../../../mise.toml) can advance within Node 24. Release
+  verification uses its pinned patch, so a passing run on a newer patch
+  does not prove execution on the exact floor.
 - Runtime declarations remain under manual authority;
   [Dependabot](../../../.github/dependabot.yml) caps `@types/node` at `<25`.
   Raise the runtime floor, development pin, and types ceiling in one change.
@@ -93,15 +94,21 @@ pin together to `24.21.0`.
 - The compiler now refuses `node:` APIs newer than the 24 line. Code written
   against the former `@types/node` 26 surface that relied on such an API fails
   type checking and must be rewritten against the floor.
-- Raising the floor again is one change touching `mise.toml`, ten `engines`
-  declarations, the `@types/node` catalog entry and its Dependabot ceiling,
-  `publish.yml`'s two literal copies, `CONTRIBUTING.md`, and `setup.md`.
-  `check:ci-toolchain` fails the build if the `mise.toml` and `publish.yml`
-  copies disagree.
+- Review `mise.toml`, `engines.node`, the `@types/node` catalog entry and
+  Dependabot ceiling, release verification, `CONTRIBUTING.md` and `setup.md`
+  together when raising the floor.
+- A working Node runtime alone is insufficient to run the command. The
+  [supported targets](../../../packages/supporting/cli-maintenance/src/self-update/domain/platforms.json)
+  and the package manager's optional dependency selection determine whether
+  the command can run. Importing the JavaScript API needs no executable.
+- macOS builds use ad hoc signing. Keeping the executable bytes and filename
+  identical across installation methods avoids changing the Keychain caller
+  solely because a user switched installers. Upgrades, architecture changes
+  and items created by Node can still require approval.
 
 ## Supersession and reconsideration
 
-Reconsider when Node 24 leaves active LTS and Node 26 becomes the line the
+Reconsider when Node 26 becomes the line the
 repository develops on, or if evidence appears that a material share of npm
 installs come from Node 22 — in which case the reach argument acquires the
 weight it does not have today. Reconsider the patch choice during coordinated toolchain upgrades; the runtime

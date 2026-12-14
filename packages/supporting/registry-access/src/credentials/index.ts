@@ -9,12 +9,10 @@ export { CredentialStore } from "./credential-store.js";
 
 export {
   ambientCredentialSource,
-  getCurrentUserHandle,
   resolveRequestToken,
   type AmbientCredentialSource,
 } from "./token-resolution.js";
 export { credentialKey } from "./credential-key.js";
-export { hasCredentialsForAll } from "./login-suggestion.js";
 
 // Dependents' inferred layer and use-case types require these services, so
 // their declaration emit must be able to name them; knip skips exports tagged

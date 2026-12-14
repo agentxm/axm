@@ -95,8 +95,8 @@
       "includeEntryExports": false,
       // Explicit roots for compiler-only tests and the gallery fixture modules
       // the gallery discovers by name. The root Nx plugin finds the Bun
-      // launchers through this project's targets.
-      "entry": ["src/**/*.type-test.ts", "src/**/*.gallery.ts"],
+      // launchers through this project's targets. npm runs the built bin.
+      "entry": ["src/npm-launcher.ts", "src/**/*.type-test.ts", "src/**/*.gallery.ts"],
     },
     "apps/cli-e2e": {
       // Nx invokes this source-conditioned validator without building the CLI.

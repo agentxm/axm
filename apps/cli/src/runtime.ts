@@ -149,17 +149,21 @@ const fetchInputUrl = (input: string | URL | Request): string =>
   typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
 
 /** Keep redirect policy at the runtime transport boundary that owns fetch. */
-export const withAxmFetchPolicy =
-  (fetchImplementation: typeof globalThis.fetch): typeof globalThis.fetch =>
-  (input, init) => {
-    const url = fetchInputUrl(input);
-    const policy = /^https:\/\/api\.github\.com\/repos\/[A-Za-z0-9-]+\/[A-Za-z0-9_.-]+$/.test(url)
-      ? ({ ...init, redirect: "error", credentials: "omit" } satisfies RequestInit)
-      : url === LATEST_RELEASE_URL
-        ? ({ ...init, redirect: "manual" } satisfies RequestInit)
-        : init;
-    return fetchImplementation(input, policy);
-  };
+export const withAxmFetchPolicy = (
+  fetchImplementation: typeof globalThis.fetch,
+): typeof globalThis.fetch =>
+  Object.assign(
+    (input: string | URL | Request, init?: RequestInit) => {
+      const url = fetchInputUrl(input);
+      const policy = /^https:\/\/api\.github\.com\/repos\/[A-Za-z0-9-]+\/[A-Za-z0-9_.-]+$/.test(url)
+        ? ({ ...init, redirect: "error", credentials: "omit" } satisfies RequestInit)
+        : url === LATEST_RELEASE_URL
+          ? ({ ...init, redirect: "manual" } satisfies RequestInit)
+          : init;
+      return fetchImplementation(input, policy);
+    },
+    { preconnect: fetchImplementation.preconnect },
+  );
 
 const AxmFetchLayer = Layer.succeed(FetchHttpClient.Fetch, withAxmFetchPolicy(globalThis.fetch));
 
@@ -314,7 +318,7 @@ const requestAuthorizationLayer = Layer.provide(
 
 // Registry clients are constructed here, once, over the Registry transport and
 // its authorization; features keep the factory in `R` and name the endpoint.
-const registryClientFactoryLayer = Layer.provide(
+const registryClientFactoryLayer = Layer.provideMerge(
   RegistryClientFactoryLive,
   Layer.merge(requestAuthorizationLayer, PlatformLayer),
 );

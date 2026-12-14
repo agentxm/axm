@@ -44,9 +44,17 @@ export class Yarn extends Data.TaggedClass("Yarn")<
 export type UnknownReason = "ambiguous" | "conflicting" | "unsupported" | "unknown";
 
 export class Unknown extends Data.TaggedClass("Unknown")<
-  DetectionFields & { readonly reason?: UnknownReason }
+  DetectionFields & {
+    readonly reason?: UnknownReason;
+    readonly launcher?: { readonly path: string; readonly realPath: string };
+  }
 > {
-  constructor(props: DetectionFields & { readonly reason?: UnknownReason } = {}) {
+  constructor(
+    props: DetectionFields & {
+      readonly reason?: UnknownReason;
+      readonly launcher?: { readonly path: string; readonly realPath: string };
+    } = {},
+  ) {
     super(props);
   }
 }
@@ -64,7 +72,7 @@ export const InstallMethodLiteral = Schema.Literals([
   title: "Install Method",
   description: "The installer or package manager that owns AXM.",
 });
-export type InstallMethodName = typeof InstallMethodLiteral.Type;
+type InstallMethodName = typeof InstallMethodLiteral.Type;
 
 /**
  * Return the protocol name of the detected installer, falling back to unknown.

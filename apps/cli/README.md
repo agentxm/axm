@@ -18,14 +18,17 @@ Ask your coding agent to check the installation and workspace.
 Set up AXM for this project using https://axm.sh/setup.md
 ```
 
-For a manual npm installation, use Node.js ≥24.21.0.
+Use Node.js ≥24.21.0 and keep optional dependencies enabled. npm selects
+the AXM executable for macOS or glibc Linux (arm64 or x64) or Windows (x64).
 
 ```bash
 npm install --global axm.sh
 ```
 
-Other installers and current platform support are documented at
-[axm.sh](https://axm.sh).
+If the platform package is missing, reinstall the same version with optional
+dependencies enabled. The launcher starts the installed executable offline.
+Use the [setup guide](https://axm.sh/setup.md) to check a pin or another installer.
+See `axm help environment` for macOS Keychain prompts and unattended use.
 
 ## Start
 

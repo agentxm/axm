@@ -45,7 +45,10 @@ and check the project. If the workspace is ready, skip to discovery below.
 ### Install manually
 
 If AXM is missing, choose one method. The standalone installers and Homebrew
-work without Node.js. npm requires Node.js ≥24.21.0.
+work without Node.js. npm requires Node.js ≥24.21.0 and optional dependencies
+enabled. The CLI runs on macOS and glibc Linux (arm64 or x64) and Windows
+(x64). See the [setup guide](https://axm.sh/setup.md) for existing pins and
+installation recovery.
 
 **macOS / Linux:**
 

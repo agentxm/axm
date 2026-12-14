@@ -6,7 +6,7 @@
     "outDir": "dist",
     "rootDir": "."
   },
-  "include": ["src/**/*"],
+  "include": ["src/**/*", "src/self-update/domain/platforms.json"],
   "exclude": [
     "src/**/*.test.ts",
     "src/**/*.spec.ts",

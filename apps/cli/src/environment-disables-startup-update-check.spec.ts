@@ -133,11 +133,13 @@ describe("Startup update suppression", () => {
   it.effect("without suppression, a missing cache reaches the real startup request path", () => {
     const home = temporaryHome();
     const requests: string[] = [];
+    const carriedAuthorization: boolean[] = [];
     return Effect.gen(function* () {
       const observed = yield* Deferred.make<void>();
       const http = HttpClient.make((request) =>
         Effect.gen(function* () {
           requests.push(request.url);
+          carriedAuthorization.push("authorization" in request.headers);
           const response = HttpClientResponse.fromWeb(request, new Response(null, { status: 503 }));
           yield* Deferred.succeed(observed, undefined);
           return response;
@@ -164,6 +166,7 @@ describe("Startup update suppression", () => {
         },
       }).pipe(Effect.provide(servicesFor(home, "0", http)));
       expect(requests).toEqual(["https://releases.axm.sh/latest.txt"]);
+      expect(carriedAuthorization).toEqual([false]);
       expect(released).toBe(false);
     }).pipe(Effect.ensuring(Effect.sync(() => fs.rmSync(home, { recursive: true, force: true }))));
   });

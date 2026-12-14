@@ -1,0 +1,24 @@
+{
+  "name": "@agentxm/axm-win32-x64",
+  "version": "0.55.0",
+  "description": "AXM executable for win32 x64. Install axm.sh to use the CLI.",
+  "license": "FSL-1.1-MIT",
+  "homepage": "https://axm.sh",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/agentxm/axm.git",
+    "directory": "distribution/win32-x64"
+  },
+  "os": [
+    "win32"
+  ],
+  "cpu": [
+    "x64"
+  ],
+  "files": [
+    "axm.exe"
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

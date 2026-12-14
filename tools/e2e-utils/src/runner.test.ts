@@ -6,12 +6,27 @@ import {
   createBinaryRunner,
   createCliRunner,
   createTempDir,
+  isolatedCliEnvironment,
   runCommand,
   type CliResult,
 } from "./index.js";
 
 describe("CLI runtime isolation", () => {
   afterEach(() => vi.unstubAllEnvs());
+
+  it("keeps parent credentials out of fixtures unless they select their own sources", () => {
+    vi.stubEnv("SSH_CLIENT", undefined);
+    vi.stubEnv("AXM_TOKEN", "parent-token");
+    vi.stubEnv("AXM_TOKEN_FILE", "parent-token-file");
+    const isolated = isolatedCliEnvironment();
+    expect(isolated.SSH_CLIENT).toBeTruthy();
+    expect(isolated.AXM_TOKEN).toBeFalsy();
+    expect(isolated.AXM_TOKEN_FILE).toBeFalsy();
+
+    const explicit = isolatedCliEnvironment({ SSH_CLIENT: undefined, AXM_TOKEN: "fixture-token" });
+    expect(explicit.SSH_CLIENT).toBeUndefined();
+    expect(explicit.AXM_TOKEN).toBe("fixture-token");
+  });
 
   // This fixture models a POSIX version-manager shim; it needs no installed Bun.
   it.skipIf(process.platform === "win32")(

@@ -2,9 +2,8 @@
  * Process evidence for `cli/reads-carry-the-invocations-credential`.
  *
  * The specification lives beside the auth middleware in
- * `packages/supporting/registry-access/src/adapters/`. These rows keep what it
- * cannot observe: a real invocation reading from a Registry that answers a
- * stored session it cannot resolve with 401, renewing over real HTTP and retrying.
+ * `packages/supporting/registry-access/src/adapters/`. A real process and
+ * HTTP journal distinguish failure before dispatch from a 401 and renewal.
  */
 
 import * as fs from "node:fs";
@@ -17,13 +16,54 @@ import { defineExecutionBinding } from "@agentxm/specification-metadata";
 import { startHttpRegistry } from "@agentxm/client-e2e-utils/http-registry";
 import { createTempDir } from "@agentxm/client-e2e-utils";
 import { runCli, writeUserDefaultRegistry } from "./utils.js";
+import {
+  makeEnvironmentProcessFixture,
+  withEnvironmentRegistry,
+} from "./test-support/environment-process-fixture.js";
 
 export const executionBinding = defineExecutionBinding({
   requirements: ["cli/reads-carry-the-invocations-credential"],
   boundary: "process",
   rationale:
-    "Only a real invocation against a real HTTP origin shows a rejected read travelling the same renewal as a rejected write.",
+    "A real invocation and HTTP journal show that an unreadable credential stops discovery before dispatch and a rejected read follows the same renewal as a rejected write.",
 });
+
+it.each(["@test/skills/absent", "absent"])(
+  "install reports an unreadable credential before probing for %s",
+  async (locator) => {
+    const fixture = makeEnvironmentProcessFixture(runCli);
+    try {
+      await withEnvironmentRegistry(
+        () => ({ status: 500, body: "Unexpected request" }),
+        async (origin, requests) => {
+          fixture.writeProjectSettings({
+            owner: "@test",
+            agents: ["claude-code"],
+            defaultRegistry: "test",
+            sources: [{ name: "test", type: "registry", location: origin }],
+          });
+          const result = await fixture.run(["skills", "install", locator, "--json"], {
+            AXM_TOKEN_FILE: path.join(fixture.root, "missing-token-file"),
+          });
+          expect(requests).toEqual([]);
+          expect(result.exitCode, result.stdout + result.stderr).toBe(4);
+          expect(JSON.parse(result.stdout)).toMatchObject({
+            ok: false,
+            code: "auth",
+            detail: expect.stringContaining("AXM_TOKEN_FILE"),
+            suggestions: expect.arrayContaining([
+              expect.objectContaining({
+                description: expect.stringContaining("readable token file"),
+              }),
+            ]),
+          });
+        },
+      );
+    } finally {
+      fixture.cleanup();
+    }
+  },
+);
 
 const READ = ["view", "@test/skills/absent", "--json"] as const;
 // Metadata selection is a repeat-safe POST. Keep the complete request log in

@@ -55,6 +55,11 @@ export const isolatedCliEnvironment = (env: RunCliOptions["env"] = {}) => {
   return {
     ...parentEnv,
     CI: "",
+    // A temporary HOME does not isolate the OS credential store. Use the
+    // restricted-file tier unless a fixture provides its own native store.
+    SSH_CLIENT: "fixture",
+    AXM_TOKEN: "",
+    AXM_TOKEN_FILE: "",
     // A test runner in a GitHub Actions job granted `id-token: write` must not
     // hand that job's identity to every CLI it starts; a test that wants
     // trusted publishing supplies its own.

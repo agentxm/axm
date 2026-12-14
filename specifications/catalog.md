@@ -585,7 +585,7 @@ People and agents can understand invalid workspace state and recover it through 
 - Boundary rationale: The live credential adapter reads real isolated files so malformed and unreadable persisted credentials cannot become anonymous requests.
 - Methods: example
 - Derived from: `packages/supporting/registry-access/src/adapters/request-authorization.ts`
-- Additional evidence: process via [`apps/cli-e2e/src/rejected-read-credential.e2e.test.ts`](../apps/cli-e2e/src/rejected-read-credential.e2e.test.ts) — Only a real invocation against a real HTTP origin shows a rejected read travelling the same renewal as a rejected write.
+- Additional evidence: process via [`apps/cli-e2e/src/rejected-read-credential.e2e.test.ts`](../apps/cli-e2e/src/rejected-read-credential.e2e.test.ts) — A real invocation and HTTP journal show that an unreadable credential stops discovery before dispatch and a rejected read follows the same renewal as a rejected write.
 - Source: [`packages/supporting/registry-access/src/adapters/reads-carry-the-invocations-credential.spec.ts`](../packages/supporting/registry-access/src/adapters/reads-carry-the-invocations-credential.spec.ts)
 
 ##### A captured result remains useful without the interactive transcript

@@ -1,5 +1,4 @@
 import type { RegistryEndpoint } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
-import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
@@ -275,22 +274,11 @@ const registryCandidates = (
             registryLocation: Option.some(sourceConfig.location),
             registrySourceName: Option.some(sourceConfig.name),
           }));
-        }).pipe(Effect.result),
+        }),
       { concurrency: 16 },
     );
 
-    for (const result of results) {
-      if (Result.isFailure(result) && result.failure._tag === "ConfigError") {
-        return yield* Effect.fail(result.failure);
-      }
-    }
-    return dedupeCandidates(
-      Array.flatten(
-        Array.getSuccesses(results).map((result) =>
-          result.filter((candidate) => candidate.name === name),
-        ),
-      ),
-    );
+    return dedupeCandidates(results.flat().filter((candidate) => candidate.name === name));
   });
 
 const notFound = (

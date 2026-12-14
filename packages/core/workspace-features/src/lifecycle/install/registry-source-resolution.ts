@@ -154,7 +154,8 @@ const probeConfiguredRegistrySource = Effect.fnUntraced(function* (
           reason: Option.some(summarizeLookupFailure(matchResult.failure)),
         });
       }
-      continue;
+      // A failed probe never established that the extension was absent.
+      return yield* sourceResolutionRefused(matchResult.failure);
     }
 
     if (matchResult.success.exists) {
@@ -253,38 +254,39 @@ export const resolveDefaultRegistrySourceByName: ConfiguredDefaultRegistrySource
         }),
       ),
     );
-    const loginSuggestions = yield* registryLoginSuggestions(
+    const loginSuggestions = registryLoginSuggestions(
       registryHosts.map((source) => source.location),
     );
-    const resolved = yield* Effect.scoped(
+    const lookup = yield* Effect.scoped(
       resolveIdentifier({
         input: args.name,
         resourceType: args.extensionType,
         scope: "registry",
         registrySourceName: defaultRegistryName,
       }),
-    ).pipe(
-      Effect.mapError((failure) => {
-        if (failure._tag === "ConfigError") return failure;
-        if (sourceResolutionFailureCategory(failure) !== "not_found") {
-          return sourceResolutionRefused(failure);
-        }
-        const detail = Option.match(maybeOwner, {
-          onNone: () => `${label} "${args.name}" could not be looked up (no default owner)`,
-          onSome: (owner) =>
-            `${label} "${qualifiedExtension(args.extensionType, owner, args.name)}" was not found in configured registries`,
-        });
-        return installRefused({
-          category: "not_found",
-          detail,
-          suggestions: [
-            { description: explicitSourceSuggestion(args.extensionType) },
-            ...loginSuggestions,
-          ],
-          cause: failure,
-        });
-      }),
-    );
+    ).pipe(Effect.result);
+    if (lookup._tag === "Failure") {
+      const failure = lookup.failure;
+      if (failure._tag === "ConfigError") return yield* Effect.fail(failure);
+      if (sourceResolutionFailureCategory(failure) !== "not_found") {
+        return yield* sourceResolutionRefused(failure);
+      }
+      const detail = Option.match(maybeOwner, {
+        onNone: () => `${label} "${args.name}" could not be looked up (no default owner)`,
+        onSome: (owner) =>
+          `${label} "${qualifiedExtension(args.extensionType, owner, args.name)}" was not found in configured registries`,
+      });
+      return yield* installRefused({
+        category: "not_found",
+        detail,
+        suggestions: [
+          { description: explicitSourceSuggestion(args.extensionType) },
+          ...(yield* loginSuggestions),
+        ],
+        cause: failure,
+      });
+    }
+    const resolved = lookup.success;
     const resolvedOwner = Option.getOrUndefined(resolved.owner);
     if (resolvedOwner === undefined) {
       return yield* installRefused({
@@ -292,7 +294,7 @@ export const resolveDefaultRegistrySourceByName: ConfiguredDefaultRegistrySource
         detail: `${label} "${args.name}" was not found in configured registries`,
         suggestions: [
           { description: explicitSourceSuggestion(args.extensionType) },
-          ...loginSuggestions,
+          ...(yield* loginSuggestions),
         ],
       });
     }

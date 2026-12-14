@@ -1,3 +1,18 @@
+## 0.55.0 (2026-12-14)
+
+### 🩹 Fixes
+
+- Unify CLI result handling and derive machine-output contracts from command schemas. ([b56fd1889](https://github.com/agentxm/axm/commit/b56fd1889))
+
+### ⚠️ Breaking Changes
+
+- Use `axm init` to initialize a project or user workspace. Replace `axm setup` in scripts, help and schema queries with `axm init`, `axm help init` and `axm schema init`. Start machine and workspace setup at https://axm.sh/setup.md. Existing workspaces keep their configuration. ([c88e1d1e8](https://github.com/agentxm/axm/commit/c88e1d1e8))
+
+### ❤️ Thank You
+
+- AgentXM CI @ci
+- Craig Smitham
+
 ## 0.54.1 (2026-12-13)
 
 ### 🩹 Fixes

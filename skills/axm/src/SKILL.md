@@ -9,8 +9,8 @@ description: >-
   using installed extensions.
 license: FSL-1.1-MIT; https://github.com/agentxm/axm/blob/main/LICENSE
 metadata:
-  axm.sh/cli-version: "0.54.1"
-  axm.sh/cli-version-range: ">=0.54.0 <0.55.0"
+  axm.sh/cli-version: "0.55.0"
+  axm.sh/cli-version-range: ">=0.55.0 <0.56.0"
 ---
 
 # AXM

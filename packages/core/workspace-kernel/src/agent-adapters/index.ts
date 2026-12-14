@@ -188,6 +188,7 @@ export {
   McpAuthSchema,
   McpDistributionSchema,
   McpBindingSchema,
+  describeMcpAuthentication,
   normalizeMcpValue,
   isMcpCredentialName,
   validateMcpConnection,

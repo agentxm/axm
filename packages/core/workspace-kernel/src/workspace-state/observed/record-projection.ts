@@ -79,17 +79,34 @@ const subjectCells = (scoped: WorkspaceReadModel, type: InstallableExtensionType
 const observations = (
   actuals: ReadonlyArray<ActualObservation>,
   relative: (absolute: string) => string,
-) => ({
-  agents: actuals.flatMap((actual) => ("agentId" in actual.origin ? [actual.origin.agentId] : [])),
-  origins: actuals.map((actual) => actual.origin._tag),
-  paths: actuals.flatMap((actual) => {
-    const path =
-      actual.packageRoot ??
-      actual.contentRoot ??
-      ("configFile" in actual ? actual.configFile : undefined);
-    return path === undefined || path === null ? [] : [relative(path)];
-  }),
-});
+  configured: ReadonlyArray<string>,
+) => {
+  const sharedMcpLocations = actuals.flatMap((actual) => {
+    if (!("sharedLocation" in actual) || actual.sharedLocation === undefined) return [];
+    const unit = actual.sharedLocation;
+    return [
+      {
+        ...unit,
+        configuredConsumers: unit.potentialReaders.filter((agent) => configured.includes(agent)),
+        potentialReaders: unit.potentialReaders.filter((agent) => !configured.includes(agent)),
+      },
+    ];
+  });
+  return {
+    ...(sharedMcpLocations.length === 0 ? {} : { sharedMcpLocations }),
+    agents: actuals.flatMap((actual) =>
+      "agentId" in actual.origin ? [actual.origin.agentId] : [],
+    ),
+    origins: actuals.map((actual) => actual.origin._tag),
+    paths: actuals.flatMap((actual) => {
+      const path =
+        actual.packageRoot ??
+        actual.contentRoot ??
+        ("configFile" in actual ? actual.configFile : undefined);
+      return path === undefined || path === null ? [] : [relative(path)];
+    }),
+  };
+};
 
 const unexplainedLifecycle = (
   layout: Option.Option<WorkspaceLayout>,
@@ -149,7 +166,7 @@ export const projectWorkspaceRecords = (
     const memberNames = new Set(members.map((row) => row.key.name));
     const candidates: Array<WorkspaceRecordRow> = [];
     for (const row of [...direct, ...members]) {
-      const observed = observations(row.actual, deps.relative);
+      const observed = observations(row.actual, deps.relative, deps.configuredAgents);
       const directOrigin = row.installationOrigin._tag === "direct";
       const source = directOrigin ? row.installationOrigin.declared.entry.source : undefined;
       candidates.push({
@@ -159,11 +176,9 @@ export const projectWorkspaceRecords = (
         classification: { kind: "lifecycle", lifecycle: directOrigin ? "configured" : "implicit" },
         enabled: row.activation === "enabled",
         installed: row.actual.length > 0,
-        agents: observed.agents,
+        ...observed,
         configuredAgents: deps.configuredAgents,
         observedAgents: observed.agents,
-        origins: observed.origins,
-        paths: observed.paths,
         ...(source === undefined ? {} : { source }),
       });
     }
@@ -177,7 +192,7 @@ export const projectWorkspaceRecords = (
         deps.isWithin,
       );
       if (Option.isNone(lifecycle)) continue;
-      const observed = observations([row.actual], deps.relative);
+      const observed = observations([row.actual], deps.relative, deps.configuredAgents);
       candidates.push({
         scope: row.key.scope,
         type,

@@ -46,6 +46,21 @@ const pkg = {
 const remote = { type: "streamable-http", url: "https://example.test/mcp" };
 
 describe("stable distribution choice", () => {
+  it("refuses a selected remote that fixes a per-request header", () => {
+    const source = manifest(
+      [],
+      [{ ...remote, headers: [{ name: "McP-Param-Region", value: "sentinel-private" }] }],
+    );
+    const result = resolveMcpInvocation({
+      manifest: source,
+      distribution: mcpDistributionCandidates(source)[0]?.selector,
+    });
+    expect(result).toMatchObject({
+      _tag: "blocked",
+      reason: expect.stringContaining("McP-Param-Region"),
+    });
+    expect(JSON.stringify(result)).not.toContain("sentinel-private");
+  });
   it("allows only an authorizing install to choose the sole candidate", () => {
     const source = manifest([pkg]);
     expect(selectMcpDistribution({ manifest: source })._tag).toBe("blocked");

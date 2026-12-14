@@ -25,6 +25,7 @@ export {
   type CompositeChildPlanOptions,
 } from "./plan/prepare-candidate.js";
 export { resolveExecutionCandidate, type PlanResolutionFailure } from "./plan/resolve-plan.js";
+export { describeMcpConnection } from "./plan/execution-declaration.js";
 export { executionWithdrawalJudgedRoot } from "./plan/execution-withdrawal.js";
 
 // The plan-execution failure family.

@@ -89,6 +89,7 @@ import {
   type SyncSelection,
   type StepFailureConversionService,
   selectedDesiredNodes,
+  collectCleanupPlan,
   collectCleanupStep,
   collectHooksStep,
   collectInstructionStep,
@@ -327,7 +328,6 @@ const planWorkspaceMaterialization = (args: {
  * when nothing else diverged.
  */
 const collectSupplementalSyncSteps = (args: {
-  readonly includeRetentionOnlyStep?: boolean;
   readonly graph: DesiredStateGraph;
   readonly planningGraph: DesiredStateGraph;
   readonly selection: SyncSelection;
@@ -375,13 +375,13 @@ const collectSupplementalSyncSteps = (args: {
       : Option.none();
     // A subject-bounded cleanup acts on the selected subjects' own known
     // state; the whole-workspace sweep waits for every route to resolve.
-    const cleanupStep: Option.Option<SyncPlanStep> =
+    const { step: cleanupStep, retained } =
       !collected.cleanupSafe && subjects === undefined
-        ? Option.none()
-        : yield* collectCleanupStep({
-            ...(args.includeRetentionOnlyStep === undefined
-              ? {}
-              : { includeRetentionOnlyStep: args.includeRetentionOnlyStep }),
+        ? { step: Option.none<SyncPlanStep>(), retained: [] }
+        : yield* collectCleanupPlan({
+            syncWrites: [...collected.steps, ...Option.toArray(hooksStep)].flatMap((step) =>
+              step.readiness === "ready" ? (step.artifact?.nativeLocations ?? []) : [],
+            ),
             ...(subjects === undefined ? {} : { subjects }),
             expectedNames: collected.expectedNames,
             adapter: conversion,
@@ -428,6 +428,7 @@ const collectSupplementalSyncSteps = (args: {
       knowledgeStep,
       hooksStep,
       cleanupStep,
+      retained,
       instructionStep,
       retirementStep,
     };
@@ -517,6 +518,7 @@ const prepareSyncWorkspace = (
             knowledgeStep,
             hooksStep,
             cleanupStep,
+            retained,
             instructionStep,
             retirementStep,
           } = yield* collectSupplementalSyncSteps({
@@ -562,6 +564,7 @@ const prepareSyncWorkspace = (
             knowledgeStep,
             hooksStep,
             cleanupStep,
+            retained,
             instructionStep,
             ...(Option.isSome(retirementStep) ? { retirementStep: retirementStep.value } : {}),
             releaseAge: collected.releaseAge,
@@ -676,7 +679,6 @@ export const SyncWorkspace = {
           adapter,
         });
         const supplemental = yield* collectSupplementalSyncSteps({
-          includeRetentionOnlyStep: false,
           graph,
           planningGraph: graph,
           selection,

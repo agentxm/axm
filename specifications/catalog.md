@@ -1254,19 +1254,20 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 - Derived from: `apps/cli/src/root/mcps/import.ts`, `apps/cli-e2e/src/mcp-adoption-and-import-are-distinct.spec.ts`, `apps/cli-e2e/src/fork-import.e2e.test.ts`, `cli/mcps/projects-to-every-configured-agent`
 - Source: [`packages/core/workspace-features/src/authoring/import/package-enablement-is-explicit.spec.ts`](../packages/core/workspace-features/src/authoring/import/package-enablement-is-explicit.spec.ts)
 
-##### Creating an MCP server records editable workspace content
+##### Creating an MCP server leaves the connection inactive
 
-- Requirement: `cli/mcps/new/creates-enabled-workspace-content`
+- Requirement: `cli/mcps/new/creates-inactive-workspace-content`
 - Owner: `workspace-features`
-- Statement: When a person runs mcps new, AXM shall create its type-specific manifest and starter content in the workspace authoring directory and register it as enabled workspace-authored content with the supplied authoring options.
+- Statement: For a free name, mcps new shall create an editable workspace manifest without an inferred distribution and a disabled declaration without modifying native configuration or claiming an existing native registration.
 - Class: functional
 - Role: experience
 - Product goals: `authoring-and-creation`, `workspace-intent-fidelity`
 - Boundary: platform; selection: per-change
-- Boundary rationale: The manifest, the declaration, and the connection's projection are all written by the creation use case over the workspace-state services; a real project directory observes each one.
+- Boundary rationale: A real workspace exposes both new files and any unintended changes to shared or private native configurations.
 - Methods: example
 - Derived from: `packages/core/workspace-features/src/authoring/create/scaffolds/mcp-server.ts`
-- Source: [`packages/core/workspace-features/src/authoring/create/mcp-connections/creates-enabled-workspace-content.spec.ts`](../packages/core/workspace-features/src/authoring/create/mcp-connections/creates-enabled-workspace-content.spec.ts)
+- Supersedes: `cli/mcps/new/creates-enabled-workspace-content`
+- Source: [`packages/core/workspace-features/src/authoring/create/mcp-connections/creates-inactive-workspace-content.spec.ts`](../packages/core/workspace-features/src/authoring/create/mcp-connections/creates-inactive-workspace-content.spec.ts)
 
 ##### Native imports create workspace packages without changing original content
 
@@ -3561,7 +3562,7 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 
 - Requirement: `cli/mcps/new/preview-is-pure`
 - Owner: `workspace-features`
-- Statement: When mcps new runs in preview mode for a name that is not yet authored, it shall report the package it would create with a previewed outcome and shall not change settings, the authored source root, or agent MCP configuration.
+- Statement: When mcps new runs in preview mode for a name that is not yet authored, it shall report the inactive package and settings it would create with a previewed outcome and shall not change settings, the authored source root, or agent MCP configuration.
 - Class: functional
 - Role: experience
 - Product goals: `safe-repetition`, `authoring-and-creation`
@@ -7914,7 +7915,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 
 - Requirement: `cli/mcps/connection-preserves-runtime-meaning`
 - Owner: `workspace-kernel`
-- Statement: AXM shall preserve the explicitly declared transport, executable, ordered arguments, directory base and literal or symbolic values of an MCP connection, without shell splitting, environment resolution or URL-based transport inference.
+- Statement: AXM shall preserve the explicitly declared transport, executable, ordered arguments, directory base and literal or symbolic values of an MCP connection, without shell splitting, environment resolution or URL-based transport inference, while reserving protocol metadata including Mcp-Param-* for the host.
 - Class: functional
 - Role: interface
 - Product goals: `workspace-intent-fidelity`
@@ -8090,7 +8091,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 
 - Requirement: `cli/sync/check-reports-convergence`
 - Owner: `cli-e2e`
-- Statement: When sync --preview --fail-on-change can assess workspace reconciliation, AXM shall return exit status 0 with a no-op result when no reconciliation is needed and exit status 1 with divergence and the complete preview plan when changes are needed.
+- Statement: When sync --preview --fail-on-change can assess workspace, type or target reconciliation, AXM shall return exit status 0 with a no-op result when no reconciliation is needed and exit status 1 with divergence and the complete preview plan when changes are needed.
 - Class: functional
 - Role: interface
 - Product goals: `workspace-intent-fidelity`, `machine-automation`

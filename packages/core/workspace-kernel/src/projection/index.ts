@@ -227,6 +227,7 @@ export {
 // MCP projection facts
 export type { McpInspectionError } from "./mcps/errors.js";
 export {
+  currentMcpProjection,
   inspectDesiredMcpServer,
   inspectDisabledMcpServerForWithdrawal,
   type AgentMcpServerInspection,

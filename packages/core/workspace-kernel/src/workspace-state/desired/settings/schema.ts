@@ -895,7 +895,11 @@ const McpServerEntryObjectSchema = Schema.Union([
     bindings: absentFieldSchema,
   }).check(
     Schema.makeFilter((entry) => {
-      const findings = validateMcpConnection(entry.connection, entry.auth);
+      // Keep previously accepted request-parameter headers readable for repair,
+      // disable and removal. New connections and projection enforce the full policy.
+      const findings = validateMcpConnection(entry.connection, entry.auth).filter(
+        (finding) => finding.code !== "protocol-parameter-header",
+      );
       return findings.length === 0
         ? undefined
         : findings.map((finding) => finding.message).join("; ");

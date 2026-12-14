@@ -23,6 +23,11 @@ import { combineNativeLocationOutcomes } from "@agentxm/workspace-kernel/locatio
  */
 
 import * as Effect from "effect/Effect";
+import {
+  McpSharedTargetConflict,
+  resolveMcpInvocation,
+  readPluginMcpDefinition,
+} from "@agentxm/workspace-kernel/agent-adapters";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
@@ -95,6 +100,7 @@ import {
   installRefused,
 } from "@agentxm/workspace-kernel/operations";
 import {
+  describeMcpConnection,
   executionWithdrawalJudgedRoot,
   prepareExecutionCandidate,
   resolveExecutionCandidate,
@@ -111,7 +117,8 @@ import {
   desiredPackageKey,
   desiredStateProblemsText,
   acceptedPackageConflict,
-  observeDesiredCanonical,
+  capturedManifestFor,
+  observeDesiredCanonicalCapturing,
   DesiredStateReader,
   LockfileReader,
   SettingsReader,
@@ -164,6 +171,7 @@ export interface ActivationUnchanged {
 /** A settled activation change: everything the plan needs, decided. */
 interface SettledActivation {
   readonly _tag: "SetActivation";
+  readonly connectionReview?: string;
   readonly type: ExtensionType;
   /** The installed name, after resolving a fully-qualified identifier. */
   readonly name: string;
@@ -349,16 +357,22 @@ const requireDecidableProposal = (
   });
 };
 
-/** Every distinct target, first mention wins. */
+/** One file may serve several clients. Keep the first change and all of its readers. */
 const distinctTargets = (
   targets: ReadonlyArray<JobStepArtifactTarget>,
 ): ReadonlyArray<JobStepArtifactTarget> => {
-  const seen = new Set<string>();
-  return targets.filter((target) => {
-    if (seen.has(target.path)) return false;
-    seen.add(target.path);
-    return true;
-  });
+  const byPath = new Map<string, JobStepArtifactTarget>();
+  for (const target of targets) {
+    const first = byPath.get(target.path);
+    if (first === undefined) byPath.set(target.path, target);
+    else if (target.agentIds !== undefined) {
+      byPath.set(target.path, {
+        ...first,
+        agentIds: [...new Set([...(first.agentIds ?? []), ...target.agentIds])],
+      });
+    }
+  }
+  return [...byPath.values()];
 };
 
 /** The artifact with every target the realized steps observed, once. */
@@ -471,7 +485,11 @@ const instructionGate = instructionReadiness.pipe(
 );
 
 const conflictFrom = (detail: string) => (cause: SyncPolicyFailure) =>
-  installRefused({ category: "conflict", detail, cause });
+  installRefused({
+    category: "conflict",
+    detail: cause instanceof McpSharedTargetConflict ? cause.reason : detail,
+    cause,
+  });
 
 /**
  * Settle a leaf activation: the graph decides whether the request changes
@@ -509,16 +527,17 @@ const settleLeaf = <R>(
     if (current.enabled === request.enabled && !reprojects) return alreadySettled(request, name);
     // Retain the observation's distinction between absent content and present
     // drift. Activation never authorizes replacement of acquired bytes.
-    const canonical =
+    const capture =
       request.enabled && current.authority !== "inline"
         ? yield* request.type === "hook" &&
           (yield* HookManager).configuredAgentOutcomes !== undefined
-            ? observeDesiredCanonical(current).pipe(
+            ? observeDesiredCanonicalCapturing(current).pipe(
                 workspaceContentQuery("capture"),
                 Effect.withSpan("SetActivation.captureHookContributor"),
               )
-            : observeDesiredCanonical(current)
+            : observeDesiredCanonicalCapturing(current)
         : undefined;
+    const canonical = capture?.observed;
     const conflict = canonical === undefined ? undefined : acceptedPackageConflict(canonical);
     const refusal =
       canonical !== undefined && canonical.observation.status !== "usable"
@@ -614,8 +633,51 @@ const settleLeaf = <R>(
       }
       return [];
     });
+    // Reuse the manifest this candidate observed. An authored connection has
+    // no external-package approval prompt, but its preview still needs a destination.
+    const connectionReview = yield* Effect.gen(function* () {
+      if (!reprojects || Option.isSome(refusal)) return undefined;
+      const entry = (yield* (yield* SettingsReader).entries("mcp-server"))[name];
+      if (entry?.connection !== undefined)
+        return describeMcpConnection(entry.connection, entry.auth);
+      const root = canonical?.observation.path;
+      if (root === undefined) return undefined;
+      if (entry?.nativeComponent !== undefined) {
+        const definition = yield* readPluginMcpDefinition(root, entry.nativeComponent).pipe(
+          Effect.mapError(conflictFrom("Cannot review the plugin MCP connection")),
+        );
+        return definition.kind === "remote"
+          ? describeMcpConnection(definition, undefined)
+          : undefined;
+      }
+      const manifest = capturedManifestFor(yield* Path.Path, capture?.manifest, root, "mcp-server");
+      if (Option.isNone(manifest)) return undefined;
+      const invocation = resolveMcpInvocation({ manifest: manifest.value, ...entry });
+      return invocation._tag === "resolved"
+        ? describeMcpConnection(invocation.connection, entry?.auth, {
+            manifest: manifest.value,
+            selector: invocation.distribution,
+          })
+        : undefined;
+    });
     return {
       _tag: "SetActivation",
+      ...(connectionReview === undefined
+        ? {}
+        : {
+            connectionReview: [
+              ...connectionReview.details,
+              ...(connectionReview.references.length === 0
+                ? []
+                : [`Inputs: ${[...new Set(connectionReview.references)].join(", ")}`]),
+              `Clients: ${
+                agentOutcomes
+                  .filter((o) => o.outcome === "projected")
+                  .map((o) => o.agentId)
+                  .join(", ") || "none"
+              }`,
+            ].join("\n"),
+          }),
       type: request.type,
       name,
       enabled: request.enabled,
@@ -940,7 +1002,7 @@ const prepareActivationExecution = (candidate: SettledActivation) =>
       description: Option.some(
         `${candidate.enabled ? "Enable" : "Disable"} ${candidate.name}${
           candidate.type === "pack" ? " without changing locked versions" : ""
-        }`,
+        }${candidate.connectionReview === undefined ? "" : `\n${candidate.connectionReview}`}`,
       ),
       presentation: operationPresentation(
         candidate.enabled

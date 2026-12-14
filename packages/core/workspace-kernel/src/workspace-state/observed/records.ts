@@ -1,6 +1,10 @@
 /** Lifecycle record rows: their schema, lifecycle predicates, and aggregation. */
 
 import * as Schema from "effect/Schema";
+import {
+  NativeLocationOutcomeSchema,
+  combineNativeLocationOutcomes,
+} from "../../locations/index.js";
 import type * as Record from "effect/Record";
 import { ExtensionTypeSchema } from "@agentxm/extension-model/unstable/extensions/common";
 
@@ -31,6 +35,7 @@ export const WorkspaceRecordRowSchema = Schema.Struct({
   installed: Schema.NullOr(Schema.Boolean),
   configuredAgents: Schema.optionalKey(Schema.Array(Schema.String)),
   observedAgents: Schema.optionalKey(Schema.Array(Schema.String)),
+  sharedMcpLocations: Schema.optionalKey(Schema.Array(NativeLocationOutcomeSchema)),
   observationDiagnostics: Schema.optionalKey(
     Schema.Array(
       Schema.Struct({
@@ -117,6 +122,10 @@ export const aggregateWorkspaceRecords = (
       });
       continue;
     }
+    const shared = [
+      ...(existing.row.sharedMcpLocations ?? []),
+      ...(candidate.sharedMcpLocations ?? []),
+    ];
     const installed =
       existing.row.installed === true || candidate.installed === true
         ? true
@@ -130,6 +139,7 @@ export const aggregateWorkspaceRecords = (
     }
     existing.row = {
       ...existing.row,
+      ...(shared.length > 0 ? { sharedMcpLocations: combineNativeLocationOutcomes(shared) } : {}),
       installed,
       configuredAgents: [
         ...new Set([

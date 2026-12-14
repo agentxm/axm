@@ -145,8 +145,7 @@ export const addCommand = Command.make("add", addConfig, ({ scope, ...args }) =>
       description: "Add an inline stdio MCP server",
     },
     {
-      command:
-        "axm mcps add sentry --transport sse --url https://mcp.sentry.dev/sse --native-oauth",
+      command: "axm mcps add service --url https://example.com/mcp --native-oauth",
       description: "Add an inline remote MCP server",
     },
   ]),

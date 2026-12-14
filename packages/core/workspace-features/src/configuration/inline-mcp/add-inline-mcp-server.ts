@@ -32,6 +32,7 @@ import * as Equal from "effect/Equal";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import { currentMcpProjection } from "@agentxm/workspace-kernel/projection";
 import { combineNativeLocationOutcomes } from "@agentxm/workspace-kernel/locations";
 
 import {
@@ -45,6 +46,7 @@ import {
 import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
 
 import {
+  describeMcpConnection,
   prepareExecutionCandidate,
   resolveExecutionCandidate,
   type ExecutionCandidate,
@@ -412,15 +414,32 @@ const planAddition = (candidate: InlineMcpServerAddition) =>
                       ...(projected.artifact?.targets ?? []),
                     ],
                     nativeLocations: projected.artifact?.nativeLocations ?? [],
+                    agentOutcomes: (projected.artifact?.agents ?? []).map((agentId) =>
+                      currentMcpProjection(candidate.name, agentId, candidate.auth),
+                    ),
                   },
                 };
               }),
             },
           ];
+    const review = describeMcpConnection(candidate.definition, candidate.auth);
+    const clients =
+      preflight._tag === "Success"
+        ? [...new Set(preflight.success.writes.flatMap((write) => write.agentIds))]
+        : undefined;
     const plan: Plan<AddInlineMcpServerRequirements> = {
       _tag: "Plan",
       name: "Add MCP server",
-      description: Option.some(`Configure ${candidate.name} and sync agent MCP configs`),
+      description: Option.some(
+        [
+          `Configure ${candidate.name} and sync agent MCP configs`,
+          ...review.details,
+          ...(clients === undefined ? [] : [`Clients: ${clients.join(", ") || "none"}`]),
+          ...(review.references.length === 0
+            ? []
+            : [`Inputs: ${[...new Set(review.references)].join(", ")}`]),
+        ].join("\n"),
+      ),
       presentation: operationPresentation(
         { imperative: "configure", past: "Configured", gerund: "Configuring" },
         "mcp-server",

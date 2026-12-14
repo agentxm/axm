@@ -1,10 +1,10 @@
 /**
- * Materializing an authored MCP server package during create, fork, adopt, and
+ * Materializing an authored MCP server package during fork, adoption, and
  * native import.
  *
  * The authored closure recipe accepts a type-specific materialization because
  * an MCP server's canonical content is realized by the install operation
- * rather than by its manager, so every authoring route reaches the same
+ * rather than by its manager, so those routes reach the same
  * realization through this kind.
  *
  * @experimental This API is unstable and may change without notice.

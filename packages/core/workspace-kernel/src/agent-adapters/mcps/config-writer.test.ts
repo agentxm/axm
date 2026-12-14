@@ -309,6 +309,131 @@ describe("agent MCP config writer", () => {
     ),
   );
 
+  it.effect.each([
+    {
+      label: "table",
+      text: '[mcp_servers.demo] # keep\r\n  enabled  = true # comment\r\ncommand = "tool"\r\n\r\n[other]\r\nkeep = 1\r\n',
+    },
+    { label: "dotted", text: 'mcp_servers.demo.enabled=true\nmcp_servers.demo.command = "tool"\n' },
+    {
+      label: "inline",
+      text: 'mcp_servers = { demo = { enabled=true, command="tool" }, other = { command="keep" } }\n',
+    },
+  ])(
+    "changes just the activation value in a $label entry and restores its exact bytes",
+    ({ text }) =>
+      withNode(
+        Effect.scoped(
+          Effect.gen(function* () {
+            const fs = yield* FileSystem.FileSystem;
+            const workspaceRoot = yield* fs.makeTempDirectoryScoped();
+            const file = nodePath.join(workspaceRoot, "agent.toml");
+            yield* fs.writeFileString(file, text);
+            const config = {
+              workspaceRoot,
+              serverName: "demo",
+              serversPath: ["mcp_servers"],
+              target: {
+                scope: "project",
+                path: "agent.toml",
+                format: "toml",
+                attribution: "agent",
+              },
+            } as const;
+            for (const enabled of [false, false, true, false, true]) {
+              yield* writeAgentMcpConfig({ ...config, entry: { enabled, command: "tool" } });
+              expect(yield* fs.readFileString(file)).toBe(text.replace("true", String(enabled)));
+            }
+          }),
+        ),
+      ),
+  );
+
+  it.effect(
+    "replaces stale disabled TOML in place and removes its syntax without disturbing neighbors",
+    () =>
+      withNode(
+        Effect.scoped(
+          Effect.gen(function* () {
+            const fs = yield* FileSystem.FileSystem;
+            const workspaceRoot = yield* fs.makeTempDirectoryScoped();
+            const file = nodePath.join(workspaceRoot, "agent.toml");
+            const config = {
+              workspaceRoot,
+              serversPath: ["mcp_servers"],
+              target: {
+                scope: "project",
+                path: "agent.toml",
+                format: "toml",
+                attribution: "agent",
+              },
+            } as const;
+            const before = '# user\r\nmodel = "keep"\r\n\r\n';
+            const after = '\r\n[mcp_servers.sibling]\r\ncommand="keep"\r\n';
+            yield* fs.writeFileString(
+              file,
+              before +
+                '[mcp_servers.demo] # selected\r\nenabled=false\r\ncommand="old"\r\n# remember\r\n\r\n[mcp_servers.demo.env]\r\nOLD="unused"\r\n' +
+                after,
+            );
+            const entry = {
+              enabled: true,
+              url: "https://example.test/mcp",
+              http_headers: { "X-Test": "ok" },
+            };
+            yield* writeAgentMcpConfig({ ...config, serverName: "demo", entry });
+            const output = yield* fs.readFileString(file);
+            expect(output.startsWith(before)).toBe(true);
+            expect(output.endsWith(after)).toBe(true);
+            expect(output).toContain("# selected\r\n");
+            expect(output).toContain("# remember\r\n");
+            expect(output.replaceAll("\r\n", "")).not.toContain("\n");
+            expect(parseToml(output)).toEqual({
+              model: "keep",
+              mcp_servers: { demo: entry, sibling: { command: "keep" } },
+            });
+            yield* removeAgentMcpConfigs({
+              ...config,
+              serverNames: ["demo"],
+              activationField: { required: null, accepted: [null] },
+              disableOnly: false,
+            });
+            expect(yield* fs.readFileString(file)).toBe(
+              before + "# selected\r\n# remember\r\n\r\n" + after,
+            );
+          }),
+        ),
+      ),
+  );
+
+  it.effect("removes a generated entry including its nested tables without leaving a line", () =>
+    withNode(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const workspaceRoot = yield* fs.makeTempDirectoryScoped();
+          const config = {
+            workspaceRoot,
+            serversPath: ["mcp_servers"],
+            target: { scope: "project", path: "agent.toml", format: "toml", attribution: "agent" },
+          } as const;
+          yield* writeAgentMcpConfig({
+            ...config,
+            serverName: "demo",
+            entry: { command: "tool", env: { MODE: "ok" } },
+          });
+          yield* removeAgentMcpConfigs({
+            ...config,
+            serverNames: ["demo"],
+            activationField: { required: null, accepted: [null] },
+            disableOnly: false,
+          });
+          expect(yield* fs.readFileString(nodePath.join(workspaceRoot, "agent.toml"))).toBe("");
+        }),
+      ),
+    ),
+  );
+
   it.effect("disables only the named managed TOML server", () =>
     withNode(
       Effect.gen(function* () {

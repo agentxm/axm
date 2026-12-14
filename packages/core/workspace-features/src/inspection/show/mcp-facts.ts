@@ -6,6 +6,7 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import { SettingsReader, WorkspaceLocation } from "@agentxm/workspace-kernel/workspace-state";
 import {
+  describeMcpAuthentication,
   mcpDistributionCandidates,
   mcpDistributionDestination,
   mcpDistributionId,
@@ -17,6 +18,7 @@ import {
   readMcpServerManifestAt,
 } from "@agentxm/workspace-kernel/agent-adapters";
 export const McpFactsSchema = Schema.Struct({
+  authentication: Schema.optionalKey(Schema.String),
   sourceVersionLocked: Schema.Boolean,
   runtimeArtifactPinned: Schema.NullOr(Schema.Boolean),
   cwd: Schema.Literals(["host-default", "directory", "missing", "unverified", "not-applicable"]),
@@ -69,6 +71,7 @@ export const inspectMcpPackageFacts = Effect.fn("Inspection.mcpPackageFacts")(fu
           ? "missing"
           : "unverified";
   }
+  let connection = entry?.connection;
   let distributions: (typeof McpFactsSchema.Type)["distributions"] = [];
   let runtimeArtifactPinned: boolean | null = null;
   if (entry?.kind !== "inline") {
@@ -87,6 +90,7 @@ export const inspectMcpPackageFacts = Effect.fn("Inspection.mcpPackageFacts")(fu
         auth: entry?.auth,
       });
       if (resolved._tag === "resolved") {
+        connection = resolved.connection;
         runtimeArtifactPinned = resolved.runtimeArtifactPinned;
         cwd = resolved.connection.transport === "stdio" ? "host-default" : "not-applicable";
       }
@@ -124,6 +128,7 @@ export const inspectMcpPackageFacts = Effect.fn("Inspection.mcpPackageFacts")(fu
     }
   }
   return {
+    authentication: describeMcpAuthentication(connection, entry?.auth),
     sourceVersionLocked: args.accepted,
     runtimeArtifactPinned,
     cwd,

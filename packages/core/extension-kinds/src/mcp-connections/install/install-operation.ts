@@ -28,7 +28,7 @@ import {
   syncPluginMcpServerToAgents,
   type McpServerSyncOutcome,
 } from "@agentxm/workspace-kernel/agent-adapters";
-import { CodingAgentRepository } from "@agentxm/workspace-kernel/projection";
+import { CodingAgentRepository, currentMcpProjection } from "@agentxm/workspace-kernel/projection";
 import {
   desiredReachability,
   prepareWorkspaceRead,
@@ -218,7 +218,14 @@ const syncConfiguredAgentsOnInstall = (args: {
       warnings.push(formatAgentSyncWarning(args.serverName, warningOutcomes));
     }
 
-    return summarizeAgentSync(outcomes, warnings);
+    return {
+      ...summarizeAgentSync(outcomes, warnings),
+      current: outcomes.flatMap(({ agentId, outcome }) =>
+        args.enabled && outcome._tag === "success"
+          ? [currentMcpProjection(args.serverName, agentId, args.entry.auth)]
+          : [],
+      ),
+    };
   });
 
 // -----------------------------------------------------------------------------
@@ -515,6 +522,7 @@ export const installMcpServer: (
         scope: location.scope,
         change,
         agents: agentOutcomes.map(({ agentId }) => agentId),
+        agentOutcomes: agentSyncSummaries.flatMap((summary) => summary.current),
         nativeLocations: agentOutcomes.flatMap(({ targets }) =>
           (targets ?? []).flatMap((target) =>
             target.nativeLocation === undefined ? [] : [target.nativeLocation],

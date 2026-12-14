@@ -5454,7 +5454,7 @@
         {
           "parameters": ["argument:name"],
           "requirements": [
-            "cli/mcps/new/creates-enabled-workspace-content",
+            "cli/mcps/new/creates-inactive-workspace-content",
             "cli/creation-refuses-existing-content",
             "cli/authoring-uses-project-workspace"
           ],
@@ -5471,7 +5471,7 @@
         },
         {
           "parameters": ["flag:description"],
-          "requirements": ["cli/mcps/new/creates-enabled-workspace-content"],
+          "requirements": ["cli/mcps/new/creates-inactive-workspace-content"],
           "openTopics": ["mcp-default-description"]
         }
       ]

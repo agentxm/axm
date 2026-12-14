@@ -138,13 +138,47 @@ export interface NativeAgentMcpInventory {
 
 type McpInspectionExpectation = ExpectedAgentEntry;
 
+/** Only the host can determine whether the user still needs to sign in. */
+const signInStep = (agentId: string, name: string): string => {
+  if (agentId === "codex") return `If sign-in is needed, run codex mcp login ${name}.`;
+  if (agentId === "claude-code")
+    return `If sign-in is needed, open /mcp in Claude Code and select ${name}.`;
+  return `If sign-in is needed, select ${name} in ${agentId}'s MCP settings.`;
+};
+
+/** A successful native write and a matching observation have the same host follow-up. */
+export const currentMcpProjection = (
+  name: string,
+  agentId: string,
+  auth: McpServerEntry["auth"],
+): ConfiguredAgentOutcome => ({
+  extensionType: "mcp-server",
+  name,
+  agentId,
+  outcome: "current",
+  reasonCode: "supported",
+  reason: `${agentId} has a matching MCP projection.`,
+  ...(auth?.type === "native-oauth" ? { manualActions: [signInStep(agentId, name)] } : {}),
+});
+
 /** What an inspection status means as a configured-agent outcome. */
 const mcpInspectionOutcome = (args: {
   readonly name: string;
   readonly inspection: AgentMcpServerInspection;
+  readonly auth?: McpServerEntry["auth"];
   readonly state: "projected" | "current";
 }): ConfiguredAgentOutcome => {
   const { inspection } = args;
+  if (
+    args.state === "current" &&
+    inspection.status === "match" &&
+    inspection.reason === undefined
+  ) {
+    return {
+      ...currentMcpProjection(args.name, inspection.agentId, args.auth),
+      ...(inspection.path.length === 0 ? {} : { path: inspection.path }),
+    };
+  }
   return {
     extensionType: "mcp-server",
     name: args.name,
@@ -495,9 +529,11 @@ const inspectDisabledMcpServer = (
           status: disabled ? "match" : "drift",
           fields: disabled ? [] : ["activation"],
           warnings: [],
-          reason: disabled
-            ? "The declared MCP connection is absent or disabled."
-            : "The declared disabled MCP connection is still active.",
+          reason: absent
+            ? "The disabled MCP connection is absent from this file."
+            : disabled
+              ? "The native MCP connection is disabled."
+              : "The declared disabled MCP connection is still active.",
           ...(Option.isSome(actual) ? { actual: actual.value } : {}),
         });
         if (absent) continue;
@@ -760,7 +796,7 @@ const inspectEnabledMcpServer = (
       ...observed,
       ...(source.diagnostics.length === 0 ? {} : { sourceDiagnostics: source.diagnostics }),
       outcomes: observed.inspections.map((inspection) =>
-        mcpInspectionOutcome({ name: args.node.name, inspection, state }),
+        mcpInspectionOutcome({ name: args.node.name, inspection, state, auth: args.entry?.auth }),
       ),
       current: mcpInspectionsCurrent(observed.inspections),
     };

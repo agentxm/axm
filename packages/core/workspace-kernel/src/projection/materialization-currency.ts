@@ -59,6 +59,8 @@ export interface ObservedMaterializationCurrencyArgs<E> {
   readonly node: DesiredExtensionNode;
   /** The settings entry under an MCP node's name, when the workspace configures one. */
   readonly mcpServerEntry?: McpServerEntry | undefined;
+  /** An alias and its package need not have the same name. Use the root judged by this plan. */
+  readonly mcpServerRoot?: string | undefined;
   readonly configuredAgentIds: ReadonlyArray<string>;
   readonly agents: CodingAgentRepositoryService;
   /** The owner's readback for one rendered subagent profile. */
@@ -91,6 +93,7 @@ export const observeMaterializationCurrency = <E>({
   inventory,
   node,
   mcpServerEntry,
+  mcpServerRoot,
   configuredAgentIds: configuredAgents,
   agents: agentRepo,
   subagents: observeSubagent,
@@ -132,6 +135,35 @@ export const observeMaterializationCurrency = <E>({
         MaterializationCurrencyFailure<E>,
         ProjectionParticipantRequirements
       > => {
+        if (node.type === "mcp-server") {
+          if (mcpServerRoot === undefined)
+            return Effect.succeed({ current: false, nativeLocations: [] });
+          // Disabled connections retain canonical content. The materialize planner
+          // separately reconciles their exact native targets without needing a source.
+          if (!node.enabled) return Effect.succeed({ current: true, nativeLocations: [] });
+          // Every MCP connection, however it entered desired state, is judged
+          // by the decoded native entries against the plan the writer renders.
+          return inspectDesiredMcpServer({
+            nativeDirectoryInputs: location.nativeDirectoryInputs,
+            workspaceRoot: location.baseDir,
+            scope: location.scope,
+            agentIds: configuredAgents,
+            node,
+            entry: mcpServerEntry,
+            canonicalPaths: [mcpServerRoot],
+          }).pipe(
+            Effect.provideService(FileSystem.FileSystem, fs),
+            Effect.provideService(Path.Path, path),
+            // A shared-target conflict has no write that could resolve it, so
+            // it is a planning fact, not a stale projection to rematerialize.
+            Effect.flatMap(({ current, conflict, nativeLocations }) =>
+              Option.match(conflict, {
+                onNone: () => Effect.succeed({ current, nativeLocations }),
+                onSome: (reason) => Effect.fail(new McpSharedTargetConflict({ reason })),
+              }),
+            ),
+          );
+        }
         const observed = installedInventoryItem(inventory, node);
         if (observed === undefined) {
           if (resolvedRef.type !== "subagent" || subagentSourceRoot === undefined)
@@ -167,7 +199,7 @@ export const observeMaterializationCurrency = <E>({
               })),
             );
         }
-        if (node.type !== "skill" && node.type !== "mcp-server" && node.type !== "subagent") {
+        if (node.type !== "skill" && node.type !== "subagent") {
           // Rule, hook, and knowledge outputs are aggregate units whose
           // currency is judged by reading the unit back (collectInstructionStep,
           // collectHooksStep, collectKnowledgeStep). Canonical presence decides
@@ -192,33 +224,6 @@ export const observeMaterializationCurrency = <E>({
                   })),
                 )
             : Effect.succeed({ current: false, nativeLocations: [] });
-        }
-        if (node.type === "mcp-server") {
-          // Disabled connections retain canonical content. The materialize planner
-          // separately reconciles their exact native targets without needing a source.
-          if (!node.enabled) return Effect.succeed({ current: true, nativeLocations: [] });
-          // Every MCP connection, however it entered desired state, is judged
-          // by the decoded native entries against the plan the writer renders.
-          return inspectDesiredMcpServer({
-            nativeDirectoryInputs: location.nativeDirectoryInputs,
-            workspaceRoot: location.baseDir,
-            scope: location.scope,
-            agentIds: configuredAgents,
-            node,
-            entry: mcpServerEntry,
-            canonicalPaths: observed.paths,
-          }).pipe(
-            Effect.provideService(FileSystem.FileSystem, fs),
-            Effect.provideService(Path.Path, path),
-            // A shared-target conflict has no write that could resolve it, so
-            // it is a planning fact, not a stale projection to rematerialize.
-            Effect.flatMap(({ current, conflict, nativeLocations }) =>
-              Option.match(conflict, {
-                onNone: () => Effect.succeed({ current, nativeLocations }),
-                onSome: (reason) => Effect.fail(new McpSharedTargetConflict({ reason })),
-              }),
-            ),
-          );
         }
         return observeConfiguredSkillLocations({
           type: "skill",

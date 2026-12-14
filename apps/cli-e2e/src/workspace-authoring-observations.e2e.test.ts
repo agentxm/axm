@@ -5,7 +5,11 @@ import { expect, it } from "vitest";
 import { defineExecutionBinding } from "@agentxm/specification-metadata";
 import { snapshotTree } from "@agentxm/test-support";
 import { makeDirectoryFixture } from "./test-support/directory-harness.js";
-import { writeWorkspaceState, writeAuthoredSkill } from "./test-support/protected-state.js";
+import {
+  writeWorkspaceState,
+  writeAuthoredSkill,
+  selectAuthoredMcpRemote,
+} from "./test-support/protected-state.js";
 import { writeLocalSkillPackage } from "./test-support/spec-file-store.js";
 
 export const executionBinding = defineExecutionBinding({
@@ -87,6 +91,7 @@ it.each(variants)(
           expect(fs.readFileSync(path.join(packageRoot, "src", "RULE.md"), "utf8")).toContain(
             "# Selected rule " + name,
           );
+        if (route === "mcps") selectAuthoredMcpRemote(fixture.invoking, name);
         fs.cpSync(packageRoot, path.join(collection, name), { recursive: true });
       }
       const authored = snapshotTree(fixture.invoking);

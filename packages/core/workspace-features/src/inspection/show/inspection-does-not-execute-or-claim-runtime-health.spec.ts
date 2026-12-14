@@ -27,6 +27,110 @@ export const specification = defineSpecification({
 });
 
 describe("passive MCP inspection", () => {
+  const url = "https://example.test/mcp";
+  for (const enabled of [true, false]) {
+    it.effect(
+      `checks each native reader and recommends only applicable host actions (enabled ${enabled})`,
+      () => {
+        const fixture = makeInspectionFixture({
+          settings: {
+            agents: ["claude-code", "github-copilot-cli", "codex"],
+            mcpServers: {
+              design: {
+                connection: { transport: "streamable-http", url },
+                auth: { type: "native-oauth" },
+                enabled,
+              },
+            },
+          },
+          files: {
+            ".mcp.json": JSON.stringify({ mcpServers: { design: { type: "http", url } } }),
+            ".codex/config.toml": `[mcp_servers.design]\nenabled = ${enabled}\nurl = "${url}"\n`,
+          },
+        });
+        const before = fixture.snapshot();
+        return fixture
+          .provide(
+            Effect.gen(function* () {
+              const document = yield* LocalInspection.query({
+                selection: { kind: "all" },
+                types: ["mcp-server"],
+              });
+              const item = document.items[0];
+              expect(item?.mcp).toMatchObject({
+                authentication: "Host-managed OAuth",
+                runtime: "not-checked",
+              });
+              const outcomes = item?.agentOutcomes ?? [];
+              expect(outcomes).toHaveLength(3);
+              for (const agent of outcomes) {
+                const matches = enabled || agent.agentId === "codex";
+                expect(agent.projection).toBe(matches ? "match" : "drift");
+                expect(agent.outcome).toBe(matches ? "current" : "failed");
+                if (!enabled) {
+                  if (matches) expect(agent.manualActions).toEqual([]);
+                  else
+                    expect(agent.manualActions?.[0]).toContain(
+                      "axm sync --type mcp-server --preview",
+                    );
+                } else {
+                  const step =
+                    agent.agentId === "codex"
+                      ? "codex mcp login design"
+                      : agent.agentId === "claude-code"
+                        ? "/mcp in Claude Code and select design"
+                        : "select design in github-copilot-cli";
+                  expect(agent.manualActions?.[0]).toContain(step);
+                }
+              }
+              expect(fixture.snapshot()).toEqual(before);
+              expect(fixture.requests).toEqual([]);
+            }),
+          )
+          .pipe(Effect.provide(NativePlatformTest), Effect.ensuring(Effect.sync(fixture.cleanup)));
+      },
+    );
+  }
+
+  it.effect(
+    "distinguishes host defaults from symbolic authorization without opening the environment",
+    () => {
+      const fixture = makeInspectionFixture({
+        settings: {
+          agents: ["claude-code"],
+          mcpServers: {
+            auto: { connection: { transport: "streamable-http", url } },
+            work: {
+              connection: {
+                transport: "streamable-http",
+                url,
+                headers: { Authorization: { template: ["Bearer ", { env: "WORK_TOKEN" }] } },
+              },
+            },
+          },
+        },
+      });
+      return fixture
+        .provide(
+          Effect.gen(function* () {
+            const document = yield* LocalInspection.query({
+              selection: { kind: "all" },
+              types: ["mcp-server"],
+            });
+            const auth = Object.fromEntries(
+              document.items.map((item) => [item.identity.name, item.mcp?.authentication]),
+            );
+            expect(auth).toEqual({
+              auto: "Client defaults (server requirements unknown)",
+              work: "Authorization from WORK_TOKEN",
+            });
+            expect(JSON.stringify(document.items)).not.toContain("login");
+          }),
+        )
+        .pipe(Effect.provide(NativePlatformTest), Effect.ensuring(Effect.sync(fixture.cleanup)));
+    },
+  );
+
   for (const connection of [
     {
       transport: "stdio",

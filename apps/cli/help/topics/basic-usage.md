@@ -208,13 +208,15 @@ publishing them first.
 
 ```bash
 axm mcps add linear --command npx --arg=-y --arg=linear-mcp-server --env LINEAR_API_KEY
-axm mcps add sentry --transport sse --url https://mcp.sentry.dev/sse --native-oauth
+axm mcps add service --url https://example.com/mcp --native-oauth
 axm mcps adopt
 axm sync
 ```
 
-AXM stores env and header secrets as `${VAR}` references in `axm.json`
-and syncs the configured MCP servers into each configured agent.
+Use `--env NAME` or `--header-env Header=NAME` for host environment inputs.
+AXM stores the reference as `{ "env": "NAME" }` in `axm.json`. A literal
+`${NAME}` stays literal. For host-managed OAuth, check `axm mcps show service`
+and sign in through the configured agent when prompted.
 
 ### Mutation consent
 

@@ -300,6 +300,17 @@ const localInspectionGroups = (result: LocalInspectionDocument, detailed: boolea
         ? []
         : [
             ...fieldsDoc(item.mcp, [
+              { label: "Local name", value: () => item.identity.name },
+              {
+                label: "Activation",
+                value: () =>
+                  item.desired.enabled === null
+                    ? "undeclared"
+                    : item.desired.enabled
+                      ? "enabled"
+                      : "disabled",
+              },
+              { label: "Authentication", value: (mcp) => mcp.authentication ?? "Not established" },
               { label: "Source version locked", value: (mcp) => String(mcp.sourceVersionLocked) },
               {
                 label: "Runtime artifact pinned",
@@ -341,6 +352,11 @@ const localInspectionGroups = (result: LocalInspectionDocument, detailed: boolea
         { header: "Outcome", value: (outcome) => outcome.outcome },
         { header: "Reason", value: (outcome) => outcome.reason },
       ]),
+      ...item.agentOutcomes.flatMap((agent) =>
+        (agent.manualActions ?? []).map((text) =>
+          textFormat.paragraph({ text: `${agent.agentId}: ${text}` }),
+        ),
+      ),
       ...item.agentOutcomes.flatMap((agent) => {
         const hook = agent.hook;
         if (hook === undefined) return [];

@@ -274,6 +274,7 @@ export const planMcpServerTargets = (input: PlanMcpServerTargetsArgs): McpTarget
         ? undefined
         : resolveMcpInvocation({
             manifest: input.manifest,
+            connectionName: input.serverName,
             distribution: input.declaration.distribution,
             bindings: input.declaration.bindings,
             auth: input.declaration.auth,

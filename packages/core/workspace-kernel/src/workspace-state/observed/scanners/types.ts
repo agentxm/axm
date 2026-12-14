@@ -16,6 +16,7 @@
  */
 
 import * as Option from "effect/Option";
+import type { NativeLocationOutcome } from "../../../locations/index.js";
 import type {
   ExtensionName,
   ExtensionType,
@@ -131,6 +132,7 @@ export interface McpConfigOccurrence {
   readonly _tag: "mcp-config";
   readonly scope: Scope;
   readonly surface: McpConfigSurface;
+  readonly sharedLocation?: NativeLocationOutcome;
   readonly name: ExtensionName;
   readonly contentLocation: AbsolutePath;
   readonly config: Readonly<Record<string, unknown>>;

@@ -57,7 +57,7 @@ import {
   describeExecutionSource,
   describeHookBindings,
   describeMcpConnection,
-  destination,
+  mcpInputReferences,
   secretReferences,
 } from "./execution-declaration.js";
 
@@ -86,7 +86,7 @@ const mcpReferences = (
   const invocation = resolveMcpInvocation({ manifest, ...preferences });
   return invocation._tag === "blocked"
     ? Option.none()
-    : Option.some(secretReferences(invocation.connection));
+    : Option.some(mcpInputReferences(invocation.connection));
 };
 
 const configurationJson = (value: unknown): string =>
@@ -371,7 +371,7 @@ const reviewExposure = Effect.fnUntraced(function* (plan: Plan<unknown, unknown>
                       category: "conflict",
                       detail: "Plugin MCP execution cannot be reviewed for this target.",
                     });
-                  details.push(`${definition.transport}: ${destination(definition.url)}`);
+                  details.push(...describeMcpConnection(definition, undefined).details);
                 } else {
                   const manifest = yield* decodeMcpServerManifestAt(
                     path.join(root, manifestFilenameForType("mcp-server")),
@@ -405,7 +405,11 @@ const reviewExposure = Effect.fnUntraced(function* (plan: Plan<unknown, unknown>
                     bindings: preference?.bindings,
                     auth: preference?.auth,
                   };
-                  const connection = describeMcpConnection(manifest, invocation);
+                  const connection = describeMcpConnection(
+                    invocation.connection,
+                    preference?.auth,
+                    { manifest, selector: invocation.distribution },
+                  );
                   details.push(...connection.details);
                   symbolic = connection.references;
                 }

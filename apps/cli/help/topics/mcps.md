@@ -134,8 +134,10 @@ Package creation and conversion use the project workspace.
   the current selected Git/local source. Pass local names or globs to select connections,
   or `--source @owner/mcps/<name>` to select an exact source. Every selected
   connection that shares a source advances together.
-- `axm mcps list` — show local connection names, sources, accepted resolutions,
-  and state. `axm mcps show <name> --agent <agent>` separates configuration,
+- `axm mcps list` — show connection names, sources and accepted resolutions.
+  A shared file lists its configured readers separately from direct observations.
+  List skips projection comparison. `axm mcps show <name> --agent <agent>`
+  checks the native entry even when disabled and separates configuration,
   projection and readiness from unchecked runtime/authentication, and supplies
   manual host instructions. Inspection never executes a host, retrieves
   credentials, starts OAuth or contacts an MCP endpoint.
@@ -147,8 +149,15 @@ Package creation and conversion use the project workspace.
 
 Authoring commands mirror the other extension types:
 
-- `axm mcps new <name>` — scaffold an `mcp.json` under your workspace
-  owner.
+- `axm mcps new <name>` — create `mcps/<name>/mcp.json` and a disabled
+  workspace declaration. Agent files stay unchanged. If a native registration
+  already owns the name, review `axm mcps adopt --preview` or use `mcps import`.
+  Replace the example server identity and add the provider's documented
+  distribution under `server.remotes` or `server.packages`. In `axm.json` set
+  `mcpServers.<name>.distribution` to the matching selector shown below. Add
+  bindings and auth as needed. Review `axm mcps enable <name> --preview`
+  before running `axm mcps enable <name>`. Publishing a finished package
+  does not require enabling it locally.
 - `axm version @owner/mcps/<name> <patch|minor|major>` — bump the manifest
   version.
 - `axm mcps publish @owner/mcps/<name>` — validate and upload a new version to
@@ -235,7 +244,10 @@ declares a `source` with a persisted `distribution`, or an inline `connection`:
       }
     },
     "service": {
-      "connection": {
+      "source": "workspace",
+      "enabled": false,
+      "distribution": {
+        "kind": "remote",
         "transport": "streamable-http",
         "url": "https://example.com/mcp"
       },
@@ -270,10 +282,16 @@ does not prove disconnection, process termination or token revocation.
 ## Authentication and former MCP credentials
 
 Known secrets and Authorization values require symbolic references or supported
-native OAuth. Secret argument inputs and protocol-owned custom headers are
-refused. Explicit native OAuth cannot coexist with an Authorization header.
-The native host owns environment availability, login, tokens, helpers and
-consent. An omitted auth declaration retains host defaults.
+native OAuth. The host sets protocol headers, including `Mcp-Method`,
+`Mcp-Name`, `Mcp-Protocol-Version` and `Mcp-Param-*`. AXM rejects those custom
+headers and secret arguments. Explicit native OAuth cannot coexist with an
+Authorization header. The native host owns environment availability, login,
+tokens, helpers and consent. Omitted auth retains host defaults.
+
+After installation use `axm mcps show <local-name>` for the next step. For
+example, if the local name is `design` and sign-in is needed, run
+`codex mcp login design` in Codex CLI or open `/mcp` in Claude Code and select
+`design`. A matching file does not establish sign-in or tool access.
 
 MCP operations never read, write or delete AXM's former MCP keychain entries.
 Existing entries remain untouched, including on uninstall. To remove obsolete

@@ -591,6 +591,193 @@ describe("Activation follows desired state", () => {
       .pipe(Effect.provide(NodeServices.layer));
   });
 
+  it.effect.each([
+    { urls: [], expected: "server.remotes" },
+    { urls: ["https://service.test/secret-path?key=sentinel"], expected: "server.remotes[0].url" },
+    {
+      urls: ["https://first.test/mcp", "https://second.test/mcp"],
+      expected: "server.remotes[1].url",
+    },
+    {
+      urls: ["https://new.test/mcp"],
+      selected: "https://old.test/mcp",
+      expected: "no longer matches",
+    },
+  ])(
+    "leaves an unselected or changed MCP distribution inactive and identifies $expected",
+    ({ urls, selected, expected }) => {
+      const fixture = track(
+        makeLifecycleFixture({
+          settings: {
+            owner: "@acme",
+            agents: ["claude-code"],
+            mcpServers: {
+              context: {
+                source: "workspace",
+                enabled: false,
+                ...(selected === undefined
+                  ? {}
+                  : {
+                      distribution: { kind: "remote", transport: "streamable-http", url: selected },
+                    }),
+              },
+            },
+          },
+        }),
+      );
+      const directory = nodePath.join(fixture.root, "mcps", "context");
+      fs.mkdirSync(directory, { recursive: true });
+      fs.writeFileSync(
+        nodePath.join(directory, "mcp.json"),
+        JSON.stringify({
+          owner: "@acme",
+          type: "mcp-server",
+          name: "context",
+          version: "0.1.0",
+          description: "Test server",
+          server: {
+            name: "com.example/context",
+            description: "Test server",
+            version: "0.1.0",
+            remotes: urls.map((url) => ({ type: "streamable-http", url })),
+          },
+        }),
+      );
+      const before = fixture.snapshot();
+      return fixture
+        .provide(
+          Effect.gen(function* () {
+            const failure = yield* applyActivation({
+              type: "mcp-server",
+              name: "context",
+              enabled: true,
+            }).pipe(Effect.flip);
+            expect(failure).toMatchObject({
+              detail: expect.stringContaining("mcpServers.context.distribution"),
+            });
+            expect(failure).toMatchObject({ detail: expect.stringContaining(expected) });
+            expect(failure).not.toMatchObject({ detail: expect.stringContaining("secret-path") });
+            expect(fixture.snapshot()).toEqual(before);
+          }),
+        )
+        .pipe(Effect.provide(NodeServices.layer));
+    },
+  );
+
+  it.effect(
+    "previews the selected remote, authentication and every reader of a shared file",
+    () => {
+      const url = "https://service.test/mcp?tenant=hidden";
+      const readers = ["claude-code", "github-copilot-cli"];
+      const fixture = track(
+        makeLifecycleFixture({
+          settings: {
+            owner: "@acme",
+            agents: readers,
+            mcpServers: {
+              design: {
+                source: "workspace",
+                enabled: false,
+                auth: { type: "native-oauth" },
+                distribution: { kind: "remote", transport: "streamable-http", url },
+              },
+            },
+          },
+        }),
+      );
+      const directory = nodePath.join(fixture.root, "mcps", "design");
+      fs.mkdirSync(directory, { recursive: true });
+      fs.writeFileSync(
+        nodePath.join(directory, "mcp.json"),
+        JSON.stringify({
+          owner: "@acme",
+          type: "mcp-server",
+          name: "design",
+          version: "0.1.0",
+          description: "Test server",
+          server: {
+            name: "ai.acme/design",
+            description: "Test server",
+            version: "0.1.0",
+            remotes: [{ type: "streamable-http", url }],
+          },
+        }),
+      );
+      const before = fixture.snapshot();
+      return fixture
+        .provide(
+          Effect.gen(function* () {
+            const preview = yield* previewActivation({
+              type: "mcp-server",
+              name: "design",
+              enabled: true,
+            });
+            if (preview._tag !== "Resolved") return yield* Effect.die("Missing activation preview");
+            const summary = preview.resolution.description;
+            expect(summary).toMatchObject({
+              value: expect.stringContaining("https://service.test/mcp"),
+            });
+            expect(summary).toMatchObject({ value: expect.stringContaining("Host-managed OAuth") });
+            expect(JSON.stringify(summary)).not.toContain("tenant=hidden");
+            expect(preview.resolution.units[0]?.artifact?.targets).toContainEqual(
+              expect.objectContaining({
+                path: expect.stringMatching(/\.mcp\.json$/u),
+                agentIds: readers,
+              }),
+            );
+            expect(fixture.snapshot()).toEqual(before);
+          }),
+        )
+        .pipe(Effect.provide(NodeServices.layer));
+    },
+  );
+
+  it.effect("previously stored host headers allow disable without losing other settings", () => {
+    const fixture = track(
+      makeLifecycleFixture({
+        settings: {
+          agents: ["claude-code"],
+          mcpServers: {
+            context: {
+              connection: {
+                transport: "streamable-http",
+                url: "https://example.test/mcp",
+                headers: { "Mcp-Param-Name": "private" },
+              },
+            },
+            other: { connection: { transport: "stdio", command: "keep" } },
+          },
+        },
+      }),
+    );
+    fs.writeFileSync(
+      nodePath.join(fixture.root, ".mcp.json"),
+      JSON.stringify({
+        mcpServers: {
+          context: {
+            type: "http",
+            url: "https://example.test/mcp",
+            headers: { "Mcp-Param-Name": "private" },
+          },
+          other: { command: "keep" },
+        },
+      }),
+    );
+    return fixture
+      .provide(
+        Effect.gen(function* () {
+          yield* applyActivation({ type: "mcp-server", name: "context", enabled: false });
+          expect(JSON.parse(fixture.readFile("axm.json"))).toMatchObject({
+            mcpServers: { context: { enabled: false }, other: { connection: { command: "keep" } } },
+          });
+          expect(JSON.parse(fixture.readFile(".mcp.json"))).toEqual({
+            mcpServers: { other: { command: "keep" } },
+          });
+        }),
+      )
+      .pipe(Effect.provide(NodeServices.layer));
+  });
+
   it.effect("disabling and enabling an inline MCP server changes only its agent projection", () => {
     // An inline server is declared in settings and has no acquired package, so
     // it is seeded as the settings entry the workspace records, not installed.

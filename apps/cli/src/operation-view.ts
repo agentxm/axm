@@ -182,7 +182,10 @@ const detailCell = (
             ),
       ])
     : joined([
-        artifact?.fileCount === undefined ? undefined : count(artifact.fileCount, "file"),
+        // A package file count may exclude settings and other listed targets.
+        artifact?.fileCount === undefined || (artifact.targets?.length ?? 0) > artifact.fileCount
+          ? undefined
+          : count(artifact.fileCount, "file"),
         ...extra,
         artifact === undefined ? undefined : artifactPaths(artifact, saidOnce),
       ]);
@@ -1454,6 +1457,22 @@ export const operationDoc = (
             }),
           ),
         ];
+  const manualActions =
+    quiet ||
+    resolution.mode !== "apply" ||
+    !["install", "enable", "configure"].includes(presentation.verb.imperative)
+      ? []
+      : [
+          ...new Set(
+            visible.flatMap((unit) =>
+              unit.state !== "committed"
+                ? []
+                : (unit.agentOutcomes ?? unit.artifact?.agentOutcomes ?? []).flatMap((agent) =>
+                    agent.outcome === "current" ? (agent.manualActions ?? []) : [],
+                  ),
+            ),
+          ),
+        ];
   const recoveries = resolution.recovery?.entries ?? [];
 
   return operationResultDoc({
@@ -1462,6 +1481,7 @@ export const operationDoc = (
       ...shared.conditions,
       ...(shortInstall?.body ?? ledger),
       ...nativeLocationsDoc(nativeLocations, detailed, resolution.mode === "preview", destinations),
+      ...manualActions.map((text) => textFormat.paragraph({ text })),
     ],
     conditions: [
       ...groupedWarnings(

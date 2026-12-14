@@ -33,6 +33,7 @@ import type { ConfigurableAgentId } from "@agentxm/extension-model/unstable/agen
 import {
   CONFIGURABLE_AGENTS_BY_ID,
   type McpConfigTarget,
+  type McpServersPath,
 } from "@agentxm/extension-model/unstable/agent-capabilities";
 import {
   readNativeMcpConfig,
@@ -168,9 +169,10 @@ const readMcpConfigCached = (
 // ---------------------------------------------------------------------------
 
 interface McpSurfaceScanPlan {
+  readonly readers: Set<string>;
   readonly surface: McpConfigSurface;
   readonly target: McpConfigTarget;
-  readonly serversPath: ReadonlyArray<string>;
+  readonly serversPath: McpServersPath;
 }
 
 const surfacePlanKey = (plan: McpSurfaceScanPlan): string =>
@@ -212,12 +214,15 @@ const planMcpSurfaces = (
           ? { _tag: "shared" }
           : { _tag: "agent", agentId: descriptor.id };
       const plan = {
+        readers: new Set<string>(),
         surface,
         target,
         serversPath: location.keyPath,
       } satisfies McpSurfaceScanPlan;
       const key = surfacePlanKey(plan);
-      if (!plans.has(key)) plans.set(key, plan);
+      const shared = plans.get(key) ?? plan;
+      shared.readers.add(descriptor.id);
+      plans.set(key, shared);
     }
   }
   return [...plans.values()];
@@ -260,6 +265,27 @@ const scanMcpSurface = (
       _tag: "mcp-config",
       scope,
       surface: plan.surface,
+      ...(plan.surface._tag === "shared"
+        ? {
+            sharedLocation: {
+              scope,
+              address: {
+                kind: "key-path",
+                path: contentLocation,
+                keys: [...plan.serversPath, server.name],
+              },
+              aliases: [plan.target.path],
+              potentialReaders: [...plan.readers].sort(),
+              configuredConsumers: [],
+              policyReasons: [],
+              availability: [],
+              ownership: "unverified",
+              state: "unverified",
+              mechanism: "structured-entry",
+              reason: "Shared MCP entry observed. Projection has not been checked.",
+            },
+          }
+        : {}),
       name: server.name,
       contentLocation,
       config: server.config,

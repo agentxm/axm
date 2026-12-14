@@ -78,6 +78,7 @@ export interface ActualMcpServer {
   readonly contentRoot: string | null;
   readonly packageRoot: string | null;
   readonly configFile: string | null;
+  readonly sharedLocation?: McpConfigOccurrence["sharedLocation"];
   readonly config: Readonly<Record<string, unknown>> | null;
 }
 type ActualMcpServers = ReadonlyArray<ActualMcpServer>;
@@ -172,6 +173,7 @@ const mcpConfigToActual = (occ: McpConfigOccurrence, scope: Scope): ActualMcpSer
   contentRoot: null,
   packageRoot: null,
   configFile: occ.contentLocation,
+  ...(occ.sharedLocation === undefined ? {} : { sharedLocation: occ.sharedLocation }),
   config: occ.config,
 });
 

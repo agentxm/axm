@@ -156,6 +156,25 @@ const credentialName =
 /** Used for known credential destinations; manifest sensitivity is additional authority. */
 export const isMcpCredentialName = (name: string): boolean => credentialName.test(name);
 
+/** Describe declared auth intent without resolving values or inferring server requirements. */
+export const describeMcpAuthentication = (
+  connection: McpConnection | undefined,
+  auth: McpAuth | undefined,
+): string => {
+  if (auth?.type === "native-oauth") return "Host-managed OAuth";
+  if (connection === undefined) return "Not established";
+  if (connection.transport === "stdio") return "Not applicable to stdio";
+  const headers = Object.entries(connection.headers ?? {}).flatMap(([name, value]) => {
+    if (!isMcpCredentialName(name) || typeof value === "string") return [];
+    const names =
+      "env" in value
+        ? [value.env]
+        : value.template.flatMap((part) => (typeof part === "string" ? [] : [part.env]));
+    return [`${name} from ${names.join(", ")}`];
+  });
+  return headers.length > 0 ? headers.join(", ") : "Client defaults (server requirements unknown)";
+};
+
 /** Findings contain paths and rules only, never rejected input or token fragments. */
 export const validateMcpConnection = (
   connection: McpConnection,
@@ -217,6 +236,12 @@ export const validateMcpConnection = (
     seen.add(lower);
     if (protocolHeaders.has(lower))
       report("protocol-header", ["headers", name], "Protocol metadata belongs to the native host");
+    if (lower.startsWith("mcp-param-"))
+      report(
+        "protocol-parameter-header",
+        ["headers", name],
+        `Remove headers.${name}. The native host derives Mcp-Param-* from each request.`,
+      );
     if (auth !== undefined && lower === "authorization")
       report(
         "auth-header-conflict",

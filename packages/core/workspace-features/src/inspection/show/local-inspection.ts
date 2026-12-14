@@ -47,7 +47,11 @@ import { buildInventoryDocument } from "../inventory-document.js";
 import { inspectInventory } from "../inventory-inspection.js";
 import { workspaceContentQuery } from "@agentxm/workspace-kernel/workspace-state";
 import { inspectionReadDiagnostics } from "./content-diagnostics.js";
-import { filterShowAgentOutcomes, type ShowAgentOutcome } from "./agent-outcomes.js";
+import {
+  filterShowAgentOutcomes,
+  showMcpAgentOutcomes,
+  type ShowAgentOutcome,
+} from "./agent-outcomes.js";
 import {
   type InspectionIdentity,
   type InspectionItem,
@@ -504,8 +508,12 @@ export const LocalInspection = {
                 (item) => item.type === candidate.type && item.name === candidate.name,
               );
         const node = candidate.node;
+        const observed =
+          node === undefined ? undefined : yield* observeDesiredCanonicalCapturing(node);
+        const canonical = observed?.observed.observation;
+        const root = canonical?.path ?? candidate.canonicalPath;
         let agentOutcomes: ReadonlyArray<ShowAgentOutcome> = row?.agentOutcomes ?? [];
-        if (candidate.type === "mcp-server" && node !== undefined && node.enabled) {
+        if (candidate.type === "mcp-server" && node !== undefined) {
           const inspectedMcp = yield* inspectDesiredMcpServer({
             nativeDirectoryInputs: location.nativeDirectoryInputs,
             workspaceRoot: location.baseDir,
@@ -513,35 +521,19 @@ export const LocalInspection = {
             agentIds: configuredAgents,
             node,
             entry: (yield* settings.entries("mcp-server"))[candidate.name],
-            canonicalPaths: row?.paths ?? [],
+            canonicalPaths: root === undefined ? [] : [root],
           });
-          agentOutcomes = inspectedMcp.outcomes.map((outcome, index) => {
-            const inspection = inspectedMcp.inspections[index];
-            return {
-              ...outcome,
-              fields: [...(inspection?.fields ?? [])],
-              warnings: [...(inspection?.warnings ?? [])],
-              configuration:
-                inspection?.status === "blocked" || inspection?.status === "unsupported"
-                  ? "blocked"
-                  : inspection?.status === "unverified"
-                    ? "unverified"
-                    : "valid",
-              projection: inspection?.status ?? "unverified",
-              readiness: inspection?.status === "match" ? "unverified" : "blocked",
-              runtime: "not-checked",
-              manualActions: [
-                "Open the selected host's native MCP management interface to verify runtime behavior; passive inspection has not started or contacted this connection.",
-              ],
-            };
-          });
+          const fqn = candidate.identity.fqn;
+          const selector =
+            fqn !== undefined &&
+            candidates.filter((other) => other.identity.fqn === fqn).length === 1
+              ? fqn
+              : "--type mcp-server";
+          const sync = `axm sync ${selector} --preview${location.scope === "user" ? " --scope user" : ""}`;
+          agentOutcomes = showMcpAgentOutcomes(inspectedMcp, node.enabled, sync);
         }
         const reachability = desiredReachability(graph, candidate);
         const source = candidate.identity.source.authority;
-        const observed =
-          node === undefined ? undefined : yield* observeDesiredCanonicalCapturing(node);
-        const canonical = observed?.observed.observation;
-        const root = canonical?.path ?? candidate.canonicalPath;
         const manifestPath =
           root === undefined ? undefined : path.join(root, manifestFilenameForType(candidate.type));
         // The manifest text this item's observation read at this root, and that
@@ -878,7 +870,7 @@ export const LocalInspection = {
           candidate.type === "mcp-server"
             ? yield* inspectMcpPackageFacts({
                 name: candidate.name,
-                paths: row?.paths ?? [],
+                paths: root === undefined ? [] : [root],
                 accepted: candidate.accepted !== undefined,
               })
             : undefined;

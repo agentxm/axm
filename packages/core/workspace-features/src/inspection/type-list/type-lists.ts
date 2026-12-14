@@ -95,6 +95,7 @@ type InventoryRowAugmentation = Partial<
     | "source"
     | "version"
     | "owner"
+    | "nativeLocations"
     | "transport"
     | "status"
     | "locked"
@@ -241,7 +242,7 @@ export const listPacks = Effect.fn("Inspection.listPacks")(function* (request: T
 // configuration, so its failures include the projection family. Naming that
 // family here keeps the published signature referring to the package this one
 // depends on rather than expanding into the vocabulary it aggregates.
-/** Report MCP transport and agent drift. Native configuration inspection may also fail. */
+/** Report inventory observations without performing a native projection comparison. */
 export const listMcpServers: (
   request: TypeListRequest,
 ) => Effect.Effect<
@@ -259,7 +260,11 @@ export const listMcpServers: (
   const settings = yield* SettingsReader;
   const lockfile = yield* LockfileReader;
 
-  const inventory = yield* inventoryFor("mcp-server", request.agents ?? []);
+  const inventory = augment(yield* inventoryFor("mcp-server", request.agents ?? []), (row) =>
+    row.sharedMcpLocations?.length && row.nativeLocations === undefined
+      ? { nativeLocations: row.sharedMcpLocations }
+      : {},
+  );
   const configured = yield* settings.entries("mcp-server");
   const graph = yield* DesiredStateReader.graph;
   const rows = yield* Effect.forEach(
@@ -277,7 +282,6 @@ export const listMcpServers: (
           configuredEntry,
           desiredNode,
           locked,
-          inspection: undefined,
         });
       }),
     { concurrency: 16 },

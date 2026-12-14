@@ -1,7 +1,7 @@
 /**
  * What an MCP server row reports: where its connection came from, what
- * resolution the workspace accepted, and whether the agents that should carry
- * it actually do.
+ * resolution the workspace accepted, and the declaration's activation.
+ * Native projection comparison belongs to show and check.
  *
  * Local connection name, source locator, and accepted resolution are three
  * different facts and stay distinct in the row and in the machine document.
@@ -12,10 +12,6 @@
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
-import type {
-  AgentMcpServerInspection,
-  DesiredMcpServerInspection,
-} from "@agentxm/workspace-kernel/projection";
 import {
   type McpServerEntry,
   type McpServerLockEntry,
@@ -70,32 +66,14 @@ export interface McpServerListRow extends TypeListRow {
   readonly status: string;
 }
 
-/** Any agent that drifted or lost the projection makes the row not simply enabled. */
-const projectionStatus = (inspections: ReadonlyArray<AgentMcpServerInspection>): string => {
-  if (inspections.some((inspection) => inspection.status === "drift")) return "drift";
-  if (inspections.some((inspection) => inspection.status === "absent")) return "missing";
-  return "enabled";
-};
-
-const configuredStatus = (args: {
-  readonly enabled: boolean;
-  readonly inspection: DesiredMcpServerInspection | undefined;
-}): string => {
-  if (!args.enabled) return "disabled";
-  if (args.inspection === undefined) return "enabled";
-  return projectionStatus(args.inspection.inspections);
-};
-
 export const mcpServerListRows = (args: {
   readonly row: TypeListRow;
   readonly origins: ReadonlyArray<string>;
   readonly configuredEntry: McpServerEntry | undefined;
   readonly desiredNode: DesiredMcpServerNode | undefined;
   readonly locked: Option.Option<McpServerLockEntry>;
-  /** The projection's judgment of the connection, when it is desired and enabled. */
-  readonly inspection: DesiredMcpServerInspection | undefined;
 }): McpServerListRow => {
-  const { row, configuredEntry, desiredNode, locked, inspection } = args;
+  const { row, configuredEntry, desiredNode, locked } = args;
   const registryResolution =
     Option.isSome(locked) && locked.value.source.type === "registry"
       ? locked.value.resolved
@@ -124,12 +102,10 @@ export const mcpServerListRows = (args: {
     transport: args.origins.some((origin) => origin.includes("config")) ? "config" : "auto",
     status:
       row.lifecycle === "configured" || row.lifecycle === "implicit"
-        ? configuredStatus({ enabled: row.enabled !== false, inspection })
+        ? row.enabled === false
+          ? "disabled"
+          : "enabled"
         : row.lifecycle,
-    agentOutcomes:
-      inspection === undefined || inspection.outcomes.length === 0
-        ? row.agentOutcomes
-        : inspection.outcomes,
   };
 };
 

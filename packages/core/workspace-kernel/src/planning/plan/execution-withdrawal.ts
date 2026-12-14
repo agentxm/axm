@@ -24,7 +24,6 @@ import {
   describeExecutionSource,
   describeHookBindings,
   describeMcpConnection,
-  destination,
   secretReferences,
 } from "./execution-declaration.js";
 
@@ -162,14 +161,17 @@ const describeWithdrawal = Effect.fn("describeExecutionWithdrawal")(function* (
           preference.nativeComponent,
         );
         if (definition.kind !== "remote") return undefined;
-        details.push(`${definition.transport}: ${destination(definition.url)}`);
+        details.push(...describeMcpConnection(definition, undefined).details);
       } else {
         const manifest = yield* decodeMcpServerManifestAt(
           path.join(canonical.value, manifestFilenameForType("mcp-server")),
         );
         const invocation = resolveMcpInvocation({ manifest, ...preference });
         if (invocation._tag === "blocked") return undefined;
-        const connection = describeMcpConnection(manifest, invocation);
+        const connection = describeMcpConnection(invocation.connection, preference?.auth, {
+          manifest,
+          selector: invocation.distribution,
+        });
         details.push(...connection.details);
         references = connection.references;
       }

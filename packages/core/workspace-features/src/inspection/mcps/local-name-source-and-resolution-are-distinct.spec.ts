@@ -114,6 +114,49 @@ const agentOutcomeRows = [
 ] as const;
 
 describe("Report every configured agent's outcome for a connection", () => {
+  for (const readers of [["claude-code"], ["claude-code", "github-copilot-cli"]]) {
+    it.effect(
+      `distinguishes a shared file's configured readers (${readers.join(", ")}) from direct observations`,
+      () => {
+        const fixture = makeInspectionFixture({
+          settings: {
+            agents: [...readers, "codex"],
+            mcpServers: {
+              demo: { connection: { transport: "stdio", command: "node", args: ["server.js"] } },
+            },
+          },
+          files: {
+            ".mcp.json": projectedNativeConfig,
+            ".codex/config.toml": '[mcp_servers.demo]\ncommand = "node"\nargs = ["server.js"]\n',
+          },
+        });
+        return fixture
+          .provide(
+            Effect.gen(function* () {
+              const { document } = yield* listMcpServers({});
+              const [item] = document.items;
+              expect(item?.agents.observed).toEqual(["codex"]);
+              expect(document.nativeLocations).toMatchObject([
+                {
+                  address: {
+                    path: expect.stringMatching(/\.mcp\.json$/u),
+                    keys: ["mcpServers", "demo"],
+                  },
+                  configuredConsumers: readers,
+                  state: "unverified",
+                },
+              ]);
+              expect(item?.inspection).toEqual({
+                state: "not-requested",
+                nativeLocationRefs: [document.nativeLocations?.[0]?.id],
+              });
+            }),
+          )
+          .pipe(Effect.provide(NativePlatformTest), Effect.ensuring(Effect.sync(fixture.cleanup)));
+      },
+    );
+  }
+
   it.effect("reports each configured agent's outcome instead of omitting it", () => {
     const fixture = makeInspectionFixture({
       settings: {

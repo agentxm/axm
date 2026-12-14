@@ -1,9 +1,8 @@
 /**
  * The starter manifest a new MCP server is created with.
  *
- * The scaffold declares a placeholder npm stdio package under an example
- * reverse-DNS server name: a new server has no published artifact yet, and
- * the author replaces both before publishing.
+ * Leave the distribution unspecified until the author chooses a real
+ * package or endpoint. A workspace name is never a launch instruction.
  *
  * @experimental This API is unstable and may change without notice.
  */
@@ -14,6 +13,7 @@ import * as Path from "effect/Path";
 import { decodeExtensionNameSync } from "@agentxm/extension-model/unstable/extensions";
 import type { Handle } from "@agentxm/extension-model/unstable/extensions/handle";
 import {
+  MCP_SERVER_EXAMPLE_NAMESPACE,
   MCP_SERVER_MANIFEST_SCHEMA_URL,
   MCP_SERVER_REGISTRY_SERVER_SCHEMA_URL,
   type McpServerManifest,
@@ -24,7 +24,6 @@ import { manifestText, stageFileAt, type AuthoredScaffold } from "./scaffold.js"
 import { manifestFilenameForType } from "@agentxm/extension-model/unstable/extensions/common";
 
 const INITIAL_VERSION = decodeVersionSync("0.1.0");
-const PLACEHOLDER_SERVER_NAMESPACE = "io.github.example";
 
 export const mcpServerScaffold = (args: {
   readonly name: string;
@@ -42,17 +41,9 @@ export const mcpServerScaffold = (args: {
     license: "MIT",
     server: {
       $schema: MCP_SERVER_REGISTRY_SERVER_SCHEMA_URL,
-      name: `${PLACEHOLDER_SERVER_NAMESPACE}/${args.name}`,
+      name: `${MCP_SERVER_EXAMPLE_NAMESPACE}/${args.name}`,
       description,
       version: INITIAL_VERSION,
-      packages: [
-        {
-          registryType: "npm",
-          identifier: args.name,
-          version: INITIAL_VERSION,
-          transport: { type: "stdio" },
-        },
-      ],
     },
   };
   return {

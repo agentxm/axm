@@ -974,7 +974,10 @@ export const collectMaterializeSteps = (
             ...(inventoryRead === undefined ? {} : { inventory: yield* inventoryRead }),
             node,
             ...(node.type === "mcp-server"
-              ? { mcpServerEntry: configuredMcpServerEntries[node.name] }
+              ? {
+                  mcpServerEntry: configuredMcpServerEntries[node.name],
+                  mcpServerRoot: observation.status === "usable" ? observation.path : undefined,
+                }
               : {}),
             configuredAgentIds: configuredAgents,
             agents: agentRepo,

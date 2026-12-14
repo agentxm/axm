@@ -269,6 +269,45 @@ it("uses distinct packaged MCP distributions and binding authorities for two loc
       },
     });
     const settled = snapshotTree(root);
+    const shown = await fixture.run([
+      "mcps",
+      "show",
+      "remote",
+      "--json",
+      "--quiet",
+      "--non-interactive",
+    ]);
+    expect(shown.exitCode, shown.stdout).toBe(0);
+    expect(JSON.parse(shown.stdout)).toMatchObject({
+      result: {
+        items: [
+          {
+            identity: { name: "remote" },
+            mcp: {
+              authentication: "Host-managed OAuth",
+              distributions: expect.arrayContaining([
+                expect.objectContaining({ kind: "remote", selected: true }),
+              ]),
+            },
+            agentOutcomes: [
+              { outcome: "current", manualActions: [expect.stringContaining("select remote")] },
+            ],
+          },
+        ],
+      },
+    });
+    const checked = await fixture.run([
+      "sync",
+      "--type",
+      "mcp-server",
+      "--preview",
+      "--fail-on-change",
+      "--json",
+      "--non-interactive",
+    ]);
+    expect(checked.exitCode, checked.stdout).toBe(0);
+    expect(JSON.parse(checked.stdout)).toMatchObject({ outcome: "no-op" });
+    expect(snapshotTree(root)).toEqual(settled);
     const changed = await install("third", "--distribution", "ffffffff");
     expect(changed.exitCode).not.toBe(0);
     expect(changed.stdout).toContain("Selected distribution no longer matches");

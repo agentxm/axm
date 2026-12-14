@@ -41,6 +41,64 @@ describe("Inline MCP server add preview purity", () => {
     return created;
   };
 
+  it.effect("refuses request metadata without echoing its value or modifying the workspace", () => {
+    const workspace = fixture();
+    const before = workspace.snapshot();
+    return workspace
+      .provide(
+        Effect.gen(function* () {
+          const failure = yield* AddInlineMcpServer.prepare({
+            name: "demo",
+            url: "https://example.test/mcp",
+            env: [],
+            headers: ["McP-PaRaM-Region=sentinel-private"],
+          }).pipe(Effect.flip);
+          expect(failure).toMatchObject({ detail: expect.stringContaining("McP-PaRaM-Region") });
+          expect(JSON.stringify(failure)).not.toContain("sentinel-private");
+          expect(workspace.snapshot()).toEqual(before);
+        }),
+      )
+      .pipe(Effect.provide(NodeServices.layer));
+  });
+
+  it.effect(
+    "names clients and symbolic references without mistaking literal headers for inputs",
+    () => {
+      const workspace = fixture();
+      const before = workspace.snapshot();
+      return workspace
+        .provide(
+          Effect.gen(function* () {
+            const outcome = yield* runInlineMcpAdd(
+              {
+                name: "demo",
+                url: "https://example.test/mcp?tenant=hidden",
+                env: [],
+                headers: ["env=sentinel-private"],
+                headerEnv: ["Authorization=SERVICE_AUTHORIZATION"],
+              },
+              "preview",
+            );
+            expect(outcome).toMatchObject({
+              outcome: "previewed",
+              resolution: {
+                description: { value: expect.stringContaining("Clients: claude-code") },
+              },
+            });
+            if ("resolution" in outcome) {
+              const review = JSON.stringify(outcome.resolution.description);
+              expect(review).toContain("Authorization from SERVICE_AUTHORIZATION");
+              expect(review).toContain("Inputs: SERVICE_AUTHORIZATION");
+              expect(review).not.toContain("sentinel-private");
+              expect(review).not.toContain("tenant=hidden");
+            }
+            expect(workspace.snapshot()).toEqual(before);
+          }),
+        )
+        .pipe(Effect.provide(NodeServices.layer));
+    },
+  );
+
   it.effect("a previewed add of a new inline server changes no protected state", () => {
     const workspace = fixture();
     const before = workspace.snapshot();

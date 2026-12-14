@@ -5,6 +5,7 @@ import { snapshotTree } from "@agentxm/test-support";
 import { createTempDir } from "@agentxm/client-e2e-utils";
 import { EXTENSION_TYPE_MATRIX } from "./__generated__/extension-type-matrix.js";
 import { runCli } from "./utils.js";
+import { selectAuthoredMcpRemote } from "./test-support/protected-state.js";
 
 /**
  * Binds this file's evidence to the requirement identities it executes at the
@@ -101,23 +102,6 @@ const planAgentOutcomes = (stdout: string): ReadonlyArray<Readonly<Record<string
 
 const outcomeIdentities = (outcomes: ReadonlyArray<Readonly<Record<string, unknown>>>) =>
   outcomes.map(({ extensionType, name, agentId }) => ({ extensionType, name, agentId }));
-
-const showStatuses = (stdout: string): Readonly<Record<string, unknown>> => {
-  const document: unknown = JSON.parse(stdout);
-  if (!isRecord(document) || !isRecord(document["result"])) return {};
-  const items = document["result"]["items"];
-  if (!Array.isArray(items)) return {};
-  const agents = items.flatMap((item) =>
-    isRecord(item) && Array.isArray(item["agentOutcomes"]) ? item["agentOutcomes"] : [],
-  );
-  return Object.fromEntries(
-    agents.flatMap((agent) =>
-      isRecord(agent) && typeof agent["agentId"] === "string"
-        ? [[agent["agentId"], agent["outcome"]]]
-        : [],
-    ),
-  );
-};
 
 const inspectedItem = (
   stdout: string,
@@ -259,7 +243,8 @@ describe("extension activation lifecycle", () => {
           cwd: temp.path,
         });
         expect(created.exitCode, `create ${row.type}\n${created.stdout}${created.stderr}`).toBe(0);
-        if (row.type === "hook")
+        if (row.type === "mcp-server") selectAuthoredMcpRemote(temp.path, name);
+        if (row.type === "hook" || row.type === "mcp-server")
           await runLifecycleMutation(temp.path, [row.plural, "enable", name]);
       }
       await expectCleanWorkspace(temp.path, "initial enabled state");
@@ -343,8 +328,18 @@ describe("extension activation lifecycle", () => {
       }
       const shownDisabled = await runJson(["mcps", "show", "context"]);
       expect(shownDisabled.exitCode, shownDisabled.stdout + shownDisabled.stderr).toBe(0);
-      expect(showStatuses(shownDisabled.stdout)).toEqual(
-        Object.fromEntries(agents.map((agent) => [agent, "not-applicable"])),
+      const outcomes = inspectedItem(shownDisabled.stdout, "context")?.["agentOutcomes"];
+      expect(outcomes).toHaveLength(agents.length);
+      expect(outcomes).toEqual(
+        expect.arrayContaining(
+          agents.map((agentId) =>
+            expect.objectContaining({
+              agentId,
+              outcome: "current",
+              reason: expect.stringContaining(agentId === "codex" ? "is disabled" : "is absent"),
+            }),
+          ),
+        ),
       );
       const synced = await runJson(["sync"]);
       expect(synced.exitCode, synced.stdout + synced.stderr).toBe(0);

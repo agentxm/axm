@@ -70,6 +70,9 @@ describe("List locally named MCP connections for a person", () => {
 
       const text = rendered(workspace.rendererState);
       expect(text).toMatch(/Local name.*Source.*Version/u);
+      expect(text).toContain("Projection not checked");
+      expect(text).toContain(".mcp.json");
+      expect(text).toContain("claude-code");
       for (const local of ["work-context", "personal-context"]) {
         const line = text.split("\n").find((line) => line.includes(local));
         expect(line).toContain("test:@acme/mcps/context");

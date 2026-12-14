@@ -76,7 +76,7 @@ export const makePerTypeListCommand = <Row extends InventoryListRow, E extends E
         value: (row) => row.configuredAgents?.join(", ") || "none",
       },
       {
-        header: "Observed agents",
+        header: definition.type === "mcp-server" ? "Direct observations" : "Observed agents",
         priority: "optional",
         value: (row) => row.observedAgents?.join(", ") || "none",
       },

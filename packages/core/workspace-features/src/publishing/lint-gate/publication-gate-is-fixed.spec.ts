@@ -41,6 +41,50 @@ describe("The fixed publication gate", () => {
     for (const world of worlds.splice(0)) world.cleanup();
   });
 
+  it.effect.each([
+    {
+      name: "io.github.example/context",
+      remotes: [{ type: "streamable-http", url: "https://mcp.example.com" }],
+      reason: "server.name",
+      preview: true,
+    },
+    {
+      name: "com.example/context",
+      remotes: undefined,
+      reason: "server.packages or server.remotes",
+      preview: false,
+    },
+  ])(
+    "blocks an unfinished disabled MCP package and identifies $reason",
+    ({ name, remotes, reason, preview }) =>
+      Effect.gen(function* () {
+        const world = makePublishWorld({
+          settings: { mcpServers: { context: { source: "workspace", enabled: false } } },
+        });
+        worlds.push(world);
+        const directory = world.write("mcp-server", { name: "context" });
+        fs.writeFileSync(
+          nodePath.join(directory, "mcp.json"),
+          JSON.stringify({
+            owner: "@acme",
+            type: "mcp-server",
+            name: "context",
+            version: "0.1.0",
+            description: "Test server",
+            server: { name, description: "Test server", version: "0.1.0", remotes },
+          }),
+        );
+        const outcome = yield* world.provide(
+          runPublish(requestFor(world, { types: ["mcp-server"], preview })),
+        );
+        expect(publishFailureOf(outcome)).toMatchObject({
+          category: "validation",
+          detail: expect.stringContaining(reason),
+        });
+        expect(world.target.storedFiles()).toEqual([]);
+      }),
+  );
+
   /**
    * The fixed gate evaluates in preview and apply alike, and configurable
    * local lint policy cannot relax it: switching the violated rule off in

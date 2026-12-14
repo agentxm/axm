@@ -116,9 +116,9 @@ export const inventorySummary = (
     ...(native === undefined
       ? []
       : [
-          `${native.units} native units`,
-          `${native.physicalLocations} physical locations`,
-          `${native.configuredConsumers} configured consumers`,
+          count(native.units, "native unit"),
+          count(native.physicalLocations, "physical location"),
+          count(native.configuredConsumers, "configured consumer"),
           ...(native.unverifiedExtensions === 0
             ? []
             : [`${native.unverifiedExtensions} extensions have unverified native locations`]),

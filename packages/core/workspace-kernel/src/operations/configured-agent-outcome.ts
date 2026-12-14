@@ -81,6 +81,7 @@ export const ConfiguredAgentOutcomeSchema = Schema.Struct({
   ] as const),
   reasonCode: ConfiguredAgentReasonCodeSchema,
   reason: Schema.String,
+  manualActions: Schema.optionalKey(Schema.Array(Schema.String)),
   mechanism: Schema.optional(Schema.String),
   path: Schema.optional(Schema.String),
   nativeUnits: Schema.optional(Schema.Array(NativeUnitReferenceSchema)),

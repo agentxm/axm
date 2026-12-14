@@ -119,6 +119,7 @@ import type { StepFailureConversionService } from "./step-failure-conversion.js"
 import {
   combineNativeLocationOutcomes,
   isNativeMutation,
+  nativeUnitKey,
   resolveNativeEntry,
   type NativeLocationOutcome,
 } from "../locations/index.js";
@@ -579,19 +580,22 @@ export const collectKnowledgeStep: (args: {
  * dry run describes that inventory, and its run keeps that authority and
  * inventories live under the transition.
  */
-export const collectCleanupStep: (args: {
+export const collectCleanupPlan: (args: {
   readonly expectedNames: ExpectedProjectionNames;
   readonly prepared?: {
     readonly authority: AgentOutputAuthority;
     readonly inventory: AgentOutputInventory;
   };
-  /** Passive assessment needs proposed changes, not an apply-time retention verification step. */
-  readonly includeRetentionOnlyStep?: boolean;
+  /** Sync attaches preservation checks to the actual writers of a shared file. */
+  readonly syncWrites?: ReadonlyArray<NativeLocationOutcome>;
   readonly desiredAgentIds?: ReadonlySet<string>;
   readonly adapter: StepFailureConversionService;
   readonly subjects?: ReadonlyArray<{ readonly type: string; readonly name: string }>;
 }) => Effect.Effect<
-  Option.Option<PlannedJobStep<SyncStepRequirements>>,
+  {
+    readonly step: Option.Option<PlannedJobStep<SyncStepRequirements>>;
+    readonly retained: ReadonlyArray<NativeLocationOutcome>;
+  },
   WorkspaceSyncCleanupFailure,
   | CodingAgentRepository
   | FileSystem.FileSystem
@@ -605,7 +609,7 @@ export const collectCleanupStep: (args: {
   | ConfiguredAgentOutcomesProvider
   | WorkspaceRecords
   | LockfileReader
-> = Effect.fn("Sync.collectCleanupStep")(function* (args) {
+> = Effect.fn("Sync.collectCleanupPlan")(function* (args) {
   const location = yield* WorkspaceLocation;
   const agentRepo = yield* CodingAgentRepository;
   const desiredAgentIds =
@@ -670,22 +674,30 @@ export const collectCleanupStep: (args: {
       }),
     ),
   );
+  // A planned removal cannot also promise to preserve the same key. Attach
+  // retained siblings to the writer even if cleanup itself has no work.
+  const writes = (args.syncWrites ?? []).filter(isNativeMutation);
+  const changed = new Set(writes.map(nativeUnitKey));
+  const files = new Set(writes.map((unit) => unit.address.path));
+  const sibling = (unit: NativeLocationOutcome) =>
+    unit.state === "retained" && files.has(unit.address.path);
+  const retained = (preview.nativeLocations ?? []).filter(
+    (unit) => sibling(unit) && !changed.has(nativeUnitKey(unit)),
+  );
+  const cleanupLocations = (locations: ReadonlyArray<NativeLocationOutcome>) =>
+    locations.filter((unit) => !sibling(unit) && !changed.has(nativeUnitKey(unit)));
   const previewNativeLocations = combineNativeLocationOutcomes([
-    ...(preview.nativeLocations ?? []),
+    ...cleanupLocations(preview.nativeLocations ?? []),
     ...(yield* retainedNativeLocations),
   ]);
   const previewPaths = preview.removedPaths;
-  const withdrawsRows = preview.rowChanges.length > 0;
-  if (
-    previewPaths.length === 0 &&
-    !withdrawsRows &&
-    (args.includeRetentionOnlyStep === false ||
-      (args.desiredAgentIds === undefined && args.subjects === undefined))
-  )
-    return Option.none<PlannedJobStep<SyncStepRequirements>>();
-  if (previewPaths.length === 0 && !withdrawsRows && previewNativeLocations.length === 0)
-    return Option.none<PlannedJobStep<SyncStepRequirements>>();
-  return Option.some<PlannedJobStep<SyncStepRequirements>>({
+  const verifyTransition =
+    args.syncWrites === undefined &&
+    (args.desiredAgentIds !== undefined || args.subjects !== undefined) &&
+    previewNativeLocations.length > 0;
+  if (previewPaths.length === 0 && preview.rowChanges.length === 0 && !verifyTransition)
+    return { step: Option.none<PlannedJobStep<SyncStepRequirements>>(), retained };
+  const step = Option.some<PlannedJobStep<SyncStepRequirements>>({
     key: "projection:cleanup",
     label: "stale managed agent projections",
     readiness: "ready",
@@ -717,7 +729,7 @@ export const collectCleanupStep: (args: {
           Effect.map((retained) => ({
             ...result,
             nativeLocations: combineNativeLocationOutcomes([
-              ...(result.nativeLocations ?? []),
+              ...cleanupLocations(result.nativeLocations ?? []),
               ...retained,
             ]),
           })),
@@ -747,7 +759,13 @@ export const collectCleanupStep: (args: {
       }),
     ),
   });
+  return { step, retained };
 });
+
+/** Membership and uninstall transitions can require retention without a file removal. */
+export const collectCleanupStep = (
+  args: Omit<Parameters<typeof collectCleanupPlan>[0], "syncWrites">,
+) => Effect.map(collectCleanupPlan(args), ({ step }) => step);
 
 /** Plan the hook reconciliation step when needed, adapting observed failures for the operation. */
 export const collectHooksStep = Effect.fn("Sync.collectHooksStep")(function* (args: {
@@ -1196,6 +1214,7 @@ export const makeSyncPlan = <R>({
   knowledgeStep,
   hooksStep,
   cleanupStep,
+  retained = [],
   instructionStep,
   retirementStep,
   releaseAge,
@@ -1209,6 +1228,7 @@ export const makeSyncPlan = <R>({
   readonly knowledgeStep: Option.Option<PlannedJobStep<R>>;
   readonly hooksStep: Option.Option<PlannedJobStep<R>>;
   readonly cleanupStep: Option.Option<PlannedJobStep<R>>;
+  readonly retained?: ReadonlyArray<NativeLocationOutcome>;
   readonly instructionStep: Option.Option<PlannedJobStep<R>>;
   readonly retirementStep?: PlannedJobStep<R>;
   readonly releaseAge: ReleaseAgeOperationEvidence;
@@ -1250,6 +1270,10 @@ export const makeSyncPlan = <R>({
         }
         for (const origin of node.origins)
           if (origin.type === "pack") keys.add(`pack:${origin.pack.fqn}`);
+      }
+      for (const unit of step.artifact?.nativeLocations ?? []) {
+        if (unit.address.kind === "key-path" && isNativeMutation(unit))
+          keys.add(`path:${unit.address.path}`);
       }
       for (const target of [
         ...(step.artifact?.targets ?? []),
@@ -1302,6 +1326,7 @@ export const makeSyncPlan = <R>({
             (node.type === "rule" || node.type === "hook" || node.type === "knowledge")),
       );
       const scopedSubjects = subjects.length === 0 ? undefined : subjects;
+      const siblings = retained.filter((unit) => keys.has(`path:${unit.address.path}`));
       const single = steps.length === 1 ? steps[0] : undefined;
       if (single !== undefined && single.readiness !== "error")
         return Effect.succeed({
@@ -1316,9 +1341,10 @@ export const makeSyncPlan = <R>({
             R | Effect.Services<ReturnType<typeof validateNativeOutputPostconditions>>
           >({
             transition: Effect.gen(function* () {
-              const retained = yield* captureNativeOutputRetention(
-                single.artifact?.nativeLocations ?? [],
-              );
+              const retained = yield* captureNativeOutputRetention([
+                ...(single.artifact?.nativeLocations ?? []),
+                ...siblings,
+              ]);
               // Standalone materializers also run their presence check. Here both
               // postconditions belong to this one closure after its last write.
               const { result, verify } = yield* (
@@ -1378,7 +1404,8 @@ export const makeSyncPlan = <R>({
           (target) => protectWorkspacePath(target),
           { discard: true },
         ),
-        captureNativeRetention: captureNativeOutputRetention,
+        captureNativeRetention: (expected) =>
+          captureNativeOutputRetention([...expected, ...siblings]),
         validateNativeOutputs: (evidence, expected, retained) =>
           validateNativeOutputPostconditions(evidence, expected, retained, scopedSubjects, graph),
       });

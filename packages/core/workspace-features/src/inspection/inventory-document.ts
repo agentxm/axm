@@ -67,7 +67,10 @@ const InstructionEntrySchema = Schema.Struct({
   ]),
 });
 const InspectionSchema = Schema.Union([
-  Schema.Struct({ state: Schema.Literals(["not-requested", "not-applicable"]) }),
+  Schema.Struct({
+    state: Schema.Literals(["not-requested", "not-applicable"]),
+    nativeLocationRefs: Schema.optionalKey(Schema.Array(NativeLocationReferenceSchema)),
+  }),
   Schema.Struct({
     state: Schema.Literals(["complete", "partial"]),
     agentOutcomes: ExtensionInventoryRowSchema.fields.agentOutcomes,
@@ -272,7 +275,14 @@ export const projectInventoryDocument = Effect.fnUntraced(function* (
         locked === undefined ? row.version : (lockEntryVersion(locked) ?? row.version);
       let inspection: ExtensionListItem["inspection"] =
         row.inspectionState === undefined
-          ? { state: "not-requested" }
+          ? {
+              state: "not-requested",
+              ...(row.nativeLocations === undefined
+                ? {}
+                : {
+                    nativeLocationRefs: nativeLocations.add(row.nativeLocations, "observation"),
+                  }),
+            }
           : row.inspectionState === "not-applicable"
             ? { state: "not-applicable" }
             : {

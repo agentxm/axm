@@ -12,7 +12,7 @@ export const specification = defineSpecification({
   requirement: "cli/mcps/connection-preserves-runtime-meaning",
   title: "MCP connections preserve explicit invocation meaning",
   statement:
-    "AXM shall preserve the explicitly declared transport, executable, ordered arguments, directory base and literal or symbolic values of an MCP connection, without shell splitting, environment resolution or URL-based transport inference.",
+    "AXM shall preserve the explicitly declared transport, executable, ordered arguments, directory base and literal or symbolic values of an MCP connection, without shell splitting, environment resolution or URL-based transport inference, while reserving protocol metadata including Mcp-Param-* for the host.",
   class: "functional",
   role: "interface",
   goals: ["workspace-intent-fidelity"],
@@ -66,6 +66,22 @@ describe("explicit MCP invocation", () => {
       template: ["onetwo", { env: "INPUT" }],
     });
     expect(Schema.decodeUnknownSync(McpValueSchema)("${INPUT}")).toBe("${INPUT}");
+  });
+
+  it("reserves request parameter headers case-insensitively and allows vendor headers", () => {
+    const connection = decode({
+      transport: "streamable-http",
+      url: "https://example.test/mcp",
+      headers: { "McP-PaRaM-Region": "sentinel-private", "X-Mcp-Param-Region": "west" },
+    });
+    const findings = validateMcpConnection(connection);
+    expect(findings).toEqual([
+      expect.objectContaining({
+        path: ["headers", "McP-PaRaM-Region"],
+        message: expect.stringContaining("McP-PaRaM-Region"),
+      }),
+    ]);
+    expect(JSON.stringify(findings)).not.toContain("sentinel-private");
   });
 
   it("refuses sensitive and host-owned headers without echoing rejected values", () => {

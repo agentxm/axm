@@ -97,6 +97,7 @@ export const mcpServerArtifact = (args: {
   readonly change: JobStepArtifact["change"];
   readonly targets: ReadonlyArray<JobStepArtifactTarget>;
   readonly agents?: ReadonlyArray<string>;
+  readonly agentOutcomes?: JobStepArtifact["agentOutcomes"];
   readonly nativeLocations?: ReadonlyArray<NativeLocationOutcome>;
 }): JobStepArtifact => {
   const version = args.lockEntry === undefined ? undefined : lockEntryVersion(args.lockEntry);
@@ -109,6 +110,7 @@ export const mcpServerArtifact = (args: {
     scope: args.scope,
     change: args.change,
     nativeLocations: combineNativeLocationOutcomes(args.nativeLocations ?? []),
+    ...(args.agentOutcomes?.length ? { agentOutcomes: args.agentOutcomes } : {}),
     ...(args.agents === undefined ? {} : { agents: args.agents }),
     ...(version === undefined ? {} : { version }),
     ...(args.targets.length === 0

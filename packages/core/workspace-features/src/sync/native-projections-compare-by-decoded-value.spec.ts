@@ -14,6 +14,7 @@ import {
   makeFileRegistry,
   makeSyncFixture,
   previewSync,
+  syncRequest,
   type SyncFixture,
 } from "../testing/sync-fixture.js";
 
@@ -123,6 +124,49 @@ describe("Native projection comparison", () => {
       },
     },
   ];
+
+  it.effect(
+    "repairs active and disabled names together, preserving a current sibling on a shared target",
+    () => {
+      const connection = { transport: "stdio", command: "node" };
+      const workspace = makeSyncFixture({
+        settings: {
+          owner: "@acme",
+          agents: ["claude-code", "github-copilot-cli"],
+          mcpServers: {
+            keep: { connection },
+            update: { connection },
+            disable: { connection, enabled: false },
+          },
+        },
+      });
+      cleanups.push(workspace.cleanup);
+      const request = syncRequest({ types: ["mcp-server"] });
+      return workspace
+        .provide(
+          Effect.gen(function* () {
+            yield* applySyncAcceptingExecutionChanges(request);
+            const initial = workspace.readFile(NATIVE);
+            const changed = replaceManagedMcpCommand(initial, "update", "stale");
+            const before = JSON.parse(changed);
+            workspace.writeFile(
+              NATIVE,
+              JSON.stringify({
+                ...before,
+                mcpServers: { ...before.mcpServers, disable: { command: "stale" } },
+              }),
+            );
+            const previewed = expectResolved(yield* previewSync(request));
+            expect(previewed.units).toHaveLength(1);
+            const applied = expectResolved(yield* applySyncAcceptingExecutionChanges(request));
+            expect(deriveOperationOutcome(applied), JSON.stringify(applied)).toBe("applied");
+            expect(JSON.parse(workspace.readFile(NATIVE))).toEqual(JSON.parse(initial));
+            expect((yield* previewSync(request))._tag).toBe("AlreadyReconciled");
+          }),
+        )
+        .pipe(Effect.provide(NodeServices.layer));
+    },
+  );
 
   it.effect.each(rows)("compares $label by decoded value", (row) => {
     const workspace = row.workspace();

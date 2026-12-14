@@ -53,20 +53,25 @@ describe("MCP execution review through workspace lifecycle", () => {
         installRequest({
           type: "mcp-server",
           subject: { kind: "source", source: "@acme/mcps/remote" },
+          nativeOauth: true,
+          localName: "design",
           bind: [`url-variable/tenant=${tenant}`],
         });
       return workspace
         .provide(
           Effect.gen(function* () {
+            const initial = yield* applyInstallAcceptingExecutionChanges(request("first-tenant"));
+            expect(deriveOperationOutcome(initial)).toBe("applied");
             expect(
-              deriveOperationOutcome(
-                yield* applyInstallAcceptingExecutionChanges(request("first-tenant")),
-              ),
-            ).toBe("applied");
+              initial.units
+                .flatMap((unit) => unit.artifact?.agentOutcomes ?? [])
+                .flatMap((agent) => agent.manualActions ?? []),
+            ).toContainEqual(expect.stringContaining("/mcp in Claude Code and select design"));
             const before = workspace.snapshot();
             const changed = yield* InstallExtensions.prepare(request("second-tenant"));
             const second = executionChanges(changed.execution.plan.riskConditions)[0];
             expect(second?.registrations).toEqual([{ target: "claude-code", change: "changed" }]);
+            expect(second?.details).toContain("Authentication: Host-managed OAuth");
             expect(JSON.stringify(second)).not.toContain("second-tenant");
             expect(
               deriveOperationOutcome(

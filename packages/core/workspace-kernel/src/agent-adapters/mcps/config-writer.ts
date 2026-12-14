@@ -315,11 +315,13 @@ const retireYaml = (args: {
   });
 
 const upsertToml = (args: {
+  readonly existing: unknown;
   readonly raw: string;
   readonly serversPath: McpServersPath;
   readonly serverName: string;
   readonly entry: Readonly<Record<string, unknown>>;
-}) => editNativeTomlMcpEntry(args.raw, args.serversPath, args.serverName, args.entry);
+}) =>
+  editNativeTomlMcpEntry(args.raw, args.serversPath, args.serverName, args.entry, args.existing);
 
 const removeToml = (args: {
   readonly raw: string;
@@ -339,10 +341,16 @@ const removeToml = (args: {
     if (existing === undefined) return args.raw;
     const activation = args.activationField.required;
     if (args.disableOnly && activation !== null && Predicate.isObject(existing))
-      return yield* editNativeTomlMcpEntry(args.raw, args.serversPath, args.serverName, {
-        ...existing,
-        [activation.name]: activation.disabled,
-      });
+      return yield* editNativeTomlMcpEntry(
+        args.raw,
+        args.serversPath,
+        args.serverName,
+        {
+          ...existing,
+          [activation.name]: activation.disabled,
+        },
+        existing,
+      );
     return yield* detachNativeTomlMcpEntry(args.raw, args.serversPath, args.serverName);
   });
 
@@ -373,9 +381,20 @@ const preserveOtherNativeValues = (args: {
   readonly serverNames: ReadonlyArray<string>;
   readonly before: string;
   readonly after: string;
+  readonly expectedEntry?: {
+    readonly name: string;
+    readonly value: Readonly<Record<string, unknown>>;
+  };
 }) =>
   Effect.gen(function* () {
-    yield* readNativeMcpValues({ ...args, raw: args.after });
+    const entries = yield* readNativeMcpValues({ ...args, raw: args.after });
+    if (
+      args.expectedEntry !== undefined &&
+      !Equal.equals(entries[args.expectedEntry.name], args.expectedEntry.value)
+    )
+      return yield* new McpConfigInvalid({
+        detail: `The edited MCP entry did not round-trip at ${args.configPath}`,
+      });
     const before = yield* readNativeMcpDocument({ ...args, raw: args.before });
     const after = yield* readNativeMcpDocument({ ...args, raw: args.after });
     const foreignValues = (
@@ -421,7 +440,7 @@ export const prepareMcpWrite = (args: WriteAgentMcpConfigArgs, configPath: strin
     const { next, structuralChecked } = yield* Effect.gen(function* () {
       switch (target.format) {
         case "toml":
-          return { next: yield* upsertToml(renderArgs), structuralChecked: false };
+          return { next: yield* upsertToml({ ...renderArgs, existing }), structuralChecked: false };
         case "yaml":
           return { next: yield* upsertYaml(renderArgs), structuralChecked: false };
         case "json":
@@ -436,6 +455,7 @@ export const prepareMcpWrite = (args: WriteAgentMcpConfigArgs, configPath: strin
       format: target.format,
       serversPath: args.serversPath,
       serverNames: [args.serverName],
+      expectedEntry: { name: args.serverName, value: args.entry },
       before: raw,
       after: next,
     });

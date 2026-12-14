@@ -16,12 +16,18 @@ const handleMcpServersNew = (args: NewExtensionArgs) =>
       description: Option.filter(args.description, (description) => description.length > 0),
     },
     suggestions: (candidate) => [
-      { description: `Edit \`${candidate.entryPath}\` to configure the MCP server` },
+      {
+        description: `The connection starts disabled. Set the server identity and add a package or remote to ${candidate.entryPath}.`,
+      },
+      {
+        description: `Select it in ${candidate.settingsPath} under mcpServers.${candidate.name}.distribution, then review activation.`,
+        cmd: `axm mcps enable ${candidate.name} --preview`,
+      },
     ],
   });
 
 export const newCommand = makePerTypeNewCommand("mcp-server", {
-  description: "Create a new MCP server in the project-workspace authoring root",
+  description: "Create a disabled project-workspace MCP package without a distribution",
   extraConfig: {},
   examples: [
     {

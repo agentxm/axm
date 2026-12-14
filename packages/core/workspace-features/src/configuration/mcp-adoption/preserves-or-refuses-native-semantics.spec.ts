@@ -72,6 +72,21 @@ describe("lossless native MCP import preflight", () => {
     });
   });
 
+  it("leaves request-owned parameter headers with the native client", () => {
+    const result = inspect(
+      source("claude-code", {
+        demo: {
+          type: "http",
+          url: "https://example.test/mcp",
+          headers: { "Mcp-PARAM-Region": "sentinel-private" },
+        },
+      }),
+    );
+    expect(result.candidates).toEqual([]);
+    expect(result.conflicts[0]?.reason).toContain("Mcp-PARAM-Region");
+    expect(result.conflicts[0]?.reason).not.toContain("sentinel-private");
+  });
+
   it("deduplicates equivalent host spellings without replacing exact adoption snapshots", () => {
     const a = source("claude-code", {
       demo: {

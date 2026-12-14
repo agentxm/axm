@@ -50,8 +50,6 @@ import {
   type InstallArtifactPresentation,
   type RecipeRequirements,
 } from "@agentxm/workspace-kernel/reconciliation";
-import { materializeAuthoredMcpServer } from "@agentxm/extension-kinds/mcp-connections";
-import { resolveConfiguredMcpTargets } from "@agentxm/workspace-kernel/agent-adapters";
 import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 import {
   toExtensionTypePlural,
@@ -81,6 +79,7 @@ import {
 import {
   CodingAgentRepository,
   captureNativeArtifactLocations,
+  inspectDesiredMcpServer,
   nativeArtifactLocationOutcomes,
 } from "@agentxm/workspace-kernel/projection";
 import {
@@ -270,6 +269,9 @@ type PrepareCreateExtensionRequirements =
 // Per-type facts
 // -----------------------------------------------------------------------------
 
+const enabledOnCreation = (type: CreatableExtensionType) =>
+  type !== "hook" && type !== "mcp-server";
+
 /** How each type reads its declarations and writes the one it creates. */
 const declaration = (
   ports: Parameters<typeof authoredDeclaration>[0],
@@ -282,7 +284,7 @@ const declaration = (
   const target = authoredDeclaration(ports, type, name);
   return {
     isConfigured: target.read.pipe(Effect.map((current) => current.configured)),
-    declare: target.declare({ enabled: type !== "hook" }),
+    declare: target.declare({ enabled: enabledOnCreation(type) }),
   };
 };
 
@@ -398,42 +400,6 @@ const skillTargetLocations = Effect.fnUntraced(function* () {
 });
 
 /**
- * Where a newly declared MCP connection becomes observable: the MCP config
- * every configured agent reads for the selected scope. Preview and apply read
- * the same forecast, so a preview lists exactly the files an apply writes.
- */
-const mcpAgentConfigTargets = Effect.fnUntraced(function* () {
-  const location = yield* WorkspaceLocation;
-  const settings = yield* SettingsReader;
-  const path = yield* Path.Path;
-  const configuredAgentIds = yield* settings.configuredAgents;
-  const agentsByConfigPath = new Map<string, Set<string>>();
-  const groups = yield* resolveConfiguredMcpTargets({
-    agentIds: configuredAgentIds,
-    workspaceRoot: location.baseDir,
-    scope: location.scope,
-    nativeDirectoryInputs: location.nativeDirectoryInputs,
-  });
-  for (const group of groups) {
-    const configPath = path.relative(location.baseDir, group.path);
-    agentsByConfigPath.set(
-      configPath,
-      new Set(group.members.filter((member) => member.configured).map((member) => member.agentId)),
-    );
-  }
-  return Array.from(agentsByConfigPath.entries())
-    .sort(([left], [right]) => left.localeCompare(right))
-    .map(
-      ([configPath, agentIds]) =>
-        ({
-          path: configPath,
-          change: "created",
-          agentIds: Array.from(agentIds).sort(),
-        }) satisfies JobStepArtifactTarget,
-    );
-});
-
-/**
  * Build the authored-creation step for a type whose canonical content is
  * realized by an installer rather than by its own manager.
  */
@@ -507,6 +473,35 @@ const prepareCreateExtension: (
       configured: yield* isConfigured,
       destinations: [location],
     });
+    // Even an inactive declaration gives sync authority to withdraw this name.
+    // Check all configured readers again under the write lock, including entries
+    // already marked inactive in a native file.
+    if (request.type === "mcp-server") {
+      const native = yield* inspectDesiredMcpServer({
+        workspaceRoot: locationService.baseDir,
+        nativeDirectoryInputs: locationService.nativeDirectoryInputs,
+        scope: locationService.scope,
+        agentIds: yield* settings.configuredAgents,
+        node: { name, enabled: false },
+        entry: undefined,
+        canonicalPaths: [],
+      }).pipe(
+        Effect.mapError((cause) =>
+          authoringRefused({
+            category: "validation",
+            detail: `Cannot check native MCP configurations for "${name}". Repair the configuration before creating the package.`,
+            cause,
+          }),
+        ),
+      );
+      const occupied = native.nativeLocations[0];
+      if (occupied !== undefined) {
+        return yield* authoringRefused({
+          category: "validation",
+          detail: `MCP connection "${name}" already exists in ${occupied.address.path}. Use axm mcps import or choose another name.`,
+        });
+      }
+    }
   });
 
   yield* createOnly;
@@ -530,8 +525,6 @@ const prepareCreateExtension: (
       };
     },
   );
-  const agentConfigTargets: ReadonlyArray<JobStepArtifactTarget> =
-    request.type === "mcp-server" ? yield* mcpAgentConfigTargets() : [];
   // Preparation hands its own resolution in; the lock and the final artifact
   // resolve the destinations fresh.
   const inspectSkillDestinations = (
@@ -622,7 +615,8 @@ const prepareCreateExtension: (
     );
   const plannedNativeLocations = yield* inspectSkillDestinations(projected);
 
-  const hasNativePreflight = hasAuthoredNativePreflight(request.type, request.type !== "hook");
+  const enabled = enabledOnCreation(request.type);
+  const hasNativePreflight = hasAuthoredNativePreflight(request.type, enabled);
   const nativePreflight = hasNativePreflight
     ? Effect.scoped(
         Effect.gen(function* () {
@@ -638,7 +632,7 @@ const prepareCreateExtension: (
           return yield* preflightAuthoredNativeProjection({
             identity: { type: request.type, owner, name },
             packageRoot: stagedPackage,
-            enabled: request.type !== "hook",
+            enabled,
           });
         }),
       )
@@ -655,7 +649,6 @@ const prepareCreateExtension: (
       ...contentTargets,
       settingsTarget,
       ...projectionTargets,
-      ...agentConfigTargets,
       ...(nativeProjection.targets ?? []),
     ],
     ...(request.type === "skill" ? { nativeLocations: plannedNativeLocations } : {}),
@@ -669,7 +662,8 @@ const prepareCreateExtension: (
     location,
     message: `Created ${subject} ${fqn}`,
     plannedArtifact,
-    nativeInsertionEligible: true,
+    enabled,
+    nativeInsertionEligible: enabled,
     preflight: Effect.gen(function* () {
       yield* nativePreflight;
       yield* inspectSkillDestinations();
@@ -755,9 +749,6 @@ const prepareCreateExtension: (
         const hook = yield* HookManager;
         return authoredPackageStep(hook, {
           ...common,
-          enabled: false,
-
-          nativeInsertionEligible: false,
           ...authoredTarget({ type: "hook", name }),
           buildArtifact: ({ change }) =>
             authoredNativeArtifact({
@@ -786,28 +777,12 @@ const prepareCreateExtension: (
           ...authoredTarget({ type: "pack", owner, name }),
           buildArtifact: () => Effect.succeed(plannedArtifact),
         });
-      case "mcp-server": {
-        // An MCP server's canonical content is realized by the install
-        // operation rather than by its manager, so the authored closure names
-        // that realization instead of the manager's default.
+      case "mcp-server":
         return authoredPackageStep(yield* McpServerManager, {
           ...common,
           ...authoredTarget({ type: "mcp-server", name }),
-          enabled: true,
-          materializeInstall: (ref) =>
-            materializeAuthoredMcpServer({
-              ref,
-            }),
-          buildArtifact: ({ change, materialization }) =>
-            authoredNativeArtifact({
-              type: "mcp-server",
-              artifact: plannedArtifact,
-              change,
-              projected: true,
-              materialization,
-            }),
+          buildArtifact: () => Effect.succeed(plannedArtifact),
         });
-      }
     }
   });
 
@@ -819,10 +794,13 @@ const prepareCreateExtension: (
     _tag: "Plan",
     name: createExtensionPlanName(request.type),
     description: Option.some(
-      Option.match(authoredSummary, {
-        onNone: () => `Create ${fqn}`,
-        onSome: (summary) => `Create ${fqn}: ${summary}`,
-      }),
+      `Create ${fqn}${request.type === "mcp-server" ? " (disabled, no distribution selected)" : ""}${Option.match(
+        authoredSummary,
+        {
+          onNone: () => "",
+          onSome: (summary) => `: ${summary}`,
+        },
+      )}`,
     ),
     presentation: operationPresentation(
       { imperative: "create", past: "Created", gerund: "Creating" },

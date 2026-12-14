@@ -61,6 +61,7 @@ export {
 
 export { reconcileAgentOutputs } from "./rendered-file-cleanup.js";
 export {
+  collectCleanupPlan,
   collectCleanupStep,
   collectHooksStep,
   collectInstructionStep,

@@ -8,7 +8,14 @@ import { redactCredentialText } from "@agentxm/host-primitives";
 import { isConfigurableAgentId } from "@agentxm/extension-model/unstable/agent-capabilities/identity";
 import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 import { resolveHookImplementation } from "@agentxm/extension-model/unstable/hooks/resolution";
-import { resolveMcpInvocation, selectMcpDistribution } from "../../agent-adapters/index.js";
+import type { McpServerManifest } from "@agentxm/extension-model/unstable/mcps/manifest-schema";
+import {
+  describeMcpAuthentication,
+  selectMcpDistribution,
+  type McpAuth,
+  type McpConnection,
+  type McpDistribution,
+} from "../../agent-adapters/index.js";
 
 /** Visit decoded declarations only. Environment references remain symbolic. */
 export const secretReferences = (value: unknown): string[] => {
@@ -19,7 +26,7 @@ export const secretReferences = (value: unknown): string[] => {
   );
 };
 
-export const destination = (value: unknown): string => {
+const destination = (value: unknown): string => {
   if (typeof value !== "string") return "symbolic endpoint";
   try {
     const url = new URL(value);
@@ -68,24 +75,38 @@ export const describeHookBindings = (
   return { details, references };
 };
 
+/** A header or variable named "env" can itself carry a literal. Only visit its values. */
+export const mcpInputReferences = (connection: McpConnection): string[] =>
+  secretReferences(
+    connection.transport === "stdio"
+      ? [...(connection.args ?? []), ...Object.values(connection.env ?? {})]
+      : [connection.url, ...Object.values(connection.headers ?? {})],
+  );
+
 /** Connection and package lines and input requests of a resolved MCP invocation. */
 export const describeMcpConnection = (
-  manifest: Parameters<typeof resolveMcpInvocation>[0]["manifest"],
-  invocation: Extract<ReturnType<typeof resolveMcpInvocation>, { readonly _tag: "resolved" }>,
+  connection: McpConnection,
+  auth: McpAuth | undefined,
+  source?: { readonly manifest: McpServerManifest; readonly selector: McpDistribution },
 ): { details: string[]; references: string[] } => {
   const details: string[] = [];
-  const connection = invocation.connection;
   details.push(
     connection.transport === "stdio"
       ? `stdio: ${redactCredentialText(connection.command)}`
       : `${connection.transport}: ${destination(connection.url)}`,
   );
-  const distribution = selectMcpDistribution({ manifest, selector: invocation.distribution });
-  if (distribution._tag !== "blocked" && distribution.candidate.kind === "package") {
+  if (source !== undefined) {
+    details.push(
+      `Server: ${redactCredentialText(source.manifest.server.name)}@${source.manifest.server.version}`,
+    );
+  }
+  const distribution = source === undefined ? undefined : selectMcpDistribution(source);
+  if (distribution?._tag === "selected" && distribution.candidate.kind === "package") {
     const pkg = distribution.candidate.package;
     details.push(
       `${pkg.registryType}: ${redactCredentialText(pkg.identifier)}${pkg.version === undefined ? " (version unspecified)" : `@${pkg.version}`}`,
     );
   }
-  return { details, references: secretReferences(connection) };
+  details.push(`Authentication: ${describeMcpAuthentication(connection, auth)}`);
+  return { details, references: mcpInputReferences(connection) };
 };

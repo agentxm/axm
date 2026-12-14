@@ -33,6 +33,10 @@ import {
   type Handle,
   parseExtensionFqnParts,
 } from "@agentxm/extension-model/unstable/extensions";
+import {
+  MCP_SERVER_EXAMPLE_NAMESPACE,
+  McpServerManifestSchema,
+} from "@agentxm/extension-model/unstable/mcps/manifest-schema";
 import { CompanionPackageSchema } from "@agentxm/extension-model/unstable/package-urls";
 import {
   KNOWLEDGE_SOURCE_DIR,
@@ -939,6 +943,21 @@ export const prepareCandidateForAssessment = Effect.fn("axm.publish.prepareCandi
         });
       }
       backfill = true;
+    }
+  }
+  if (selected.type === "mcp-server") {
+    const { server } = yield* Schema.decodeUnknownEffect(McpServerManifestSchema)(
+      manifestJson,
+    ).pipe(Effect.mapError((cause) => validation(`Invalid manifest: ${manifestPath}`, { cause })));
+    if (server.name.startsWith(`${MCP_SERVER_EXAMPLE_NAMESPACE}/`)) {
+      return yield* validation(
+        `Replace the example server.name in ${manifestPath} before publishing.`,
+      );
+    }
+    if (!server.packages?.length && !server.remotes?.length) {
+      return yield* validation(
+        `Add a distribution to server.packages or server.remotes in ${manifestPath} before publishing.`,
+      );
     }
   }
   // Bundle documents the Knowledge inspection read, by absolute path, until the

@@ -1,3 +1,7 @@
+import type {
+  AgentMcpServerInspection,
+  DesiredMcpServerInspection,
+} from "@agentxm/workspace-kernel/projection";
 import * as Schema from "effect/Schema";
 import type { ExtensionType } from "@agentxm/extension-model/unstable/extensions/common";
 import { ConfiguredAgentOutcomeSchema } from "@agentxm/workspace-kernel/operations";
@@ -11,10 +15,53 @@ export const ShowAgentOutcomeSchema = Schema.Struct({
   projection: Schema.optionalKey(Schema.String),
   readiness: Schema.optionalKey(Schema.Literals(["blocked", "unverified"])),
   runtime: Schema.optionalKey(Schema.Literal("not-checked")),
-  manualActions: Schema.optionalKey(Schema.Array(Schema.String)),
 });
 
 export type ShowAgentOutcome = typeof ShowAgentOutcomeSchema.Type;
+
+const mcpNextSteps = (
+  status: AgentMcpServerInspection["status"],
+  enabled: boolean,
+  sync: string,
+): ReadonlyArray<string> => {
+  switch (status) {
+    case "match":
+      return enabled ? ["Verify the connection in the host's MCP settings."] : [];
+    case "drift":
+    case "absent":
+      return [`Review the native changes with ${sync}.`];
+    case "unsupported":
+      return ["Check the host's supported transports and input formats."];
+    case "blocked":
+    case "unverified":
+      return ["Resolve the reported configuration or host support issue before syncing."];
+  }
+};
+
+export const showMcpAgentOutcomes = (
+  inspected: DesiredMcpServerInspection,
+  enabled: boolean,
+  sync: string,
+): ReadonlyArray<ShowAgentOutcome> =>
+  inspected.outcomes.map((outcome, index) => {
+    const inspection = inspected.inspections[index];
+    const status = inspection?.status ?? "unverified";
+    return {
+      ...outcome,
+      fields: inspection?.fields ?? [],
+      warnings: inspection?.warnings ?? [],
+      configuration:
+        status === "blocked" || status === "unsupported"
+          ? "blocked"
+          : status === "unverified"
+            ? "unverified"
+            : "valid",
+      projection: status,
+      readiness: status === "match" ? "unverified" : "blocked",
+      runtime: "not-checked",
+      manualActions: outcome.manualActions ?? mcpNextSteps(status, enabled, sync),
+    };
+  });
 
 export const filterShowAgentOutcomes = (args: {
   readonly outcomes: ReadonlyArray<ShowAgentOutcome>;

@@ -1296,6 +1296,7 @@
         },
         "reasonCode": { "$ref": "#/$defs/ConfiguredAgentReasonCode" },
         "reason": { "type": "string" },
+        "manualActions": { "type": "array", "items": { "type": "string" } },
         "mechanism": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
         "path": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
         "nativeUnits": {
@@ -5616,7 +5617,11 @@
                   {
                     "type": "object",
                     "properties": {
-                      "state": { "type": "string", "enum": ["not-requested", "not-applicable"] }
+                      "state": { "type": "string", "enum": ["not-requested", "not-applicable"] },
+                      "nativeLocationRefs": {
+                        "type": "array",
+                        "items": { "$ref": "#/$defs/NativeLocationReference" }
+                      }
                     },
                     "required": ["state"],
                     "additionalProperties": false
@@ -5911,7 +5916,11 @@
                   {
                     "type": "object",
                     "properties": {
-                      "state": { "type": "string", "enum": ["not-requested", "not-applicable"] }
+                      "state": { "type": "string", "enum": ["not-requested", "not-applicable"] },
+                      "nativeLocationRefs": {
+                        "type": "array",
+                        "items": { "$ref": "#/$defs/NativeLocationReference" }
+                      }
                     },
                     "required": ["state"],
                     "additionalProperties": false
@@ -6411,6 +6420,7 @@
                     },
                     "reasonCode": { "$ref": "#/$defs/ConfiguredAgentReasonCode" },
                     "reason": { "type": "string" },
+                    "manualActions": { "type": "array", "items": { "type": "string" } },
                     "mechanism": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
                     "path": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
                     "nativeUnits": {
@@ -6661,8 +6671,7 @@
                     },
                     "projection": { "type": "string" },
                     "readiness": { "type": "string", "enum": ["blocked", "unverified"] },
-                    "runtime": { "type": "string", "enum": ["not-checked"] },
-                    "manualActions": { "type": "array", "items": { "type": "string" } }
+                    "runtime": { "type": "string", "enum": ["not-checked"] }
                   },
                   "required": ["agentId", "outcome", "reasonCode", "reason"],
                   "additionalProperties": false,
@@ -6691,6 +6700,7 @@
               "mcp": {
                 "type": "object",
                 "properties": {
+                  "authentication": { "type": "string" },
                   "sourceVersionLocked": { "type": "boolean" },
                   "runtimeArtifactPinned": { "anyOf": [{ "type": "boolean" }, { "type": "null" }] },
                   "cwd": {
@@ -7341,6 +7351,7 @@
                         },
                         "reasonCode": { "$ref": "#/$defs/ConfiguredAgentReasonCode" },
                         "reason": { "type": "string" },
+                        "manualActions": { "type": "array", "items": { "type": "string" } },
                         "mechanism": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
                         "path": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
                         "nativeUnits": {
@@ -7606,8 +7617,7 @@
                         },
                         "projection": { "type": "string" },
                         "readiness": { "type": "string", "enum": ["blocked", "unverified"] },
-                        "runtime": { "type": "string", "enum": ["not-checked"] },
-                        "manualActions": { "type": "array", "items": { "type": "string" } }
+                        "runtime": { "type": "string", "enum": ["not-checked"] }
                       },
                       "required": ["agentId", "outcome", "reasonCode", "reason"],
                       "additionalProperties": false,
@@ -7636,6 +7646,7 @@
                   "mcp": {
                     "type": "object",
                     "properties": {
+                      "authentication": { "type": "string" },
                       "sourceVersionLocked": { "type": "boolean" },
                       "runtimeArtifactPinned": {
                         "anyOf": [{ "type": "boolean" }, { "type": "null" }]
@@ -8504,6 +8515,7 @@
                         },
                         "reasonCode": { "$ref": "#/$defs/ConfiguredAgentReasonCode" },
                         "reason": { "type": "string" },
+                        "manualActions": { "type": "array", "items": { "type": "string" } },
                         "mechanism": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
                         "path": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
                         "nativeUnits": {
@@ -8769,8 +8781,7 @@
                         },
                         "projection": { "type": "string" },
                         "readiness": { "type": "string", "enum": ["blocked", "unverified"] },
-                        "runtime": { "type": "string", "enum": ["not-checked"] },
-                        "manualActions": { "type": "array", "items": { "type": "string" } }
+                        "runtime": { "type": "string", "enum": ["not-checked"] }
                       },
                       "required": ["agentId", "outcome", "reasonCode", "reason"],
                       "additionalProperties": false,
@@ -8799,6 +8810,7 @@
                   "mcp": {
                     "type": "object",
                     "properties": {
+                      "authentication": { "type": "string" },
                       "sourceVersionLocked": { "type": "boolean" },
                       "runtimeArtifactPinned": {
                         "anyOf": [{ "type": "boolean" }, { "type": "null" }]
@@ -9857,7 +9869,11 @@
                   {
                     "type": "object",
                     "properties": {
-                      "state": { "type": "string", "enum": ["not-requested", "not-applicable"] }
+                      "state": { "type": "string", "enum": ["not-requested", "not-applicable"] },
+                      "nativeLocationRefs": {
+                        "type": "array",
+                        "items": { "$ref": "#/$defs/NativeLocationReference" }
+                      }
                     },
                     "required": ["state"],
                     "additionalProperties": false
@@ -11232,7 +11248,11 @@
                   {
                     "type": "object",
                     "properties": {
-                      "state": { "type": "string", "enum": ["not-requested", "not-applicable"] }
+                      "state": { "type": "string", "enum": ["not-requested", "not-applicable"] },
+                      "nativeLocationRefs": {
+                        "type": "array",
+                        "items": { "$ref": "#/$defs/NativeLocationReference" }
+                      }
                     },
                     "required": ["state"],
                     "additionalProperties": false

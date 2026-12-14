@@ -50,6 +50,49 @@ it("reports preserved-original recovery addresses whole on a narrow terminal", (
   );
 });
 
+it("shows all creation targets without presenting the package file count as a total", () => {
+  const artifact: JobStepArtifact = {
+    path: "mcps/design",
+    scope: "project",
+    change: "created",
+    fileCount: 1,
+    targets: [
+      { path: "mcps/design/mcp.json", change: "created" },
+      { path: "axm.json", change: "updated" },
+    ],
+  };
+  const plan: Plan = {
+    _tag: "Plan",
+    name: "Create MCP server",
+    description: Option.none(),
+    presentation: operationPresentation({
+      imperative: "create",
+      past: "Created",
+      gerund: "Creating",
+    }),
+    jobs: [
+      {
+        concurrency: 1,
+        steps: [
+          {
+            label: "design",
+            readiness: "ready",
+            artifact,
+            run: Effect.succeed({
+              result: "success" as const,
+              message: "Created design",
+              artifact,
+            }),
+          },
+        ],
+      },
+    ],
+  };
+  const text = paint(planDoc(plan, { mode: "preview", verbosity: "normal" }));
+  expect(text).toContain("mcps/design/mcp.json, axm.json");
+  expect(text).not.toContain("1 file");
+});
+
 describe("modified since last write", () => {
   it("marks only the targets whose replaced bytes were edited", () => {
     const artifact: JobStepArtifact = {

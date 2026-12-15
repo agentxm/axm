@@ -228,7 +228,9 @@ describe("Canonical release workflow", () => {
       expect(
         verification?.steps.some(
           (step) =>
-            step.run?.includes("npm install --global") && step.run.includes("axm --version"),
+            step.run?.includes(
+              'npm install --global --prefix "$prefix" "axm.sh@${EXPECTED_VERSION}"',
+            ) && step.run.includes('"$prefix/bin/axm" --version'),
         ),
       ).toBe(true);
     }),

@@ -474,9 +474,11 @@ publish process receives it. Existing packages use trusted publishing, and tag
 repair never receives this credential. A missing or rejected credential stops
 publication; package existence alone does not establish publisher authorization.
 
-This setup path has local configuration and failure-path coverage; its first
-authenticated workflow exercise remains outstanding until recorded by the
-maintainer. It does not provide a local or placeholder-package publisher.
+The [first authenticated publish](https://github.com/agentxm/axm/actions/runs/49441557481/job/152199675098)
+created all five native packages. The [install check](https://github.com/agentxm/axm/actions/runs/49441557481/job/152226153692)
+verified the Linux binary digest, then resolved a toolchain shim outside the
+checkout. Verify the launcher in the fresh npm prefix directly. Once the names
+exist, keep initialization off and use trusted publishing for subsequent previews.
 
 ## Notes
 

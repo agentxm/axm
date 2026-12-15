@@ -393,11 +393,15 @@ jobs:
           EXPECTED_VERSION: ${{ needs.bootstrap-prerelease.outputs.version }}
           EXPECTED_DIGEST: ${{ fromJSON(needs.bootstrap-prerelease.outputs.binary_digests)['axm-linux-x64'] }}
         run: |
-          npm install --global "axm.sh@${EXPECTED_VERSION}"
-          cd "$(npm root -g)/axm.sh"
+          # Keep the selected Node outside the checkout and test only this install's launcher.
+          node_path="$(node -p 'process.execPath')"
+          export PATH="${node_path%/*}:$PATH"
+          prefix="$(mktemp -d)"
+          npm install --global --prefix "$prefix" "axm.sh@${EXPECTED_VERSION}"
+          cd "$prefix/lib/node_modules/axm.sh"
           manifest="$(node -p 'require.resolve("@agentxm/axm-linux-x64/package.json")')"
           printf '%s  %s\n' "$EXPECTED_DIGEST" "$(dirname "$manifest")/axm" | sha256sum --check -
-          actual="$(axm --version)"
+          actual="$("$prefix/bin/axm" --version)"
           if [[ "$actual" != "$EXPECTED_VERSION" ]]; then
             echo "Expected $EXPECTED_VERSION, observed $actual."
             exit 1

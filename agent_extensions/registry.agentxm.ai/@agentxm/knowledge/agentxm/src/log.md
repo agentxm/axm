@@ -1,5 +1,19 @@
 # Directory Update Log
 
+## 2026-12-14
+
+- Updated [Public platform surfaces](architecture/platform-surfaces.md) and
+  [Public resources](references/public-resources.md) to point to the AXM setup
+  guide for existing installations, upgrades and workspace initialization.
+  Linked the published command output schema.
+
+## 2026-12-08
+
+- **Update**: [Activity Feed and Follow](domain/activity-feed-and-follow.md) now
+  says where activity appears for an account that opens on Home: under Activity,
+  with Show and Type filters for a person and Type and Team filters for an
+  organization, and no separate Feed page.
+
 ## 2026-11-19
 
 - Updated shared terminology links to the

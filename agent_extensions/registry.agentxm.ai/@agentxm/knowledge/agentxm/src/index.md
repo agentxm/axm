@@ -48,7 +48,8 @@ model.
 ## Architecture
 
 - [Public platform surfaces](architecture/platform-surfaces.md) — The publicly
-  reachable AgentXM surfaces and what each serves.
+  reachable AgentXM surfaces, including the AXM setup guide, and what each
+  serves.
 
 ## Ecosystem foundations
 
@@ -75,5 +76,5 @@ model.
 ## References
 
 - [Public resources](references/public-resources.md) — Canonical public sites,
-  installers, schemas, CLI help topics, repositories, standards, official
-  accounts, and contact.
+  the AXM setup guide, installers, schemas, CLI help topics, repositories,
+  standards, official accounts, and contact.

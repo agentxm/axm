@@ -1,15 +1,14 @@
 ---
 type: Reference
 description:
-  The canonical public AgentXM and AXM resources — sites, install entry points,
-  schemas, CLI help topics, source repositories, governing standards, official
-  accounts, and contact.
+  Canonical public sites, the AXM setup guide, installers, schemas, CLI help
+  topics, repositories, standards, official accounts, and contact.
 tags: [links, resources, schemas, docs, accounts, reference]
 status: stable
 stale_after: 2027-02-06
 generated:
-  by: claude/fable-5
-  at: 2026-08-06T13:04:04Z
+  by: openai/codex
+  at: 2026-12-14T19:18:01Z
 ---
 
 # Public resources
@@ -17,19 +16,23 @@ generated:
 ## Sites and entry points
 
 - [agentxm.ai](https://agentxm.ai) — registry web app.
-- [axm.sh](https://axm.sh) — CLI site; installers at `install.sh`,
-  `install.ps1`, `install.cmd`, and the agent-readable
-  [install.md](https://axm.sh/install.md).
+- [axm.sh](https://axm.sh) — CLI site. The agent-readable
+  [setup guide](https://axm.sh/setup.md) covers installation, upgrades and
+  workspace initialization with `axm init`. Native installers are available at
+  `install.sh`, `install.ps1` and `install.cmd`.
 - Package distributions:
   [`axm.sh` on npm](https://www.npmjs.com/package/axm.sh), Homebrew tap
   `agentxm/tap/axm`.
 
 ## Contracts and schemas
 
-- Extension manifest and workspace JSON Schemas under
-  [axm.sh/schemas](https://axm.sh/schemas/): `settings`, `axm-lock`,
-  `agent-extensions`, `skill`, `mcp`, `subagent`, `rule`, `hook`, `knowledge`,
-  and `pack` (`*.schema.json`).
+- [Workspace settings](https://axm.sh/schemas/settings.schema.json) and
+  [lockfile](https://axm.sh/schemas/axm-lock.schema.json) schemas. Manifest
+  schemas at `https://axm.sh/schemas/<name>.schema.json` use `agent-extensions`,
+  `skill`, `mcp`, `subagent`, `rule`, `hook`, `knowledge` and `pack`.
+- The [CLI output schema](https://axm.sh/schemas/machine-output.schema.json)
+  describes command results. Use `axm schema init` for workspace initialization
+  in your installed version.
 - The registry REST API is self-describing via OpenAPI at registry.agentxm.ai.
 
 ## CLI help

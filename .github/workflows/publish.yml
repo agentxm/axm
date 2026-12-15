@@ -51,6 +51,7 @@ env:
 concurrency:
   group: canonical-release-publication
   cancel-in-progress: false
+  queue: max
 
 jobs:
   source:

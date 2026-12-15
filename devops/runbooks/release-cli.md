@@ -302,8 +302,12 @@ retains that evidence.
    rollback, and an operator procedure for intentional pointer rollback has not
    yet been exercised.
 
-   Canonical releases share one concurrency group without canceling active
-   runs. npm latest and the tap are checked before publication and at their
+   Stable releases and previews use one publication queue. A CI completion
+   also enters the queue before GitHub evaluates job conditions. Keep
+   [`queue: max`](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency)
+   so a later completion cannot replace a pending release. GitHub allows up
+   to 100 pending runs and cancels new arrivals when the queue is full.
+   npm latest and the tap are checked before publication and at their
    write boundaries. An older candidate is superseded when newer distribution
    is observed; it does not repair historical distribution or move those
    owners backward. Concurrent tap changes reject the push and require a fresh

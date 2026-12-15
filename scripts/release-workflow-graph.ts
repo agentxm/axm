@@ -38,7 +38,11 @@ const Triggers = Schema.Struct({
 export type ReleaseWorkflowTriggers = typeof Triggers.Type;
 
 const Workflow = Schema.Struct({
-  concurrency: Schema.Struct({ group: Schema.String, "cancel-in-progress": Schema.Boolean }),
+  concurrency: Schema.Struct({
+    group: Schema.String,
+    "cancel-in-progress": Schema.Boolean,
+    queue: Schema.optional(Schema.String),
+  }),
   jobs: Schema.Record(Schema.String, Job),
 });
 const parseReleaseWorkflow = (): unknown =>

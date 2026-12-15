@@ -78,17 +78,21 @@ archive; `hooks test` then requires the authoring source containing those files.
 The native command writers cover these surfaces and scopes. This is serializer
 coverage, not a claim that every host version has executed every package.
 
-| Protocol      | Host surface                    | Writable scopes |
-| ------------- | ------------------------------- | --------------- |
-| `claude-code` | Claude Code CLI                 | Project, user   |
-| `codex`       | Codex CLI                       | Project, user   |
-| `cursor`      | Cursor desktop/CLI native hooks | Project, user   |
-| `gemini-cli`  | Gemini CLI                      | Project, user   |
-| `qwen-code`   | Qwen Code CLI                   | Project, user   |
-| `qoder`       | Qoder CLI                       | Project, user   |
-| `codebuddy`   | CodeBuddy CLI                   | Project, user   |
-| `augment`     | Auggie CLI                      | Project, user   |
-| `devin`       | Devin CLI                       | Project only    |
+| Protocol      | Host surface                | Writable scopes |
+| ------------- | --------------------------- | --------------- |
+| `claude-code` | Claude Code CLI             | Project, user   |
+| `codex`       | Codex CLI                   | Project, user   |
+| `cursor`      | Grok Build Desktop (Cursor) | Project, user   |
+| `gemini-cli`  | Gemini CLI                  | Project, user   |
+| `qwen-code`   | Qwen Code CLI               | Project, user   |
+| `qoder`       | Qoder CLI                   | Project, user   |
+| `codebuddy`   | CodeBuddy CLI               | Project, user   |
+| `augment`     | Auggie CLI                  | Project, user   |
+| `devin`       | Devin CLI                   | Project only    |
+
+Grok Build CLI (`grok-cli`) reads separate files under `.grok/hooks/`.
+AXM has no writer for that format. Check `grok inspect --json` for disabled
+imports and hook errors before relying on Desktop hooks in the CLI.
 
 Every row requires Linux or macOS and the implementation's `bash`, `node`, or
 `python3` interpreter. AXM does not detect the native host version or active
@@ -218,7 +222,7 @@ different JSON filename and repeat `--resource <relative-path>` for additional
 runtime files. Preview validates the bundle without creating or executing it.
 
 Import accepts grouped command arrays for grouped native protocols and version-1
-flat command arrays for Cursor. Commands must name `bash`, `node`, or `python3`,
+flat command arrays for Grok Build Desktop. Commands must name `bash`, `node`, or `python3`,
 followed by a package-relative script and literal arguments. Import refuses
 `python` because its interpreter version is unknown. Inline
 shell expressions, environment assignments, plugin substitutions, escaping

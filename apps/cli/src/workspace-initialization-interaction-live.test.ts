@@ -49,6 +49,28 @@ const selectSource = Effect.gen(function* () {
 });
 
 describe("WorkspaceInitializationInteractionLive", () => {
+  it.effect(
+    "shows the historical Cursor name and returns only the selected Grok Build target",
+    () =>
+      Effect.gen(function* () {
+        const harness = yield* makeHarness;
+        const selected = yield* Effect.gen(function* () {
+          const interaction = yield* WorkspaceInitializationInteraction;
+          return yield* interaction.selectAgents({
+            allAgents: [AGENT_DESCRIPTORS.cursor, AGENT_DESCRIPTORS["grok-cli"]],
+            detectedIds: ["grok-cli"],
+            projectDetectedIds: [],
+            userDetectedIds: ["grok-cli"],
+            suggestedIds: [],
+            configuredIds: ["cursor"],
+          });
+        }).pipe(Effect.provide(harness.layer));
+        expect(harness.script.views[0]).toContain("Grok Build Desktop (formerly Cursor)");
+        expect(harness.script.views[0]).toContain("Grok Build CLI");
+        expect(selected).toEqual(["cursor"]);
+      }),
+  );
+
   it.effect("preselects configured setup agents", () =>
     Effect.gen(function* () {
       const harness = yield* makeHarness;

@@ -272,6 +272,10 @@ const mcpOutcome = (
       });
 };
 
+// Only these targets have been checked against user installs for setup.
+// The existing writer and native location checks still govern each capability.
+const reviewedUserSetup = (id: ConfigurableAgentId) => id === "cursor" || id === "grok-cli";
+
 const subagentOutcome = (
   agentId: ConfigurableAgentId,
   scope: WorkspaceScope,
@@ -295,12 +299,23 @@ const subagentOutcome = (
           }),
     });
   }
-  if (scope === "project") {
+  if (
+    scope === "project" ||
+    (reviewedUserSetup(agentId) &&
+      "locations" in capability.native &&
+      capability.native.locations.some(
+        (location) =>
+          location.scope === scope &&
+          location.role === "primary" &&
+          location.shape === "directory" &&
+          location.applicability.kind === "always",
+      ))
+  ) {
     return supportedOutcome({
       target: "agent",
       agentId,
       agentName: agent.name,
-      reason: `${agent.name} has an AXM-managed project-scope subagent target.`,
+      reason: `${agent.name} has an AXM-managed ${scope}-scope subagent target.`,
     });
   }
   const reason = userScopeRefusal({ agentId, agentName: agent.name, type: "subagents" });
@@ -346,15 +361,15 @@ const hookOutcome = (
     });
   }
   const locationIds = capability.axm.writer.locationIds;
-  const hasProjectTarget =
+  const hasTarget = (targetScope: WorkspaceScope) =>
     "locations" in capability.native &&
     capability.native.locations.some(
       (target) =>
-        target.scope === "project" &&
+        target.scope === targetScope &&
         target.applicability.kind === "always" &&
         locationIds.some((id) => id === target.id),
     );
-  if (!hasProjectTarget) {
+  if (!hasTarget("project")) {
     return capabilityUnavailableOutcome({
       agentId,
       agentName: agent.name,
@@ -362,7 +377,7 @@ const hookOutcome = (
       axmReason: `AXM has no project-scope hook writer target for ${agent.name}.`,
     });
   }
-  if (scope === "user") {
+  if (scope === "user" && (!reviewedUserSetup(agentId) || !hasTarget(scope))) {
     return projectOnlyOutcome({
       agentId,
       agentName: agent.name,
@@ -374,7 +389,7 @@ const hookOutcome = (
     target: "agent",
     agentId,
     agentName: agent.name,
-    reason: `${agent.name} has an AXM-managed project-scope hook target.`,
+    reason: `${agent.name} has an AXM-managed ${scope}-scope hook target.`,
   });
 };
 
@@ -406,6 +421,19 @@ const instructionOutcome = (
     });
   }
   if (nativeSupportsScope(capability.native, scope)) {
+    const readers =
+      "locations" in capability.native
+        ? capability.native.locations.filter((location) => location.scope === scope)
+        : [];
+    // A primary path can require profile selection. Additional readers alone
+    // never supply an instruction destination for setup.
+    if (readers.length > 0 && readers.every((location) => location.role === "additional"))
+      return scopeNotModeledOutcome({
+        agentId,
+        agentName: agent.name,
+        typeLabel: "instruction files",
+        reason: `AXM has no verified ${scope}-scope instruction destination for ${agent.name}.`,
+      });
     return supportedOutcome({
       target: "agent",
       agentId,

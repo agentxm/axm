@@ -173,13 +173,17 @@ under that agent's servers key:
   `~/.gemini/config/mcp_config.json`, key `mcpServers`. Selecting both agents
   produces one entry.
 - **Claude Code** — project `.mcp.json`, user `~/.claude.json`, key `mcpServers`.
-- **Cursor** — `.cursor/mcp.json`, key `mcpServers`.
+- **Grok Build Desktop** (formerly Cursor, `cursor`) — `.cursor/mcp.json`, key `mcpServers`.
 - **VS Code local extension host** — project `.vscode/mcp.json`, key `servers`;
   user scope requires an explicitly selected profile configuration.
 - **Codex** — `.codex/config.toml`, key `mcp_servers`.
 - **Copilot CLI** — project `.mcp.json`, user `~/.copilot/mcp-config.json`.
 - **OpenCode V2** — `opencode.json`, key `mcp.servers`.
 - **Pi 1.0+** — native MCP configuration; SSE is unsupported.
+
+Grok Build CLI (`grok-cli`) uses `[mcp_servers]` in `.grok/config.toml`.
+AXM does not write that file. The CLI can import Cursor JSON when compatibility
+is enabled. Its TOML entries take precedence.
 
 Run `axm agents capabilities <agent>` and `axm mcps show <name>` for the
 resolved scope, profile, transport restrictions and native instructions.

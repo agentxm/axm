@@ -1,27 +1,25 @@
 Previewing initialization  in storefront
- ✔   Detected 4 agents
-                    3 in project, 1 on
+ ✔   Detected 5 agents
+                    4 in project, 1 on
                     this computer only
 
-     Target                     Plan
- +   axm.json                   create
-     Selected claude-code, codex, and
-     cursor
- ~   .gitignore                 update
+     Target         Plan
+ +   axm.json       create
+     Selected claude-code, codex,
+     cursor, and grok-cli
+ ~   .gitignore     update
      AXM runtime and package transaction
      artifacts
- =   AGENTS.md                  keep
-     source: codex
- +   CLAUDE.md                  link
+ =   AGENTS.md      keep
+     source: codex, cursor, grok-cli
+ +   CLAUDE.md      link
      Claude Code
- +   .cursor/rules/agents.mdc   copy
-     Cursor
 
-Would initialize workspace for 3 agents
-  3 of 4 detected agents selected.
+Would initialize workspace for 4 agents
+  4 of 5 detected agents selected.
   Excluded OpenCode (workstation only),
   no changes made
 
 Next
-     axm init --yes --non-interactive --scope project --agent claude-code --agent codex --agent cursor --instructions AGENTS.md
+     axm init --yes --non-interactive --scope project --agent claude-code --agent codex --agent cursor --agent grok-cli --instructions AGENTS.md
        Initialize workspace

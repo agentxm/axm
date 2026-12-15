@@ -5,6 +5,28 @@ import { AGENT_IDS } from "./identity.js";
 
 const sortedStrings = (values: ReadonlyArray<string>): ReadonlyArray<string> => [...values].sort();
 describe("agent capability catalog", () => {
+  it("groups the two active Grok Build targets without losing their published identities", () => {
+    const targets = AGENTS.filter((agent) => agent.family === "grok-build");
+    expect(targets.map((agent) => agent.id).sort()).toEqual(["cursor", "grok-cli"]);
+    for (const agent of targets) {
+      const surface = agent.id === "cursor" ? "Desktop" : "CLI";
+      expect(agent).toMatchObject({
+        name: `Grok Build ${surface}`,
+        lifecycle: { state: "active" },
+        profile: { identity: { product: "Grok Build", surface } },
+      });
+      for (const { native } of [
+        ...Object.values(agent.capabilities),
+        agent.instructions,
+        agent.permissions,
+      ]) {
+        expect(native.review?.reviewedAt).toMatch(/^\d{4}-\d{2}-\d{2}$/u);
+        expect(native.review?.sources).toContainEqual(
+          expect.stringMatching(/^https:\/\/docs\.grok\.com\/build\//u),
+        );
+      }
+    }
+  });
   it("decodes every typed catalog entry through the schema", () => {
     const decoded = Schema.decodeUnknownSync(Schema.Array(AgentSchema))(AGENTS, {
       onExcessProperty: "error",

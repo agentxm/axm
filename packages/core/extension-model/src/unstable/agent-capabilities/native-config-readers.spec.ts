@@ -1,7 +1,12 @@
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vitest";
 import { defineSpecification } from "@agentxm/specification-metadata";
-import { AGENTS, AGENTS_BY_ID, McpExtensionCapabilitySchema } from "./index.js";
+import {
+  AGENTS,
+  AGENTS_BY_ID,
+  deriveAgentDescriptor,
+  McpExtensionCapabilitySchema,
+} from "./index.js";
 
 export const specification = defineSpecification({
   requirement: "agents/catalog/native-config-readers-are-independent",
@@ -82,6 +87,91 @@ describe("independent native configuration readers", () => {
           },
         }),
       ).toThrow();
+  });
+
+  it("keeps the Grok Build CLI configuration reports separate from AXM writers and detection", () => {
+    const cli = AGENTS_BY_ID["grok-cli"];
+    for (const [capability, path, keyPath] of [
+      [cli.capabilities["mcp-server"], ".grok/config.toml", ["mcp_servers"]],
+      [cli.permissions, ".grok/config.toml", ["permission"]],
+      [cli.capabilities.hook, ".grok/hooks/<name>.json", ["hooks"]],
+    ] as const) {
+      expect(capability.axm).toMatchObject({ status: "unsupported", writer: null });
+      for (const scope of ["project", "user"]) {
+        expect(capability.native).toMatchObject({
+          availability: { via: "native" },
+          locations: expect.arrayContaining([
+            expect.objectContaining({
+              path,
+              scope,
+              keyPath,
+              role: "primary",
+              format: path.endsWith(".toml") ? "toml" : "json",
+            }),
+          ]),
+        });
+      }
+    }
+    for (const { markers } of Object.values(deriveAgentDescriptor(cli).detection)) {
+      for (const marker of markers) {
+        if (marker.kind !== "executable")
+          expect(marker.path).not.toMatch(/<|\.cursor|\.claude|\.mcp\.json/u);
+      }
+    }
+    for (const capability of [
+      cli.capabilities.skill,
+      cli.capabilities.hook,
+      cli.capabilities["mcp-server"],
+      cli.instructions,
+    ]) {
+      expect(capability.native).toMatchObject({
+        locations: expect.arrayContaining([
+          expect.objectContaining({
+            status: "compat",
+            role: "additional",
+            applicability: expect.objectContaining({ kind: "conditional" }),
+          }),
+        ]),
+      });
+    }
+  });
+  it("keeps Desktop imports separate from the files AXM owns", () => {
+    const desktop = AGENTS_BY_ID.cursor;
+    for (const scope of ["project", "user"]) {
+      expect(desktop.capabilities.skill.native.locations).toContainEqual(
+        expect.objectContaining({
+          scope,
+          path: ".grok/skills",
+          role: "additional",
+          status: "compat",
+          applicability: expect.objectContaining({ kind: "conditional" }),
+        }),
+      );
+      expect(desktop.capabilities.subagent.native).toMatchObject({
+        locations: expect.arrayContaining([
+          expect.objectContaining({
+            scope,
+            path: ".grok/agents",
+            role: "additional",
+            applicability: expect.objectContaining({ kind: "conditional" }),
+          }),
+        ]),
+      });
+      expect(desktop.permissions.native).toMatchObject({
+        locations: expect.arrayContaining([
+          expect.objectContaining({
+            scope,
+            path: ".cursor/permissions.json",
+            role: "primary",
+          }),
+        ]),
+      });
+    }
+    expect(desktop.capabilities.hook.axm.writer?.locationIds).toEqual(["project", "user"]);
+    expect(desktop.capabilities["mcp-server"].axm.writer?.config.locationIds).toEqual([
+      "project",
+      "user",
+    ]);
   });
 
   it("retains known readers when AXM cannot write them", () => {

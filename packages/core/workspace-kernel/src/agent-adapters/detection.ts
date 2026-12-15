@@ -142,6 +142,11 @@ const resolveUserDetectionPath = (marker: string) =>
     }
 
     const home = yield* detectionHome;
+    if (marker.startsWith("~/.grok/")) {
+      const selected = yield* envOption("GROK_HOME");
+      if (Option.isSome(selected) && selected.value !== "")
+        return p.resolve(selected.value, marker.slice("~/.grok/".length));
+    }
     if (marker === "~") return home;
     if (marker.startsWith("~/")) return p.join(home, marker.slice("~/".length));
     return p.join(home, marker);

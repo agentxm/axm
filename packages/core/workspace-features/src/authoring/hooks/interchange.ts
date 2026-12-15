@@ -151,7 +151,7 @@ const parseNativeHookDocument = Effect.fn("Hook.parseNativeDocument")(function* 
     const document = yield* decode(
       FlatDocumentSchema,
       input,
-      "Unsupported native Hook document; Cursor bundles require version 1 and flat command arrays, with no additional native options.",
+      "Grok Build Desktop hook bundles require version 1 and flat command arrays without additional native options.",
     );
     for (const [event, entries] of Object.entries(document.hooks))
       for (const entry of entries) yield* append(event, entry.matcher, entry);

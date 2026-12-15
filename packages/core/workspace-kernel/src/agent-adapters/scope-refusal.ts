@@ -1,9 +1,8 @@
 /**
  * Refusal messages for user-scope resolves.
  *
- * Workspace setup currently manages Subagents only in project scope. Native
- * user paths can still be modeled and independently resolved by adapters. A
- * missing native user-scope declaration is not proof that the agent lacks it.
+ * Adapters can resolve native paths independently of setup. A missing
+ * user-scope declaration leaves the agent's native support unknown.
  *
  * @experimental This API is unstable and may change without notice.
  */

@@ -940,7 +940,7 @@ Configured extensions realize correctly and completely for every configured codi
 
 - Requirement: `cli/agents/capabilities/describes-native-support-and-axm-integration`
 - Owner: `cli`
-- Statement: When a person inspects a coding agent’s capabilities, AXM shall report native availability separately from AXM integration and qualified installability, distinguish scoped source review from attributable execution verification, expose missing evidence and its age against the quarterly review budget for every capability, preserve declared native locations and conditions, and report the agent’s lifecycle rather than treating a retired agent as unknown. Permission guidance shall name the applicable surface and the destination for the selected scope.
+- Statement: When a person inspects a coding agent’s capabilities, AXM shall report native availability separately from AXM integration and qualified installability, distinguish scoped source review from attributable execution verification, expose missing evidence and its age against the quarterly review budget for every capability, preserve declared native locations and conditions, report permissions separately from the extension list and its count, and report the agent’s lifecycle rather than treating a retired agent as unknown. Permission guidance shall name the applicable surface and the destination for the selected scope.
 - Class: functional
 - Role: experience
 - Product goals: `agent-interoperability`, `actionable-diagnostics`
@@ -1017,6 +1017,19 @@ Configured extensions realize correctly and completely for every configured codi
 - Assumptions: Claude Code and Cursor keep distinct project-scope MCP configuration files, so two native files observe two agents.; An unmanaged server declared in one agent's own configuration file is the only shape adoption records, so one such declaration stands for every adopted entry.; Amp has catalogued native MCP support without a verified AXM writer, while Hermes has no project-scope MCP support; these exercise different availability outcomes.; A Pack supplies a member's acquisition route while settings retain its selected distribution, so one such Pack stands for every Pack-supplied connection.
 - Additional evidence: process via [`apps/cli-e2e/src/activation-lifecycle.e2e.test.ts`](../apps/cli-e2e/src/activation-lifecycle.e2e.test.ts) — Drives every catalog extension type — including the mcp-server and pack types that cannot be sourced from a local package in memory — through authored creation, disable, enable, and uninstall in the real CLI process, proving preview purity, preview/apply agreement, native agent files, and lint-clean workspace state after each phase, and projects one MCP server's activation into every configured agent's native configuration.
 - Source: [`packages/core/workspace-features/src/sync/mcps/projects-to-every-configured-agent.spec.ts`](../packages/core/workspace-features/src/sync/mcps/projects-to-every-configured-agent.spec.ts)
+
+##### Grok Build Desktop and CLI are separate installation choices
+
+- Requirement: `cli/setup/distinguishes-grok-build-targets`
+- Owner: `workspace-features`
+- Statement: AXM shall keep cursor and grok-cli independently selectable as Grok Build Desktop and CLI, honor explicit choices, detect the CLI by grok or its selected user configuration, and infer Desktop from grok-build, Cursor configuration or a corroborated legacy installation while treating the unified CLI's agent and cursor-agent aliases alone as insufficient evidence. A nonempty GROK_HOME selects the CLI user root relative to the launch directory when needed. User setup shall distinguish available subagent destinations and Desktop hook and MCP writers from read-only CLI configuration.
+- Class: functional
+- Role: experience
+- Product goals: `agent-interoperability`, `workspace-intent-fidelity`
+- Boundary: platform; selection: per-change
+- Boundary rationale: Initialization reads native files in temporary homes and queries a controlled executable inventory without launching installed software.
+- Methods: example
+- Source: [`packages/core/workspace-features/src/configuration/setup/grok-build-targets.spec.ts`](../packages/core/workspace-features/src/configuration/setup/grok-build-targets.spec.ts)
 
 ##### Knowledge relative links require compatible native instruction bases
 
@@ -6141,6 +6154,20 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Boundary rationale: Production binding reads native files and symlinks from temporary packages and renders host definitions; these examples do not execute the native agents.
 - Methods: example
 - Source: [`packages/core/workspace-kernel/src/projection/subagents/package-resources.spec.ts`](../packages/core/workspace-kernel/src/projection/subagents/package-resources.spec.ts)
+
+##### Grok Build upgrades preserve workspace membership and native destinations
+
+- Requirement: `workspace/sync/preserves-grok-build-targets`
+- Owner: `workspace-features`
+- Statement: AXM shall reconcile existing cursor and grok-cli selections independently without migrating settings, lock records, package implementations or native destinations, share one project AGENTS.md and one shared skill link, and leave imports and unselected targets untouched. Selecting GROK_HOME shall preserve user skill links and subagent projections already managed under ~/.grok.
+- Class: functional
+- Role: experience
+- Product goals: `workspace-intent-fidelity`, `safe-repetition`, `agent-interoperability`
+- Boundary: platform; selection: per-change
+- Boundary rationale: The production reconciler reads prior settings, package sources, native files and accepted projection digests in isolated project and home directories.
+- Methods: example
+- Derived from: `cli/sync/preserves-configuration-and-resolutions`
+- Source: [`packages/core/workspace-features/src/sync/preserves-grok-build-targets.spec.ts`](../packages/core/workspace-features/src/sync/preserves-grok-build-targets.spec.ts)
 
 #### Quality
 

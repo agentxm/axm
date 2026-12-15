@@ -7,16 +7,19 @@
 import * as path from "node:path";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
+import * as ConfigProvider from "effect/ConfigProvider";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import {
+  AgentDetectionRoots,
   AgentExecutableResolver,
   detectAgentScopeResults,
   detectAgentScopes,
 } from "./detection.js";
 import type { AgentDescriptor } from "@agentxm/extension-model/unstable/agents/types";
+import { AGENT_DESCRIPTORS } from "@agentxm/extension-model/unstable/agents/registry";
 
 const testProjectDir = "/tmp/test-project";
 
@@ -68,6 +71,31 @@ const syntheticAgent = (detection: AgentDescriptor["detection"]): AgentDescripto
 });
 
 describe("detectAgentScopes", () => {
+  it.effect("uses only the selected Grok CLI home as configuration evidence", () =>
+    Effect.gen(function* () {
+      const home = path.resolve(testProjectDir, "home");
+      const selected = path.join(home, "alternate");
+      const detect = (directory: string, grokHome = selected) =>
+        provideDetectionLayer(
+          detectAgentScopes(AGENT_DESCRIPTORS["grok-cli"], testProjectDir),
+          new Set([path.join(directory, "config.toml")]),
+        ).pipe(
+          Effect.provideService(AgentDetectionRoots, {
+            home,
+            configHome: path.join(home, ".config"),
+          }),
+          Effect.provide(
+            ConfigProvider.layer(ConfigProvider.fromEnv({ env: { GROK_HOME: grokHome } })),
+          ),
+        );
+      expect((yield* detect(selected)).user).toBe(true);
+      expect((yield* detect(path.join(home, ".grok"))).user).toBe(false);
+      expect((yield* detect(path.resolve("alternate"), "alternate")).user).toBe(true);
+      expect((yield* detect(selected, "alternate")).user).toBe(false);
+      expect((yield* detect(path.join(home, ".grok"), "")).user).toBe(true);
+    }),
+  );
+
   it.effect("requires two corroborating supporting or ambiguous markers", () =>
     Effect.gen(function* () {
       const agent = syntheticAgent({

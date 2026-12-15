@@ -59,7 +59,7 @@ export const selectAgentsPrompt = (facts: AgentFacts, rows: number) => {
     inverseSelection: "Invert",
     maxPerPage: Math.max(3, Math.min(12, rows - 4)),
     choices: facts.allAgents.map((agent) => ({
-      title: agent.name,
+      title: agent.id === "cursor" ? `${agent.name} (formerly Cursor)` : agent.name,
       value: agent.id,
       description: [
         ...(facts.configuredIds.includes(agent.id) ? ["configured"] : []),

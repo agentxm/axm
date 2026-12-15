@@ -24,9 +24,9 @@
 
 - **Multi-tool** — a unified context-engineering toolkit for managing skills,
   subagents, MCP servers, rules, hooks, knowledge, and packs
-- **Multi-agent** — share workflows across Claude Code, Codex, Cursor,
+- **Multi-agent** — share workflows across Claude Code, Codex, Grok Build,
   Gemini CLI, GitHub Copilot, OpenCode, and
-  [nearly 40 others](#supported-agents)
+  [other agents](#supported-agents)
 - **Cross-platform** — discover and distribute agent skills and extensions
   across package ecosystems including JavaScript, Python, Java, .NET, Go,
   Rust, Ruby, and more
@@ -270,7 +270,7 @@ for a workflow, and `axm help environment` for the full credential order.
 
 ## Supported agents
 
-AXM supports nearly 40 agents — Claude Code, Codex, Cursor,
+AXM supports Claude Code, Codex, Grok Build Desktop (formerly Cursor), Grok Build CLI,
 Gemini CLI, GitHub Copilot, OpenCode, Windsurf, Cline, Continue, Roo, Goose,
 and more. If your agent isn't there,
 [open an issue](https://github.com/agentxm/axm/issues/new/choose) and we'll add it.

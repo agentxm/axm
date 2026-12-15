@@ -96,6 +96,43 @@ describe("Removing a coding agent", () => {
   const removeAgent = (fixture: AgentMembershipFixture, id: string) =>
     fixture.provide(handleAgentsRemove({ ids: [id], force: false, preview: false }));
 
+  for (const [departing, retained, removedRoot, keptRoot] of [
+    ["cursor", "grok-cli", ".cursor", ".grok"],
+    ["grok-cli", "cursor", ".grok", ".cursor"],
+  ] as const) {
+    it.effect(
+      `retires ${departing} without removing ${retained} or shared Grok Build skills`,
+      () => {
+        const fixture = makeAgentMembershipFixture({
+          machine: true,
+          settings: {
+            owner: "@acme",
+            agents: ["cursor", "grok-cli"],
+            skills: { [SKILL]: { source: "workspace", enabled: true } },
+          },
+          files: {
+            [`skills/${SKILL}/skill.json`]: SKILL_MANIFEST,
+            [`skills/${SKILL}/src/SKILL.md`]: SKILL_BODY,
+            [`${removedRoot}/skills/personal/SKILL.md`]: "User content",
+          },
+        });
+        cleanups.push(fixture.cleanup);
+        for (const directory of [".agents", ".cursor", ".grok"]) {
+          fixture.link(`${directory}/skills/${SKILL}`, `skills/${SKILL}/src`);
+        }
+        return Effect.gen(function* () {
+          yield* removeAgent(fixture, departing);
+          expect(fixture.readSettings()).toMatchObject({ agents: [retained] });
+          expect(fixture.exists(`${removedRoot}/skills/${SKILL}`)).toBe(false);
+          expect(fixture.readFile(`${removedRoot}/skills/personal/SKILL.md`)).toBe("User content");
+          for (const directory of [".agents", keptRoot]) {
+            expect(fixture.readFile(`${directory}/skills/${SKILL}/SKILL.md`)).toBe(SKILL_BODY);
+          }
+        });
+      },
+    );
+  }
+
   it.effect(
     "refuses membership removal when a native retirement reports success without removing its file",
     () => {

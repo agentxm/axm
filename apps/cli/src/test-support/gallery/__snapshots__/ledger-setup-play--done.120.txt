@@ -1,5 +1,5 @@
-Initialized workspace for Claude Code, Codex, and Cursor  8 created, 1 updated
- ●   Hook: AXM cannot write Cursor hooks yet.
+Initialized workspace for Claude Code, Codex, Grok Build Desktop, and Grok Build CLI  8 created, 1 updated
+ ●   Hook: AXM has no Grok Build CLI hook writer.
 
 Next
      axm discover   Discover recommended extensions

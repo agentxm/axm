@@ -78,6 +78,51 @@ describe("Local inventory before setup", () => {
 
   // The MCP list also reads settings entries, desired state, and native agent
   // configuration; the other typed lists share the skill list's inventory read.
+  it.effect(
+    "lists Grok CLI declarations without assuming compatibility imports or enablement",
+    () => {
+      const fixture = uninitialized();
+      const toml = [
+        "[compat.cursor]",
+        "mcps = false",
+        "[mcp_servers.example]",
+        'url = "https://example.invalid/mcp"',
+        "[mcp_servers.disabled]",
+        "enabled = false",
+        'url = "https://disabled.invalid/mcp"',
+      ].join("\n");
+      fixture.writeFile(".grok/config.toml", toml);
+      fixture.writeFile(
+        ".cursor/mcp.json",
+        JSON.stringify({ mcpServers: { desktop: { url: "https://desktop.invalid/mcp" } } }),
+      );
+      return fixture
+        .provide(
+          Effect.gen(function* () {
+            const cli = yield* listMcpServers({ agents: ["grok-cli"] });
+            expect(cli.document.items.map((entry) => entry.name).sort()).toEqual([
+              "disabled",
+              "example",
+            ]);
+            for (const entry of cli.document.items) {
+              expect(entry).toMatchObject({
+                agents: { configured: [], observed: ["grok-cli"] },
+                enabled: null,
+                management: "unmanaged",
+                inspection: { state: "not-requested" },
+              });
+            }
+            const desktop = yield* listMcpServers({ agents: ["cursor"] });
+            expect(desktop.document.items.map((entry) => entry.name)).toEqual(["desktop"]);
+            expect(fixture.readFile(".grok/config.toml")).toBe(toml);
+            expect(fixture.exists("axm.json")).toBe(false);
+            expect(fixture.exists("axm.lock")).toBe(false);
+          }),
+        )
+        .pipe(Effect.provide(NativePlatformTest), Effect.ensuring(Effect.sync(fixture.cleanup)));
+    },
+  );
+
   it.effect("mcps list", () => {
     const fixture = uninitialized();
     return fixture

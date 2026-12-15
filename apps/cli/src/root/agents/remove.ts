@@ -97,7 +97,10 @@ export const removeCommand = Command.make(
     "Remove coding-agent membership and owned files; retain native MCP and Hook registrations",
   ),
   Command.withExamples([
-    { command: "axm agents remove cursor", description: "Remove Cursor from this workspace" },
+    {
+      command: "axm agents remove cursor",
+      description: "Remove Grok Build Desktop (formerly Cursor) from this workspace",
+    },
     {
       command: "axm agents remove cursor --preview",
       description: "Preview membership, file cleanup, and retained native registrations",

@@ -4197,6 +4197,24 @@
       "additionalProperties": false,
       "description": "Scoped product identity and research; it does not certify every capability."
     },
+    "PluginDistributionMechanism": {
+      "type": "string",
+      "enum": ["agent-native", "npm", "git", "manual"],
+      "title": "Plugin Distribution Mechanism",
+      "description": "How an agent-vendor plugin is distributed outside AXM."
+    },
+    "PluginDistribution": {
+      "type": "object",
+      "properties": {
+        "mechanism": { "$ref": "#/$defs/PluginDistributionMechanism" },
+        "installHint": { "anyOf": [{ "type": "string", "minLength": 1 }, { "type": "null" }] },
+        "packageRef": { "anyOf": [{ "type": "string", "minLength": 1 }, { "type": "null" }] }
+      },
+      "required": ["mechanism", "installHint", "packageRef"],
+      "additionalProperties": false,
+      "title": "Plugin Distribution",
+      "description": "Descriptive install metadata that AXM may display but never executes."
+    },
     "Scope": {
       "type": "string",
       "enum": ["user", "project"],
@@ -4204,72 +4222,54 @@
       "description": "Where a capability can be configured.",
       "examples": ["user", "project"]
     },
-    "NativeReadLocation": {
+    "PluginDetectionPath": {
       "type": "object",
       "properties": {
         "scope": { "$ref": "#/$defs/Scope" },
-        "root": { "type": "string", "enum": ["project", "home", "xdg-config"] },
         "path": { "type": "string", "minLength": 1 },
-        "configRootRelativePath": { "type": "string", "minLength": 1 },
-        "selectedFile": { "type": "string", "enum": ["vscode-user-mcp"] },
-        "shape": { "type": "string", "enum": ["directory", "file"] },
-        "role": { "type": "string", "enum": ["primary", "additional"] },
-        "status": { "type": "string", "enum": ["canonical", "compat", "deprecated"] },
-        "applicability": {
-          "anyOf": [
-            {
-              "type": "object",
-              "properties": { "kind": { "type": "string", "enum": ["always"] } },
-              "required": ["kind"],
-              "additionalProperties": false
-            },
-            {
-              "type": "object",
-              "properties": {
-                "kind": { "type": "string", "enum": ["conditional"] },
-                "condition": { "type": "string", "minLength": 1 }
-              },
-              "required": ["kind", "condition"],
-              "additionalProperties": false
-            }
-          ]
-        },
-        "provenance": {
-          "anyOf": [
-            {
-              "type": "object",
-              "properties": { "kind": { "type": "string", "enum": ["capability-sources"] } },
-              "required": ["kind"],
-              "additionalProperties": false
-            },
-            {
-              "type": "object",
-              "properties": {
-                "kind": { "type": "string", "enum": ["sources"] },
-                "sources": {
-                  "type": "array",
-                  "prefixItems": [{ "$ref": "#/$defs/Url" }],
-                  "minItems": 1,
-                  "items": { "$ref": "#/$defs/Url" }
-                }
-              },
-              "required": ["kind", "sources"],
-              "additionalProperties": false
-            }
-          ]
-        }
+        "kind": { "type": "string", "enum": ["dir", "file"] }
       },
-      "required": [
-        "scope",
-        "root",
-        "path",
-        "shape",
-        "role",
-        "status",
-        "applicability",
-        "provenance"
-      ],
-      "additionalProperties": false
+      "required": ["scope", "path", "kind"],
+      "additionalProperties": false,
+      "title": "Plugin Detection Path",
+      "description": "Future scan marker for detecting an installed agent-vendor plugin."
+    },
+    "PluginDetectionConfigKey": {
+      "type": "object",
+      "properties": {
+        "scope": { "$ref": "#/$defs/Scope" },
+        "file": { "type": "string", "minLength": 1 },
+        "key": { "type": "string", "minLength": 1 }
+      },
+      "required": ["scope", "file", "key"],
+      "additionalProperties": false,
+      "title": "Plugin Detection Config Key",
+      "description": "Future config-key marker for detecting an installed agent-vendor plugin."
+    },
+    "PluginDetection": {
+      "type": "object",
+      "properties": {
+        "paths": { "type": "array", "items": { "$ref": "#/$defs/PluginDetectionPath" } },
+        "configKeys": { "type": "array", "items": { "$ref": "#/$defs/PluginDetectionConfigKey" } }
+      },
+      "required": ["paths", "configKeys"],
+      "additionalProperties": false,
+      "title": "Plugin Detection",
+      "description": "Descriptive plugin detection markers reserved for future workspace scans."
+    },
+    "PluginDescriptor": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "homepage": { "$ref": "#/$defs/Url" },
+        "author": { "anyOf": [{ "type": "string", "minLength": 1 }, { "type": "null" }] },
+        "distribution": { "$ref": "#/$defs/PluginDistribution" },
+        "detection": { "anyOf": [{ "$ref": "#/$defs/PluginDetection" }, { "type": "null" }] }
+      },
+      "required": ["name", "homepage", "author", "distribution", "detection"],
+      "additionalProperties": false,
+      "title": "Plugin Descriptor",
+      "description": "Descriptive metadata for third-party or vendor plugins outside AXM management."
     },
     "LeafExtensionType": {
       "type": "string",
@@ -4354,12 +4354,136 @@
       "title": "Documentation Link",
       "description": "Documentation reference for an agent or capability."
     },
-    "HookMechanismFamily": {
+    "PermissionMechanism": {
       "type": "string",
-      "enum": ["command-stdin", "http", "prompt", "agent", "mcp", "raw"],
-      "title": "Hook Mechanism Family",
-      "description": "How a native hook system invokes a hook.",
-      "examples": ["command-stdin", "raw"]
+      "enum": ["config-file", "cli-flag", "ui-only"],
+      "title": "Permission Mechanism",
+      "description": "How an agent exposes permission configuration.",
+      "examples": ["config-file", "cli-flag", "ui-only"]
+    },
+    "ConfigFileFormat": {
+      "type": "string",
+      "enum": ["json", "jsonc", "toml", "yaml", "starlark", "vscode-settings"],
+      "title": "Config File Format",
+      "description": "Serialization format used by an agent's permission config file.",
+      "examples": ["json", "toml", "yaml", "vscode-settings"]
+    },
+    "NativeConfigReadLocation": {
+      "type": "object",
+      "properties": {
+        "scope": { "$ref": "#/$defs/Scope" },
+        "root": { "type": "string", "enum": ["project", "home", "xdg-config"] },
+        "path": { "type": "string", "minLength": 1 },
+        "configRootRelativePath": { "type": "string", "minLength": 1 },
+        "selectedFile": { "type": "string", "enum": ["vscode-user-mcp"] },
+        "shape": { "type": "string", "enum": ["file"] },
+        "role": { "type": "string", "enum": ["primary", "additional"] },
+        "status": { "type": "string", "enum": ["canonical", "compat", "deprecated"] },
+        "applicability": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": { "kind": { "type": "string", "enum": ["always"] } },
+              "required": ["kind"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": { "type": "string", "enum": ["conditional"] },
+                "condition": { "type": "string", "minLength": 1 }
+              },
+              "required": ["kind", "condition"],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "provenance": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": { "kind": { "type": "string", "enum": ["capability-sources"] } },
+              "required": ["kind"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": { "type": "string", "enum": ["sources"] },
+                "sources": {
+                  "type": "array",
+                  "prefixItems": [{ "$ref": "#/$defs/Url" }],
+                  "minItems": 1,
+                  "items": { "$ref": "#/$defs/Url" }
+                }
+              },
+              "required": ["kind", "sources"],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "id": { "type": "string", "minLength": 1 },
+        "format": { "$ref": "#/$defs/ConfigFileFormat" },
+        "keyPath": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "attribution": { "type": "string", "enum": ["shared", "agent"] },
+        "gitignored": { "type": "boolean" }
+      },
+      "required": [
+        "scope",
+        "root",
+        "path",
+        "shape",
+        "role",
+        "status",
+        "applicability",
+        "provenance",
+        "id",
+        "format"
+      ],
+      "additionalProperties": false
+    },
+    "PermissionGrammarStyle": {
+      "type": "string",
+      "enum": ["tool-call", "prefix", "regex", "glob", "starlark-rule"],
+      "title": "Permission Grammar Style",
+      "description": "Syntax shape used to express a permission rule.",
+      "examples": ["tool-call", "prefix", "regex"]
+    },
+    "PermissionGrammar": {
+      "type": "object",
+      "properties": {
+        "style": { "$ref": "#/$defs/PermissionGrammarStyle" },
+        "example": { "type": "string", "minLength": 1 },
+        "notes": { "anyOf": [{ "type": "string", "minLength": 1 }, { "type": "null" }] }
+      },
+      "required": ["style", "example", "notes"],
+      "additionalProperties": false,
+      "title": "Permission Grammar",
+      "description": "Rule syntax used by an agent's permission system."
+    },
+    "PermissionPrerequisite": {
+      "type": "object",
+      "properties": {
+        "key": { "type": "string", "minLength": 1 },
+        "value": { "type": "string", "minLength": 1 },
+        "scope": { "$ref": "#/$defs/Scope" },
+        "note": { "anyOf": [{ "type": "string", "minLength": 1 }, { "type": "null" }] }
+      },
+      "required": ["key", "value", "scope", "note"],
+      "additionalProperties": false,
+      "title": "Permission Prerequisite",
+      "description": "Mode or gate that must be set before allow rules take effect."
+    },
+    "PermissionCliFlag": {
+      "type": "object",
+      "properties": {
+        "flag": { "type": "string", "minLength": 1 },
+        "note": { "anyOf": [{ "type": "string", "minLength": 1 }, { "type": "null" }] }
+      },
+      "required": ["flag", "note"],
+      "additionalProperties": false,
+      "title": "Permission CLI Flag",
+      "description": "Invocation-time flag that adjusts approval or sandbox behavior."
     },
     "AxmVerification": {
       "type": "object",
@@ -4377,6 +4501,80 @@
       "required": ["verifiedAt", "boundary", "evidence", "limitations"],
       "additionalProperties": false,
       "description": "Attributable evidence of AXM configuration output or actual vendor runtime use."
+    },
+    "NativeReadLocation": {
+      "type": "object",
+      "properties": {
+        "scope": { "$ref": "#/$defs/Scope" },
+        "root": { "type": "string", "enum": ["project", "home", "xdg-config"] },
+        "path": { "type": "string", "minLength": 1 },
+        "configRootRelativePath": { "type": "string", "minLength": 1 },
+        "selectedFile": { "type": "string", "enum": ["vscode-user-mcp"] },
+        "shape": { "type": "string", "enum": ["directory", "file"] },
+        "role": { "type": "string", "enum": ["primary", "additional"] },
+        "status": { "type": "string", "enum": ["canonical", "compat", "deprecated"] },
+        "applicability": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": { "kind": { "type": "string", "enum": ["always"] } },
+              "required": ["kind"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": { "type": "string", "enum": ["conditional"] },
+                "condition": { "type": "string", "minLength": 1 }
+              },
+              "required": ["kind", "condition"],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "provenance": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": { "kind": { "type": "string", "enum": ["capability-sources"] } },
+              "required": ["kind"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": { "type": "string", "enum": ["sources"] },
+                "sources": {
+                  "type": "array",
+                  "prefixItems": [{ "$ref": "#/$defs/Url" }],
+                  "minItems": 1,
+                  "items": { "$ref": "#/$defs/Url" }
+                }
+              },
+              "required": ["kind", "sources"],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "scope",
+        "root",
+        "path",
+        "shape",
+        "role",
+        "status",
+        "applicability",
+        "provenance"
+      ],
+      "additionalProperties": false
+    },
+    "HookMechanismFamily": {
+      "type": "string",
+      "enum": ["command-stdin", "http", "prompt", "agent", "mcp", "raw"],
+      "title": "Hook Mechanism Family",
+      "description": "How a native hook system invokes a hook.",
+      "examples": ["command-stdin", "raw"]
     },
     "payload.agent-capabilities": {
       "type": "object",
@@ -4452,6 +4650,138 @@
           }
         },
         "profile": { "anyOf": [{ "$ref": "#/$defs/AgentProfile" }, { "type": "null" }] },
+        "permissions": {
+          "type": "object",
+          "properties": {
+            "native": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "availability": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": { "via": { "type": "string", "enum": ["native"] } },
+                          "required": ["via"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "via": { "type": "string", "enum": ["plugin"] },
+                            "provider": {
+                              "type": "string",
+                              "enum": ["first-party", "third-party"]
+                            },
+                            "plugin": { "$ref": "#/$defs/PluginDescriptor" }
+                          },
+                          "required": ["via", "provider", "plugin"],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "vendorStatus": { "$ref": "#/$defs/VendorStatus" },
+                    "notes": {
+                      "anyOf": [{ "type": "string", "minLength": 1 }, { "type": "null" }]
+                    },
+                    "docs": { "type": "array", "items": { "$ref": "#/$defs/DocLink" } },
+                    "sources": { "type": "array", "items": { "$ref": "#/$defs/Url" } },
+                    "review": { "$ref": "#/$defs/CatalogReview" },
+                    "scopes": {
+                      "type": "array",
+                      "prefixItems": [{ "$ref": "#/$defs/Scope" }],
+                      "minItems": 1,
+                      "items": { "$ref": "#/$defs/Scope" },
+                      "uniqueItems": true
+                    },
+                    "mechanism": {
+                      "type": "array",
+                      "prefixItems": [{ "$ref": "#/$defs/PermissionMechanism" }],
+                      "minItems": 1,
+                      "items": { "$ref": "#/$defs/PermissionMechanism" },
+                      "uniqueItems": true
+                    },
+                    "locations": {
+                      "type": "array",
+                      "items": { "$ref": "#/$defs/NativeConfigReadLocation" }
+                    },
+                    "grammar": {
+                      "anyOf": [{ "$ref": "#/$defs/PermissionGrammar" }, { "type": "null" }]
+                    },
+                    "prerequisites": {
+                      "type": "array",
+                      "items": { "$ref": "#/$defs/PermissionPrerequisite" }
+                    },
+                    "cliFlags": {
+                      "type": "array",
+                      "items": { "$ref": "#/$defs/PermissionCliFlag" }
+                    }
+                  },
+                  "required": [
+                    "availability",
+                    "vendorStatus",
+                    "notes",
+                    "docs",
+                    "sources",
+                    "scopes",
+                    "mechanism",
+                    "locations",
+                    "grammar",
+                    "prerequisites",
+                    "cliFlags"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "availability": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": { "via": { "type": "string", "enum": ["none"] } },
+                          "required": ["via"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": { "via": { "type": "string", "enum": ["unknown"] } },
+                          "required": ["via"],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "vendorStatus": { "$ref": "#/$defs/VendorStatus" },
+                    "notes": {
+                      "anyOf": [{ "type": "string", "minLength": 1 }, { "type": "null" }]
+                    },
+                    "docs": { "type": "array", "items": { "$ref": "#/$defs/DocLink" } },
+                    "sources": { "type": "array", "items": { "$ref": "#/$defs/Url" } },
+                    "review": { "$ref": "#/$defs/CatalogReview" }
+                  },
+                  "required": ["availability", "vendorStatus", "notes", "docs", "sources"],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "axm": {
+              "type": "object",
+              "properties": {
+                "status": { "$ref": "#/$defs/AxmSupport" },
+                "writer": { "type": "boolean" },
+                "reason": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+                "verification": {
+                  "anyOf": [{ "$ref": "#/$defs/AxmVerification" }, { "type": "null" }]
+                }
+              },
+              "required": ["status", "writer", "reason", "verification"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["native", "axm"],
+          "additionalProperties": false
+        },
         "supported": { "type": "array", "items": { "type": "string" } },
         "items": {
           "type": "array",
@@ -4677,6 +5007,7 @@
         "asOf",
         "freshness",
         "profile",
+        "permissions",
         "supported",
         "items",
         "count"

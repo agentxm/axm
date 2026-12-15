@@ -64,6 +64,79 @@ describe("Scoped native locations", () => {
   );
 
   it.effect(
+    "resolves the two Grok Build homes without granting compatibility imports a destination",
+    () =>
+      Effect.gen(function* () {
+        const project = { scope: "project", workspaceRoot: "/repo" } as const;
+        const user = { scope: "user", workspaceRoot: "/home" } as const;
+        const inputs = {
+          skillsDirectoryOverrides: {},
+          userConfigRootOverrides: { "grok-cli": "/custom" },
+        };
+        const desktop = codingAgentForId("cursor", inputs);
+        const cli = codingAgentForId("grok-cli", inputs);
+        expect(yield* desktop.resolveEffectiveSkillsDir(project)).toMatchObject({
+          dir: "/repo/.cursor/skills",
+        });
+        expect(yield* desktop.resolveEffectiveSkillsDir(user)).toMatchObject({
+          dir: "/home/.agents/skills",
+        });
+        expect(yield* cli.resolveEffectiveSkillsDir(project)).toMatchObject({
+          dir: "/repo/.grok/skills",
+        });
+        expect(yield* cli.resolveEffectiveSkillsDir(user)).toMatchObject({ dir: "/custom/skills" });
+        expect(
+          (yield* cli.resolveNativeReadLocations({ ...user, kind: "skill" })).map(
+            (loc) => loc.path,
+          ),
+        ).toEqual(["/custom/skills", "/home/.agents/skills"]);
+        expect(
+          (yield* desktop.resolveNativeReadLocations({ ...user, kind: "skill" })).map(
+            (loc) => loc.path,
+          ),
+        ).toEqual([
+          "/home/.agents/skills",
+          "/home/.cursor/skills",
+          "/home/.claude/skills",
+          "/home/.codex/skills",
+        ]);
+        expect(yield* cli.resolveEffectiveSubagentsDir(user)).toMatchObject({
+          dir: "/custom/agents",
+        });
+        const existing = codingAgentForId("grok-cli", {
+          ...inputs,
+          retainedUserDirectories: { "grok-cli": ["skill", "subagent"] },
+        });
+        expect(yield* existing.resolveEffectiveSubagentsDir(user)).toMatchObject({
+          dir: "/home/.grok/agents",
+        });
+        expect(yield* existing.resolveEffectiveSubagentsDir(project)).toMatchObject({
+          dir: "/repo/.grok/agents",
+        });
+        expect(
+          (yield* existing.resolveNativeReadLocations({ ...user, kind: "subagent" })).map((loc) => [
+            loc.path,
+            loc.declaration.role,
+          ]),
+        ).toEqual([
+          ["/home/.grok/agents", "primary"],
+          ["/custom/agents", "additional"],
+        ]);
+        expect(yield* existing.resolveEffectiveSkillsDir(user)).toMatchObject({
+          dir: "/home/.grok/skills",
+        });
+        expect(yield* existing.resolveEffectiveSkillsDir(project)).toMatchObject({
+          dir: "/repo/.grok/skills",
+        });
+        expect(
+          (yield* existing.resolveNativeReadLocations({ ...user, kind: "skill" })).map(
+            (loc) => loc.path,
+          ),
+        ).toContain("/custom/skills");
+      }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect(
     "applies captured config roots only to declarations with explicit override semantics",
     () =>
       Effect.gen(function* () {

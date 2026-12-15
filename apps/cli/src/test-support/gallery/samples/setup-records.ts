@@ -7,7 +7,7 @@ const WHERE = "~/code/storefront";
 export const setupOpening = (preview = false): Lines => [
   ...initTitleDoc({ preview, where: WHERE, scope: "project" }),
   ...initAgentScanDoc({
-    project: ["claude-code", "codex", "cursor"],
+    project: ["claude-code", "codex", "cursor", "grok-cli"],
     workstationOnly: ["opencode"],
     retiredAgents: [],
   }),
@@ -16,7 +16,7 @@ export const setupOpening = (preview = false): Lines => [
 const settings: SetupPlanRow = {
   target: "axm.json",
   action: "create",
-  detail: { _tag: "settings", agentIds: ["claude-code", "codex", "cursor"] },
+  detail: { _tag: "settings", agentIds: ["claude-code", "codex", "cursor", "grok-cli"] },
 };
 const gitignore: SetupPlanRow = {
   target: ".gitignore",
@@ -32,24 +32,20 @@ export const syncedPlan: ReadonlyArray<SetupPlanRow> = [
     target: "AGENTS.md",
     action: "in sync",
     detail: { _tag: "instructionSource" },
-    agentIds: ["codex"],
+    agentIds: ["codex", "cursor", "grok-cli"],
   },
   {
     target: "CLAUDE.md",
     action: "link",
     detail: { _tag: "instructionTarget", agentName: "Claude Code" },
   },
-  {
-    target: ".cursor/rules/agents.mdc",
-    action: "copy",
-    detail: { _tag: "instructionTarget", agentName: "Cursor" },
-  },
 ];
 
 const agents = [
   { id: "claude-code", name: "Claude Code" },
   { id: "codex", name: "Codex" },
-  { id: "cursor", name: "Cursor" },
+  { id: "cursor", name: "Grok Build Desktop" },
+  { id: "grok-cli", name: "Grok Build CLI" },
 ];
 
 /** The outcome fields every setup report carries, around the ones a frame varies. */
@@ -98,7 +94,6 @@ const instructionsStep = {
     targets: [
       { path: "AGENTS.md", change: "unchanged" },
       { path: "CLAUDE.md", change: "created" },
-      { path: ".cursor/rules/agents.mdc", change: "created" },
     ],
   },
 } satisfies SetupOutcome["steps"][number];
@@ -109,7 +104,7 @@ const skillStep = {
   artifact: {
     path: "agent_extensions/registry.agentxm.ai/@agentxm/skills/axm",
     scope: "project",
-    agents: ["claude-code", "codex", "cursor"],
+    agents: ["claude-code", "codex", "cursor", "grok-cli"],
     version: "0.31.1",
     change: "created",
     targets: [
@@ -117,6 +112,7 @@ const skillStep = {
       { path: ".claude/skills/axm", change: "created", agentIds: ["claude-code"] },
       { path: ".agents/skills/axm", change: "created", agentIds: ["codex"] },
       { path: ".cursor/skills/axm", change: "created", agentIds: ["cursor"] },
+      { path: ".grok/skills/axm", change: "created", agentIds: ["grok-cli"] },
     ],
   },
 } satisfies SetupOutcome["steps"][number];
@@ -130,7 +126,7 @@ export const initializedOutcome: SetupOutcome = {
   totalSteps: 3,
   appliedCount: 3,
   steps: [workspaceStep, instructionsStep, skillStep],
-  message: "Initialized with agents: Claude Code, Codex, Cursor",
+  message: "Initialized with agents: Claude Code, Codex, Grok Build Desktop, Grok Build CLI",
   scopeSupport: [
     {
       type: "hook",
@@ -139,11 +135,11 @@ export const initializedOutcome: SetupOutcome = {
       outcomes: [
         {
           target: "agent",
-          agentId: "cursor",
-          agentName: "Cursor",
+          agentId: "grok-cli",
+          agentName: "Grok Build CLI",
           status: "unsupported",
           reasonCode: "axm-capability-unavailable",
-          reason: "AXM cannot write Cursor hooks yet.",
+          reason: "AXM has no Grok Build CLI hook writer.",
         },
       ],
     },

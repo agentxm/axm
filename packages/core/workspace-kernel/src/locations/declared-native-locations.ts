@@ -6,6 +6,10 @@ import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace
 
 export interface NativeDirectoryInputs {
   readonly userHome?: string;
+  /** Previously used default destinations kept when the native user root changes. */
+  readonly retainedUserDirectories?: Readonly<
+    Partial<Record<string, ReadonlyArray<"skill" | "subagent">>>
+  >;
   readonly skillsDirectoryOverrides: Readonly<Partial<Record<string, string>>>;
   readonly xdgConfigRoot?: string;
   readonly selectedFiles?: Readonly<Partial<Record<"vscode-user-mcp", string>>>;
@@ -86,13 +90,26 @@ export const resolveDeclaredNativeLocations = (
 ): ReadonlyArray<ResolvedNativeReadLocation> => {
   const declarations =
     (kind === "skill" ? descriptor.skills : descriptor.subagents)?.locations ?? [];
+  const retainDefault =
+    args.scope === "user" && inputs.retainedUserDirectories?.[descriptor.id]?.includes(kind);
   const override = kind === "skill" ? inputs.skillsDirectoryOverrides[descriptor.id] : undefined;
   return declarations.flatMap((declaration) => {
     const resolved = resolveNativeReadLocation(path, descriptor.id, declaration, args, inputs);
     if (resolved === undefined) return [];
-    if (declaration.role === "primary" && override !== undefined && override.trim().length === 0)
-      return [];
-    return declaration.role === "primary" && override !== undefined
+    if (declaration.role !== "primary") return [resolved];
+    if (retainDefault && resolved.availability === "unverified-override") {
+      const original = resolveNativeReadLocation(path, descriptor.id, declaration, args, {
+        ...inputs,
+        userConfigRootOverrides: {},
+      });
+      if (original !== undefined && original.path !== resolved.path)
+        return [
+          original,
+          { ...resolved, declaration: { ...declaration, role: "additional" as const } },
+        ];
+    }
+    if (override !== undefined && override.trim().length === 0) return [];
+    return override !== undefined
       ? [
           {
             ...resolved,

@@ -1,7 +1,8 @@
 Updated 1 extension
-  delivery limited for Cursor
+  delivery limited for Grok Build
+  Desktop
 
  ~   @acme/skills/triage
      1.9.4 to 2.0.1, updated
-     cursor: not updated (project-scoped
-     skills are unsupported)
+     cursor: not updated (Unmanaged
+     skill at .cursor/skills/triage)

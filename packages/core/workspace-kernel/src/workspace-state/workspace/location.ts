@@ -19,7 +19,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
-import { envOption } from "@agentxm/host-primitives";
+import { envOption, isLexicallyWithin, isNotFound } from "@agentxm/host-primitives";
 
 import { makeAbsolutePath, type AbsolutePath } from "@agentxm/extension-model/unstable/path-types";
 import {
@@ -74,13 +74,6 @@ export interface WorkspaceLocationService extends StateCellPaths {
   readonly lockPath: string;
   /** The resolved layout; replaced only when an owner is recorded. */
   readonly layout: Ref.Ref<WorkspaceLayout>;
-  readonly nativeDirectoryInputs: {
-    readonly userHome?: string;
-    readonly skillsDirectoryOverrides: Readonly<Partial<Record<string, string>>>;
-    readonly xdgConfigRoot?: string;
-    readonly selectedFiles?: Readonly<Partial<Record<"vscode-user-mcp", string>>>;
-    readonly userConfigRootOverrides?: Readonly<Partial<Record<string, string>>>;
-  };
   /** Built-in registries merged behind project and user settings. */
   readonly builtInSources: ReadonlyArray<SourceHostConfig>;
 }
@@ -174,6 +167,7 @@ export const captureNativeDirectoryInputs = (userHome: string) =>
     const claudeSkills = yield* envOption("AXM_CLAUDE_SKILLS_DIR");
     const geminiSkills = yield* envOption("AXM_GEMINI_CLI_SKILLS_DIR");
     const xdgConfig = yield* envOption("XDG_CONFIG_HOME");
+    const grokHome = yield* envOption("GROK_HOME");
     const codexHome = yield* envOption("CODEX_HOME");
     const claudeConfig = yield* envOption("CLAUDE_CONFIG_DIR");
     const copilotHome = yield* envOption("COPILOT_HOME");
@@ -185,6 +179,10 @@ export const captureNativeDirectoryInputs = (userHome: string) =>
       userConfigRootOverrides: {
         ...(Option.isSome(copilotHome) ? { "github-copilot-cli": copilotHome.value } : {}),
         ...(Option.isSome(piHome) ? { pi: piHome.value } : {}),
+        // Grok resolves a relative GROK_HOME at launch, independently of the user home.
+        ...(Option.isSome(grokHome) && grokHome.value !== ""
+          ? { "grok-cli": path.resolve(grokHome.value) }
+          : {}),
         ...(Option.isSome(codexHome) ? { codex: codexHome.value } : {}),
         ...(Option.isSome(claudeConfig) ? { "claude-code": claudeConfig.value } : {}),
       },
@@ -197,6 +195,46 @@ export const captureNativeDirectoryInputs = (userHome: string) =>
         : path.join(userHome, ".config"),
     };
   });
+
+// Before GROK_HOME support, AXM always projected to ~/.grok. Preserve each existing
+// destination independently. The lock records subagent paths. Skills link to acquired content.
+const existingGrokDirectories = (home: string, acquiredRoot: string, lock: Lockfile) =>
+  Effect.gen(function* () {
+    const retained: Array<"skill" | "subagent"> = [];
+    if (
+      Object.keys(lock.projections?.subagents?.units ?? {}).some((unit) =>
+        unit.startsWith(".grok/agents/"),
+      )
+    )
+      retained.push("subagent");
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const directory = path.join(home, ".grok", "skills");
+    const entries = yield* fs
+      .readDirectoryEntries(directory)
+      .pipe(Effect.catchIf(isNotFound, () => Effect.succeed([])));
+    for (const entry of entries) {
+      if (entry.type !== "SymbolicLink") continue;
+      const target = yield* fs.readLink(path.join(directory, entry.name));
+      if (
+        isLexicallyWithin(path, acquiredRoot, path.resolve(directory, target), {
+          includeSelf: false,
+        })
+      ) {
+        retained.push("skill");
+        break;
+      }
+    }
+    return retained;
+  }).pipe(
+    Effect.mapError(
+      (cause) =>
+        new WorkspaceLayoutError({
+          detail: "Cannot check existing Grok Build CLI skill destinations",
+          cause,
+        }),
+    ),
+  );
 
 const defaultBuiltInSources: ReadonlyArray<SourceHostConfig> = [];
 
@@ -325,6 +363,18 @@ export const makeWorkspaceLocation = (
             Effect.andThen(resolveUserWorkspaceLayout(userHome, userSettings)),
           );
     const layout = yield* Ref.make<WorkspaceLayout>(selectedLayout);
+    const grokHome = nativeDirectoryInputs.userConfigRootOverrides["grok-cli"];
+    const retained =
+      options.scope === "user" &&
+      userSettings.agents?.includes("grok-cli") &&
+      grokHome !== undefined &&
+      grokHome !== path.join(userHome, ".grok")
+        ? yield* existingGrokDirectories(
+            userHome,
+            selectedLayout.acquiredRoot,
+            yield* readLockfileCell(cells, userRuntimeDir, "user", loadersFor),
+          )
+        : [];
 
     return {
       ...cells,
@@ -336,7 +386,14 @@ export const makeWorkspaceLocation = (
             [initializedDocuments]: initial.documents,
           }
         : {}),
-      nativeDirectoryInputs,
+      ...(retained.length === 0
+        ? {}
+        : {
+            nativeDirectoryInputs: {
+              ...nativeDirectoryInputs,
+              retainedUserDirectories: { "grok-cli": retained },
+            },
+          }),
       baseDir,
       runtimeDir,
       settingsPath,

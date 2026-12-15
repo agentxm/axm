@@ -22,8 +22,9 @@ export const agentsCommand = Command.make("agents").pipe(
   ),
   Command.withExamples([
     { command: "axm agents list", description: "Show configured and detected coding agents" },
-    { command: "axm agents add cursor", description: "Add Cursor to a configured workspace" },
-    { command: "axm agents remove cursor", description: "Stop syncing into Cursor" },
+    { command: "axm agents add cursor", description: "Add Grok Build Desktop (formerly Cursor)" },
+    { command: "axm agents add grok-cli", description: "Add Grok Build CLI" },
+    { command: "axm agents remove cursor", description: "Stop syncing to Grok Build Desktop" },
   ]),
   Command.withSubcommands([listCommand, addCommand, removeCommand, capabilitiesCommand]),
 );

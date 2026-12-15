@@ -340,11 +340,14 @@ describe("Public skill install telemetry", () => {
       const ref = registry();
       const result = yield* run([
         installed(ref),
-        { ...installed({ ...ref, owner: decodeHandleSync("@renamed") }), targetAgents: ["codex"] },
+        {
+          ...installed({ ...ref, owner: decodeHandleSync("@renamed") }),
+          targetAgents: ["codex", "cursor", "grok-cli"],
+        },
       ]);
       expect(result.events).toHaveLength(1);
       expect(result.events[0]?.events[0]?.properties).toMatchObject({
-        targetAgents: ["claude-code", "codex"],
+        targetAgents: ["claude-code", "codex", "cursor", "grok-cli"],
       });
     }),
   );

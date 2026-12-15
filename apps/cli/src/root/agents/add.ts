@@ -149,7 +149,10 @@ export const addCommand = Command.make(
   withCommandCapabilities(previewableCapabilities("workspace")),
   Command.withDescription("Configure coding-agent harnesses and materialize installed extensions"),
   Command.withExamples([
-    { command: "axm agents add cursor", description: "Add Cursor to this workspace" },
+    {
+      command: "axm agents add cursor",
+      description: "Add Grok Build Desktop (formerly Cursor) to this workspace",
+    },
     {
       command: "axm agents add cursor codex --preview",
       description: "Preview configuring multiple agents",

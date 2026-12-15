@@ -10,6 +10,9 @@ import {
   listCapabilities,
   AgentCatalogCapabilitySchema,
   AgentProfileSchema,
+  PermissionsExtensionCapabilitySchema,
+  AxmSupportSchema,
+  AxmVerificationSchema,
   makeAgentCatalogCapability,
   capabilityVerificationAgeReport,
   CapabilityVerificationAgeSchema,
@@ -17,7 +20,7 @@ import {
   NativeReadLocationSchema,
   type Agent,
 } from "@agentxm/extension-model/unstable/agent-capabilities";
-import { emitResult, count, tableDoc, type ViewColumn } from "../../screen/index.js";
+import { emitResult, count, fieldsDoc, tableDoc, type ViewColumn } from "../../screen/index.js";
 import { withArgvTracking } from "../../cli-runtime/index.js";
 import { withRuntime } from "../../runtime.js";
 import { readOnlyCapabilities, withCommandCapabilities } from "../shared/command-capabilities.js";
@@ -50,10 +53,29 @@ export const AgentCapabilitiesOutputSchema = Schema.Struct({
   asOf: Schema.String,
   freshness: Schema.Array(CapabilityVerificationAgeSchema),
   profile: Schema.NullOr(AgentProfileSchema),
+  // Permissions are an agent setting. Keep the extension list and count stable.
+  permissions: Schema.Struct({
+    native: PermissionsExtensionCapabilitySchema.fields.native,
+    axm: Schema.Struct({
+      status: AxmSupportSchema,
+      writer: Schema.Boolean,
+      reason: Schema.NullOr(Schema.String),
+      verification: Schema.NullOr(AxmVerificationSchema),
+    }),
+  }),
   supported: Schema.Array(Schema.String),
   items: Schema.Array(AgentCapabilityItemSchema),
   count: Schema.Number,
 });
+
+const locationSummary = (locations: AgentCapabilityItem["locations"]) =>
+  locations
+    .map((location) => {
+      const anchor =
+        location.root === "home" ? "~/" : location.root === "xdg-config" ? "$XDG_CONFIG_HOME/" : "";
+      return `${location.scope}: ${anchor}${location.path}${location.applicability.kind === "conditional" ? " (conditional)" : ""}`;
+    })
+    .join("; ") || NONE;
 
 const AgentCapabilityColumns = [
   { header: "Type", priority: "required", value: (row: AgentCapabilityItem) => row.type },
@@ -96,18 +118,7 @@ const AgentCapabilityColumns = [
   {
     header: "Locations",
     priority: "optional",
-    value: (row: AgentCapabilityItem) =>
-      row.locations
-        .map((location) => {
-          const anchor =
-            location.root === "home"
-              ? "~/"
-              : location.root === "xdg-config"
-                ? "$XDG_CONFIG_HOME/"
-                : "";
-          return `${location.scope}: ${anchor}${location.path}${location.applicability.kind === "conditional" ? " (conditional)" : ""}`;
-        })
-        .join("; ") || NONE,
+    value: (row: AgentCapabilityItem) => locationSummary(row.locations),
   },
   { header: "Scopes", priority: "optional", value: (row: AgentCapabilityItem) => row.scopes },
 ] satisfies ReadonlyArray<ViewColumn<AgentCapabilityItem>>;
@@ -147,6 +158,15 @@ export const handleAgentsCapabilities = Effect.fn("Agents.capabilities")(functio
     asOf,
     freshness,
     profile: agent.profile ?? null,
+    permissions: {
+      native: agent.permissions.native,
+      axm: {
+        status: agent.permissions.axm.status,
+        writer: agent.permissions.axm.writer !== null,
+        reason: agent.permissions.axm.reason ?? null,
+        verification: agent.permissions.axm.verification ?? null,
+      },
+    },
     supported: [...getSupportedExtensionTypesForAgent(agent)],
     items,
     count: items.length,
@@ -154,9 +174,46 @@ export const handleAgentsCapabilities = Effect.fn("Agents.capabilities")(functio
 
   yield* emitResult(output, AgentCapabilitiesOutputSchema, () => {
     const lifecycle = lifecycleCell(agent.id);
-    return tableDoc(items, AgentCapabilityColumns, {
-      caption: `${agent.name}${lifecycle === "" ? "" : ` (${lifecycle})`}   ${count(items.length, "capability")}`,
-    });
+    return [
+      ...tableDoc(items, AgentCapabilityColumns, {
+        caption: `${agent.name}${lifecycle === "" ? "" : ` (${lifecycle})`}   ${count(items.length, "extension type")}`,
+      }),
+      ...fieldsDoc(output.permissions, [
+        {
+          label: "Permissions",
+          value: ({ native, axm }) =>
+            `${native.availability.via}, AXM ${axm.writer ? "writer" : axm.status}`,
+        },
+        {
+          label: "Locations",
+          value: ({ native }) => ("locations" in native ? locationSummary(native.locations) : NONE),
+        },
+        {
+          label: "Evidence",
+          value: ({ native, axm }) =>
+            [
+              native.review === undefined
+                ? "Source review missing"
+                : `Sources reviewed ${native.review.reviewedAt}`,
+              axm.verification === null
+                ? "Execution verification missing"
+                : `${axm.verification.boundary} verified ${axm.verification.verifiedAt}`,
+            ].join(", "),
+        },
+        {
+          label: "Qualifications",
+          value: ({ native, axm }) =>
+            [
+              native.notes,
+              ...(native.review?.conditions ?? []),
+              ...(native.review?.limitations ?? []),
+              axm.reason,
+            ]
+              .filter(Boolean)
+              .join(" ") || NONE,
+        },
+      ]),
+    ];
   });
 });
 
@@ -180,8 +237,12 @@ export const capabilitiesCommand = Command.make("capabilities", capabilitiesConf
       description: "Show Claude Code's modeled extension capabilities",
     },
     {
+      command: "axm agents capabilities grok-cli",
+      description: "Show Grok Build CLI capabilities and permissions",
+    },
+    {
       command: "axm agents capabilities cursor --json",
-      description: "Emit one agent's capability matrix as JSON",
+      description: "Show Grok Build Desktop (formerly Cursor) as JSON",
     },
   ]),
 );

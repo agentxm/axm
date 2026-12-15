@@ -417,8 +417,8 @@ export const initCommand = Command.make(
       description: "Initialize the user workspace in ~/.axm/workspace/",
     },
     {
-      command: "axm init --agent claude-code --agent cursor",
-      description: "Initialize with specific agents",
+      command: "axm init --agent cursor --agent grok-cli",
+      description: "Select both Grok Build Desktop (formerly Cursor) and CLI",
     },
   ]),
   Command.annotate(

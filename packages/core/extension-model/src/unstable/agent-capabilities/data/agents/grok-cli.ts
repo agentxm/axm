@@ -1,12 +1,39 @@
 import type { Agent } from "../../schema.js";
 
+import {
+  compatibilityDirectories,
+  grokBuildReview,
+  projectProjection,
+  reader,
+} from "../grok-build.js";
+
+const settings = "https://docs.grok.com/build/settings";
+const homeReference = "https://docs.grok.com/build/settings/reference";
+const scopes = ["project", "user"] as const;
+const nativeConfig = scopes.map((scope) => ({
+  ...reader({
+    scope,
+    path: ".grok/config.toml",
+    shape: "file",
+    role: "primary",
+    ...(scope === "user" ? { configRootRelativePath: "config.toml" } : {}),
+  }),
+  id: scope,
+  format: "toml" as const,
+}));
+
+const cursorMcp = "Requires [compat.cursor] mcps enabled.";
+const claudeMcp = "Requires [compat.claude] mcps enabled.";
+const claudeRules = "Requires [compat.claude] rules enabled.";
+const trusted = "Project content can be withheld until the repository is trusted.";
+
 export const grokCliAgent = {
   id: "grok-cli",
-  name: "Grok Build",
-  vendor: "xAI",
-  homepage: "https://x.ai/cli",
+  name: "Grok Build CLI",
+  vendor: "SpaceXSI",
+  homepage: "https://grok.com/product/build",
   interfaces: ["cli"],
-  family: "xai",
+  family: "grok-build",
   profile: {
     identity: {
       product: "Grok Build",
@@ -16,18 +43,16 @@ export const grokCliAgent = {
       modelProviders: null,
     },
     review: {
-      claimScope:
-        "Product identity and the specific capability or lifecycle changes described in this review; other capability evidence is retained separately.",
-      reviewedAt: "2026-10-01",
+      claimScope: "The standard and unified Grok CLI channels use the same installation target.",
+      reviewedAt: "2026-12-15",
       sources: [
-        "https://docs.x.ai/build/features/skills-plugins-marketplaces",
-        "https://x.ai/news/grok-build-for-everyone",
+        "https://grok.com/news/cursor-is-now-grok-build",
+        "https://docs.grok.com/build/whats-new",
+        "https://x.ai/cli/install.sh",
+        "https://x.ai/cli/unified/install.sh",
       ],
       conditions: [],
-      limitations: [
-        "Official product and plugin capability reviewed; web/mobile access does not imply local-file support for hosted sessions.",
-        "This review does not renew historical AXM runtime verification.",
-      ],
+      limitations: [],
     },
     lifecycleQualifications: [],
   },
@@ -40,285 +65,336 @@ export const grokCliAgent = {
       markers: [],
     },
     user: {
-      markers: [],
+      markers: [
+        {
+          kind: "executable",
+          name: "grok",
+          signal: "definitive",
+          note: "Both Grok CLI release channels provide this command.",
+        },
+        {
+          kind: "file",
+          path: "~/.grok/config.toml",
+          signal: "definitive",
+          note: "A nonempty GROK_HOME selects the CLI user root. CLI 1.0.112 and 2.0.21 resolve relative values from the launch directory.",
+        },
+      ],
     },
   },
   docs: [
     {
-      label: "Grok CLI documentation",
-      url: "https://docs.x.ai/build/overview",
+      label: "Grok Build CLI",
+      url: "https://docs.grok.com/build/whats-new",
     },
   ],
   capabilities: {
     skill: {
       native: {
-        availability: {
-          via: "native",
-        },
-        vendorStatus: {
-          state: "active",
-        },
+        availability: { via: "native" },
+        vendorStatus: { state: "active" },
         notes:
-          "Reads SKILL.md Agent Skills from project (.grok/skills) and user (~/.grok/skills, ~/.agents/skills) locations, plus additional paths configured via [skills] in ~/.grok/config.toml.\n",
+          "Search walks up to the repository root. GROK_HOME selects the user root. Existing AXM links under ~/.grok/skills keep that destination. [skills] paths can add directories.",
         docs: [],
-        sources: ["https://docs.x.ai/build/features/skills-plugins-marketplaces"],
+        ...grokBuildReview({
+          sources: [
+            "https://docs.grok.com/build/features/skills-plugins-marketplaces",
+            homeReference,
+          ],
+          claimScope: "Local SKILL.md discovery and compatibility imports.",
+          conditions: [trusted],
+          limitations: [
+            "Project .agents/skills and preference for a same-name .grok skill were observed with grok inspect on 1.0.112 and 2.0.21. The guide only promises the shared user directory.",
+          ],
+        }),
         scopes: ["user", "project"],
         standardsCompliance: "full",
         convention: "vendor",
         locations: [
-          {
-            scope: "project",
-            root: "project",
+          reader({ scope: "project", path: ".grok/skills", shape: "directory", role: "primary" }),
+          reader({
+            scope: "user",
             path: ".grok/skills",
             shape: "directory",
             role: "primary",
-            status: "canonical",
-            applicability: {
-              kind: "always",
-            },
-            provenance: {
-              kind: "capability-sources",
-            },
-          },
-          {
-            scope: "user",
-            root: "home",
-            path: ".grok/skills",
-            shape: "directory",
-            role: "primary",
-            status: "canonical",
-            applicability: {
-              kind: "always",
-            },
-            provenance: {
-              kind: "capability-sources",
-            },
-          },
-          {
-            scope: "user",
-            root: "home",
-            path: ".agents/skills",
-            shape: "directory",
-            role: "additional",
-            status: "canonical",
-            applicability: {
-              kind: "always",
-            },
-            provenance: {
-              kind: "capability-sources",
-            },
-          },
+            configRootRelativePath: "skills",
+          }),
+          ...scopes.map((scope) => reader({ scope, path: ".agents/skills", shape: "directory" })),
+          ...compatibilityDirectories(".cursor/skills", "Requires [compat.cursor] skills enabled."),
+          ...compatibilityDirectories(".claude/skills", "Requires [compat.claude] skills enabled."),
         ],
       },
-      axm: {
-        status: "supported",
-        writer: null,
-      },
+      axm: projectProjection,
     },
     "mcp-server": {
       native: {
-        availability: {
-          via: "native",
-        },
-        vendorStatus: {
-          state: "active",
-        },
+        availability: { via: "native" },
+        vendorStatus: { state: "active" },
         notes:
-          "MCP servers are managed with grok mcp commands or [mcp_servers] tables in ~/.grok/config.toml and project .grok/config.toml. Grok also reads ~/.claude.json, .cursor/mcp.json, and .mcp.json compatibility files.",
+          "Project [mcp_servers] entries replace user entries by name. TOML outranks compatibility JSON. A disabled server can appear in grok mcp list and be absent from grok inspect.",
         docs: [],
-        sources: ["https://docs.x.ai/build/features/mcp-servers"],
+        ...grokBuildReview({
+          sources: ["https://docs.grok.com/build/features/mcp-servers", settings, homeReference],
+          claimScope:
+            "Local server declarations, braced variable expansion in TOML and name precedence.",
+          conditions: [
+            "Project TOML is read up to the Git root. Starting project servers requires trust.",
+          ],
+          limitations: [
+            "Discovery does not verify connections, compatibility-file expansion or startup.",
+          ],
+        }),
         scopes: ["user", "project"],
         standardsCompliance: "partial",
         convention: "vendor",
         transports: ["stdio", "http", "sse"],
-        mcpEnvExpansion: {
-          variables: "braced",
-          defaults: true,
-        },
-        locations: [],
+        mcpEnvExpansion: { variables: "braced", defaults: true },
+        locations: [
+          ...nativeConfig.map((file) => ({
+            ...file,
+            keyPath: ["mcp_servers"] as const,
+            attribution: "agent" as const,
+          })),
+          ...scopes.map((scope) => ({
+            ...reader({
+              scope,
+              path: ".cursor/mcp.json",
+              shape: "file",
+              status: "compat",
+              condition: cursorMcp,
+            }),
+            id: `cursor-${scope}`,
+            format: "json" as const,
+            keyPath: ["mcpServers"] as const,
+            attribution: "shared" as const,
+          })),
+          {
+            ...reader({
+              scope: "user",
+              path: ".claude.json",
+              shape: "file",
+              status: "compat",
+              condition: claudeMcp,
+            }),
+            id: "claude-user",
+            format: "json",
+            keyPath: ["mcpServers"],
+            attribution: "shared",
+          },
+          {
+            ...reader({
+              scope: "project",
+              path: ".mcp.json",
+              shape: "file",
+              status: "compat",
+              condition:
+                "Project servers require trust. This file can remain visible with Claude imports off.",
+            }),
+            id: "project-json",
+            format: "json",
+            keyPath: ["mcpServers"],
+            attribution: "shared",
+          },
+        ],
         entryDialect: null,
       },
       axm: {
         status: "unsupported",
         writer: null,
-        reason: "AXM has not implemented a Grok CLI MCP config writer.",
+        reason: "AXM has no Grok Build CLI MCP configuration writer.",
       },
     },
     subagent: {
       native: {
-        availability: {
-          via: "native",
-        },
-        vendorStatus: {
-          state: "active",
-        },
+        availability: { via: "native" },
+        vendorStatus: { state: "active" },
         notes:
-          "Agent definitions are Markdown files in .grok/agents or ~/.grok/agents and may add new subagent types or shadow the built-in general-purpose, explore, and plan types. Personas are a separate TOML overlay under .grok/personas and are not modeled as subagents.",
+          "Markdown definitions can shadow built-in types. Personas are separate TOML overlays. AXM keeps previously recorded ~/.grok/agents destinations when GROK_HOME is set.",
         docs: [],
-        sources: [
-          "https://docs.x.ai/build/features/subagents",
-          "https://github.com/xai-org/grok-build/blob/main/crates/codegen/xai-grok-pager/docs/user-guide/16-subagents.md",
-        ],
+        ...grokBuildReview({
+          sources: [
+            "https://docs.grok.com/build/features/subagents",
+            "https://docs.grok.com/build/features/skills-plugins-marketplaces",
+            homeReference,
+          ],
+          claimScope: "Local agent definitions and Claude compatibility.",
+          conditions: ["Subagents are enabled by default."],
+          limitations: [
+            "With GROK_HOME, 1.0.112 and 2.0.21 listed agents from both the selected home and ~/.grok. Neither listed .cursor/agents. Invocation and same-name resolution remain unverified.",
+          ],
+        }),
         scopes: ["user", "project"],
         locations: [
-          {
-            scope: "project",
-            root: "project",
-            path: ".grok/agents",
-            shape: "directory",
-            role: "primary",
-            status: "canonical",
-            applicability: {
-              kind: "always",
-            },
-            provenance: {
-              kind: "capability-sources",
-            },
-          },
-          {
+          reader({ scope: "project", path: ".grok/agents", shape: "directory", role: "primary" }),
+          reader({
             scope: "user",
-            root: "home",
             path: ".grok/agents",
             shape: "directory",
             role: "primary",
-            status: "canonical",
-            applicability: {
-              kind: "always",
-            },
-            provenance: {
-              kind: "capability-sources",
-            },
-          },
+            configRootRelativePath: "agents",
+          }),
+          ...compatibilityDirectories(
+            ".claude/agents",
+            "Claude agent imports depend on the build. Inspection still listed definitions with [compat.claude] agents disabled.",
+          ),
         ],
       },
-      axm: {
-        status: "supported",
-        writer: null,
-      },
+      axm: projectProjection,
     },
     hook: {
       native: {
-        availability: {
-          via: "native",
-        },
-        vendorStatus: {
-          state: "active",
-        },
+        availability: { via: "native" },
+        vendorStatus: { state: "active" },
         notes:
-          "xAI Grok CLI discovers hook scripts from .grok hooks paths and also advertises Claude Code hook compatibility. Exact in-app hook event details should be reverified before adding a writer.",
+          "Each hooks/*.json file groups events such as PreToolUse and PostToolUse by matcher. Timeouts use seconds and defaults vary by event. Crashes normally fail open unless failClosed is set.",
         docs: [],
-        sources: ["https://docs.x.ai/build/features/skills-plugins-marketplaces"],
+        ...grokBuildReview({
+          sources: [
+            "https://docs.grok.com/build/features/hooks",
+            "https://docs.grok.com/build/features/skills-plugins-marketplaces",
+            homeReference,
+          ],
+          claimScope: "Hook file discovery, trust and documented compatibility.",
+          conditions: [
+            "Project hooks require trust. The user hooks-paths file can add search roots.",
+          ],
+          limitations: [
+            "The file pattern is descriptive. AXM does not enumerate it. Cursor hooks were discovered with cursor_hook_entries enabled on 1.0.112 and 2.0.21. Execution remains unverified.",
+          ],
+        }),
         scopes: ["user", "project"],
         modeling: "native-unmodeled",
-        locations: [],
+        locations: [
+          ...scopes.map((scope) => ({
+            ...reader({
+              scope,
+              path: ".grok/hooks/<name>.json",
+              shape: "file",
+              role: "primary",
+              ...(scope === "user" ? { configRootRelativePath: "hooks/<name>.json" } : {}),
+              ...(scope === "project" ? { condition: "Project hooks require trust." } : {}),
+            }),
+            id: scope,
+            format: "json" as const,
+            keyPath: ["hooks"],
+          })),
+          ...scopes.flatMap((scope) =>
+            (["cursor", "claude"] as const).map((vendor) => ({
+              ...reader({
+                scope,
+                path: vendor === "cursor" ? ".cursor/hooks.json" : ".claude/settings.json",
+                shape: "file",
+                status: "compat",
+                condition:
+                  vendor === "cursor"
+                    ? "Requires [compat.cursor] hooks and [features] cursor_hook_entries. The latter defaults off on 1.0.112 and 2.0.21."
+                    : "Requires [compat.claude] hooks enabled.",
+              }),
+              id: `${vendor}-${scope}`,
+              format: "json" as const,
+              keyPath: ["hooks"],
+            })),
+          ),
+        ],
         entryDialect: null,
       },
       axm: {
         status: "unsupported",
         writer: null,
-        reason: "AXM has not implemented a Grok CLI hooks writer.",
+        reason: "AXM has no Grok Build CLI hook writer.",
       },
     },
   },
   instructions: {
     native: {
-      availability: {
-        via: "native",
-      },
-      vendorStatus: {
-        state: "active",
-      },
+      availability: { via: "native" },
+      vendorStatus: { state: "active" },
       notes:
-        "Project rules are merged by directory depth from the repository root. Grok also reads documented AGENTS.md filename variants and Markdown files in .grok/rules, with compatibility for .claude/rules and .cursor/rules; AXM writes the universal AGENTS.md surface.",
+        "Global instructions precede repository rules. Deeper directories take priority. Git-ignored files are skipped. AXM shares the project AGENTS.md. The user file in GROK_HOME is a native reader only.",
       docs: [],
-      sources: ["https://docs.x.ai/build/features/project-rules"],
+      ...grokBuildReview({
+        sources: [
+          "https://docs.grok.com/build/features/project-rules",
+          "https://grok.com/product/build/changelog",
+          homeReference,
+        ],
+        claimScope:
+          "Instruction discovery, project filename variants, rule locations and precedence.",
+        conditions: [trusted],
+        limitations: [
+          "The guide describes plain Markdown only. Cursor .mdc discovery is announced in 2.0.13 and observed on 1.0.112 and 2.0.21, absent on 1.0.70. Selector enforcement remains unverified.",
+        ],
+      }),
       scopes: ["user", "project"],
       standardsCompliance: "full",
       convention: "universal",
       kind: "agents-md",
       locations: [
-        {
-          scope: "project",
-          root: "project",
-          path: "AGENTS.md",
+        reader({ scope: "project", path: "AGENTS.md", shape: "file", role: "primary" }),
+        reader({
+          scope: "user",
+          path: ".grok/AGENTS.md",
           shape: "file",
-          role: "primary",
-          status: "canonical",
-          applicability: {
-            kind: "always",
-          },
-          provenance: {
-            kind: "capability-sources",
-          },
-        },
+          configRootRelativePath: "AGENTS.md",
+        }),
+        reader({ scope: "project", path: ".grok/rules", shape: "directory" }),
+        reader({
+          scope: "user",
+          path: ".grok/rules",
+          shape: "directory",
+          configRootRelativePath: "rules",
+        }),
+        ...["Agents.md", "AGENT.md"].map((path) =>
+          reader({ scope: "project", path, shape: "file" }),
+        ),
+        ...["CLAUDE.md", "Claude.md", "CLAUDE.local.md"].map((path) =>
+          reader({ scope: "project", path, shape: "file", status: "compat" }),
+        ),
+        ...compatibilityDirectories(".cursor/rules", "Requires [compat.cursor] rules enabled."),
+        ...compatibilityDirectories(".claude/rules", claudeRules),
       ],
       nestedDiscovery: true,
       importSyntax: null,
     },
-    axm: {
-      status: "supported",
-      writer: null,
-    },
+    axm: projectProjection,
   },
   permissions: {
     native: {
-      availability: {
-        via: "native",
-      },
-      vendorStatus: {
-        state: "active",
-      },
+      availability: { via: "native" },
+      vendorStatus: { state: "active" },
       notes:
-        "Grok [permission] settings define allow, deny, and ask lists using Tool(pattern) rules. UI permission modes and CLI flags provide coarse approval behavior in addition to the per-tool grammar.",
+        "Project and user [permission] rules are combined. Deny wins over allow. The default permission mode belongs in user or managed settings.",
       docs: [],
-      sources: ["https://docs.x.ai/build/settings", "https://docs.x.ai/build/settings/reference"],
-      scopes: ["user"],
+      ...grokBuildReview({
+        sources: ["https://docs.grok.com/build/features/permissions", settings, homeReference],
+        claimScope: "Local permission rules, invocation flags and configuration scopes.",
+        conditions: [trusted],
+        limitations: [
+          "Inspection counts loaded rules. It does not establish effective grants or policy enforcement.",
+        ],
+      }),
+      scopes: ["user", "project"],
       mechanism: ["config-file", "cli-flag"],
-      locations: [
-        {
-          id: "user",
-          scope: "user",
-          root: "home",
-          path: ".grok/config.toml",
-          shape: "file",
-          role: "primary",
-          status: "canonical",
-          applicability: {
-            kind: "always",
-          },
-          provenance: {
-            kind: "capability-sources",
-          },
-          format: "toml",
-          gitignored: false,
-        },
-      ],
+      locations: nativeConfig.map((file) => ({ ...file, keyPath: ["permission"] })),
       grammar: {
         style: "tool-call",
         example: "Bash(git *)",
-        notes:
-          "Patterns can target tools and their arguments, including Read(src/**) and MCPTool(server__*).",
+        notes: "Rules can also use structured action, tool and pattern entries.",
       },
       prerequisites: [],
       cliFlags: [
-        {
-          flag: "--always-approve",
-          note: "Skip permission prompts for tool calls.",
-        },
+        { flag: "--always-approve", note: "Skip permission prompts for tool calls." },
         {
           flag: "--permission-mode <mode>",
-          note: "Selects default, dontAsk, acceptEdits, bypassPermissions, or plan mode.",
+          note: "Select a session permission mode. Available modes depend on the build.",
         },
-        {
-          flag: "--deny <rule>",
-          note: "Adds a deny rule for the session.",
-        },
+        { flag: "--allow <rule>", note: "Add a session allow rule." },
+        { flag: "--deny <rule>", note: "Add a session deny rule." },
       ],
     },
     axm: {
       status: "unsupported",
       writer: null,
-      reason: "AXM has not implemented Grok CLI permission grant writing.",
+      reason: "AXM has no Grok Build CLI permission grant writer.",
     },
   },
 } as const satisfies Agent;

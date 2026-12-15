@@ -17,7 +17,7 @@ const setupPreview: Lines = [
     suggestions: [
       {
         description: "Initialize workspace",
-        cmd: "axm init --yes --non-interactive --scope project --agent claude-code --agent codex --agent cursor --instructions AGENTS.md",
+        cmd: "axm init --yes --non-interactive --scope project --agent claude-code --agent codex --agent cursor --agent grok-cli --instructions AGENTS.md",
       },
     ],
     displayDirectory: (directory) => directory,

@@ -15,7 +15,7 @@ export const specification = defineSpecification({
   requirement: "cli/agents/capabilities/describes-native-support-and-axm-integration",
   title: "Agent capabilities distinguish native support from AXM integration",
   statement:
-    "When a person inspects a coding agent’s capabilities, AXM shall report native availability separately from AXM integration and qualified installability, distinguish scoped source review from attributable execution verification, expose missing evidence and its age against the quarterly review budget for every capability, preserve declared native locations and conditions, and report the agent’s lifecycle rather than treating a retired agent as unknown. Permission guidance shall name the applicable surface and the destination for the selected scope.",
+    "When a person inspects a coding agent’s capabilities, AXM shall report native availability separately from AXM integration and qualified installability, distinguish scoped source review from attributable execution verification, expose missing evidence and its age against the quarterly review budget for every capability, preserve declared native locations and conditions, report permissions separately from the extension list and its count, and report the agent’s lifecycle rather than treating a retired agent as unknown. Permission guidance shall name the applicable surface and the destination for the selected scope.",
   class: "functional",
   role: "experience",
   goals: ["agent-interoperability", "actionable-diagnostics"],
@@ -147,6 +147,44 @@ describe("Coding-agent capability reports", () => {
       expect(skill?.scopes.length, "the applicable scopes").toBeGreaterThan(0);
       expect(report.items.find((item) => item.type === "hook")?.axm).toBe("writer");
     }),
+  );
+
+  it.effect(
+    "reports permissions separately from the five extension types for both Grok Build targets",
+    () =>
+      Effect.gen(function* () {
+        for (const [id, surface, writer] of [
+          ["cursor", "Desktop", true],
+          ["grok-cli", "CLI", false],
+        ] as const) {
+          const report = yield* reportFor(id);
+          expect(report).toMatchObject({
+            agent: id,
+            name: `Grok Build ${surface}`,
+            lifecycle: "active",
+            profile: { identity: { product: "Grok Build", surface } },
+            count: 5,
+            permissions: {
+              native: { availability: { via: "native" }, scopes: ["user", "project"] },
+              axm: { writer, status: writer ? "supported" : "unsupported", verification: null },
+            },
+          });
+          expect(report.items.map(({ type }) => type)).toEqual([
+            "skill",
+            "mcp-server",
+            "subagent",
+            "rule",
+            "hook",
+          ]);
+          expect(report.freshness).toHaveLength(6);
+          expect(report.freshness.every((entry) => !entry.reviewMissing)).toBe(true);
+          expect(
+            report.items.find(({ type }) => type === "skill")?.assessment.axm.verification
+              ?.boundary,
+          ).toBe("configuration");
+          expect(report.permissions.native.review?.sources.length).toBeGreaterThan(0);
+        }
+      }),
   );
 
   it.effect("identifies a retired agent without treating it as unknown", () =>

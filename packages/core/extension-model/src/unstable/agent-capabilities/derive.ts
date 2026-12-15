@@ -202,6 +202,7 @@ const appendFileMarkers = (
     if (
       location.shape !== "file" ||
       location.applicability.kind !== "always" ||
+      location.path.includes("<") ||
       location.root === "xdg-config"
     )
       continue;

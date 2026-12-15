@@ -220,8 +220,8 @@
             "description": "Initialize the user workspace in ~/.axm/workspace/"
           },
           {
-            "command": "axm init --agent claude-code --agent cursor",
-            "description": "Initialize with specific agents"
+            "command": "axm init --agent cursor --agent grok-cli",
+            "description": "Select both Grok Build Desktop (formerly Cursor) and CLI"
           }
         ],
         "subcommands": []
@@ -10441,9 +10441,13 @@
           },
           {
             "command": "axm agents add cursor",
-            "description": "Add Cursor to a configured workspace"
+            "description": "Add Grok Build Desktop (formerly Cursor)"
           },
-          { "command": "axm agents remove cursor", "description": "Stop syncing into Cursor" }
+          { "command": "axm agents add grok-cli", "description": "Add Grok Build CLI" },
+          {
+            "command": "axm agents remove cursor",
+            "description": "Stop syncing to Grok Build Desktop"
+          }
         ],
         "subcommands": [
           {
@@ -10562,7 +10566,10 @@
             ],
             "globalOptions": [],
             "examples": [
-              { "command": "axm agents add cursor", "description": "Add Cursor to this workspace" },
+              {
+                "command": "axm agents add cursor",
+                "description": "Add Grok Build Desktop (formerly Cursor) to this workspace"
+              },
               {
                 "command": "axm agents add cursor codex --preview",
                 "description": "Preview configuring multiple agents"
@@ -10627,7 +10634,7 @@
             "examples": [
               {
                 "command": "axm agents remove cursor",
-                "description": "Remove Cursor from this workspace"
+                "description": "Remove Grok Build Desktop (formerly Cursor) from this workspace"
               },
               {
                 "command": "axm agents remove cursor --preview",
@@ -10657,8 +10664,12 @@
                 "description": "Show Claude Code's modeled extension capabilities"
               },
               {
+                "command": "axm agents capabilities grok-cli",
+                "description": "Show Grok Build CLI capabilities and permissions"
+              },
+              {
                 "command": "axm agents capabilities cursor --json",
-                "description": "Emit one agent's capability matrix as JSON"
+                "description": "Show Grok Build Desktop (formerly Cursor) as JSON"
               }
             ],
             "subcommands": []

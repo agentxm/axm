@@ -4056,16 +4056,21 @@
     },
     {
       "id": "cursor",
-      "name": "Cursor",
-      "vendor": "Anysphere",
-      "homepage": "https://cursor.com",
+      "name": "Grok Build Desktop",
+      "vendor": "SpaceXSI",
+      "homepage": "https://grok.com/product/build",
       "interfaces": ["ide-extension", "cli"],
       "lifecycle": { "state": "active" },
-      "docs": [{ "label": "Cursor documentation", "url": "https://docs.cursor.com" }],
+      "docs": [
+        {
+          "label": "Grok Build Desktop (formerly Cursor)",
+          "url": "https://docs.grok.com/build/agents-window/customize-cursor"
+        }
+      ],
       "profile": {
         "identity": {
-          "product": "Cursor",
-          "surface": "Desktop IDE and CLI",
+          "product": "Grok Build",
+          "surface": "Desktop",
           "edition": null,
           "ownership": {
             "company": "Anysphere",
@@ -4075,14 +4080,18 @@
           "modelProviders": null
         },
         "review": {
-          "reviewedAt": "2026-10-01",
-          "sources": ["https://cursor.com/blog/joining-spacex"],
-          "conditions": [],
-          "limitations": [
-            "Parent-company acquisition reviewed; the product/operator identity is distinct from parent and model provider. Existing capability paths were not all re-exercised.",
-            "This review does not renew historical AXM runtime verification."
+          "reviewedAt": "2026-12-15",
+          "sources": [
+            "https://grok.com/news/cursor-is-now-grok-build",
+            "https://cursor.com/blog/joining-spacex",
+            "https://docs.grok.com/build/agents-window/customize-cursor",
+            "https://grok.com/product/download",
+            "https://cursor.com/install",
+            "https://x.ai/cli/unified/install.sh"
           ],
-          "claimScope": "Product identity and the specific capability or lifecycle changes described in this review; other capability evidence is retained separately."
+          "conditions": [],
+          "limitations": [],
+          "claimScope": "Grok Build Desktop was previously Cursor. Desktop 3.34.23 for Linux creates ~/.cursor before sign-in. The legacy Cursor CLI shares some Desktop paths."
         },
         "lifecycleQualifications": []
       },
@@ -4092,24 +4101,50 @@
             "status": "native",
             "availability": { "via": "native" },
             "vendorStatus": { "state": "active" },
-            "notes": "Cursor 2.4 added Agent Skills (SKILL.md) across the editor and the cursor-agent CLI.",
+            "notes": "Desktop reads nested project skills. AXM keeps the existing shared user destination and the .cursor project destination.",
             "docs": [],
-            "sources": ["https://cursor.com/docs/skills.md"],
-            "review": null,
+            "sources": [
+              "https://docs.grok.com/build/agents-window/skills",
+              "https://docs.grok.com/build/agents-window/customize-cursor",
+              "https://grok.com/product/download"
+            ],
+            "review": {
+              "reviewedAt": "2026-12-15",
+              "sources": [
+                "https://docs.grok.com/build/agents-window/skills",
+                "https://docs.grok.com/build/agents-window/customize-cursor",
+                "https://grok.com/product/download"
+              ],
+              "conditions": [],
+              "limitations": [
+                "Priority for duplicate names in different Desktop skill directories is unverified."
+              ],
+              "claimScope": "Local project, shared and user SKILL.md directories."
+            },
             "scopes": ["user", "project"],
             "mechanisms": []
           },
-          "axm": { "status": "supported", "verification": null },
+          "axm": {
+            "status": "supported",
+            "verification": {
+              "verifiedAt": "2026-12-15",
+              "boundary": "configuration",
+              "evidence": ["specification:workspace/sync/preserves-grok-build-targets"],
+              "limitations": [
+                "Checks project files and ownership only. Vendor execution remains unverified."
+              ]
+            }
+          },
           "installability": {
             "status": "conditional",
             "conditions": [
-              "Cursor 2.4 added Agent Skills (SKILL.md) across the editor and the cursor-agent CLI."
+              "Observed in Desktop 3.34.23 for Linux with default settings. Other builds and import settings are unverified.",
+              "Desktop reads nested project skills. AXM keeps the existing shared user destination and the .cursor project destination."
             ],
             "limitations": [
-              "Parent-company acquisition reviewed; the product/operator identity is distinct from parent and model provider. Existing capability paths were not all re-exercised.",
-              "This review does not renew historical AXM runtime verification.",
-              "No scoped native capability review is recorded.",
-              "No attributable AXM execution verification is recorded."
+              "Priority for duplicate names in different Desktop skill directories is unverified.",
+              "Checks project files and ownership only. Vendor execution remains unverified.",
+              "Configuration output was verified; vendor runtime behavior was not established by that evidence."
             ]
           }
         },
@@ -4118,24 +4153,35 @@
             "status": "native",
             "availability": { "via": "native" },
             "vendorStatus": { "state": "active" },
-            "notes": null,
+            "notes": "Project and user mcp.json files declare mcpServers. Desktop expands environment references with the env: prefix.",
             "docs": [],
             "sources": [
-              "https://cursor.com/docs/mcp.md",
-              "https://prod.cursor.com/docs/mcp#using-mcpjson"
+              "https://docs.grok.com/build/agents-window/mcp",
+              "https://docs.grok.com/build/agents-window/customize-cursor"
             ],
-            "review": null,
+            "review": {
+              "reviewedAt": "2026-12-15",
+              "sources": [
+                "https://docs.grok.com/build/agents-window/mcp",
+                "https://docs.grok.com/build/agents-window/customize-cursor"
+              ],
+              "conditions": [],
+              "limitations": [
+                "Same-name server precedence and native connections remain unverified."
+              ],
+              "claimScope": "Local JSON configuration, transports and variable syntax."
+            },
             "scopes": ["user", "project"],
             "mechanisms": []
           },
           "axm": { "status": "writer", "verification": null },
           "installability": {
             "status": "conditional",
-            "conditions": [],
+            "conditions": [
+              "Project and user mcp.json files declare mcpServers. Desktop expands environment references with the env: prefix."
+            ],
             "limitations": [
-              "Parent-company acquisition reviewed; the product/operator identity is distinct from parent and model provider. Existing capability paths were not all re-exercised.",
-              "This review does not renew historical AXM runtime verification.",
-              "No scoped native capability review is recorded.",
+              "Same-name server precedence and native connections remain unverified.",
               "No attributable AXM execution verification is recorded."
             ]
           }
@@ -4145,24 +4191,49 @@
             "status": "native",
             "availability": { "via": "native" },
             "vendorStatus": { "state": "active" },
-            "notes": "Custom subagents are Markdown files with YAML frontmatter under .cursor/agents (project) or ~/.cursor/agents (user); added in Cursor 2.4.\n",
+            "notes": "Project definitions take precedence over user definitions. Within a scope, .cursor wins over .claude and .grok for the same name.",
             "docs": [],
-            "sources": ["https://cursor.com/docs/subagents.md"],
-            "review": null,
+            "sources": [
+              "https://docs.grok.com/build/agents-window/subagents",
+              "https://docs.grok.com/build/agents-window/customize-cursor"
+            ],
+            "review": {
+              "reviewedAt": "2026-12-15",
+              "sources": [
+                "https://docs.grok.com/build/agents-window/subagents",
+                "https://docs.grok.com/build/agents-window/customize-cursor"
+              ],
+              "conditions": ["The legacy Cursor CLI reads project subagents only."],
+              "limitations": [
+                "Tool and model equivalence across imported definitions is unverified."
+              ],
+              "claimScope": "Markdown agent locations, precedence and third-party imports."
+            },
             "scopes": ["user", "project"],
             "mechanisms": []
           },
-          "axm": { "status": "supported", "verification": null },
+          "axm": {
+            "status": "supported",
+            "verification": {
+              "verifiedAt": "2026-12-15",
+              "boundary": "configuration",
+              "evidence": ["specification:workspace/sync/preserves-grok-build-targets"],
+              "limitations": [
+                "Checks project files and ownership only. Vendor execution remains unverified."
+              ]
+            }
+          },
           "installability": {
             "status": "conditional",
             "conditions": [
-              "Custom subagents are Markdown files with YAML frontmatter under .cursor/agents (project) or ~/.cursor/agents (user); added in Cursor 2.4.\n"
+              "The legacy Cursor CLI reads project subagents only.",
+              "Third-party imports must be enabled in Agents settings.",
+              "Project definitions take precedence over user definitions. Within a scope, .cursor wins over .claude and .grok for the same name."
             ],
             "limitations": [
-              "Parent-company acquisition reviewed; the product/operator identity is distinct from parent and model provider. Existing capability paths were not all re-exercised.",
-              "This review does not renew historical AXM runtime verification.",
-              "No scoped native capability review is recorded.",
-              "No attributable AXM execution verification is recorded."
+              "Tool and model equivalence across imported definitions is unverified.",
+              "Checks project files and ownership only. Vendor execution remains unverified.",
+              "Configuration output was verified; vendor runtime behavior was not established by that evidence."
             ]
           }
         },
@@ -4171,22 +4242,42 @@
             "status": "native",
             "availability": { "via": "native" },
             "vendorStatus": { "state": "active" },
-            "notes": null,
+            "notes": "Team rules outrank project rules, then user settings. Desktop uses .mdc files in .cursor/rules. More specific AGENTS.md files override parent instructions.",
             "docs": [],
-            "sources": ["https://cursor.com/docs/rules.md"],
-            "review": null,
+            "sources": ["https://docs.grok.com/build/agents-window/rules"],
+            "review": {
+              "reviewedAt": "2026-12-15",
+              "sources": ["https://docs.grok.com/build/agents-window/rules"],
+              "conditions": [
+                "Desktop user rules are configured in settings. AXM manages the shared project AGENTS.md."
+              ],
+              "limitations": ["Rule application during a session remains unverified."],
+              "claimScope": "Project files, nested instructions, user settings and precedence."
+            },
             "scopes": ["project"],
             "mechanisms": []
           },
-          "axm": { "status": "supported", "verification": null },
+          "axm": {
+            "status": "supported",
+            "verification": {
+              "verifiedAt": "2026-12-15",
+              "boundary": "configuration",
+              "evidence": ["specification:workspace/sync/preserves-grok-build-targets"],
+              "limitations": [
+                "Checks project files and ownership only. Vendor execution remains unverified."
+              ]
+            }
+          },
           "installability": {
             "status": "conditional",
-            "conditions": [],
+            "conditions": [
+              "Desktop user rules are configured in settings. AXM manages the shared project AGENTS.md.",
+              "Team rules outrank project rules, then user settings. Desktop uses .mdc files in .cursor/rules. More specific AGENTS.md files override parent instructions."
+            ],
             "limitations": [
-              "Parent-company acquisition reviewed; the product/operator identity is distinct from parent and model provider. Existing capability paths were not all re-exercised.",
-              "This review does not renew historical AXM runtime verification.",
-              "No scoped native capability review is recorded.",
-              "No attributable AXM execution verification is recorded."
+              "Rule application during a session remains unverified.",
+              "Checks project files and ownership only. Vendor execution remains unverified.",
+              "Configuration output was verified; vendor runtime behavior was not established by that evidence."
             ]
           }
         },
@@ -4195,17 +4286,23 @@
             "status": "native",
             "availability": { "via": "native" },
             "vendorStatus": { "state": "active" },
-            "notes": "Command handlers use flat event arrays. User handlers run from the Cursor configuration directory; project handlers run from the project root. Runtime execution remains unverified.",
+            "notes": "Version 1 hooks.json uses flat event arrays and timeouts in seconds. All matching hooks run. Project hooks take priority over user hooks, then Claude imports. Crashes normally fail open unless failClosed is set.",
             "docs": [],
-            "sources": ["https://cursor.com/docs/hooks"],
+            "sources": [
+              "https://docs.grok.com/build/agents-window/hooks",
+              "https://docs.grok.com/build/agents-window/reference/third-party-hooks"
+            ],
             "review": {
-              "reviewedAt": "2026-10-02",
-              "sources": ["https://cursor.com/docs/hooks"],
-              "conditions": [],
-              "limitations": [
-                "AXM projects command handlers only. The preToolUse ask response is not enforced and is not advertised. Cloud profiles do not load user hooks or sessionStart. No native host execution was observed."
+              "reviewedAt": "2026-12-15",
+              "sources": [
+                "https://docs.grok.com/build/agents-window/hooks",
+                "https://docs.grok.com/build/agents-window/reference/third-party-hooks"
               ],
-              "claimScope": "Documented native command event grammar, native decisions, and project/user locations"
+              "conditions": ["Desktop project hooks require no separate hook trust step."],
+              "limitations": [
+                "AXM projects command handlers only. Desktop accepts but does not enforce the preToolUse ask response. Native execution remains unverified."
+              ],
+              "claimScope": "Local command hooks, selected event decisions, scope and merge order."
             },
             "scopes": ["user", "project"],
             "mechanisms": ["command-stdin"]
@@ -4214,12 +4311,12 @@
           "installability": {
             "status": "conditional",
             "conditions": [
-              "Command handlers use flat event arrays. User handlers run from the Cursor configuration directory; project handlers run from the project root. Runtime execution remains unverified."
+              "Desktop project hooks require no separate hook trust step.",
+              "Third-party imports must be enabled in Agents settings.",
+              "Version 1 hooks.json uses flat event arrays and timeouts in seconds. All matching hooks run. Project hooks take priority over user hooks, then Claude imports. Crashes normally fail open unless failClosed is set."
             ],
             "limitations": [
-              "Parent-company acquisition reviewed; the product/operator identity is distinct from parent and model provider. Existing capability paths were not all re-exercised.",
-              "This review does not renew historical AXM runtime verification.",
-              "AXM projects command handlers only. The preToolUse ask response is not enforced and is not advertised. Cloud profiles do not load user hooks or sessionStart. No native host execution was observed.",
+              "AXM projects command handlers only. Desktop accepts but does not enforce the preToolUse ask response. Native execution remains unverified.",
               "No attributable AXM execution verification is recorded."
             ]
           }
@@ -6309,12 +6406,12 @@
     },
     {
       "id": "grok-cli",
-      "name": "Grok Build",
-      "vendor": "xAI",
-      "homepage": "https://x.ai/cli",
+      "name": "Grok Build CLI",
+      "vendor": "SpaceXSI",
+      "homepage": "https://grok.com/product/build",
       "interfaces": ["cli"],
       "lifecycle": { "state": "active" },
-      "docs": [{ "label": "Grok CLI documentation", "url": "https://docs.x.ai/build/overview" }],
+      "docs": [{ "label": "Grok Build CLI", "url": "https://docs.grok.com/build/whats-new" }],
       "profile": {
         "identity": {
           "product": "Grok Build",
@@ -6324,17 +6421,16 @@
           "modelProviders": null
         },
         "review": {
-          "reviewedAt": "2026-10-01",
+          "reviewedAt": "2026-12-15",
           "sources": [
-            "https://docs.x.ai/build/features/skills-plugins-marketplaces",
-            "https://x.ai/news/grok-build-for-everyone"
+            "https://grok.com/news/cursor-is-now-grok-build",
+            "https://docs.grok.com/build/whats-new",
+            "https://x.ai/cli/install.sh",
+            "https://x.ai/cli/unified/install.sh"
           ],
           "conditions": [],
-          "limitations": [
-            "Official product and plugin capability reviewed; web/mobile access does not imply local-file support for hosted sessions.",
-            "This review does not renew historical AXM runtime verification."
-          ],
-          "claimScope": "Product identity and the specific capability or lifecycle changes described in this review; other capability evidence is retained separately."
+          "limitations": [],
+          "claimScope": "The standard and unified Grok CLI channels use the same installation target."
         },
         "lifecycleQualifications": []
       },
@@ -6344,24 +6440,50 @@
             "status": "native",
             "availability": { "via": "native" },
             "vendorStatus": { "state": "active" },
-            "notes": "Reads SKILL.md Agent Skills from project (.grok/skills) and user (~/.grok/skills, ~/.agents/skills) locations, plus additional paths configured via [skills] in ~/.grok/config.toml.\n",
+            "notes": "Search walks up to the repository root. GROK_HOME selects the user root. Existing AXM links under ~/.grok/skills keep that destination. [skills] paths can add directories.",
             "docs": [],
-            "sources": ["https://docs.x.ai/build/features/skills-plugins-marketplaces"],
-            "review": null,
+            "sources": [
+              "https://docs.grok.com/build/features/skills-plugins-marketplaces",
+              "https://docs.grok.com/build/settings/reference"
+            ],
+            "review": {
+              "reviewedAt": "2026-12-15",
+              "sources": [
+                "https://docs.grok.com/build/features/skills-plugins-marketplaces",
+                "https://docs.grok.com/build/settings/reference"
+              ],
+              "conditions": ["Project content can be withheld until the repository is trusted."],
+              "limitations": [
+                "Project .agents/skills and preference for a same-name .grok skill were observed with grok inspect on 1.0.112 and 2.0.21. The guide only promises the shared user directory."
+              ],
+              "claimScope": "Local SKILL.md discovery and compatibility imports."
+            },
             "scopes": ["user", "project"],
             "mechanisms": []
           },
-          "axm": { "status": "supported", "verification": null },
+          "axm": {
+            "status": "supported",
+            "verification": {
+              "verifiedAt": "2026-12-15",
+              "boundary": "configuration",
+              "evidence": ["specification:workspace/sync/preserves-grok-build-targets"],
+              "limitations": [
+                "Checks project files and ownership only. Vendor execution remains unverified."
+              ]
+            }
+          },
           "installability": {
             "status": "conditional",
             "conditions": [
-              "Reads SKILL.md Agent Skills from project (.grok/skills) and user (~/.grok/skills, ~/.agents/skills) locations, plus additional paths configured via [skills] in ~/.grok/config.toml.\n"
+              "Project content can be withheld until the repository is trusted.",
+              "Requires [compat.cursor] skills enabled.",
+              "Requires [compat.claude] skills enabled.",
+              "Search walks up to the repository root. GROK_HOME selects the user root. Existing AXM links under ~/.grok/skills keep that destination. [skills] paths can add directories."
             ],
             "limitations": [
-              "Official product and plugin capability reviewed; web/mobile access does not imply local-file support for hosted sessions.",
-              "This review does not renew historical AXM runtime verification.",
-              "No scoped native capability review is recorded.",
-              "No attributable AXM execution verification is recorded."
+              "Project .agents/skills and preference for a same-name .grok skill were observed with grok inspect on 1.0.112 and 2.0.21. The guide only promises the shared user directory.",
+              "Checks project files and ownership only. Vendor execution remains unverified.",
+              "Configuration output was verified; vendor runtime behavior was not established by that evidence."
             ]
           }
         },
@@ -6370,10 +6492,28 @@
             "status": "native",
             "availability": { "via": "native" },
             "vendorStatus": { "state": "active" },
-            "notes": "MCP servers are managed with grok mcp commands or [mcp_servers] tables in ~/.grok/config.toml and project .grok/config.toml. Grok also reads ~/.claude.json, .cursor/mcp.json, and .mcp.json compatibility files.",
+            "notes": "Project [mcp_servers] entries replace user entries by name. TOML outranks compatibility JSON. A disabled server can appear in grok mcp list and be absent from grok inspect.",
             "docs": [],
-            "sources": ["https://docs.x.ai/build/features/mcp-servers"],
-            "review": null,
+            "sources": [
+              "https://docs.grok.com/build/features/mcp-servers",
+              "https://docs.grok.com/build/settings",
+              "https://docs.grok.com/build/settings/reference"
+            ],
+            "review": {
+              "reviewedAt": "2026-12-15",
+              "sources": [
+                "https://docs.grok.com/build/features/mcp-servers",
+                "https://docs.grok.com/build/settings",
+                "https://docs.grok.com/build/settings/reference"
+              ],
+              "conditions": [
+                "Project TOML is read up to the Git root. Starting project servers requires trust."
+              ],
+              "limitations": [
+                "Discovery does not verify connections, compatibility-file expansion or startup."
+              ],
+              "claimScope": "Local server declarations, braced variable expansion in TOML and name precedence."
+            },
             "scopes": ["user", "project"],
             "mechanisms": []
           },
@@ -6381,13 +6521,15 @@
           "installability": {
             "status": "unsupported",
             "conditions": [
-              "MCP servers are managed with grok mcp commands or [mcp_servers] tables in ~/.grok/config.toml and project .grok/config.toml. Grok also reads ~/.claude.json, .cursor/mcp.json, and .mcp.json compatibility files."
+              "Project TOML is read up to the Git root. Starting project servers requires trust.",
+              "Requires [compat.cursor] mcps enabled.",
+              "Requires [compat.claude] mcps enabled.",
+              "Project servers require trust. This file can remain visible with Claude imports off.",
+              "Project [mcp_servers] entries replace user entries by name. TOML outranks compatibility JSON. A disabled server can appear in grok mcp list and be absent from grok inspect."
             ],
             "limitations": [
-              "Official product and plugin capability reviewed; web/mobile access does not imply local-file support for hosted sessions.",
-              "This review does not renew historical AXM runtime verification.",
-              "AXM has not implemented a Grok CLI MCP config writer.",
-              "No scoped native capability review is recorded.",
+              "Discovery does not verify connections, compatibility-file expansion or startup.",
+              "AXM has no Grok Build CLI MCP configuration writer.",
               "No attributable AXM execution verification is recorded."
             ]
           }
@@ -6397,27 +6539,51 @@
             "status": "native",
             "availability": { "via": "native" },
             "vendorStatus": { "state": "active" },
-            "notes": "Agent definitions are Markdown files in .grok/agents or ~/.grok/agents and may add new subagent types or shadow the built-in general-purpose, explore, and plan types. Personas are a separate TOML overlay under .grok/personas and are not modeled as subagents.",
+            "notes": "Markdown definitions can shadow built-in types. Personas are separate TOML overlays. AXM keeps previously recorded ~/.grok/agents destinations when GROK_HOME is set.",
             "docs": [],
             "sources": [
-              "https://docs.x.ai/build/features/subagents",
-              "https://github.com/xai-org/grok-build/blob/main/crates/codegen/xai-grok-pager/docs/user-guide/16-subagents.md"
+              "https://docs.grok.com/build/features/subagents",
+              "https://docs.grok.com/build/features/skills-plugins-marketplaces",
+              "https://docs.grok.com/build/settings/reference"
             ],
-            "review": null,
+            "review": {
+              "reviewedAt": "2026-12-15",
+              "sources": [
+                "https://docs.grok.com/build/features/subagents",
+                "https://docs.grok.com/build/features/skills-plugins-marketplaces",
+                "https://docs.grok.com/build/settings/reference"
+              ],
+              "conditions": ["Subagents are enabled by default."],
+              "limitations": [
+                "With GROK_HOME, 1.0.112 and 2.0.21 listed agents from both the selected home and ~/.grok. Neither listed .cursor/agents. Invocation and same-name resolution remain unverified."
+              ],
+              "claimScope": "Local agent definitions and Claude compatibility."
+            },
             "scopes": ["user", "project"],
             "mechanisms": []
           },
-          "axm": { "status": "supported", "verification": null },
+          "axm": {
+            "status": "supported",
+            "verification": {
+              "verifiedAt": "2026-12-15",
+              "boundary": "configuration",
+              "evidence": ["specification:workspace/sync/preserves-grok-build-targets"],
+              "limitations": [
+                "Checks project files and ownership only. Vendor execution remains unverified."
+              ]
+            }
+          },
           "installability": {
             "status": "conditional",
             "conditions": [
-              "Agent definitions are Markdown files in .grok/agents or ~/.grok/agents and may add new subagent types or shadow the built-in general-purpose, explore, and plan types. Personas are a separate TOML overlay under .grok/personas and are not modeled as subagents."
+              "Subagents are enabled by default.",
+              "Claude agent imports depend on the build. Inspection still listed definitions with [compat.claude] agents disabled.",
+              "Markdown definitions can shadow built-in types. Personas are separate TOML overlays. AXM keeps previously recorded ~/.grok/agents destinations when GROK_HOME is set."
             ],
             "limitations": [
-              "Official product and plugin capability reviewed; web/mobile access does not imply local-file support for hosted sessions.",
-              "This review does not renew historical AXM runtime verification.",
-              "No scoped native capability review is recorded.",
-              "No attributable AXM execution verification is recorded."
+              "With GROK_HOME, 1.0.112 and 2.0.21 listed agents from both the selected home and ~/.grok. Neither listed .cursor/agents. Invocation and same-name resolution remain unverified.",
+              "Checks project files and ownership only. Vendor execution remains unverified.",
+              "Configuration output was verified; vendor runtime behavior was not established by that evidence."
             ]
           }
         },
@@ -6426,24 +6592,52 @@
             "status": "native",
             "availability": { "via": "native" },
             "vendorStatus": { "state": "active" },
-            "notes": "Project rules are merged by directory depth from the repository root. Grok also reads documented AGENTS.md filename variants and Markdown files in .grok/rules, with compatibility for .claude/rules and .cursor/rules; AXM writes the universal AGENTS.md surface.",
+            "notes": "Global instructions precede repository rules. Deeper directories take priority. Git-ignored files are skipped. AXM shares the project AGENTS.md. The user file in GROK_HOME is a native reader only.",
             "docs": [],
-            "sources": ["https://docs.x.ai/build/features/project-rules"],
-            "review": null,
+            "sources": [
+              "https://docs.grok.com/build/features/project-rules",
+              "https://grok.com/product/build/changelog",
+              "https://docs.grok.com/build/settings/reference"
+            ],
+            "review": {
+              "reviewedAt": "2026-12-15",
+              "sources": [
+                "https://docs.grok.com/build/features/project-rules",
+                "https://grok.com/product/build/changelog",
+                "https://docs.grok.com/build/settings/reference"
+              ],
+              "conditions": ["Project content can be withheld until the repository is trusted."],
+              "limitations": [
+                "The guide describes plain Markdown only. Cursor .mdc discovery is announced in 2.0.13 and observed on 1.0.112 and 2.0.21, absent on 1.0.70. Selector enforcement remains unverified."
+              ],
+              "claimScope": "Instruction discovery, project filename variants, rule locations and precedence."
+            },
             "scopes": ["user", "project"],
             "mechanisms": []
           },
-          "axm": { "status": "supported", "verification": null },
+          "axm": {
+            "status": "supported",
+            "verification": {
+              "verifiedAt": "2026-12-15",
+              "boundary": "configuration",
+              "evidence": ["specification:workspace/sync/preserves-grok-build-targets"],
+              "limitations": [
+                "Checks project files and ownership only. Vendor execution remains unverified."
+              ]
+            }
+          },
           "installability": {
             "status": "conditional",
             "conditions": [
-              "Project rules are merged by directory depth from the repository root. Grok also reads documented AGENTS.md filename variants and Markdown files in .grok/rules, with compatibility for .claude/rules and .cursor/rules; AXM writes the universal AGENTS.md surface."
+              "Project content can be withheld until the repository is trusted.",
+              "Requires [compat.cursor] rules enabled.",
+              "Requires [compat.claude] rules enabled.",
+              "Global instructions precede repository rules. Deeper directories take priority. Git-ignored files are skipped. AXM shares the project AGENTS.md. The user file in GROK_HOME is a native reader only."
             ],
             "limitations": [
-              "Official product and plugin capability reviewed; web/mobile access does not imply local-file support for hosted sessions.",
-              "This review does not renew historical AXM runtime verification.",
-              "No scoped native capability review is recorded.",
-              "No attributable AXM execution verification is recorded."
+              "The guide describes plain Markdown only. Cursor .mdc discovery is announced in 2.0.13 and observed on 1.0.112 and 2.0.21, absent on 1.0.70. Selector enforcement remains unverified.",
+              "Checks project files and ownership only. Vendor execution remains unverified.",
+              "Configuration output was verified; vendor runtime behavior was not established by that evidence."
             ]
           }
         },
@@ -6452,10 +6646,28 @@
             "status": "native",
             "availability": { "via": "native" },
             "vendorStatus": { "state": "active" },
-            "notes": "xAI Grok CLI discovers hook scripts from .grok hooks paths and also advertises Claude Code hook compatibility. Exact in-app hook event details should be reverified before adding a writer.",
+            "notes": "Each hooks/*.json file groups events such as PreToolUse and PostToolUse by matcher. Timeouts use seconds and defaults vary by event. Crashes normally fail open unless failClosed is set.",
             "docs": [],
-            "sources": ["https://docs.x.ai/build/features/skills-plugins-marketplaces"],
-            "review": null,
+            "sources": [
+              "https://docs.grok.com/build/features/hooks",
+              "https://docs.grok.com/build/features/skills-plugins-marketplaces",
+              "https://docs.grok.com/build/settings/reference"
+            ],
+            "review": {
+              "reviewedAt": "2026-12-15",
+              "sources": [
+                "https://docs.grok.com/build/features/hooks",
+                "https://docs.grok.com/build/features/skills-plugins-marketplaces",
+                "https://docs.grok.com/build/settings/reference"
+              ],
+              "conditions": [
+                "Project hooks require trust. The user hooks-paths file can add search roots."
+              ],
+              "limitations": [
+                "The file pattern is descriptive. AXM does not enumerate it. Cursor hooks were discovered with cursor_hook_entries enabled on 1.0.112 and 2.0.21. Execution remains unverified."
+              ],
+              "claimScope": "Hook file discovery, trust and documented compatibility."
+            },
             "scopes": ["user", "project"],
             "mechanisms": []
           },
@@ -6463,13 +6675,15 @@
           "installability": {
             "status": "unsupported",
             "conditions": [
-              "xAI Grok CLI discovers hook scripts from .grok hooks paths and also advertises Claude Code hook compatibility. Exact in-app hook event details should be reverified before adding a writer."
+              "Project hooks require trust. The user hooks-paths file can add search roots.",
+              "Project hooks require trust.",
+              "Requires [compat.cursor] hooks and [features] cursor_hook_entries. The latter defaults off on 1.0.112 and 2.0.21.",
+              "Requires [compat.claude] hooks enabled.",
+              "Each hooks/*.json file groups events such as PreToolUse and PostToolUse by matcher. Timeouts use seconds and defaults vary by event. Crashes normally fail open unless failClosed is set."
             ],
             "limitations": [
-              "Official product and plugin capability reviewed; web/mobile access does not imply local-file support for hosted sessions.",
-              "This review does not renew historical AXM runtime verification.",
-              "AXM has not implemented a Grok CLI hooks writer.",
-              "No scoped native capability review is recorded.",
+              "The file pattern is descriptive. AXM does not enumerate it. Cursor hooks were discovered with cursor_hook_entries enabled on 1.0.112 and 2.0.21. Execution remains unverified.",
+              "AXM has no Grok Build CLI hook writer.",
               "No attributable AXM execution verification is recorded."
             ]
           }

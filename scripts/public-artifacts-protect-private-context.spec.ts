@@ -140,15 +140,24 @@ describe("Private context stays out of public artifacts", () => {
 
   it.effect("new commit messages contain no private tracker identifiers", () =>
     Effect.sync(() => {
-      const messages = execFileSync(
+      // Search the complete range in Git. Returning every message eventually
+      // exceeds the child process buffer and prints unrelated history on error.
+      const findings = execFileSync(
         "git",
-        ["log", "--format=%H%x09%B%x00", "HEAD", "--not", ...availableCommitMessageBaselines()],
+        [
+          "log",
+          "--no-notes",
+          "--extended-regexp",
+          `--grep=${TRACKER_IDENTIFIER.source}`,
+          "--format=%H",
+          "HEAD",
+          "--not",
+          ...availableCommitMessageBaselines(),
+        ],
         { cwd: repoRoot, encoding: "utf8" },
-      );
-      const findings = messages
-        .split("\0")
-        .filter((message) => message.match(TRACKER_IDENTIFIER) !== null)
-        .map((message) => message.slice(0, 40));
+      )
+        .split("\n")
+        .filter(Boolean);
       expect(findings).toEqual([]);
     }),
   );

@@ -1,3 +1,13 @@
+## 0.56.0 (2026-12-15)
+
+### ⚠️ Breaking Changes
+
+- Run the same native AXM executable across installers. The npm command now requires optional dependencies and a supported macOS or glibc Linux arm64 or x64 host, or Windows x64. Keep existing pins on other hosts until a compatible build is available. Local operations avoid unnecessary saved-session access. macOS can still request approval for a new build or an older session. ([7d8daeaf5](https://github.com/agentxm/axm/commit/7d8daeaf5))
+
+### ❤️ Thank You
+
+- Craig Smitham
+
 ## 0.55.0 (2026-12-14)
 
 ### 🩹 Fixes

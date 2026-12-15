@@ -232,6 +232,14 @@ describe("repository task interface", () => {
     ).toEqual([]);
   });
 
+  it("builds the shared release runtime before native producers start in clean checkouts", () => {
+    // Reading the version also parses the bundled skill through extension-content.
+    const targets = projects.find((project) => project.name === "axm")?.data.targets;
+    for (const name of ["produce-preview", "record-release-binary"]) {
+      expect(targets?.[name]?.dependsOn, name).toContain("^build");
+    }
+  });
+
   it("declares observations and external mutations fresh", () => {
     const rootTargets = readTargets("project.json");
     for (const targetName of [

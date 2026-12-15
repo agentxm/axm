@@ -197,13 +197,13 @@
     },
     "produce-preview": {
       "executor": "nx:run-commands",
-      "dependsOn": ["cli-maintenance:build"],
+      "dependsOn": ["^build"],
       "cache": false,
       "options": { "command": "bun scripts/produce-preview.ts", "cwd": "." }
     },
     "record-release-binary": {
       "executor": "nx:run-commands",
-      "dependsOn": ["cli-maintenance:build"],
+      "dependsOn": ["^build"],
       "cache": false,
       "options": {
         "command": "bun scripts/release-binary.ts",

@@ -10,6 +10,8 @@ import type {
 } from "@agentxm/extension-model/unstable/agent-capabilities";
 import {
   normalizeNativeMcpEnvValue,
+  antigravityMcpEntryProblem,
+  normalizeNativeMcpEndpoint,
   renderEnvValue,
   McpConnectionSchema,
   validateMcpConnection,
@@ -70,11 +72,16 @@ const normalizeServer = (args: {
   readonly workspaceRoot: string;
   readonly envExpansion?: McpEnvExpansion;
 }): NormalizedServer => {
-  const { config, dialect } = args;
+  const { dialect } = args;
   const block = (reason: string): NormalizedServer => ({
     _tag: "conflict",
     finding: { name: args.name, reason },
   });
+  const problem = antigravityMcpEntryProblem(args.agentId, dialect, args.config);
+  if (problem !== undefined) return block(problem);
+  const config = normalizeNativeMcpEndpoint(args.config, dialect);
+  if (config === undefined)
+    return block("Keep exactly one native command or endpoint before import");
   const supported = new Set<string>(["description"]);
   let enabled = true;
   const activations = dialect.activationField.accepted.filter((field) => field !== null);
@@ -195,6 +202,14 @@ const normalizeServer = (args: {
       return block("Native working directory must be a string");
     if (typeof cwd === "string" && (typeof value(cwd, "cwd") !== "string" || valueProblem))
       return block("Native working-directory substitutions require source remediation");
+    if (
+      (args.agentId === "antigravity" || args.agentId === "antigravity-cli") &&
+      typeof cwd === "string" &&
+      !/^(?:\/|[A-Za-z]:[\\/])/u.test(cwd)
+    )
+      return block(
+        "Set an absolute cwd before import so the working directory stays the same across launch locations.",
+      );
     if (
       args.agentId === "pi" &&
       (cwd === undefined || (typeof cwd === "string" && !/^(?:\/|[A-Za-z]:[\\/])/u.test(cwd)))

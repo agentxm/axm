@@ -1,4 +1,5 @@
 /** Fresh proof that an install preserves accepted intent and physical output. */
+import { fromFileLocation } from "@agentxm/host-primitives";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -120,17 +121,21 @@ const nativeOutputCurrent = (
  * declaring `declaration` when it declares one, would change nothing, or
  * nothing when it would. A forced install is never satisfied.
  */
-export const observeSatisfiedInstall = (args: {
-  readonly ref: ExtensionRef;
-  readonly force?: boolean;
-  readonly declaration?: InstallDeclaration;
-}) =>
+export const observeSatisfiedInstall = (
+  args: {
+    readonly ref: ExtensionRef;
+    readonly force?: boolean;
+    readonly declaration?: InstallDeclaration;
+  },
+  phase: "plan" | "execute" = "execute",
+) =>
   prepareWorkspaceRead(
     Effect.gen(function* () {
       if (
         args.force === true ||
         args.ref.refType === "workspace" ||
-        args.ref.refType === "local" ||
+        (args.ref.refType === "local" &&
+          (phase === "execute" || args.ref.distribution !== undefined)) ||
         args.ref.type === "mcp-server"
       )
         return Option.none<ConfiguredExtensionObservation>();
@@ -148,11 +153,27 @@ export const observeSatisfiedInstall = (args: {
         !redeclaresIntent(args.declaration, node)
       )
         return Option.none();
-      const accepted = yield* acceptedLockedResolutionRef({ type: node.type, name });
-      if (Option.isNone(accepted) || !(yield* restoresAcceptedResolution(args.ref, accepted.value)))
-        return Option.none();
+      if (args.ref.refType !== "local") {
+        const accepted = yield* acceptedLockedResolutionRef({ type: node.type, name });
+        if (
+          Option.isNone(accepted) ||
+          !(yield* restoresAcceptedResolution(args.ref, accepted.value))
+        )
+          return Option.none();
+      }
       const canonical = yield* observeDesiredCanonical(node);
       if (canonical.observation.status !== "usable") return Option.none();
+      // A repeat install may select the retained copy. Its identity is the
+      // recorded source path, while its selected location is the verified
+      // package. An update selecting the original directory cannot use this proof.
+      if (
+        args.ref.refType === "local" &&
+        (canonical.accepted?.source.type !== "path" ||
+          canonical.accepted.source.distribution !== undefined ||
+          args.ref.sourcePath !== canonical.accepted.source.path ||
+          fromFileLocation(args.ref.location) !== canonical.observation.path)
+      )
+        return Option.none();
       if (node.type === "pack") return Option.some(settledPackObservation);
       const providers = yield* Effect.serviceOption(ConfiguredAgentOutcomesProvider);
       if (Option.isNone(providers)) return Option.none();

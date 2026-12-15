@@ -13,6 +13,7 @@ export type InstallChange = "created" | "updated" | "unchanged";
 
 export interface SkillInstallationInspection<NativeLocation = never> {
   readonly installed: boolean;
+  readonly blocker?: string;
   /** The version the accepted resolution recorded before this install, if any. */
   readonly previousVersion: string | undefined;
   readonly scope: "project" | "user";
@@ -32,6 +33,7 @@ export interface SkillInstallationInspection<NativeLocation = never> {
 export interface SkillInstallationFacts<E, Preparation, Execution, NativeLocation = never> {
   readonly inspect: (
     ref: SkillExtensionRef,
+    retiringEntries?: ReadonlySet<string>,
   ) => Effect.Effect<SkillInstallationInspection<NativeLocation>, E, Preparation>;
   /** Applicable shared release-age evidence, if the source can supply it. */
   readonly releaseAge: (
@@ -56,11 +58,15 @@ export interface SkillInstallationFacts<E, Preparation, Execution, NativeLocatio
  */
 export const prepareSkillInstallation = <E, Preparation, Execution, NativeLocation = never>(
   facts: SkillInstallationFacts<E, Preparation, Execution, NativeLocation>,
-  input: { readonly ref: SkillExtensionRef; readonly versionRange: Option.Option<VersionRange> },
+  input: {
+    readonly ref: SkillExtensionRef;
+    readonly versionRange: Option.Option<VersionRange>;
+    readonly retiringEntries?: ReadonlySet<string>;
+  },
 ) =>
   Effect.gen(function* () {
     const ref = input.ref;
-    const before = yield* facts.inspect(ref);
+    const before = yield* facts.inspect(ref, input.retiringEntries);
     const targets = before.targets.map(
       ({ state, ...target }) =>
         ({
@@ -98,6 +104,7 @@ export const prepareSkillInstallation = <E, Preparation, Execution, NativeLocati
     const version = ref.refType === "registry" ? ref.version : undefined;
     return {
       warnings,
+      blocker: before.blocker,
       plannedArtifact: {
         path: before.displayPath.length === 0 ? "." : before.displayPath,
         scope: before.scope,

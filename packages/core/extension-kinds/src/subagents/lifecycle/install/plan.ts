@@ -73,6 +73,14 @@ export const planSubagentInstall: (
             return installRefused({ category: failure.category, detail: failure.detail, cause });
           }),
         );
+      const installed = yield* subagentManager
+        .isInstalled({ target: { type: "subagent", name: entry.ref.subagent.name } })
+        .pipe(
+          Effect.mapError((cause) => {
+            const failure = kernelFailureToStepFailure(cause);
+            return installRefused({ category: failure.category, detail: failure.detail, cause });
+          }),
+        );
       const step = yield* planIndividualInstall(
         enabled
           ? subagentManager
@@ -85,7 +93,7 @@ export const planSubagentInstall: (
           plannedArtifact: {
             path: entry.ref.subagent.name,
             scope: location.scope,
-            change: "updated",
+            change: installed ? "updated" : "created",
             agentOutcomes: outcomes,
           },
           buildArtifact: ({ change, materialization }) =>

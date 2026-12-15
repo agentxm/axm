@@ -66,6 +66,20 @@ invalidate its projection. Other
 recognized runtime references whose base cannot be preserved remain unsupported;
 external prerequisites remain the author's responsibility.
 
+## Antigravity project agents
+
+Use a native Markdown definition with `name`, `description`, `subagent: true`
+and the permitted native `tools`. Set `mainAgent: false` for a delegation-only
+agent. Both `antigravity` and `antigravity-cli` can name the same source.
+AXM keeps one file in `.agents/agents` when the definitions agree. Check that
+file references still resolve from there. Removing one reader retains the
+other's file.
+
+Use `--scope project` for supported workspace setup. Both clients read
+personal agents in `~/.gemini/config/agents`. AXM reports user-scope subagent
+setup as unsupported. An explicit `subagents install --scope user` can still
+write to that directory. Check the preview before applying a personal change.
+
 ## Inspect before applying
 
 ```sh

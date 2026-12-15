@@ -8,13 +8,14 @@ import { defineSpecification } from "@agentxm/specification-metadata";
 
 import { TestFlagsLayer } from "../../../cli-flags/index.js";
 import { makeTestScreen } from "../../../test-support/test-screen.js";
+import { buildPermissionSuggestions } from "../permission-suggestions.js";
 import { AgentCapabilitiesOutputSchema, handleAgentsCapabilities } from "../capabilities.js";
 
 export const specification = defineSpecification({
   requirement: "cli/agents/capabilities/describes-native-support-and-axm-integration",
   title: "Agent capabilities distinguish native support from AXM integration",
   statement:
-    "When a person inspects a coding agent’s capabilities, AXM shall report native availability separately from AXM integration and qualified installability, distinguish scoped source review from attributable execution verification, expose missing evidence and its age against the quarterly review budget for every capability, preserve declared native locations and conditions, and report the agent’s lifecycle rather than treating a retired agent as unknown.",
+    "When a person inspects a coding agent’s capabilities, AXM shall report native availability separately from AXM integration and qualified installability, distinguish scoped source review from attributable execution verification, expose missing evidence and its age against the quarterly review budget for every capability, preserve declared native locations and conditions, and report the agent’s lifecycle rather than treating a retired agent as unknown. Permission guidance shall name the applicable surface and the destination for the selected scope.",
   class: "functional",
   role: "experience",
   goals: ["agent-interoperability", "actionable-diagnostics"],
@@ -60,6 +61,59 @@ const reportFor = (agentId: string) =>
   });
 
 describe("Coding-agent capability reports", () => {
+  it("directs manual permission changes to the correct Antigravity surface", () => {
+    for (const scope of ["user", "project"] as const) {
+      expect(buildPermissionSuggestions(["antigravity"], scope)).toEqual([
+        expect.objectContaining({
+          description: expect.stringMatching(/Antigravity App.*settings UI/u),
+        }),
+      ]);
+    }
+    expect(buildPermissionSuggestions(["antigravity-cli"], "project")).toEqual([]);
+    expect(buildPermissionSuggestions(["antigravity-cli"], "user")).toEqual([
+      expect.objectContaining({
+        description: expect.stringMatching(
+          /Antigravity CLI.*command\(axm\).*~\/\.gemini\/antigravity-cli\/settings\.json/u,
+        ),
+      }),
+    ]);
+  });
+
+  for (const id of ["antigravity", "antigravity-cli"] as const) {
+    it.effect(`reports only configuration evidence and the actual AXM integration for ${id}`, () =>
+      Effect.gen(function* () {
+        const report = yield* reportFor(id);
+        for (const [type, axm] of [
+          ["skill", "supported"],
+          ["subagent", "supported"],
+          ["rule", "supported"],
+          ["mcp-server", "writer"],
+          ["hook", "unsupported"],
+        ] as const) {
+          const item = report.items.find((row) => row.type === type);
+          expect(item).toMatchObject({ native: "native", axm, scopes: "project, user" });
+          expect(item?.assessment.native.review?.sources.length).toBeGreaterThan(0);
+          if (type === "hook") expect(item?.assessment.installability.status).toBe("unsupported");
+          else expect(item?.assessment.axm.verification?.boundary).toBe("configuration");
+        }
+        const skills = report.items.find((item) => item.type === "skill");
+        expect(skills?.locations).toContainEqual(
+          expect.objectContaining({
+            role: "primary",
+            scope: "user",
+            path: ".gemini/config/skills",
+          }),
+        );
+        expect(skills?.assessment.installability.conditions.join(" ")).toContain("precedence");
+        expect(
+          report.items
+            .find((item) => item.type === "subagent")
+            ?.assessment.installability.limitations.join(" "),
+        ).toContain("only project subagents");
+      }),
+    );
+  }
+
   it.effect("distinguishes native Skill support from AXM hook writing", () =>
     Effect.gen(function* () {
       const report = yield* reportFor("claude-code");

@@ -7,7 +7,12 @@
 
 import type { Record } from "effect";
 import type { ConfigurableAgentId } from "../agent-capabilities/identity.js";
-import type { Scope, ScopeDetection, NativeReadLocation } from "../agent-capabilities/schema.js";
+import type {
+  Scope,
+  ScopeDetection,
+  NativeReadLocation,
+  RuleInstructionsImportSyntax,
+} from "../agent-capabilities/schema.js";
 
 // -----------------------------------------------------------------------------
 // Agent Skills Configuration
@@ -59,7 +64,8 @@ export interface AgentInstructionsDescriptor {
   readonly locations: ReadonlyArray<NativeReadLocation>;
   readonly scopes: ReadonlyArray<Scope>;
   readonly writerSupported: boolean;
-  readonly importSyntax?: "at-path";
+  readonly importSyntax?: RuleInstructionsImportSyntax;
+  readonly maxFileBytes?: number;
 }
 
 // -----------------------------------------------------------------------------

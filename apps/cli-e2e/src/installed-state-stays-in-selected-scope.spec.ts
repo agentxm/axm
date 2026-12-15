@@ -188,8 +188,9 @@ const makeConfigurationScopeFixture = async (selection: ConfigurationSelection) 
         `${JSON.stringify({ permission: { bash: "ask" }, description: `${scope} authored config` })}\n`,
       );
     }
-    // Detection evidence exists only in the user scope, independently of membership.
+    // Use a Gemini CLI settings file for user detection independent of membership.
     fs.mkdirSync(path.join(fixture.home, ".gemini"));
+    fs.writeFileSync(path.join(fixture.home, ".gemini", "settings.json"), "{}\n");
     const scope = selection === "default" ? "project" : selection;
     const otherScope: "project" | "user" = scope === "project" ? "user" : "project";
     const selectedWorkspace = scope === "project" ? fixture.selected : userWorkspace;
@@ -253,6 +254,8 @@ describe("Agent membership and instruction files stay in the selected scope", ()
         const list = decodeAgentScopeResult(parsed).result;
         expect(list.configured).toEqual(fixture.expectedSettings.agents);
         expect(list.detected).toContain("gemini-cli");
+        expect(list.detected).not.toContain("antigravity");
+        expect(list.detected).not.toContain("antigravity-cli");
         expect(snapshotTree(fixture.selectedNative)).toEqual(selectedBefore);
         expect(snapshotTree(fixture.otherNative)).toEqual(otherBefore);
 

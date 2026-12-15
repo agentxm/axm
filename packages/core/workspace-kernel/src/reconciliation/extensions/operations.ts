@@ -783,13 +783,24 @@ export const planIndividualInstall = <
   args: InstallOperationArgs<TRef, TMaterialization, F, R>,
 ) =>
   Effect.gen(function* () {
-    if (args.ref.refType !== "registry") return buildInstallOperation(manager, args);
-    const satisfied = yield* observeSatisfiedInstall(args).pipe(
+    if (
+      (args.ref.refType !== "registry" && args.ref.refType !== "local") ||
+      args.sourceReplacements?.length
+    )
+      return buildInstallOperation(manager, args);
+    const satisfied = yield* observeSatisfiedInstall(args, "plan").pipe(
       Effect.mapError((cause) =>
         installRefused({ category: cause.category, detail: cause.detail, cause }),
       ),
     );
-    return buildInstallOperation(manager, args, Option.isSome(satisfied) ? "verify" : "install");
+    if (Option.isNone(satisfied)) return buildInstallOperation(manager, args);
+    return buildInstallOperation(
+      manager,
+      args.plannedArtifact === undefined
+        ? args
+        : { ...args, plannedArtifact: { ...args.plannedArtifact, change: "unchanged" } },
+      args.ref.refType === "registry" ? "verify" : "install",
+    );
   });
 
 /** Report only what selection established. No installation or native evidence is implied. */

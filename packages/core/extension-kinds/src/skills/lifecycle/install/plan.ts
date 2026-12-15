@@ -133,6 +133,8 @@ export interface SkillInstallationStepInput {
   readonly ref: SkillExtensionRef;
   readonly versionRange: Option.Option<VersionRange>;
   readonly force: boolean;
+  /** Verified native entries the calling operation retires before installation. */
+  readonly retiringEntries?: ReadonlySet<string>;
 }
 
 /** One skill-owned application step, shared by every install and update route. */
@@ -151,6 +153,13 @@ export const planSkillInstallationStep = (
       InstallStepRequirements,
       NativeLocationOutcome
     >(skillInstallationFacts, input);
+    if (prepared.blocker !== undefined)
+      return {
+        subjects: [{ type: "skill", name: input.ref.skill.name }],
+        label: `skills/${input.ref.skill.name}`,
+        readiness: "error",
+        errorMessage: prepared.blocker,
+      } satisfies PlannedJobStep<InstallStepRequirements>;
     let step = yield* planIndividualInstall(skillManager, {
       toStepFailure: kernelFailureToStepFailure,
       ref: input.ref,

@@ -5,6 +5,7 @@ import type {
   ExtensionTargetFor,
   LockfileReader,
   McpSourceKey,
+  ProjectionRowChange,
   SettingsWriter,
   WorkspaceLocation,
 } from "../workspace-state/index.js";
@@ -320,6 +321,8 @@ export interface SubagentManagerService
       readonly sourceRoot?: string;
       readonly parsedManifest?: ParsedManifestSource;
       readonly configuredAgents?: ReadonlyArray<string>;
+      /** Membership after a withdrawal, independent of the readers of the current row. */
+      readonly remainingAgents?: ReadonlyArray<string>;
       /**
        * Refuse, before observing, a planned file AXM has no record of
        * writing, from the package this call loads.
@@ -332,6 +335,7 @@ export interface SubagentManagerService
       readonly current: boolean;
       readonly agentOutcomes: ReadonlyArray<ConfiguredAgentOutcome>;
       readonly nativeLocations?: ReadonlyArray<NativeLocationOutcome>;
+      readonly retainedRows?: ReadonlyArray<ProjectionRowChange>;
       /** Planned file writes with how each replaced file compares with AXM's last write. */
       readonly targets?: ReadonlyArray<JobStepArtifactTarget>;
     },

@@ -579,38 +579,33 @@
     },
     {
       "id": "antigravity",
-      "name": "Antigravity",
+      "name": "Antigravity App",
       "vendor": "Google",
       "homepage": "https://antigravity.google",
-      "interfaces": ["ide-extension"],
+      "interfaces": ["desktop"],
       "lifecycle": { "state": "active" },
-      "docs": [
-        { "label": "Antigravity documentation", "url": "https://antigravity.google/docs" },
-        {
-          "label": "Antigravity CLI overview",
-          "url": "https://antigravity.google/docs/cli-overview"
-        }
-      ],
+      "docs": [{ "label": "Antigravity App", "url": "https://antigravity.google/docs/" }],
       "profile": {
         "identity": {
           "product": "Antigravity",
-          "surface": "Desktop/IDE",
+          "surface": "App",
           "edition": null,
           "ownership": null,
           "modelProviders": null
         },
         "review": {
-          "reviewedAt": "2026-10-01",
+          "reviewedAt": "2026-12-15",
           "sources": [
-            "https://antigravity.google/docs/subagents/",
+            "https://antigravity.google/docs/customization-discovery/",
+            "https://antigravity.google/docs/build-plugins/",
             "https://antigravity.google/docs/changelog/"
           ],
           "conditions": [],
           "limitations": [
-            "Custom subagent discovery reviewed for Antigravity 2.0. The shared CLI harness does not make all legacy IDE settings equivalent.",
-            "This review does not renew historical AXM runtime verification."
+            "Standalone IDE behavior is outside this profile.",
+            "AXM reads selected Agent Plugins 1.0 skills and remote MCP definitions. It does not implement Antigravity overlays, plugin distribution or Agent Plugins 1.1 execution."
           ],
-          "claimScope": "Product identity and the specific capability or lifecycle changes described in this review; other capability evidence is retained separately."
+          "claimScope": "App and CLI customization discovery and plugin formats."
         },
         "lifecycleQualifications": []
       },
@@ -620,24 +615,51 @@
             "status": "native",
             "availability": { "via": "native" },
             "vendorStatus": { "state": "active" },
-            "notes": "Antigravity 2.0 defaults to .agents/skills (project) and ~/.gemini/config/skills (user); .agent/skills remains supported for backward compatibility.\n",
+            "notes": "A personal repository directory takes precedence over the workspace, then ~/.gemini/config/skills, ~/.agents/skills and built-ins. Workspace discovery walks up to the repository root.",
             "docs": [],
-            "sources": ["https://antigravity.google/docs/skills"],
-            "review": null,
+            "sources": [
+              "https://antigravity.google/docs/skills/",
+              "https://antigravity.google/docs/customization-discovery/"
+            ],
+            "review": {
+              "reviewedAt": "2026-12-15",
+              "sources": [
+                "https://antigravity.google/docs/skills/",
+                "https://antigravity.google/docs/customization-discovery/"
+              ],
+              "conditions": [],
+              "limitations": [
+                "AXM does not resolve discovery manifests or determine which same-name skill the client activates."
+              ],
+              "claimScope": "Project and personal skill roots and precedence."
+            },
             "scopes": ["user", "project"],
             "mechanisms": []
           },
-          "axm": { "status": "supported", "verification": null },
+          "axm": {
+            "status": "supported",
+            "verification": {
+              "verifiedAt": "2026-12-15",
+              "boundary": "configuration",
+              "evidence": [
+                "specification:workspace/native-locations/resolves-declared-scope-and-captured-inputs"
+              ],
+              "limitations": [
+                "Checks resolve shared skill paths. They do not establish host activation."
+              ]
+            }
+          },
           "installability": {
             "status": "conditional",
             "conditions": [
-              "Antigravity 2.0 defaults to .agents/skills (project) and ~/.gemini/config/skills (user); .agent/skills remains supported for backward compatibility.\n"
+              "A personal repository directory takes precedence over the workspace, then ~/.gemini/config/skills, ~/.agents/skills and built-ins. Workspace discovery walks up to the repository root."
             ],
             "limitations": [
-              "Custom subagent discovery reviewed for Antigravity 2.0. The shared CLI harness does not make all legacy IDE settings equivalent.",
-              "This review does not renew historical AXM runtime verification.",
-              "No scoped native capability review is recorded.",
-              "No attributable AXM execution verification is recorded."
+              "Standalone IDE behavior is outside this profile.",
+              "AXM reads selected Agent Plugins 1.0 skills and remote MCP definitions. It does not implement Antigravity overlays, plugin distribution or Agent Plugins 1.1 execution.",
+              "AXM does not resolve discovery manifests or determine which same-name skill the client activates.",
+              "Checks resolve shared skill paths. They do not establish host activation.",
+              "Configuration output was verified; vendor runtime behavior was not established by that evidence."
             ]
           }
         },
@@ -646,27 +668,45 @@
             "status": "native",
             "availability": { "via": "native" },
             "vendorStatus": { "state": "active" },
-            "notes": "Antigravity stores global MCP servers in ~/.gemini/config/mcp_config.json and workspace MCP servers in .agents/mcp_config.json. Remote MCP definitions use serverUrl, and disabled is an optional per-server switch.",
+            "notes": "The App and CLI share mcpServers. Remote entries use Streamable HTTP with serverUrl or url. The legacy SSE transport is unsupported.",
             "docs": [],
-            "sources": [
-              "https://antigravity.google/docs/mcp",
-              "https://antigravity.google/docs/cli/plugins"
-            ],
-            "review": null,
+            "sources": ["https://antigravity.google/docs/mcp/"],
+            "review": {
+              "reviewedAt": "2026-12-15",
+              "sources": ["https://antigravity.google/docs/mcp/"],
+              "conditions": [],
+              "limitations": [
+                "AXM cannot adopt arbitrary native filters, timeouts or authentication options."
+              ],
+              "claimScope": "Shared MCP paths, transports, activation and working directories."
+            },
             "scopes": ["user", "project"],
             "mechanisms": []
           },
-          "axm": { "status": "writer", "verification": null },
+          "axm": {
+            "status": "writer",
+            "verification": {
+              "verifiedAt": "2026-12-15",
+              "boundary": "configuration",
+              "evidence": [
+                "specification:workspace/mcps/shared-native-writes-require-compatible-authority"
+              ],
+              "limitations": [
+                "Checks cover shared configuration. Connections and tool calls require a running client."
+              ]
+            }
+          },
           "installability": {
             "status": "conditional",
             "conditions": [
-              "Antigravity stores global MCP servers in ~/.gemini/config/mcp_config.json and workspace MCP servers in .agents/mcp_config.json. Remote MCP definitions use serverUrl, and disabled is an optional per-server switch."
+              "The App and CLI share mcpServers. Remote entries use Streamable HTTP with serverUrl or url. The legacy SSE transport is unsupported."
             ],
             "limitations": [
-              "Custom subagent discovery reviewed for Antigravity 2.0. The shared CLI harness does not make all legacy IDE settings equivalent.",
-              "This review does not renew historical AXM runtime verification.",
-              "No scoped native capability review is recorded.",
-              "No attributable AXM execution verification is recorded."
+              "Standalone IDE behavior is outside this profile.",
+              "AXM reads selected Agent Plugins 1.0 skills and remote MCP definitions. It does not implement Antigravity overlays, plugin distribution or Agent Plugins 1.1 execution.",
+              "AXM cannot adopt arbitrary native filters, timeouts or authentication options.",
+              "Checks cover shared configuration. Connections and tool calls require a running client.",
+              "Configuration output was verified; vendor runtime behavior was not established by that evidence."
             ]
           }
         },
@@ -675,22 +715,27 @@
             "status": "native",
             "availability": { "via": "native" },
             "vendorStatus": { "state": "active" },
-            "notes": "Custom Markdown subagents are read by Antigravity 2.0 and the CLI. Authors supply native frontmatter; AXM preserves it and applies explicit agent overrides without translating tool names or changing execution-policy defaults.",
+            "notes": "Clients discover agents/<name>.md and agents/<name>/agent.md. AXM preserves native frontmatter and does not translate tool names, dependencies or execution policies.",
             "docs": [
               { "label": "Custom subagents", "url": "https://antigravity.google/docs/subagents/" }
             ],
-            "sources": ["https://antigravity.google/docs/subagents/"],
+            "sources": [
+              "https://antigravity.google/docs/subagents/",
+              "https://antigravity.google/docs/customization-discovery/"
+            ],
             "review": {
-              "reviewedAt": "2026-10-01",
-              "sources": ["https://antigravity.google/docs/subagents/"],
+              "reviewedAt": "2026-12-15",
+              "sources": [
+                "https://antigravity.google/docs/subagents/",
+                "https://antigravity.google/docs/customization-discovery/"
+              ],
               "conditions": [
-                "Use Antigravity 2.0 or the Antigravity CLI with native name and description frontmatter; tool names, model, skills, plugins, and execution-policy settings must match the target harness."
+                "Supply native name and description frontmatter and set subagent: true for delegation."
               ],
               "limitations": [
-                "Vendor execution of the generated subagent was not tested.",
-                "AXM workspace setup currently supports project-scope Subagents; isolated user-scope adapter projection is checked but user-scope workspace installation remains unavailable."
+                "Workspace setup manages only project subagents. An explicit user-scope install can still write to ~/.gemini/config/agents. Dependencies must resolve from the projected location."
               ],
-              "claimScope": "Custom-subagent file discovery and native frontmatter contract."
+              "claimScope": "Custom agent discovery, roles and tool restrictions."
             },
             "scopes": ["user", "project"],
             "mechanisms": []
@@ -698,28 +743,27 @@
           "axm": {
             "status": "supported",
             "verification": {
-              "verifiedAt": "2026-10-01",
+              "verifiedAt": "2026-12-15",
               "boundary": "configuration",
               "evidence": [
                 "specification:workspace/subagents/native-locations-respect-shape-and-proof"
               ],
               "limitations": [
-                "Checks cover project and isolated user-scope file projection, shared ownership metadata, repetition, removal, and preservation of unowned files. They do not execute Antigravity."
+                "Project and isolated user adapter checks cover file contents, ownership and withdrawal. They do not establish delegation or user-scope installation."
               ]
             }
           },
           "installability": {
             "status": "conditional",
             "conditions": [
-              "Use Antigravity 2.0 or the Antigravity CLI with native name and description frontmatter; tool names, model, skills, plugins, and execution-policy settings must match the target harness.",
-              "Custom Markdown subagents are read by Antigravity 2.0 and the CLI. Authors supply native frontmatter; AXM preserves it and applies explicit agent overrides without translating tool names or changing execution-policy defaults."
+              "Supply native name and description frontmatter and set subagent: true for delegation.",
+              "Clients discover agents/<name>.md and agents/<name>/agent.md. AXM preserves native frontmatter and does not translate tool names, dependencies or execution policies."
             ],
             "limitations": [
-              "Custom subagent discovery reviewed for Antigravity 2.0. The shared CLI harness does not make all legacy IDE settings equivalent.",
-              "This review does not renew historical AXM runtime verification.",
-              "Vendor execution of the generated subagent was not tested.",
-              "AXM workspace setup currently supports project-scope Subagents; isolated user-scope adapter projection is checked but user-scope workspace installation remains unavailable.",
-              "Checks cover project and isolated user-scope file projection, shared ownership metadata, repetition, removal, and preservation of unowned files. They do not execute Antigravity.",
+              "Standalone IDE behavior is outside this profile.",
+              "AXM reads selected Agent Plugins 1.0 skills and remote MCP definitions. It does not implement Antigravity overlays, plugin distribution or Agent Plugins 1.1 execution.",
+              "Workspace setup manages only project subagents. An explicit user-scope install can still write to ~/.gemini/config/agents. Dependencies must resolve from the projected location.",
+              "Project and isolated user adapter checks cover file contents, ownership and withdrawal. They do not establish delegation or user-scope installation.",
               "Configuration output was verified; vendor runtime behavior was not established by that evidence."
             ]
           }
@@ -729,22 +773,51 @@
             "status": "native",
             "availability": { "via": "native" },
             "vendorStatus": { "state": "active" },
-            "notes": null,
+            "notes": "Standalone files accumulate from the launch directory up to the repository root. Opening a descendant file does not activate its rules. Modular files require a valid trigger. Each file is limited to 24,000 bytes after @[label](path) expansion.",
             "docs": [],
-            "sources": ["https://antigravity.google/docs/rules-workflows"],
-            "review": null,
-            "scopes": ["project"],
+            "sources": [
+              "https://antigravity.google/docs/rules/",
+              "https://antigravity.google/docs/customization-discovery/"
+            ],
+            "review": {
+              "reviewedAt": "2026-12-15",
+              "sources": [
+                "https://antigravity.google/docs/rules/",
+                "https://antigravity.google/docs/customization-discovery/"
+              ],
+              "conditions": [],
+              "limitations": [
+                "AXM manages instruction regions. It does not author modular rules or model aggregate prompt budgets."
+              ],
+              "claimScope": "Standalone and modular rules, upward discovery and per-file size limit."
+            },
+            "scopes": ["user", "project"],
             "mechanisms": []
           },
-          "axm": { "status": "supported", "verification": null },
+          "axm": {
+            "status": "supported",
+            "verification": {
+              "verifiedAt": "2026-12-15",
+              "boundary": "configuration",
+              "evidence": [
+                "specification:workspace/projections/native-regions-follow-planned-target"
+              ],
+              "limitations": [
+                "Checks cover rendered file sizes and preservation. They do not establish prompt inclusion."
+              ]
+            }
+          },
           "installability": {
             "status": "conditional",
-            "conditions": [],
+            "conditions": [
+              "Standalone files accumulate from the launch directory up to the repository root. Opening a descendant file does not activate its rules. Modular files require a valid trigger. Each file is limited to 24,000 bytes after @[label](path) expansion."
+            ],
             "limitations": [
-              "Custom subagent discovery reviewed for Antigravity 2.0. The shared CLI harness does not make all legacy IDE settings equivalent.",
-              "This review does not renew historical AXM runtime verification.",
-              "No scoped native capability review is recorded.",
-              "No attributable AXM execution verification is recorded."
+              "Standalone IDE behavior is outside this profile.",
+              "AXM reads selected Agent Plugins 1.0 skills and remote MCP definitions. It does not implement Antigravity overlays, plugin distribution or Agent Plugins 1.1 execution.",
+              "AXM manages instruction regions. It does not author modular rules or model aggregate prompt budgets.",
+              "Checks cover rendered file sizes and preservation. They do not establish prompt inclusion.",
+              "Configuration output was verified; vendor runtime behavior was not established by that evidence."
             ]
           }
         },
@@ -753,13 +826,18 @@
             "status": "native",
             "availability": { "via": "native" },
             "vendorStatus": { "state": "active" },
-            "notes": "Antigravity documents command hooks in hooks.json for the current Antigravity execution loop. This supersedes earlier research that found hooks only in SDK/plugin surfaces. Each hooks.json entry is namespaced by a hook name that carries its own enabled flag, and event groups nest under that name rather than under a single top-level hooks key.",
+            "notes": "Named hook groups also support PreInvocation and PostInvocation per model call. Neither maps to a single prompt or turn. Stop may continue the loop.",
             "docs": [],
-            "sources": [
-              "https://antigravity.google/docs/hooks",
-              "https://antigravity.google/docs/cli/plugins"
-            ],
-            "review": null,
+            "sources": ["https://antigravity.google/docs/hooks/"],
+            "review": {
+              "reviewedAt": "2026-12-15",
+              "sources": ["https://antigravity.google/docs/hooks/"],
+              "conditions": [],
+              "limitations": [
+                "Only events with corresponding AXM lifecycle points are mapped. Continuation and per-model-call decisions have no portable mapping."
+              ],
+              "claimScope": "Native command hooks and shared readers."
+            },
             "scopes": ["user", "project"],
             "mechanisms": ["command-stdin"]
           },
@@ -767,13 +845,13 @@
           "installability": {
             "status": "unsupported",
             "conditions": [
-              "Antigravity documents command hooks in hooks.json for the current Antigravity execution loop. This supersedes earlier research that found hooks only in SDK/plugin surfaces. Each hooks.json entry is namespaced by a hook name that carries its own enabled flag, and event groups nest under that name rather than under a single top-level hooks key."
+              "Named hook groups also support PreInvocation and PostInvocation per model call. Neither maps to a single prompt or turn. Stop may continue the loop."
             ],
             "limitations": [
-              "Custom subagent discovery reviewed for Antigravity 2.0. The shared CLI harness does not make all legacy IDE settings equivalent.",
-              "This review does not renew historical AXM runtime verification.",
-              "Antigravity namespaces each hook bundle under its own top-level name in hooks.json; AXM's writer targets a single settings key and cannot express that nesting.",
-              "No scoped native capability review is recorded.",
+              "Standalone IDE behavior is outside this profile.",
+              "AXM reads selected Agent Plugins 1.0 skills and remote MCP definitions. It does not implement Antigravity overlays, plugin distribution or Agent Plugins 1.1 execution.",
+              "Only events with corresponding AXM lifecycle points are mapped. Continuation and per-model-call decisions have no portable mapping.",
+              "AXM does not write Antigravity's named hook groups.",
               "No attributable AXM execution verification is recorded."
             ]
           }
@@ -788,10 +866,7 @@
       "interfaces": ["cli"],
       "lifecycle": { "state": "active" },
       "docs": [
-        {
-          "label": "Antigravity CLI documentation",
-          "url": "https://antigravity.google/docs/cli-overview"
-        }
+        { "label": "Antigravity CLI", "url": "https://antigravity.google/docs/cli/overview/" }
       ],
       "profile": {
         "identity": {
@@ -802,17 +877,18 @@
           "modelProviders": null
         },
         "review": {
-          "reviewedAt": "2026-10-01",
+          "reviewedAt": "2026-12-15",
           "sources": [
-            "https://antigravity.google/docs/subagents/",
-            "https://antigravity.google/docs/cli/overview/"
+            "https://antigravity.google/docs/customization-discovery/",
+            "https://antigravity.google/docs/build-plugins/",
+            "https://antigravity.google/docs/changelog/"
           ],
           "conditions": [],
           "limitations": [
-            "Custom subagents and CLI surface reviewed; other native mechanics retain their separate evidence.",
-            "This review does not renew historical AXM runtime verification."
+            "Standalone IDE behavior is outside this profile.",
+            "AXM reads selected Agent Plugins 1.0 skills and remote MCP definitions. It does not implement Antigravity overlays, plugin distribution or Agent Plugins 1.1 execution."
           ],
-          "claimScope": "Product identity and the specific capability or lifecycle changes described in this review; other capability evidence is retained separately."
+          "claimScope": "App and CLI customization discovery and plugin formats."
         },
         "lifecycleQualifications": []
       },
@@ -822,24 +898,51 @@
             "status": "native",
             "availability": { "via": "native" },
             "vendorStatus": { "state": "active" },
-            "notes": "Because the CLI's project Skill directory is .agents/skills, --agent universal already wrote to the correct location; this entry adds CLI-specific detection and naming.",
+            "notes": "A personal repository directory takes precedence over the workspace, then ~/.gemini/config/skills, ~/.agents/skills and built-ins. Workspace discovery walks up to the repository root. CLI skills in ~/.gemini/antigravity-cli/skills and ~/.gemini/skills outrank these sources and bypass manifest exclusions.",
             "docs": [],
-            "sources": ["https://antigravity.google/docs/skills"],
-            "review": null,
+            "sources": [
+              "https://antigravity.google/docs/skills/",
+              "https://antigravity.google/docs/customization-discovery/"
+            ],
+            "review": {
+              "reviewedAt": "2026-12-15",
+              "sources": [
+                "https://antigravity.google/docs/skills/",
+                "https://antigravity.google/docs/customization-discovery/"
+              ],
+              "conditions": [],
+              "limitations": [
+                "AXM does not resolve discovery manifests or determine which same-name skill the client activates."
+              ],
+              "claimScope": "Project and personal skill roots and precedence."
+            },
             "scopes": ["user", "project"],
             "mechanisms": []
           },
-          "axm": { "status": "supported", "verification": null },
+          "axm": {
+            "status": "supported",
+            "verification": {
+              "verifiedAt": "2026-12-15",
+              "boundary": "configuration",
+              "evidence": [
+                "specification:workspace/native-locations/resolves-declared-scope-and-captured-inputs"
+              ],
+              "limitations": [
+                "Checks resolve shared skill paths. They do not establish host activation."
+              ]
+            }
+          },
           "installability": {
             "status": "conditional",
             "conditions": [
-              "Because the CLI's project Skill directory is .agents/skills, --agent universal already wrote to the correct location; this entry adds CLI-specific detection and naming."
+              "A personal repository directory takes precedence over the workspace, then ~/.gemini/config/skills, ~/.agents/skills and built-ins. Workspace discovery walks up to the repository root. CLI skills in ~/.gemini/antigravity-cli/skills and ~/.gemini/skills outrank these sources and bypass manifest exclusions."
             ],
             "limitations": [
-              "Custom subagents and CLI surface reviewed; other native mechanics retain their separate evidence.",
-              "This review does not renew historical AXM runtime verification.",
-              "No scoped native capability review is recorded.",
-              "No attributable AXM execution verification is recorded."
+              "Standalone IDE behavior is outside this profile.",
+              "AXM reads selected Agent Plugins 1.0 skills and remote MCP definitions. It does not implement Antigravity overlays, plugin distribution or Agent Plugins 1.1 execution.",
+              "AXM does not resolve discovery manifests or determine which same-name skill the client activates.",
+              "Checks resolve shared skill paths. They do not establish host activation.",
+              "Configuration output was verified; vendor runtime behavior was not established by that evidence."
             ]
           }
         },
@@ -848,23 +951,45 @@
             "status": "native",
             "availability": { "via": "native" },
             "vendorStatus": { "state": "active" },
-            "notes": null,
+            "notes": "The App and CLI share mcpServers. Remote entries use Streamable HTTP with serverUrl or url. The legacy SSE transport is unsupported.",
             "docs": [],
-            "sources": ["https://antigravity.google/docs/mcp"],
-            "review": null,
+            "sources": ["https://antigravity.google/docs/mcp/"],
+            "review": {
+              "reviewedAt": "2026-12-15",
+              "sources": ["https://antigravity.google/docs/mcp/"],
+              "conditions": [],
+              "limitations": [
+                "AXM cannot adopt arbitrary native filters, timeouts or authentication options."
+              ],
+              "claimScope": "Shared MCP paths, transports, activation and working directories."
+            },
             "scopes": ["user", "project"],
             "mechanisms": []
           },
-          "axm": { "status": "unsupported", "verification": null },
+          "axm": {
+            "status": "writer",
+            "verification": {
+              "verifiedAt": "2026-12-15",
+              "boundary": "configuration",
+              "evidence": [
+                "specification:workspace/mcps/shared-native-writes-require-compatible-authority"
+              ],
+              "limitations": [
+                "Checks cover shared configuration. Connections and tool calls require a running client."
+              ]
+            }
+          },
           "installability": {
-            "status": "unsupported",
-            "conditions": [],
+            "status": "conditional",
+            "conditions": [
+              "The App and CLI share mcpServers. Remote entries use Streamable HTTP with serverUrl or url. The legacy SSE transport is unsupported."
+            ],
             "limitations": [
-              "Custom subagents and CLI surface reviewed; other native mechanics retain their separate evidence.",
-              "This review does not renew historical AXM runtime verification.",
-              "The Antigravity CLI shares product configuration with the desktop surface; AXM avoids a second writer until shared-target ownership is explicit.",
-              "No scoped native capability review is recorded.",
-              "No attributable AXM execution verification is recorded."
+              "Standalone IDE behavior is outside this profile.",
+              "AXM reads selected Agent Plugins 1.0 skills and remote MCP definitions. It does not implement Antigravity overlays, plugin distribution or Agent Plugins 1.1 execution.",
+              "AXM cannot adopt arbitrary native filters, timeouts or authentication options.",
+              "Checks cover shared configuration. Connections and tool calls require a running client.",
+              "Configuration output was verified; vendor runtime behavior was not established by that evidence."
             ]
           }
         },
@@ -873,22 +998,27 @@
             "status": "native",
             "availability": { "via": "native" },
             "vendorStatus": { "state": "active" },
-            "notes": "Custom Markdown subagents are read by Antigravity 2.0 and the CLI. Authors supply native frontmatter; AXM preserves it and applies explicit agent overrides without translating tool names or changing execution-policy defaults.",
+            "notes": "Clients discover agents/<name>.md and agents/<name>/agent.md. AXM preserves native frontmatter and does not translate tool names, dependencies or execution policies.",
             "docs": [
               { "label": "Custom subagents", "url": "https://antigravity.google/docs/subagents/" }
             ],
-            "sources": ["https://antigravity.google/docs/subagents/"],
+            "sources": [
+              "https://antigravity.google/docs/subagents/",
+              "https://antigravity.google/docs/customization-discovery/"
+            ],
             "review": {
-              "reviewedAt": "2026-10-01",
-              "sources": ["https://antigravity.google/docs/subagents/"],
+              "reviewedAt": "2026-12-15",
+              "sources": [
+                "https://antigravity.google/docs/subagents/",
+                "https://antigravity.google/docs/customization-discovery/"
+              ],
               "conditions": [
-                "Use Antigravity 2.0 or the Antigravity CLI with native name and description frontmatter; tool names, model, skills, plugins, and execution-policy settings must match the target harness."
+                "Supply native name and description frontmatter and set subagent: true for delegation."
               ],
               "limitations": [
-                "Vendor execution of the generated subagent was not tested.",
-                "AXM workspace setup currently supports project-scope Subagents; isolated user-scope adapter projection is checked but user-scope workspace installation remains unavailable."
+                "Workspace setup manages only project subagents. An explicit user-scope install can still write to ~/.gemini/config/agents. Dependencies must resolve from the projected location."
               ],
-              "claimScope": "Custom-subagent file discovery and native frontmatter contract."
+              "claimScope": "Custom agent discovery, roles and tool restrictions."
             },
             "scopes": ["user", "project"],
             "mechanisms": []
@@ -896,28 +1026,27 @@
           "axm": {
             "status": "supported",
             "verification": {
-              "verifiedAt": "2026-10-01",
+              "verifiedAt": "2026-12-15",
               "boundary": "configuration",
               "evidence": [
                 "specification:workspace/subagents/native-locations-respect-shape-and-proof"
               ],
               "limitations": [
-                "Checks cover project and isolated user-scope file projection, shared ownership metadata, repetition, removal, and preservation of unowned files. They do not execute Antigravity."
+                "Project and isolated user adapter checks cover file contents, ownership and withdrawal. They do not establish delegation or user-scope installation."
               ]
             }
           },
           "installability": {
             "status": "conditional",
             "conditions": [
-              "Use Antigravity 2.0 or the Antigravity CLI with native name and description frontmatter; tool names, model, skills, plugins, and execution-policy settings must match the target harness.",
-              "Custom Markdown subagents are read by Antigravity 2.0 and the CLI. Authors supply native frontmatter; AXM preserves it and applies explicit agent overrides without translating tool names or changing execution-policy defaults."
+              "Supply native name and description frontmatter and set subagent: true for delegation.",
+              "Clients discover agents/<name>.md and agents/<name>/agent.md. AXM preserves native frontmatter and does not translate tool names, dependencies or execution policies."
             ],
             "limitations": [
-              "Custom subagents and CLI surface reviewed; other native mechanics retain their separate evidence.",
-              "This review does not renew historical AXM runtime verification.",
-              "Vendor execution of the generated subagent was not tested.",
-              "AXM workspace setup currently supports project-scope Subagents; isolated user-scope adapter projection is checked but user-scope workspace installation remains unavailable.",
-              "Checks cover project and isolated user-scope file projection, shared ownership metadata, repetition, removal, and preservation of unowned files. They do not execute Antigravity.",
+              "Standalone IDE behavior is outside this profile.",
+              "AXM reads selected Agent Plugins 1.0 skills and remote MCP definitions. It does not implement Antigravity overlays, plugin distribution or Agent Plugins 1.1 execution.",
+              "Workspace setup manages only project subagents. An explicit user-scope install can still write to ~/.gemini/config/agents. Dependencies must resolve from the projected location.",
+              "Project and isolated user adapter checks cover file contents, ownership and withdrawal. They do not establish delegation or user-scope installation.",
               "Configuration output was verified; vendor runtime behavior was not established by that evidence."
             ]
           }
@@ -927,22 +1056,51 @@
             "status": "native",
             "availability": { "via": "native" },
             "vendorStatus": { "state": "active" },
-            "notes": null,
+            "notes": "Standalone files accumulate from the launch directory up to the repository root. Opening a descendant file does not activate its rules. Modular files require a valid trigger. Each file is limited to 24,000 bytes after @[label](path) expansion.",
             "docs": [],
-            "sources": ["https://antigravity.google/docs/rules-workflows"],
-            "review": null,
-            "scopes": ["project"],
+            "sources": [
+              "https://antigravity.google/docs/rules/",
+              "https://antigravity.google/docs/customization-discovery/"
+            ],
+            "review": {
+              "reviewedAt": "2026-12-15",
+              "sources": [
+                "https://antigravity.google/docs/rules/",
+                "https://antigravity.google/docs/customization-discovery/"
+              ],
+              "conditions": [],
+              "limitations": [
+                "AXM manages instruction regions. It does not author modular rules or model aggregate prompt budgets."
+              ],
+              "claimScope": "Standalone and modular rules, upward discovery and per-file size limit."
+            },
+            "scopes": ["user", "project"],
             "mechanisms": []
           },
-          "axm": { "status": "supported", "verification": null },
+          "axm": {
+            "status": "supported",
+            "verification": {
+              "verifiedAt": "2026-12-15",
+              "boundary": "configuration",
+              "evidence": [
+                "specification:workspace/projections/native-regions-follow-planned-target"
+              ],
+              "limitations": [
+                "Checks cover rendered file sizes and preservation. They do not establish prompt inclusion."
+              ]
+            }
+          },
           "installability": {
             "status": "conditional",
-            "conditions": [],
+            "conditions": [
+              "Standalone files accumulate from the launch directory up to the repository root. Opening a descendant file does not activate its rules. Modular files require a valid trigger. Each file is limited to 24,000 bytes after @[label](path) expansion."
+            ],
             "limitations": [
-              "Custom subagents and CLI surface reviewed; other native mechanics retain their separate evidence.",
-              "This review does not renew historical AXM runtime verification.",
-              "No scoped native capability review is recorded.",
-              "No attributable AXM execution verification is recorded."
+              "Standalone IDE behavior is outside this profile.",
+              "AXM reads selected Agent Plugins 1.0 skills and remote MCP definitions. It does not implement Antigravity overlays, plugin distribution or Agent Plugins 1.1 execution.",
+              "AXM manages instruction regions. It does not author modular rules or model aggregate prompt budgets.",
+              "Checks cover rendered file sizes and preservation. They do not establish prompt inclusion.",
+              "Configuration output was verified; vendor runtime behavior was not established by that evidence."
             ]
           }
         },
@@ -951,24 +1109,32 @@
             "status": "native",
             "availability": { "via": "native" },
             "vendorStatus": { "state": "active" },
-            "notes": "The CLI reads command hooks from the workspace or global customization directory.",
+            "notes": "Named hook groups also support PreInvocation and PostInvocation per model call. Neither maps to a single prompt or turn. Stop may continue the loop.",
             "docs": [],
-            "sources": ["https://antigravity.google/docs/hooks"],
-            "review": null,
+            "sources": ["https://antigravity.google/docs/hooks/"],
+            "review": {
+              "reviewedAt": "2026-12-15",
+              "sources": ["https://antigravity.google/docs/hooks/"],
+              "conditions": [],
+              "limitations": [
+                "Only events with corresponding AXM lifecycle points are mapped. Continuation and per-model-call decisions have no portable mapping."
+              ],
+              "claimScope": "Native command hooks and shared readers."
+            },
             "scopes": ["user", "project"],
-            "mechanisms": []
+            "mechanisms": ["command-stdin"]
           },
           "axm": { "status": "unsupported", "verification": null },
           "installability": {
             "status": "unsupported",
             "conditions": [
-              "The CLI reads command hooks from the workspace or global customization directory."
+              "Named hook groups also support PreInvocation and PostInvocation per model call. Neither maps to a single prompt or turn. Stop may continue the loop."
             ],
             "limitations": [
-              "Custom subagents and CLI surface reviewed; other native mechanics retain their separate evidence.",
-              "This review does not renew historical AXM runtime verification.",
-              "Antigravity's named hook bundles require a serializer AXM does not implement.",
-              "No scoped native capability review is recorded.",
+              "Standalone IDE behavior is outside this profile.",
+              "AXM reads selected Agent Plugins 1.0 skills and remote MCP definitions. It does not implement Antigravity overlays, plugin distribution or Agent Plugins 1.1 execution.",
+              "Only events with corresponding AXM lifecycle points are mapped. Continuation and per-model-call decisions have no portable mapping.",
+              "AXM does not write Antigravity's named hook groups.",
               "No attributable AXM execution verification is recorded."
             ]
           }

@@ -229,19 +229,17 @@ const deriveDetection = (agent: Agent, rootDir: string | undefined): Detection =
     });
   }
 
-  for (const [kind, capability] of Object.entries(agent.capabilities)) {
-    if (kind !== "mcp-server" && kind !== "hook") continue;
-    if (!("locations" in capability.native)) continue;
-    const locations =
-      kind === "mcp-server"
-        ? capability.native.locations.filter(
-            (location) => !("attribution" in location) || location.attribution !== "shared",
-          )
-        : capability.native.locations;
-    appendFileMarkers(markersByScope, locations);
+  for (const { native } of [
+    agent.capabilities["mcp-server"],
+    agent.capabilities.hook,
+    agent.permissions,
+  ]) {
+    if ("locations" in native)
+      appendFileMarkers(
+        markersByScope,
+        native.locations.filter((location) => location.attribution !== "shared"),
+      );
   }
-  if ("locations" in agent.permissions.native)
-    appendFileMarkers(markersByScope, agent.permissions.native.locations);
 
   for (const marker of agent.detection.project.markers) {
     appendMarker(projectMarkers, marker);
@@ -277,6 +275,9 @@ const deriveInstructionsDescriptor = (agent: Agent): AgentInstructionsDescriptor
     locations: instructions.native.locations,
     scopes: instructions.native.scopes,
     writerSupported: isCapabilitySupported(instructions),
+    ...(instructions.native.maxFileBytes === undefined
+      ? {}
+      : { maxFileBytes: instructions.native.maxFileBytes }),
     ...(instructions.native.importSyntax === null
       ? {}
       : { importSyntax: instructions.native.importSyntax }),

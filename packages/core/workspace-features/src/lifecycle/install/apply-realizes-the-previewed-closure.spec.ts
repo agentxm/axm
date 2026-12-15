@@ -14,7 +14,11 @@ import { preapprovedPlanExecution } from "@agentxm/workspace-kernel/planning/tes
 import { InstallExtensions } from "../index.js";
 import { defineSpecification } from "@agentxm/specification-metadata";
 
-import { writeLocalRulePackage, writeLocalSkillPackage } from "../../testing/local-packages.js";
+import {
+  writeLocalRulePackage,
+  writeLocalSkillPackage,
+  writeLocalSubagentPackage,
+} from "../../testing/local-packages.js";
 import {
   applyInstall,
   installRequest,
@@ -46,6 +50,66 @@ describe("Install apply realizes the previewed closure", () => {
   const cleanups: Array<() => void> = [];
   afterEach(() => {
     for (const cleanup of cleanups.splice(0)) cleanup();
+  });
+
+  it.effect("distinguishes explicit Antigravity user projection from project-only setup", () => {
+    const { workspace, cleanup } = makeInstallWorld({
+      scope: "user",
+      settings: { agents: ["antigravity", "antigravity-cli"] },
+    });
+    cleanups.push(cleanup);
+    const source = writeLocalSubagentPackage(workspace.root, { name: "code-review" });
+    const request = installRequest({ type: "subagent", subject: { kind: "source", source } });
+    return workspace
+      .provide(
+        Effect.gen(function* () {
+          const path = yield* Path.Path;
+          const fs = yield* FileSystem.FileSystem;
+          const directory = path.join(workspace.home, ".gemini/config/agents");
+          for (const run of [previewInstall, applyInstall]) {
+            const result = yield* run(request);
+            const unit = result.units[0];
+            const outcomes = unit?.agentOutcomes ?? unit?.artifact?.agentOutcomes ?? [];
+            for (const agentId of ["antigravity", "antigravity-cli"])
+              expect(outcomes).toContainEqual(
+                expect.objectContaining({
+                  agentId,
+                  reason: expect.stringContaining(
+                    "workspace setup manages only project-scope subagents",
+                  ),
+                  path: directory,
+                }),
+              );
+            expect(yield* fs.exists(path.join(directory, "code-review.md"))).toBe(
+              run === applyInstall,
+            );
+          }
+        }),
+      )
+      .pipe(Effect.provide(NodeServices.layer));
+  });
+
+  it.effect("refuses an unowned shared Skill in Antigravity preview and application", () => {
+    const { workspace, cleanup } = makeInstallWorld({
+      settings: { agents: ["antigravity", "antigravity-cli"] },
+    });
+    cleanups.push(cleanup);
+    const source = writeLocalSkillPackage(workspace.root, { name: "code-review" });
+    workspace.writeFile(".agents/skills/code-review/SKILL.md", "Local instructions.\n");
+    const before = workspace.snapshot();
+    const request = installRequest({ type: "skill", subject: { kind: "source", source } });
+    return workspace
+      .provide(
+        Effect.gen(function* () {
+          for (const run of [previewInstall, applyInstall]) {
+            const result = yield* run(request);
+            expect(deriveOperationOutcome(result)).toBe("blocked");
+            expect(result.units[0]?.message).toContain("Preserved unowned skill artifact");
+            expect(workspace.snapshot()).toEqual(before);
+          }
+        }),
+      )
+      .pipe(Effect.provide(NodeServices.layer));
   });
 
   it.effect.each(["directory", "symlink"] as const)(
@@ -134,6 +198,40 @@ describe("Install apply realizes the previewed closure", () => {
             Layer.merge(NodeServices.layer, layerRecordingFileSystem(NodeFileSystem.layer)),
           ),
         );
+    },
+  );
+
+  it.effect.each(["skill", "subagent"] as const)(
+    "reports creation, reuse and repair of the selected local %s",
+    (type) => {
+      const { workspace, cleanup } = makeInstallWorld({
+        settings: { agents: ["antigravity", "antigravity-cli"] },
+      });
+      cleanups.push(cleanup);
+      const write = type === "skill" ? writeLocalSkillPackage : writeLocalSubagentPackage;
+      const source = write(workspace.root, { name: "code-review" });
+      const request = installRequest({ type, subject: { kind: "source", source } });
+      return workspace
+        .provide(
+          Effect.gen(function* () {
+            for (const change of ["created", "unchanged", "updated"] as const) {
+              if (change === "updated") {
+                const path = yield* Path.Path;
+                const fs = yield* FileSystem.FileSystem;
+                const target = type === "skill" ? "skills/code-review" : "agents/code-review.md";
+                yield* fs.remove(path.join(workspace.root, ".agents", target), { recursive: true });
+              }
+              const before = workspace.snapshot();
+              const preview = yield* previewInstall(request);
+              expect(preview.units[0]?.artifact?.change).toBe(change);
+              expect(workspace.snapshot()).toEqual(before);
+              const apply = yield* applyInstall(request);
+              expect(apply.units[0]?.artifact?.change).toBe(change);
+              if (change === "unchanged") expect(workspace.snapshot()).toEqual(before);
+            }
+          }),
+        )
+        .pipe(Effect.provide(NodeServices.layer));
     },
   );
 

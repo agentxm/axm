@@ -22,7 +22,7 @@ export const specification = defineSpecification({
   requirement: "cli/native-projections-compare-by-decoded-value",
   title: "Structured native configuration changes follow values rather than formatting",
   statement:
-    "When a structured native projection is re-serialized with an equivalent decoded value, reconciliation shall report it current and preserve the file, and when its decoded value diverges from the desired configuration, reconciliation shall report the divergence in preview and restore the desired value on apply.",
+    "When a structured native projection is re-serialized with an equivalent decoded value, reconciliation shall report it current and preserve the file, and when its decoded value diverges from the desired configuration, reconciliation shall report the divergence in preview and restore the desired value on apply if every native option can be represented. A conflicting Antigravity endpoint or an option AXM cannot preserve shall block both preview and application.",
   class: "functional",
   role: "experience",
   goals: ["safe-repetition", "agent-interoperability"],
@@ -69,6 +69,48 @@ describe("Native projection comparison", () => {
     for (const cleanup of cleanups.splice(0)) {
       cleanup();
     }
+  });
+
+  it.effect("recognizes both Antigravity URL spellings and refuses lossy repairs", () => {
+    const url = "https://example.test/mcp";
+    const workspace = makeSyncFixture({
+      settings: {
+        agents: ["antigravity", "antigravity-cli"],
+        mcpServers: { demo: { connection: { transport: "streamable-http", url } } },
+      },
+    });
+    cleanups.push(workspace.cleanup);
+    const request = syncRequest({ types: ["mcp-server"] });
+    const file = ".agents/mcp_config.json";
+    return workspace
+      .provide(
+        Effect.gen(function* () {
+          yield* applySyncAcceptingExecutionChanges(request);
+          for (const demo of [{ url }, { serverUrl: url }]) {
+            const input = JSON.stringify({ mcpServers: { demo } });
+            workspace.writeFile(file, input);
+            expect((yield* previewSync(request))._tag).toBe("AlreadyReconciled");
+            expect((yield* applySyncAcceptingExecutionChanges(request))._tag).toBe(
+              "AlreadyReconciled",
+            );
+            expect(workspace.readFile(file)).toBe(input);
+          }
+          for (const demo of [
+            { url, enabledTools: ["read"] },
+            { url, serverUrl: "https://other.test/" },
+          ]) {
+            const input = JSON.stringify({ mcpServers: { demo } });
+            workspace.writeFile(file, input);
+            for (const run of [previewSync, applySyncAcceptingExecutionChanges]) {
+              const result = expectResolved(yield* run(request));
+              expect(deriveOperationOutcome(result)).toBe("blocked");
+              expect(result.units[0]?.message).toContain("Cannot change demo");
+              expect(workspace.readFile(file)).toBe(input);
+            }
+          }
+        }),
+      )
+      .pipe(Effect.provide(NodeServices.layer));
   });
 
   const rows: ReadonlyArray<ProjectionRow> = [

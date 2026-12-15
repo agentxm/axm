@@ -22,7 +22,7 @@ import {
   interpretNativeHookChanges,
 } from "./hooks/reader-semantics.js";
 import { validateHooksShape } from "./hooks/managed-groups.js";
-import { interpretNativeMcpEntry } from "./mcps/reader-semantics.js";
+import { antigravityMcpEntryProblem, interpretNativeMcpEntry } from "./mcps/reader-semantics.js";
 import {
   invalidNativeConfig,
   parseNativeConfigRoot,
@@ -236,6 +236,16 @@ const validateReaders = (
           return yield* new McpConfigInvalid({
             detail: `Native MCP adoption removes an existing invocation for ${agent.id}`,
           });
+        if (recipe !== null) {
+          for (const [name, prior] of beforeEntries) {
+            if (Equal.equals(prior, afterEntries.find(([next]) => next === name)?.[1])) continue;
+            const problem = antigravityMcpEntryProblem(agent.id, recipe, prior);
+            if (problem !== undefined)
+              return yield* new McpConfigInvalid({
+                detail: `Cannot change ${name} in ${alias}. ${problem}`,
+              });
+          }
+        }
         for (const [name, entry] of afterEntries) {
           if (Equal.equals(beforeEntries.find(([priorName]) => priorName === name)?.[1], entry))
             continue;

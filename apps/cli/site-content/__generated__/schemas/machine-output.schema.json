@@ -11456,7 +11456,8 @@
               "health": { "$ref": "#/$defs/InstructionHealth" },
               "ownership": { "type": "string" },
               "observedForm": { "type": "string" },
-              "details": { "type": "string" }
+              "details": { "type": "string" },
+              "sizeWarning": { "type": "string" }
             },
             "required": [
               "root",
@@ -11487,7 +11488,8 @@
               "health": { "$ref": "#/$defs/InstructionHealth" },
               "ownership": { "type": "string" },
               "observedForm": { "type": "string" },
-              "details": { "type": "string" }
+              "details": { "type": "string" },
+              "sizeWarning": { "type": "string" }
             },
             "required": [
               "root",

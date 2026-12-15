@@ -105,7 +105,7 @@ import {
 } from "./closure.js";
 import {
   captureNativeOutputRetention,
-  captureRequiredNativeOutputs,
+  captureNativeOutputRequirements,
   validateNativeOutputPostconditions,
 } from "./native-output-postconditions.js";
 import type {
@@ -636,8 +636,8 @@ export const collectCleanupPlan: (args: {
     ...(args.subjects === undefined ? {} : { subjects: args.subjects }),
     ...(args.prepared === undefined ? {} : { preparedInventory: args.prepared.inventory }),
   });
-  const retainedNativeLocations = Effect.gen(function* () {
-    if (args.desiredAgentIds === undefined) return [];
+  const retention = Effect.gen(function* () {
+    if (args.desiredAgentIds === undefined) return { locations: [], retainedRows: [] };
     const graph = yield* DesiredStateReader.graph;
     const subjects = graph.nodes.filter(
       (node) =>
@@ -648,12 +648,12 @@ export const collectCleanupPlan: (args: {
             (subject) => subject.type === node.type && subject.name === node.name,
           )),
     );
-    const required = yield* captureRequiredNativeOutputs(subjects, {
+    const { required, retainedRows } = yield* captureNativeOutputRequirements(subjects, {
       desiredGraph: graph,
       configuredAgents: [...desiredAgentIds],
       planned: preview.nativeLocations ?? [],
     });
-    return required.map((unit): NativeLocationOutcome =>
+    const locations = required.map((unit): NativeLocationOutcome =>
       unit.state !== "unchanged"
         ? unit
         : {
@@ -665,6 +665,7 @@ export const collectCleanupPlan: (args: {
                 : "Still required by AXM's shared skills policy; no configured agents read this location.",
           },
     );
+    return { locations, retainedRows };
   }).pipe(
     Effect.mapError((cause) =>
       syncRefused({
@@ -688,7 +689,7 @@ export const collectCleanupPlan: (args: {
     locations.filter((unit) => !sibling(unit) && !changed.has(nativeUnitKey(unit)));
   const previewNativeLocations = combineNativeLocationOutcomes([
     ...cleanupLocations(preview.nativeLocations ?? []),
-    ...(yield* retainedNativeLocations),
+    ...(yield* retention).locations,
   ]);
   const previewPaths = preview.removedPaths;
   const verifyTransition =
@@ -719,22 +720,18 @@ export const collectCleanupPlan: (args: {
         discardModified: discardModified === true,
         ...(args.subjects === undefined ? {} : { subjects: args.subjects }),
       });
-      if (result.rowChanges.length > 0)
-        yield* (yield* AcceptedResolutionWriter).stageProjections(result.rowChanges);
-      return result;
+      const { locations, retainedRows } = yield* retention;
+      const changes = [...retainedRows, ...result.rowChanges];
+      if (changes.length > 0) yield* (yield* AcceptedResolutionWriter).stageProjections(changes);
+      return {
+        ...result,
+        nativeLocations: combineNativeLocationOutcomes([
+          ...cleanupLocations(result.nativeLocations ?? []),
+          ...locations,
+        ]),
+      };
     }).pipe(
       (body) => Effect.flatMap(AcceptedResolutionWriter, (accepted) => accepted.withBatch(body)),
-      Effect.flatMap((result) =>
-        retainedNativeLocations.pipe(
-          Effect.map((retained) => ({
-            ...result,
-            nativeLocations: combineNativeLocationOutcomes([
-              ...cleanupLocations(result.nativeLocations ?? []),
-              ...retained,
-            ]),
-          })),
-        ),
-      ),
       Effect.mapError(args.adapter.toStepFailure),
       Effect.map((result): JobStepResult => {
         const removedPaths = result.removedPaths;
@@ -865,11 +862,16 @@ export const collectHooksStep = Effect.fn("Sync.collectHooksStep")(function* (ar
   });
 });
 
+const instructionPlan = (
+  step?: PlannedJobStep<SyncStepRequirements>,
+  warnings: ReadonlyArray<string> = [],
+) => ({ step: Option.fromUndefinedOr(step), warnings });
+
 /**
  * Plan managed instruction reconciliation for the proposed references and configured agents,
  * preserving preparation failures.
  */
-export const collectInstructionStep = Effect.fn("Sync.collectInstructionStep")(function* (args: {
+export const collectInstructionPlan = Effect.fn("Sync.collectInstructionPlan")(function* (args: {
   readonly proposedRefs?: ReadonlyArray<ExtensionRef>;
   readonly configuredAgents?: ReadonlyArray<string>;
   readonly newlyConfiguredAgentIds?: ReadonlyArray<string>;
@@ -888,7 +890,7 @@ export const collectInstructionStep = Effect.fn("Sync.collectInstructionStep")(f
       ? undefined
       : yield* Effect.result(observeProjectionPlans(args.prepared));
   if (preparedResult !== undefined && Result.isFailure(preparedResult)) {
-    return Option.some<PlannedJobStep<SyncStepRequirements>>({
+    return instructionPlan({
       key: SYNC_RECOVERY_IDS.instructionReconcile,
       readiness: "error",
       label: "instruction files",
@@ -915,7 +917,7 @@ export const collectInstructionStep = Effect.fn("Sync.collectInstructionStep")(f
       : applyProjectionPlans(args.prepared);
   if (Option.isNone(config) || config.value === false) {
     if (!args.touchesRule || !projectionFactsNeedReconciliation(projectionFacts))
-      return Option.none<PlannedJobStep<SyncStepRequirements>>();
+      return instructionPlan();
     const targets = projectionFileTargets(projectionFacts);
     const artifact = {
       path: targets[0]?.path ?? "managed Rules region",
@@ -935,14 +937,14 @@ export const collectInstructionStep = Effect.fn("Sync.collectInstructionStep")(f
       args.proposedRefs,
     );
     if ("errorMessage" in exposure)
-      return Option.some<PlannedJobStep<SyncStepRequirements>>({
+      return instructionPlan({
         key: SYNC_RECOVERY_IDS.instructionReconcile,
         label: "managed Rules region",
         readiness: "error",
         errorMessage: exposure.errorMessage,
         artifact,
       });
-    return Option.some<PlannedJobStep<SyncStepRequirements>>({
+    return instructionPlan({
       key: SYNC_RECOVERY_IDS.instructionReconcile,
       readiness: "ready",
       label: projectionDivergenceLabel("managed Rules region", projectionFacts),
@@ -1062,14 +1064,20 @@ export const collectInstructionStep = Effect.fn("Sync.collectInstructionStep")(f
     regionCurrent &&
     instructionProjectionIsCurrent(snapshot) &&
     instructionEffects.length === 0;
-  if (current) return Option.none<PlannedJobStep<SyncStepRequirements>>();
+  if (current)
+    return instructionPlan(
+      undefined,
+      snapshot.status.items.flatMap((item) =>
+        item.sizeWarning === undefined ? [] : [item.sizeWarning],
+      ),
+    );
 
   const readiness = yield* instructionReconciliationReadiness({
     snapshot,
     workspaceRoot: location.baseDir,
   });
   if (Option.isSome(readiness)) {
-    return Option.some<PlannedJobStep<SyncStepRequirements>>({
+    return instructionPlan({
       key: SYNC_RECOVERY_IDS.instructionReconcile,
       readiness: "error",
       label: "instruction files",
@@ -1153,14 +1161,14 @@ export const collectInstructionStep = Effect.fn("Sync.collectInstructionStep")(f
     ),
   );
   if ("errorMessage" in exposure)
-    return Option.some<PlannedJobStep<SyncStepRequirements>>({
+    return instructionPlan({
       key: SYNC_RECOVERY_IDS.instructionReconcile,
       label: "instruction files",
       readiness: "error",
       errorMessage: exposure.errorMessage,
       artifact,
     });
-  return Option.some<PlannedJobStep<SyncStepRequirements>>({
+  return instructionPlan({
     key: SYNC_RECOVERY_IDS.instructionReconcile,
     readiness: "ready",
     label: projectionDivergenceLabel("instruction files", projectionFacts),
@@ -1201,6 +1209,9 @@ export const collectInstructionStep = Effect.fn("Sync.collectInstructionStep")(f
     ),
   });
 });
+
+export const collectInstructionStep = (...args: Parameters<typeof collectInstructionPlan>) =>
+  Effect.map(collectInstructionPlan(...args), ({ step }) => step);
 
 // Rule materialization and instruction reconciliation are ordered explicitly in
 // the plan so aliases are updated only after canonical content is current.

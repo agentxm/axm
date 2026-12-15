@@ -66,7 +66,20 @@ export const buildPermissionSuggestions = (
           return [];
         }
 
+        const native = permissions.native;
         const target = preferredTarget(permissions, scope);
+        const uiOnly =
+          "mechanism" in native &&
+          native.mechanism.length === 1 &&
+          native.mechanism.includes("ui-only");
+        if (
+          target === undefined &&
+          !uiOnly &&
+          "locations" in native &&
+          native.locations.length > 0 &&
+          permissions.axm.writer === null
+        )
+          return [];
         const example =
           "grammar" in permissions.native ? permissions.native.grammar?.example : undefined;
         const inlineExample = descriptionExample(example);
@@ -76,7 +89,7 @@ export const buildPermissionSuggestions = (
         const description =
           destination?.kind === "invocation" && example !== undefined
             ? `Allow AXM in ${agent.name} with \`${example}\``
-            : destination?.kind === "settings-ui"
+            : destination?.kind === "settings-ui" || uiOnly
               ? `Configure ${agent.name} to allow AXM in its settings UI`
               : target === undefined
                 ? "mechanism" in permissions.native &&

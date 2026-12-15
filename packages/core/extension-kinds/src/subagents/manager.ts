@@ -17,6 +17,7 @@ import {
   type ParsedManifestSource,
 } from "@agentxm/extension-content";
 import type { SubagentExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/subagent";
+import { agentById } from "@agentxm/extension-model/unstable/agent-capabilities";
 import { isConfigurableAgentId } from "@agentxm/extension-model/unstable/agent-capabilities/identity";
 import {
   assertNativeMutationWithinRoots,
@@ -82,6 +83,7 @@ import {
 import {
   SubagentIoFailed,
   removeSubagentFiles,
+  userScopeRefusal,
   writePreparedSubagentFile,
   type SubagentWriteDecision,
 } from "@agentxm/workspace-kernel/agent-adapters";
@@ -239,7 +241,14 @@ export const SubagentManagerLive = Layer.effect(
         outcome: state,
         mechanism: target.compiled.mode,
         reasonCode: "subagent-native-implementation",
-        reason: `${target.compiled.mode} implementation for ${target.compiled.nativeName}`,
+        reason:
+          location.scope === "user"
+            ? userScopeRefusal({
+                agentId: target.agent.id,
+                agentName: agentById(target.agent.id).name,
+                type: "subagents",
+              })
+            : `${target.compiled.mode} implementation for ${target.compiled.nativeName}`,
         path: target.directory.dir,
       };
     };
@@ -325,6 +334,7 @@ export const SubagentManagerLive = Layer.effect(
                   content: file.content,
                   agentIds: [...new Set(file.agentIds)],
                   bindings: file.bindings,
+                  claimants: file.claimants,
                   gen: yield* subagentProjectionGeneration(file.claimants),
                 },
               ] as const;
@@ -1189,7 +1199,34 @@ export const SubagentManagerLive = Layer.effect(
             ...(decision.lastWrite === "absent" ? {} : { lastWrite: decision.lastWrite }),
           });
         }
+        // A departure changes the inputs of a shared file even though all
+        // claimants already agreed on its bytes. Rebind only a current row,
+        // preserving the digest of the last write, including after local edits.
+        const retainedRows: ProjectionRowChange[] = [];
+        const remaining = options?.remainingAgents;
+        if (remaining !== undefined && configuredAgents.some((id) => !remaining.includes(id))) {
+          for (const [destination, file] of planned) {
+            const kept = file.claimants.filter(({ input }) => remaining.includes(input.agentId));
+            if (kept.length === 0 || kept.length === file.claimants.length) continue;
+            const recorded = rows.get(file.unit);
+            if (
+              recorded === undefined ||
+              !projectionIsCurrent(
+                Option.some(recorded),
+                file.gen,
+                presence.get(destination) === true,
+              )
+            )
+              continue;
+            retainedRows.push({
+              kind: "subagents",
+              path: file.unit,
+              row: { gen: yield* subagentProjectionGeneration(kept), output: recorded.row.output },
+            });
+          }
+        }
         return {
+          ...(retainedRows.length === 0 ? {} : { retainedRows }),
           present: observations.every((item) => item.present),
           current: !obsolete && observations.every((item) => item.current),
           nativeLocations: combineNativeLocationOutcomes(

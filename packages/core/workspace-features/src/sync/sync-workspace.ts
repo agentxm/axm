@@ -92,6 +92,7 @@ import {
   collectCleanupPlan,
   collectCleanupStep,
   collectHooksStep,
+  collectInstructionPlan,
   collectInstructionStep,
   collectKnowledgeStep,
   makeSyncPlan,
@@ -386,8 +387,10 @@ const collectSupplementalSyncSteps = (args: {
             expectedNames: collected.expectedNames,
             adapter: conversion,
           });
-    const instructionStep: Option.Option<SyncPlanStep> = selectionIncludesInstructions(selection)
-      ? yield* collectInstructionStep({
+    const { step: instructionStep, warnings: instructionWarnings } = selectionIncludesInstructions(
+      selection,
+    )
+      ? yield* collectInstructionPlan({
           proposedRefs: collected.steps.flatMap((step) => step.exposureRefs ?? []),
           nativeProjection: collected.ruleProjection,
           ...(collected.preparedRulePlans === undefined
@@ -404,7 +407,7 @@ const collectSupplementalSyncSteps = (args: {
           touchesRule: selectionTouches(selection, "rule"),
           adapter: conversion,
         })
-      : Option.none();
+      : { step: Option.none<SyncPlanStep>(), warnings: [] };
     const retirementStep: Option.Option<SyncPlanStep> = !collected.cleanupSafe
       ? Option.none()
       : yield* collectUnreachableRetirement(
@@ -430,6 +433,7 @@ const collectSupplementalSyncSteps = (args: {
       cleanupStep,
       retained,
       instructionStep,
+      instructionWarnings,
       retirementStep,
     };
   });
@@ -520,6 +524,7 @@ const prepareSyncWorkspace = (
             cleanupStep,
             retained,
             instructionStep,
+            instructionWarnings,
             retirementStep,
           } = yield* collectSupplementalSyncSteps({
             graph,
@@ -549,7 +554,7 @@ const prepareSyncWorkspace = (
               inputs,
               result: {
                 _tag: "AlreadyReconciled",
-                message: upToDateMessage,
+                message: [upToDateMessage, ...instructionWarnings].join("\n"),
                 planName,
                 planDescription,
               } satisfies WorkspaceAlreadyReconciled,

@@ -580,6 +580,69 @@ describe("Removing a coding agent", () => {
     });
   });
 
+  for (const departing of ["antigravity", "antigravity-cli"]) {
+    it.effect(
+      `retains the shared native Subagent and its last-write proof after removing ${departing}`,
+      () => {
+        const agents = ["antigravity", "antigravity-cli"];
+        const remaining = agents.filter((agent) => agent !== departing);
+        const target = ".agents/agents/planner.md";
+        const original =
+          "---\nname: planner\ndescription: Plans work\nsubagent: true\nmainAgent: false\ntools:\n  - read_file\n---\nPlan carefully.\n";
+        const native = { kind: "native", source: "src/planner.md" };
+        const fixture = makeAgentMembershipFixture({
+          machine: true,
+          settings: { owner: "@acme", agents, subagents: { planner: "workspace" } },
+          files: {
+            "subagents/planner/subagent.json": JSON.stringify({
+              owner: "@acme",
+              type: "subagent",
+              name: "planner",
+              version: "1.0.0",
+              implementations: { antigravity: native, "antigravity-cli": native },
+            }),
+            "subagents/planner/src/planner.md": original,
+            ".agents/agents/unmanaged.md": "Keep this definition.",
+          },
+        });
+        cleanups.push(fixture.cleanup);
+        const result = () => decodePlan(fixture.rendererState.results.at(-1));
+        return Effect.gen(function* () {
+          yield* fixture.provide(handleSync({ preview: false }));
+          expect((yield* result()).outcome).toBe("applied");
+          expect(fixture.readFile(target)).toBe(original);
+          const retained = departing === "antigravity" ? original : "Edited locally.\n";
+          if (retained !== original) fixture.writeFile(target, retained);
+          const before = fixture.snapshot();
+          yield* fixture.provide(
+            handleAgentsRemove({ ids: [departing], preview: true, force: false }),
+          );
+          expect((yield* result()).outcome).toBe("previewed");
+          expect(fixture.snapshot()).toEqual(before);
+          yield* removeAgent(fixture, departing);
+          const removed = yield* result();
+          expect(removed.outcome).toBe("applied");
+          expect(fixture.readSettings()["agents"]).toEqual(remaining);
+          expect(fixture.readFile(target)).toBe(retained);
+          expect(
+            removed.result.nativeLocations.filter(
+              (unit) => unit.address.path === `${fixture.root}/${target}`,
+            ),
+          ).toMatchObject([{ state: "retained", configuredConsumers: remaining }]);
+          const settled = fixture.snapshot();
+          yield* fixture.provide(handleSync({ preview: false }));
+          expect((yield* result()).outcome).toBe("no-op");
+          expect(fixture.snapshot()).toEqual(settled);
+          yield* removeAgent(fixture, remaining[0] ?? "");
+          expect((yield* result()).outcome).toBe("applied");
+          if (retained === original) expect(fixture.exists(target)).toBe(false);
+          else expect(fixture.readFile(target)).toBe(retained);
+          expect(fixture.readFile(".agents/agents/unmanaged.md")).toBe("Keep this definition.");
+        });
+      },
+    );
+  }
+
   it.effect("retains shared Skill and MCP locations for trae-cn after removing trae", () => {
     const fixture = makeAgentMembershipFixture({
       machine: true,

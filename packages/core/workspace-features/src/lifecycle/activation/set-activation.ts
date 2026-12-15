@@ -24,6 +24,7 @@ import { combineNativeLocationOutcomes } from "@agentxm/workspace-kernel/locatio
 
 import * as Effect from "effect/Effect";
 import {
+  McpConfigInvalid,
   McpSharedTargetConflict,
   resolveMcpInvocation,
   readPluginMcpDefinition,
@@ -487,7 +488,12 @@ const instructionGate = instructionReadiness.pipe(
 const conflictFrom = (detail: string) => (cause: SyncPolicyFailure) =>
   installRefused({
     category: "conflict",
-    detail: cause instanceof McpSharedTargetConflict ? cause.reason : detail,
+    detail:
+      cause instanceof McpSharedTargetConflict
+        ? cause.reason
+        : cause instanceof McpConfigInvalid
+          ? cause.detail
+          : detail,
     cause,
   });
 

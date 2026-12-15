@@ -23,7 +23,8 @@ import {
   writeLocalSubagentPackage,
 } from "../../testing/local-packages.js";
 import { makeFileRegistry, type FileRegistry } from "@agentxm/registry-client/testing";
-import { applyUninstall, uninstallRequest } from "./test-helpers.js";
+import { deriveOperationOutcome } from "@agentxm/workspace-kernel/operations";
+import { applyUninstall, previewUninstall, uninstallRequest } from "./test-helpers.js";
 
 export const specification = defineSpecification({
   requirement: "cli/uninstall/preserves-unrelated-and-unowned-state",
@@ -97,6 +98,39 @@ describe("Uninstall preserves unowned state", () => {
     cleanups.push(workspace.cleanup);
     return { workspace, registry };
   };
+
+  it.effect(
+    "leaves a native Antigravity filter intact and explains the refusal in preview and apply",
+    () => {
+      const url = "https://example.test/mcp";
+      const workspace = makeLifecycleFixture({
+        settings: {
+          agents: ["antigravity", "antigravity-cli"],
+          mcpServers: { demo: { connection: { transport: "streamable-http", url } } },
+        },
+        files: {
+          ".agents/mcp_config.json": JSON.stringify({
+            mcpServers: { demo: { url, disabledTools: ["edit"] }, personal: { command: "keep" } },
+          }),
+        },
+      });
+      cleanups.push(workspace.cleanup);
+      const request = uninstallRequest({ type: "mcp-server", selector: "demo" });
+      return workspace
+        .provide(
+          Effect.gen(function* () {
+            const before = workspace.snapshot();
+            for (const run of [previewUninstall, applyUninstall]) {
+              const resolution = yield* run(request);
+              expect(deriveOperationOutcome(resolution)).toBe("blocked");
+              expect(resolution.units[0]?.message).toContain("cannot preserve all native options");
+              expect(workspace.snapshot()).toEqual(before);
+            }
+          }),
+        )
+        .pipe(Effect.provide(NodeServices.layer));
+    },
+  );
 
   /** Files a person put in the workspace that AXM never claimed. */
   const writeUnrelatedFiles = (workspace: LifecycleFixture): void => {

@@ -29,7 +29,7 @@ export const specification = defineSpecification({
   requirement: "workspace/projections/native-regions-follow-planned-target",
   title: "Native Rule and Knowledge regions follow the planned instruction target",
   statement:
-    "AXM shall create, replace or withdraw a named Rule or Knowledge region only in the instruction target planned by the selected scope's settings, resolved physically and contained within its native roots, and shall leave every other file, including one with a same-named fence, untouched. A region whose recorded generation is current shall not be rewritten, whatever its body now holds; a missing or stale row shall make AXM rewrite the region once and record its generation and written-body digest. AXM shall preserve the file's foreign content and line endings, append a new region at the end of the file, ignore fences inside fenced code, refuse duplicate, nested, interleaved or unpaired fences naming the region and the problem, and restore the precise insertion baseline only for an eligible new region followed by its unchanged withdrawal. Withdrawing an absent region shall converge by withdrawing its row, and a retarget shall withdraw the rows of the previous target without touching its bytes. Explicit adoption shall bind to unchanged observed bytes, record the region's current generation and body digest, and write no file.",
+    "AXM shall create, replace or withdraw a named Rule or Knowledge region only in the instruction target planned by the selected scope's settings, resolved physically and contained within its native roots, and shall leave every other file, including one with a same-named fence, untouched. A region whose recorded generation is current shall not be rewritten, whatever its body now holds; a missing or stale row shall make AXM rewrite the region once and record its generation and written-body digest. AXM shall preserve the file's foreign content and line endings, append a new region at the end of the file, ignore fences inside fenced code, refuse duplicate, nested, interleaved or unpaired fences naming the region and the problem, and restore the precise insertion baseline only for an eligible new region followed by its unchanged withdrawal. Withdrawing an absent region shall converge by withdrawing its row, and a retarget shall withdraw the rows of the previous target without touching its bytes. Explicit adoption shall bind to unchanged observed bytes, record the region's current generation and body digest, and write no file. Preview and application shall report when the entire rendered instruction file exceeds the configured reader’s UTF-8 byte limit, including local file references that the reader expands, without truncating the output.",
   class: "functional",
   role: "supporting",
   goals: ["workspace-intent-fidelity", "safe-repetition", "agent-interoperability"],
@@ -80,6 +80,69 @@ for (const kind of ["rules", "knowledge"] as const) {
   });
 
   describe(`${kind} native region`, () => {
+    it.effect.each([23999, 24000, 24001])(
+      "measures the full multibyte Antigravity instruction file at %i bytes",
+      (size) =>
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+          const authority = yield* makeRecordingNativeWriteAuthority;
+          const args = {
+            ...baseArgs(root),
+            configuredAgentIds: ["antigravity", "antigravity-cli"],
+          };
+          const other = kind === "rules" ? "knowledge" : "rules";
+          const prefix = `# Café\n<!-- axm:${other} -->\nIndependent\n<!-- /axm:${other} -->\n`;
+          const rendered = `<!-- axm:${kind} -->\n${args.body}\n<!-- /axm:${kind} -->\n`;
+          const filler = size - new TextEncoder().encode(prefix + rendered + "\n").byteLength;
+          const before =
+            prefix + "界".repeat(Math.floor(filler / 3)) + "a".repeat(filler % 3) + "\n";
+          yield* fs.writeFileString(args.targetPath, before);
+          for (const dryRun of [true, false]) {
+            const result = yield* reconcileNativeManagedRegion({ ...args, dryRun }).pipe(
+              Effect.provide(authority.layer),
+            );
+            const reason = result.nativeLocation.reason;
+            if (size > 24000) {
+              expect(reason).toContain("24001 UTF-8 bytes");
+              expect(reason).toContain("Antigravity App");
+              expect(reason).toContain("Antigravity CLI");
+            } else expect(reason).toBeUndefined();
+            expect(yield* fs.readFileString(args.targetPath)).toBe(
+              dryRun ? before : before + rendered,
+            );
+          }
+          expect((yield* fs.readFile(args.targetPath)).byteLength).toBe(size);
+        }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+    );
+
+    it.effect("counts included bodies only and leaves unresolved imports unverified", () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+        const authority = yield* makeRecordingNativeWriteAuthority;
+        const args = { ...baseArgs(root), body: "@[read](detail.md)", dryRun: true };
+        const preview = (id: string) =>
+          reconcileNativeManagedRegion({ ...args, configuredAgentIds: [id] }).pipe(
+            Effect.provide(authority.layer),
+            Effect.map((result) => result.nativeLocation.reason),
+          );
+        expect(yield* preview("antigravity-cli")).toContain("Cannot verify");
+        const metadata = `---\ntitle: ${"x".repeat(24000)}\n---\n`;
+        yield* fs.writeFileString(`${root}/detail.md`, metadata + "Short body.");
+        expect(yield* preview("antigravity")).toBeUndefined();
+        yield* fs.writeFileString(
+          `${root}/detail.md`,
+          metadata + "Private marker " + "é".repeat(12000),
+        );
+        const warning = yield* preview("antigravity");
+        expect(warning).toContain("24000 bytes");
+        expect(warning).not.toContain("Private marker");
+        expect(yield* preview("codex")).toBeUndefined();
+        expect(yield* fs.exists(args.targetPath)).toBe(false);
+      }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+    );
+
     it.effect("creates a fenced region and reports it owned through the planned target", () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;

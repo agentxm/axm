@@ -155,6 +155,12 @@ const workspaceLintCatalogRuleMetadata: ReadonlyArray<LintCatalogRuleMetadata> =
     views: bothViews,
   },
   {
+    id: "workspace/instructions-byte-limit",
+    defaultSeverity: "warning",
+    group: "workspace",
+    views: bothViews,
+  },
+  {
     id: "workspace/instructions-target-current",
     defaultSeverity: "warning",
     group: "workspace",

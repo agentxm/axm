@@ -110,6 +110,7 @@ export {
 export { removeSubagentFiles, writePreparedSubagentFile } from "./subagents/sync.js";
 
 // MCP native format
+export { antigravityMcpEntryProblem, normalizeNativeMcpEndpoint } from "./mcps/reader-semantics.js";
 export {
   projectExpectedEntry,
   renderEnvValue,

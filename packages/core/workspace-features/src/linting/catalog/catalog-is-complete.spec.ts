@@ -147,6 +147,7 @@ const expectedRules: ReadonlyArray<ExpectedRule> = [
   ["workspace/agents-detected-declared", "warning", workspaceView],
   ["workspace/agents-projections-stale", "warning", workspaceView],
   ["workspace/instructions-source-present", "error", bothViews],
+  ["workspace/instructions-byte-limit", "warning", bothViews],
   ["workspace/instructions-target-current", "warning", workspaceView],
   ["workspace/instructions-target-unowned", "warning", workspaceView],
   ["workspace/instructions-target-stale", "warning", workspaceView],

@@ -745,7 +745,7 @@ export const RuleInstructionsKindSchema = Schema.Literals([
 export type RuleInstructionsKind = Schema.Schema.Type<typeof RuleInstructionsKindSchema>;
 
 /** @experimental This API is unstable and may change without notice. */
-export const RuleInstructionsImportSyntaxSchema = Schema.Literals(["at-path"]).annotate({
+export const RuleInstructionsImportSyntaxSchema = Schema.Literals(["at-path", "at-link"]).annotate({
   identifier: "RuleInstructionsImportSyntax",
   title: "Rule Instructions Import Syntax",
   description: "Syntax an agent uses to import another instruction file.",
@@ -762,6 +762,9 @@ const AvailableRulesExtensionCapabilitySchema = Schema.Struct({
   kind: RuleInstructionsKindSchema,
   locations: Schema.Array(NativeReadLocationSchema),
   nestedDiscovery: Schema.Boolean,
+  /** Upward discovery is independent of loading rules on entry to a descendant. */
+  ancestorDiscovery: Schema.optionalKey(Schema.Literal("repository-root")),
+  maxFileBytes: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThan(0))),
   importSyntax: Schema.NullOr(RuleInstructionsImportSyntaxSchema),
 }).check(
   Schema.makeFilter((capability) => {
@@ -993,14 +996,33 @@ const McpRemoteDialectSchema = Schema.Struct({
   }),
   typeField: McpTypeFieldSchema,
   urlKey: McpUrlKeyMapSchema,
+  /** Additional names accepted on read. A writer always uses urlKey. */
+  urlAliases: Schema.optionalKey(
+    Schema.Struct({
+      "streamable-http": Schema.NonEmptyArray(Schema.NonEmptyString).check(Schema.isUnique()),
+    }),
+  ),
   headersKey: Schema.NullOr(Schema.NonEmptyString),
   bearerTokenEnvKey: Schema.optionalKey(Schema.NullOr(Schema.NonEmptyString)),
   envHeadersKey: Schema.optionalKey(Schema.NullOr(Schema.NonEmptyString)),
-}).annotate({
-  identifier: "McpRemoteDialect",
-  title: "MCP Remote Dialect",
-  description: "How an agent represents remote MCP server entries.",
-});
+})
+  .check(
+    Schema.makeFilter((dialect) =>
+      dialect.urlAliases?.["streamable-http"].some(
+        (key) =>
+          key === "command" ||
+          key === dialect.urlKey["streamable-http"] ||
+          key === dialect.urlKey.sse,
+      )
+        ? "An alternate remote URL field must be distinct from the transport fields."
+        : undefined,
+    ),
+  )
+  .annotate({
+    identifier: "McpRemoteDialect",
+    title: "MCP Remote Dialect",
+    description: "How an agent represents remote MCP server entries.",
+  });
 
 /** @experimental This API is unstable and may change without notice. */
 export type McpRemoteDialect = Schema.Schema.Type<typeof McpRemoteDialectSchema>;

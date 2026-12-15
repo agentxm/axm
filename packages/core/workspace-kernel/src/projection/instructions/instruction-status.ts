@@ -45,5 +45,7 @@ export interface InstructionStatusItem {
   readonly observedForm: ObservedInstructionForm;
   /** How bytes a planned copy rewrite replaces compare with AXM's last write. */
   readonly lastWrite?: "matches" | "modified" | "unrecorded" | "absent";
+  /** Informational only. Neither projection currency nor ownership depends on this. */
+  readonly sizeWarning?: string;
   readonly details: string;
 }

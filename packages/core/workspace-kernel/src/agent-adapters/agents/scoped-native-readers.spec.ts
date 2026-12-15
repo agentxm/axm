@@ -173,6 +173,37 @@ describe("Scoped native locations", () => {
     ),
   );
 
+  for (const id of ["antigravity", "antigravity-cli"] as const) {
+    it.effect(
+      `selects the shared Skill targets and preserves additional reader roots for ${id}`,
+      () =>
+        Effect.gen(function* () {
+          const agent = codingAgentForId(id);
+          for (const [scope, workspaceRoot, target] of [
+            ["project", "/work", "/work/.agents/skills"],
+            ["user", "/home/selected", "/home/selected/.gemini/config/skills"],
+          ] as const) {
+            expect(yield* agent.resolveEffectiveSkillsDir({ workspaceRoot, scope })).toEqual({
+              _tag: "supported",
+              dir: target,
+            });
+            const resolved = yield* agent.resolveNativeReadLocations({
+              workspaceRoot,
+              scope,
+              kind: "skill",
+            });
+            const paths = resolved.map((reader) => reader.path);
+            expect(paths.filter((path) => path === target)).toHaveLength(1);
+            if (scope === "user") {
+              expect(paths).toContain("/home/selected/.agents/skills");
+              for (const extra of [".gemini/antigravity-cli/skills", ".gemini/skills"])
+                expect(paths.includes(`/home/selected/${extra}`)).toBe(id === "antigravity-cli");
+            }
+          }
+        }).pipe(Effect.provide(NodeServices.layer)),
+    );
+  }
+
   it.effect("keeps a modeled native user reader distinct from workspace setup refusal", () =>
     Effect.gen(function* () {
       const agent = codingAgentForId("antigravity");

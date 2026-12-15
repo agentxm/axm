@@ -115,6 +115,7 @@ const InstructionStatusItemSchema = Schema.Struct({
   ownership: Schema.String,
   observedForm: Schema.String,
   details: Schema.String,
+  sizeWarning: Schema.optionalKey(Schema.String),
 });
 
 /** Every failure observing or planning instruction management can surface. */

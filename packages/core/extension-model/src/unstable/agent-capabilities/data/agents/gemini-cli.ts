@@ -49,15 +49,18 @@ export const geminiCliAgent = {
   },
   detection: {
     project: {
-      markers: [],
+      // The .gemini root also holds Antigravity customization settings.
+      markers: [
+        { kind: "dir", path: ".gemini", signal: "ambiguous", note: "Shared Google directory." },
+      ],
     },
     user: {
       markers: [
         {
           kind: "dir",
           path: "~/.gemini",
-          signal: "definitive",
-          note: null,
+          signal: "ambiguous",
+          note: "Shared Google directory.",
         },
         {
           kind: "executable",

@@ -22,7 +22,7 @@ export const specification = defineSpecification({
   requirement: "workspace/mcps/shared-native-writes-require-compatible-authority",
   title: "Shared MCP declarations authorize entries under compatible readers",
   statement:
-    "AXM shall write each physical MCP file once only when its complete format, declared servers-container path, and rendered entry satisfy the configured applicable native readers, with other catalog readers reported only as potential readers, and a validated declaration authorizes creation or complete replacement of its named entry independently of native ownership metadata; compatible aliases of the same interpreted container shall remain one declaration on repetition, while alias escapes and stale import candidates shall leave native files unchanged.",
+    "AXM shall write each physical MCP file once only when its complete format, declared servers-container path, and rendered entry satisfy the configured applicable native readers, with other catalog readers reported only as potential readers, and a validated declaration authorizes creation or complete replacement of its named entry independently of native ownership metadata; compatible aliases of the same interpreted container shall remain one declaration on repetition, while alias escapes and stale import candidates shall leave native files unchanged. For Antigravity, AXM shall preserve explicit working directories, write Streamable HTTP using the canonical endpoint field and refuse legacy SSE or replacement that could lose native options.",
   class: "functional",
   role: "supporting",
   goals: ["agent-interoperability", "workspace-intent-fidelity", "safe-repetition"],
@@ -41,6 +41,109 @@ const managedEntry = {
 };
 
 describe("authority at shared MCP files", () => {
+  for (const scope of ["project", "user"] as const) {
+    for (const transport of ["streamable-http", "stdio"] as const) {
+      it.effect(`shares one Antigravity ${transport} entry in ${scope} scope`, () =>
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+          const file = path.join(
+            root,
+            scope === "project" ? ".agents" : ".gemini/config",
+            "mcp_config.json",
+          );
+          yield* fs.makeDirectory(path.dirname(file), { recursive: true });
+          const personal = { command: "keep", enabledTools: ["read"] };
+          yield* fs.writeFileString(file, JSON.stringify({ mcpServers: { personal } }));
+          const authority = yield* makeRecordingNativeWriteAuthority;
+          const url = "https://example.test/mcp";
+          const write = syncInlineMcpServerToAgents(["antigravity", "antigravity-cli"], {
+            nativeDirectoryInputs: { skillsDirectoryOverrides: {} },
+            workspaceRoot: root,
+            scope,
+            serverName: "context",
+            entry: {
+              kind: "inline",
+              enabled: true,
+              connection:
+                transport === "stdio"
+                  ? { transport, command: "node", env: {}, cwd: { base: "absolute", path: root } }
+                  : { transport, url, headers: {} },
+            },
+          }).pipe(Effect.provide(authority.layer));
+          const result = yield* write;
+          expect(result.map((outcome) => outcome._tag)).toEqual(["success", "success"]);
+          for (const outcome of result)
+            expect(outcome.targets?.[0]?.nativeLocation?.address).toEqual({
+              kind: "key-path",
+              path: file,
+              keys: ["mcpServers", "context"],
+            });
+          yield* write;
+          expect((yield* authority.observed).records).toHaveLength(1);
+          expect(
+            yield* readNativeMcpValues({
+              configPath: file,
+              raw: yield* fs.readFileString(file),
+              format: "json",
+              serversPath: ["mcpServers"],
+            }),
+          ).toEqual({
+            personal,
+            context:
+              transport === "stdio"
+                ? { command: "node", cwd: root, disabled: false }
+                : { serverUrl: url, disabled: false },
+          });
+        }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+      );
+    }
+  }
+
+  it.effect("refuses a destructive Antigravity replacement before either reader writes", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const root = yield* fs.makeTempDirectoryScoped();
+      yield* fs.makeDirectory(`${root}/.agents`);
+      const file = `${root}/.agents/mcp_config.json`;
+      const authority = yield* makeRecordingNativeWriteAuthority;
+      const url = "https://example.test/mcp";
+      for (const [transport, context] of [
+        ["sse", { url }],
+        ["streamable-http", { url, enabledTools: ["read"] }],
+        ["streamable-http", { serverUrl: url, timeoutSeconds: 12 }],
+        ["streamable-http", { url, serverUrl: url }],
+        ["streamable-http", { url, type: "sse" }],
+      ] as const) {
+        const raw = JSON.stringify({ mcpServers: { context } });
+        yield* fs.writeFileString(file, raw);
+        const ids = ["antigravity", "antigravity-cli"];
+        const args = {
+          workspaceRoot: root,
+          nativeDirectoryInputs: { skillsDirectoryOverrides: {} },
+          serverName: "context",
+          entry: {
+            kind: "inline" as const,
+            enabled: true,
+            connection: { transport, url, headers: {} },
+          },
+        };
+        expect((yield* validateInlineMcpServerTargets(ids, args).pipe(Effect.result))._tag).toBe(
+          "Failure",
+        );
+        expect(
+          (yield* syncInlineMcpServerToAgents(ids, args).pipe(
+            Effect.provide(authority.layer),
+            Effect.result,
+          ))._tag,
+        ).toBe("Failure");
+        expect(yield* fs.readFileString(file)).toBe(raw);
+      }
+      expect((yield* authority.observed).records).toHaveLength(0);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
   it.effect.each(["json", "jsonc", "toml", "yaml", "starlark", "vscode-settings"] as const)(
     "reprojects a previously marked entry completely in %s and repeats without writes",
     (format) =>

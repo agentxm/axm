@@ -64,6 +64,7 @@ export {
   collectCleanupPlan,
   collectCleanupStep,
   collectHooksStep,
+  collectInstructionPlan,
   collectInstructionStep,
   collectKnowledgeStep,
   makeSyncPlan,

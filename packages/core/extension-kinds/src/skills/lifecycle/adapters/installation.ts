@@ -3,6 +3,7 @@ import {
   type NativeLocationOutcome,
   type NativeLocationSet,
   captureNativeLocationSet,
+  nativeAuthorityRoots,
   resolveNativeEntry,
   readCopiedDirectory,
   copiedDirectoryIsCurrentWith,
@@ -22,6 +23,7 @@ import {
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as Ref from "effect/Ref";
 import {
   SkillManager,
   artifactAgentIdsFromTargets,
@@ -38,6 +40,7 @@ import { RegistryClientFactory } from "@agentxm/registry-client";
 import {
   captureNativeArtifactLocations,
   nativeArtifactLocationOutcomes,
+  skillOutputSources,
   CodingAgentRepository,
 } from "@agentxm/workspace-kernel/projection";
 import { installRefused, type OperationRefused } from "@agentxm/workspace-kernel/operations";
@@ -46,6 +49,7 @@ import type {
   SkillInstallationInspection,
 } from "../application/installation.js";
 import type { InstallStepRequirements } from "@agentxm/workspace-kernel/reconciliation";
+import { inspectSkillAgentArtifact } from "../../materialization.js";
 
 const countFiles = (
   fs: FileSystem.FileSystem,
@@ -186,7 +190,7 @@ const targetState = (args: {
     };
   });
 
-const inspect = (ref: SkillExtensionRef) =>
+const inspect = (ref: SkillExtensionRef, retiringEntries?: ReadonlySet<string>) =>
   Effect.gen(function* () {
     const workspaceLocation = yield* WorkspaceLocation;
     const paths = yield* ExtensionPaths;
@@ -278,6 +282,48 @@ const inspect = (ref: SkillExtensionRef) =>
             { concurrency: "unbounded" },
           );
     const targets = inspectedTargets.map(({ target }) => target);
+    // Only a replacement needs prior-source ownership. Absent and current
+    // entries already have a complete decision from the planning capture.
+    // A management handoff retires precisely the physical entries it verified
+    // before running the install. Every other replacement still needs proof.
+    const replacements = inspectedTargets.flatMap(({ target, copyReceipt }) =>
+      target.state === "different" &&
+      (copyReceipt === undefined || !retiringEntries?.has(copyReceipt.directory))
+        ? [target]
+        : [],
+    );
+    let blocker: string | undefined;
+    if (replacements.length > 0) {
+      const { baseDir, scope, nativeDirectoryInputs } = workspaceLocation;
+      const nativeRoots = nativeAuthorityRoots(
+        path,
+        { workspaceRoot: baseDir, scope },
+        nativeDirectoryInputs,
+      );
+      const previousCanonicalSkillSrcPaths = skillOutputSources({
+        path,
+        layout: yield* Ref.get(workspaceLocation.layout),
+        name: ref.skill.name,
+        accepted: Option.getOrUndefined(previousLockEntry),
+        configured: (yield* (yield* SettingsReader).entries("skill"))[ref.skill.name],
+      });
+      for (const target of replacements) {
+        const inspection = yield* inspectSkillAgentArtifact({
+          baseDir,
+          nativeRoots,
+          previousCanonicalSkillSrcPaths,
+          canonicalSkillSrcPath: skillSrcPath,
+          nativeInsertionEligible: false,
+          targetDir: path.dirname(path.resolve(baseDir, target.path)),
+          sanitizedName: path.basename(target.path),
+        }).pipe(Effect.result);
+        if (inspection._tag === "Failure") {
+          blocker =
+            "detail" in inspection.failure ? inspection.failure.detail : inspection.failure.message;
+          break;
+        }
+      }
+    }
     const allAgents = yield* agentRepo.all;
     // The classification locates its readers and the shared directory in its
     // own capture, and each target entry and the canonical source from the
@@ -356,6 +402,7 @@ const inspect = (ref: SkillExtensionRef) =>
       agents: artifactAgents,
       unknownAgents,
       unavailableAgents: skippedAgents,
+      ...(blocker === undefined ? {} : { blocker }),
       nativeLocations,
       targets,
     } satisfies SkillInstallationInspection<NativeLocationOutcome>;
@@ -379,7 +426,8 @@ const unavailable = (ref: SkillExtensionRef) => (cause: unknown) =>
   });
 
 export const skillInstallationFacts = {
-  inspect: (ref) => inspect(ref).pipe(Effect.mapError(unavailable(ref))),
+  inspect: (ref, retiringEntries?: ReadonlySet<string>) =>
+    inspect(ref, retiringEntries).pipe(Effect.mapError(unavailable(ref))),
   releaseAge,
   readContent: (ref, materializedPath) =>
     readContent(ref, materializedPath).pipe(Effect.mapError(unavailable(ref))),

@@ -18,7 +18,10 @@ import * as Result from "effect/Result";
 import { hasWorkspaceObservation, makeWorkspaceObservation } from "../../operations/index.js";
 import type * as PlatformError from "effect/PlatformError";
 import { isNotFound, readFileStringIfPresent } from "@agentxm/host-primitives";
-import type { McpConfigTarget } from "@agentxm/extension-model/unstable/agent-capabilities";
+import type {
+  McpConfigTarget,
+  McpEntryDialect,
+} from "@agentxm/extension-model/unstable/agent-capabilities";
 import type { McpInspectionError } from "./errors.js";
 import type { ConfiguredAgentOutcome } from "../../operations/index.js";
 import type { McpServerEntry } from "../../workspace-state/index.js";
@@ -34,6 +37,8 @@ import {
   McpDefinitionInvalid,
   McpConfigIoFailed,
   planMcpServerTargets,
+  antigravityMcpEntryProblem,
+  normalizeNativeMcpEndpoint,
   unresolvedMcpAgentTargets,
   readNativeMcpConfig,
   withNativeConfigObservationView,
@@ -228,6 +233,7 @@ const inspectActual = (args: {
   readonly serversPath: ReadonlyArray<string>;
   readonly serverName: string;
   readonly expected: McpInspectionExpectation;
+  readonly dialect: McpEntryDialect;
 }): Effect.Effect<
   {
     readonly status: Exclude<AgentMcpInspectionStatus, "unsupported" | "unverified" | "blocked">;
@@ -249,7 +255,17 @@ const inspectActual = (args: {
       serverName: args.serverName,
     });
     if (Option.isNone(actual)) return { status: "absent", fields: [] };
-    const drift = diffAgentEntry(args.expected, actual.value);
+    const normalized = normalizeNativeMcpEndpoint(actual.value, args.dialect);
+    const activation = args.dialect.activationField;
+    // Omitted optional activation means enabled. Preserve every other field in drift checks.
+    const comparable =
+      normalized !== undefined &&
+      activation.required !== null &&
+      activation.accepted.includes(null) &&
+      !Object.hasOwn(normalized, activation.required.name)
+        ? { ...normalized, [activation.required.name]: activation.required.enabled }
+        : (normalized ?? actual.value);
+    const drift = diffAgentEntry(args.expected, comparable);
     if (drift._tag === "match") return { status: "match", fields: [], actual: actual.value };
     if (drift._tag === "drift") {
       return { status: "drift", fields: drift.fields, actual: actual.value };
@@ -368,8 +384,21 @@ const inspectPlannedAgent = (
             readNativeMcpConfig(absolutePath),
           serversPath: agent.config.serversPath,
           serverName: args.node.name,
+          dialect: agent.config,
           expected: { _tag: "projected", entry: agent.entry, warnings: agent.warnings },
         });
+        const problem =
+          actual.actual === undefined
+            ? undefined
+            : antigravityMcpEntryProblem(agent.agentId, agent.config, actual.actual);
+        if (problem !== undefined)
+          return terminalInspection({
+            agentId: agent.agentId,
+            status: "blocked",
+            target: agent.target,
+            absolutePath,
+            reason: `Cannot change ${args.node.name} in ${absolutePath}. ${problem}`,
+          });
         return {
           agentId: agent.agentId,
           path: agent.target.path,
@@ -739,7 +768,7 @@ const inspectEnabledMcpServer = (
             members.length > 0 && members.every((inspection) => inspection.status === "absent");
           const current =
             members.length > 0 && members.every((inspection) => inspection.status === "match");
-          const blocked = members.some((inspection) => inspection.status === "blocked");
+          const blocked = members.find((inspection) => inspection.status === "blocked");
           return {
             scope: args.scope,
             address: {
@@ -775,11 +804,13 @@ const inspectEnabledMcpServer = (
             ownership: "declared",
             proof: "effective-native-declaration",
             state: blocked ? "blocked" : absent ? "created" : current ? "unchanged" : "updated",
-            reason: current
-              ? "Decoded native entry matches the declaration."
-              : absent
-                ? "Create the complete declared native entry."
-                : `Replace the complete native entry; differing fields: ${[...new Set(members.flatMap((member) => member.fields))].sort().join(", ")}.`,
+            reason:
+              blocked?.reason ??
+              (current
+                ? "Decoded native entry matches the declaration."
+                : absent
+                  ? "Create the complete declared native entry."
+                  : `Replace the complete native entry; differing fields: ${[...new Set(members.flatMap((member) => member.fields))].sort().join(", ")}.`),
             mechanism: "structured-entry",
             availability: write.agentIds.map((agentId) => ({
               agentId,

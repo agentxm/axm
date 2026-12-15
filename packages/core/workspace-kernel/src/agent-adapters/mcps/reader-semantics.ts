@@ -75,14 +75,72 @@ const environmentMeaning = (
   return { environmentTemplate: parts };
 };
 
+/**
+ * Fold one accepted URL spelling into the writer spelling for comparison.
+ * Never choose between two transport properties or discard unrelated fields.
+ */
+export const normalizeNativeMcpEndpoint = (
+  entry: Readonly<Record<string, unknown>>,
+  config: McpEntryDialect,
+): Readonly<Record<string, unknown>> | undefined => {
+  const remote = config.remote;
+  if (remote?.urlAliases === undefined) return entry;
+  const canonical = remote.urlKey["streamable-http"];
+  const present = [canonical, ...remote.urlAliases["streamable-http"]].filter((key) =>
+    Object.hasOwn(entry, key),
+  );
+  const key = present[0];
+  if (key === undefined) return entry;
+  if (present.length !== 1 || Object.hasOwn(entry, "command")) return undefined;
+  if (key === canonical) return entry;
+  const { [key]: url, ...rest } = entry;
+  return { ...rest, [canonical]: url };
+};
+
+/**
+ * Google allows per-server tool filters, authentication and execution options
+ * outside the portable connection. Replacing a whole entry could silently drop
+ * a restriction. Check only the selected entry, including on withdrawal.
+ */
+export const antigravityMcpEntryProblem = (
+  agentId: string,
+  dialect: McpEntryDialect,
+  prior: unknown,
+): string | undefined => {
+  if (agentId !== "antigravity" && agentId !== "antigravity-cli") return undefined;
+  if (!Predicate.isReadonlyObject(prior)) return "Expected a server configuration object.";
+  if (prior["type"] === "sse" || Object.hasOwn(prior, "sseUrl"))
+    return "Antigravity does not support legacy SSE. Configure a Streamable HTTP endpoint separately.";
+  const entry = normalizeNativeMcpEndpoint(prior, dialect);
+  if (entry === undefined)
+    return "Keep exactly one of command, serverUrl or url in the native configuration.";
+  const local = Object.hasOwn(entry, "command");
+  const fields = local
+    ? ["command", "args", "env", "cwd", "disabled"]
+    : ["serverUrl", "headers", "disabled"];
+  if (Object.keys(entry).some((key) => !fields.includes(key)))
+    return "AXM cannot preserve all native options. Keep this server under a separate name or resolve those options in the native file first.";
+  if (local && entry["cwd"] !== undefined && typeof entry["cwd"] !== "string")
+    return "Set the native working directory to a path.";
+  if (
+    Option.isNone(
+      interpretNativeMcpEntry({ entry, config: dialect, transports: ["stdio", "http"] }),
+    )
+  )
+    return "Correct the native command or Streamable HTTP entry before changing it.";
+  return undefined;
+};
+
 export const interpretNativeMcpEntry = (args: {
   readonly entry: unknown;
   readonly config: McpEntryDialect;
   readonly transports: ReadonlyArray<McpTransport>;
   readonly envExpansion?: McpEnvExpansion;
 }): Option.Option<Readonly<Record<string, unknown>>> => {
-  const { entry, config } = args;
-  if (!Predicate.isReadonlyObject(entry)) return Option.none();
+  const { config } = args;
+  if (!Predicate.isReadonlyObject(args.entry)) return Option.none();
+  const entry = normalizeNativeMcpEndpoint(args.entry, config);
+  if (entry === undefined) return Option.none();
   const activationNames = config.activationField.accepted.flatMap((field) =>
     field === null ? [] : [field.name],
   );

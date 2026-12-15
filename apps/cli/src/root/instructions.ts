@@ -3,7 +3,7 @@ import { LearnMore, formatLearnMore } from "../formatter.js";
 import { Param, Argument, Command, Flag } from "effect/cli";
 import * as Effect from "effect/Effect";
 import { withArgvTracking } from "../cli-runtime/index.js";
-import { count, emitResult, inventoryDoc, type ViewColumn } from "../screen/index.js";
+import { conditionDoc, count, emitResult, inventoryDoc, type ViewColumn } from "../screen/index.js";
 import {
   InstructionsStatusSchema,
   ManageInstructions,
@@ -74,6 +74,11 @@ const handleInstructionsStatus = Effect.fn("Instructions.inspect")(function* () 
     return inventoryDoc({
       rows,
       columns: InstructionsColumns,
+      conditions: rows.flatMap((row) =>
+        row.sizeWarning === undefined
+          ? []
+          : [conditionDoc({ tone: "warn", title: row.sizeWarning })],
+      ),
       summary: [count(rows.length, "instruction file")],
       empty: { statement: "No configured agents need instruction files" },
     });

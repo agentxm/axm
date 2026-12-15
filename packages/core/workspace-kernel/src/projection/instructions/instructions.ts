@@ -93,6 +93,7 @@ import {
   reconcilePatternList,
   type ManagedRegionState,
 } from "../../agent-adapters/index.js";
+import { parseFrontmatterEffect } from "@agentxm/extension-content";
 import { AGENT_DESCRIPTORS } from "@agentxm/extension-model/unstable/agents/registry";
 import type {
   AgentDescriptor,
@@ -310,6 +311,22 @@ type InstructionTargetShape =
     }
   | { readonly action: "skip"; readonly reason: InstructionSkipReason };
 
+// A standalone file already read by the client needs no alias. Additional
+// directories (modular rules) never become managed instruction destinations.
+const instructionReader = (
+  instructions: AgentInstructionsDescriptor,
+  sourceFileName: string,
+  scope: WorkspaceScope,
+) => {
+  const readers = instructions.locations.filter(
+    (location) => location.scope === scope && location.applicability.kind === "always",
+  );
+  return (
+    readers.find((location) => location.shape === "file" && location.path === sourceFileName) ??
+    readers.find((location) => location.role === "primary")
+  );
+};
+
 const resolveInstructionTargetShape = (args: {
   readonly instructions: AgentInstructionsDescriptor | undefined;
   readonly sourceFileName: string;
@@ -319,12 +336,7 @@ const resolveInstructionTargetShape = (args: {
   if (instructions === undefined || !instructions.writerSupported)
     return { action: "skip", reason: "no-convention" };
   const scope = args.scope ?? "project";
-  const primary = instructions.locations.find(
-    (location) =>
-      location.scope === scope &&
-      location.role === "primary" &&
-      location.applicability.kind === "always",
-  );
+  const primary = instructionReader(instructions, sourceFileName, scope);
   if (primary === undefined)
     return {
       action: "skip",
@@ -509,6 +521,9 @@ const instructionTreeRoutes = (
   nativeDirectoryInputs?: NativeDirectoryInputs,
 ) => {
   const conventions = OWN_FILE_CONVENTIONS.flatMap(({ declaration, ...convention }) => {
+    // An additional reader is never the destination of a generated alias.
+    // Several clients can read the very same file owned by one writer.
+    if (declaration.role !== "primary") return [];
     const resolved = resolveNativeReadLocation(
       path,
       convention.agentId,
@@ -877,7 +892,7 @@ interface AdmittedInstructionRead {
   readonly referentPath: string;
   /** The entry kind the admission resolved. */
   readonly kind: NativeEntryAddress["kind"];
-  /** False for an absent entry or a directory, which are never read. */
+  /** Only regular files and links to regular files can be read. */
   readonly readable: boolean;
   readonly content: Option.Option<string>;
 }
@@ -919,7 +934,14 @@ const readAdmittedFile = (
       return Option.none<AdmittedInstructionRead>();
     const referentPath = address.value.referentPath;
     const kind = address.value.kind;
-    if (kind === "absent" || kind === "directory")
+    const regular =
+      kind === "file" ||
+      (kind === "symlink" &&
+        (yield* fs.stat(referentPath).pipe(
+          Effect.map((info) => info.type === "File"),
+          Effect.catch(() => Effect.succeed(false)),
+        )));
+    if (!regular)
       return Option.some({ referentPath, kind, readable: false, content: Option.none<string>() });
     const fresh = fs.readFileString(referentPath).pipe(Effect.option);
     const cells = yield* Effect.serviceOption(InstructionReadCells);
@@ -938,6 +960,72 @@ const readFileOption = (
     readAdmittedFile(filePath, workspaceRoot, nativeRoots),
     Option.flatMap((read) => read.content),
   );
+
+const byteLength = (text: string) => new TextEncoder().encode(text).byteLength;
+
+/**
+ * Assess the whole source after composition, not just the region AXM owns.
+ * Only resolve local includes through the same physical admission as the
+ * source. Never expose an included file's text in diagnostics or plan data.
+ */
+export const instructionSizeWarning = Effect.fnUntraced(function* (args: {
+  readonly workspaceRoot: string;
+  readonly source: string;
+  readonly content: string;
+  readonly agentIds: ReadonlyArray<string>;
+}) {
+  const readers = args.agentIds.flatMap((id) => {
+    const agent = findAgentDescriptor(id);
+    const limit = agent?.instructions?.maxFileBytes;
+    return agent === undefined || limit === undefined ? [] : [{ agent, limit }];
+  });
+  if (readers.length === 0) return undefined;
+  const path = yield* Path.Path;
+  const file = path.relative(args.workspaceRoot, args.source);
+  const warnings = new Set<string>();
+  const rawBytes = byteLength(args.content);
+  let bytes = rawBytes;
+  let unresolved = false;
+  if (readers.some(({ agent }) => agent.instructions?.importSyntax === "at-link")) {
+    for (const match of args.content.matchAll(/@\[[^\]\n]*\]\(([^)\n]+)\)/gu)) {
+      const target = match[1];
+      if (target === undefined) continue;
+      const included = target.startsWith("~/")
+        ? Option.none<string>()
+        : yield* readFileOption(
+            path.resolve(path.dirname(args.source), target),
+            args.workspaceRoot,
+          );
+      if (Option.isNone(included)) {
+        unresolved = true;
+        continue;
+      }
+      const body = yield* parseFrontmatterEffect(included.value).pipe(
+        Effect.map((parsed) => parsed.body),
+        Effect.option,
+      );
+      if (Option.isNone(body) || /@\[[^\]\n]*\]\([^)\n]+\)/u.test(body.value)) {
+        unresolved = true;
+        continue;
+      }
+      bytes += byteLength(body.value) - byteLength(match[0]);
+    }
+  }
+  for (const { agent, limit } of readers) {
+    const expands = agent.instructions?.importSyntax === "at-link";
+    const size = expands ? bytes : rawBytes;
+    if (unresolved && expands) {
+      warnings.add(
+        `Cannot verify ${agent.name}'s ${limit}-byte limit for ${file}. Check nested, missing or unreadable includes and paths outside this workspace.`,
+      );
+    } else if (size > limit) {
+      warnings.add(
+        `${file} is ${size} UTF-8 bytes. ${agent.name} truncates instructions after ${limit} bytes. Shorten the file or move supporting detail to a separate document.`,
+      );
+    }
+  }
+  return warnings.size === 0 ? undefined : [...warnings].join(" ");
+});
 
 // Physical admission always precedes these pure calculations. A selected source
 // owns one previous explicit value for each digest for this workspace execution.
@@ -1163,11 +1251,10 @@ const buildInstructionProjectionPlan = (args: {
       if (shape.action === "skip") {
         return { ...shape, root, agentId: descriptor.id, agentName: descriptor.name, sourcePath };
       }
-      const declaration = instructions.locations.find(
-        (location) =>
-          location.scope === (args.scope ?? "project") &&
-          location.role === "primary" &&
-          location.applicability.kind === "always",
+      const declaration = instructionReader(
+        instructions,
+        args.sourceFileName,
+        args.scope ?? "project",
       );
       const resolved =
         declaration === undefined
@@ -1512,6 +1599,15 @@ const observePlannedItems = (args: {
           (target.ownership === "absent" || target.ownership === "owned-unrecorded-identical");
         if (emptyAlias && !args.prospectiveRoots.includes(item.root))
           return observedItem(Option.none(), true, rowKey);
+        const sizeWarning =
+          Option.isSome(sourceContent) && item.instructions.maxFileBytes !== undefined
+            ? yield* instructionSizeWarning({
+                workspaceRoot: args.workspaceRoot,
+                source: item.sourcePath,
+                content: sourceContent.value,
+                agentIds: [item.agentId],
+              })
+            : undefined;
         const health = toInstructionHealth({
           sourceExists: Option.isSome(sourceContent),
           mechanism,
@@ -1529,6 +1625,7 @@ const observePlannedItems = (args: {
             ownership: target.ownership,
             observedForm: target.observedForm,
             ...(target.lastWrite === undefined ? {} : { lastWrite: target.lastWrite }),
+            ...(sizeWarning === undefined ? {} : { sizeWarning }),
             details: instructionDetails(item.instructions, health, target.ownership),
           } satisfies InstructionStatusItem),
           emptyAlias,

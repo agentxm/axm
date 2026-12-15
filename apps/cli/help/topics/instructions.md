@@ -71,6 +71,22 @@ directories such as `.junie` are never roots; directory symlinks, nested Git
 repositories, registered worktrees, and nested AXM workspaces are never
 entered.
 
+## Antigravity instruction files
+
+Both the App and CLI read standalone `AGENTS.md` and `GEMINI.md` files from
+the workspace or launch folder up to the repository root, including the
+`.agents` folder at each level. Opening a file below that folder does not
+activate descendant instructions. Both clients also read global files with
+either name in `~/.gemini` and `~/.gemini/config`. AXM manages regions in the
+configured instruction file. Write native modular rules separately.
+
+Antigravity truncates each file after 24,000 UTF-8 bytes. Run
+`axm instructions status` or `axm lint` to check the complete file,
+including authored text and managed regions. AXM counts the bodies of
+direct, readable `@[label](path)` includes within the workspace. If it cannot
+resolve an include safely or encounters a nested include, check the expanded
+size in the client. AXM warns without shortening the file.
+
 ## Contributed regions
 
 Enabled extension capabilities may contribute independently managed content:

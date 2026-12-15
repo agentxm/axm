@@ -10,6 +10,7 @@ import type {
 import type { WorkspaceRuleContext } from "../../../../workspace-context.js";
 import { instructionsAgentSupportedRule } from "../../instructions-agent-supported.js";
 import { instructionsGitignoreCurrentRule } from "../../instructions-gitignore-current.js";
+import { instructionsByteLimitRule } from "../../instructions-byte-limit.js";
 import { instructionsSourcePresentRule } from "../../instructions-source-present.js";
 import { instructionsTargetCurrentRule } from "../../instructions-target-current.js";
 import { instructionsTargetStaleRule } from "../../instructions-target-stale.js";
@@ -108,6 +109,27 @@ const instructionContext = (args: {
 
 const satisfied = () => instructionContext({});
 const inapplicable = () => instructionContext({ status: Option.none() });
+
+const sizeWarning = "The rendered instruction file exceeds the configured reader's byte limit.";
+export const instructionsByteLimitConformance: WorkspaceRuleConformanceCase = {
+  rule: instructionsByteLimitRule,
+  satisfied,
+  violated: () =>
+    instructionContext({
+      status: Option.some({
+        ...baseInstructionStatus,
+        items: [
+          claudeInstructionItem({
+            agentId: "antigravity",
+            agentName: "Antigravity App",
+            sizeWarning,
+          }),
+        ],
+      }),
+    }),
+  expectedFindings: [{ message: sizeWarning, location: { file: "AGENTS.md" } }],
+  inapplicable,
+};
 
 export const instructionsSourcePresentConformance: WorkspaceRuleConformanceCase = {
   rule: instructionsSourcePresentRule,

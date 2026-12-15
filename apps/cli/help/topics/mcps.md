@@ -169,6 +169,9 @@ MCP servers are not symlinked like skills. `axm sync` and the `axm mcps`
 commands write each server into the configured agents' native MCP config files
 under that agent's servers key:
 
+- **Antigravity App and CLI** — project `.agents/mcp_config.json`, user
+  `~/.gemini/config/mcp_config.json`, key `mcpServers`. Selecting both agents
+  produces one entry.
 - **Claude Code** — project `.mcp.json`, user `~/.claude.json`, key `mcpServers`.
 - **Cursor** — `.cursor/mcp.json`, key `mcpServers`.
 - **VS Code local extension host** — project `.vscode/mcp.json`, key `servers`;
@@ -185,11 +188,21 @@ Remote development, containers and WSL are outside these local host claims.
 
 The key and dialect vary per agent (`mcpServers`, `servers`, `mcp`,
 `mcp_servers`, `context_servers`). Local transports render as `command`/`args`;
-remote transports render as `url`/`headers`. A validated effective declaration
+remote transports use the endpoint and header fields the agent accepts. A validated effective declaration
 authorizes its named entry, including a different unmarked same-name entry.
-Sync replaces the complete entry and removes fields no longer declared; equal
+Sync replaces a compatible entry and removes fields no longer declared. Equal
 decoded values are a no-op. Other entries and settings remain untouched. Native
 settings contain no injected AXM ownership metadata.
+
+For Antigravity, AXM writes `serverUrl` for Streamable HTTP. Adoption accepts
+either `url` or `serverUrl`. Supply exactly one endpoint or a local `command`.
+Use an absolute `cwd` to preserve a local server's working directory on import.
+Legacy SSE cannot be converted by renaming its URL field. Confirm that the
+server offers Streamable HTTP before configuring a new endpoint.
+
+If an Antigravity entry uses native options such as tool filters, timeouts or
+OAuth settings, keep it under a separate name. AXM refuses to replace or
+remove an entry when it cannot retain those options.
 
 Every configured agent whose transport and
 config capability can represent the server receives it; there is no per-server

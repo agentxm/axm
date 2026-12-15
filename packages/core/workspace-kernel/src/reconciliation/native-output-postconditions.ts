@@ -15,6 +15,7 @@ import {
   WorkspaceRecords,
   workspaceReadPhaseFor,
   resolveConfiguredExtensionObservations,
+  type ProjectionRowChange,
   type ExtensionTarget,
   type DesiredStateGraph,
 } from "../workspace-state/index.js";
@@ -50,6 +51,7 @@ const observeNativeOutputs = (
     );
     const phase = yield* workspaceReadPhaseFor(location);
     const observed: NativeLocationOutcome[] = [];
+    const retainedRows: ProjectionRowChange[] = [];
     for (const type of new Set(nodes.map((node) => node.type))) {
       const names = nodes.filter((node) => node.type === type).map((node) => node.name);
       const rows = (yield* Effect.forEach(names, (name) =>
@@ -87,13 +89,14 @@ const observeNativeOutputs = (
             detail: `Cannot verify native outputs for ${type} ${name}`,
           });
         observed.push(...facts.nativeLocations);
+        retainedRows.push(...(facts.retainedRows ?? []));
       }
     }
-    return observed;
+    return { units: observed, retainedRows };
   });
 
 /** Capture required existing units before mutation; foreign optional entries are excluded. */
-export const captureRequiredNativeOutputs = (
+export const captureNativeOutputRequirements = (
   subjects: ReadonlyArray<Pick<ExtensionTarget, "type" | "name">>,
   options?: {
     readonly configuredAgents?: ReadonlyArray<string>;
@@ -102,7 +105,7 @@ export const captureRequiredNativeOutputs = (
   },
 ) =>
   Effect.gen(function* () {
-    const units = yield* observeNativeOutputs(
+    const { units, retainedRows } = yield* observeNativeOutputs(
       subjects,
       options?.configuredAgents,
       options?.desiredGraph,
@@ -132,7 +135,7 @@ export const captureRequiredNativeOutputs = (
         .filter((unit) => unit.address.kind === "entry")
         .flatMap((unit) => [unit.address.path, ...unit.aliases]),
     );
-    return units.flatMap((unit): NativeLocationOutcome[] => {
+    const required = units.flatMap((unit): NativeLocationOutcome[] => {
       const configuredConsumers =
         options?.configuredAgents === undefined
           ? unit.configuredConsumers
@@ -154,7 +157,13 @@ export const captureRequiredNativeOutputs = (
         },
       ];
     });
+    return { required, retainedRows };
   });
+
+/** Capture existing outputs when only their custody, not membership, is changing. */
+export const captureRequiredNativeOutputs = (
+  ...args: Parameters<typeof captureNativeOutputRequirements>
+) => Effect.map(captureNativeOutputRequirements(...args), ({ required }) => required);
 
 /** Run inside the transition before its first write, then carry this evidence to validation. */
 export const captureNativeOutputRetention = (expected: ReadonlyArray<NativeLocationOutcome>) =>
@@ -208,7 +217,7 @@ export const validateNativeOutputPostconditions = (
       });
     }
     if (required.length === 0) return;
-    const observed = yield* observeNativeOutputs(subjects, undefined, desiredGraph).pipe(
+    const { units: observed } = yield* observeNativeOutputs(subjects, undefined, desiredGraph).pipe(
       Effect.withSpan("axm.verify.required-native-outputs"),
     );
     if (required.some((unit) => unit.policyReasons.includes("instruction-propagation"))) {

@@ -376,6 +376,16 @@ export const deriveOperationOutcome = (
 export const unitIdOf = (step: { readonly key?: string; readonly label: string }): string =>
   step.key ?? step.label;
 
+/** A rendered region may carry advice without changing readiness or requiring approval. */
+const regionWarnings = (artifact: JobStepArtifact | undefined) =>
+  (artifact?.nativeLocations ?? []).flatMap((location) =>
+    location.address.kind === "region" &&
+    (location.state === "created" || location.state === "updated") &&
+    location.reason !== undefined
+      ? [location.reason]
+      : [],
+  );
+
 /** Units of a plan that was not executed: planned readiness, typed blocking. */
 export const plannedUnits = <Requirements, Output>(
   jobs: ReadonlyArray<Job<Requirements, Output>>,
@@ -392,17 +402,19 @@ export const plannedUnits = <Requirements, Output>(
           ? {}
           : { registryLifecycle: step.registryLifecycle }),
       };
+      const notices = regionWarnings(step.artifact);
       switch (step.readiness) {
         case "ready":
           return {
             ...base,
             state: "ready",
+            ...(notices.length === 0 ? {} : { warnings: notices }),
             ...(step.message === undefined || step.message.length === 0
               ? {}
               : { message: step.message }),
           };
         case "warn":
-          return { ...base, state: "ready", warnings: step.warnings };
+          return { ...base, state: "ready", warnings: [...step.warnings, ...notices] };
         case "error":
           if (step.failure !== undefined)
             return { ...base, state: "failed", message: step.errorMessage, error: step.failure };
@@ -444,12 +456,11 @@ export const executedUnits = <Output>(
           : { registryLifecycle: step.registryLifecycle }),
       };
       if (step.result.result === "success") {
+        const warnings = [...(step.result.warnings ?? []), ...regionWarnings(step.result.artifact)];
         const success = {
           ...base,
           ...(step.result.message.length === 0 ? {} : { message: step.result.message }),
-          ...(step.result.warnings !== undefined && step.result.warnings.length > 0
-            ? { warnings: step.result.warnings }
-            : {}),
+          ...(warnings.length > 0 ? { warnings } : {}),
           ...(step.result.artifact === undefined ? {} : { artifact: step.result.artifact }),
           ...(step.result.links === undefined ? {} : { links: step.result.links }),
           ...(step.result.output === undefined ? {} : { output: step.result.output }),

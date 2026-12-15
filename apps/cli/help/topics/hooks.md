@@ -98,6 +98,10 @@ does not establish an unrestricted version range. Native loading and trust are
 host prerequisites, and fixture receipts cannot satisfy them. Catalog source
 review and attributable host execution remain separate evidence.
 
+The Antigravity App and CLI read named hook groups. AXM does not write those
+groups. The catalog maps lifecycle events with portable counterparts and
+leaves per-model invocation hooks and continuation decisions to the clients.
+
 ## Consumer configuration
 
 Publishers declare typed fields in `hook.json`:

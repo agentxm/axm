@@ -281,6 +281,7 @@ export const prepareHandoff = Effect.fn("Handoff.prepare")(function* (request: H
       ref,
       versionRange: Option.none(),
       force: false,
+      retiringEntries: new Set(targets.keys()),
     });
     if (install.readiness === "error") {
       steps.push(install);

@@ -15,7 +15,7 @@ export const specification = defineSpecification({
   requirement: "cli/agents/list/reports-configured-detected-and-available-agents",
   title: "Agent inventory distinguishes configuration from detection",
   statement:
-    "When a person lists coding agents, AXM shall distinguish configured membership from project and workstation evidence, identify their catalog lifecycle using the published lifecycle vocabulary, report instruction health from the shared instruction-status vocabulary or manual management for configured agents and null for unconfigured agents, show their union by default, and restrict the results to detected agents or include every catalog agent and distinguish configurable from hosted agents when the respective selection is requested; combined filters shall show detected agents from the whole catalog.",
+    "When a person lists coding agents, AXM shall distinguish configured membership from project and workstation evidence, identify their catalog lifecycle using the published lifecycle vocabulary, report instruction health from the shared instruction-status vocabulary or manual management for configured agents and null for unconfigured agents, show their union by default, and restrict the results to detected agents or include every catalog agent and distinguish configurable from hosted agents when the respective selection is requested; combined filters shall show detected agents from the whole catalog. Shared Google customization files alone shall not establish the presence of any particular Google client.",
   class: "functional",
   role: "experience",
   goals: ["workspace-intent-fidelity", "actionable-diagnostics"],
@@ -96,6 +96,53 @@ describe("Agent inventory selection", () => {
         )
         .pipe(Effect.provide(NodeServices.layer));
     });
+
+  for (const [label, homeFiles, installedExecutables, expected] of [
+    ["shared files alone", {}, [], []],
+    ["App data", { ".gemini/antigravity/state": "" }, [], ["antigravity"]],
+    ["CLI data", { ".gemini/antigravity-cli/settings.json": "{}" }, [], ["antigravity-cli"]],
+    ["CLI executable", {}, ["agy"], ["antigravity-cli"]],
+    [
+      "App and CLI",
+      { ".gemini/antigravity/state": "" },
+      ["agy"],
+      ["antigravity", "antigravity-cli"],
+    ],
+    ["Gemini settings", { ".gemini/settings.json": "{}" }, [], ["gemini-cli"]],
+  ] as const) {
+    it.effect(`identifies the installed Google clients with ${label}`, () => {
+      const fixture = makeConfigurationFixture({
+        settings: { agents: [] },
+        files: { ".agents/mcp_config.json": "{}", ".agents/hooks.json": "{}" },
+        homeFiles: {
+          ".gemini/config/mcp_config.json": "{}",
+          ".gemini/config/hooks.json": "{}",
+          ".gemini/config/skills/shared/SKILL.md": "# Shared",
+          ...homeFiles,
+        },
+        installedExecutables,
+      });
+      cleanups.push(fixture.cleanup);
+      return fixture
+        .provide(
+          Effect.gen(function* () {
+            const inventory = yield* listConfiguredAgents({ detected: true });
+            expect(
+              inventory.detected
+                .filter((id) => ["antigravity", "antigravity-cli", "gemini-cli"].includes(id))
+                .sort(),
+            ).toEqual(expected);
+            for (const id of expected)
+              expect(inventory.items.find((item) => item.id === id)).toMatchObject({
+                configured: false,
+                projectDetected: false,
+                userDetected: true,
+              });
+          }),
+        )
+        .pipe(Effect.provide(NodeServices.layer));
+    });
+  }
 
   it.effect("keeps workstation evidence independent of generated project directories", () => {
     const fixture = makeConfigurationFixture({

@@ -26,6 +26,7 @@ import {
   ProjectionIoFailed,
   ProjectionTargetUnsupported,
 } from "./errors.js";
+import { instructionSizeWarning } from "./instructions/instructions.js";
 import { projectionIsCurrent, projectionOutputDigest } from "./generation.js";
 import {
   fenceSyntaxForTarget,
@@ -370,7 +371,14 @@ export const reconcileNativeManagedRegion = (args: NativeManagedRegionArgs) =>
               new ManagedRegionViolation({ displayPath: args.displayPath, reason: cause.detail }),
           ),
         );
+        const sizeWarning = yield* instructionSizeWarning({
+          workspaceRoot: args.workspaceRoot,
+          source: physical,
+          content: updated,
+          agentIds: args.configuredAgentIds,
+        });
         const result = {
+          ...(sizeWarning === undefined ? {} : { sizeWarning }),
           changed: true,
           present,
           existed: Option.isSome(before),
@@ -463,6 +471,7 @@ export const reconcileNativeManagedRegion = (args: NativeManagedRegionArgs) =>
             ? "updated"
             : "created",
       mechanism: "managed-region",
+      ...("sizeWarning" in result ? { reason: result.sizeWarning } : {}),
       availability: [],
     } satisfies NativeLocationOutcome;
     const refreshed = yield* refreshNativeRegionReaders([nativeLocation], args).pipe(

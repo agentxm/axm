@@ -318,7 +318,11 @@ export const ConfiguredAgentOutcomesProviderLive = Layer.effect(
                     ? accepted.value
                     : undefined);
                 const observed =
-                  ref === undefined ? undefined : yield* manager.projectionObservation(ref);
+                  ref === undefined
+                    ? undefined
+                    : yield* manager.projectionObservation(ref, {
+                        remainingAgents: request.agentIds,
+                      });
                 const locations = (observed?.nativeLocations ?? []).map(
                   (unit): NativeLocationOutcome => ({
                     ...unit,
@@ -335,6 +339,9 @@ export const ConfiguredAgentOutcomesProviderLive = Layer.effect(
                   row.name,
                   {
                     ...verified,
+                    ...(observed?.retainedRows === undefined
+                      ? {}
+                      : { retainedRows: observed.retainedRows }),
                     agentOutcomes: verified.agentOutcomes.map((current) => {
                       const selected = observed?.agentOutcomes.find(
                         (outcome) => outcome.agentId === current.agentId,

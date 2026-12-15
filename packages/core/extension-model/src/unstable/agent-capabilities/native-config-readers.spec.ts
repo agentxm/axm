@@ -22,6 +22,68 @@ describe("independent native configuration readers", () => {
   const decode = Schema.decodeUnknownSync(McpExtensionCapabilitySchema, {
     onExcessProperty: "error",
   });
+  for (const id of ["antigravity", "antigravity-cli"] as const) {
+    it(`exposes shared configuration, ancestor rules and manual integration limits for ${id}`, () => {
+      const agent = AGENTS_BY_ID[id];
+      const mcp = decode(agent.capabilities["mcp-server"]);
+      expect(mcp.native).toMatchObject({
+        transports: ["stdio", "http"],
+        locations: [
+          { scope: "project", path: ".agents/mcp_config.json", attribution: "shared" },
+          { scope: "user", path: ".gemini/config/mcp_config.json", attribution: "shared" },
+        ],
+        entryDialect: {
+          stdio: { cwdKey: "cwd" },
+          remote: {
+            urlKey: { "streamable-http": "serverUrl" },
+            urlAliases: { "streamable-http": ["url"] },
+          },
+        },
+      });
+      expect(agent.instructions.native).toMatchObject({
+        nestedDiscovery: false,
+        ancestorDiscovery: "repository-root",
+        maxFileBytes: 24000,
+        importSyntax: "at-link",
+        locations: expect.arrayContaining(
+          [
+            "AGENTS.md",
+            "GEMINI.md",
+            ".agents/AGENTS.md",
+            ".agents/GEMINI.md",
+            ".gemini/config/AGENTS.md",
+            ".gemini/config/GEMINI.md",
+            ".gemini/AGENTS.md",
+            ".gemini/GEMINI.md",
+          ].map((path) => expect.objectContaining({ path, shape: "file" })),
+        ),
+      });
+      expect(agent.capabilities.hook.axm).toMatchObject({ status: "unsupported", writer: null });
+      expect(agent.permissions.axm.writer).toBeNull();
+    });
+  }
+
+  it("rejects aliases that make the reader's endpoint ambiguous", () => {
+    const capability = AGENTS_BY_ID.antigravity.capabilities["mcp-server"];
+    const native = capability.native;
+    if (!("entryDialect" in native) || native.entryDialect?.remote == null)
+      throw new Error("Antigravity remote dialect is required");
+    const { entryDialect } = native;
+    for (const key of ["serverUrl", "command"])
+      expect(() =>
+        decode({
+          ...capability,
+          native: {
+            ...native,
+            entryDialect: {
+              ...entryDialect,
+              remote: { ...entryDialect.remote, urlAliases: { "streamable-http": [key] } },
+            },
+          },
+        }),
+      ).toThrow();
+  });
+
   it("retains known readers when AXM cannot write them", () => {
     const original = AGENTS_BY_ID.cursor.capabilities["mcp-server"];
     const capability = decode({

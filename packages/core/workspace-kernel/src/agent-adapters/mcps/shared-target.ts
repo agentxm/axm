@@ -311,6 +311,13 @@ export const resolveSharedMcpTarget = (args: {
       detail: "one or more readers reject this remote transport",
     });
   }
+  if (remoteTransport === "sse" && dialects.some((dialect) => dialect.urlKey.sse === undefined))
+    return conflict({
+      members,
+      axis: "sse transport",
+      detail:
+        "Legacy SSE is unsupported by at least one reader. Configure a Streamable HTTP endpoint only if the server provides one.",
+    });
   const remoteShape = dialects.map((dialect) =>
     [
       dialect.urlKey[remoteTransport] ?? "",

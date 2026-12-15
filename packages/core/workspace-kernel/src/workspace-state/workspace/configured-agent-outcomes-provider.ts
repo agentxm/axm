@@ -1,3 +1,4 @@
+import type { ProjectionRowChange } from "../desired/lockfile/projections.js";
 import type { WorkspaceReadViewReaders } from "./read-contracts.js";
 export type { WorkspaceReadViewReaders } from "./read-contracts.js";
 /**
@@ -42,6 +43,8 @@ export class ConfiguredAgentOutcomesUnavailable extends Data.TaggedError(
 }> {}
 
 export interface ConfiguredExtensionObservation {
+  /** Current shared files whose generation would change solely with membership. */
+  readonly retainedRows?: ReadonlyArray<ProjectionRowChange>;
   readonly agentOutcomes: ReadonlyArray<ConfiguredAgentOutcome>;
   readonly nativeLocations: ReadonlyArray<NativeLocationOutcome>;
 }

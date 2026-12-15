@@ -1094,6 +1094,7 @@
             "workspace/agents-detected-declared": { "$ref": "#/definitions/LintRuleSeverity" },
             "workspace/agents-projections-stale": { "$ref": "#/definitions/LintRuleSeverity" },
             "workspace/instructions-source-present": { "$ref": "#/definitions/LintRuleSeverity" },
+            "workspace/instructions-byte-limit": { "$ref": "#/definitions/LintRuleSeverity" },
             "workspace/instructions-target-current": { "$ref": "#/definitions/LintRuleSeverity" },
             "workspace/instructions-target-unowned": { "$ref": "#/definitions/LintRuleSeverity" },
             "workspace/instructions-target-stale": { "$ref": "#/definitions/LintRuleSeverity" },

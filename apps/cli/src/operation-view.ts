@@ -63,6 +63,7 @@ import {
   operationNativeLocations,
   defaultOperationPresentation,
   deriveOperationOutcome,
+  plannedUnits,
   presentationOf,
   type JobStepArtifact,
   type JobStepArtifactReference,
@@ -400,9 +401,13 @@ const rowChildren = (
   },
   detailed: boolean,
 ): Lines => {
+  // An explicit user projection can succeed even when setup does not support it.
+  const personalSubagent = (outcome: { readonly reasonCode?: string }) =>
+    unit.artifact?.scope === "user" && outcome.reasonCode === "subagent-native-implementation";
   const outcomes = (unit.agentOutcomes ?? unit.artifact?.agentOutcomes ?? []).filter(
     (outcome) =>
       detailed ||
+      personalSubagent(outcome) ||
       outcome.outcome === "failed" ||
       outcome.outcome === "blocked" ||
       outcome.outcome === "unsupported",
@@ -440,7 +445,7 @@ const rowChildren = (
           outcome.outcome === "unsupported"
             ? "warn"
             : "dim",
-        text: `${outcome.agentId}: ${agentOutcome(outcome.outcome)}${outcome.path === undefined ? "" : ` at ${outcome.path}`}${outcome.reason === undefined || outcome.outcome === "projected" || outcome.outcome === "current" ? "" : ` (${cellReason(outcome.reason)})`}`,
+        text: `${outcome.agentId}: ${agentOutcome(outcome.outcome)}${outcome.path === undefined ? "" : ` at ${outcome.path}`}${outcome.reason === undefined || (!personalSubagent(outcome) && (outcome.outcome === "projected" || outcome.outcome === "current")) ? "" : ` (${cellReason(outcome.reason)})`}`,
       }),
     ),
   ];
@@ -1638,8 +1643,8 @@ export const planDoc = (
   const listed = steps.filter(
     (step) => step.artifact?.change !== "unchanged" || step.readiness !== "ready",
   );
-  const warned = steps.filter((step) => step.readiness === "warn");
-  const warnings = warned.reduce((total, step) => total + step.warnings.length, risks.length);
+  const units = plannedUnits(plan.jobs);
+  const warnings = countUnitStates(units).warnings + risks.length;
   const errors = steps.filter((step) => step.readiness === "error").length;
   const changeCounts = (["created", "updated", "removed"] as const).flatMap((change) => {
     const n = changing.filter((step) => step.artifact?.change === change).length;
@@ -1688,7 +1693,7 @@ export const planDoc = (
       ),
     ],
     conditions: [
-      ...groupedWarnings(warned),
+      ...groupedWarnings(units),
       ...risks.map((risk) => conditionDoc({ tone: "warn", title: risk.detail })),
     ],
     verdict: [

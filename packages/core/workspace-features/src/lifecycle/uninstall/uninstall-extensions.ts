@@ -14,6 +14,8 @@ import type { PlanSources } from "@agentxm/workspace-kernel/planning";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
+import * as Result from "effect/Result";
+import { removeMcpServerFromAgents } from "@agentxm/workspace-kernel/agent-adapters";
 import {
   proposeDesiredState,
   prepareUninstallArtifact,
@@ -395,6 +397,29 @@ const settleUninstallExtensions: <Execution>(
                   ),
                 ),
               };
+            }
+            // Preflight only a native entry the resulting graph will withdraw.
+            // The manager repeats this check on the live file before it writes.
+            if (
+              leafType === "mcp-server" &&
+              artifact.targets?.some((item) => item.unitId === "mcp-server:native-config-entry")
+            ) {
+              const location = yield* WorkspaceLocation;
+              const agents = yield* (yield* SettingsReader).configuredAgents;
+              const preview = yield* removeMcpServerFromAgents(agents, {
+                nativeDirectoryInputs: location.nativeDirectoryInputs,
+                workspaceRoot: location.baseDir,
+                scope: location.scope,
+                serverName: subject.name,
+                dryRun: true,
+              }).pipe(Effect.result);
+              if (Result.isFailure(preview))
+                return {
+                  label: step.label,
+                  subjects: [subject],
+                  readiness: "error" as const,
+                  errorMessage: conversion.toStepFailure(preview.failure).detail,
+                };
             }
             const retainedNativeOutputs = yield* captureRequiredNativeOutputs(
               proposal.after.nodes.flatMap((node) =>

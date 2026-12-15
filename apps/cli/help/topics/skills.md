@@ -79,6 +79,25 @@ To request strict Agent Skills conformance in `axm lint`, configure:
 These checks are opt-in for both acquired and authored content. AXM manifest,
 entry-point, integrity, and ownership checks remain enabled independently.
 
+## Antigravity discovery
+
+The App (`antigravity`) and CLI (`antigravity-cli`) share `.agents/skills`
+in a project and `~/.gemini/config/skills` for a user. AXM writes each
+destination once. The shared skills policy can also place the same skill in
+`~/.agents/skills`.
+
+For discovery, Antigravity looks first in the repository's personal
+customization directory, then in the workspace, then in
+`~/.gemini/config/skills` and finally in `~/.agents/skills`. The CLI gives
+`~/.gemini/antigravity-cli/skills` and `~/.gemini/skills` higher priority
+than all of these. Manifest exclusions do not hide those two roots.
+
+Check the source in the App's Customizations settings or the CLI's `/skills`
+panel. Give different implementations distinct names. Discovery order alone
+cannot tell you which same-name skill a slash command will expand. AXM does
+not resolve discovery manifests or execute Antigravity plugin overlays or
+Agent Plugins 1.1 packages.
+
 ## File references
 
 Within one skill, reference supporting files relative to the skill root (the

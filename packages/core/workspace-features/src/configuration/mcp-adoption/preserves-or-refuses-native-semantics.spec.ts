@@ -49,6 +49,38 @@ const inspect = (...sources: ReadonlyArray<McpNativeSource>) =>
   });
 
 describe("lossless native MCP import preflight", () => {
+  for (const id of ["antigravity", "antigravity-cli"] as const) {
+    it(`adopts one HTTP endpoint or an absolute native working directory for ${id}`, () => {
+      const url = "https://example.test/mcp";
+      for (const key of ["url", "serverUrl"]) {
+        const imported = inspect(source(id, { demo: { [key]: url, disabled: true } }));
+        expect(imported.conflicts).toEqual([]);
+        expect(imported.candidates[0]).toMatchObject({
+          enabled: false,
+          definition: { transport: "streamable-http", url },
+        });
+      }
+      const local = inspect(source(id, { demo: { command: "node", cwd: "/opt/tools" } }));
+      expect(local.candidates[0]?.definition).toMatchObject({
+        transport: "stdio",
+        command: "node",
+        cwd: { base: "absolute", path: "/opt/tools" },
+      });
+      for (const demo of [
+        { url, serverUrl: url },
+        { url, command: "node" },
+        { url, type: "sse" },
+        { url, oauth: {} },
+        { url, disabledTools: ["edit"] },
+        { command: "node", cwd: "." },
+      ]) {
+        const refused = inspect(source(id, { demo }));
+        expect(refused.candidates).toEqual([]);
+        expect(refused.conflicts).toHaveLength(1);
+      }
+    });
+  }
+
   it("retains literal values and decodes only the source host's references", () => {
     const result = inspect(
       source("opencode", {

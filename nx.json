@@ -115,7 +115,11 @@
     "projects": ["tag:release:cli"],
     "projectsRelationship": "fixed",
     "versionPlans": {
-      "ignorePatternsForPlanCheck": ["{projectRoot}/vitest*.config.ts"]
+      "ignorePatternsForPlanCheck": [
+        "{projectRoot}/vitest*.config.ts",
+        "apps/*/specs/*.component.spec.md",
+        "packages/*/*/specs/*.component.spec.md"
+      ]
     },
     "releaseTag": {
       "pattern": "cli-v{version}",

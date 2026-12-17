@@ -4,11 +4,13 @@ import type { Change, Status } from "./doc.js";
 export interface Glyphs {
   readonly outcomes: Readonly<Record<Change | Status, string>>;
   readonly separator: string;
+  readonly cancelled: string;
   readonly deferred: string;
   readonly keySeparator: string;
 }
 
 export const unicodeGlyphs: Glyphs = {
+  cancelled: "■",
   deferred: "○",
   keySeparator: " · ",
   outcomes: {
@@ -29,6 +31,7 @@ export const unicodeGlyphs: Glyphs = {
 };
 
 export const asciiGlyphs: Glyphs = {
+  cancelled: "-",
   deferred: "o",
   keySeparator: " | ",
   outcomes: {

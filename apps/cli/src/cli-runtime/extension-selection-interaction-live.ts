@@ -21,14 +21,13 @@ import {
 import { makeAppError } from "../app-error/index.js";
 import { extensionTypePresentation } from "../root/extension-type-presentation.js";
 import {
-  ask,
   askFailureFields,
   choiceDescription,
   count,
   discoveryDoc,
   writeGap,
   list,
-  writeMultiSelectHelp,
+  askMultiSelect,
   multiSelectOptions,
   Output,
   writeNote,
@@ -148,8 +147,9 @@ export const InstallSelectionLive = Layer.effect(InstallSelectionInteraction)(
             ...(screen.quiet ? [] : discoveryDoc(resolved)),
             ...discoveryDoc(`Found ${summary}`),
           ]);
-          yield* writeMultiSelectHelp(screen);
-          return yield* ask(screen, prompt, guard).pipe(Effect.tap(() => writeGap(screen)));
+          return yield* askMultiSelect(screen, prompt, guard).pipe(
+            Effect.tap(() => writeGap(screen)),
+          );
         }).pipe(
           Effect.mapError((error) =>
             error._tag === "QuestionCancelled"

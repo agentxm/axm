@@ -14,7 +14,7 @@ import {
   type SectionOptions,
 } from "./doc.js";
 import { fragment } from "./grammar.js";
-import { displayWidth } from "./width.js";
+import { displayWidth, truncateLine } from "./width.js";
 import { paintFields, paintLedger, paintTable } from "./paint-grid.js";
 import {
   COLUMN_GAP,
@@ -180,6 +180,22 @@ export const next =
     }),
     "",
   ];
+export const cancelledSelection =
+  (message: string): FormatLine =>
+  (style) => {
+    const { cancelled, keySeparator } = style.glyphs;
+    const suffix = `${keySeparator}Cancelled`;
+    const full = `${cancelled}  ${message}${suffix}`;
+    if (style.width === "unbounded" || displayWidth(full) <= style.width) return [dim(full, style)];
+    const subject = message.replace(/^Select /u, "");
+    const title = truncateLine(
+      subject,
+      style.width - displayWidth(cancelled + " " + suffix),
+      "...",
+    );
+    return [dim(`${cancelled} ${title}${suffix}`, style)];
+  };
+
 export const multiSelectHelp =
   (arrows: string): FormatLine =>
   (style, indent) => {
@@ -188,7 +204,8 @@ export const multiSelectHelp =
       keys.map((text) => ({ text: [{ text, copyable: true }] })),
       style.glyphs.keySeparator,
     );
-    return paintPrefixed(parts, style, { indent, first: "", tone: "dim" });
+    const hints = paintPrefixed(parts, style, { indent, first: "", tone: "dim" });
+    return hints.length > 2 ? [dim(`${arrows} Space Enter Esc`, style)] : hints;
   };
 
 export const summary =

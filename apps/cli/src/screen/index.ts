@@ -27,7 +27,7 @@ export {
   writeWarnings,
   writeNote,
   writeGap,
-  writeMultiSelectHelp,
+  askMultiSelect,
   writeInstruction,
   writeResult,
   writeCredential,

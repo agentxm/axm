@@ -175,16 +175,35 @@ export const canPrompt = (out: Destination) =>
     return facts.stderrIsTTY && facts.columns >= 20 && facts.rows >= 4;
   });
 
-export const ask = <A>(out: Destination, prompt: Prompt.Prompt<A>, guard: InteractiveGuard) =>
-  out.input.withPermit(
-    Effect.gen(function* () {
-      if (!(yield* canPrompt(out)) || Option.isNone(out.terminal))
-        return yield* promptRequired(guard);
-      return yield* out.diagnostic.withPermit(
-        runPrompt(prompt, out.terminal.value, out, out.facts, out.promptTheme),
-      );
-    }),
-  );
+const askPrompt =
+  (multiSelect: boolean) =>
+  <A>(out: Destination, prompt: Prompt.Prompt<A>, guard: InteractiveGuard) =>
+    out.input.withPermit(
+      Effect.gen(function* () {
+        if (!(yield* canPrompt(out)) || Option.isNone(out.terminal))
+          return yield* promptRequired(guard);
+        const { arrowUp, arrowDown } = out.promptTheme;
+        const picker = multiSelect
+          ? {
+              help: yield* render(out, [textFormat.multiSelectHelp(arrowUp + arrowDown)], "stderr"),
+              cancelled: render(out, [textFormat.cancelledSelection(guard.message)], "stderr"),
+            }
+          : undefined;
+        const intro = picker
+          ? write(out, "stderr", (out.quiet ? "" : "\n") + picker.help)
+          : Effect.void;
+        return yield* out.diagnostic.withPermit(
+          intro.pipe(
+            Effect.andThen(
+              runPrompt(prompt, out.terminal.value, out, out.facts, out.promptTheme, picker),
+            ),
+          ),
+        );
+      }),
+    );
+
+export const ask = askPrompt(false);
+export const askMultiSelect = askPrompt(true);
 
 const emit = (out: Destination, event: Parameters<typeof encodeMachineEvent>[0]) =>
   write(out, "stderr", encodeMachineEvent(event));
@@ -253,15 +272,6 @@ export const writeGap = (out: Destination) =>
     : Effect.flatMap(out.facts, ({ stderrIsTTY }) =>
         stderrIsTTY ? writeNote(out, "\n") : Effect.void,
       );
-
-export const writeMultiSelectHelp = (out: Destination) =>
-  writeGap(out).pipe(
-    Effect.andThen(
-      writeNote(out, [
-        textFormat.multiSelectHelp(out.promptTheme.arrowUp + out.promptTheme.arrowDown),
-      ]),
-    ),
-  );
 
 export const writeWarnings = (out: Destination, messages: ReadonlyArray<string>) =>
   Effect.forEach(

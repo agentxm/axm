@@ -7,7 +7,7 @@ import {
   list,
   headlineDoc,
   detailDoc,
-  writeMultiSelectHelp,
+  askMultiSelect,
   multiSelectOptions,
   Output,
   askFailureFields,
@@ -144,8 +144,7 @@ export const WorkspaceInitializationInteractionLive = Layer.effect(
         Effect.gen(function* () {
           const { rows } = yield* screen.facts;
           const pending = yield* PendingInstall;
-          yield* writeMultiSelectHelp(screen);
-          return yield* ask(screen, selectAgentsPrompt(facts, rows, pending), {
+          return yield* askMultiSelect(screen, selectAgentsPrompt(facts, rows, pending), {
             message: selectAgentsMessage,
           });
         }).pipe(Effect.mapError(toInteractionFailure)),

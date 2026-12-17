@@ -21,6 +21,7 @@ import { InstallSelectionLive } from "../cli-runtime/extension-selection-interac
 import { ResolvePlanInteractionLive } from "../cli-runtime/resolve-plan-interaction-live.js";
 
 import { TestFlagsLayer } from "../cli-flags/index.js";
+import { asciiGlyphs, unicodeGlyphs } from "./glyphs.js";
 import { Output, outputState } from "./output.js";
 import { makeTestOutputStreams } from "./streams.js";
 
@@ -34,7 +35,7 @@ export const specification = defineSpecification({
   requirement: "cli/interactions-retain-context-and-disposition",
   title: "Interactions retain their context and outcome",
   statement:
-    "AXM shall preserve review and required-action context before interaction controls, append each accepted answer or cancellation and each wait's truthful disposition, and keep input and foreground ownership exclusive while other observed work advances or settles. In normal interactive installs, AXM shall separate discovery, selection, review and outcome with one blank line between groups, keep keyboard hints beside their prompt, and align destination paths beneath the install summary.",
+    "AXM shall preserve review and required-action context before interaction controls, append each accepted answer or cancellation and each wait's truthful disposition, and keep input and foreground ownership exclusive while other observed work advances or settles. When a multi-select is cancelled, AXM shall replace its controls, hints and validation messages with one muted line naming the question and stating that it was cancelled. In normal interactive installs, AXM shall separate discovery, selection, review and outcome with one blank line between groups, keep keyboard hints beside their prompt, and align destination paths beneath the install summary.",
   class: "human-factors",
   role: "experience",
   goals: ["actionable-diagnostics", "safe-repetition"],
@@ -45,14 +46,20 @@ export const specification = defineSpecification({
   openQuestions: [],
 });
 
-const harness = (quiet = false) =>
+const harness = ({
+  quiet = false,
+  columns = 80,
+  rows = 4,
+  colors = false,
+  glyphs = unicodeGlyphs,
+} = {}) =>
   Effect.gen(function* () {
     const terminal = yield* TestTerminal.make();
     const streams = makeTestOutputStreams({
       stdoutIsTTY: true,
       stderrIsTTY: true,
-      columns: 80,
-      rows: 4,
+      columns,
+      rows,
     });
     const dependencies = Layer.mergeAll(
       streams.layer,
@@ -60,7 +67,7 @@ const harness = (quiet = false) =>
       TestFlagsLayer({ nonInteractive: false, quiet }),
     );
     const layer = Layer.provideMerge(
-      outputState({ colors: { stdout: false, stderr: false }, quiet }),
+      outputState({ colors: { stdout: false, stderr: colors }, glyphs, quiet }),
       dependencies,
     );
     return { layer, streams, terminal };
@@ -101,6 +108,69 @@ describe("durable interactions", () => {
 
   it.effect.each([
     {
+      columns: 80,
+      rows: 16,
+      validate: false,
+      colors: true,
+      glyphs: unicodeGlyphs,
+      line: "■  Select skills · Cancelled",
+    },
+    {
+      columns: 32,
+      rows: 6,
+      validate: true,
+      colors: false,
+      glyphs: asciiGlyphs,
+      line: "-  Select skills | Cancelled",
+    },
+    {
+      columns: 20,
+      rows: 12,
+      validate: true,
+      colors: true,
+      glyphs: unicodeGlyphs,
+      line: "■ skills · Cancelled",
+    },
+  ])("collapses a cancelled picker at $columns columns without losing discovery", (options) =>
+    Effect.gen(function* () {
+      const h = yield* harness(options);
+      const layer = Layer.provideMerge(InstallSelectionLive, h.layer);
+      yield* Effect.gen(function* () {
+        const selection = yield* InstallSelectionInteraction;
+        const candidates = Array.from({ length: 27 }, (_, index) => ({
+          type: "skill" as const,
+          name: `skill-${index}`,
+          description: Option.none(),
+          group: Option.none(),
+          brings: [],
+        }));
+        if (options.validate) {
+          yield* h.terminal.inputKey("down");
+          yield* h.terminal.inputKey("enter");
+        }
+        yield* h.terminal.inputKey("escape");
+        const error = yield* Effect.flip(selection.select(candidates, "acme/skills"));
+        expect(error._tag).toBe("InstallSelectionCancelled");
+        const bytes = h.streams.state.stderr.join("");
+        if (options.validate) expect(bytes).toContain("At least 1");
+        const terminal = yield* makeTerminalReplay({
+          columns: options.columns,
+          rows: options.rows,
+          convertEol: true,
+        });
+        yield* replayBytes(terminal, bytes);
+        const text = terminalTranscript(terminal);
+        expect(text).toMatch(/Resolved\s+acme\/skills\n[^\n]*Found 27 skills\n\n/u);
+        expect(text.split("\n\n").slice(1)).toEqual([options.line]);
+        const mark = terminal.buffer.active.getLine(text.split("\n").length - 1)?.getCell(0);
+        expect(Boolean(mark?.isDim())).toBe(options.colors);
+        expect(h.streams.state.stdout).toEqual([]);
+      }).pipe(Effect.provide(layer), Effect.scoped);
+    }),
+  );
+
+  it.effect.each([
+    {
       level: "confirmable",
       id: "source-change",
       detail: "The authored source will be replaced.",
@@ -114,7 +184,7 @@ describe("durable interactions", () => {
     },
   ] as const)("retains a required candidate and $level risk before quiet approval", (risk) =>
     Effect.gen(function* () {
-      const h = yield* harness(true);
+      const h = yield* harness({ quiet: true });
       const layer = Layer.provideMerge(ResolvePlanInteractionLive, h.layer);
       yield* Effect.gen(function* () {
         const screen = yield* Output;
@@ -207,7 +277,7 @@ describe("durable interactions", () => {
         `retains wait instructions and a truthful ending (quiet=${quiet}, fails=${fails})`,
         () =>
           Effect.gen(function* () {
-            const h = yield* harness(quiet);
+            const h = yield* harness({ quiet });
             yield* Effect.gen(function* () {
               const screen = yield* Output;
               yield* TestClock.setTime(10_000);

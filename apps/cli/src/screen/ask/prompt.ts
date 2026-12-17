@@ -5,7 +5,7 @@ import * as Effect from "effect/Effect";
 import * as Terminal from "effect/Terminal";
 import { systemError, isPlatformError } from "effect/PlatformError";
 import { type Channels, type TerminalSize, OutputWriteFailed, write } from "../streams.js";
-import { displayWidth, truncateLine } from "../width.js";
+import { displayRows, displayWidth, truncateLine } from "../width.js";
 import { QuestionCancelled } from "./question-cancelled.js";
 
 export const promptTheme = (colors: boolean, ascii: boolean): Prompt.Theme => {
@@ -37,13 +37,13 @@ export const promptTheme = (colors: boolean, ascii: boolean): Prompt.Theme => {
   };
 };
 
-/** Effect puts two bulk actions before the first selectable row. */
+/** Leave room for the hints, heading, wrapped bulk actions and validation. */
 export const multiSelectOptions = (message: string, total: string, rows: number) => ({
   message,
   selectAll: `Select all ${total}`,
   selectNone: "Clear selection",
   inverseSelection: "Invert selection",
-  maxPerPage: Math.max(3, rows - 6),
+  maxPerPage: Math.max(1, rows - 6),
 });
 
 const sentences = new Intl.Segmenter("en", { granularity: "sentence" });
@@ -63,17 +63,25 @@ export const choiceDescription = (
   return truncateLine(first, remaining, theme.ellipsis);
 };
 
-/** Effect owns input, completion, validation, cursor restoration and scoped raw mode.
- * Only change the display destination. A piped result must never contain a prompt.
- */
+// Effect draws validation below a saved cursor and returns to the last choice.
+// Count only rows up to that cursor. Erasing down also removes the validation.
+const clearPicker = (frame: string, columns: number) => {
+  const visible = frame.split("\u001b[s", 1)[0] ?? "";
+  const rows = visible.split("\n").reduce((n, line) => n + displayRows(line, columns).length, 0);
+  return "\r" + (rows > 1 ? `\u001b[${rows - 1}A` : "") + "\u001b[J";
+};
+
+/** Effect owns input, completion, validation, cursor restoration and scoped raw mode. */
 export const runPrompt = <A>(
   prompt: Prompt.Prompt<A>,
   terminal: Terminal.Terminal,
   channels: Channels,
   size: Effect.Effect<TerminalSize>,
   theme: Prompt.Theme,
-) =>
-  Prompt.run(prompt).pipe(
+  picker?: { readonly help: string; readonly cancelled: Effect.Effect<string> },
+) => {
+  let frame = "";
+  return Prompt.run(prompt).pipe(
     Effect.provideService(Prompt.Theme, theme),
     Effect.provideService(
       Terminal.Terminal,
@@ -81,19 +89,26 @@ export const runPrompt = <A>(
         ...terminal,
         columns: Effect.map(size, ({ columns }) => columns),
         rows: Effect.map(size, ({ rows }) => rows),
-        display: (text) =>
-          write(channels, "stderr", text).pipe(
+        display: (text) => {
+          // Cursor restoration and bells are separate writes, not new frames.
+          if (picker && text.includes("\n")) frame = text;
+          return write(channels, "stderr", text).pipe(
             Effect.mapError((cause) =>
               systemError({ _tag: "Unknown", module: "Terminal", method: "display", cause }),
             ),
-          ),
+          );
+        },
       }),
     ),
     Effect.provide([NodeFileSystem.layer, NodePath.layer]),
     Effect.catchTag("QuitError", () =>
-      write(channels, "stderr", "\nCancelled.\n").pipe(
-        Effect.andThen(Effect.fail(new QuestionCancelled({ message: "Question cancelled." }))),
-      ),
+      Effect.gen(function* () {
+        const text = picker
+          ? clearPicker(picker.help + frame, (yield* size).columns) + (yield* picker.cancelled)
+          : "\nCancelled.\n";
+        yield* write(channels, "stderr", text);
+        return yield* new QuestionCancelled({ message: "Question cancelled." });
+      }),
     ),
     // Prompt treats display failures as defects. Keep a failed channel typed at the CLI boundary.
     Effect.catchDefect((defect) =>
@@ -102,3 +117,4 @@ export const runPrompt = <A>(
         : Effect.die(defect),
     ),
   );
+};

@@ -16,7 +16,6 @@ export { configurationRefused } from "./errors.js";
 export { undetectedAgentOffer } from "./setup/agent-selection.js";
 
 export type {
-  InstructionSourceChoice,
   SetupAgentScan,
   SetupPlanDetail,
   SetupPlanRow,

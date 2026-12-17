@@ -15,7 +15,7 @@ export class WorkspaceInitializationCancelled extends Data.TaggedError(
   "WorkspaceInitializationCancelled",
 )<{ readonly message: string }> {}
 
-export interface InstructionSourceChoice {
+interface InstructionSourceChoice {
   readonly fileName: string;
   readonly exists: boolean;
   readonly lines: number;

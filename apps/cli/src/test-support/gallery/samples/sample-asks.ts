@@ -14,7 +14,7 @@ import {
 
 export const sampleAsks: ReadonlyArray<{
   readonly name: string;
-  readonly ask: (size: TerminalSize) => Prompt.Prompt<unknown>;
+  readonly ask: (size: TerminalSize, theme: Prompt.Theme) => Prompt.Prompt<unknown>;
 }> = [
   {
     name: "agents",
@@ -66,7 +66,7 @@ export const sampleAsks: ReadonlyArray<{
   },
   {
     name: "toolkit",
-    ask: (size) =>
+    ask: (size, theme) =>
       extensionSelection(
         [
           {
@@ -92,6 +92,7 @@ export const sampleAsks: ReadonlyArray<{
           },
         ],
         size,
+        theme,
       ).prompt,
   },
 ];

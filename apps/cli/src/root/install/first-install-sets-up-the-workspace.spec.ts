@@ -68,7 +68,7 @@ describe("First install where a person can answer", () => {
       yield* setUpInstall(writeSource(["review", "triage"]), screen);
 
       expect(screen.state.script.views).toEqual([
-        expect.stringContaining("Select at least one skill"),
+        expect.stringContaining("Select skills to install"),
         expect.stringContaining("Select agents to configure"),
         expect.stringContaining("Sync instructions to the selected agents?"),
         expect.stringContaining("Instructions source"),
@@ -80,7 +80,7 @@ describe("First install where a person can answer", () => {
         output.indexOf("Select agents to configure"),
       );
       expect(output).not.toContain("bundled AXM skill");
-      expect(output).toContain("Initialized workspace for claude-code");
+      expect(output).toContain("Initialized workspace for Claude Code");
       const settings: unknown = JSON.parse(fs.readFileSync("axm.json", "utf8"));
       expect(settings).toMatchObject({
         agents: ["claude-code"],
@@ -106,7 +106,7 @@ describe("First install where a person can answer", () => {
       );
 
       expect(screen.state.script.views).toEqual([
-        expect.stringContaining("Select at least one skill"),
+        expect.stringContaining("Select skills to install"),
         expect.stringContaining("Sync instructions to the selected agents?"),
         expect.stringContaining("Initialize workspace for 1 agent?"),
       ]);
@@ -146,7 +146,7 @@ describe("First install where a person can answer", () => {
 
       expect(failure).toMatchObject({ _tag: "InstallSelectionCancelled" });
       expect(screen.state.script.views).toEqual([
-        expect.stringContaining("Select at least one skill"),
+        expect.stringContaining("Select skills to install"),
       ]);
       expect(fs.readdirSync(".")).toEqual([]);
     }),

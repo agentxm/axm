@@ -3,6 +3,7 @@ import {
   writeNote,
   count,
   headlineDoc,
+  multiSelectHelp,
   multiSelectOptions,
   Output,
   askFailureFields,
@@ -41,7 +42,11 @@ type AgentFacts = Parameters<WorkspaceInitializationInteractionService["selectAg
 export const selectAgentsPrompt = (facts: AgentFacts, rows: number) => {
   const initial = new Set([...facts.configuredIds, ...facts.suggestedIds]);
   return Prompt.MultiSelect({
-    ...multiSelectOptions(`${selectAgentsMessage} (${String(initial.size)} preselected)`, rows),
+    ...multiSelectOptions(
+      `${selectAgentsMessage} (${String(initial.size)} preselected)`,
+      count(facts.allAgents.length, "agent"),
+      rows,
+    ),
     choices: facts.allAgents.map((agent) => ({
       title: agent.name,
       value: agent.id,
@@ -120,9 +125,13 @@ export const WorkspaceInitializationInteractionLive = Layer.effect(
 
     return {
       selectAgents: (facts) =>
-        Effect.flatMap(screen.facts, ({ rows }) =>
-          ask(screen, selectAgentsPrompt(facts, rows), { message: selectAgentsMessage }),
-        ).pipe(Effect.mapError(toInteractionFailure)),
+        Effect.gen(function* () {
+          const { rows } = yield* screen.facts;
+          yield* writeNote(screen, headlineDoc("dim", multiSelectHelp(screen.promptTheme)));
+          return yield* ask(screen, selectAgentsPrompt(facts, rows), {
+            message: selectAgentsMessage,
+          });
+        }).pipe(Effect.mapError(toInteractionFailure)),
       confirmInstructionSync: (options) =>
         ask(screen, instructionSyncPrompt(options), {
           message: confirmInstructionSyncMessage,

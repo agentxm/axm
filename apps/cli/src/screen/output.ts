@@ -8,7 +8,7 @@ import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import { Prompt } from "effect/cli";
-import { runPrompt } from "./ask/prompt.js";
+import { promptTheme, runPrompt } from "./ask/prompt.js";
 import { asciiGlyphs, unicodeGlyphs } from "./glyphs.js";
 
 import * as Context from "effect/Context";
@@ -95,6 +95,7 @@ interface Destination extends Channels {
   readonly colors: { readonly stdout: boolean; readonly stderr: boolean };
   readonly glyphs: Glyphs;
   readonly terminal: Option.Option<Terminal.Terminal>;
+  readonly promptTheme: Prompt.Theme;
   readonly facts: Effect.Effect<{
     readonly stdoutIsTTY: boolean;
     readonly stderrIsTTY: boolean;
@@ -124,13 +125,16 @@ export const outputState = (options: {
       const machine = options.machine === true;
       const stdoutIsTTY = !machine && (yield* stdio.stdoutIsTerminal);
       const stderrIsTTY = !machine && (yield* stdio.stderrIsTerminal);
+      const colors = options.colors ?? { stdout: false, stderr: false };
+      const glyphs = options.glyphs ?? unicodeGlyphs;
       return {
         stdio,
         machine,
         interactive: options.interactive ?? true,
         quiet: options.quiet === true,
-        colors: options.colors ?? { stdout: false, stderr: false },
-        glyphs: options.glyphs ?? unicodeGlyphs,
+        colors,
+        glyphs,
+        promptTheme: promptTheme(colors.stderr, glyphs === asciiGlyphs),
         terminal: yield* Effect.serviceOption(Terminal.Terminal),
         facts: Effect.map(size, (dimensions) => ({ ...dimensions, stdoutIsTTY, stderrIsTTY })),
         written: yield* Ref.make(false),
@@ -175,14 +179,7 @@ export const ask = <A>(out: Destination, prompt: Prompt.Prompt<A>, guard: Intera
       if (!(yield* canPrompt(out)) || Option.isNone(out.terminal))
         return yield* promptRequired(guard);
       return yield* out.diagnostic.withPermit(
-        runPrompt(
-          prompt,
-          out.terminal.value,
-          out,
-          out.facts,
-          out.colors.stderr,
-          out.glyphs === asciiGlyphs,
-        ),
+        runPrompt(prompt, out.terminal.value, out, out.facts, out.promptTheme),
       );
     }),
   );

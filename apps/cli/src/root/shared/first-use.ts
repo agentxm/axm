@@ -40,6 +40,7 @@ import { ExecutionDirectory } from "../../execution-directory.js";
 import { coerceConfigurationFailure } from "../../feature-errors.js";
 import { setupWorkspaceLayer, withWorkspace } from "../../runtime.js";
 
+import { agentDisplayName } from "../../operation-view.js";
 import { initTitleDoc } from "../init/view.js";
 import { formatDisplayPath } from "./display-path.js";
 
@@ -213,7 +214,7 @@ export const setUpFirstUse = (args: {
     const agentIds = transition.settings.agents ?? [];
     const outcome =
       agentIds.length > 0
-        ? `Initialized workspace for ${list(agentIds)}`
+        ? `Initialized workspace for ${list(agentIds.map(agentDisplayName))}`
         : "Initialized workspace without agents";
     yield* writeNote(screen, headlineDoc("ok", outcome)).pipe(Effect.mapError(screenFailure));
     const setUp: FirstUse = { _tag: "SetUp" };

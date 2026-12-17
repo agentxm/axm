@@ -14,6 +14,7 @@ import { scenarios, runScenario } from "./scenarios.js";
 
 export const browseFixtures = (fixtures: ReadonlyArray<GalleryFixture>, style: LabStyle) =>
   Effect.gen(function* () {
+    const theme = yield* Prompt.Theme;
     const flags = { ascii: style.glyphs === asciiGlyphs, plain: !style.colors };
     const choices = [
       ...scenarios.map((example) => ({
@@ -25,7 +26,7 @@ export const browseFixtures = (fixtures: ReadonlyArray<GalleryFixture>, style: L
         title: "Prompt " + sample.name,
         value: () =>
           resolveSize(Option.none()).pipe(
-            Effect.flatMap((size) => Prompt.run(sample.ask(size))),
+            Effect.flatMap((size) => Prompt.run(sample.ask(size, theme))),
             Effect.flatMap((answer) => Console.log(Formatter.format(answer))),
             Effect.catchTag("QuitError", () => Console.log("Cancelled.")),
           ),

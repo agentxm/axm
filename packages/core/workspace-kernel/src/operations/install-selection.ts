@@ -19,6 +19,8 @@ export interface InstallSelectionCandidate {
   readonly type: InstallableExtensionType;
   readonly name: string;
   readonly description: Option.Option<string>;
+  /** Source-relative path for distinguishing external skills with the same name. */
+  readonly sourcePath?: string;
   /** The source's own heading for the candidate, when the source sorts what it offers. */
   readonly group: Option.Option<string>;
   /**
@@ -48,6 +50,7 @@ export class InstallSelectionInteraction extends Context.Service<
   {
     readonly select: (
       candidates: ReadonlyArray<InstallSelectionCandidate>,
+      source: string,
     ) => Effect.Effect<
       ReadonlyArray<InstallSelectionCandidate>,
       InstallSelectionCancelled | InstallSelectionUnavailable

@@ -2169,7 +2169,7 @@ People and agents can find, install, update, and remove reusable extensions acro
 
 - Requirement: `cli/install/source-selection-is-one-question`
 - Owner: `cli`
-- Statement: Where a prompt can open and an install request leaves open what to take from a source, AXM shall state how many extensions of each type the source offers and then ask one question that lists them all under a heading for each type, Packs first, shall show the extensions a picked Pack brings as included without counting them among those picked, shall accept an answer only when at least one extension is picked, and shall change no workspace state when the question is cancelled.
+- Statement: Where a prompt can open and an install request leaves open what to take from a source, AXM shall identify the source when safe to display, state how many extensions of each type it offers, and ask one question listing all choices, Packs first. AXM shall distinguish types in a mixed list and same-name skills by source path, keep focused descriptions within the space left on the row, and show the extensions a picked Pack brings as included without counting them among those picked. AXM shall require at least one selection and leave workspace state unchanged on cancellation.
 - Class: human-factors
 - Role: experience
 - Product goals: `extension-adoption`, `workspace-intent-fidelity`
@@ -2178,7 +2178,7 @@ People and agents can find, install, update, and remove reusable extensions acro
 - Methods: example
 - Derived from: `cli/install/selects-requested-source-extensions`, `cli/interactions-retain-context-and-disposition`
 - Open questions: How should the question show an extension the workspace already desires, directly or through a Pack?
-- Limitation: The question is answered through the scripted terminal, which replays keys through the production reducer and view; the example does not establish the rendering in a real terminal emulator or from a remote Git source. Retires when: Add process-boundary evidence when an interactive terminal harness is allocated to the install route.
+- Limitation: The scripted terminal replays keys through the production prompt. These examples do not establish behavior with a remote Git source. Retires when: Exercise source selection against a remote Git fixture.
 - Source: [`apps/cli/src/root/install/source-selection-is-one-question.spec.ts`](../apps/cli/src/root/install/source-selection-is-one-question.spec.ts)
 
 ### Goal: knowledge-access

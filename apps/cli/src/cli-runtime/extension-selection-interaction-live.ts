@@ -1,4 +1,5 @@
 import { Prompt } from "effect/cli";
+import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -8,7 +9,9 @@ import {
   extensionTypeSentenceLabels,
   extensionTypeToPlural,
 } from "@agentxm/extension-model/unstable/extensions";
+import { redactCredentialText } from "@agentxm/host-primitives";
 import {
+  credentialFreeLocatorRecoveryValue,
   InstallSelectionCancelled,
   InstallSelectionInteraction,
   InstallSelectionUnavailable,
@@ -21,10 +24,14 @@ import { extensionTypePresentation } from "../root/extension-type-presentation.j
 import {
   ask,
   askFailureFields,
+  choiceDescription,
   count,
+  headlineDoc,
+  list,
+  multiSelectHelp,
   multiSelectOptions,
   Output,
-  truncateLine,
+  writeNote,
   type AskFailure,
   type TerminalSize,
 } from "../screen/index.js";
@@ -40,32 +47,44 @@ const selectionUnavailable = (error: AskFailure) => {
 const memberLabel = ({ type, name }: InstallSelectionMember) =>
   `${extensionTypeSentenceLabels[type]} ${name}`;
 
+// Source discovery already gives duplicate folders distinct installation keys.
+const skillFolder = ({ sourcePath, name }: InstallSelectionCandidate) =>
+  sourcePath?.split("/").at(-1) ?? name;
+
 /** Keep Pack contents visible even when Effect moves focus to another choice. */
 const candidateChoices = (
   candidates: ReadonlyArray<InstallSelectionCandidate>,
   byType: boolean,
   columns: number,
+  theme: Prompt.Theme,
 ) => {
   const packs = candidates.filter(({ brings }) => brings.length > 0);
+  const skills = Arr.groupBy(
+    candidates.filter(({ type }) => type === "skill"),
+    skillFolder,
+  );
   return candidates.map((candidate): Prompt.SelectChoice<InstallSelectionCandidate> => {
     const { type, name, group, brings, description } = candidate;
-    const heading = byType
-      ? extensionTypePluralLabels[extensionTypeToPlural[type]]
-      : Option.getOrUndefined(group);
-    const label = heading === undefined ? name : `${heading}/${name}`;
+    const folder = Option.getOrUndefined(group);
+    const qualified =
+      (skills[skillFolder(candidate)]?.length ?? 0) > 1 ? candidate.sourcePath : undefined;
+    const label = qualified?.replace(/\p{Cc}/gu, "?") ?? name;
+    const heading = byType ? extensionTypePluralLabels[extensionTypeToPlural[type]] : undefined;
+    const identity = heading === undefined ? label : `${heading}/${label}`;
+    const title =
+      brings.length === 0 ? identity : `${identity} includes ${brings.map(memberLabel).join(", ")}`;
     const includedBy = packs
       .filter((pack) => pack.brings.some((member) => member.type === type && member.name === name))
       .map(memberLabel);
+    const detail = [
+      ...(folder === undefined || qualified !== undefined ? [] : [`[${folder}]`]),
+      ...(includedBy.length === 0 ? [] : [`[in ${list(includedBy)}]`]),
+      ...Option.toArray(description),
+    ].join(" ");
     return {
-      title:
-        brings.length === 0 ? label : `${label} includes ${brings.map(memberLabel).join(", ")}`,
+      title,
       value: candidate,
-      description: [
-        ...(includedBy.length === 0 ? [] : [`in ${includedBy.join(", ")}`]),
-        ...Option.toArray(description).map((text) =>
-          truncateLine(text.replace(/\s+/gu, " ").trim(), columns * 2, "..."),
-        ),
-      ].join(", "),
+      description: choiceDescription(title, detail, columns, theme),
     };
   });
 };
@@ -77,13 +96,14 @@ const groupSummary = (candidates: ReadonlyArray<InstallSelectionCandidate>) => {
   }
   if (sizes.size <= 1) return "";
   if (sizes.size > 4) return ` in ${String(sizes.size)} groups`;
-  return `  ${[...sizes].map(([group, size]) => `${group} (${String(size)})`).join(", ")}`;
+  return ` in ${list([...sizes].map(([group, size]) => `${group} (${String(size)})`))}`;
 };
 
 /** One question across all offered types, with the same subject in unattended guidance. */
 export const extensionSelection = (
   candidates: ReadonlyArray<InstallSelectionCandidate>,
   { rows, columns }: TerminalSize,
+  theme: Prompt.Theme,
 ) => {
   const types = [...new Set(candidates.map(({ type }) => type))];
   const [first] = types;
@@ -91,7 +111,7 @@ export const extensionSelection = (
     types.length === 1 && first !== undefined ? extensionTypePresentation(first) : undefined;
   const noun = single?.noun ?? { singular: "extension", plural: "extensions" };
   const flag = single === undefined ? "their per-type flags" : `--${single.selectorFlag}`;
-  const message = `Select at least one ${noun.singular}`;
+  const message = `Select ${noun.plural} to install`;
   const offered = types
     .map((type) => {
       const { singular, plural } = extensionTypePresentation(type).noun;
@@ -102,12 +122,14 @@ export const extensionSelection = (
       );
     })
     .join(", ");
-  const summary = single === undefined ? offered : offered + groupSummary(candidates);
+  const summary =
+    single === undefined ? offered : offered + groupSummary(candidates).replace(/\p{Cc}/gu, "?");
   return {
+    summary,
     prompt: Prompt.MultiSelect({
-      ...multiSelectOptions(`${summary}\n${message}`, rows),
+      ...multiSelectOptions(message, count(candidates.length, noun.singular, noun.plural), rows),
       min: 1,
-      choices: candidateChoices(candidates, single === undefined, columns),
+      choices: candidateChoices(candidates, single === undefined, columns, theme),
     }),
     guard: {
       message,
@@ -120,10 +142,24 @@ export const InstallSelectionLive = Layer.effect(InstallSelectionInteraction)(
   Effect.gen(function* () {
     const screen = yield* Output;
     return {
-      select: (candidates: ReadonlyArray<InstallSelectionCandidate>) =>
-        Effect.flatMap(screen.facts, (size) => {
-          const { prompt, guard } = extensionSelection(candidates, size);
-          return ask(screen, prompt, guard);
+      select: (candidates: ReadonlyArray<InstallSelectionCandidate>, source: string) =>
+        Effect.gen(function* () {
+          const { prompt, guard, summary } = extensionSelection(
+            candidates,
+            yield* screen.facts,
+            screen.promptTheme,
+          );
+          const locator = credentialFreeLocatorRecoveryValue(source);
+          const resolved =
+            locator._tag === "Public" && !/\p{Cc}/u.test(locator.value)
+              ? `Resolved ${redactCredentialText(locator.value)}`
+              : "Resolved install source";
+          yield* writeNote(screen, [
+            ...(screen.quiet ? [] : headlineDoc("ok", resolved)),
+            ...headlineDoc("ok", `Found ${summary}`),
+            ...headlineDoc("dim", multiSelectHelp(screen.promptTheme)),
+          ]);
+          return yield* ask(screen, prompt, guard);
         }).pipe(
           Effect.mapError((error) =>
             error._tag === "QuestionCancelled"

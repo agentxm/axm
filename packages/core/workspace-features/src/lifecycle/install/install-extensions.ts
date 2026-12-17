@@ -316,9 +316,10 @@ const openedChoice = <Ref extends ExtensionRef, Settled, E0, R0>(
 
 const installSelection = <T extends InstallableExtensionType>(
   type: T,
+  source: string,
   selectors: ReadonlyArray<string>,
   { all, nonInteractive }: InstallExtensionsRequest,
-) => ({ type, selectors, all, nonInteractive });
+) => ({ type, source, selectors, all, nonInteractive });
 
 /** One source-backed type opened, retaining accepted identity for repeated requests. */
 const openSourceInstall = <T extends SourceInstallType>(
@@ -331,7 +332,7 @@ const openSourceInstall = <T extends SourceInstallType>(
     const parsedSource = yield* parseSourceInstallRequest(type, source, selectors);
     const names = selectors.length > 0 ? selectors : parsedSource.names;
     const parsed = { ...parsedSource, names };
-    const selection = installSelection(type, names, request);
+    const selection = installSelection(type, source, names, request);
     const { discovered, resolveSelected } = yield* openInstallCandidates(
       selection,
       parsed,
@@ -402,7 +403,7 @@ const openTypeChoice = (
           effectiveSelectors.length > 0
             ? effectiveSelectors
             : Option.toArray(Option.orElse(parsed.localName, () => parsed.serverName));
-        const selection = installSelection(type, effectiveSelectors, request);
+        const selection = installSelection(type, source, effectiveSelectors, request);
         const { discovered, resolveSelected } = yield* openInstallCandidates(
           selection,
           {
@@ -441,7 +442,7 @@ const openTypeChoice = (
         const sourceRequest = yield* resolvePackSourceRequest(parsed);
         const effectiveSelectors =
           selectors.length > 0 ? selectors : Option.toArray(sourceRequest.packName);
-        const selection = installSelection(type, effectiveSelectors, request);
+        const selection = installSelection(type, source, effectiveSelectors, request);
         const { discovered, resolveSelected, accepted } = yield* openInstallCandidates(
           selection,
           { ...sourceRequest, names: effectiveSelectors },
@@ -732,7 +733,7 @@ const settleLocatorInstall = (source: string, request: InstallExtensionsRequest)
           ? () => false
           : yield* selectAcrossSourceTypes(
               left.flatMap((choice): ReadonlyArray<ExtensionRef> => choice.discovered),
-              { all: request.all },
+              { all: request.all, source },
             );
       const chosen = yield* Effect.forEach(
         opened,
@@ -764,8 +765,8 @@ const withInstallSelectionInteraction = <A, E, R>(program: Effect.Effect<A, E, R
     const interaction = yield* InstallSelectionInteraction;
     return yield* program.pipe(
       Effect.provideService(InstallSelectionInteraction, {
-        select: (choices) =>
-          withLiveWorkspaceObservations(interaction.select(choices)).pipe(
+        select: (choices, source) =>
+          withLiveWorkspaceObservations(interaction.select(choices, source)).pipe(
             Effect.provideService(WorkspaceOperations, operations),
           ),
       }),

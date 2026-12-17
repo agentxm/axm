@@ -204,8 +204,8 @@ const run = Effect.gen(function* () {
               AXM_NO_UPDATE_CHECK: "1",
               TERM: "xterm-256color",
             },
-            firstInput: { awaiting: "Select All", send: " " },
-            actions: [{ awaiting: "Select None" }, { send: "\u0003" }],
+            firstInput: { awaiting: "Select all ", send: " " },
+            actions: [{ awaiting: "Clear selection" }, { send: "\u0003" }],
             awaitTimeout: 4000,
             exitTimeout: 3000,
           });

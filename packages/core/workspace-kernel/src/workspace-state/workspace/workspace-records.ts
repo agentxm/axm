@@ -176,7 +176,7 @@ export const makeWorkspaceRecords = (
         if (root !== undefined) {
           // The same name, kind and content directory that produce a canonical scanner row.
           // A lock row alone says nothing about whether the directory is still there.
-          if (yield* canonicalSubjectIsInstalled(root, type, name))
+          if (yield* canonicalSubjectIsInstalled(root, type, name, accepted))
             return { name, installed: true, paths: [path.relative(location.baseDir, root)] };
         }
       }

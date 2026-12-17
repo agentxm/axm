@@ -11,7 +11,7 @@ import { defineSpecification } from "@agentxm/specification-metadata";
 import { ReleaseAgePosture } from "@agentxm/workspace-kernel/resolution";
 import { layer as coreWorkspaceLayer } from "@agentxm/workspace-kernel/workspace-state/live";
 
-import { makeTestScreen } from "../../test-support/test-screen.js";
+import { makeTestScreen, rendered } from "../../test-support/test-screen.js";
 import {
   cliTestBuiltInSources,
   makeWorkspaceLifecycleTestContext,
@@ -22,7 +22,7 @@ export const specification = defineSpecification({
   requirement: "cli/install/source-selection-is-one-question",
   title: "Choosing what to install from a source is one question",
   statement:
-    "Where a prompt can open and an install request leaves open what to take from a source, AXM shall state how many extensions of each type the source offers and then ask one question that lists them all under a heading for each type, Packs first, shall show the extensions a picked Pack brings as included without counting them among those picked, shall accept an answer only when at least one extension is picked, and shall change no workspace state when the question is cancelled.",
+    "Where a prompt can open and an install request leaves open what to take from a source, AXM shall identify the source when safe to display, state how many extensions of each type it offers, and ask one question listing all choices, Packs first. AXM shall distinguish types in a mixed list and same-name skills by source path, keep focused descriptions within the space left on the row, and show the extensions a picked Pack brings as included without counting them among those picked. AXM shall require at least one selection and leave workspace state unchanged on cancellation.",
   class: "human-factors",
   role: "experience",
   goals: ["extension-adoption", "workspace-intent-fidelity"],
@@ -42,9 +42,8 @@ export const specification = defineSpecification({
   limitations: [
     {
       limitation:
-        "The question is answered through the scripted terminal, which replays keys through the production reducer and view; the example does not establish the rendering in a real terminal emulator or from a remote Git source.",
-      retirementCondition:
-        "Add process-boundary evidence when an interactive terminal harness is allocated to the install route.",
+        "The scripted terminal replays keys through the production prompt. These examples do not establish behavior with a remote Git source.",
+      retirementCondition: "Exercise source selection against a remote Git fixture.",
     },
   ],
 });
@@ -170,13 +169,20 @@ describe("Choosing what to install from a source", () => {
       const screen = makeTestScreen({ interactive: true });
       screen.state.script.keys.push(["down", "down", "space", "enter"]);
 
-      yield* install(writeSource(tempDir), screen);
+      const source = writeSource(tempDir);
+      yield* install(source, screen);
 
+      const output = rendered(screen.state);
+      expect(output).toContain(`Resolved ${source}`);
+      expect(output).toContain("Found 1 pack, 2 skills, 1 rule");
+      expect(output.indexOf("Found 1 pack")).toBeLessThan(
+        output.indexOf("Select extensions to install"),
+      );
       expect(screen.state.script.views).toHaveLength(1);
       const view = screen.state.script.views[0];
       for (const fact of [
-        "1 pack, 2 skills, 1 rule",
-        "Select at least one extension",
+        "Select all 4 extensions",
+        "Select extensions to install",
         "Packs/kit",
         "includes skill review",
         "Skills/lint",
@@ -206,11 +212,44 @@ describe("Choosing what to install from a source", () => {
 
       yield* install(source, screen).pipe(Effect.flip);
 
-      const opening = screen.state.docs.find(({ doc }) =>
-        doc.includes("Select at least one skill"),
-      );
+      const opening = screen.state.docs.find(({ doc }) => doc.includes("Select skills to install"));
       for (const name of names) expect(opening?.doc).toContain(name);
       expect(screen.state.script.views[0]).toContain("The review-1 skill.");
+    }),
+  );
+
+  it.effect("qualifies only duplicate skills and installs just the chosen source path", () =>
+    Effect.gen(function* () {
+      const source = path.join(tempDir, "upstream");
+      for (const [folder, name] of [
+        ["one", "draft"],
+        ["one", "review"],
+        ["two", "review"],
+      ] as const) {
+        const directory = path.join(source, folder, name);
+        fs.mkdirSync(directory, { recursive: true });
+        fs.writeFileSync(
+          path.join(directory, "SKILL.md"),
+          `---\nname: ${name}\ndescription: Review from ${folder}. More detail.\n---\n# ${folder}\n`,
+        );
+      }
+      const screen = makeTestScreen({ interactive: true });
+      screen.state.script.keys.push(["down", "down", "down", "down", "space", "enter"]);
+      yield* install(source, screen);
+      const view = screen.state.script.views[0];
+      expect(view).toContain("one/review");
+      expect(view).toContain("two/review");
+      expect(view).toContain("draft");
+      expect(view).not.toContain("one/draft");
+      expect(view).toContain("[one] Review from one.");
+      expect(view).not.toContain("More detail.");
+      const installed = fs.readdirSync(".claude/skills");
+      expect(installed).toHaveLength(1);
+      for (const name of installed) {
+        expect(fs.readFileSync(path.join(".claude/skills", name, "SKILL.md"), "utf8")).toContain(
+          "# two",
+        );
+      }
     }),
   );
 

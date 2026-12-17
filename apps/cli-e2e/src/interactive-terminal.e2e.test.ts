@@ -123,6 +123,37 @@ describe.skipIf(!ptyIsSupported)("the review gate under a pseudo-terminal", () =
 });
 
 describe.skipIf(!ptyIsSupported)("axm prompts under a pseudo-terminal", () => {
+  it("keeps a long skill description on its focused row in a narrow terminal", async () => {
+    const source = tempDir("axm-pty-skills-");
+    for (const name of ["draft", "review"]) {
+      const directory = path.join(source, name);
+      fs.mkdirSync(directory);
+      fs.writeFileSync(
+        path.join(directory, "SKILL.md"),
+        `---\nname: ${name}\ndescription: Write clear guidance for every contributor to the project. More detail.\n---\n`,
+      );
+    }
+    const result = await runCliUnderPty(["skills", "install", source], {
+      home: tempDir("axm-pty-home-"),
+      cwd: tempDir("axm-pty-workspace-"),
+      columns: 60,
+      rows: 16,
+      actions: [
+        { awaiting: "Select skills to install" },
+        { send: Keys.down.sequence },
+        { send: Keys.down.sequence },
+        { send: Keys.interrupt.sequence },
+      ],
+    });
+    const [opened, , focused] = result.actions;
+    expect(opened?.emitted, result.transcript).toContain("Select all 2 skills");
+    expect(focused?.emitted).toContain("Write clear guidance");
+    expect(focused?.emitted).toContain("…");
+    expect(focused?.emitted).not.toContain("to the project");
+    expect(result.exitCode, result.transcript).toBe(0);
+    expect(result.cursorRestored).toBe(true);
+  });
+
   it("decodes keys in the agent selection and restores the terminal on interrupt", async () => {
     const result = await runCliUnderPty(["init", "--scope", "project"], {
       home: tempDir("axm-pty-home-"),
@@ -140,9 +171,9 @@ describe.skipIf(!ptyIsSupported)("axm prompts under a pseudo-terminal", () => {
     });
     const [opened, , focused, toggled] = result.actions;
     expect(opened?.matched, result.transcript).toBe(true);
-    expect(opened?.emitted).toContain("Select All");
-    expect(focused?.emitted).toContain("☐");
-    expect(toggled?.emitted).toContain("☒");
+    expect(opened?.emitted).toContain("Select all ");
+    expect(focused?.emitted).toContain("○");
+    expect(toggled?.emitted).toContain("●");
 
     // Raw mode suppresses SIGINT, so the interrupt is the prompt's own quit
     // and the terminal has to come back from it.

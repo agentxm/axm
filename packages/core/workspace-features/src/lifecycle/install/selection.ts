@@ -65,18 +65,15 @@ const extensionRefDescription = (ref: ExtensionRef): Option.Option<string> => {
   }
 };
 
-/**
- * The folder a source keeps a skill's own folder in. A source that sorts its
- * skills into folders has said how it would have them read.
- */
+const skillSourcePath = (ref: ExtensionRef) => {
+  if (ref.type !== "skill") return undefined;
+  if (ref.refType === "local") return ref.sourceRelativePath;
+  if (ref.refType === "git-hosted" || ref.refType === "http") return ref.sourcePath;
+  return undefined;
+};
+
 const extensionRefFolder = (ref: ExtensionRef): Option.Option<string> => {
-  if (ref.type !== "skill") return Option.none();
-  const path =
-    ref.refType === "git-hosted" || ref.refType === "http"
-      ? ref.sourcePath
-      : ref.refType === "local"
-        ? ref.sourceRelativePath
-        : undefined;
+  const path = skillSourcePath(ref);
   const folder = path
     ?.split("/")
     .filter((segment) => segment.length > 0 && segment !== ".")
@@ -105,6 +102,7 @@ const selectorFlag = (type: InstallableExtensionType): string =>
 
 /** What a request decided before the source's contents were known. */
 export interface InstallSelectionRequest {
+  readonly source: string;
   readonly type: InstallableExtensionType;
   /** Names, `*` patterns, or exact external skill paths; an empty list means nothing was named. */
   readonly selectors: ReadonlyArray<string>;
@@ -118,10 +116,7 @@ export interface InstallSelectionRequest {
  * provide additional exact selectors, including when considering a retained package. */
 export const matchesInstallSelector = (ref: ExtensionRef, selector: string): boolean => {
   if (matchesPattern(selector, extensionRefName(ref))) return true;
-  if (ref.type === "skill") {
-    if (ref.refType === "local") return selector === ref.sourceRelativePath;
-    if (ref.refType === "git-hosted" || ref.refType === "http") return selector === ref.sourcePath;
-  }
+  if (selector === skillSourcePath(ref)) return true;
   if (
     ref.type === "mcp-server" &&
     (ref.refType === "local" || ref.refType === "git-hosted") &&
@@ -177,7 +172,7 @@ export const selectInstallRefs = <Ref extends ExtensionRef>(
       });
     }
 
-    const selected = yield* askFor(offered);
+    const selected = yield* askFor(offered, request.source);
     return offered.filter((ref) => isSelected(selected, ref));
   });
 
@@ -212,26 +207,25 @@ const packMembers = (pack: PackRef): ReadonlyArray<InstallSelectionMember> =>
     ];
   });
 
-const candidatesFor = (
-  refs: ReadonlyArray<ExtensionRef>,
-): ReadonlyArray<InstallSelectionCandidate> => {
-  const groupOf = extensionRefGrouping(refs);
-  return refs.map((ref) => ({
-    type: ref.type,
-    name: extensionRefName(ref),
-    description: extensionRefDescription(ref),
-    group: groupOf(ref),
-    brings: ref.type === "pack" ? packMembers(ref) : [],
-  }));
-};
-
 const isSelected = (selected: ReadonlyArray<InstallSelectionMember>, ref: ExtensionRef): boolean =>
   selected.some(({ type, name }) => type === ref.type && name === extensionRefName(ref));
 
-const askFor = (refs: ReadonlyArray<ExtensionRef>) =>
+const askFor = (refs: ReadonlyArray<ExtensionRef>, source: string) =>
   Effect.gen(function* () {
     const interaction = yield* InstallSelectionInteraction;
-    return yield* interaction.select(candidatesFor(refs));
+    const groupOf = extensionRefGrouping(refs);
+    const candidates = refs.map((ref): InstallSelectionCandidate => {
+      const sourcePath = skillSourcePath(ref);
+      return {
+        type: ref.type,
+        name: extensionRefName(ref),
+        description: extensionRefDescription(ref),
+        ...(sourcePath === undefined ? {} : { sourcePath }),
+        group: groupOf(ref),
+        brings: ref.type === "pack" ? packMembers(ref) : [],
+      };
+    });
+    return yield* interaction.select(candidates, source);
   });
 
 /**
@@ -244,7 +238,7 @@ const askFor = (refs: ReadonlyArray<ExtensionRef>) =>
  */
 export const selectAcrossSourceTypes = (
   refs: ReadonlyArray<ExtensionRef>,
-  request: Pick<InstallSelectionRequest, "all">,
+  request: Pick<InstallSelectionRequest, "all" | "source">,
 ): Effect.Effect<
   (ref: ExtensionRef) => boolean,
   InstallSelectionCancelled | InstallSelectionUnavailable,
@@ -262,6 +256,6 @@ export const selectAcrossSourceTypes = (
       return (ref: ExtensionRef) =>
         offered.includes(ref) && (ref.type === "pack" || !isSelected(brought, ref));
     }
-    const selected = yield* askFor(listed);
+    const selected = yield* askFor(listed, request.source);
     return (ref: ExtensionRef) => offered.includes(ref) && isSelected(selected, ref);
   });

@@ -112,6 +112,7 @@ const third = rule("safe-network");
 const neverPrompts = (reason: string) =>
   Effect.provideService(InstallSelectionInteraction, { select: () => Effect.die(reason) });
 
+const source = "/fixture/source";
 const unattended = { all: false, nonInteractive: true } as const;
 
 describe("install source selection", () => {
@@ -158,6 +159,7 @@ describe("install source selection", () => {
       ] as const) {
         const selected = yield* selectInstallRefs(refs, {
           type: "mcp-server",
+          source,
           selectors: [selector],
           ...unattended,
         }).pipe(neverPrompts("An exact plugin component must not prompt"));
@@ -169,6 +171,7 @@ describe("install source selection", () => {
     Effect.gen(function* () {
       const selected = yield* selectInstallRefs([], {
         type: "rule",
+        source,
         selectors: [],
         ...unattended,
       }).pipe(neverPrompts("An empty source must not prompt"));
@@ -180,6 +183,7 @@ describe("install source selection", () => {
     Effect.gen(function* () {
       const selected = yield* selectInstallRefs([first, second, third], {
         type: "rule",
+        source,
         selectors: ["safe-network", "safe-*", "safe-shell"],
         ...unattended,
       }).pipe(neverPrompts("An explicit selection must not prompt"));
@@ -233,6 +237,7 @@ describe("install source selection", () => {
       } satisfies SkillExtensionRef;
       const selected = yield* selectInstallRefs([git, other, release, archive, local], {
         type: "skill",
+        source,
         selectors: ["git/review", "local/review", "archive/review"],
         ...unattended,
       }).pipe(neverPrompts("Exact paths must not prompt"));
@@ -244,6 +249,7 @@ describe("install source selection", () => {
     Effect.gen(function* () {
       const selected = yield* selectInstallRefs([first, second], {
         type: "rule",
+        source,
         selectors: ["missing", "commit-style"],
         all: true,
         nonInteractive: false,
@@ -280,6 +286,7 @@ describe("install source selection", () => {
     Effect.gen(function* () {
       const failure = yield* selectInstallRefs(refs, {
         type,
+        source,
         selectors: ["missing", "other-*"],
         all: true,
         nonInteractive: false,
@@ -322,6 +329,7 @@ describe("install source selection", () => {
       Effect.gen(function* () {
         const failure = yield* selectInstallRefs(refs, {
           type,
+          source,
           selectors: [],
           ...unattended,
         }).pipe(neverPrompts("Non-interactive selection must not prompt"), Effect.flip);
@@ -334,6 +342,7 @@ describe("install source selection", () => {
     Effect.gen(function* () {
       const selected = yield* selectInstallRefs([first, second], {
         type: "rule",
+        source,
         selectors: [],
         all: true,
         nonInteractive: true,
@@ -350,6 +359,7 @@ describe("install source selection", () => {
       ];
       const selected = yield* selectInstallRefs(offered, {
         type: "skill",
+        source,
         selectors: [],
         all: false,
         nonInteractive: false,
@@ -404,6 +414,7 @@ describe("install source selection", () => {
       }));
       yield* selectInstallRefs(offered, {
         type: "skill",
+        source,
         selectors: [],
         all: false,
         nonInteractive: false,
@@ -435,6 +446,7 @@ describe("install source selection", () => {
     Effect.gen(function* () {
       const selected = yield* selectInstallRefs(refs, {
         type,
+        source,
         selectors: [],
         all: false,
         nonInteractive: false,
@@ -457,6 +469,7 @@ describe("install source selection", () => {
     Effect.gen(function* () {
       const failure = yield* selectInstallRefs([first, second], {
         type: "rule",
+        source,
         selectors: [],
         all: false,
         nonInteractive: false,
@@ -476,6 +489,7 @@ describe("install source selection", () => {
       const held = acquired(skill("audit-skill", Option.none()), "skills");
       const all = yield* selectInstallRefs([own, held], {
         type: "skill",
+        source,
         selectors: [],
         all: true,
         nonInteractive: true,
@@ -484,6 +498,7 @@ describe("install source selection", () => {
 
       const asked = yield* selectInstallRefs([own, held], {
         type: "skill",
+        source,
         selectors: [],
         all: false,
         nonInteractive: false,
@@ -499,6 +514,7 @@ describe("install source selection", () => {
 
       const named = yield* selectInstallRefs([own, held], {
         type: "skill",
+        source,
         selectors: ["audit-skill"],
         ...unattended,
       }).pipe(neverPrompts("A named extension must not prompt"));
@@ -510,7 +526,7 @@ describe("install source selection", () => {
     Effect.gen(function* () {
       const failure = yield* selectInstallRefs(
         [acquired(skill("audit-skill", Option.none()), "skills")],
-        { type: "skill", selectors: [], all: true, nonInteractive: true },
+        { source, type: "skill", selectors: [], all: true, nonInteractive: true },
       ).pipe(neverPrompts("--all selection must not prompt"), Effect.flip);
       expect(failure).toBeInstanceOf(OperationRefused);
       expect(failure).toMatchObject({
@@ -537,7 +553,7 @@ describe("install source selection", () => {
     it.effect("asks once, Packs first, naming what each Pack brings", () =>
       Effect.gen(function* () {
         let asked = 0;
-        const takes = yield* selectAcrossSourceTypes(everything, { all: false }).pipe(
+        const takes = yield* selectAcrossSourceTypes(everything, { source, all: false }).pipe(
           Effect.provideService(InstallSelectionInteraction, {
             select: (candidates) => {
               asked += 1;
@@ -567,7 +583,7 @@ describe("install source selection", () => {
 
     it.effect("--all takes every Pack and every extension no Pack brings", () =>
       Effect.gen(function* () {
-        const takes = yield* selectAcrossSourceTypes(everything, { all: true }).pipe(
+        const takes = yield* selectAcrossSourceTypes(everything, { source, all: true }).pipe(
           neverPrompts("--all selection must not prompt"),
         );
         expect(everything.filter(takes)).toEqual([lint, style, kit]);
@@ -576,7 +592,7 @@ describe("install source selection", () => {
 
     it.effect("takes nothing from a source that offers nothing of its own", () =>
       Effect.gen(function* () {
-        const takes = yield* selectAcrossSourceTypes([held], { all: false }).pipe(
+        const takes = yield* selectAcrossSourceTypes([held], { source, all: false }).pipe(
           neverPrompts("Nothing is offered, so nothing is asked"),
         );
         expect([held].filter(takes)).toEqual([]);
@@ -604,7 +620,10 @@ describe("install source selection", () => {
         ...rule("style"),
         rule: { name: rule("style").name, description: "House style" },
       };
-      yield* selectAcrossSourceTypes([server, guard, notes, style, first], { all: false }).pipe(
+      yield* selectAcrossSourceTypes([server, guard, notes, style, first], {
+        source,
+        all: false,
+      }).pipe(
         Effect.provideService(InstallSelectionInteraction, {
           select: (candidates) => {
             expect(candidates.map(({ name, description }) => [name, description])).toEqual([
@@ -656,6 +675,7 @@ describe("install source selection", () => {
           let groups: ReadonlyArray<Option.Option<string>> = [];
           yield* selectInstallRefs(refs, {
             type: "skill",
+            source,
             selectors: [],
             all: false,
             nonInteractive: false,
@@ -683,7 +703,7 @@ describe("install source selection", () => {
     Effect.gen(function* () {
       const failure = yield* selectInstallRefs(
         [acquired(skill("audit-skill", Option.none()), "skills")],
-        { type: "skill", selectors: [], all: false, nonInteractive: false },
+        { source, type: "skill", selectors: [], all: false, nonInteractive: false },
       ).pipe(neverPrompts("Nothing is offered, so nothing is asked"), Effect.flip);
       expect(failure).toMatchObject({ category: "not_found" });
     }),
@@ -717,7 +737,7 @@ describe("install source selection", () => {
         type: "pack",
         pack: { name: base.name, dependencies: { "@publisher/skills/review": range } },
       };
-      yield* selectAcrossSourceTypes([review, local, released], { all: false }).pipe(
+      yield* selectAcrossSourceTypes([review, local, released], { source, all: false }).pipe(
         Effect.provideService(InstallSelectionInteraction, {
           select: (candidates) => {
             expect(candidates.map(({ name, brings }) => [name, brings])).toEqual([

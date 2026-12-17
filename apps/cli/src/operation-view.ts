@@ -1033,7 +1033,7 @@ export const resolutionAgentCoverage = (
   return scope === undefined ? undefined : { agents, scope };
 };
 
-const agentDisplayName = (id: string): string =>
+export const agentDisplayName = (id: string): string =>
   isConfigurableAgentId(id) ? AGENT_DESCRIPTORS[id].name : id;
 
 /** Summarize only new, unversioned skills written to one shared directory. */

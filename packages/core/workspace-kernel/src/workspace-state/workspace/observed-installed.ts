@@ -28,8 +28,16 @@ export const canonicalSubjectIsInstalled = (
   root: string,
   type: InstallableExtensionType,
   name: string,
+  accepted?: LockEntry,
 ) =>
   Effect.gen(function* () {
+    // Portable packages keep their upstream layout. The accepted tree identifies
+    // that exact payload even when it contains several plugin components.
+    if (accepted !== undefined && extensionPathSourceFromLockEntry(accepted).portable) {
+      return (
+        accepted.identity.name === name && (yield* observedTreeMatchesAccepted(root, accepted))
+      );
+    }
     const capture = yield* workspaceExtensionManifestCapture(root, type);
     if (Result.isFailure(capture.result) || capture.result.success.manifest.name !== name)
       return false;
@@ -58,12 +66,5 @@ export const publishedCanonicalIsInstalled = (
       toExtensionTypePlural(type),
       accepted.identity.name,
     ).canonicalPath;
-    // Portable packages keep their upstream layout. The accepted tree identifies
-    // that exact payload even when it contains several plugin components.
-    if (source.portable) {
-      return (
-        accepted.identity.name === name && (yield* observedTreeMatchesAccepted(root, accepted))
-      );
-    }
-    return yield* canonicalSubjectIsInstalled(root, type, name);
+    return yield* canonicalSubjectIsInstalled(root, type, name, accepted);
   });

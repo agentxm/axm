@@ -33,6 +33,7 @@ import type { Source } from "@agentxm/extension-model/unstable/sources/types";
 import { printSourceParams } from "@agentxm/extension-model/unstable/sources/printer";
 import { isWorkspaceSourceLocator } from "@agentxm/extension-model/unstable/sources/workspace";
 import type { VersionRange } from "@agentxm/extension-model/unstable/version-constraints";
+import { makeWorkspaceObservation } from "../operations/index.js";
 import { resolveSource, SourceHostProviders, WorkspaceCatalog } from "../sources/index.js";
 import type { SourceFindOptions, SourceResolutionFailure } from "../sources/index.js";
 import {
@@ -64,14 +65,21 @@ const readConfiguredReleaseAgeEvaluation = (evaluatedAt: DateTime.Utc) =>
     } satisfies ReleaseAgeEvaluation;
   });
 
+// Nested preparations, including each replacement in a migration, use the
+// same cutoff as the surrounding candidate. A fresh preparation reads anew.
+const releaseAgeCutoff = makeWorkspaceObservation<DateTime.Utc, never>("documents")(
+  "release-age",
+  DateTime.now,
+);
+
 /** A concrete evaluation for callers already selecting Registry releases. */
 export const makeConfiguredReleaseAgeEvaluation = () =>
-  Effect.flatMap(DateTime.now, readConfiguredReleaseAgeEvaluation);
+  Effect.flatMap(releaseAgeCutoff, readConfiguredReleaseAgeEvaluation);
 
 /** One preparation cutoff; settings policy is read only when selection needs it. */
 export const makeConfiguredReleaseAgePolicy = () =>
   Effect.gen(function* () {
-    const evaluatedAt = yield* DateTime.now;
+    const evaluatedAt = yield* releaseAgeCutoff;
     const settings = yield* SettingsReader;
     const mode = yield* ReleaseAgePosture;
     const read = yield* Effect.cached(
@@ -122,7 +130,7 @@ const resolveConfiguredWorkspaceRef = (name: string, source: string, expectedTyp
  * Turn a Registry selection into a resolved reference and its policy evidence. Unavailable,
  * conflicting or held releases fail resolution.
  */
-export const settleRegistryResolution = (resolution: ConfiguredRegistryResolution) =>
+export const settleRegistryResolution = (resolution: ConfiguredRegistryResolution, root?: string) =>
   Effect.gen(function* () {
     if (resolution.kind === "not_found") {
       return yield* new ExtensionResolutionFailed({
@@ -152,10 +160,11 @@ export const settleRegistryResolution = (resolution: ConfiguredRegistryResolutio
     const { holdbacks, bypasses } = releaseAgeRecords(
       {
         target: resolution.target,
+        ...(root === undefined ? {} : { dependencyPath: [root, resolution.target] }),
+        currentVersion: resolution.acceptedVersion,
         requestedRange: Option.getOrUndefined(resolution.versionRange),
       },
       resolution,
-      resolution.ref.version,
     );
     return {
       ref: resolution.ref,

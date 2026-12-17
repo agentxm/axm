@@ -56,17 +56,17 @@ const withPlannedAgentOutcomes = <Requirements, Output>(
             }
           : outcome,
       );
-      const reporting = {
-        agentOutcomes,
-        ...(step.artifact === undefined ? {} : { artifact: { ...step.artifact, agentOutcomes } }),
-      };
-      if (step.readiness === "error") return { ...step, ...reporting };
+      const reported =
+        step.artifact === undefined
+          ? { ...step, agentOutcomes }
+          : { ...step, agentOutcomes, artifact: { ...step.artifact, agentOutcomes } };
+      if (reported.readiness === "error") return reported;
       const obstruction = agentOutcomes.find(
         ({ outcome }) => outcome === "blocked" || outcome === "failed",
       );
       if (obstruction !== undefined)
-        return { ...step, ...reporting, readiness: "error", errorMessage: obstruction.reason };
-      return { ...step, ...reporting };
+        return { ...reported, readiness: "error", errorMessage: obstruction.reason };
+      return reported;
     }),
   })),
 });

@@ -3,7 +3,9 @@ import * as Option from "effect/Option";
 import { describe, expect, it } from "@effect/vitest";
 import { afterEach } from "vitest";
 
-import { releaseAgeDoc } from "./operation-output.js";
+import { makeOperationResolution } from "@agentxm/workspace-kernel/operations";
+import { releaseAgeDoc } from "./release-age-output.js";
+import { toPlanResolutionResult } from "./operation-output.js";
 import { paintText } from "./screen/paint-text.js";
 import { getAppError, withCommandRoute } from "./test-support/test-helpers.js";
 import { handleInstall } from "./root/install/handler.js";
@@ -19,7 +21,7 @@ export const specification = defineSpecification({
   requirement: "cli/withheld-releases-name-recovery-from-the-emitting-command",
   title: "Minimum release-age decisions state their outcome and recovery",
   statement:
-    "When a command holds, refuses, or explicitly allows an otherwise-too-young release under the minimum release age, its diagnostic shall state that observable outcome before the policy mechanism, preserve the release and timing evidence, name recovery routes reachable from the emitting command when action is required, shall not name a command the operator did not run, and shall not report a release as allowed into the workspace when the unit it names did not commit.",
+    "When a command holds, refuses, or explicitly allows an otherwise-too-young release under the minimum release age, its diagnostic shall state that observable outcome before the policy mechanism, preserve the release and timing evidence, name recovery routes reachable from the emitting command when action is required, and avoid naming any command the operator did not run. Machine and detailed output shall retain each exemption evaluation. Ordinary output shall announce only a proposed new release in preview or a newly accepted release after a surviving commit, including releases supplied through Packs.",
   class: "functional",
   role: "experience",
   goals: ["actionable-diagnostics"],
@@ -220,65 +222,94 @@ describe("A release withheld by the minimum release age", () => {
       }),
   );
 
-  it.effect("states that an exempt release was allowed before naming the exemption", () =>
-    Effect.gen(function* () {
-      const workspace = yield* allowedNewerRelease(cleanups);
+  it.effect(
+    "announces a new exemption conditionally in preview, once on apply and never again on convergence",
+    () =>
+      Effect.gen(function* () {
+        const workspace = yield* allowedNewerRelease(cleanups);
 
-      yield* handleUpdate({ source: Option.none(), reinstall: false, preview: false }).pipe(
-        Effect.provide(workspace.layer),
-      );
+        const update = (preview: boolean) =>
+          handleUpdate({ source: Option.none(), reinstall: false, preview }).pipe(
+            Effect.provide(workspace.layer),
+          );
 
-      const rendered = renderedText(workspace);
-      expect(rendered).toContain("1 release allowed before the 24h minimum release age");
-      expect(rendered).toContain(`${FQN} 2.0.0`);
-      expect(rendered).toContain("published");
-      expect(rendered).toContain("Allowed by project minimumReleaseAgeExclude");
-      expect(rendered).toContain("otherwise held until");
-      expect(rendered).not.toContain("release skipped");
-      expect(rendered).not.toContain(`Selected ${FQN}`);
-    }),
+        yield* update(true);
+        expect(renderedText(workspace)).toContain(
+          "1 release would be allowed before the 24h minimum release age",
+        );
+        workspace.streams?.log.splice(0);
+
+        yield* update(false);
+        const rendered = renderedText(workspace);
+        expect(rendered).toContain("1 release allowed before the 24h minimum release age");
+        expect(rendered).toContain(`${FQN} 2.0.0`);
+        expect(rendered).toContain("published");
+        expect(rendered).toContain("Allowed by project minimumReleaseAgeExclude");
+        expect(rendered).toContain("otherwise held until");
+        expect(rendered).not.toContain("release skipped");
+        expect(rendered).not.toContain(`Selected ${FQN}`);
+
+        workspace.streams?.log.splice(0);
+        yield* update(false);
+        expect(renderedText(workspace)).not.toContain("allowed before");
+        expect(renderedText(workspace)).not.toContain(EXEMPTION);
+      }),
   );
 
-  it("says nothing was allowed in when the unit that would have taken it failed", () => {
-    const evidence = {
-      holdbacks: [],
-      releaseAgeBypasses: [
+  it.each(["failed", "rolled-back", "unchanged", "skipped", "interrupted"] as const)(
+    "preserves exemption evidence without claiming admission for a %s Pack unit",
+    (state) => {
+      const result = toPlanResolutionResult(
+        makeOperationResolution({
+          name: "Update",
+          description: Option.none(),
+          mode: "apply",
+          atomicity: { declared: "closure-atomic", applied: "closure-atomic" },
+          units: [
+            { id: "pack:toolkit", label: "packs/toolkit", state },
+            { id: "rule:reviewer", label: "rules/reviewer", state: "committed" },
+          ],
+          releaseAge: {
+            evaluatedAt: "2026-09-21T18:00:00Z",
+            holdbacks: [],
+            bypasses: [
+              {
+                packageKey: "private-source",
+                proposedBy: ["pack:toolkit"],
+                reason: "minimum-release-age",
+                target: FQN,
+                dependencyPath: ["@acme/packs/toolkit", FQN],
+                candidateVersion: "2.0.0",
+                publishedAt: "2026-09-21T16:44:17.865Z",
+                eligibleAt: "2026-09-22T16:44:17.865Z",
+                minimumReleaseAgeSeconds: 86_400,
+                bypassCause: "exclude",
+                exemptionScope: "project",
+              },
+            ],
+          },
+        }),
+      );
+      expect(result.releaseAgeBypasses).toMatchObject([
         {
-          reason: "minimum-release-age" as const,
+          admission: "evaluated",
           target: FQN,
-          dependencyPath: [FQN],
           candidateVersion: "2.0.0",
-          publishedAt: "2026-09-21T16:44:17.865Z",
-          eligibleAt: "2026-09-22T16:44:17.865Z",
-          minimumReleaseAgeSeconds: 86_400,
-          bypassCause: "exclude" as const,
-          exemptionScope: "project" as const,
+          exemptionScope: "project",
         },
-      ],
-    };
-    const name = FQN.split("/").at(-1) ?? FQN;
-    const allowed = paintText(
-      releaseAgeDoc({ command: ["update"], arguments: [] }, evidence, { unsettled: new Set() }),
-      {
+      ]);
+      expect(result.releaseAgeBypasses?.[0]).not.toHaveProperty("packageKey");
+      expect(result.releaseAgeBypasses?.[0]).not.toHaveProperty("proposedBy");
+      expect(releaseAgeDoc(undefined, result)).toEqual([]);
+      const verbose = paintText(releaseAgeDoc(undefined, result, { detailed: true }), {
         width: 100,
         colors: false,
-      },
-    ).join("\n");
-    expect(allowed).toContain("allowed before the 24h minimum release age");
-
-    // The same evidence, for a unit that did not settle as planned: nothing
-    // was let in, so the callout that says one was does not stand.
-    const refused = paintText(
-      releaseAgeDoc({ command: ["update"], arguments: [] }, evidence, {
-        unsettled: new Set([name]),
-      }),
-      {
-        width: 100,
-        colors: false,
-      },
-    ).join("\n");
-    expect(refused).not.toContain("allowed before");
-  });
+      }).join("\n");
+      expect(verbose).toContain("evaluated without a new admission");
+      expect(verbose).toContain(FQN);
+      expect(verbose).not.toContain("allowed before");
+    },
+  );
 
   it.effect.each(refusingCommands)(
     "$command names both recovery routes when it refuses the only release",

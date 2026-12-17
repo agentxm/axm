@@ -188,7 +188,11 @@ describe("HTTP registry transport", () => {
         result: {
           releaseAgeBypassCount: 1,
           releaseAgeBypasses: [
-            { target: `${OWNER}/skills/review`, candidateVersion: secondPublished.version },
+            {
+              admission: "admitted",
+              target: `${OWNER}/skills/review`,
+              candidateVersion: secondPublished.version,
+            },
           ],
         },
       });

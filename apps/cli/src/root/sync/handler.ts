@@ -10,6 +10,7 @@ import * as Option from "effect/Option";
 import type { ExtensionType } from "@agentxm/extension-model/unstable/extensions";
 import {
   deriveOperationOutcome,
+  summarizeProposals,
   publicRecoveryValue,
   recoveryOption,
   recoveryPositional,
@@ -105,7 +106,9 @@ const handleSyncBody = Effect.fn("Sync.handle")(function* (args: HandleSyncArgs)
   const resolution = yield* SyncWorkspace.previewOrApply(candidate, execution);
   const outcome = deriveOperationOutcome(resolution);
   const diverged =
-    args.failOnChange === true && outcome === "previewed" && resolution.units.length > 0;
+    args.failOnChange === true &&
+    outcome === "previewed" &&
+    summarizeProposals(resolution.units).changing > 0;
   // A sync that did not finish is repeated through the invocation the person
   // typed: it converges from the state the workspace is now in, so the units
   // it settled are no-ops and the ones it did not are what it tries again.

@@ -116,64 +116,77 @@ const nativeOutputCurrent = (
         !unit.policyReasons.includes("workspace-shared-skills")),
   );
 
+interface InstallSelection {
+  readonly ref: ExtensionRef;
+  readonly force?: boolean;
+  readonly declaration?: InstallDeclaration;
+}
+
+/** A declaration and a usable package that already satisfy the selection.
+ * A shared projection owner checks its own prepared native observations. */
+const observeSatisfiedPackage = (args: InstallSelection, phase: "plan" | "execute") =>
+  Effect.gen(function* () {
+    if (
+      args.force === true ||
+      args.ref.refType === "workspace" ||
+      (args.ref.refType === "local" &&
+        (phase === "execute" || args.ref.distribution !== undefined)) ||
+      args.ref.type === "mcp-server"
+    )
+      return undefined;
+    const name = extensionRefName(args.ref);
+    const desired = yield* DesiredStateReader;
+    const evaluation = yield* desired.evaluate();
+    const node = evaluation.graph.nodes.find(
+      (node) => node.type === args.ref.type && node.name === name,
+    );
+    if (
+      !node?.enabled ||
+      node.source === undefined ||
+      node.identity.authority === "workspace" ||
+      node.identity.authority === "bundled" ||
+      !redeclaresIntent(args.declaration, node)
+    )
+      return undefined;
+    if (args.ref.refType !== "local") {
+      const accepted = yield* acceptedLockedResolutionRef({ type: node.type, name });
+      if (Option.isNone(accepted) || !(yield* restoresAcceptedResolution(args.ref, accepted.value)))
+        return undefined;
+    }
+    const canonical = yield* observeDesiredCanonical(node);
+    if (canonical.observation.status !== "usable") return undefined;
+    // A repeat install may select the retained copy. Its identity is the
+    // recorded source path, while its selected location is the verified
+    // package. An update selecting the original directory cannot use this proof.
+    if (
+      args.ref.refType === "local" &&
+      (canonical.accepted?.source.type !== "path" ||
+        canonical.accepted.source.distribution !== undefined ||
+        args.ref.sourcePath !== canonical.accepted.source.path ||
+        fromFileLocation(args.ref.location) !== canonical.observation.path)
+    )
+      return undefined;
+    return { name, node, desired, evaluation, canonical };
+  });
+
+/** Used when the projection owner already established the shared native state. */
+export const packageSelectionCurrent = (args: InstallSelection) =>
+  Effect.map(observeSatisfiedPackage(args, "plan"), (selection) => selection !== undefined);
+
 /**
  * The install preflight: the native observation proving that installing `ref`,
  * declaring `declaration` when it declares one, would change nothing, or
  * nothing when it would. A forced install is never satisfied.
  */
 export const observeSatisfiedInstall = (
-  args: {
-    readonly ref: ExtensionRef;
-    readonly force?: boolean;
-    readonly declaration?: InstallDeclaration;
-  },
+  args: InstallSelection,
   phase: "plan" | "execute" = "execute",
 ) =>
   prepareWorkspaceRead(
     Effect.gen(function* () {
-      if (
-        args.force === true ||
-        args.ref.refType === "workspace" ||
-        (args.ref.refType === "local" &&
-          (phase === "execute" || args.ref.distribution !== undefined)) ||
-        args.ref.type === "mcp-server"
-      )
-        return Option.none<ConfiguredExtensionObservation>();
-      const name = extensionRefName(args.ref);
-      const desired = yield* DesiredStateReader;
-      const evaluation = yield* desired.evaluate();
-      const node = evaluation.graph.nodes.find(
-        (node) => node.type === args.ref.type && node.name === name,
-      );
-      if (
-        !node?.enabled ||
-        node.source === undefined ||
-        node.identity.authority === "workspace" ||
-        node.identity.authority === "bundled" ||
-        !redeclaresIntent(args.declaration, node)
-      )
-        return Option.none();
-      if (args.ref.refType !== "local") {
-        const accepted = yield* acceptedLockedResolutionRef({ type: node.type, name });
-        if (
-          Option.isNone(accepted) ||
-          !(yield* restoresAcceptedResolution(args.ref, accepted.value))
-        )
-          return Option.none();
-      }
-      const canonical = yield* observeDesiredCanonical(node);
-      if (canonical.observation.status !== "usable") return Option.none();
-      // A repeat install may select the retained copy. Its identity is the
-      // recorded source path, while its selected location is the verified
-      // package. An update selecting the original directory cannot use this proof.
-      if (
-        args.ref.refType === "local" &&
-        (canonical.accepted?.source.type !== "path" ||
-          canonical.accepted.source.distribution !== undefined ||
-          args.ref.sourcePath !== canonical.accepted.source.path ||
-          fromFileLocation(args.ref.location) !== canonical.observation.path)
-      )
-        return Option.none();
+      const selected = yield* observeSatisfiedPackage(args, phase);
+      if (selected === undefined) return Option.none<ConfiguredExtensionObservation>();
+      const { name, node, desired, evaluation, canonical } = selected;
       if (node.type === "pack") return Option.some(settledPackObservation);
       const providers = yield* Effect.serviceOption(ConfiguredAgentOutcomesProvider);
       if (Option.isNone(providers)) return Option.none();

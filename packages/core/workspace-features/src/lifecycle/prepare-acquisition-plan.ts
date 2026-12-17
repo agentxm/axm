@@ -234,7 +234,7 @@ export const prepareAcquisitionPlan = <R>(input: Plan<R>, reinstall: boolean) =>
           jobs: sourceAware.jobs.map((job) => ({
             ...job,
             steps: job.steps.map((step) =>
-              touchesInstructionSurface(step)
+              step.readiness !== "error" && touchesInstructionSurface(step)
                 ? {
                     ...(step.key === undefined ? {} : { key: step.key }),
                     ...(step.subjects === undefined ? {} : { subjects: step.subjects }),

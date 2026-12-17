@@ -14,7 +14,6 @@ import { galleryModule } from "./fixture.js";
  * aside, and `no changes made` says a preview changed nothing.
  */
 const refSyncMixedOperations = planDoc(mixedSyncPlan, {
-  mode: "preview",
   verbosity: "normal",
 });
 

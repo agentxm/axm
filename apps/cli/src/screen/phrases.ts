@@ -13,7 +13,7 @@ import type {
   ConfiguredAgentOutcome,
 } from "@agentxm/workspace-kernel/operations";
 
-import type { Change, Tone } from "./doc.js";
+import type { Change, Mark, Tone } from "./doc.js";
 import { bytes, capitalized, count } from "./grammar.js";
 
 const unreachable = (value: never): never => {
@@ -58,13 +58,6 @@ export const exitPhrase = (code: number): string => `exit ${String(code)}`;
 export const NOT_TRIED = "not tried";
 
 /**
- * What a planned row says in place of a version when the operation has not yet
- * resolved what it will move to. A dash reads as "there is none"; a plan that
- * has not resolved its target yet has one it does not know.
- */
-export const PENDING_VERSION = "pending";
-
-/**
  * What a cell or field says in place of a value there is none of: a version
  * nothing reported, a title a concept does not carry, an activation that does
  * not apply. A dash reads as "there is none" in every mode, so the marker is
@@ -90,12 +83,13 @@ export const notTriedReason = (presentation: OperationPresentation): string =>
  */
 export const UNREPORTED_REASON = "no reason was reported";
 
-export const unitStateChange = (state: UnitState): Change => {
+export const unitStateChange = (state: UnitState): Mark => {
   switch (state) {
     case "planned":
     case "ready":
+      return "info";
     case "committed":
-      return "create";
+      return "ok";
     case "unchanged":
     case "skipped":
     case "cancelled":
@@ -398,21 +392,17 @@ export const planVerdict = (
 
 export const outcomeHeadline = (
   presentation: OperationPresentation,
-  outcome: OperationOutcome,
+  outcome: Exclude<OperationOutcome, "previewed">,
   counts: UnitStateCounts,
 ): VerdictPhrase => {
   switch (outcome) {
-    case "previewed":
-      return {
-        claim: `Would ${presentation.verb.imperative} ${subjectCount(presentation, counts.total)}`,
-      };
     case "applied":
       return { claim: `${presentation.verb.past} ${subjectCount(presentation, counts.committed)}` };
     // The counts belong to the verdict's aside, not its claim.
     case "no-op":
       return {
         claim:
-          counts.total === 0
+          counts.total === counts.skipped
             ? `Nothing to ${presentation.verb.imperative}`
             : unchangedVerdict(presentation),
       };

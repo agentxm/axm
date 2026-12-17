@@ -59,7 +59,7 @@ export const acceptedPackDependencyResolver =
     | FileSystem.FileSystem
     | Path.Path
   > =>
-  ({ type, name, owner, constraint }) =>
+  ({ type, name, owner, constraint, root }) =>
     Effect.gen(function* () {
       // Preserve the typed Pack mismatch so graph selection can report every
       // contributor and the explicit update route before attempting restoration.
@@ -96,14 +96,19 @@ export const acceptedPackDependencyResolver =
               },
             },
           );
-          const selected = yield* settleRegistryResolution({
-            ...resolution,
-            versionRange: Option.some(decodeVersionRangeSync(constraint)),
+          const selected = yield* settleRegistryResolution(
+            {
+              ...resolution,
+              versionRange: Option.some(decodeVersionRangeSync(constraint)),
+              acceptedVersion: candidate.version,
+            },
+            root,
+          );
+          return Option.some({
+            ...selected,
+            ref: yield* requireAcceptedRegistryContent(candidate, selected.ref),
           });
-          return Option.some(yield* requireAcceptedRegistryContent(candidate, selected.ref));
         }
       }
-      return yield* acceptedConfiguredResolution({ type, name }).pipe(
-        Effect.map(Option.map(({ ref }) => ref)),
-      );
+      return yield* acceptedConfiguredResolution({ type, name });
     });

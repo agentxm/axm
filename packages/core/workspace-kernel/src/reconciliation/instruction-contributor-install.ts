@@ -51,6 +51,7 @@ import {
   type InstallArtifactPresentation,
   type InstallChange,
 } from "./extensions/operations.js";
+import { packageSelectionCurrent } from "./extensions/satisfied-install.js";
 import { kernelFailureToStepFailure } from "./failure-rendering.js";
 import type { InstallStepRequirements, ResolvedInstallRef } from "./install-vocabulary.js";
 import { directInstallProjection, installedProjection } from "./aggregate-projection-step.js";
@@ -206,19 +207,33 @@ export const planInstructionContributorInstall = <
     const memberSteps = yield* Effect.forEach(intent.refs, ({ ref, versionRange }) =>
       Effect.gen(function* () {
         const name = extensionRefName(ref);
-        const installedBefore = yield* manager
-          .isInstalled({
-            target: { type: args.type, name },
-          })
-          .pipe(
+        const declaration = { name, versionRange };
+        // The manager already inspected this shared surface for the exact proposal.
+        // An individual agent can have no applicable unit in a current projection.
+        const satisfied =
+          priorGraph.nodes.some((node) => node.type === ref.type && node.name === name) &&
+          prepared.every((unit) => unit.current && (unit.exclusions?.length ?? 0) === 0) &&
+          (yield* packageSelectionCurrent({ ref, declaration }).pipe(
+            Effect.mapError(kernelFailureToStepFailure),
             Effect.mapError((cause) =>
-              installRefused({
-                category: "internal",
-                detail: wording.memberPlanningFailed(name),
-                cause,
-              }),
+              installRefused({ category: cause.category, detail: cause.detail, cause }),
             ),
-          );
+          ));
+        const installedBefore =
+          satisfied ||
+          (yield* manager
+            .isInstalled({
+              target: { type: args.type, name },
+            })
+            .pipe(
+              Effect.mapError((cause) =>
+                installRefused({
+                  category: "internal",
+                  detail: wording.memberPlanningFailed(name),
+                  cause,
+                }),
+              ),
+            ));
         const { nativeLocations, agentOutcomes } = plannedInstructionContributorObservation({
           type: ref.type,
           name,
@@ -236,14 +251,14 @@ export const planInstructionContributorInstall = <
                 ? name
                 : path.relative(location.baseDir, firstLocation.address.path),
             scope: location.scope,
-            change: forecastInstallChange({ installedBefore }),
+            change: satisfied ? "unchanged" : forecastInstallChange({ installedBefore }),
             nativeLocations,
             agentOutcomes,
           },
           toStepFailure: kernelFailureToStepFailure,
           ref,
           projectionExposureRefs: exposureRefs,
-          declaration: { name, versionRange },
+          declaration,
           ...projection.member,
           ...(args.memberMessage === undefined ? {} : { message: args.memberMessage(name) }),
           buildArtifact: ({ change }) =>

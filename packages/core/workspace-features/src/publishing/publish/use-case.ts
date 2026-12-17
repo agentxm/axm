@@ -781,7 +781,10 @@ const previewOrApply = Effect.fn("PublishExtensions.previewOrApply")(function* (
         } satisfies JobStepResult<PublishPlanOutput>;
       }
       return {
-        ...published.stepResult,
+        result: "success",
+        disposition: "committed",
+        message: published.message,
+        ...(published.links === undefined ? {} : { links: published.links }),
         output: {
           _tag: "PublishedCandidateOutput",
           targetKey: publishTargetKey(candidate),

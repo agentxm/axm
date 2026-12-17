@@ -21,6 +21,7 @@ import * as Ref from "effect/Ref";
 import {
   StepFailure,
   makeStepFailure,
+  withResultArtifact,
   type JobStepResult,
   type PlannedJobStep,
 } from "@agentxm/workspace-kernel/operations";
@@ -274,24 +275,21 @@ export const makeAtomicMembershipSteps = <Requirements, Output>(
         const settledResults = results.map((result): JobStepResult<Output> => {
           if (result.result !== "success" || result.artifact?.nativeLocations === undefined)
             return result;
-          return {
-            ...result,
-            artifact: {
-              ...result.artifact,
-              nativeLocations: result.artifact.nativeLocations.map((unit) => {
-                const observed = current.get(nativeUnitKey(unit));
-                return observed === undefined
-                  ? unit
-                  : {
-                      ...unit,
-                      aliases: observed.aliases,
-                      configuredConsumers: observed.configuredConsumers,
-                      potentialReaders: observed.potentialReaders,
-                      availability: observed.availability,
-                    };
-              }),
-            },
-          };
+          return withResultArtifact(result, {
+            ...result.artifact,
+            nativeLocations: result.artifact.nativeLocations.map((unit) => {
+              const observed = current.get(nativeUnitKey(unit));
+              return observed === undefined
+                ? unit
+                : {
+                    ...unit,
+                    aliases: observed.aliases,
+                    configuredConsumers: observed.configuredConsumers,
+                    potentialReaders: observed.potentialReaders,
+                    availability: observed.availability,
+                  };
+            }),
+          });
         });
         return { results: settledResults, retained, required };
       }),

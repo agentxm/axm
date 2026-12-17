@@ -21,6 +21,10 @@ export {
 } from "./materialization-transition.js";
 export {
   acquisitionRefsForStep,
+  stepProposal,
+  successfulStepState,
+  withStepArtifact,
+  withResultArtifact,
   BlockingClassSchema,
   defaultOperationPresentation,
   operationPresentation,
@@ -74,8 +78,13 @@ export {
   UnitDispositionSchema,
   UnitStateSchema,
   countUnitStates,
+  changedMemberCount,
+  extensionFromStepKey,
+  nestedMembers,
+  summarizeProposals,
   declaredAtomicity,
   deriveOperationOutcome,
+  executedUnit,
   executedUnits,
   makeOperationResolution,
   plannedUnits,
@@ -194,7 +203,13 @@ export {
 export { LifecyclePostconditionViolated, ScaffoldedExtensionUnresolved } from "./postconditions.js";
 
 // Artifact change and per-agent outcome vocabulary a step reports against.
-export { ArtifactChangeSchema, type ArtifactChange } from "./artifact-change.js";
+export {
+  ArtifactChangeSchema,
+  type ArtifactChange,
+  ProposedChangeSchema,
+  mergeArtifactChange,
+  proposesChange,
+} from "./artifact-change.js";
 export {
   ConfiguredAgentOutcomeSchema,
   ConfiguredAgentReasonCodeSchema,
@@ -203,6 +218,7 @@ export {
 } from "./configured-agent-outcome.js";
 
 // Evidence carried from resolution into the plan and its resolution.
+export { releaseAgeAdmissions, ReleaseAgeAdmissionSchema } from "./release-age-admissions.js";
 export { plannedPackageSource } from "./evidence.js";
 export type {
   PlannedPackageSource,

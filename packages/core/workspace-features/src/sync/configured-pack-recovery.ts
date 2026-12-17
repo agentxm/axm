@@ -34,7 +34,6 @@ import {
   McpServerManager,
   PackManager,
   type McpConnectionInstallRequirements,
-  type ManagerRequirements,
 } from "@agentxm/workspace-kernel/materialization";
 import {
   type ConfiguredReleaseAgePolicy,
@@ -83,47 +82,6 @@ import {
   syncRefused,
 } from "@agentxm/workspace-kernel/reconciliation";
 import { observeSourceRefContentKey } from "@agentxm/workspace-kernel/acquisition";
-
-/**
- * The missing Pack package is re-acquired. Members use the same step install
- * and update build, acquired
- * without touching settings because recovery restores what the Pack already
- * declares; a member whose accepted content is still usable is reused rather
- * than fetched again, and an agent that cannot accept a member degrades and
- * reports, as every sync closure does.
- */
-const recoveryStep = (args: {
-  readonly ref: ExtensionRef;
-  readonly adapter: StepFailureConversionService;
-}): Effect.Effect<
-  PlannedJobStep<SyncStepRequirements | McpConnectionInstallRequirements>,
-  never,
-  | SkillManager
-  | SubagentManager
-  | RuleManager
-  | HookManager
-  | KnowledgeManager
-  | McpServerManager
-  | PackManager
-  | WorkspaceLocation
-  | ManagerRequirements
-> =>
-  Effect.gen(function* () {
-    const { ref, adapter } = args;
-    if (ref.type === "pack") {
-      return buildInstallOperation(yield* PackManager, {
-        toStepFailure: adapter.toStepFailure,
-        force: true,
-        enclosingClosure: "pack",
-        ref,
-      });
-    }
-    return yield* buildPackMemberStep({
-      ref,
-      strictAgentSync: false,
-      toStepFailure: adapter.toStepFailure,
-    });
-  });
 
 /** A lifecycle refusal carried into sync with its own category and sentence. */
 const recoveryRefused = (failure: OperationRefused): OperationRefused =>
@@ -328,33 +286,52 @@ export const collectConfiguredPackRecovery = (args: {
             const conflict = acceptedPackageConflict(canonical);
             if (conflict !== undefined) return blocked(conflict);
           }
+          const artifact = {
+            path: computeExtensionPathsForLayout(
+              (yield* Path.Path).join,
+              layout,
+              packRef,
+              "packs",
+              name,
+            ).canonicalPath,
+            scope: location.scope,
+            change: "created" as const,
+          };
           const packStep = {
-            ...(yield* recoveryStep({ ref: packRef, adapter: args.adapter })),
+            ...buildInstallOperation(yield* PackManager, {
+              toStepFailure: args.adapter.toStepFailure,
+              force: true,
+              enclosingClosure: "pack",
+              plannedArtifact: artifact,
+              ref: packRef,
+            }),
             key,
             label,
           };
-          const memberSteps = yield* Effect.forEach(memberRefs, (ref) =>
-            recoveryStep({ ref, adapter: args.adapter }),
-          );
-          const memberSources = yield* Effect.forEach(memberRefs, (ref) =>
+          const members = yield* Effect.forEach(memberRefs, (ref) =>
             Effect.gen(function* () {
-              if (ref.refType === "workspace") return plannedPackageSource(ref);
+              if (ref.refType === "workspace")
+                return { ref, source: plannedPackageSource(ref), change: "unchanged" as const };
               const target = targetFromRef(ref).name;
               const accepted = yield* acceptedLockedResolutionRef({ type: ref.type, name: target });
+              if (Option.isNone(accepted))
+                return { ref, source: plannedPackageSource(ref), change: "created" as const };
               if (
-                Option.isNone(accepted) ||
                 (yield* observeSourceRefContentKey(accepted.value)) !==
-                  (yield* observeSourceRefContentKey(ref))
+                (yield* observeSourceRefContentKey(ref))
               )
-                return plannedPackageSource(ref);
+                return { ref, source: plannedPackageSource(ref), change: "updated" as const };
               // A first acceptance judges members against the proposed graph;
               // an accepted Pack already contributes its recorded routes. A
               // member without a proposed node was never observed and is
               // acquired.
               const observed = memberObservations.find((entry) => entry.ref === ref)?.observed;
-              return plannedPackageSource(ref, {
-                acquire: observed?.observation.status !== "usable",
-              });
+              const acquire = observed?.observation.status !== "usable";
+              return {
+                ref,
+                source: plannedPackageSource(ref, { acquire }),
+                change: acquire ? ("created" as const) : ("unchanged" as const),
+              };
             }),
           ).pipe(
             Effect.mapError((cause) =>
@@ -365,23 +342,21 @@ export const collectConfiguredPackRecovery = (args: {
               }),
             ),
           );
+          const memberSteps = yield* Effect.forEach(members, ({ ref, change }) =>
+            buildPackMemberStep({
+              ref,
+              change,
+              strictAgentSync: false,
+              toStepFailure: args.adapter.toStepFailure,
+            }),
+          );
           return {
             steps: [
               {
                 ...(yield* buildReconciliationClosure({
                   label,
                   message: `Restored ${identity} and its required members`,
-                  artifact: packStep.artifact ?? {
-                    path: computeExtensionPathsForLayout(
-                      (yield* Path.Path).join,
-                      layout,
-                      packRef,
-                      "packs",
-                      name,
-                    ).canonicalPath,
-                    scope: location.scope,
-                    change: "updated",
-                  },
+                  artifact,
                   children: [packStep, ...memberSteps].map((step) => ({
                     step,
                     coverage: "eligible" as const,
@@ -409,7 +384,10 @@ export const collectConfiguredPackRecovery = (args: {
                     }
                   }).pipe(Effect.mapError(args.adapter.toStepFailure)),
                 })),
-                packageSources: [plannedPackageSource(packRef), ...memberSources],
+                packageSources: [
+                  plannedPackageSource(packRef),
+                  ...members.map(({ source }) => source),
+                ],
                 key,
                 subjects: [{ type: "pack" as const, name }],
               },

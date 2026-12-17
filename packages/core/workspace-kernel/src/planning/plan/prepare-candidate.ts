@@ -16,7 +16,9 @@ import * as Effect from "effect/Effect";
 import * as Path from "effect/Path";
 import * as Result from "effect/Result";
 import {
+  unitIdOf,
   acquisitionRefsForStep,
+  CandidateFingerprintFailed,
   StepFailure,
   observeUnit,
   publishPhaseStarted,
@@ -44,33 +46,39 @@ import {
   type ChildPlanMaterials,
 } from "./execution-candidate.js";
 import { withPhaseSpan } from "./operation-phase.js";
+import { bindReleaseAgeProposals } from "./release-age.js";
 import { preflightPackagePlacement } from "./package-placement.js";
 
 /** The readiness blockers a plan's error steps contribute beyond declared conditions. */
-export const readinessBlockersOf = <Requirements, Output>(plan: Plan<Requirements, Output>) => {
-  const declaredConditionIds = new Set(
-    (plan.riskConditions ?? []).map((condition) => condition.id),
+const readinessBlockersOf = (plan: Plan<unknown, unknown>) => {
+  const declared = new Set(
+    (plan.riskConditions ?? [])
+      .filter((condition) => condition.level === "blocked")
+      .map(({ id }) => id),
   );
   const hasRunnable = plan.jobs.some((job) => job.steps.some((step) => step.readiness !== "error"));
-  return plan.jobs
-    .filter((job) => !hasRunnable || job.executionPolicy !== "best-effort")
-    .flatMap((job) =>
-      job.steps.flatMap((step) =>
-        step.readiness === "error"
-          ? (step.blockingConditionIds ?? []).length > 0 &&
-            (step.blockingConditionIds ?? []).every((id) => declaredConditionIds.has(id))
-            ? []
-            : [
-                {
-                  level: "blocked" as const,
-                  id: step.key ?? step.label,
-                  detail: step.errorMessage,
-                  errorCode: "conflict" as const,
-                },
-              ]
-          : [],
-      ),
-    );
+  return plan.jobs.flatMap((job) =>
+    job.steps.flatMap((step) => {
+      if (step.readiness !== "error") return [];
+      // Independent failures settle on their own. A plan with only unmet
+      // prerequisites must still explain why nothing can run.
+      if (job.executionPolicy === "best-effort" && (hasRunnable || step.failure !== undefined))
+        return [];
+      if (
+        step.blockingConditionIds?.length &&
+        step.blockingConditionIds.every((id) => declared.has(id))
+      )
+        return [];
+      return [
+        {
+          level: "blocked" as const,
+          id: unitIdOf(step),
+          detail: step.errorMessage,
+          errorCode: step.failure?.category ?? ("conflict" as const),
+        },
+      ];
+    }),
+  );
 };
 
 export interface PrepareExecutionCandidateOptions {
@@ -201,8 +209,29 @@ const augmentExecutionPlan = Effect.fnUntraced(function* <Requirements, Output>(
     ...readinessBlockersOf(augmentedPlan),
     ...preconditionBlockers,
   ];
+  // The same observed lockfile used for reconciliation determines which
+  // selections would be newly accepted. Settled plans have no sources to bind.
+  const releaseAge = augmentedPlan.releaseAge;
   const candidatePlan: Plan<Requirements, Output> = {
     ...augmentedPlan,
+    ...(releaseAge === undefined ||
+    releaseAge.bypasses.length === 0 ||
+    (!originalSteps.some((step) =>
+      step.packageSources?.some(({ ref }) => ref.refType === "registry"),
+    ) &&
+      !releaseAge.bypasses.some((record) => record.proposedBy.length > 0))
+      ? {}
+      : {
+          releaseAge: bindReleaseAgeProposals(
+            releaseAge,
+            augmentedPlan.jobs,
+            yield* lockfile.lockfile.pipe(
+              Effect.mapError(
+                (cause) => new CandidateFingerprintFailed({ target: location.lockPath, cause }),
+              ),
+            ),
+          ),
+        }),
     ...(riskConditions.length === 0 ? {} : { riskConditions }),
   };
   return {

@@ -4,12 +4,18 @@ import { extensionTypeToPlural } from "@agentxm/extension-model/unstable/extensi
 import * as fs from "node:fs";
 import * as nodePath from "node:path";
 
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import { afterEach } from "vitest";
 
-import { deriveOperationOutcome, OperationRefused } from "@agentxm/workspace-kernel/operations";
+import { ReleaseAgePosture } from "@agentxm/workspace-kernel/resolution";
+import {
+  deriveOperationOutcome,
+  OperationRefused,
+  releaseAgeAdmissions,
+} from "@agentxm/workspace-kernel/operations";
 import { LockfileReader } from "@agentxm/workspace-kernel/workspace-state";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import { snapshotTree } from "@agentxm/workspace-kernel/workspace-state/testing";
@@ -31,7 +37,7 @@ export const specification = defineSpecification({
   requirement: "cli/demote/replaces-workspace-source-with-selected-source",
   title: "Demote returns an authored package to the selected external source",
   statement:
-    "When a person demotes a workspace-authored extension to a valid external source, AXM shall replace workspace source authority with that source and its content, selecting within the effective constraint the replacement's range and every Pack that requires the extension intersect, while preserving the configured activation state, and shall refuse a workspace replacement source, a target that is not workspace authored, or a replacement whose effective constraint admits no version.",
+    "When a person demotes a workspace-authored extension to a valid external source, AXM shall replace workspace source authority with that source and its content, selecting within the effective constraint the replacement's range and every Pack that requires the extension intersect, while preserving the configured activation state and reporting any release-age exemption that admits the replacement, and shall refuse a workspace replacement source, a target that is not workspace authored, or a replacement whose effective constraint admits no version.",
   class: "functional",
   role: "experience",
   goals: ["authoring-and-creation", "workspace-intent-fidelity"],
@@ -254,7 +260,11 @@ describe("Demoting workspace authorship", () => {
         registry.writeSkill(REVIEW, [
           { version: "1.0.0", body: "First." },
           { version: "1.1.0", body: "Accepted." },
-          { version: "1.2.0", body: "Within the Pack." },
+          {
+            version: "1.2.0",
+            body: "Within the Pack.",
+            published: DateTime.formatIso(yield* DateTime.now),
+          },
           { version: "2.0.0", body: "Outside the Pack." },
         ]);
         writeAuthoringPackage(workspace.root, authoringTypes[0], REVIEW, { parent: "skills" });
@@ -284,9 +294,16 @@ describe("Demoting workspace authorship", () => {
             const resolution = yield* applyDemote({
               fqn: `@acme/skills/${REVIEW}`,
               source: `@acme/skills/${REVIEW}`,
-            });
+            }).pipe(Effect.provideService(ReleaseAgePosture, "ignore"));
 
             expect(deriveOperationOutcome(resolution)).toBe("applied");
+            expect(releaseAgeAdmissions(resolution)).toMatchObject([
+              {
+                target: `@acme/skills/${REVIEW}`,
+                admission: "admitted",
+                candidateVersion: "1.2.0",
+              },
+            ]);
             const lockfile = workspace.readFile("axm.lock");
             expect(lockfile).toContain('version = "1.2.0"');
             expect(lockfile).not.toContain('version = "2.0.0"');

@@ -15,6 +15,7 @@ import { afterEach } from "vitest";
 import { makeFileRegistry } from "@agentxm/registry-client/testing";
 
 import { handleInstall } from "../install/handler.js";
+import { handleUpdate } from "./handler.js";
 import { handleWorkspaceUpdate } from "./workspace-update-handler.js";
 import { PlanWireDocumentSchema } from "../../test-support/plan-wire-document.js";
 import { makeSpecWorkspace } from "../../test-support/install-harness.js";
@@ -49,11 +50,63 @@ const installSkill = (fqn: string) =>
     bundled: false,
   });
 
-describe("skills update route", () => {
+describe("configured update routes", () => {
   const cleanups: Array<() => void> = [];
   afterEach(() => {
     for (const cleanup of cleanups.splice(0)) cleanup();
   });
+
+  it.effect.each(["human", "machine"] as const)(
+    "%s output agrees on workspace-authored entries in root preview and apply",
+    (kind) =>
+      Effect.gen(function* () {
+        const workspace = makeSpecWorkspace({
+          screen: { kind },
+          flags: { json: kind === "machine" },
+          settings: {
+            skills: { review: "workspace" },
+            knowledge: { handbook: "workspace" },
+            packs: { toolkit: "workspace" },
+          },
+        });
+        cleanups.push(workspace.cleanup);
+        for (const preview of [true, false]) {
+          workspace.streams?.log.splice(0);
+          yield* handleUpdate({ source: Option.none(), reinstall: false, preview }).pipe(
+            Effect.provide(workspace.layer),
+          );
+          const stdout = workspace.streams?.lines("stdout").join("\n") ?? "";
+          if (kind === "human") {
+            expect(stdout).toContain("No resolution changes");
+            expect(stdout).toContain("3 unchanged");
+            expect(stdout).not.toMatch(/pending|would update|already (current|up to date)/iu);
+            continue;
+          }
+          const { mode, outcome, result } = yield* Schema.decodeUnknownEffect(
+            Schema.fromJsonString(PlanWireDocumentSchema),
+          )(stdout);
+          expect(mode).toBe(preview ? "preview" : "apply");
+          expect(outcome).toBe(preview ? "previewed" : "no-op");
+          expect(result.changedMemberCount).toBe(0);
+          if (preview)
+            expect(result.proposalCounts).toMatchObject({ changing: 0, unchanged: 3, unknown: 0 });
+          else expect(result.counts).toMatchObject({ committed: 0, unchanged: 3 });
+          expect(result.units.map((unit) => unit.id).sort()).toEqual([
+            "knowledge:handbook",
+            "pack:toolkit",
+            "skill:review",
+          ]);
+          for (const unit of result.units) {
+            expect(unit).toMatchObject({
+              state: preview ? "ready" : "unchanged",
+              proposal: "unchanged",
+            });
+            expect(unit.artifact).toBeUndefined();
+          }
+          expect(result.nativeLocations).toEqual([]);
+        }
+      }),
+  );
 
   it.effect.each([
     { kind: "human", preview: true },
@@ -83,9 +136,8 @@ describe("skills update route", () => {
         const stdout = workspace.streams?.lines("stdout").join("\n") ?? "";
         expect(workspace.exists(link)).toBe(false);
         if (kind === "human") {
-          const output = [stdout, workspace.streams?.lines("stderr").join("\n")].join("\n");
-          expect(output).toContain("No resolution changes");
-          expect(output).not.toMatch(/already (current|up to date)/iu);
+          expect(stdout).toContain("No resolution changes");
+          expect(stdout).not.toMatch(/already (current|up to date)/iu);
         } else {
           const { outcome, result } = yield* Schema.decodeUnknownEffect(
             Schema.fromJsonString(PlanWireDocumentSchema),
@@ -94,6 +146,7 @@ describe("skills update route", () => {
           expect(result.units).toMatchObject([
             {
               state: preview ? "ready" : "unchanged",
+              proposal: "unchanged",
               artifact: { change: "unchanged" },
               message: "Resolution unchanged",
             },

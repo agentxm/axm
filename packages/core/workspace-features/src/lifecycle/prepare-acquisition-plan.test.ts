@@ -53,15 +53,13 @@ const acceptedHooks = (cleanups: Array<() => void>, names: ReadonlyArray<string>
 /** A ready step of `target` that does whatever `fields` declare. */
 const hookStep = (
   target: string,
-  fields: Omit<
-    Extract<Plan["jobs"][number]["steps"][number], { readiness: "ready" }>,
-    "readiness" | "label" | "run"
-  >,
+  fields: Pick<Plan["jobs"][number]["steps"][number], "packageSources" | "exposureRefs">,
 ): Plan["jobs"][number]["steps"][number] => ({
   readiness: "ready",
+  proposal: "updated",
   label: `Update ${target}`,
   ...fields,
-  run: Effect.succeed({ result: "success", message: "Updated" }),
+  run: Effect.succeed({ result: "success", message: "Updated", disposition: "committed" }),
 });
 
 const planOf = (steps: Plan["jobs"][number]["steps"]): Plan => ({
@@ -220,6 +218,7 @@ describe("Instruction readiness of planned and settled steps", () => {
         key: `unit:${name}`,
         subjects: [{ type: "rule", name }],
         readiness: "ready",
+        proposal: "unchanged",
         label: name,
         ...fields,
         run: Effect.succeed({ result: "success", message: "Kept", disposition: "unchanged" }),

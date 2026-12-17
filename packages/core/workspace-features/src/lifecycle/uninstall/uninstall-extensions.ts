@@ -46,6 +46,9 @@ import {
 import type { InstallableExtensionType } from "@agentxm/extension-model/unstable/extensions/installable-types";
 import {
   operationPresentation,
+  successfulStepState,
+  withStepArtifact,
+  withResultArtifact,
   type ConfiguredAgentOperation,
   type OperationResolution,
   type OperationJournal,
@@ -388,11 +391,11 @@ const settleUninstallExtensions: <Execution>(
               const { artifact: _descriptive, ...withoutArtifact } = step;
               return {
                 ...withoutArtifact,
+                proposal: artifact.change,
                 run: step.run.pipe(
                   Effect.map((result) =>
-                    result.result === "success" &&
-                    (result.disposition === "unchanged" || result.artifact?.change === "unchanged")
-                      ? { ...result, artifact }
+                    result.result === "success" && successfulStepState(result) === "unchanged"
+                      ? withResultArtifact(result, artifact)
                       : result,
                   ),
                 ),
@@ -462,20 +465,16 @@ const settleUninstallExtensions: <Execution>(
                     ),
                   );
             const removal = {
-              ...step,
-              artifact,
+              ...withStepArtifact(step, artifact),
               run: step.run.pipe(
                 Effect.map((result) =>
                   result.result === "success"
-                    ? {
-                        ...result,
-                        artifact: {
-                          ...artifact,
-                          ...(result.artifact?.nativeLocations === undefined
-                            ? {}
-                            : { nativeLocations: result.artifact.nativeLocations }),
-                        },
-                      }
+                    ? withResultArtifact(result, {
+                        ...artifact,
+                        ...(result.artifact?.nativeLocations === undefined
+                          ? {}
+                          : { nativeLocations: result.artifact.nativeLocations }),
+                      })
                     : result,
                 ),
               ),
@@ -539,23 +538,22 @@ const settleUninstallExtensions: <Execution>(
             errorMessage: conversion.toStepFailure(projectionExposure.projectionFailure).detail,
             ...(step.artifact === undefined ? {} : { artifact: step.artifact }),
           };
+        const projected =
+          step.artifact === undefined
+            ? step
+            : withStepArtifact(step, {
+                ...step.artifact,
+                nativeLocations: [
+                  ...(step.artifact.nativeLocations ?? []),
+                  ...projectionExposure.projectionNativeLocations,
+                ],
+              });
         return {
-          ...step,
+          ...projected,
           exposureRefs: [
             ...(step.exposureRefs ?? []),
             ...projectionExposure.projectionExposureRefs,
           ],
-          ...(step.artifact === undefined
-            ? {}
-            : {
-                artifact: {
-                  ...step.artifact,
-                  nativeLocations: [
-                    ...(step.artifact.nativeLocations ?? []),
-                    ...projectionExposure.projectionNativeLocations,
-                  ],
-                },
-              }),
         };
       }),
     })),

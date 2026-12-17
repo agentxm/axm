@@ -13,6 +13,15 @@
  * @experimental This API is unstable and may change without notice.
  */
 
+import {
+  isExtensionType,
+  isExtensionTypePlural,
+  toExtensionType,
+  parseExtensionFqnParts,
+  type ExtensionType,
+} from "@agentxm/extension-model/unstable/extensions/common";
+import { stepProposal, successfulStepState } from "./plan.js";
+import { proposesChange, type ProposedChange } from "./artifact-change.js";
 import type * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import type { WorkspaceRecoveryEntry } from "../settlement/index.js";
@@ -22,6 +31,7 @@ import type { ReleaseAgeOperationEvidence } from "./evidence.js";
 
 import type {
   BlockingClass,
+  CompletedJobStep,
   ExecutedPlan,
   Job,
   JobStepArtifact,
@@ -156,6 +166,8 @@ export interface OperationBlock {
 // -----------------------------------------------------------------------------
 
 export interface ResolvedUnit<Output = never> {
+  /** Original decision for a planned unit, retained even if execution fails. */
+  readonly proposal?: ProposedChange;
   readonly transitions?: ReadonlyArray<MaterializationTransition>;
   /** Stable identity: the planned step key where one exists, else the label. */
   readonly id: string;
@@ -372,6 +384,113 @@ export const deriveOperationOutcome = (
 // Unit construction from plan machinery
 // -----------------------------------------------------------------------------
 
+/**
+ * The extension a step key names, read back from `toStepKey`'s grammar: the
+ * type before the first `:`, then the name, owner-qualified for a Pack. A key
+ * of another shape — a projection, a readback, a gate, or an extension key
+ * carrying a suffix — names no extension, and a consumer that has to select
+ * an extension by name treats such a unit as one it cannot identify.
+ */
+export const extensionFromStepKey = (
+  key: string,
+): { readonly type: ExtensionType; readonly name: string } | undefined => {
+  const separator = key.indexOf(":");
+  if (separator === -1) return undefined;
+  const type = key.slice(0, separator);
+  const rest = key.slice(separator + 1);
+  if (!isExtensionType(type) || rest.length === 0 || rest.includes(":")) return undefined;
+  const name = type === "pack" ? rest.slice(rest.lastIndexOf("/") + 1) : rest;
+  return name.length === 0 ? undefined : { type, name };
+};
+
+/** Partition ready units by intent. Other states belong to countUnitStates. */
+export const summarizeProposals = (units: ReadonlyArray<ResolvedUnit<unknown>>) => {
+  const counts = {
+    created: 0,
+    updated: 0,
+    removed: 0,
+    unchanged: 0,
+    skipped: 0,
+    notApplicable: 0,
+    unknown: 0,
+  };
+  for (const unit of units) {
+    if (unit.state !== "ready") continue;
+    if (unit.proposal === "not-applicable") counts.notApplicable++;
+    else counts[unit.proposal ?? "unknown"]++;
+  }
+  return { ...counts, changing: counts.created + counts.updated + counts.removed };
+};
+
+/** Closure identifiers and manifest names can be qualified while leaf keys are local. */
+const memberKey = (id: string): string => {
+  if (id.startsWith("@")) {
+    const extension = parseExtensionFqnParts(id);
+    if (extension !== undefined)
+      return extension.type === "pack"
+        ? `pack:${extension.owner}/${extension.name}`
+        : `${extension.type}:${extension.name}`;
+  }
+  const [type, name, rest] = id.split("/");
+  return rest === undefined && name !== undefined && isExtensionTypePlural(type)
+    ? `${toExtensionType(type)}:${name}`
+    : id;
+};
+
+/** Extension children beyond the enclosing subject, including nested Pack closures. */
+export const nestedMembers = (unit: ResolvedUnit<unknown>) => {
+  const parent = memberKey(unit.id);
+  type Member = NonNullable<JobStepArtifact["members"]>[number];
+  const members = new Map<string, Member>();
+  const visit = (member: Member): void => {
+    if (
+      member.id !== parent &&
+      extensionFromStepKey(member.id) !== undefined &&
+      !members.get(member.id)?.changed
+    )
+      members.set(member.id, member);
+    for (const child of member.artifact.members ?? []) visit(child);
+  };
+  for (const member of unit.artifact?.members ?? []) visit(member);
+  return [...members.values()];
+};
+
+/** Count a shared member once, separately from the top-level settlement units. */
+export const changedMemberCount = (
+  units: ReadonlyArray<ResolvedUnit<unknown>>,
+  phase: "proposed" | "committed",
+): number => {
+  const members = new Set<string>();
+  for (const unit of units) {
+    const changing =
+      phase === "proposed"
+        ? unit.state === "ready" && proposesChange(unit.proposal)
+        : unit.state === "committed";
+    if (!changing || unit.artifact === undefined) continue;
+    const { packMembership, packWithdrawal } = unit.artifact;
+    if (packMembership !== undefined) {
+      for (const { member } of packMembership.members) members.add(memberKey(member));
+    } else if (packWithdrawal !== undefined) {
+      for (const pack of packWithdrawal)
+        for (const id of pack.removedMembers) members.add(memberKey(id));
+    } else if (unit.artifact.members !== undefined) {
+      for (const member of nestedMembers(unit)) if (member.changed) members.add(member.id);
+    }
+  }
+  if (members.size === 0) return 0;
+  // A manifest edit can be keyed by the member used to request it. The
+  // enclosing subject is the Pack whose declaration changes.
+  for (const unit of units) {
+    const withdrawal = unit.artifact?.packWithdrawal;
+    if (withdrawal !== undefined) {
+      for (const { pack } of withdrawal) members.delete(memberKey(pack));
+    } else {
+      members.delete(memberKey(unit.artifact?.packMembership?.pack ?? unit.id));
+    }
+  }
+  return members.size;
+};
+
 /** Identify a step by its stable key, falling back to its label when unkeyed. */
 export const unitIdOf = (step: { readonly key?: string; readonly label: string }): string =>
   step.key ?? step.label;
@@ -394,6 +513,7 @@ export const plannedUnits = <Requirements, Output>(
     job.steps.map((step: PlannedJobStep<Requirements, Output>): ResolvedUnit<Output> => {
       const base = {
         id: unitIdOf(step),
+        proposal: stepProposal(step),
         label: step.label,
         ...(step.transitions === undefined ? {} : { transitions: step.transitions }),
         ...(step.artifact === undefined ? {} : { artifact: step.artifact }),
@@ -444,69 +564,64 @@ export const executedUnits = <Output>(
   executed: ExecutedPlan<Output>,
   options?: { readonly restored?: boolean },
 ): ReadonlyArray<ResolvedUnit<Output>> =>
-  executed.jobs.flatMap((job) =>
-    job.steps.map((step): ResolvedUnit<Output> => {
-      const base = {
-        id: unitIdOf(step),
-        label: step.label,
-        ...(step.transitions === undefined ? {} : { transitions: step.transitions }),
-        ...(step.agentOutcomes === undefined ? {} : { agentOutcomes: step.agentOutcomes }),
-        ...(step.registryLifecycle === undefined
-          ? {}
-          : { registryLifecycle: step.registryLifecycle }),
-      };
-      if (step.result.result === "success") {
-        const warnings = [...(step.result.warnings ?? []), ...regionWarnings(step.result.artifact)];
-        const success = {
-          ...base,
-          ...(step.result.message.length === 0 ? {} : { message: step.result.message }),
-          ...(warnings.length > 0 ? { warnings } : {}),
-          ...(step.result.artifact === undefined ? {} : { artifact: step.result.artifact }),
-          ...(step.result.links === undefined ? {} : { links: step.result.links }),
-          ...(step.result.output === undefined ? {} : { output: step.result.output }),
-        };
-        if (step.result.disposition === "skipped") {
-          return { ...success, state: "skipped" };
-        }
-        if (
-          step.result.disposition === "unchanged" ||
-          step.result.artifact?.change === "unchanged"
-        ) {
-          return { ...success, state: "unchanged" };
-        }
-        if (options?.restored === true) {
-          return { ...success, state: "rolled-back", disposition: "restored" };
-        }
-        return { ...success, state: "committed" };
-      }
-      const failureBase = {
-        ...base,
-        message: step.result.message,
-        error: step.result.error,
-        ...(step.result.output === undefined ? {} : { output: step.result.output }),
-      };
-      const blocking = step.result.blocking;
-      if (blocking !== undefined) {
-        return {
-          ...failureBase,
-          state: "blocked",
-          ...(options?.restored === true ? { disposition: "untouched" as const } : {}),
-          blocking: {
-            class: blocking.class,
-            subject: unitIdOf(step),
-            phase: "apply",
-            detail: step.result.message,
-            ...(blocking.reference === undefined ? {} : { reference: blocking.reference }),
-          },
-        };
-      }
-      return {
-        ...failureBase,
-        state: "failed",
-        ...(options?.restored === true ? { disposition: "restored" as const } : {}),
-      };
-    }),
-  );
+  executed.jobs.flatMap((job) => job.steps.map((step) => executedUnit(step, options)));
+
+export const executedUnit = <Output>(
+  step: CompletedJobStep<Output>,
+  options?: { readonly restored?: boolean },
+): ResolvedUnit<Output> => {
+  const base = {
+    id: unitIdOf(step),
+    proposal: step.proposal,
+    label: step.label,
+    ...(step.transitions === undefined ? {} : { transitions: step.transitions }),
+    ...(step.agentOutcomes === undefined ? {} : { agentOutcomes: step.agentOutcomes }),
+    ...(step.registryLifecycle === undefined ? {} : { registryLifecycle: step.registryLifecycle }),
+  };
+  if (step.result.result === "success") {
+    const warnings = [...(step.result.warnings ?? []), ...regionWarnings(step.result.artifact)];
+    const success = {
+      ...base,
+      ...(step.result.message.length === 0 ? {} : { message: step.result.message }),
+      ...(warnings.length > 0 ? { warnings } : {}),
+      ...(step.result.artifact === undefined ? {} : { artifact: step.result.artifact }),
+      ...(step.result.links === undefined ? {} : { links: step.result.links }),
+      ...(step.result.output === undefined ? {} : { output: step.result.output }),
+    };
+    const state = successfulStepState(step.result);
+    if (state !== "committed") return { ...success, state };
+    if (options?.restored === true) {
+      return { ...success, state: "rolled-back", disposition: "restored" };
+    }
+    return { ...success, state: "committed" };
+  }
+  const failureBase = {
+    ...base,
+    message: step.result.message,
+    error: step.result.error,
+    ...(step.result.output === undefined ? {} : { output: step.result.output }),
+  };
+  const blocking = step.result.blocking;
+  if (blocking !== undefined) {
+    return {
+      ...failureBase,
+      state: "blocked",
+      ...(options?.restored === true ? { disposition: "untouched" as const } : {}),
+      blocking: {
+        class: blocking.class,
+        subject: unitIdOf(step),
+        phase: "apply",
+        detail: step.result.message,
+        ...(blocking.reference === undefined ? {} : { reference: blocking.reference }),
+      },
+    };
+  }
+  return {
+    ...failureBase,
+    state: "failed",
+    ...(options?.restored === true ? { disposition: "restored" as const } : {}),
+  };
+};
 
 /**
  * Stable-identity ordering for machine documents. Code-unit comparison, not

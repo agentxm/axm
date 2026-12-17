@@ -132,9 +132,22 @@ or interrupted result. `result.recovery.entries[]` relates each preserved
 `snapshot`. A foreign edit can prevent restoration; preserved recovery data
 does not mean that AXM overwrote that edit.
 
-For `axm update`, `unchanged` in `result.units[].state` means the selected
-resolution and intent need no change. In preview the unit can be `ready`
-with `artifact.change` set to `unchanged`. Neither result nor the absence of
+Read `result.units[].proposal` for the reviewed intent and `state` for
+readiness or settlement. In preview, `result.proposalCounts.changing` sums
+`created`, `updated` and `removed`. A `ready` unit can have an `unchanged`,
+`skipped`, `not-applicable` or `unknown` proposal. Proposal counts partition
+ready units. See `result.counts.blocked` and `result.counts.failed` for
+work that could not proceed. After apply, `result.counts.committed`
+counts surviving commits. `result.changedMemberCount` counts distinct
+additional changed extension members separately from top-level units.
+
+`result.releaseAgeBypasses[].admission` distinguishes a policy evaluation
+(`evaluated`), a proposed new release (`proposed`) and a newly accepted
+release (`admitted`). The bypass count includes evaluations of releases
+the workspace already accepts.
+
+For `axm update`, `unchanged` means the selected resolution and intent need
+no change. Neither that result nor the absence of
 `agentOutcomes` certifies package integrity or agent health. Use
 `axm check` for diagnostics and `axm sync --preview --fail-on-change --json`
 for a convergence assertion.
@@ -502,9 +515,10 @@ Envelope documents use `type`; kernel lifecycle unions and diagnostic
 `OperationStarted` (`operationId`, `name`, `mode`), `PhaseStarted` (`phase`:
 `resolution`, `planning`, `preview`, `confirmation`, `validation`,
 `acquisition`, `apply`, `verification`, or `restoration`), `UnitStarted` and `UnitResolved` (`unitId`, `label`, `index`,
-optional `total`; the resolved event carries the unit `state`, and an optional
+optional `total`). A resolved plan step carries its `proposal` and `state`.
+A successful observation reports `completed`. A resolved event can carry a
 `failure` with the `category` and `detail` its producer settled with when that
-state is `failed` or `blocked`), `UnitProgress`
+state is `failed` or `blocked`. Other events include `UnitProgress`
 (`unitId`, `done`, optional `total`, `unit` of `bytes`, `files`, or `items`, and
 optional `attempt` with `n` and `of` when retrying),
 `Waiting` and `WaitEnded` (`subject`, with the waiting event's `blockingClass`

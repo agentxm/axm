@@ -33,7 +33,7 @@ export const specification = defineSpecification({
   requirement: "cli/install/reinstall-is-idempotent",
   title: "Repeat installs reuse accepted content and preserve conflicting copies",
   statement:
-    "At the same accepted constraint, a repeated install of a direct extension or Pack member shall leave a satisfied installation unchanged, restore a wholly absent package only from the accepted snapshot, and refuse to replace a present partial or modified copy without altering the affected workspace state.",
+    "At the same accepted constraint, a repeated install of a direct extension or Pack member shall report proven satisfaction as unchanged and unresolved materialization as unknown in preview, leave a satisfied installation unchanged, restore a wholly absent package only from the accepted snapshot, and refuse to replace a present partial or modified copy without altering the affected workspace state.",
   class: "functional",
   role: "experience",
   goals: ["safe-repetition"],
@@ -44,9 +44,7 @@ export const specification = defineSpecification({
   derivedFrom: [],
   supersedes: [],
   assumptions: [],
-  openQuestions: [
-    "Applying a satisfied install reports `no-op` while previewing the same request reports `previewed`, because the outcome follows planned units and only execution observes that a unit changes nothing. Should a preview that would change nothing report `no-op`, and if so must every planner decide the satisfied case before planning?",
-  ],
+  openQuestions: [],
 });
 
 /** Everything a repeated install must leave as it found it. */
@@ -394,6 +392,12 @@ describe("Repeat installs are safe", () => {
             const first = yield* applyInstallAcceptingExecutionChanges(request);
             expect(deriveOperationOutcome(first)).toBe("applied");
             const before = durableState(world);
+            const preview = yield* previewInstall(request);
+            expect(deriveOperationOutcome(preview)).toBe("previewed");
+            expect(preview.units.map((unit) => unit.proposal)).toEqual(
+              preview.units.map(() => expect.stringMatching(/^(unchanged|unknown)$/u)),
+            );
+            expect(durableState(world)).toEqual(before);
 
             const repeated = yield* applyInstall(request);
 

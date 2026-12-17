@@ -1,0 +1,175 @@
+import * as Option from "effect/Option";
+import { describe, expect, it } from "vitest";
+import { defineSpecification } from "@agentxm/specification-metadata";
+import {
+  makeOperationResolution,
+  operationPresentation,
+  type ResolvedUnit,
+} from "@agentxm/workspace-kernel/operations";
+
+import { operationDoc, planDoc } from "./operation-view.js";
+import { asciiGlyphs } from "./screen/glyphs.js";
+import { paintText, paragraph } from "./screen/paint-text.js";
+
+export const specification = defineSpecification({
+  requirement: "cli/operation-review-reports-proposals",
+  title: "Preview and approval report the proposed changes and their limits",
+  statement:
+    "Human review before approval and in preview shall count only proposed material changes to eligible units, identify unknown, skipped, inapplicable and blocked work distinctly, and limit claims about unchanged resolutions to the evidence available.",
+  class: "functional",
+  role: "experience",
+  goals: ["workspace-intent-fidelity", "actionable-diagnostics"],
+  boundary: "memory",
+  boundaryRationale:
+    "Review and completion render the operation units directly. The resulting text exposes the counts, labels and reasons a person sees.",
+  methods: ["example", "decision-table"],
+  derivedFrom: [],
+  supersedes: [],
+  assumptions: [],
+  openQuestions: [],
+});
+
+const operation = {
+  atomicity: { declared: "closure-atomic", applied: "closure-atomic" } as const,
+  name: "Update extensions",
+  description: Option.some("Update configured extensions"),
+  presentation: operationPresentation({
+    imperative: "update",
+    past: "Updated",
+    gerund: "Updating",
+    unchanged: "No resolution changes",
+  }),
+};
+const review = (...units: ReadonlyArray<ResolvedUnit<never>>) =>
+  makeOperationResolution({ ...operation, mode: "preview", units });
+const paint = (doc: ReturnType<typeof planDoc>) =>
+  paintText(doc, { width: 180, colors: false, glyphs: asciiGlyphs }).join("\n");
+const steady: ResolvedUnit<never> = {
+  id: "skill:authored",
+  label: "skills/authored",
+  state: "ready",
+  proposal: "unchanged",
+};
+const inline: ResolvedUnit<never> = {
+  id: "mcp-server:inline",
+  label: "mcps/inline",
+  state: "ready",
+  proposal: "not-applicable",
+  message: "Run axm sync to reconcile inline configuration",
+};
+
+describe("Review of a prepared update", () => {
+  it.each(["preview", "apply"] as const)("separates intent from eligibility during %s", (mode) => {
+    const candidate = review(
+      steady,
+      inline,
+      { id: "rule:selected", label: "rules/selected", state: "ready", proposal: "updated" },
+      { id: "skill:other", label: "skills/other", state: "ready", proposal: "skipped" },
+      { id: "skill:unresolved", label: "skills/unresolved", state: "ready", proposal: "unknown" },
+      {
+        id: "skill:blocked",
+        label: "skills/blocked",
+        state: "blocked",
+        proposal: "updated",
+        message: "Resolve the conflict first",
+      },
+    );
+    const text = paint(
+      planDoc(
+        {
+          ...candidate,
+          mode,
+          riskConditions: [{ level: "confirmable", id: "replace", detail: "Confirm replacement" }],
+        },
+        { verbosity: "normal" },
+      ),
+    );
+    expect(text).toContain(
+      mode === "preview" ? "Would update 1 extension" : "Ready to update 1 extension",
+    );
+    expect(text).toMatch(/~\s+rules\/selected\s+update/u);
+    expect(text).toContain("1 unchanged");
+    expect(text).toMatch(/mcps\/inline\s+not applicable/u);
+    expect(text).toContain("Run axm sync");
+    expect(text).toMatch(/skills\/other\s+not selected/u);
+    expect(text).toMatch(/skills\/unresolved\s+unknown/u);
+    expect(text).toMatch(/skills\/blocked\s+blocked/u);
+    expect(text).toContain("Resolve the conflict first");
+    expect(text).not.toContain("pending");
+  });
+
+  it("agrees on a converged resolution without claiming installation or delivery", () => {
+    const preview = paint(planDoc(review(steady), { verbosity: "normal" }));
+    const receipt = paint(
+      operationDoc(
+        makeOperationResolution({
+          ...operation,
+          mode: "apply",
+          units: [{ ...steady, state: "unchanged" }],
+        }),
+        { verbosity: "normal" },
+      ),
+    );
+    expect(preview).toContain("preview only");
+    for (const text of [preview, receipt]) {
+      expect(text).toContain("No resolution changes");
+      expect(text).toContain("1 unchanged");
+      expect(text).not.toMatch(/pending|would update|up to date|skills\/authored/iu);
+    }
+  });
+
+  it.each(["failed", "blocked"] as const)("identifies %s work before approval", (state) => {
+    const candidate = review({
+      id: "skill:unavailable",
+      label: "skills/unavailable",
+      state,
+      proposal: "updated",
+      message: "Choose a compatible source",
+    });
+    const text = paint(planDoc(candidate, { verbosity: "normal" }));
+    expect(text).toContain(`Update ${state}`);
+    expect(text).toContain("skills/unavailable");
+    expect(text).toContain("Choose a compatible source");
+    expect(text).not.toContain("Would update");
+  });
+
+  it("keeps unknown work distinct from a confirmed no-op", () => {
+    const candidate = review({
+      id: "unresolved",
+      label: "unresolved",
+      state: "ready",
+      proposal: "unknown",
+    });
+    const text = paint(planDoc(candidate, { verbosity: "normal" }));
+    expect(text).toContain("unknown");
+    expect(text).not.toMatch(/Would update|No resolution changes/u);
+  });
+
+  it("retains guidance for an inapplicable update through settlement", () => {
+    const receipt = paint(
+      operationDoc(
+        makeOperationResolution({
+          ...operation,
+          mode: "apply",
+          units: [{ ...inline, state: "skipped" }],
+        }),
+        { verbosity: "normal" },
+      ),
+    );
+    expect(receipt).toContain("not applicable");
+    expect(receipt).toContain("Run axm sync");
+    expect(receipt).not.toContain("not selected");
+  });
+
+  it("appends preview evidence once without a second verdict or ledger", () => {
+    const candidate = review(steady);
+    const terminal = operationDoc(candidate, {
+      verbosity: "verbose",
+      callouts: [paragraph({ text: "Selection evidence" })],
+    });
+    const text = paint([...planDoc(candidate, { verbosity: "verbose" }), ...terminal]);
+    expect(text.match(/Selection evidence/gu)).toHaveLength(1);
+    expect(text.match(/skills\/authored/gu)).toHaveLength(1);
+    expect(text.match(/No resolution changes/gu)).toHaveLength(1);
+  });
+});

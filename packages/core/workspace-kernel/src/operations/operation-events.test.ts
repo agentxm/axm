@@ -149,6 +149,10 @@ describe("operation lifecycle events", () => {
       yield* lifecycle.settle("applied");
       yield* lifecycle.drained.await;
 
+      expect(observed.find((event) => event._tag === "UnitResolved")).toMatchObject({
+        unitId: "archive",
+        state: "completed",
+      });
       const progress = observed.filter((event) => event._tag === "UnitProgress");
       expect(progress).toMatchObject([
         { unitId: "archive", done: 0, total: 1_000, atMs: 1_000 },

@@ -12,6 +12,7 @@ import {
 } from "../../cli-flags/index.js";
 import {
   credentialFreeLocatorRecoveryValue,
+  extensionFromStepKey,
   publicRecoveryValue,
   recoveryOption,
   recoveryPositional,
@@ -38,7 +39,6 @@ import {
   isInstallableExtensionType,
 } from "@agentxm/extension-model/unstable/extensions/installable-types";
 import { WorkspaceLocation } from "@agentxm/workspace-kernel/workspace-state";
-import { extensionFromStepKey } from "@agentxm/workspace-kernel/reconciliation";
 import { selectedDirectory } from "./scoped-command.js";
 import { extensionTypePresentation } from "../extension-type-presentation.js";
 

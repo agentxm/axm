@@ -1,5 +1,5 @@
 import * as DateTime from "effect/DateTime";
-import { releaseAgeDoc } from "../../operation-output.js";
+import { releaseAgeDoc } from "../../release-age-output.js";
 import { operationDoc } from "../../operation-view.js";
 import { galleryModule, stressWidths } from "./fixture.js";
 import {
@@ -83,6 +83,7 @@ const releaseAgeBypasses = releases.map(([target, candidateVersion], index) => (
   publishedAt: "2026-09-21T16:44:00Z",
   eligibleAt: "2026-09-22T16:44:00Z",
   minimumReleaseAgeSeconds: 86400,
+  admission: target === "@acme/rules/complexity" ? ("evaluated" as const) : ("admitted" as const),
   bypassCause: "exclude" as const,
   exemptionScope: "project" as const,
 }));
@@ -98,7 +99,6 @@ export default galleryModule(
         { command: ["update"], arguments: [] },
         { releaseAgeBypasses },
         {
-          unsettled: new Set(),
           detailed: verbosity === "verbose" || verbosity === "debug",
         },
       ),

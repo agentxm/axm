@@ -166,7 +166,6 @@ export {
   validateInlineMcpServerTargets,
   validateInlineMcpServerTargetsInOrder,
   type McpServerSyncOutcome,
-  type McpServerSyncTarget,
   type SyncInlineMcpServerArgs,
 } from "./mcps/sync.js";
 

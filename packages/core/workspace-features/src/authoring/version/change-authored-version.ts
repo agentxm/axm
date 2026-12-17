@@ -431,8 +431,9 @@ const prepareChangeAuthoredVersion: (
       Effect.mapError(authoringStepFailure),
       Effect.as({
         result: "success",
-        message: `Updated ${subject} ${fqn} ${from} -> ${to}`,
-        ...(unchanged ? { disposition: "unchanged" } : {}),
+        message: unchanged
+          ? `${subject} ${fqn} is already at ${to}`
+          : `Updated ${subject} ${fqn} ${from} -> ${to}`,
         artifact,
       } satisfies JobStepResult),
     ),

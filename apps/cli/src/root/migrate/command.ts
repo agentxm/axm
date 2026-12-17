@@ -3,17 +3,12 @@ import * as Option from "effect/Option";
 import { Param, Argument, Command, Flag } from "effect/cli";
 
 import { MigrateDeprecated } from "@agentxm/workspace-features/lifecycle";
-import { deriveOperationOutcome } from "@agentxm/workspace-kernel/operations";
 import { ignoreReleaseAgeFlag, previewFlag } from "../../cli-flags/index.js";
 import { scopeFlag } from "../../cli-flags/scope-flag.js";
-import {
-  withArgvTracking,
-  setCommandSemanticProperties,
-  summarizeCommandOutcome,
-} from "../../cli-runtime/index.js";
+import { withArgvTracking } from "../../cli-runtime/index.js";
 import { makeAppError } from "../../app-error/index.js";
 import { failureToAppError } from "../../app-error/conversions.js";
-import { emitOperationResolution, operationResolutionSummary } from "../../operation-output.js";
+import { emitOperationResolution } from "../../operation-output.js";
 import { withOperationLifecycle } from "../../operation-lifecycle.js";
 import { withReleaseAgePosture, withRuntime, withWorkspace } from "../../runtime.js";
 import { withCommandCapabilities } from "../shared/command-capabilities.js";
@@ -49,12 +44,7 @@ const handleMigrate = (fqn: string, preview: boolean) =>
       const resolution = yield* MigrateDeprecated.previewOrApply(candidate, execution).pipe(
         Effect.mapError(failureToAppError),
       );
-      yield* setCommandSemanticProperties(
-        summarizeCommandOutcome(operationResolutionSummary(resolution, { sourceKind: "registry" })),
-      );
-      if (deriveOperationOutcome(resolution) !== "no-op") {
-        yield* emitOperationResolution(resolution, { recovery });
-      }
+      yield* emitOperationResolution(resolution, { recovery, context: { sourceKind: "registry" } });
     }),
   );
 

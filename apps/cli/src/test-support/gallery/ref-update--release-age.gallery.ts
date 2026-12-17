@@ -1,4 +1,4 @@
-import { releaseAgeDoc } from "../../operation-output.js";
+import { releaseAgeDoc } from "../../release-age-output.js";
 import { galleryModule, galleryWidths } from "./fixture.js";
 
 /** The two observable minimum-release-age outcomes: waiting and explicitly allowed. */
@@ -10,6 +10,7 @@ const refUpdateReleaseAge = releaseAgeDoc(
         reason: "minimum-release-age",
         target: "@acme/skills/reviewer",
         dependencyPath: ["@acme/skills/reviewer"],
+        currentVersion: "1.0.0",
         selectedVersion: "1.0.0",
         candidateVersion: "2.0.0",
         publishedAt: "2026-09-21T16:44:17.865Z",
@@ -26,6 +27,7 @@ const refUpdateReleaseAge = releaseAgeDoc(
         publishedAt: "2026-09-21T16:44:17.865Z",
         eligibleAt: "2026-09-22T16:44:17.865Z",
         minimumReleaseAgeSeconds: 86_400,
+        admission: "admitted",
         bypassCause: "exclude",
         exemptionScope: "project",
       },

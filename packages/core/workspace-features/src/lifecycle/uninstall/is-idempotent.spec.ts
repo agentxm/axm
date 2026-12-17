@@ -4,7 +4,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { afterEach } from "vitest";
 
 import type { InstallableExtensionType } from "@agentxm/extension-model/unstable/extensions/installable-types";
-import { deriveOperationOutcome } from "@agentxm/workspace-kernel/operations";
+import { deriveOperationOutcome, previewPlanExecution } from "@agentxm/workspace-kernel/operations";
 import { defineSpecification } from "@agentxm/specification-metadata";
 
 import { applyInstall, installRequest, makeInstallWorld } from "../../testing/install-world.js";
@@ -112,6 +112,12 @@ describe("Uninstall of an absent extension is safe to repeat", () => {
           const candidate = yield* UninstallExtensions.prepare(removal);
           expect(candidate.type).toBe(settles.type);
           expect(candidate.names).toEqual(settles.names);
+          const preview = yield* UninstallExtensions.previewOrApply(
+            candidate,
+            previewPlanExecution,
+          );
+          expect(preview.units.map((unit) => unit.proposal)).toEqual(["unchanged"]);
+          expect(workspace.snapshot()).toEqual(before);
 
           const resolution = yield* applyUninstall(removal);
 

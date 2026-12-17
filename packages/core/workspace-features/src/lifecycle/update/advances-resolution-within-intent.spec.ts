@@ -15,6 +15,7 @@ import { afterEach } from "vitest";
 import {
   countUnitStates,
   deriveOperationOutcome,
+  releaseAgeAdmissions,
   OperationRefused,
 } from "@agentxm/workspace-kernel/operations";
 import { defineSpecification } from "@agentxm/specification-metadata";
@@ -66,7 +67,7 @@ export const specification = defineSpecification({
   requirement: "cli/update/advances-resolution-within-intent",
   title: "Update advances the accepted resolution within durable intent",
   statement:
-    "Update of a desired Registry extension shall advance its accepted resolution and realized content to the newest version within its effective constraint — the intersection of its durable direct constraint with the range of every Pack that requires it — without changing axm.json or any other extension, shall be a no-op when already current, and when that intersection admits no version shall change nothing and report a conflict naming every contributor. Every type-group spelling of update shall be the root sweep narrowed to one type, so a range never selects a yanked release, a release under the minimum age is taken only under a declared exemption or the one-shot override and is otherwise reported as held, an unchanged resolution leaves missing or edited content untouched, and an entry pinned to a Git tag or commit is held unchanged while a newer tag is reported, while an entry that follows a Git branch is a no-op that acquires nothing while it is current and its branch has not moved, and advances to the commit the branch moved to once it moves. A bare declaration, one qualified by the configured Registry it binds to, and one qualified by another alias of the same endpoint shall advance identically and keep the author's spelling, while a binding that moves to another Registry endpoint between planning and apply shall commit nothing.",
+    "Update of a desired Registry extension shall advance its accepted resolution and realized content to the newest version within its effective constraint — the intersection of its durable direct constraint with the range of every Pack that requires it — without changing axm.json or any other extension, shall be a no-op when already current, and when that intersection admits no version shall change nothing and report a conflict naming every contributor. Every type-group spelling of update shall be the root sweep narrowed to one type, so a range never selects a yanked release, a release under the minimum age is taken only under a declared exemption or the one-shot override and is otherwise reported as held, an exemption on an already accepted release remains an evaluation even when another member of its Pack advances, an unchanged resolution leaves missing or edited content untouched, and an entry pinned to a Git tag or commit is held unchanged while a newer tag is reported, while an entry that follows a Git branch is a no-op that acquires nothing while it is current and its branch has not moved, and advances to the commit the branch moved to once it moves. A bare declaration, one qualified by the configured Registry it binds to, and one qualified by another alias of the same endpoint shall advance identically and keep the author's spelling, while a binding that moves to another Registry endpoint between planning and apply shall commit nothing.",
   class: "functional",
   role: "experience",
   goals: ["extension-adoption", "workspace-intent-fidelity", "safe-repetition"],
@@ -260,6 +261,54 @@ for (const { mode, spelling, range } of packUpdateRows)
       )
       .pipe(Effect.provide(NodeServices.layer), Effect.ensuring(Effect.sync(cleanup)));
   });
+
+it.effect(
+  "admits only the advancing release within an exempt Pack and retains evidence on repeat",
+  () => {
+    const { workspace, registry, cleanup } = makeInstallWorld();
+    const pack = "@acme/packs/toolkit";
+    const request = configuredUpdateRequest({});
+    return workspace
+      .provide(
+        Effect.gen(function* () {
+          const published = DateTime.formatIso(yield* DateTime.now);
+          const first = { version: "1.0.0", body: "First guidance.", published };
+          registry.writeSkill(REVIEW, [first]);
+          registry.writePack("toolkit", [
+            { version: "1.0.0", dependencies: { [FQN]: "^1.0.0" }, published },
+          ]);
+          yield* applyInstall(
+            installRequest({ type: "pack", subject: { kind: "source", source: pack } }),
+          );
+          registry.writeSkill(REVIEW, [
+            first,
+            { version: "1.1.0", body: "More guidance.", published },
+          ]);
+
+          const before = workspace.snapshot();
+          const preview = expectResolved(yield* previewUpdate(request));
+          expect(releaseAgeAdmissions(preview)).toMatchObject([
+            { target: pack, admission: "evaluated" },
+            { target: FQN, admission: "proposed" },
+          ]);
+          expect(workspace.snapshot()).toEqual(before);
+          const applied = expectResolved(yield* applyUpdate(request));
+          expect(releaseAgeAdmissions(applied)).toMatchObject([
+            { target: pack, admission: "evaluated" },
+            { target: FQN, admission: "admitted" },
+          ]);
+          expect(workspace.readFile("axm.lock")).toContain('version = "1.1.0"');
+          const repeat = expectResolved(yield* applyUpdate(request));
+          expect(deriveOperationOutcome(repeat)).toBe("no-op");
+          expect(releaseAgeAdmissions(repeat)).toMatchObject([
+            { target: pack, admission: "evaluated" },
+            { target: FQN, admission: "evaluated" },
+          ]);
+        }).pipe(Effect.provideService(ReleaseAgePosture, "ignore")),
+      )
+      .pipe(Effect.provide(NodeServices.layer), Effect.ensuring(Effect.sync(cleanup)));
+  },
+);
 
 it.effect(
   "a type-group subagent update preserves the declared range while advancing within it",
@@ -675,8 +724,9 @@ describe.each(["targeted", "type-group"] as const)(
               );
               expect(deriveOperationOutcome(taken)).toBe("applied");
               expect(workspace.readFile("axm.lock")).toContain('version = "2.0.0"');
-              expect(taken.releaseAge?.bypasses).toEqual([
+              expect(releaseAgeAdmissions(taken)).toEqual([
                 expect.objectContaining({
+                  admission: "admitted",
                   target: FQN,
                   candidateVersion: "2.0.0",
                   bypassCause: "ignore-flag",
@@ -783,7 +833,7 @@ describe("type-group update of a skill pinned to a Git tag", () => {
     for (const cleanup of cleanups.splice(0)) cleanup();
   });
 
-  const update = () => typeGroupSkillUpdate(REVIEW);
+  const request = configuredUpdateRequest({ type: "skill", nameFilters: [REVIEW] });
 
   it.effect("holds the pinned tag unchanged and reports the newer tag", () =>
     Effect.gen(function* () {
@@ -806,12 +856,13 @@ describe("type-group update of a skill pinned to a Git tag", () => {
       remote.advance();
       remote.tag("v2.0.0");
 
-      const resolution = expectResolved(yield* workspace.provide(update()));
+      const preview = expectResolved(yield* workspace.provide(previewUpdate(request)));
+      const resolution = expectResolved(yield* workspace.provide(applyUpdate(request)));
 
       expect(deriveOperationOutcome(resolution)).toBe("no-op");
-      expect(resolution.units.map((unit) => unit.message)).toEqual([
-        `${REVIEW} is pinned to Git tag v1.0.0; newer tag v2.0.0 is available`,
-      ]);
+      const message = `${REVIEW} is pinned to Git tag v1.0.0; newer tag v2.0.0 is available`;
+      expect(preview.units).toMatchObject([{ proposal: "unchanged", message }]);
+      expect(resolution.units).toMatchObject([{ state: "unchanged", message }]);
       expect(workspace.readFile("axm.lock")).toBe(lockBefore);
       expect(workspace.readFile(`.claude/skills/${REVIEW}/SKILL.md`)).not.toContain(
         "New guidance.",

@@ -19,3 +19,26 @@ export const ArtifactChangeSchema = Schema.Literals([
 ] as const);
 
 export type ArtifactChange = typeof ArtifactChangeSchema.Type;
+
+/** A forecast describes intent, independently of readiness and execution. */
+export const ProposedChangeSchema = Schema.Literals([
+  ...ArtifactChangeSchema.literals,
+  "skipped",
+  "not-applicable",
+  "unknown",
+]);
+export type ProposedChange = typeof ProposedChangeSchema.Type;
+
+export const proposesChange = (proposal: ProposedChange | undefined) =>
+  proposal === "created" || proposal === "updated" || proposal === "removed";
+
+/** A shared target appears once even when several contributors affect it. */
+export const mergeArtifactChange = (
+  current: ArtifactChange,
+  next: ArtifactChange,
+): ArtifactChange => {
+  if (current === "created" || next === "created") return "created";
+  if (current === "updated" || next === "updated") return "updated";
+  if (current === "removed" || next === "removed") return "removed";
+  return "unchanged";
+};

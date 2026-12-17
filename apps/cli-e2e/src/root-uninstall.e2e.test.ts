@@ -16,6 +16,7 @@ export const executionBinding = {
   requirements: [
     "cli/uninstall/removes-direct-route-and-recomputes-reachability",
     "cli/uninstall/is-idempotent",
+    "cli/operation-proposals-survive-settlement",
     "cli/uninstall/retires-a-desired-pack-whose-package-is-unreadable",
     "cli/uninstall/rejects-versioned-root-targets",
   ],
@@ -178,7 +179,11 @@ describe("axm uninstall", () => {
         } else {
           expect(root.stdout).toMatchObject({
             outcome,
-            result: { contract: "plan-result-v4", counts: { total: 0, committed: 0 } },
+            result: {
+              contract: "plan-result-v4",
+              counts: { total: 1, unchanged: 1, committed: 0 },
+              units: [{ proposal: "unchanged", state: "unchanged" }],
+            },
           });
         }
         expect(root.stdout).toEqual(typed.stdout);

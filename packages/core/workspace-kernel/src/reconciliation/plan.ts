@@ -354,7 +354,7 @@ export const buildInlineMcpServerSyncOperation = ({
   artifact: {
     path: nativeLocations[0]?.address.path ?? name,
     scope: location.scope,
-    change: "updated",
+    change: nativeLocations.some(isNativeMutation) ? "updated" : "unchanged",
     nativeLocations,
   },
   run: Effect.gen(function* () {
@@ -395,12 +395,14 @@ export const buildInlineMcpServerSyncOperation = ({
           : `Synced inline MCP server ${name} with ${count(warnings.length, "warning")}`,
       ...(warnings.length > 0 ? { warnings } : {}),
       ...(firstNative === undefined
-        ? {}
+        ? { disposition: "skipped" as const }
         : {
             artifact: {
               path: firstNative.address.path,
               scope: location.scope,
-              change: "updated" as const,
+              change: nativeLocations.some(isNativeMutation)
+                ? ("updated" as const)
+                : ("unchanged" as const),
               nativeLocations,
             },
           }),
@@ -492,7 +494,8 @@ export const collectKnowledgeStep: (args: {
   const artifact = {
     path: instructionFile,
     scope: location.scope,
-    change: preview?.changed === false ? "unchanged" : "updated",
+    change:
+      (preview?.changed ?? projectionFactsNeedReconciliation(facts)) ? "updated" : "unchanged",
     managedRegions: managedRegionsForFacts(facts),
     nativeLocations: combineNativeLocationOutcomes([
       ...(preview?.nativeLocations ?? []),
@@ -797,7 +800,13 @@ export const collectHooksStep = Effect.fn("Sync.collectHooksStep")(function* (ar
   const artifact = {
     path: "managed hook projections",
     scope: location.scope,
-    change: "updated",
+    change: (
+      proposed === undefined
+        ? projectionFactsNeedReconciliation(facts)
+        : proposed.some(({ nativeLocations }) => nativeLocations?.some(isNativeMutation))
+    )
+      ? "updated"
+      : "unchanged",
     agentOutcomes,
     managedRegions: managedRegionsForFacts(facts),
     nativeLocations: combineNativeLocationOutcomes(
@@ -852,6 +861,9 @@ export const collectHooksStep = Effect.fn("Sync.collectHooksStep")(function* (ar
         message: "Reconciled managed native hook entries",
         artifact: {
           ...artifact,
+          change: nativeObservation.nativeLocations?.some(isNativeMutation)
+            ? "updated"
+            : "unchanged",
           agentOutcomes: currentOutcomes,
           ...(nativeObservation.nativeLocations === undefined
             ? {}

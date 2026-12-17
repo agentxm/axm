@@ -21,7 +21,7 @@ import {
   makeOperationJournal,
   type ApplyConfirmation,
   type CommandInvocation,
-  type Plan,
+  type OperationResolution,
   type PlanInteractionFailed,
   type ResolvePlanInteractionService,
 } from "../operations/index.js";
@@ -88,8 +88,7 @@ export const ResolvePlanInteractionTest = (overrides?: {
     recovery: CommandInvocation,
   ) => Effect.Effect<ApplyConfirmation, PlanInteractionFailed>;
   readonly presentPlan?: (
-    plan: Plan<unknown, unknown>,
-    options: { readonly mode: "preview" | "apply" },
+    review: OperationResolution<unknown>,
   ) => Effect.Effect<void, PlanInteractionFailed>;
 }) => {
   const state: ResolvePlanInteractionTestState = {
@@ -106,10 +105,10 @@ export const ResolvePlanInteractionTest = (overrides?: {
           overrides?.confirmApplyChanges?.(recovery) ?? Effect.succeed("approved" as const)
         );
       }),
-    presentPlan: (plan, options) =>
+    presentPlan: (plan) =>
       Effect.gen(function* () {
-        state.presentPlanCalls.push({ planName: plan.name, mode: options.mode });
-        yield* overrides?.presentPlan?.(plan, options) ?? Effect.void;
+        state.presentPlanCalls.push({ planName: plan.name, mode: plan.mode });
+        yield* overrides?.presentPlan?.(plan) ?? Effect.void;
       }),
   } satisfies ResolvePlanInteractionService);
 

@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import * as DateTime from "effect/DateTime";
-import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
 import {
   makeOperationResolution,
   operationPresentation,
   type JobStepArtifact,
-  type Plan,
+  type OperationResolution,
+  type ResolvedUnit,
   type OperationWarning,
 } from "@agentxm/workspace-kernel/operations";
 
@@ -61,8 +61,9 @@ it("shows all creation targets without presenting the package file count as a to
       { path: "axm.json", change: "updated" },
     ],
   };
-  const plan: Plan = {
-    _tag: "Plan",
+  const review = makeOperationResolution({
+    mode: "preview",
+    atomicity: { declared: "closure-atomic", applied: "closure-atomic" },
     name: "Create MCP server",
     description: Option.none(),
     presentation: operationPresentation({
@@ -70,25 +71,11 @@ it("shows all creation targets without presenting the package file count as a to
       past: "Created",
       gerund: "Creating",
     }),
-    jobs: [
-      {
-        concurrency: 1,
-        steps: [
-          {
-            label: "design",
-            readiness: "ready",
-            artifact,
-            run: Effect.succeed({
-              result: "success" as const,
-              message: "Created design",
-              artifact,
-            }),
-          },
-        ],
-      },
+    units: [
+      { id: "mcp-server:design", label: "design", state: "ready", proposal: "created", artifact },
     ],
-  };
-  const text = paint(planDoc(plan, { mode: "preview", verbosity: "normal" }));
+  });
+  const text = paint(planDoc(review, { verbosity: "normal" }));
   expect(text).toContain("mcps/design/mcp.json, axm.json");
   expect(text).not.toContain("1 file");
 });
@@ -122,27 +109,29 @@ describe("modified since last write", () => {
 });
 
 describe("a preview with unchanged units", () => {
-  const step = (name: string, change: JobStepArtifact["change"], warning?: OperationWarning) => {
+  const unit = (
+    name: string,
+    change: JobStepArtifact["change"],
+    warning?: OperationWarning,
+  ): ResolvedUnit<never> => {
     const artifact: JobStepArtifact = {
       path: `agent_extensions/${name}`,
       scope: "project",
       change,
       version: "1.0.0",
     };
-    const run = Effect.succeed({ result: "success" as const, message: name, artifact });
-    return warning === undefined
-      ? { key: `skill:${name}`, label: name, readiness: "ready" as const, artifact, run }
-      : {
-          key: `skill:${name}`,
-          label: name,
-          readiness: "warn" as const,
-          warnings: [warning],
-          artifact,
-          run,
-        };
+    return {
+      id: `skill:${name}`,
+      label: name,
+      state: "ready",
+      proposal: change,
+      artifact,
+      ...(warning === undefined ? {} : { warnings: [warning] }),
+    };
   };
-  const plan: Plan = {
-    _tag: "Plan",
+  const review = makeOperationResolution({
+    mode: "preview",
+    atomicity: { declared: "closure-atomic", applied: "closure-atomic" },
     name: "Update extensions",
     description: Option.none(),
     presentation: operationPresentation({
@@ -150,24 +139,15 @@ describe("a preview with unchanged units", () => {
       past: "Updated",
       gerund: "Updating",
     }),
-    jobs: [
-      {
-        concurrency: 1,
-        steps: [
-          step("advancing", "updated"),
-          step("steady", "unchanged"),
-          step(
-            "retiring",
-            "unchanged",
-            "@acme/skills/retiring is deprecated: No longer maintained.",
-          ),
-        ],
-      },
+    units: [
+      unit("advancing", "updated"),
+      unit("steady", "unchanged"),
+      unit("retiring", "unchanged", "@acme/skills/retiring is deprecated: No longer maintained."),
     ],
-  };
+  });
 
   it("shows warnings for unchanged units and folds the rest", () => {
-    const text = paint(planDoc(plan, { mode: "preview", verbosity: "normal" }));
+    const text = paint(planDoc(review, { verbosity: "normal" }));
 
     expect(text).toContain("retiring");
     expect(text).toContain("@acme/skills/retiring is deprecated: No longer maintained.");
@@ -176,8 +156,8 @@ describe("a preview with unchanged units", () => {
   });
 
   it("keeps each migration command intact in a narrow preview", () => {
-    const steps = ["packs", "skills", "knowledge"].map((kind) =>
-      step(kind, "unchanged", {
+    const units = ["packs", "skills", "knowledge"].map((kind) =>
+      unit(kind, "unchanged", {
         extensionRef: `@acme/${kind}/legacy`,
         deprecation: {
           deprecatedAt: DateTime.makeUnsafe("2026-09-18T12:00:00Z"),
@@ -188,9 +168,8 @@ describe("a preview with unchanged units", () => {
     );
     const text = paint(
       planDoc(
-        { ...plan, jobs: [{ concurrency: 1, steps }] },
+        { ...review, units },
         {
-          mode: "preview",
           verbosity: "normal",
           workspace: { scope: "user", directory: "project one", routes: () => true },
         },
@@ -206,11 +185,12 @@ describe("a preview with unchanged units", () => {
   });
 
   it("keeps that row in the plan shown before a confirmation gate", () => {
-    const gated: Plan = {
-      ...plan,
+    const gated: OperationResolution = {
+      ...review,
+      mode: "apply",
       riskConditions: [{ level: "confirmable", id: "replaced-binding", detail: "Confirm." }],
     };
-    const text = paint(planDoc(gated, { mode: "apply", verbosity: "normal" }));
+    const text = paint(planDoc(gated, { verbosity: "normal" }));
 
     expect(text).toContain("@acme/skills/retiring is deprecated: No longer maintained.");
     expect(text).toContain("steady");

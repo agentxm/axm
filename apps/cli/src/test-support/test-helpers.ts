@@ -10,7 +10,6 @@ import {
   SourceHostProviders,
   type SourceHostProvidersService,
 } from "@agentxm/workspace-kernel/sources";
-import { PlanInteractionFailed } from "@agentxm/workspace-kernel/operations";
 /**
  * Shared test helpers for CLI package tests.
  *
@@ -407,20 +406,8 @@ export const makeCliTestContext = (opts?: {
     // available only when a test explicitly opts into interactivity.
     isConfirmationAvailable: opts?.flags?.nonInteractive === false,
     confirmApplyChanges: nextConfirm,
-    // Render plan candidates like the CLI Live so output assertions keep
-    // observing the real display wording.
-    presentPlan: (plan, options) =>
-      presentPlan(plan, options).pipe(
-        Effect.provide(Layer.mergeAll(rendererLayer, flagsLayer)),
-        Effect.mapError(
-          (cause) =>
-            new PlanInteractionFailed({
-              category: "internal",
-              detail: "The plan could not be displayed.",
-              cause,
-            }),
-        ),
-      ),
+    presentPlan: (review) =>
+      presentPlan(review).pipe(Effect.provide(Layer.mergeAll(rendererLayer, flagsLayer))),
   });
   const workspaceInitializationLayer = WorkspaceInitializationInteractionLive.pipe(
     Layer.provide(rendererLayer),

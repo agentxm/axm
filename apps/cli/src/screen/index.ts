@@ -72,7 +72,6 @@ export {
   ABSENT,
   NOT_TRIED,
   INTERRUPTED_IN_FLIGHT,
-  PENDING_VERSION,
   UNREPORTED_REASON,
   exitPhrase,
   unitState,

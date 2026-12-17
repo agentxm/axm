@@ -52,12 +52,13 @@ const replacesWorkspaceAuthority = (onRun: () => void): Plan => ({
       concurrency: 1,
       steps: [
         {
+          proposal: "updated" as const,
           readiness: "ready",
           key: "skill:review",
           label: "review",
           run: Effect.sync(() => {
             onRun();
-            return { result: "success", message: "demoted" };
+            return { disposition: "committed" as const, result: "success", message: "demoted" };
           }),
         },
       ],

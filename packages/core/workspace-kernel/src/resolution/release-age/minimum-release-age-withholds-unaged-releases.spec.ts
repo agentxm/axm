@@ -17,6 +17,8 @@ import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as TestClock from "effect/testing/TestClock";
+import { prepareWorkspaceRead } from "../../workspace-state/index.js";
 import { WorkspaceFileWriteLocksLive } from "../../settlement/live.js";
 import * as Option from "effect/Option";
 import { describe, expect, it } from "@effect/vitest";
@@ -37,7 +39,10 @@ import {
 
 import { defineSpecification } from "@agentxm/specification-metadata";
 
-import { makeConfiguredReleaseAgeEvaluation } from "../configured-entry-resolution.js";
+import {
+  makeConfiguredReleaseAgeEvaluation,
+  makeConfiguredReleaseAgePolicy,
+} from "../configured-entry-resolution.js";
 import { decideNamedRegistryVersion } from "../named-registry-resolution.js";
 import { ReleaseAgePosture, type ReleaseAgePostureValue } from "../release-age-posture.js";
 
@@ -45,7 +50,7 @@ export const specification = defineSpecification({
   requirement: "source-resolution/minimum-release-age-withholds-unaged-releases",
   title: "Resolution withholds a release that has not aged, unless it is exempt",
   statement:
-    "A resolution shall never let an exemption or a previously accepted version admit a release that its version request — `*` when absent — would not select, when it selects a release without an explicit version request it shall withhold a candidate that has not reached the configured minimum release age unless that candidate's identity matches a declared exemption, and every withheld and every exempted candidate shall be reported with its eligibility time and, when exempted, its exemption cause and scope.",
+    "All release-age evaluations in one prepared candidate, including its child plans, shall use one cutoff. A resolution shall never let an exemption or a previously accepted version admit a release that its version request — `*` when absent — would not select, when it selects a release without an explicit version request it shall withhold a candidate that has not reached the configured minimum release age unless that candidate's identity matches a declared exemption, and every withheld and every exempted candidate shall be reported with its eligibility time and, when exempted, its exemption cause and scope.",
   class: "functional",
   role: "experience",
   goals: ["workspace-intent-fidelity", "trustworthy-distribution"],
@@ -87,7 +92,7 @@ afterEach(() => {
  * precedence is read the way the product reads it rather than stated by the
  * fixture.
  */
-const evaluationFor = (scenario: Scenario = {}) => {
+const evaluationWorkspace = (scenario: Scenario = {}) => {
   const root = fs.realpathSync(fs.mkdtempSync(nodePath.join(os.tmpdir(), "axm-release-age-")));
   const home = fs.realpathSync(fs.mkdtempSync(nodePath.join(os.tmpdir(), "axm-release-age-home-")));
   cleanups.push(() => {
@@ -107,25 +112,45 @@ const evaluationFor = (scenario: Scenario = {}) => {
     );
   }
 
-  return makeConfiguredReleaseAgeEvaluation().pipe(
-    Effect.provide(
-      Layer.provideMerge(
-        Layer.merge(
-          WorkspaceStateTest({
-            scope: "project",
-            projectRoot: decodeAbsolutePathSync(root),
-            allowUninitialized: true,
-          }),
-          Layer.succeed(ReleaseAgePosture, scenario.posture ?? "enforce"),
-        ),
-        Layer.merge(
-          Layer.provideMerge(WorkspaceFileWriteLocksLive, NativePlatformTest),
-          ConfigProvider.layer(ConfigProvider.fromEnv({ env: { AXM_USER_HOME: home } })),
-        ),
-      ),
+  return Layer.provideMerge(
+    Layer.merge(
+      WorkspaceStateTest({
+        scope: "project",
+        projectRoot: decodeAbsolutePathSync(root),
+        allowUninitialized: true,
+      }),
+      Layer.succeed(ReleaseAgePosture, scenario.posture ?? "enforce"),
+    ),
+    Layer.merge(
+      Layer.provideMerge(WorkspaceFileWriteLocksLive, NativePlatformTest),
+      ConfigProvider.layer(ConfigProvider.fromEnv({ env: { AXM_USER_HOME: home } })),
     ),
   );
 };
+
+const evaluationFor = (scenario: Scenario = {}) =>
+  makeConfiguredReleaseAgeEvaluation().pipe(Effect.provide(evaluationWorkspace(scenario)));
+
+it.effect("nested plans share the cutoff until preparation ends", () =>
+  Effect.gen(function* () {
+    const cutoff = yield* prepareWorkspaceRead(
+      Effect.gen(function* () {
+        const policy = yield* makeConfiguredReleaseAgePolicy();
+        yield* TestClock.adjust("1 hour");
+        const child = yield* prepareWorkspaceRead(
+          makeConfiguredReleaseAgeEvaluation(),
+          "observations",
+        );
+        expect(child.evaluatedAt).toEqual(policy.evaluatedAt);
+        expect((yield* policy.read).evaluatedAt).toEqual(policy.evaluatedAt);
+        return policy.evaluatedAt;
+      }),
+      "observations",
+    );
+    const next = yield* prepareWorkspaceRead(makeConfiguredReleaseAgeEvaluation(), "observations");
+    expect(next.evaluatedAt).toEqual(DateTime.addDuration(cutoff, Duration.hours(1)));
+  }).pipe(Effect.provide(evaluationWorkspace())),
+);
 
 /** One published release of the configured skill, published at the stated instant. */
 const indexPublished = (published: DateTime.Utc): ExtensionIndex => ({

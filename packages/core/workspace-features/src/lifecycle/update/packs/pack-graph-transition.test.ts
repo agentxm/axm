@@ -82,6 +82,7 @@ describe("atomic pack graph transition", () => {
           const childSteps: ReadonlyArray<PlannedJobStep<InstallStepRequirements>> = targets.map(
             (target, index) => ({
               readiness: "ready",
+              proposal: "updated",
               label: `member-${String(index)}`,
               run: protectedWrite(target, `after-${String(index)}\n`).pipe(
                 Effect.map(() =>
@@ -96,6 +97,7 @@ describe("atomic pack graph transition", () => {
                       } satisfies JobStepResult)
                     : ({
                         result: "success",
+                        disposition: "committed",
                         message: `updated member ${String(index)}`,
                       } satisfies JobStepResult),
                 ),
@@ -161,12 +163,14 @@ describe("atomic pack graph transition", () => {
                 coverage: "ineligible",
                 step: {
                   readiness: "ready",
+                  proposal: "updated",
                   label: `${label} member`,
                   run: protectedWrite(target, "after\n").pipe(
                     Effect.map(
                       () =>
                         ({
                           result: "success",
+                          disposition: "committed",
                           message: `Updated ${label} member`,
                         }) satisfies JobStepResult,
                     ),

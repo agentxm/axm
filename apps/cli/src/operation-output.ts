@@ -1,5 +1,9 @@
 import { INSPECT_INSTALLED } from "./root/suggested-actions.js";
-import * as textFormat from "./screen/paint-text.js";
+import {
+  ReleaseAgeResultSchema,
+  releaseAgeDoc,
+  releaseAgeResultFields,
+} from "./release-age-output.js";
 import {
   warningText,
   renderSuggestedAction,
@@ -17,11 +21,13 @@ import {
   ExecutionChangeSchema,
   UnitDispositionSchema,
   UnitStateSchema,
+  changedMemberCount,
   countUnitStates,
+  ProposedChangeSchema,
+  summarizeProposals,
   deriveOperationOutcome,
   makeOperationResolution,
   OperationLifecycle,
-  renderConfirmationRecoveryCommand,
   unitsByStableIdentity,
   type CommandInvocation,
   type FailureSuggestedAction,
@@ -78,10 +84,7 @@ import {
 import { operationExitCode } from "./operation-exit-code.js";
 
 import { SerializedErrorCauseSchema, serializeErrorCauseChain } from "./app-error/cause-chain.js";
-import {
-  formatMinimumReleaseAgeSeconds,
-  type TargetedUpdatePublicContext,
-} from "@agentxm/workspace-kernel/resolution";
+import type { TargetedUpdatePublicContext } from "@agentxm/workspace-kernel/resolution";
 import { DeprecationViewSchema } from "@agentxm/extension-model/unstable/extensions/deprecation";
 import { ArchivalViewSchema } from "@agentxm/extension-model/unstable/extensions/archival";
 import {
@@ -97,14 +100,7 @@ import { CatalogExtensionTypeSchema } from "@agentxm/extension-model/unstable/ex
 import { operationDoc, resolutionAgentCoverage, unsettledUnits } from "./operation-view.js";
 import { currentProjectName } from "./project-name.js";
 import { resolveUserHome } from "@agentxm/workspace-kernel/workspace-state";
-import {
-  emitResult,
-  count,
-  moment,
-  factParts,
-  invocation,
-  type FormatLine,
-} from "./screen/index.js";
+import { emitResult } from "./screen/index.js";
 import {
   currentWorkspaceScoping,
   suggestionsForScope,
@@ -330,6 +326,7 @@ const UnitSchema = Schema.Struct({
   id: Schema.String,
   label: Schema.String,
   transitions: Schema.optional(Schema.Array(MaterializationTransitionSchema)),
+  proposal: Schema.optional(ProposedChangeSchema),
   state: UnitStateSchema.annotate({ description: `Unit state. ${updateScope}` }),
   disposition: Schema.optional(UnitDispositionSchema),
   blocking: Schema.optional(OperationBlockSchema),
@@ -421,27 +418,6 @@ const OperationRecoverySchema = Schema.Struct({
     "Machine-readable recovery content: retained durable state, preserved pre-change snapshots, and resolving actions. Never blocks a later invocation.",
 });
 
-const ReleaseAgeRecordSchema = Schema.Struct({
-  reason: Schema.Literal("minimum-release-age"),
-  target: Schema.String,
-  dependencyPath: Schema.Array(Schema.String),
-  requestedRange: Schema.optional(Schema.String),
-  currentVersion: Schema.optional(Schema.String),
-  selectedVersion: Schema.optional(Schema.String),
-  candidateVersion: Schema.String,
-  publishedAt: Schema.String,
-  eligibleAt: Schema.String,
-  minimumReleaseAgeSeconds: Schema.Number,
-  bypassCause: Schema.optional(Schema.Literals(["exclude", "ignore-flag"] as const)),
-  exemptionScope: Schema.optional(Schema.Literals(["project", "user"] as const)),
-}).annotate({
-  identifier: "ReleaseAgeRecord",
-  title: "Release Age Record",
-  description: "One deterministic minimum-release-age holdback or bypass record.",
-});
-
-type ReleaseAgeRecordView = typeof ReleaseAgeRecordSchema.Type;
-
 const TargetedUpdateEffectSchema = Schema.Literals(["unchanged", "may-update"] as const);
 const TargetedUpdateContextSchema = Schema.Struct({
   target: Schema.Struct({
@@ -518,6 +494,26 @@ export const PlanResolutionResultSchema = Schema.Struct({
   interruption: Schema.optional(OperationInterruptionSchema),
   divergence: Schema.optional(Schema.Boolean),
   counts: UnitCountsSchema,
+  changedMemberCount: Schema.Number.annotate({
+    description:
+      "Distinct additional extension members proposed or committed, outside the top-level unit counts.",
+  }),
+  proposalCounts: Schema.optional(
+    Schema.Struct({
+      created: Schema.Number,
+      updated: Schema.Number,
+      removed: Schema.Number,
+      unchanged: Schema.Number,
+      skipped: Schema.Number,
+      notApplicable: Schema.Number,
+      unknown: Schema.Number,
+      changing: Schema.Number,
+    }).annotate({
+      identifier: "ProposalCounts",
+      description:
+        "Ready preview units by proposed change. Changing sums created, updated and removed.",
+    }),
+  ),
   units: Schema.Array(UnitSchema),
   nativeLocations: Schema.Array(NativeLocationRecordSchema),
   nativeReaderDeclarations: Schema.Array(NativeReaderDeclarationSchema),
@@ -532,11 +528,7 @@ export const PlanResolutionResultSchema = Schema.Struct({
   }),
   footprint: Schema.optional(Schema.Array(FootprintEntrySchema)),
   recovery: Schema.optional(OperationRecoverySchema),
-  evaluatedAt: Schema.optional(Schema.String),
-  holdbackCount: Schema.optional(Schema.Number),
-  holdbacks: Schema.optional(Schema.Array(ReleaseAgeRecordSchema)),
-  releaseAgeBypassCount: Schema.optional(Schema.Number),
-  releaseAgeBypasses: Schema.optional(Schema.Array(ReleaseAgeRecordSchema)),
+  ...ReleaseAgeResultSchema.fields,
   adoptions: Schema.optional(
     Schema.Struct({
       adopted: Schema.Number,
@@ -778,6 +770,7 @@ const unitForJson = (
           })),
         }),
     state: unit.state,
+    ...(unit.proposal === undefined ? {} : { proposal: unit.proposal }),
     ...(unit.disposition === undefined ? {} : { disposition: unit.disposition }),
     ...(unit.blocking === undefined
       ? {}
@@ -819,17 +812,6 @@ const unitForJson = (
     ...(unit.links === undefined ? {} : { links: { html: redactCredentialText(unit.links.html) } }),
   };
 };
-
-const releaseAgeResultFields = (resolution: OperationResolution<unknown>) =>
-  resolution.releaseAge === undefined
-    ? {}
-    : {
-        evaluatedAt: resolution.releaseAge.evaluatedAt,
-        holdbackCount: resolution.releaseAge.holdbacks.length,
-        holdbacks: resolution.releaseAge.holdbacks,
-        releaseAgeBypassCount: resolution.releaseAge.bypasses.length,
-        releaseAgeBypasses: resolution.releaseAge.bypasses,
-      };
 
 export const toPlanResolutionResult = (
   resolution: OperationResolution<unknown>,
@@ -874,20 +856,14 @@ export const toPlanResolutionResult = (
       : { failure: failureForJson(resolution.failure, options) }),
     ...(resolution.interruption === undefined ? {} : { interruption: resolution.interruption }),
     ...(resolution.divergence === undefined ? {} : { divergence: resolution.divergence }),
-    counts: {
-      total: counts.total,
-      planned: counts.planned,
-      ready: counts.ready,
-      committed: counts.committed,
-      unchanged: counts.unchanged,
-      failed: counts.failed,
-      rolledBack: counts.rolledBack,
-      blocked: counts.blocked,
-      skipped: counts.skipped,
-      cancelled: counts.cancelled,
-      interrupted: counts.interrupted,
-      warnings: counts.warnings,
-    },
+    counts,
+    changedMemberCount: changedMemberCount(
+      resolution.units,
+      resolution.mode === "preview" ? "proposed" : "committed",
+    ),
+    ...(resolution.mode === "preview"
+      ? { proposalCounts: summarizeProposals(resolution.units) }
+      : {}),
     units,
     nativeLocations: native.records(),
     nativeReaderDeclarations: native.readerDeclarations(),
@@ -939,10 +915,15 @@ export const toPlanResolutionResult = (
   };
 };
 
+interface OperationContext {
+  readonly subjectType?: SubjectType;
+  readonly sourceKind?: SourceKind;
+}
+
 /** Telemetry completion summary projected from the same resolution. */
 export const operationResolutionSummary = (
   resolution: OperationResolution<unknown>,
-  context: { readonly subjectType?: SubjectType; readonly sourceKind?: SourceKind } = {},
+  context: OperationContext = {},
 ): CommandOutcomeSummary => {
   const outcome = deriveOperationOutcome(resolution);
   const counts = countUnitStates(resolution.units);
@@ -956,123 +937,6 @@ export const operationResolutionSummary = (
   };
 };
 
-// -----------------------------------------------------------------------------
-// Release-age human rendering (warnings survive --quiet)
-// -----------------------------------------------------------------------------
-
-const releaseAgeWindowLabel = (records: ReadonlyArray<ReleaseAgeRecordView>): string => {
-  const windows = new Set(records.map((record) => record.minimumReleaseAgeSeconds));
-  const [only] = windows;
-  return windows.size === 1 && only !== undefined
-    ? `${formatMinimumReleaseAgeSeconds(only)} minimum release age`
-    : "minimum release age";
-};
-
-const releaseAgeWaitingPeriodLabel = (records: ReadonlyArray<ReleaseAgeRecordView>): string => {
-  const windows = new Set(records.map((record) => record.minimumReleaseAgeSeconds));
-  const [only] = windows;
-  return windows.size === 1 && only !== undefined
-    ? `${formatMinimumReleaseAgeSeconds(only)} waiting period`
-    : "minimum release-age waiting period";
-};
-
-const releaseAgeRequiredBy = (record: ReleaseAgeRecordView): string => {
-  const root = record.dependencyPath[0];
-  return root === undefined || root === record.target ? "" : ` (required by ${root})`;
-};
-
-const releaseAgeExemption = (record: ReleaseAgeRecordView): string =>
-  record.bypassCause === "exclude"
-    ? `Allowed by ${record.exemptionScope ?? "unknown"} minimumReleaseAgeExclude`
-    : "Allowed by --ignore-release-age for this run";
-
-const releaseAgeHoldbackLine = (record: ReleaseAgeRecordView): string => {
-  const kept = record.selectedVersion ?? record.currentVersion;
-  const candidate = `${record.candidateVersion}${releaseAgeRequiredBy(record)}`;
-  const retained = kept === undefined ? record.target : `Keeping ${record.target} ${kept}.`;
-  return `${retained} ${candidate} becomes available ${moment(record.eligibleAt)} (published ${moment(record.publishedAt)})`;
-};
-
-/** Group only identical policy decisions with the same exact deadline. */
-const releaseAgeBypassLines = (records: ReadonlyArray<ReleaseAgeRecordView>, detailed: boolean) => {
-  const groups = new Map<string, Array<ReleaseAgeRecordView>>();
-  for (const record of records) {
-    const key = JSON.stringify([
-      releaseAgeExemption(record),
-      record.minimumReleaseAgeSeconds,
-      record.eligibleAt,
-    ]);
-    const group = groups.get(key) ?? [];
-    group.push(record);
-    groups.set(key, group);
-  }
-  return [...groups.values()].flatMap((group): ReadonlyArray<FormatLine> => {
-    const first = group[0];
-    if (first === undefined) return [];
-    const reason = releaseAgeExemption(first);
-    const deadline = `otherwise held until ${moment(first.eligibleAt)}`;
-    return [
-      textFormat.paragraph({ text: `${reason}, ${deadline}` }),
-      ...(detailed || group.length === 1
-        ? group.map((release) =>
-            textFormat.paragraph({
-              text: `${release.target} ${release.candidateVersion}${releaseAgeRequiredBy(release)}, published ${moment(release.publishedAt)}`,
-            }),
-          )
-        : [
-            textFormat.summary({
-              parts: factParts(
-                group.map((release) => [
-                  {
-                    text: `${release.target} ${release.candidateVersion}`,
-                    copyable: true as const,
-                  },
-                ]),
-              ),
-            }),
-          ]),
-    ];
-  });
-};
-
-const RELEASE_AGE_OVERRIDE = "--ignore-release-age";
-
-/**
- * The one-run override, named as the emitting invocation with the override
- * appended: the kernel renders the command from the invocation's own
- * recovery, so a targeted route keeps its target and a route whose values
- * cannot be echoed safely is described without a command. An operation with
- * no invocation to replay names the override alone.
- */
-const releaseAgeOverride = (recovery: CommandInvocation | undefined) =>
-  recovery === undefined
-    ? undefined
-    : renderConfirmationRecoveryCommand(recovery, {
-        approval: "none",
-        additionalSwitches: [RELEASE_AGE_OVERRIDE],
-      });
-
-const releaseAgeRecovery = (
-  recovery: CommandInvocation | undefined,
-  holdbacks: ReadonlyArray<ReleaseAgeRecordView>,
-): FormatLine => {
-  const targets = Array.from(
-    new Set(holdbacks.map((holdback) => holdback.dependencyPath[0] ?? holdback.target)),
-  );
-  const exemption =
-    targets.length === 1
-      ? `declare ${targets[0]} in minimumReleaseAgeExclude`
-      : "declare them in minimumReleaseAgeExclude";
-  const command = releaseAgeOverride(recovery);
-  const options = `Wait, pin an eligible version, or ${exemption}.\nFor a one-time exception, rerun`;
-  return textFormat.paragraph({
-    text:
-      command === undefined
-        ? `${options} the same command with ${RELEASE_AGE_OVERRIDE}.`
-        : [{ text: options + " " }, ...invocation(command), { text: "." }],
-  });
-};
-
 /**
  * Whether re-running the emitting command could change what these units did.
  * The kernel decides per failure, from the producer's own verdict or its
@@ -1080,51 +944,6 @@ const releaseAgeRecovery = (
  */
 export const retryCanHelp = (units: ReadonlyArray<ResolvedUnit<unknown>>): boolean =>
   units.some((unit) => unit.error !== undefined && stepFailureRetryCanHelp(unit.error));
-
-/** The last path segment, which is the extension's own name in every form. */
-const targetName = (value: string): string => value.split("/").at(-1) ?? value;
-
-export const releaseAgeDoc = (
-  recovery: CommandInvocation | undefined,
-  result: Pick<PlanResolutionResult, "holdbacks" | "releaseAgeBypasses">,
-  settled?: { readonly unsettled: ReadonlySet<string>; readonly detailed?: boolean },
-): ReadonlyArray<FormatLine> => {
-  const holdbacks = result.holdbacks ?? [];
-  // A bypass says a newer release was let into the workspace. Where the unit
-  // it names did not settle as planned, nothing was let in, and a callout
-  // saying it was contradicts the row above it. A holdback is unaffected: a
-  // release that was held back was never attempted.
-  const bypasses = (result.releaseAgeBypasses ?? []).filter(
-    (bypass) => settled === undefined || !settled.unsettled.has(targetName(bypass.target)),
-  );
-  return [
-    ...(holdbacks.length === 0
-      ? []
-      : [
-          textFormat.callout({
-            tone: "warn",
-            title: `${count(holdbacks.length, "newer release")} ${holdbacks.length === 1 ? "is" : "are"} still in the ${releaseAgeWaitingPeriodLabel(holdbacks)}`,
-            children: [
-              ...holdbacks.map((holdback) =>
-                textFormat.paragraph({
-                  text: releaseAgeHoldbackLine(holdback),
-                }),
-              ),
-              releaseAgeRecovery(recovery, holdbacks),
-            ],
-          }),
-        ]),
-    ...(bypasses.length === 0
-      ? []
-      : [
-          textFormat.callout({
-            tone: "warn",
-            title: `${count(bypasses.length, "release")} allowed before the ${releaseAgeWindowLabel(bypasses)}`,
-            children: releaseAgeBypassLines(bypasses, settled?.detailed === true),
-          }),
-        ]),
-  ];
-};
 
 // -----------------------------------------------------------------------------
 // The emit boundary
@@ -1151,6 +970,7 @@ export type OperationSuggestions =
   | ((context: OperationRecoveryContext) => ReadonlyArray<FailureSuggestedAction>);
 
 export interface EmitOperationResolutionOptions {
+  readonly context?: OperationContext;
   /**
    * The invocation that produced this resolution, as a recovery line replays
    * it. A condition the operation reports names its recovery through this
@@ -1299,7 +1119,7 @@ export const emitOperationResolution = (
         ? undefined
         : (result.failure?.code ?? failedUnit?.error?.category ?? appErrorCodeForExit(exitCode));
     yield* setCommandSemanticProperties({
-      ...summarizeCommandOutcome(operationResolutionSummary(resolution)),
+      ...summarizeCommandOutcome(operationResolutionSummary(resolution, options?.context)),
       ...(resolution.blocking === undefined
         ? {}
         : { "cli.blocking_class": resolution.blocking.class }),
@@ -1343,7 +1163,6 @@ export const emitOperationResolution = (
       result,
       PlanResolutionPayloadSchema,
       () => {
-        const unsettled = new Set(unsettledUnits(resolution).map((unit) => targetName(unit.label)));
         return operationDoc(resolution, {
           verbosity: verbosity.level,
           ...(suggestions === undefined ? {} : { suggestions }),
@@ -1352,7 +1171,6 @@ export const emitOperationResolution = (
           // A condition the operation reports stands with the ledger it is
           // about, so `Next` stays the last thing a reader sees.
           callouts: releaseAgeDoc(options?.recovery, result, {
-            unsettled,
             detailed: verbosity.level === "verbose" || verbosity.level === "debug",
           }),
           ...(project === undefined ? {} : { project }),
@@ -1379,6 +1197,7 @@ export const emitOperationResolution = (
  * stated message.
  */
 export const emitNoOpOutcome = (args: {
+  readonly context?: OperationContext;
   readonly planName: string;
   readonly planDescription?: string;
   readonly message: string;
@@ -1400,6 +1219,7 @@ export const emitNoOpOutcome = (args: {
       }),
       {
         message: args.message,
+        ...(args.context === undefined ? {} : { context: args.context }),
         ...(args.suggestions === undefined ? {} : { suggestions: args.suggestions }),
       },
     );

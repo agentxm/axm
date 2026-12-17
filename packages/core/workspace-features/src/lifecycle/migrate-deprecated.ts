@@ -28,14 +28,12 @@ import {
   prepareExecutionCandidate,
   resolveExecutionCandidate,
 } from "@agentxm/workspace-kernel/planning";
-import {
-  prepareCompositeInstallExtensions,
-  withInstallReleaseAge,
-} from "./install/install-extensions.js";
+import { prepareCompositeInstallExtensions } from "./install/install-extensions.js";
 import {
   prepareCompositeUninstallExtensions,
   type PrepareUninstallRequirements,
 } from "./uninstall/uninstall-extensions.js";
+import { withReleaseAge } from "./release-age.js";
 import { resolveRootUninstallIntent } from "./uninstall/root-intent.js";
 
 type Notice = Exclude<OperationWarning, string>;
@@ -235,7 +233,7 @@ const preparePlan = Effect.fn("MigrateDeprecated.preparePlan")(function* (
       riskConditions: risks,
     };
   const combined = installs.reduce(
-    (result, child) => withInstallReleaseAge(result, child.execution.plan.releaseAge),
+    (result, child) => withReleaseAge(result, child.execution.plan.releaseAge),
     plan,
   );
   return yield* prepareExecutionCandidate(combined, {

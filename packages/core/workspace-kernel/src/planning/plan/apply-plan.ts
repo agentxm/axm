@@ -18,6 +18,7 @@ import * as Effect from "effect/Effect";
 import * as Ref from "effect/Ref";
 import {
   StepFailure,
+  stepProposal,
   type CompletedJobStep,
   type ExecutedPlan,
   type JobStepResult,
@@ -62,6 +63,9 @@ export const errorStepMessage = (error: StepFailure): string =>
   `${error.detail} (${error.category})`;
 
 const stepEvidence = (step: PlannedJobStep<unknown, unknown>) => ({
+  ...(step.key === undefined ? {} : { key: step.key }),
+  label: step.label,
+  proposal: stepProposal(step),
   ...(step.transitions === undefined ? {} : { transitions: step.transitions }),
   ...(step.registryLifecycle === undefined ? {} : { registryLifecycle: step.registryLifecycle }),
   ...(step.agentOutcomes === undefined ? {} : { agentOutcomes: step.agentOutcomes }),
@@ -70,58 +74,29 @@ const stepEvidence = (step: PlannedJobStep<unknown, unknown>) => ({
 const executeStep = <Requirements, Output>(
   step: PlannedJobStep<Requirements, Output>,
 ): Effect.Effect<CompletedJobStep<Output>, never, Requirements> => {
-  switch (step.readiness) {
-    case "error":
-      return Effect.succeed(
-        blockStep(step, step.errorMessage, {
-          class: "precondition-unmet",
-        }),
-      );
-
-    case "ready":
-      return step.run.pipe(
-        Effect.map((result): CompletedJobStep<Output> => ({
-          ...(step.key === undefined ? {} : { key: step.key }),
-          ...stepEvidence(step),
-          label: step.label,
-          result,
-        })),
-        Effect.catch((error): Effect.Effect<CompletedJobStep<Output>> => {
-          return Effect.succeed({
-            ...(step.key === undefined ? {} : { key: step.key }),
-            ...stepEvidence(step),
-            label: step.label,
-            result: {
-              result: "error",
-              message: errorStepMessage(error),
-              error,
-            },
-          });
-        }),
-      );
-
-    case "warn":
-      return step.run.pipe(
-        Effect.map((result): CompletedJobStep<Output> => ({
-          ...(step.key === undefined ? {} : { key: step.key }),
-          ...stepEvidence(step),
-          label: step.label,
-          result: appendReadinessWarning(step, result),
-        })),
-        Effect.catch((error): Effect.Effect<CompletedJobStep<Output>> => {
-          return Effect.succeed({
-            ...(step.key === undefined ? {} : { key: step.key }),
-            ...stepEvidence(step),
-            label: step.label,
-            result: {
-              result: "error",
-              message: errorStepMessage(error),
-              error,
-            },
-          });
-        }),
-      );
+  const evidence = stepEvidence(step);
+  if (step.readiness === "error") {
+    return Effect.succeed(
+      step.failure === undefined
+        ? blockStep(step, step.errorMessage, { class: "precondition-unmet" })
+        : {
+            ...evidence,
+            result: { result: "error", message: step.errorMessage, error: step.failure },
+          },
+    );
   }
+  return step.run.pipe(
+    Effect.match({
+      onSuccess: (result): CompletedJobStep<Output> => ({
+        ...evidence,
+        result: step.readiness === "warn" ? appendReadinessWarning(step, result) : result,
+      }),
+      onFailure: (error): CompletedJobStep<Output> => ({
+        ...evidence,
+        result: { result: "error", message: errorStepMessage(error), error },
+      }),
+    }),
+  );
 };
 
 const blockStep = <Output>(
@@ -130,9 +105,7 @@ const blockStep = <Output>(
   blocking: UnitBlocking,
   blockedBy?: ReadonlyArray<string>,
 ): CompletedJobStep<Output> => ({
-  ...(step.key === undefined ? {} : { key: step.key }),
   ...stepEvidence(step),
-  label: step.label,
   ...(blockedBy === undefined ? {} : { blockedBy }),
   result: {
     result: "error",
@@ -152,11 +125,13 @@ const applyReadinessGate = <Output>(
     job.steps.map((step) =>
       step.readiness === "error"
         ? {
-            label: step.label,
+            ...stepEvidence(step),
             result: {
               result: "error",
               message: step.errorMessage,
-              error: new StepFailure({ category: "conflict", detail: step.errorMessage }),
+              error:
+                step.failure ??
+                new StepFailure({ category: "conflict", detail: step.errorMessage }),
             },
           }
         : blockStep(step, "blocked by plan readiness error", { class: "precondition-unmet" }),

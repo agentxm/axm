@@ -1,6 +1,9 @@
 import type { PlanSources } from "@agentxm/workspace-kernel/planning";
 import {
   recoverySwitch,
+  mergeArtifactChange,
+  withStepArtifact,
+  withResultArtifact,
   OperationJournal,
   observeUnit,
   ResolvePlanInteraction,
@@ -287,7 +290,7 @@ const prepareAddConfiguredAgents = (
  * inside this change's closure so membership and realized outputs settle
  * together.
  */
-interface MembershipReconciliation<Requirements, Output> {
+interface MembershipReconciliation<Requirements, Output> extends Pick<Plan, "releaseAge"> {
   readonly steps: ReadonlyArray<PlannedJobStep<Requirements, Output>>;
 }
 
@@ -335,33 +338,6 @@ const addAgentStep = <Output>(
   }),
 });
 
-/** Aggregate a filtered artifact's change from the targets that survived. */
-const aggregateArtifactChange = (
-  targets: ReadonlyArray<{ readonly change: JobStepArtifact["change"] }>,
-  fallback: JobStepArtifact["change"],
-): JobStepArtifact["change"] => {
-  if (targets.length === 0) return fallback;
-  if (targets.some((target) => target.change === "created")) return "created";
-  if (targets.some((target) => target.change === "updated")) return "updated";
-  if (targets.some((target) => target.change === "removed")) return "removed";
-  return "unchanged";
-};
-
-const materializationArtifact = (
-  scope: WorkspaceScope,
-  agentIds: ReadonlyArray<string>,
-): JobStepArtifact => ({
-  path: "managed agent artifacts",
-  scope,
-  agents: agentIds,
-  change: "updated",
-  targets: agentIds.map((agentId) => ({
-    path: `${agentId} managed agent artifacts`,
-    change: "updated" as const,
-    agentIds: [agentId],
-  })),
-});
-
 /**
  * A reconciliation step planned for the whole workspace reports every agent
  * it touches. Adding agents only claims the arriving ones, so each artifact
@@ -384,31 +360,27 @@ const narrowToArrivingAgents = (
     ...artifact,
     path: targets[0]?.path ?? artifact.path,
     ...(agents === undefined || agents.length === 0 ? {} : { agents }),
-    change: aggregateArtifactChange(targets, artifact.change),
+    change: targets.map((target) => target.change).reduce(mergeArtifactChange),
     targets,
   };
 };
 
 const attributeToArrivingAgents = <Requirements, Output>(
-  scope: WorkspaceScope,
   agentIds: ReadonlyArray<string>,
   step: PlannedJobStep<Requirements, Output>,
 ): PlannedJobStep<Requirements, Output> => {
   if (step.readiness === "error") return step;
-  const artifact =
+  const planned =
     step.artifact === undefined
-      ? materializationArtifact(scope, agentIds)
-      : narrowToArrivingAgents(step.artifact, agentIds);
+      ? step
+      : withStepArtifact(step, narrowToArrivingAgents(step.artifact, agentIds));
   return {
-    ...step,
-    artifact,
-    run: Effect.gen(function* () {
-      const result = yield* step.run;
-      if (result.result === "error") return result;
-      return result.artifact === undefined
-        ? { ...result, artifact: materializationArtifact(scope, agentIds) }
-        : { ...result, artifact: narrowToArrivingAgents(result.artifact, agentIds) };
-    }),
+    ...planned,
+    run: Effect.map(step.run, (result) =>
+      result.result === "success" && result.artifact !== undefined
+        ? withResultArtifact(result, narrowToArrivingAgents(result.artifact, agentIds))
+        : result,
+    ),
   };
 };
 
@@ -464,7 +436,7 @@ const previewOrApplyAddConfiguredAgents = <
   Effect.gen(function* () {
     const reconciliation = reconcile && (yield* reconcile);
     const materialization = (reconciliation?.steps ?? []).map((step) =>
-      attributeToArrivingAgents(candidate.scope, candidate.agentIds, step),
+      attributeToArrivingAgents(candidate.agentIds, step),
     );
     const steps: ReadonlyArray<PlannedJobStep<MaterializeRequirements | SettingsWriter, Output>> = [
       ...candidate.agentIds.map((agentId) => addAgentStep<Output>(candidate.scope, agentId)),
@@ -474,7 +446,12 @@ const previewOrApplyAddConfiguredAgents = <
       steps,
       transition: { kind: "add", agentIds: candidate.agentIds },
     });
-    return yield* prepareExecutionCandidate(addPlan(candidate, atomicSteps));
+    return yield* prepareExecutionCandidate({
+      ...addPlan(candidate, atomicSteps),
+      ...(reconciliation?.releaseAge === undefined
+        ? {}
+        : { releaseAge: reconciliation.releaseAge }),
+    });
   }).pipe(
     prepareWorkspaceRead("observations"),
     Effect.flatMap((prepared) => resolveExecutionCandidate(prepared, execution)),

@@ -35,6 +35,10 @@ import {
 
 import {
   StepFailure,
+  stepProposal,
+  proposesChange,
+  successfulStepState,
+  unitIdOf,
   type JobStepArtifact,
   type JobStepResult,
   type PlannedJobStep,
@@ -162,8 +166,26 @@ export const buildReconciliationClosure = <E, R>(
     const agentOutcomes = args.children.flatMap(
       ({ step }) => step.agentOutcomes ?? step.artifact?.agentOutcomes ?? [],
     );
-    const plannedArtifact = {
+    const proposals = args.children.map(({ step }) => stepProposal(step));
+    const changing = proposals.some(proposesChange);
+    const change =
+      changing && args.artifact.change === "unchanged" ? "updated" : args.artifact.change;
+    const members = args.children.flatMap(({ step }) =>
+      step.artifact === undefined
+        ? []
+        : [
+            {
+              id: unitIdOf(step),
+              label: step.label,
+              artifact: step.artifact,
+              changed: step.readiness !== "error" && proposesChange(stepProposal(step)),
+            },
+          ],
+    );
+    const plannedArtifact: JobStepArtifact = {
       ...args.artifact,
+      change: changing ? change : "unchanged",
+      ...(members.length === 0 ? {} : { members }),
       ...(agentOutcomes.length === 0 ? {} : { agentOutcomes }),
       ...(plannedNativeLocations.length === 0 ? {} : { nativeLocations: plannedNativeLocations }),
     };
@@ -234,7 +256,7 @@ export const buildReconciliationClosure = <E, R>(
                       owners: step.projectionOwners ?? [],
                       subjects: step.subjects ?? [],
                       coverage,
-                      id: step.key ?? step.label,
+                      id: unitIdOf(step),
                       label: step.label,
                     })),
                   ),
@@ -305,18 +327,17 @@ export const buildReconciliationClosure = <E, R>(
             result.result === "success" ? (result.warnings ?? []) : [],
           );
           warnings.push(...projectionWarnings);
-          // A closure changed nothing exactly when every child reported that
-          // it changed nothing; the closure never decides that on its own.
-          const allChildrenUnchanged =
-            results.length > 0 &&
-            results.every(
-              ({ result }) =>
-                result.result === "success" &&
-                (result.disposition === "unchanged" || result.artifact?.change === "unchanged"),
-            );
-          const artifact = {
+          const committed = results.some(
+            ({ result }) =>
+              result.result === "success" && successfulStepState(result) === "committed",
+          );
+          const artifact: JobStepArtifact = {
             ...args.artifact,
-            ...(allChildrenUnchanged ? { change: "unchanged" as const } : {}),
+            change: committed
+              ? args.artifact.change === "unchanged"
+                ? "updated"
+                : args.artifact.change
+              : "unchanged",
             nativeLocations,
             members: results.flatMap(({ id, label, result }) =>
               result.result === "success" && result.artifact !== undefined
@@ -324,9 +345,7 @@ export const buildReconciliationClosure = <E, R>(
                     {
                       id,
                       label,
-                      changed:
-                        result.disposition !== "unchanged" &&
-                        result.artifact.change !== "unchanged",
+                      changed: successfulStepState(result) === "committed",
                       artifact: result.artifact,
                     },
                   ]
@@ -339,7 +358,6 @@ export const buildReconciliationClosure = <E, R>(
             ...(projections === undefined && args.projections !== undefined
               ? { changedContributors: changedContributors(results) }
               : {}),
-            ...(allChildrenUnchanged ? { disposition: "unchanged" as const } : {}),
             artifact: !coverage.applicable ? artifact : { ...artifact, agents: coverage.agents },
             ...(warnings.length === 0 ? {} : { warnings }),
           } satisfies ProjectionResult;
@@ -351,7 +369,9 @@ export const buildReconciliationClosure = <E, R>(
       label: args.label,
       ...transitionEvidence,
       materialPaths,
-      artifact: plannedArtifact,
+      ...(!changing && proposals.includes("unknown")
+        ? { proposal: "unknown" as const }
+        : { artifact: plannedArtifact }),
       ...(packageSources.length === 0 ? {} : { packageSources }),
       ...(exposureRefs.length === 0 ? {} : { exposureRefs }),
       ...(executionPreferences.length === 0 ? {} : { executionPreferences }),
@@ -434,7 +454,29 @@ export const groupRetainedPackageSteps = <R>(args: {
         label: steps.map((step) => step.label).join(", "),
         message: args.message,
         artifact: { ...args.artifact, path: first.artifact?.path ?? args.artifact.path },
-        children: steps.map((step) => ({ step, coverage: "eligible" as const })),
+        children: steps.map((step): ReconciliationChild<R> => {
+          // The group is one ordered transaction. Earlier integrity checks
+          // may fail before it reaches a rejected selection. The unavailable
+          // subject still makes the refusal visible during review.
+          if (step.readiness !== "error" || step.failure === undefined)
+            return { step, coverage: "eligible" };
+          const {
+            errorMessage: _message,
+            failure,
+            blockingConditionIds: _ids,
+            artifact: _artifact,
+            ...subject
+          } = step;
+          return {
+            coverage: "eligible",
+            step: {
+              ...subject,
+              readiness: "ready",
+              proposal: "unknown",
+              run: Effect.fail(failure),
+            },
+          };
+        }),
         acceptedResolutions: args.acceptedResolutions,
         validate: Effect.void,
         toStepFailure: args.toStepFailure,

@@ -1,4 +1,4 @@
- ✔   Updated 4 extensions
+ ✔   Updated 2 extensions and 2 members
                     27 unchanged, 3 not
                     selected
 
@@ -12,13 +12,12 @@
      use @acme/knowledge/engineering,
      axm migrate --preview @acme/knowledge/dev
 
- ▲   5 releases allowed before the 24h
+ ▲   4 releases allowed before the 24h
      minimum release age
      Allowed by project
      minimumReleaseAgeExclude, otherwise
      held until 22 Sep 2026 16:44 UTC
      @acme/knowledge/development 2.4.0,
      @acme/packs/maintenance 0.3.0,
-     @acme/rules/complexity 0.1.0,
      @acme/skills/prune 0.2.2,
      @acme/skills/simplify 0.2.1

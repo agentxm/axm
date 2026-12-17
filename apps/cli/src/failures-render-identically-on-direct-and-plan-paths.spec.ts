@@ -1000,7 +1000,15 @@ const failingPlan = (failure: StepFailure): Plan => ({
   jobs: [
     {
       concurrency: 1,
-      steps: [{ readiness: "ready", key: "unit", label: "unit", run: Effect.fail(failure) }],
+      steps: [
+        {
+          readiness: "ready",
+          proposal: "updated",
+          key: "unit",
+          label: "unit",
+          run: Effect.fail(failure),
+        },
+      ],
     },
   ],
 });

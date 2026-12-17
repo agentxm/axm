@@ -88,12 +88,16 @@ const prepareBoth = <Requirements, Output>(
     return { sealed, composite };
   });
 
-const step = (overrides: Partial<Omit<ReadyJobStep, "readiness">> = {}): ReadyJobStep => ({
+const step = ({
+  artifact,
+  ...overrides
+}: Partial<Omit<ReadyJobStep, "readiness" | "proposal">> = {}): ReadyJobStep => ({
   readiness: "ready",
   label: "Install review",
   key: "skill:review",
   run: Effect.die("Preparation never applies"),
   ...overrides,
+  ...(artifact === undefined ? { proposal: "updated" as const } : { artifact }),
 });
 
 const planOf = (steps: ReadonlyArray<ReadyJobStep>, extra: Partial<Plan> = {}): Plan => ({

@@ -3,7 +3,6 @@ import {
   canPrompt,
   writeNote,
   writeGap,
-  writeResult,
   Output,
   askFailureFields,
   type AskFailureWording,
@@ -20,12 +19,13 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { Prompt } from "effect/cli";
 import { Verbosity } from "../cli-flags/index.js";
-import { currentWorkspaceScoping } from "../root/shared/scoped-command.js";
-import { planDoc } from "../operation-view.js";
+import { releaseAgeDoc } from "../release-age-output.js";
+import { presentPlan } from "../operation-view.js";
 
 import {
   PlanInteractionFailed,
   confirmationRecoverySuggestions,
+  releaseAgeAdmissions,
   ResolvePlanInteraction,
   type ResolvePlanInteractionService,
 } from "@agentxm/workspace-kernel/operations";
@@ -66,7 +66,7 @@ export const ResolvePlanInteractionLive = Layer.effect(
       ),
       confirmApplyChanges: (recovery, plan) =>
         Effect.gen(function* () {
-          const steps = plan.jobs.flatMap((job) => job.steps);
+          const steps = plan.units;
           const target = steps.length === 1 ? steps[0]?.label : undefined;
           const subject =
             target === undefined || plan.name.includes(target)
@@ -76,6 +76,10 @@ export const ResolvePlanInteractionLive = Layer.effect(
             message: confirmApplyChangesMessage,
             suggestions: confirmationRecoverySuggestions(recovery, "interactive"),
           };
+          const admissions = releaseAgeDoc(recovery, {
+            releaseAgeBypasses: releaseAgeAdmissions(plan, "confirmation"),
+          });
+          if (admissions.length > 0) yield* writeNote(screen, admissions);
           yield* writeGap(screen);
           const approved = yield* ask(screen, applyChangesPrompt(subject), guard);
           yield* writeGap(screen);
@@ -88,24 +92,10 @@ export const ResolvePlanInteractionLive = Layer.effect(
         ),
       // Review is durable context, independent of terminal animation. Routine
       // preapproved apply needs only the final result; material risks remain visible.
-      presentPlan: (plan, options) =>
-        Effect.gen(function* () {
-          const doc = planDoc(plan, {
-            mode: options.mode,
-            verbosity: verbosity.level,
-            workspace: yield* currentWorkspaceScoping,
-          });
-          if (options.mode === "preview") return yield* writeResult(screen, doc);
-          if (doc.length > 0) yield* writeNote(screen, doc);
-        }).pipe(
-          Effect.mapError(
-            (cause) =>
-              new PlanInteractionFailed({
-                category: "internal",
-                detail: "The plan could not be displayed.",
-                cause,
-              }),
-          ),
+      presentPlan: (review) =>
+        presentPlan(review).pipe(
+          Effect.provideService(Output, screen),
+          Effect.provideService(Verbosity, verbosity),
         ),
     } satisfies ResolvePlanInteractionService;
   }),

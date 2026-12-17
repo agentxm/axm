@@ -168,7 +168,11 @@ describe("Execution-change acknowledgment", () => {
                           cause,
                         }),
                     ),
-                    Effect.as({ result: "success" as const, message: "exposed" }),
+                    Effect.as({
+                      disposition: "committed" as const,
+                      result: "success" as const,
+                      message: "exposed",
+                    }),
                   ),
                 },
               ],

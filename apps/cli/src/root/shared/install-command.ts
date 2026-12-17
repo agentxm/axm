@@ -38,20 +38,14 @@ import { extensionTypeToPlural } from "@agentxm/extension-model/unstable/extensi
 import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
 
 import {
-  setCommandSemanticProperties,
-  summarizeCommandOutcome,
   type SubjectType,
+  type SourceKind,
   recordSkillInstalls,
   type ExpectedCliError,
 } from "../../cli-runtime/index.js";
 import { Verbosity } from "../../cli-flags/index.js";
 import { failureToAppError } from "../../app-error/conversions.js";
-import {
-  emitNoOpOutcome,
-  emitOperationResolution,
-  operationResolutionSummary,
-  retryCanHelp,
-} from "../../operation-output.js";
+import { emitOperationResolution, retryCanHelp } from "../../operation-output.js";
 
 import {
   makeInstallPlanInvocation,
@@ -157,18 +151,27 @@ const complete = <R, E, PrepareR>(
     // outcome names its subject.
     const subjectType: SubjectType =
       candidate.types.length === 1 ? (candidate.types[0] ?? "mixed") : "mixed";
-    yield* setCommandSemanticProperties(
-      summarizeCommandOutcome(
-        operationResolutionSummary(resolution, {
-          subjectType,
-          sourceKind: args.request.subject.kind === "source" ? "registry" : "workspace",
-        }),
+
+    const sources = new Set(
+      candidate.execution.plan.jobs.flatMap((job) =>
+        job.steps.flatMap((step) => (step.packageSources ?? []).map(({ ref }) => ref.refType)),
       ),
     );
-
+    const [source] = sources;
+    const sourceKind: SourceKind =
+      args.request.subject.kind === "bundled"
+        ? "workspace"
+        : sources.size > 1
+          ? "mixed"
+          : source === "git-hosted"
+            ? "git"
+            : source === undefined || source === "http"
+              ? "unknown"
+              : source;
+    const context = { subjectType, sourceKind };
     const outcome = deriveOperationOutcome(resolution);
     if (noOpMessage !== undefined && outcome === "no-op" && resolution.units.length === 0) {
-      yield* emitNoOpOutcome({ planName: resolution.name, message: noOpMessage });
+      yield* emitOperationResolution(resolution, { context, recovery, message: noOpMessage });
       return outcome;
     }
 
@@ -203,6 +206,7 @@ const complete = <R, E, PrepareR>(
     }
 
     yield* emitOperationResolution(resolution, {
+      context,
       recovery,
       // An install that did not finish is repeated through the invocation the
       // person typed, narrowed to the extensions still waiting where the

@@ -307,11 +307,8 @@ export type PublishedCandidate =
     }
   | {
       readonly status: "published";
-      readonly stepResult: {
-        readonly result: "success";
-        readonly message: string;
-        readonly links?: { readonly html: string };
-      };
+      readonly message: string;
+      readonly links?: { readonly html: string };
       readonly visibility: PublishVisibility;
       readonly warnings: ReadonlyArray<RegistryPublishWarning>;
       readonly settlement: "response" | "readback" | "replay";
@@ -389,16 +386,13 @@ export const publishCandidate: (
     const response = settlement.response;
     return {
       status: "published",
-      stepResult: {
-        result: "success",
-        message:
-          settlement.settlement === "response"
-            ? `Published ${candidate.fqn}@${candidate.version}`
-            : settlement.settlement === "replay"
-              ? `Published ${candidate.fqn}@${candidate.version} after one exact replay`
-              : `Verified ${candidate.fqn}@${candidate.version} by Registry readback`,
-        ...(response?.links === undefined ? {} : { links: response.links }),
-      },
+      message:
+        settlement.settlement === "response"
+          ? `Published ${candidate.fqn}@${candidate.version}`
+          : settlement.settlement === "replay"
+            ? `Published ${candidate.fqn}@${candidate.version} after one exact replay`
+            : `Verified ${candidate.fqn}@${candidate.version} by Registry readback`,
+      ...(response?.links === undefined ? {} : { links: response.links }),
       visibility: response?.visibility ?? authoritativeVisibility,
       warnings: response?.warnings ?? [],
       settlement: settlement.settlement,

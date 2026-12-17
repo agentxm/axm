@@ -305,6 +305,7 @@ describe("Registry eligibility at exposure", () => {
               executionPolicy: "best-effort",
               steps: [
                 ...exposureRefs.map((exposureRef, index) => ({
+                  proposal: "updated" as const,
                   readiness: "ready" as const,
                   key: `skill:${index}`,
                   label: `step-${index}`,
@@ -312,16 +313,25 @@ describe("Registry eligibility at exposure", () => {
                   exposureRefs: noExposure ? [] : [exposureRef],
                   run: Effect.sync(() => {
                     exposed += 1;
-                    return { result: "success" as const, message: "exposed" };
+                    return {
+                      disposition: "committed" as const,
+                      result: "success" as const,
+                      message: "exposed",
+                    };
                   }),
                 })),
                 {
+                  proposal: "updated" as const,
                   readiness: "ready",
                   key: "authored:independent",
                   label: "independent",
                   run: Effect.sync(() => {
                     independent += 1;
-                    return { result: "success" as const, message: "authored" };
+                    return {
+                      disposition: "committed" as const,
+                      result: "success" as const,
+                      message: "authored",
+                    };
                   }),
                 },
               ],

@@ -22,7 +22,7 @@ export const specification = defineSpecification({
   requirement: "cli/long-running-operations-emit-lifecycle-events",
   title: "A plan-family operation publishes its lifecycle as typed events",
   statement:
-    "A plan-family operation shall publish an operation-started event, a phase-started event for each phase it enters, a unit-started and a unit-resolved event for every unit it attempts, and exactly one settled event whose outcome equals the outcome of its result document; a unit it resolves as failed shall state on that event the category and detail its producer settled with, and a unit that settled as planned shall state none.",
+    "A plan-family operation shall publish an operation-started event, a phase-started event for each phase it enters, a unit-started and a unit-resolved event for every unit it attempts with its reviewed proposal on settlement, and exactly one settled event whose outcome equals the outcome of its result document; a unit it resolves as failed shall state on that event the category and detail its producer settled with, and a unit that settled as planned shall state none.",
   class: "functional",
   role: "interface",
   goals: ["machine-automation", "actionable-diagnostics"],
@@ -60,6 +60,7 @@ const makePlan = (args: {
       concurrency: 1,
       executionPolicy: "best-effort",
       steps: args.units.map((unit) => ({
+        proposal: "updated" as const,
         readiness: "ready" as const,
         key: `skill:${unit.label}`,
         label: unit.label,
@@ -73,7 +74,11 @@ const makePlan = (args: {
                   detail: unit.detail ?? `${unit.label} failed`,
                 }),
               })
-            : Effect.succeed({ result: "success" as const, message: `${unit.label} applied` }),
+            : Effect.succeed({
+                disposition: "committed" as const,
+                result: "success" as const,
+                message: `${unit.label} applied`,
+              }),
       })),
     },
   ],
@@ -137,6 +142,7 @@ describe("A plan-family operation's lifecycle", () => {
         expect(started, `${unit.id} started`).toBeGreaterThanOrEqual(0);
         expect(resolved, `${unit.id} resolved`).toBeGreaterThan(started);
         const resolvedEvent = events[resolved];
+        expect(resolvedEvent).toMatchObject({ proposal: "updated" });
         expect(resolvedEvent?._tag === "UnitResolved" ? resolvedEvent.state : undefined).toBe(
           unit.state,
         );

@@ -45,6 +45,7 @@ describe("Acquisition boundary during apply", () => {
             concurrency: 1,
             steps: [
               {
+                proposal: "updated" as const,
                 readiness: "ready",
                 key: "skill:review",
                 label: "review",
@@ -52,7 +53,11 @@ describe("Acquisition boundary during apply", () => {
                   Effect.flatMap((acquired) => {
                     guarded = Option.isSome(acquired) && acquired.value.requestedKeys.size === 0;
                     return guarded
-                      ? Effect.succeed({ result: "success" as const, message: "guarded" })
+                      ? Effect.succeed({
+                          disposition: "committed" as const,
+                          result: "success" as const,
+                          message: "guarded",
+                        })
                       : Effect.fail(
                           new StepFailure({
                             category: "internal",

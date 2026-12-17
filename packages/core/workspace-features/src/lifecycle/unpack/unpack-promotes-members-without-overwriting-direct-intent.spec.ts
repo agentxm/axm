@@ -65,6 +65,11 @@ describe("Unpacking a pack", () => {
 
             expect(resolution.name).toBe("Unpack pack");
             expect(deriveOperationOutcome(resolution)).toBe("applied");
+            expect(
+              resolution.units[0]?.artifact?.targets?.filter(
+                (target) => target.change === "updated",
+              ),
+            ).toEqual([{ path: "axm.json#skill.test-helper", change: "updated" }]);
 
             const settings = readSettings(world.workspace);
             expect(settings).toMatchObject({

@@ -246,11 +246,16 @@ describe("A workspace change that cannot complete", () => {
             concurrency: 1,
             steps: [
               {
+                proposal: "updated" as const,
                 readiness: "ready",
                 label: "alpha",
                 run: Effect.sync(() => {
                   applied += 1;
-                  return { result: "success" as const, message: "installed" };
+                  return {
+                    disposition: "committed" as const,
+                    result: "success" as const,
+                    message: "installed",
+                  };
                 }),
               },
             ],
@@ -298,6 +303,7 @@ describe("A workspace change that cannot complete", () => {
             concurrency: 1,
             steps: [
               {
+                proposal: "updated" as const,
                 readiness: "ready",
                 key: "skill:alpha",
                 label: "alpha",
@@ -314,7 +320,11 @@ describe("A workspace change that cannot complete", () => {
                   );
                   yield* write(path.join(canonical, "SKILL.md"), "# alpha 1.1.0\n");
                   yield* write(projection, "# alpha 1.1.0\n");
-                  return { result: "success" as const, message: "installed" };
+                  return {
+                    disposition: "committed" as const,
+                    result: "success" as const,
+                    message: "installed",
+                  };
                 }).pipe(
                   Effect.catch((error: StepFailure) =>
                     Effect.succeed({
@@ -372,7 +382,11 @@ describe("A workspace change that cannot complete", () => {
 
         const realize = (target: string, content: string) =>
           write(target, content).pipe(
-            Effect.map(() => ({ result: "success" as const, message: "realized" })),
+            Effect.map(() => ({
+              disposition: "committed" as const,
+              result: "success" as const,
+              message: "realized",
+            })),
             Effect.catch((error: StepFailure) =>
               Effect.succeed({ result: "error" as const, message: "write refused", error }),
             ),
@@ -386,12 +400,14 @@ describe("A workspace change that cannot complete", () => {
               executionPolicy: "best-effort",
               steps: [
                 {
+                  proposal: "updated" as const,
                   readiness: "ready",
                   key: "skill:alpha",
                   label: "alpha",
                   run: realize(alpha, "alpha-realized"),
                 },
                 {
+                  proposal: "updated" as const,
                   readiness: "ready",
                   key: "skill:beta",
                   label: "beta",
@@ -457,6 +473,7 @@ describe("A workspace change that cannot complete", () => {
             concurrency: 1,
             steps: [
               {
+                proposal: "updated" as const,
                 readiness: "ready",
                 key: "skill:beta",
                 label: "beta",
@@ -470,15 +487,18 @@ describe("A workspace change that cannot complete", () => {
                 }),
               },
               {
+                proposal: "updated" as const,
                 readiness: "ready",
                 key: "pack:tools",
                 label: "tools",
-                run: fs
-                  .writeFileString(dependent, "pack recorded")
-                  .pipe(
-                    Effect.orDie,
-                    Effect.as({ result: "success" as const, message: "recorded" }),
-                  ),
+                run: fs.writeFileString(dependent, "pack recorded").pipe(
+                  Effect.orDie,
+                  Effect.as({
+                    disposition: "committed" as const,
+                    result: "success" as const,
+                    message: "recorded",
+                  }),
+                ),
               },
             ],
           },
@@ -519,12 +539,18 @@ describe("A workspace change that cannot complete", () => {
             concurrency: 1,
             steps: [
               {
+                proposal: "updated" as const,
                 readiness: "ready",
                 key: "skill:first",
                 label: "first",
-                run: Effect.succeed({ result: "success" as const, message: "unrelated commit" }),
+                run: Effect.succeed({
+                  disposition: "committed" as const,
+                  result: "success" as const,
+                  message: "unrelated commit",
+                }),
               },
               {
+                proposal: "updated" as const,
                 readiness: "ready",
                 key: "skill:second",
                 label: "second",

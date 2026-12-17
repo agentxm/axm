@@ -15,7 +15,6 @@ import type {
   ProgressUnit,
   SettledOutcome,
   UnitFailure,
-  UnitState,
 } from "@agentxm/workspace-kernel/operations";
 
 interface ProgressMeasure {
@@ -30,7 +29,7 @@ export interface ProgressUnitState {
   readonly parentId?: string;
   readonly index: number;
   readonly total?: number;
-  readonly status: "running" | UnitState;
+  readonly status: "running" | Extract<OperationEvent, { _tag: "UnitResolved" }>["state"];
   readonly phase?: OperationPhase;
   readonly measure?: ProgressMeasure;
   /** The attempt in flight, present only while a producer is retrying the unit. */

@@ -93,7 +93,6 @@ export const planSettledPack = (args: {
       const result: JobStepResult = {
         result: "success",
         message: "Resolution unchanged",
-        disposition: "unchanged",
         artifact,
       };
       const warnings = children.flatMap((step) => (step.readiness === "warn" ? step.warnings : []));

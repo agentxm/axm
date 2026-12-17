@@ -358,7 +358,6 @@ export const collectUnreachableRetirementVerifying = (
         Effect.as({
           result: "success" as const,
           message: `Retired ${removable.length} unreachable accepted extensions${retainedNative.length === 0 ? "" : `; retained ${retainedNative.length} packages referenced by native registrations`}`,
-          ...(removable.length === 0 ? { disposition: "unchanged" as const } : {}),
           artifact,
         }),
       ),

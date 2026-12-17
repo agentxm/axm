@@ -17,9 +17,8 @@ import type * as Option from "effect/Option";
 import * as OptionModule from "effect/Option";
 
 import {
-  executedUnits,
+  executedUnit,
   makeOperationResolution,
-  unitIdOf,
   type AtomicityClass,
   type OperationRecovery,
   type OperationResolution,
@@ -103,12 +102,7 @@ export const resolveInterruption = (
       ...observedFootprint,
     });
   }
-  const resolvedUnits = executedUnits({
-    _tag: "ExecutedPlan",
-    name: state.name,
-    description: state.description,
-    jobs: [{ concurrency: 1, steps: state.resolved }],
-  });
+  const resolvedUnits = state.resolved.map((step) => executedUnit(step));
   // Closures settle independently: a settled commit stands as retained
   // durable state regardless of the interruption, and a settled failure of a
   // restoring apply had already rolled back only its own closure.
@@ -119,7 +113,7 @@ export const resolveInterruption = (
         ? { ...unit, disposition: "restored" as const }
         : unit,
   );
-  const resolvedIds = new Set(state.resolved.map((step) => unitIdOf(step)));
+  const resolvedIds = new Set(resolvedUnits.map((unit) => unit.id));
   const startedIds = new Set(state.startedUnitIds);
   // A started unit missing a settlement fact was in flight at the stopping
   // point: its effects were restored by the closure's rollback, or their

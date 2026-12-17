@@ -90,13 +90,18 @@ describe("Acquired content through confirmation", () => {
             concurrency: 1,
             steps: [
               {
+                proposal: "updated" as const,
                 readiness: "ready",
                 key: "skill:review",
                 label: "review",
                 packageSources: [plannedPackageSource(ref)],
                 run: Effect.sync(() => {
                   applied = true;
-                  return { result: "success" as const, message: "installed" };
+                  return {
+                    disposition: "committed" as const,
+                    result: "success" as const,
+                    message: "installed",
+                  };
                 }),
               },
             ],

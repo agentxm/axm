@@ -27,15 +27,21 @@ describe("resolveInterruption", () => {
         candidateId: "candidate-1",
         atomicity: { declared: "non-rollbackable" as const, applied: "non-rollbackable" as const },
         plannedUnits: [
-          { id: "skill:one", label: "one", state: "ready" as const },
-          { id: "skill:two", label: "two", state: "ready" as const },
-          { id: "skill:three", label: "three", state: "ready" as const },
+          { id: "skill:one", label: "one", state: "ready" as const, proposal: "created" as const },
+          { id: "skill:two", label: "two", state: "ready" as const, proposal: "created" as const },
+          {
+            id: "skill:three",
+            label: "three",
+            state: "ready" as const,
+            proposal: "created" as const,
+          },
         ],
         phase: "apply" as const,
         startedUnitIds: ["skill:one", "skill:two"],
         resolved: [
           {
             key: "skill:one",
+            proposal: "created" as const,
             label: "one",
             result: {
               result: "success" as const,
@@ -54,6 +60,11 @@ describe("resolveInterruption", () => {
       [],
     );
     const one = resolution.units.find((unit) => unit.id === "skill:one");
+    expect(resolution.units.map((unit) => unit.proposal)).toEqual([
+      "created",
+      "created",
+      "created",
+    ]);
     expect(one?.state).toBe("committed");
     expect(one?.disposition).toBe("retained");
     const two = resolution.units.find((unit) => unit.id === "skill:two");

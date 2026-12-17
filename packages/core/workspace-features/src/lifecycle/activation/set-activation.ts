@@ -1019,6 +1019,10 @@ const prepareActivationExecution = (candidate: SettledActivation) =>
         candidate.type,
       ),
       jobs: [{ concurrency: 1, steps: [activationStep(candidate)] }],
+      ...Option.match(candidate.realization.materialization, {
+        onNone: () => ({}),
+        onSome: ({ releaseAge }) => ({ releaseAge }),
+      }),
     };
     // Every activation moves exactly one extension to one desired state, so
     // the resolution projects that operation's configured-agent outcomes

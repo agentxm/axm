@@ -118,6 +118,7 @@ describe("Inline MCP server add preview purity", () => {
                 expect.objectContaining({
                   label: "Configure and project demo",
                   state: "ready",
+                  proposal: "created",
                 }),
               ],
             },

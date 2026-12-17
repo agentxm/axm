@@ -38,6 +38,21 @@ A feature supplies structured data and a lazy human view. Machine mode
 encodes that data directly through its schema. A human view composes text
 and width-aware lines. Effect CLI formats command help and runs questions.
 
+Plan-family commands use the [workspace execution](../workspace/execution.md)
+resolution for review, completion, exit status and telemetry. Readiness and
+proposed changes answer different questions. A preview can have many ready
+units and no proposed changes. Counts partition top-level units once.
+Additional changed extension members are counted separately by identity,
+so a shared dependency contributes once. A committed count includes only
+work that survived settlement. Human output can collapse routine rows while
+machine results retain their evidence.
+
+Commands with an independent result contract, such as publication, project
+their own domain evidence alongside the execution outcome. Queries and
+bounded checks retain their own result types. Completing a read, download
+or check is sufficient to report progress and says nothing about a durable
+workspace change.
+
 Long operations publish the [lifecycle stream](../decisions/cli-live-event-contract.md).
 The human observer selects meaningful transitions for stderr. Routine work
 can finish without progress output. A slow operation may print its current

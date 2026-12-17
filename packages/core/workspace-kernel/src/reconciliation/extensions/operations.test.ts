@@ -303,7 +303,6 @@ describe("buildUnchangedUpdateStep", () => {
       expect(yield* step.run).toEqual({
         result: "success",
         message: "Resolution unchanged",
-        disposition: "unchanged",
         artifact,
       });
     }),

@@ -10,6 +10,7 @@ import type {
   ReleaseAgeEvidence,
   ReleaseAgeExemption,
 } from "@agentxm/extension-model/unstable/extensions/release-age";
+import type { NamedRegistryResolution } from "@agentxm/extension-model/unstable/sources/source-host-provider";
 import type { VersionEntry } from "@agentxm/registry-protocol/unstable/registry/schema";
 
 import type {
@@ -17,6 +18,7 @@ import type {
   ReleaseAgeHoldbackRecord,
   ReleaseAgeRecord,
 } from "../operations/index.js";
+import { retainedPackageKeyForRef } from "../workspace-state/index.js";
 import { ExtensionResolutionFailed } from "./errors.js";
 
 /**
@@ -74,15 +76,6 @@ export const releaseAgeRecord = (
   minimumReleaseAgeSeconds: evidence.minimumReleaseAgeSeconds,
 });
 
-/** A release selection the minimum release age evaluated: taken normally, or taken early. */
-export type ReleaseAgeSelection =
-  | { readonly kind: "selected"; readonly newerHeld?: ReleaseAgeEvidence | undefined }
-  | {
-      readonly kind: "exempted";
-      readonly bypassed: ReleaseAgeEvidence;
-      readonly exemption: ReleaseAgeExemption;
-    };
-
 /**
  * The holdback and bypass records one selection carries: a newer release
  * the policy held back while an eligible one was selected, or the unaged
@@ -90,8 +83,7 @@ export type ReleaseAgeSelection =
  */
 export const releaseAgeRecords = (
   subject: ReleaseAgeRecordSubject,
-  selection: ReleaseAgeSelection,
-  selectedVersion: string,
+  selection: Extract<NamedRegistryResolution, { readonly kind: "selected" | "exempted" }>,
 ): {
   readonly holdbacks: ReadonlyArray<ReleaseAgeHoldbackRecord>;
   readonly bypasses: ReadonlyArray<ReleaseAgeBypassRecord>;
@@ -101,7 +93,9 @@ export const releaseAgeRecords = (
         holdbacks: [],
         bypasses: [
           {
-            ...releaseAgeRecord(subject, selection.bypassed, selectedVersion),
+            ...releaseAgeRecord(subject, selection.bypassed, selection.ref.version),
+            packageKey: retainedPackageKeyForRef(selection.ref),
+            proposedBy: [],
             ...selection.exemption,
           },
         ],
@@ -110,7 +104,7 @@ export const releaseAgeRecords = (
         holdbacks:
           selection.newerHeld === undefined
             ? []
-            : [releaseAgeRecord(subject, selection.newerHeld, selectedVersion)],
+            : [releaseAgeRecord(subject, selection.newerHeld, selection.ref.version)],
         bypasses: [],
       };
 
@@ -122,6 +116,7 @@ const releaseAgeRecordKey = (record: ReleaseAgeRecord): string =>
     record.selectedVersion ?? "",
     record.currentVersion ?? "",
     record.requestedRange ?? "",
+    "bypassCause" in record ? record.packageKey : "",
     "bypassCause" in record ? record.bypassCause : "",
     "exemptionScope" in record ? record.exemptionScope : "",
   ].join("\u0000");

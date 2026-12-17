@@ -230,6 +230,8 @@ const planIdentity = (plan: Plan<unknown, unknown>, baseDir: string, path: Path.
           materialPaths: step.materialPaths,
           label: step.label,
           readiness: step.readiness,
+          proposal: step.proposal,
+          settled: step.settled,
           artifact: step.artifact,
           registryLifecycle: step.registryLifecycle,
         })),

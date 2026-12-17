@@ -97,7 +97,6 @@ import {
   isExtensionRefOfType,
   type ExtensionRef,
 } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
-import { type WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
 import {
   HookManager,
   KnowledgeManager,
@@ -287,34 +286,30 @@ const flattenPlanSteps = (
   plan: Plan<InstallStepRequirements>,
 ): ReadonlyArray<PlannedJobStep<InstallStepRequirements>> => plan.jobs.flatMap((job) => job.steps);
 
-const workspaceSourceUnchangedPlan = (
-  type: InstallableExtensionType,
-  name: string,
-  source: string,
-  scope: WorkspaceScope,
+const unchangedSelectionPlan = (
+  subject: { readonly type: InstallableExtensionType; readonly name: string },
+  message = `${subject.name} is workspace-sourced and unchanged`,
 ): Plan<InstallStepRequirements> => ({
   _tag: "Plan",
-  name: `Skip workspace-sourced ${type}`,
-  description: Option.some(`${name} is locally authoritative`),
+  name: "Keep configured selection",
+  description: Option.some(message),
   jobs: [
     {
       concurrency: 1,
       steps: [
         {
-          key: `${type}:${name}`,
-          subjects: [{ type, name }],
           readiness: "ready",
+          key: `${subject.type}:${subject.name}`,
           settled: true,
-          label: toTypedLabel(type, name),
+          proposal: "unchanged",
+          message,
+          subjects: [subject],
+          label:
+            subject.type === "mcp-server" ? subject.name : toTypedLabel(subject.type, subject.name),
           run: Effect.succeed({
             result: "success",
-            message: `${name} is workspace-sourced and unchanged`,
-            artifact: {
-              path: source,
-              scope,
-              change: "unchanged",
-              targets: [{ path: source, change: "unchanged" }],
-            },
+            disposition: "unchanged",
+            message,
           } satisfies JobStepResult),
         },
       ],
@@ -340,9 +335,10 @@ const workspacePlanningErrorPlan = (
           {
             key: `${type}:${name}:planning-error`,
             subjects: [{ type, name, unavailable: failure }],
-            readiness: "ready",
+            readiness: "error",
             label: toTypedLabel(type, name),
-            run: Effect.fail(failure),
+            failure,
+            errorMessage: failure.detail,
           },
         ],
       },
@@ -407,34 +403,6 @@ const matchesRequestedType = (
     onNone: () => true,
     onSome: (value) => value === candidate,
   });
-
-const selectorHeldPlan = (
-  subject: { readonly type: InstallableExtensionType; readonly name: string },
-  message: string,
-): Plan<InstallStepRequirements> => ({
-  _tag: "Plan",
-  name: "Hold Git selector",
-  description: Option.some(message),
-  jobs: [
-    {
-      concurrency: 1,
-      steps: [
-        {
-          readiness: "ready",
-          settled: true,
-          subjects: [subject],
-          label:
-            subject.type === "mcp-server" ? subject.name : toTypedLabel(subject.type, subject.name),
-          run: Effect.succeed({
-            result: "success",
-            disposition: "unchanged",
-            message,
-          } satisfies JobStepResult),
-        },
-      ],
-    },
-  ],
-});
 
 /**
  * What a configured entry its source no longer offers can do next. The
@@ -671,7 +639,7 @@ const prepareUpdateIntent = <T extends InstallableExtensionType, TIntent>(
           }
           return {
             ...(yield* select("Configured", resolution)),
-            ...releaseAgeRecords(subject, resolution, resolution.ref.version),
+            ...releaseAgeRecords(subject, resolution),
             warnings:
               resolution.newestVisible === undefined
                 ? []
@@ -851,7 +819,7 @@ const collectResolvedPlan = <TIntent, RResolution, RPlan extends WorkspaceUpdate
                 bypasses: [],
               })
             : resolved.kind === "selector_held"
-              ? Effect.succeed(plannedUpdate(selectorHeldPlan(subject, resolved.message)))
+              ? Effect.succeed(plannedUpdate(unchangedSelectionPlan(subject, resolved.message)))
               : settledOrPlanned(resolved),
       ),
     ),
@@ -900,18 +868,13 @@ const collectEntryPlans =
   ) =>
   (selection: WorkspaceUpdateCollectionRequest, graph: DesiredStateGraph) =>
     Effect.gen(function* () {
-      const location = yield* WorkspaceLocation;
       const conversion = yield* StepFailureConversion;
       const entries = selection.entries.filter(hasConfiguredSource);
       return yield* Effect.forEach(
         entries,
         ([name, entry]) =>
           isWorkspaceSourceLocator(entry.source)
-            ? Effect.succeed(
-                plannedUpdate(
-                  workspaceSourceUnchangedPlan(type, name, entry.source, location.scope),
-                ),
-              )
+            ? Effect.succeed(plannedUpdate(unchangedSelectionPlan({ type, name })))
             : withinEffectiveConstraint(graph, type, name, (effective) =>
                 collectResolvedPlan(
                   resolveUpdateIntent({
@@ -938,7 +901,6 @@ const collectMcpServerPlans = (
   graph: DesiredStateGraph,
 ) =>
   Effect.gen(function* () {
-    const location = yield* WorkspaceLocation;
     const conversion = yield* StepFailureConversion;
     const seenSourceClosures = new Set<string>();
     const entries = selection.entries.flatMap((entry): ReadonlyArray<typeof entry> => {
@@ -968,11 +930,7 @@ const collectMcpServerPlans = (
         source === undefined
           ? Effect.succeed(plannedUpdate(inlineMcpNotApplicablePlan(name)))
           : isWorkspaceSourceLocator(source)
-            ? Effect.succeed(
-                plannedUpdate(
-                  workspaceSourceUnchangedPlan("mcp-server", name, source, location.scope),
-                ),
-              )
+            ? Effect.succeed(plannedUpdate(unchangedSelectionPlan({ type: "mcp-server", name })))
             : withinEffectiveConstraint(graph, "mcp-server", name, (effective) =>
                 collectResolvedPlan(
                   resolveMcpServerIntent(
@@ -1027,7 +985,6 @@ const rejectedPackCandidatePlan = (
 /** Resolve Packs together so changes and refusals follow shared dependencies. */
 const collectPackPlans = (selection: WorkspaceUpdateCollectionRequest) =>
   Effect.gen(function* () {
-    const location = yield* WorkspaceLocation;
     const conversion = yield* StepFailureConversion;
     const entries = selection.entries.filter(hasConfiguredSource);
 
@@ -1043,9 +1000,7 @@ const collectPackPlans = (selection: WorkspaceUpdateCollectionRequest) =>
           ? Effect.succeed(
               Effect.succeed({
                 kind: "planned",
-                collection: plannedUpdate(
-                  workspaceSourceUnchangedPlan("pack", name, entry.source, location.scope),
-                ),
+                collection: plannedUpdate(unchangedSelectionPlan({ type: "pack", name })),
               } satisfies CollectedPackResolution),
             )
           : preparePackRef(
@@ -1063,7 +1018,7 @@ const collectPackPlans = (selection: WorkspaceUpdateCollectionRequest) =>
                       ? ({
                           kind: "planned",
                           collection: plannedUpdate(
-                            selectorHeldPlan({ type: "pack", name }, resolution.message),
+                            unchangedSelectionPlan({ type: "pack", name }, resolution.message),
                           ),
                         } satisfies CollectedPackResolution)
                       : ({
@@ -1230,7 +1185,12 @@ const collectPackPlans = (selection: WorkspaceUpdateCollectionRequest) =>
               const settled = settledPlans.get(advance.identity);
               if (settled === undefined || !groupSettles(advance.identity))
                 return { advance, planned: yield* planned };
-              return { advance, current: settled, plan: planned };
+              return {
+                advance,
+                current: settled,
+                plan: planned,
+                evidence: result.success.kind === "selected" ? result.success : undefined,
+              };
             }),
           { concurrency: 16 },
         );
@@ -1269,12 +1229,13 @@ const collectPackPlans = (selection: WorkspaceUpdateCollectionRequest) =>
                 const refusal = results.find(Result.isFailure);
                 if (refusal?.failure.cause instanceof InstructionMaintenanceFailed)
                   return yield* refusal.failure;
-                return members.map(({ advance }, index) =>
-                  plannedUpdate(
-                    refusal === undefined
-                      ? Result.getOrThrow(Arr.getUnsafe(results, index))
-                      : rejectedPackCandidatePlan(advance, refusal.failure, conversion),
-                  ),
+                return members.map(({ advance, evidence }, index) =>
+                  refusal === undefined
+                    ? plannedUpdate(Result.getOrThrow(Arr.getUnsafe(results, index)))
+                    : plannedUpdate(
+                        rejectedPackCandidatePlan(advance, refusal.failure, conversion),
+                        evidence,
+                      ),
                 );
               }),
             );
@@ -1295,6 +1256,18 @@ const collectPackPlans = (selection: WorkspaceUpdateCollectionRequest) =>
         }
       }
       if (failed.size === 0) break;
+      // A rejected group still evaluated its selected members. Only retain
+      // decisions for groups leaving this loop. Survivors will be reselected.
+      for (const { advance, result } of selections) {
+        if (
+          failed.has(advance.identity) &&
+          Result.isSuccess(result) &&
+          result.success.kind === "selected"
+        ) {
+          resolvedHoldbacks.push(...result.success.holdbacks);
+          resolvedBypasses.push(...result.success.bypasses);
+        }
+      }
       blockPlans.push(...failed.values());
       readyAdvances = readyAdvances.filter((advance) => !failed.has(advance.identity));
     }
@@ -1604,26 +1577,30 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
           releaseAgeEvaluation,
           selectionRange: effective.range,
         });
+        const evidence = ("releaseAge" in resolved ? resolved.releaseAge : undefined) ?? {
+          holdbacks: [],
+          bypasses: [],
+        };
+        const entry =
+          args.reinstall === true
+            ? Option.none<UnchangedResolution>()
+            : yield* unchangedResolution({ ref: resolved.ref });
         const plan = buildPackMemberStep({
           ref: resolved.ref,
+          change: Option.isSome(entry) ? "unchanged" : "updated",
           strictAgentSync: true,
           force: args.reinstall === true || resolved.ref.refType !== "registry",
           desiredEnabled: node.enabled,
           standalone: true,
           toStepFailure: conversionForMembers.toStepFailure,
-        }).pipe(
-          Effect.map((step): PlannedUpdate => ({ steps: [step], holdbacks: [], bypasses: [] })),
-        );
-        if (args.reinstall === true) return yield* plan;
-        const entry = yield* unchangedResolution({ ref: resolved.ref });
+        }).pipe(Effect.map((step): PlannedUpdate => ({ steps: [step], ...evidence })));
         if (Option.isNone(entry)) return yield* plan;
         const source = artifactSourceOf(resolved.ref);
         return {
           entries: [entry.value],
           keep: () => ({
             steps: [buildUnchangedUpdateStep(entry.value, source)],
-            holdbacks: [],
-            bypasses: [],
+            ...evidence,
           }),
           plan,
         } satisfies CurrentUpdate;
@@ -1689,7 +1666,7 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
     collections.flatMap((collection) => collection.bypasses),
   );
 
-  if (finalSteps.length === 0 && holdbacks.length === 0) {
+  if (finalSteps.length === 0 && holdbacks.length === 0 && bypasses.length === 0) {
     return {
       _tag: "NoConfiguredExtensions",
       message: noConfiguredMessage(args.type),

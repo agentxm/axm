@@ -188,7 +188,11 @@ export const editPackDependencies: OperationHandler<
     const rules = editRules(edit);
     // 1. Short-circuit if nothing to change
     if (rules.count === 0) {
-      return { result: "success", message: rules.emptyMessage } satisfies JobStepResult;
+      return {
+        result: "success",
+        disposition: "unchanged",
+        message: rules.emptyMessage,
+      } satisfies JobStepResult;
     }
 
     const manifestPath = path.join(

@@ -25,7 +25,7 @@ import {
   EXTENSION_TYPE_TABLE,
   type ExtensionType,
 } from "@agentxm/extension-model/unstable/extensions/common";
-import type { ArtifactChange } from "./artifact-change.js";
+import type { ArtifactChange, ProposedChange } from "./artifact-change.js";
 import type { MaterializationTransition } from "./materialization-transition.js";
 import type { ConfiguredAgentOutcome } from "./configured-agent-outcome.js";
 import type { DeprecationView } from "@agentxm/extension-model/unstable/extensions/deprecation";
@@ -186,7 +186,7 @@ export const PackWithdrawalSchema = Schema.Array(
 export interface JobStepArtifact {
   /** Informational execution withdrawals; these do not require execution-change consent. */
   readonly executionChanges?: ReadonlyArray<ExecutionChange>;
-  /** Settled children of a committed reconciliation closure, keyed by planned unit. */
+  /** Proposed or settled children of a reconciliation closure, keyed by planned unit. */
   readonly members?: ReadonlyArray<{
     readonly id: string;
     /** The child's display label, as its own row would name it. */
@@ -318,16 +318,20 @@ export interface SourceSwitchEvidence {
 }
 
 export type JobStepResult<Output = never> =
-  | {
+  | ({
       readonly result: "success";
       readonly message: string;
-      /** `skipped`: deliberately not attempted per policy; `unchanged`: evaluated, nothing to do. */
-      readonly disposition?: "skipped" | "unchanged";
+
       readonly warnings?: ReadonlyArray<OperationWarning>;
       readonly links?: { readonly html: string };
-      readonly artifact?: JobStepArtifact;
       readonly output?: Output;
-    }
+    } & (
+      | { readonly artifact: JobStepArtifact; readonly disposition?: never }
+      | {
+          readonly artifact?: undefined;
+          readonly disposition: "committed" | "skipped" | "unchanged";
+        }
+    ))
   | {
       readonly result: "error";
       readonly message: string;
@@ -371,7 +375,6 @@ interface PlannedStepCommon {
   /** Read-only inputs fingerprinted with this step, distinct from its write footprint. */
   readonly materialPaths?: ReadonlyArray<string>;
   readonly label: string;
-  readonly artifact?: JobStepArtifact;
   readonly agentOutcomes?: ReadonlyArray<ConfiguredAgentOutcome>;
   readonly registryLifecycle?: RegistryLifecycleEvidence;
   /** The sources this unit selects, including retained members of a shared package. */
@@ -400,19 +403,28 @@ export const acquisitionRefsForStep = (step: PlannedJobStep<unknown, unknown>) =
     ? []
     : (step.packageSources ?? []).filter((source) => source.acquire).map((source) => source.ref);
 
-export interface ReadyJobStep<Requirements = never, Output = never> extends PlannedStepCommon {
+/** An artifact supplies its own proposal. Work without one must state what it proposes. */
+type RunnableStep = PlannedStepCommon &
+  (
+    | { readonly artifact: JobStepArtifact; readonly proposal?: never }
+    | { readonly artifact?: undefined; readonly proposal: ProposedChange }
+  );
+
+export type ReadyJobStep<Requirements = never, Output = never> = RunnableStep & {
   readonly readiness: "ready";
   readonly message?: string;
   readonly run: Effect.Effect<JobStepResult<Output>, StepFailure, Requirements>;
-}
+};
 
-export interface WarnJobStep<Requirements = never, Output = never> extends PlannedStepCommon {
+export type WarnJobStep<Requirements = never, Output = never> = RunnableStep & {
   readonly readiness: "warn";
   readonly warnings: ReadonlyArray<OperationWarning>;
   readonly run: Effect.Effect<JobStepResult<Output>, StepFailure, Requirements>;
-}
+};
 
 interface ErrorJobStep extends PlannedStepCommon {
+  readonly artifact?: JobStepArtifact | undefined;
+  readonly proposal?: ProposedChange;
   readonly readiness: "error";
   readonly errorMessage: string;
   /** Preserve the cause when this unit already failed during preparation. */
@@ -424,11 +436,52 @@ interface ErrorJobStep extends PlannedStepCommon {
 export type PlannedJobStep<Requirements = never, Output = never> =
   ReadyJobStep<Requirements, Output> | WarnJobStep<Requirements, Output> | ErrorJobStep;
 
+/** Replacing an artifact also replaces any prior artifactless decision. */
+export function withStepArtifact<R, A>(
+  step: ReadyJobStep<R, A> | WarnJobStep<R, A>,
+  artifact: JobStepArtifact,
+): (ReadyJobStep<R, A> | WarnJobStep<R, A>) & { readonly artifact: JobStepArtifact };
+export function withStepArtifact<R, A>(
+  step: PlannedJobStep<R, A>,
+  artifact: JobStepArtifact,
+): PlannedJobStep<R, A> & { readonly artifact: JobStepArtifact };
+export function withStepArtifact<R, A>(
+  step: PlannedJobStep<R, A>,
+  artifact: JobStepArtifact,
+): PlannedJobStep<R, A> & { readonly artifact: JobStepArtifact } {
+  const { proposal: _proposal, ...rest } = step;
+  return { ...rest, artifact };
+}
+
+export const stepProposal = (step: PlannedJobStep<unknown, unknown>): ProposedChange =>
+  step.artifact?.change ?? step.proposal ?? "unknown";
+
+export const withResultArtifact = <
+  T extends Extract<JobStepResult<unknown>, { result: "success" }>,
+>(
+  result: T,
+  artifact: JobStepArtifact,
+) => {
+  const { disposition, artifact: _artifact, ...rest } = result;
+  if (disposition === "skipped") return { ...rest, disposition };
+  return { ...rest, artifact };
+};
+
+export const successfulStepState = (
+  result: Extract<JobStepResult<unknown>, { result: "success" }>,
+): "committed" | "unchanged" | "skipped" =>
+  result.artifact === undefined
+    ? result.disposition
+    : result.artifact.change === "unchanged"
+      ? "unchanged"
+      : "committed";
+
 // -----------------------------------------------------------------------------
 // Completed step type (after execution)
 // -----------------------------------------------------------------------------
 
 export interface CompletedJobStep<Output = never> {
+  readonly proposal: ProposedChange;
   readonly transitions?: ReadonlyArray<MaterializationTransition>;
   readonly key?: string;
   readonly label: string;

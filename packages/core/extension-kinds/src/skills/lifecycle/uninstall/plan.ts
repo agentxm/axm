@@ -50,7 +50,7 @@ import { resolveInstalledIdentifierNameOrInput } from "@agentxm/workspace-kernel
 import {
   type JobStepArtifactTarget,
   type Plan,
-  type PlannedJobStep,
+  withStepArtifact,
   installRefused,
   type OperationRefused,
 } from "@agentxm/workspace-kernel/operations";
@@ -294,10 +294,7 @@ export const planSkillUninstall: (
             });
           },
         });
-        return {
-          ...step,
-          artifact: removedArtifact,
-        } satisfies PlannedJobStep<InstallStepRequirements>;
+        return withStepArtifact(step, removedArtifact);
       }).pipe(
         Effect.mapError((cause) =>
           installRefused({

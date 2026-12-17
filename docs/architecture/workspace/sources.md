@@ -51,6 +51,13 @@ releases or exempt explicitly identified extensions. A satisfying accepted
 resolution remains stable until durable intent requires a different result or
 `update` expresses intent to advance it.
 
+A release-age exemption establishes eligibility. Preparation matches that
+decision to the exact package and release selected by each final closure
+and checks whether the workspace already accepts it. A new selection can
+be proposed during review. Only a surviving commit that admits it warrants
+an admission warning. Reinstalling the same release, repairing a projection
+or adding a second owner keeps the evaluation available for inspection.
+
 Every accepted external result records locator, declared package identity,
 family-specific immutable resolution, and family-independent tree integrity.
 The lock record holds the locator, resolution, and tree once per retained

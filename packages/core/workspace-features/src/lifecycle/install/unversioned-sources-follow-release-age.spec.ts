@@ -7,7 +7,11 @@ import { FIXTURE_PUBLISHED_AT } from "@agentxm/registry-client/testing";
 import { installableExtensionTypes } from "@agentxm/extension-model/unstable/extensions/installable-types";
 import { toExtensionTypePlural } from "@agentxm/extension-model/unstable/extensions";
 import { ReleaseAgePosture } from "@agentxm/workspace-kernel/resolution";
-import { applyPlanExecution } from "@agentxm/workspace-kernel/operations";
+import {
+  applyPlanExecution,
+  previewPlanExecution,
+  releaseAgeAdmissions,
+} from "@agentxm/workspace-kernel/operations";
 import { InstallExtensions } from "./install-extensions.js";
 import { installRequest, makeInstallWorld } from "../../testing/install-world.js";
 
@@ -15,7 +19,7 @@ export const specification = defineSpecification({
   requirement: "cli/install/unversioned-sources-follow-release-age",
   title: "An unversioned source does not grant an explicit-version exemption",
   statement:
-    "Installing an unversioned Registry source shall select an eligible release under the configured minimum release age for every extension type, refuse when no release is eligible, and preserve holdback evidence when an older release is selected. The one-run release-age override shall permit and report the younger release. Preparation shall not change durable workspace state.",
+    "Installing an unversioned Registry source shall select an eligible release under the configured minimum release age for every extension type, refuse when no release is eligible, and preserve holdback evidence when an older release is selected. The one-run release-age override shall permit the younger release and report it as a proposed admission in preview. Preparation shall not change durable workspace state.",
   class: "functional",
   role: "experience",
   goals: ["workspace-intent-fidelity", "actionable-diagnostics"],
@@ -99,8 +103,16 @@ describe("Unversioned Registry sources", () => {
               const allowed = yield* InstallExtensions.prepare(request).pipe(
                 Effect.provideService(ReleaseAgePosture, "ignore"),
               );
-              expect(allowed.execution.plan.releaseAge?.bypasses).toContainEqual(
-                expect.objectContaining({ target: source, candidateVersion: "2.0.0" }),
+              const { resolution } = yield* InstallExtensions.previewOrApply(
+                allowed,
+                previewPlanExecution,
+              );
+              expect(releaseAgeAdmissions(resolution)).toContainEqual(
+                expect.objectContaining({
+                  target: source,
+                  candidateVersion: "2.0.0",
+                  admission: "proposed",
+                }),
               );
               expect(young.workspace.snapshot()).toEqual(before);
             }),

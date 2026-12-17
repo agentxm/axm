@@ -30,14 +30,19 @@ import {
 import { makeGitSkillRepository, serveBareRepository } from "../../testing/git-repositories.js";
 import { writeLocalRulePackage, writeLocalSkillPackage } from "../../testing/local-packages.js";
 import { makeLifecycleFixture } from "../testing.js";
-import { applyUpdate, configuredUpdateRequest, expectResolved } from "./test-helpers.js";
+import {
+  applyUpdate,
+  configuredUpdateRequest,
+  expectResolved,
+  previewUpdate,
+} from "./test-helpers.js";
 import { UpdateExtensions } from "./update-extensions.js";
 
 export const specification = defineSpecification({
   requirement: "cli/update/settles-current-entries-before-apply",
   title: "Update reports unchanged resolutions without inspecting installed outputs",
   statement:
-    "When selected constraints, bindings, accepted identity and dependencies are unchanged, update and preview shall report the resolution unchanged without acquiring or exposing the entry, certifying its installation, repairing drift or replaying install-time diagnostics. Update shall retain selection warnings and refusals and plan material changes with all affected owners and dependencies.",
+    "When selected constraints, bindings, accepted identity and dependencies are unchanged, update and preview shall report the resolution unchanged without acquiring or exposing the entry, certifying its installation, repairing drift or replaying install-time diagnostics. Workspace-authoritative entries and pinned selectors shall propose and settle as unchanged without claiming any installed output. Inline MCP entries shall be identified as not applicable and skipped. Update shall retain selection warnings and refusals and plan material changes with all affected owners and dependencies.",
   class: "functional",
   role: "experience",
   goals: ["safe-repetition", "workspace-intent-fidelity"],
@@ -65,6 +70,56 @@ const ENTRIES = [
 ] as const;
 
 const STEADY = ["skill:steady", "skill:deprecated", "rule:steady", "knowledge:steady"];
+
+it.effect(
+  "keeps workspace authority and distinguishes inline configuration in preview and apply",
+  () => {
+    const { workspace, cleanup } = makeInstallWorld({
+      settings: {
+        owner: "@acme",
+        agents: [],
+        skills: { review: "workspace" },
+        knowledge: { handbook: "workspace" },
+        packs: { toolkit: "workspace" },
+        mcpServers: {
+          demo: { connection: { transport: "stdio", command: "node", args: ["server.js"] } },
+        },
+      },
+    });
+    return workspace
+      .provide(
+        Effect.gen(function* () {
+          const before = workspace.snapshot();
+          const request = configuredUpdateRequest({});
+          const preview = expectResolved(yield* previewUpdate(request));
+          expect(workspace.snapshot()).toEqual(before);
+          expect(Object.fromEntries(preview.units.map((unit) => [unit.id, unit.proposal]))).toEqual(
+            {
+              "skill:review": "unchanged",
+              "knowledge:handbook": "unchanged",
+              "pack:toolkit": "unchanged",
+              "not-applicable:mcp-server:demo": "not-applicable",
+            },
+          );
+
+          const applied = expectResolved(yield* applyUpdate(request));
+          expect(deriveOperationOutcome(applied)).toBe("no-op");
+          expect(applied.units.map(({ id, state, message }) => [id, state, message])).toEqual(
+            preview.units.map(({ id, proposal, message }) => [
+              id,
+              proposal === "not-applicable" ? "skipped" : proposal,
+              message,
+            ]),
+          );
+          for (const unit of [...preview.units, ...applied.units]) {
+            expect(unit.artifact).toBeUndefined();
+          }
+          expect(workspace.snapshot()).toEqual(before);
+        }),
+      )
+      .pipe(Effect.provide(NodeServices.layer), Effect.ensuring(Effect.sync(cleanup)));
+  },
+);
 
 it.effect(
   "advances only the selected change and leaves unrelated output drift for sync",
@@ -129,16 +184,14 @@ it.effect(
             )).resolution;
             expect(workspace.snapshot()).toEqual(before);
             expect(deriveOperationOutcome(preview)).toBe("previewed");
-            expect(
-              preview.units.map((unit) => [unit.id, unit.artifact?.change === "unchanged"]),
-            ).toEqual(
+            expect(preview.units.map((unit) => [unit.id, unit.proposal])).toEqual(
               expect.arrayContaining([
-                ["skill:steady", true],
-                ["skill:deprecated", true],
-                ["rule:steady", true],
-                ["knowledge:steady", true],
-                ["skill:advancing", false],
-                ["skill:drifted", true],
+                ["skill:steady", "unchanged"],
+                ["skill:deprecated", "unchanged"],
+                ["rule:steady", "unchanged"],
+                ["knowledge:steady", "unchanged"],
+                ["skill:advancing", "updated"],
+                ["skill:drifted", "unchanged"],
               ]),
             );
             // A current entry keeps its Registry lifecycle warning.

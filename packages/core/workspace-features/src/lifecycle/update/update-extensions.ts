@@ -1,3 +1,4 @@
+import { withReleaseAge } from "../release-age.js";
 import {
   collectSkillAcquisitions,
   settledSkillAcquisitions,
@@ -68,7 +69,6 @@ import {
   acceptedConfiguredResolution,
   requireAcceptedRegistryContent,
   makeConfiguredReleaseAgeEvaluation,
-  normalizeReleaseAgeRecords,
   releaseAgeRecord,
   releaseAgeRecords,
   resolveTargetedUpdateContext,
@@ -216,8 +216,6 @@ interface PlannedUpdateCandidate {
    * these rather than the selector that found them.
    */
   readonly selectedNames?: ReadonlyArray<string>;
-  /** Release-age evidence resolution collected before the plan existed. */
-  readonly releaseAge?: ReleaseAgeOperationEvidence;
   /** The ownership context a targeted update was classified against. */
   readonly targetedContext?: TargetedUpdatePublicContext;
 }
@@ -720,6 +718,7 @@ const prepareTargeted = Effect.fnUntraced(function* (request: TargetedUpdateRequ
                   steps: [
                     yield* buildPackMemberStep({
                       ref: yield* requirePackMemberRef(intent, selected.ref),
+                      change: Option.isSome(accepted) ? "updated" : "created",
                       strictAgentSync: true,
                       force: request.reinstall === true,
                       toStepFailure: (yield* StepFailureConversion).toStepFailure,
@@ -751,15 +750,15 @@ const prepareTargeted = Effect.fnUntraced(function* (request: TargetedUpdateRequ
         : undefined,
     ),
     selected,
-    selected.ref.version,
   );
 
   return {
     outcome: "planned",
     subjectType: intent.type,
-    execution: yield* prepareExecutionCandidate(plan),
+    execution: yield* prepareExecutionCandidate(
+      withReleaseAge(plan, { evaluatedAt: evaluatedAtText, holdbacks, bypasses }),
+    ),
     skillCandidates: request.reinstall === true ? yield* collectSkillAcquisitions(plan, false) : [],
-    releaseAge: { evaluatedAt: evaluatedAtText, holdbacks, bypasses },
     ...(targetedContext === undefined ? {} : { targetedContext: targetedContext.public }),
   } satisfies PlannedUpdateCandidate;
 });
@@ -976,26 +975,7 @@ const previewOrApplyUpdate = (
 ) =>
   Effect.gen(function* () {
     const resolution = yield* candidate.outcome === "planned"
-      ? resolveExecutionCandidate(candidate.execution, execution).pipe(
-          Effect.map((resolution) =>
-            candidate.releaseAge === undefined
-              ? resolution
-              : {
-                  ...resolution,
-                  releaseAge: {
-                    evaluatedAt: candidate.releaseAge.evaluatedAt,
-                    holdbacks: normalizeReleaseAgeRecords([
-                      ...candidate.releaseAge.holdbacks,
-                      ...(resolution.releaseAge?.holdbacks ?? []),
-                    ]),
-                    bypasses: normalizeReleaseAgeRecords([
-                      ...candidate.releaseAge.bypasses,
-                      ...(resolution.releaseAge?.bypasses ?? []),
-                    ]),
-                  },
-                },
-          ),
-        )
+      ? resolveExecutionCandidate(candidate.execution, execution)
       : Effect.succeed(settledResolution(candidate, execution));
     const installedSkills =
       candidate.outcome === "planned"

@@ -243,6 +243,14 @@ running, instead of a reader waiting for the result document to learn what
 happened three units ago. Telemetry keeps counting events and never carries the
 text.
 
+## Amendment to distinguish observation from commitment
+
+A successful observation reports `completed`. A successful plan step reports
+the state derived from its settlement evidence and carries the proposal
+shown in review. Consumers can distinguish a completed lookup or acquisition
+from a committed closure. The terminal document still owns restoration and
+the disposition of interrupted work.
+
 ## Supersession and reconsideration
 
 Reconsider the unbounded broadcast if a producer cannot keep its event count

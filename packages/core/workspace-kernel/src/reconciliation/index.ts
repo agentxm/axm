@@ -1,5 +1,6 @@
 /** Shared reconciliation policy beneath workspace feature commands. */
 // Closure recipes
+export { observeSatisfiedInstall } from "./extensions/satisfied-install.js";
 export {
   buildAuthoredExtensionStep,
   buildInstallOperation,
@@ -14,7 +15,6 @@ export {
   toLabel,
   toTypedLabel,
   toStepKey,
-  extensionFromStepKey,
   type AuthoredExtensionOperationArgs,
   type InstallArtifactPresentation,
   type InstallChange,

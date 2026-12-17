@@ -14,6 +14,7 @@ export {
   McpConfigurationRefused,
   McpWorkspacePackageInvalid,
 } from "./errors.js";
+export { agentConfigTargets } from "./artifact.js";
 export { materializeAuthoredMcpServer } from "./install/authored-materialization.js";
 export {
   discoverMcpServerRefs,

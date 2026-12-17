@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import {
@@ -7,17 +6,17 @@ import {
   operationPresentation,
   type JobStepArtifact,
   type OperationPresentation,
-  type Plan,
 } from "@agentxm/workspace-kernel/operations";
 
 import { operationDoc, planDoc } from "./operation-view.js";
 import { paintText } from "./screen/paint-text.js";
+import { aPackMember } from "./test-support/gallery/samples/builders.js";
 
 export const specification = defineSpecification({
   requirement: "cli/pack-operations-name-affected-members",
   title: "Pack changes distinguish membership edits, package removals and retained extensions",
   statement:
-    "A preview and its successful receipt shall count changed members when editing a pack and count packs and distinct departing members when uninstalling packs. They shall identify each affected pack and member, distinguish retained members from removals, and explain which remaining packs require an extension that an uninstall keeps.",
+    "Preview and successful completion shall count changed members separately from packs, count a shared member only once, name the affected packs and members, and explain which remaining packs require an extension that an uninstall keeps.",
   class: "functional",
   role: "experience",
   goals: ["extension-adoption", "workspace-intent-fidelity"],
@@ -31,40 +30,49 @@ export const specification = defineSpecification({
   openQuestions: [],
 });
 
-const output = (presentation: OperationPresentation, artifact: JobStepArtifact) => {
-  const label = "skills/review";
-  const description = Option.none<string>();
-  const name = presentation.verb.imperative;
-  const run = Effect.succeed({ result: "success" as const, message: name, artifact });
-  const plan: Plan = {
-    _tag: "Plan",
-    name,
+const renderOperation = (
+  presentation: OperationPresentation,
+  changes: ReadonlyArray<{ readonly label: string; readonly artifact: JobStepArtifact }>,
+) => {
+  const operation = {
+    name: presentation.verb.imperative,
     presentation,
-    description,
-    jobs: [{ concurrency: 1, steps: [{ label, readiness: "ready", artifact, run }] }],
+    description: Option.none<string>(),
   };
+  const review = makeOperationResolution({
+    ...operation,
+    mode: "preview",
+    atomicity: { declared: "closure-atomic", applied: "closure-atomic" },
+    units: changes.map(({ label, artifact }) => ({
+      id: label,
+      label,
+      state: "ready",
+      proposal: artifact.change,
+      artifact,
+    })),
+  });
   const result = makeOperationResolution({
-    name,
-    presentation,
-    description,
+    ...operation,
     mode: "apply",
     atomicity: { declared: "closure-atomic", applied: "closure-atomic" },
-    units: [
-      {
-        id: "one",
-        label,
-        state: artifact.change === "unchanged" ? "unchanged" : "committed",
-        artifact,
-      },
-    ],
+    units: changes.map(({ label, artifact }) => ({
+      id: label,
+      label,
+      state: artifact.change === "unchanged" ? "unchanged" : "committed",
+      proposal: artifact.change,
+      artifact,
+    })),
   });
   const render = (doc: ReturnType<typeof planDoc>) =>
     paintText(doc, { width: 120, colors: false }).join("\n");
   return {
-    preview: render(planDoc(plan, { mode: "preview", verbosity: "normal" })),
+    preview: render(planDoc(review, { verbosity: "normal" })),
     receipt: render(operationDoc(result, { verbosity: "normal" })),
   };
 };
+
+const output = (presentation: OperationPresentation, artifact: JobStepArtifact) =>
+  renderOperation(presentation, [{ label: "skills/review", artifact }]);
 
 const uninstall = { imperative: "uninstall", past: "Uninstalled", gerund: "Uninstalling" };
 
@@ -93,6 +101,37 @@ describe("Pack operations", () => {
     for (const text of [preview, receipt]) {
       expect(text).toContain("@acme/skills/review");
       expect(text).toContain("@acme/rules/style");
+    }
+  });
+
+  it("counts an update shared by two packs once and excludes unchanged members", () => {
+    const presentation = operationPresentation(
+      { imperative: "update", past: "Updated", gerund: "Updating" },
+      "pack",
+    );
+    const { preview, receipt } = renderOperation(
+      presentation,
+      ["team", "tools"].map((name) => ({
+        label: `@acme/packs/${name}`,
+        artifact: {
+          path: `packs/${name}`,
+          scope: "project",
+          change: "updated",
+          members: [
+            aPackMember(`pack:@acme/${name}`, `@acme/packs/${name}`, "updated", "2.0.0"),
+            aPackMember("skill:review", "@acme/skills/review", "updated", "2.0.0"),
+            aPackMember("rule:style", "@acme/rules/style", "unchanged", "1.0.0"),
+          ],
+        },
+      })),
+    );
+    expect(preview).toContain("Would update 2 packs and 1 member");
+    expect(receipt).toContain("Updated 2 packs and 1 member");
+    for (const text of [preview, receipt]) {
+      expect(text).toContain("@acme/packs/team");
+      expect(text).toContain("@acme/packs/tools");
+      expect(text).toContain("@acme/skills/review");
+      expect(text).not.toContain("@acme/rules/style");
     }
   });
 

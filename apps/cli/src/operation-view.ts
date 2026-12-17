@@ -1,10 +1,10 @@
 import * as textFormat from "./screen/paint-text.js";
 import {
   writeNote,
+  writeResult,
   ABSENT,
   INTERRUPTED_IN_FLIGHT,
   NOT_TRIED,
-  PENDING_VERSION,
   Output,
   UNREPORTED_REASON,
   VERBOSE_DETAILS_HINT,
@@ -59,29 +59,32 @@ import {
   type Tone,
 } from "./screen/index.js";
 import {
+  PlanInteractionFailed,
   renderCommandInvocation,
   publicRecoveryValue,
   recoveryPositional,
   recoverySwitch,
   countUnitStates,
+  changedMemberCount,
+  extensionFromStepKey,
+  nestedMembers,
+  proposesChange,
+  summarizeProposals,
   operationNativeLocations,
   defaultOperationPresentation,
   deriveOperationOutcome,
-  plannedUnits,
+  settledUnitNativeLocations,
   presentationOf,
   type JobStepArtifact,
   type JobStepArtifactReference,
   type OperationPresentation,
   type OperationWarning,
   type OperationResolution,
-  type Plan,
-  type PlannedJobStep,
   type ResolvedUnit,
   type UnitState,
 } from "@agentxm/workspace-kernel/operations";
 
 import { redactCredentialText } from "@agentxm/host-primitives";
-import { extensionFromStepKey } from "@agentxm/workspace-kernel/reconciliation";
 import * as Option from "effect/Option";
 import * as Effect from "effect/Effect";
 
@@ -319,8 +322,7 @@ const nativeLocationsDoc = (
  * The version column: what the unit moved between where both ends are known,
  * the version it reached where only that is known, and — for a unit that did
  * not settle — the version still installed, because that is the fact a reader
- * acts on. A planned row with no artifact has a target it has not resolved
- * yet, which is not the same as having none.
+ * acts on. Units without version evidence leave the cell empty.
  */
 const versionCell = (artifact: JobStepArtifact | undefined): string => {
   const version =
@@ -332,10 +334,6 @@ const versionCell = (artifact: JobStepArtifact | undefined): string => {
   if (version === undefined) return previous ?? ABSENT;
   return versionMove(previous, version);
 };
-
-/** The same column on a planned row, which may not know its target yet. */
-const plannedVersionCell = (artifact: JobStepArtifact | undefined): string =>
-  artifact === undefined ? PENDING_VERSION : versionCell(artifact);
 
 /**
  * Plan, progress, and result ledgers differ only in their third column — what
@@ -359,32 +357,47 @@ const MEMBER_COLUMNS: ReadonlyArray<LedgerColumn> = [
 // Count the requested subjects once, even when two packs share an extension.
 const packClaim = (
   presentation: OperationPresentation,
-  units: ReadonlyArray<{ readonly artifact?: JobStepArtifact; readonly label: string }>,
+  units: ReadonlyArray<ResolvedUnit<unknown>>,
   phase: "preview" | "apply" | "settled",
+  changes: { readonly direct: number; readonly members: number },
 ): string | undefined => {
-  const unit = units.length === 1 ? units[0] : undefined;
-  const artifact = unit?.artifact;
-  if (artifact === undefined) return undefined;
   const prefix = phase === "preview" ? "Would" : "Ready to";
   const verb =
     phase === "settled" ? presentation.verb.past : `${prefix} ${presentation.verb.imperative}`;
+  const unit = units.length === 1 ? units[0] : undefined;
+  if (
+    changes.members > 0 &&
+    unit?.artifact?.packMembership === undefined &&
+    unit?.artifact?.packWithdrawal === undefined
+  ) {
+    const pack = unit?.artifact?.members?.some(
+      (member) => extensionFromStepKey(member.id)?.type === "pack",
+    );
+    const direct = pack
+      ? count(changes.direct, "pack")
+      : count(changes.direct, presentation.subject.singular, presentation.subject.plural);
+    return `${verb} ${direct} and ${count(changes.members, "member")}`;
+  }
+  if (unit?.artifact === undefined) return undefined;
+  const artifact = unit.artifact;
+  if (artifact.retainedByPacks !== undefined) {
+    if (changes.direct === 0)
+      return `${phase === "settled" ? "Kept" : `${prefix} keep`} ${unit.label}`;
+    return `${phase === "settled" ? "Removed" : `${prefix} remove`} the direct declaration for ${unit.label}`;
+  }
+  if (changes.direct === 0) return undefined;
   if (artifact.packMembership !== undefined) {
-    const { members, pack } = artifact.packMembership;
+    const { pack } = artifact.packMembership;
     const direction = presentation.verb.imperative === "add" ? "to" : "from";
-    return `${verb} ${count(members.length, "member")} ${direction} ${pack}`;
+    return `${verb} ${count(changes.members, "member")} ${direction} ${pack}`;
   }
   if (artifact.packWithdrawal !== undefined) {
     const packs = artifact.packWithdrawal;
-    const removed = new Set(packs.flatMap((pack) => pack.removedMembers));
-    const subject = packs.length === 1 ? packs[0]?.pack : count(packs.length, "pack");
-    return removed.size === 0
+    const names = new Set(packs.map(({ pack }) => pack));
+    const subject = names.size === 1 ? packs[0]?.pack : count(names.size, "pack");
+    return changes.members === 0
       ? `${verb} ${subject}`
-      : `${verb} ${subject} and ${count(removed.size, "exclusive member")}`;
-  }
-  if (artifact.retainedByPacks !== undefined) {
-    if (artifact.change === "unchanged")
-      return `${phase === "settled" ? "Kept" : `${prefix} keep`} ${unit?.label}`;
-    return `${phase === "settled" ? "Removed" : `${prefix} remove`} the direct declaration for ${unit?.label}`;
+      : `${verb} ${subject} and ${count(changes.members, "exclusive member")}`;
   }
   return undefined;
 };
@@ -573,9 +586,12 @@ const withChildren = (row: LedgerRow, children: Lines): LedgerRow =>
  */
 type Settlement =
   | { readonly _tag: "changed"; readonly artifact: JobStepArtifact }
+  | { readonly _tag: "not-applicable" }
   | { readonly _tag: "not-tried" }
   | { readonly _tag: "rolled-back-in-flight" }
   | { readonly _tag: "state"; readonly state: UnitState };
+
+const NOT_APPLICABLE = "not applicable";
 
 /** States whose unit did not settle as planned, so its message is the reason why. */
 const UNSETTLED: ReadonlySet<UnitState> = new Set([
@@ -742,6 +758,8 @@ const settlementOf = (
   if (unit.state === "committed" && unit.artifact !== undefined) {
     return { _tag: "changed", artifact: unit.artifact };
   }
+  if (unit.state === "skipped" && unit.proposal === "not-applicable")
+    return { _tag: "not-applicable" };
   // A unit an applying operation settled without running — it stopped, was
   // blocked, or was declined first — or one the interruption stopped before.
   if (
@@ -759,55 +777,33 @@ const settlementOf = (
 /** Where the version and the detail sit in the columns plan and result ledgers share. */
 const DETAIL_COLUMN = 3;
 
-/**
- * The extensions a committed closure settled beside its own, as rows nested
- * beneath it: a pack's members, each with the version it reached and where it
- * landed. Steps that name no extension, such as a closure's projection, and
- * the closure's own extension are not rows of their own. Members that changed
- * nothing are listed at verbose level only.
- */
-const memberRows = (
+/** Present the same closure beneath its parent in review and in the receipt. */
+const withMemberRows = (
+  row: LedgerRow,
   unit: ResolvedUnit<unknown>,
-  artifact: JobStepArtifact,
   detailed: boolean,
+  phase: "plan" | "result",
   saidOnce: SaidOnce,
-): ReadonlyArray<LedgerRow> =>
-  (artifact.members ?? []).flatMap((member): ReadonlyArray<LedgerRow> => {
-    const extension = extensionFromStepKey(member.id);
-    if (
-      extension === undefined ||
-      member.label === unit.label ||
-      (extension.type === "pack" && unit.label.endsWith(`/${extension.name}`)) ||
-      (!detailed && !member.changed)
-    ) {
-      return [];
-    }
-    const change = member.changed ? member.artifact.change : "unchanged";
-    return [
-      {
+): ReadonlyArray<LedgerRow> => {
+  const members = nestedMembers(unit).filter((member) => detailed || member.changed);
+  if (members.length === 0) return [row];
+  return [
+    { ...row, cells: row.cells.map((cell, index) => (index === DETAIL_COLUMN ? "" : cell)) },
+    ...members.map((member): LedgerRow => {
+      const change = member.changed ? member.artifact.change : "unchanged";
+      return {
         depth: 1,
         mark: artifactChangeMark(change),
         cells: [
           member.label,
           versionCell(member.artifact),
-          artifactChange(change),
+          phase === "plan" ? plannedArtifactChange(change) : artifactChange(change),
           detailCell(member.artifact, [], saidOnce),
         ],
-      },
-    ];
-  });
-
-/** How many changed members committed closures settled, as rows nested beneath them. */
-const nestedChanges = (
-  units: ReadonlyArray<ResolvedUnit<unknown>>,
-  mode: OperationResolution<unknown>["mode"],
-): number =>
-  units.reduce((total, unit) => {
-    const settlement = settlementOf(unit, mode);
-    return settlement._tag === "changed" && settlement.artifact.packWithdrawal === undefined
-      ? total + memberRows(unit, settlement.artifact, false, onEveryRow).length
-      : total;
-  }, 0);
+      };
+    }),
+  ];
+};
 
 /**
  * A unit's result row, followed by the rows of the members it settled. Where
@@ -825,15 +821,10 @@ const resultRows = (
   const settlement = settlementOf(unit, mode);
   if (settlement._tag === "changed" && settlement.artifact.packWithdrawal !== undefined)
     return withdrawalRows(settlement.artifact, true, detailed);
-  const members =
-    settlement._tag === "changed" ? memberRows(unit, settlement.artifact, detailed, saidOnce) : [];
   const row = resultRow(unit, settlement, detailed, presentation, dispositionSaidOnce, saidOnce);
-  return members.length === 0
-    ? [row]
-    : [
-        { ...row, cells: row.cells.map((cell, index) => (index === DETAIL_COLUMN ? "" : cell)) },
-        ...members,
-      ];
+  return settlement._tag === "changed"
+    ? withMemberRows(row, unit, detailed, "result", saidOnce)
+    : [row];
 };
 
 const resultRow = (
@@ -864,6 +855,8 @@ const resultRow = (
             ),
           ],
         };
+      case "not-applicable":
+        return { mark: "info", cells: [name, version, statusWord(settlement), unit.message ?? ""] };
       case "not-tried":
         // Nothing happened to it, so there is nothing to detail; why it was
         // never reached is the reason line beneath it.
@@ -898,43 +891,66 @@ const resultRow = (
   );
 };
 
-const planRow = (
-  step: PlannedJobStep<unknown, unknown>,
+const planStatus = (
+  unit: ResolvedUnit<unknown>,
+  presentation: OperationPresentation,
+): { readonly mark: LedgerRow["mark"]; readonly word: string } => {
+  if (unit.state === "blocked" || unit.state === "failed")
+    return { mark: unitStateChange(unit.state), word: unitState(unit.state) };
+  const proposal = unit.proposal ?? "unknown";
+  switch (proposal) {
+    case "unknown":
+      return { mark: "info", word: "unknown" };
+    case "not-applicable":
+      return { mark: "info", word: NOT_APPLICABLE };
+    case "skipped":
+      return { mark: unitStateChange("skipped"), word: unitState("skipped") };
+    default:
+      return {
+        mark: artifactChangeMark(proposal),
+        word:
+          proposal === "created" && presentation.verb.create !== undefined
+            ? presentation.verb.create
+            : plannedArtifactChange(proposal),
+      };
+  }
+};
+
+const planRows = (
+  unit: ResolvedUnit<unknown>,
   presentation: OperationPresentation,
   detailed: boolean,
-): LedgerRow =>
-  withChildren(
+): ReadonlyArray<LedgerRow> => {
+  const { artifact } = unit;
+  const changing = unit.state === "ready" && proposesChange(unit.proposal);
+  if (changing && artifact?.packWithdrawal !== undefined)
+    return withdrawalRows(artifact, false, detailed);
+  const { mark, word } = planStatus(unit, presentation);
+  const reason =
+    unit.state === "blocked" || unit.state === "failed"
+      ? producerReason(unit)
+      : unit.warnings?.length
+        ? "See warning below"
+        : undefined;
+  const row = withChildren(
     {
-      mark:
-        step.readiness === "error"
-          ? "blocked"
-          : step.artifact === undefined
-            ? "create"
-            : artifactChangeMark(step.artifact.change),
+      mark,
       cells: [
-        step.artifact?.packMembership?.pack ?? step.label,
-        plannedVersionCell(step.artifact),
-        step.artifact === undefined
-          ? presentation.verb.imperative
-          : step.artifact.change === "created" && presentation.verb.create !== undefined
-            ? presentation.verb.create
-            : plannedArtifactChange(step.artifact.change),
+        artifact?.packMembership?.pack ?? unit.label,
+        versionCell(artifact),
+        word,
         detailCell(
-          step.artifact,
-          [],
-          !detailed && step.artifact?.retainedByPacks !== undefined ? "omit" : onEveryRow,
+          artifact,
+          [artifact === undefined && unit.state === "ready" ? unit.message : undefined],
+          !detailed && artifact?.retainedByPacks !== undefined ? "omit" : onEveryRow,
         ),
       ],
-      // A step the plan cannot run states why beneath its row, where no width
-      // can take the reason away.
-      ...(step.readiness === "error" && step.errorMessage !== undefined
-        ? { reason: step.errorMessage }
-        : step.readiness === "warn"
-          ? { reason: "See warning below" }
-          : {}),
+      ...(reason === undefined ? {} : { reason }),
     },
-    rowChildren(step, detailed),
+    rowChildren(unit, detailed),
   );
+  return changing ? withMemberRows(row, unit, detailed, "plan", onEveryRow) : [row];
+};
 
 /**
  * The ledger folds unchanged units and those left out of the selection. Verbose level
@@ -1292,6 +1308,8 @@ const statusWord = (settlement: Settlement): string => {
       // says the same: a verdict reading `5 changed` over five rows reading
       // `updated` asks a reader to work out that they are the same five.
       return artifactChange(settlement.artifact.change);
+    case "not-applicable":
+      return NOT_APPLICABLE;
     case "not-tried":
       return NOT_TRIED;
     case "rolled-back-in-flight":
@@ -1313,6 +1331,7 @@ const TALLIED: ReadonlyArray<string> = [
   NOT_TRIED,
   unitState("unchanged"),
   unitState("skipped"),
+  NOT_APPLICABLE,
   unitState("planned"),
   unitState("ready"),
   unitState("cancelled"),
@@ -1331,28 +1350,19 @@ const verdictAside = (
   outcome: ReturnType<typeof deriveOperationOutcome>,
   exitCode: number,
 ): ReadonlyArray<string> => {
-  const settlements = units.map((unit) => settlementOf(unit, mode));
-  const words = settlements.map(statusWord);
-  const repeatedByHeadline = new Set<string>(
-    outcome === "applied"
-      ? // The headline already claims what was applied, whichever words the
-        // rows used for it.
-        settlements.flatMap((settlement, index) =>
-          settlement._tag === "changed" ? [words[index] ?? ""] : [],
-        )
-      : outcome === "previewed"
-        ? [unitState("planned"), unitState("ready")]
-        : outcome === "no-op"
-          ? [unitState("unchanged")]
-          : [],
-  );
+  const tallies = new Map<string, number>();
+  for (const unit of units) {
+    // The successful headline already counts each commit.
+    if (outcome === "applied" && unit.state === "committed") continue;
+    const word = statusWord(settlementOf(unit, mode));
+    tallies.set(word, (tallies.get(word) ?? 0) + 1);
+  }
   return [
     ...TALLIED.map((word) => {
-      if (repeatedByHeadline.has(word)) return undefined;
-      const value = words.filter((candidate) => candidate === word).length;
-      return value === 0 ? undefined : `${String(value)} ${word}`;
+      const value = tallies.get(word);
+      return value === undefined ? undefined : `${String(value)} ${word}`;
     }),
-    mode === "preview" ? "no changes made" : undefined,
+    mode === "preview" ? NO_CHANGES_MADE : undefined,
     exitCode === 0 ? undefined : exitPhrase(exitCode),
   ].filter((part): part is string => part !== undefined);
 };
@@ -1447,62 +1457,53 @@ export const operationDoc = (
   options: OperationDocOptions,
 ): Lines => {
   const outcome = deriveOperationOutcome(resolution);
-  if (outcome === "previewed" && resolution.divergence !== true) {
-    if (resolution.units.some((unit) => unit.artifact?.retainedByPacks !== undefined))
-      return [
-        ...(ledgerViewPolicy(options.verbosity).detailed
-          ? []
-          : [textFormat.paragraph({ tone: "dim", text: DETAIL_HINT })]),
-        ...suggestionsDoc(options.suggestions),
-      ];
-    return resolution.units.length === 0 && options.message !== undefined
-      ? [textFormat.headline({ tone: "info", text: fragment(options.message) })]
-      : [];
+  // The candidate ledger was presented before approval. Here only report
+  // additional evidence and the outcome of any requested drift check.
+  if (outcome === "previewed") {
+    const retained = resolution.units.some((unit) => unit.artifact?.retainedByPacks !== undefined);
+    const diverged = resolution.divergence === true;
+    const obstructed = resolution.units.some(
+      (unit) => unit.state === "blocked" || unit.state === "failed",
+    );
+    return [
+      ...(diverged
+        ? verdictDoc({
+            ledger: false,
+            tone: "warn",
+            verdict: fragment(options.message ?? "Preview found changes"),
+            aside: [exitPhrase(operationExitCode(resolution, outcome))],
+          })
+        : []),
+      ...(options.callouts ?? []),
+      ...(retained && !ledgerViewPolicy(options.verbosity).detailed
+        ? [textFormat.paragraph({ tone: "dim", text: DETAIL_HINT })]
+        : []),
+      ...(retained || diverged || obstructed ? suggestionsDoc(options.suggestions) : []),
+    ];
   }
   const counts = countUnitStates(resolution.units);
   const presentation = resolution.presentation ?? defaultOperationPresentation;
   const unchanged = unchangedByFailure(resolution.units, resolution.mode, outcome);
-  const members = nestedChanges(resolution.units, resolution.mode);
-  const installedPack =
-    presentation.verb.imperative === "install" &&
-    outcome === "applied" &&
-    members > 0 &&
-    counts.committed === 1 &&
-    resolution.units.some(
-      (unit) =>
-        unit.state === "committed" &&
-        (unit.artifact?.members ?? []).some(
-          (member) => extensionFromStepKey(member.id)?.type === "pack",
-        ),
-    );
+  const members = changedMemberCount(resolution.units, "committed");
   const specificClaim =
     outcome === "applied" || outcome === "no-op"
-      ? packClaim(presentation, resolution.units, "settled")
+      ? packClaim(presentation, resolution.units, "settled", { direct: counts.committed, members })
       : undefined;
   const verdict: VerdictPhrase =
     options.message !== undefined
       ? { claim: fragment(options.message) }
       : specificClaim !== undefined
         ? { claim: specificClaim }
-        : installedPack
-          ? { claim: `Installed 1 pack and ${count(members, "member")}` }
-          : outcome === "blocked"
-            ? outcomeHeadline(presentation, outcome, counts)
-            : unchanged === "restored"
-              ? rolledBackVerdict(presentation)
-              : unchanged === "untouched"
-                ? { claim: nothingChangedVerdict(presentation) }
-                : outcome === "interrupted" && resolution.interruption !== undefined
-                  ? interruptionPhrase(
-                      resolution.interruption.signal,
-                      resolution.interruption.disposition,
-                    )
-                  : outcomeHeadline(presentation, outcome, {
-                      ...counts,
-                      // Members a closure settled have rows of their own, so the
-                      // claim counts them with the units they came in.
-                      committed: counts.committed + members,
-                    });
+        : unchanged === "restored"
+          ? rolledBackVerdict(presentation)
+          : unchanged === "untouched"
+            ? { claim: nothingChangedVerdict(presentation) }
+            : outcome === "interrupted" && resolution.interruption !== undefined
+              ? interruptionPhrase(
+                  resolution.interruption.signal,
+                  resolution.interruption.disposition,
+                )
+              : outcomeHeadline(presentation, outcome, counts);
   const { detailed, quiet } = ledgerViewPolicy(options.verbosity);
   const compact =
     !detailed &&
@@ -1524,11 +1525,16 @@ export const operationDoc = (
         ),
     ]),
   ];
+  const needsAttention = (unit: ResolvedUnit<unknown>) =>
+    unit.artifact?.retainedByPacks !== undefined ||
+    (unit.state === "skipped" && unit.proposal === "not-applicable") ||
+    exceptions(unit).length > 0;
+  const secondary = (unit: ResolvedUnit<unknown>) =>
+    (unit.state === "unchanged" || unit.state === "skipped") && !needsAttention(unit);
   const visible = resolution.units.filter(
     (unit) =>
       detailed ||
-      unit.artifact?.retainedByPacks !== undefined ||
-      exceptions(unit).length > 0 ||
+      needsAttention(unit) ||
       (unit.state !== "unchanged" &&
         unit.state !== "skipped" &&
         (!quiet || unit.state !== "committed")),
@@ -1578,10 +1584,6 @@ export const operationDoc = (
       ? []
       : visible.filter((unit) => settlementOf(unit, resolution.mode)._tag === "not-tried");
   const active = visible.filter((unit) => !untried.includes(unit));
-  const secondary = (unit: ResolvedUnit<unknown>) =>
-    (unit.state === "unchanged" || unit.state === "skipped") &&
-    unit.artifact?.retainedByPacks === undefined &&
-    exceptions(unit).length === 0;
   const shared = sharedReasons(
     active
       .filter((unit) => !secondary(unit))
@@ -1830,27 +1832,15 @@ export const verdictDoc = (verdict: {
 };
 
 export const planDoc = (
-  plan: Plan<unknown, unknown>,
+  review: OperationResolution<unknown>,
   options: {
-    readonly mode: "preview" | "apply";
     readonly verbosity: VerbosityLevel;
     readonly workspace?: WorkspaceScoping;
   },
 ): Lines => {
-  const steps = plan.jobs.flatMap((job) => [...job.steps]);
-  if (steps.length === 0) return [];
-  const presentation = presentationOf(plan);
-  const risks = plan.riskConditions ?? [];
-  // A completely blocked preview has a terminal resolution that already
-  // states each blocked target and its recovery.
-  if (
-    options.mode === "preview" &&
-    steps.every((step) => step.readiness === "error") &&
-    risks.every((risk) =>
-      steps.some((step) => step.readiness === "error" && step.errorMessage === risk.detail),
-    )
-  )
-    return [];
+  const { units, mode } = review;
+  if (units.length === 0) return [];
+  const risks = review.riskConditions ?? [];
   // Both kinds can open the same approval prompt. Show the full candidate
   // before the question, even with quiet output.
   const gated = risks.some(
@@ -1858,90 +1848,108 @@ export const planDoc = (
       risk.level === "confirmable" ||
       (risk.level === "override-required" && risk.policy === "accept-execution-changes"),
   );
-  const detailed =
-    (options.mode === "apply" && gated) || ledgerViewPolicy(options.verbosity).detailed;
-  if (options.mode === "apply" && !detailed) return [];
-  const plannedChanges = steps.filter((step) => step.artifact?.change !== "unchanged");
-  const changing = plannedChanges.filter((step) => step.readiness !== "error");
-  const unchanged = steps.filter(
-    (step) => step.artifact?.change === "unchanged" && step.artifact.retainedByPacks === undefined,
-  ).length;
-  // Keep warnings and blocked rows visible even for an unchanged artifact.
-  const listed = steps.filter(
-    (step) =>
-      step.artifact?.change !== "unchanged" ||
-      step.artifact.retainedByPacks !== undefined ||
-      step.readiness !== "ready",
+  const detailed = (mode === "apply" && gated) || ledgerViewPolicy(options.verbosity).detailed;
+  if (mode === "apply" && !detailed) return [];
+  const presentation = presentationOf(review);
+  const summary = summarizeProposals(units);
+  const states = countUnitStates(units);
+  const errors = states.blocked + states.failed;
+  // The terminal resolution explains a fully blocked preview. Keep any
+  // independent risks that the blocked rows do not already describe.
+  const conditions = risks.filter(
+    (risk) =>
+      risk.level !== "blocked" ||
+      !units.some(
+        (unit) =>
+          (unit.state === "blocked" || unit.state === "failed") && unit.message === risk.detail,
+      ),
   );
-  const units = plannedUnits(plan.jobs);
-  const warnings = countUnitStates(units).warnings + risks.length;
-  const errors = steps.filter((step) => step.readiness === "error").length;
+  if (mode === "preview" && errors === units.length && risks.length > 0 && conditions.length === 0)
+    return [];
+  const members = changedMemberCount(units, "proposed");
+  const warnings = states.warnings + conditions.length;
+  const listed = detailed
+    ? units
+    : units.filter(
+        (unit) =>
+          unit.state !== "ready" ||
+          unit.proposal !== "unchanged" ||
+          unit.artifact?.retainedByPacks !== undefined ||
+          (unit.warnings?.length ?? 0) > 0,
+      );
   const changeCounts = (["created", "updated", "removed"] as const).flatMap((change) => {
-    const n = changing.filter((step) => step.artifact?.change === change).length;
+    const n = summary[change];
     return n === 0
       ? []
       : [count(n, change === "created" ? "install" : change === "updated" ? "update" : "removal")];
   });
-  const where = titleCoverage(steps);
+  const where = titleCoverage(units);
   const aside = factParts([
-    ...(options.mode === "preview" && where.scope !== undefined ? [scopePhrase(where.scope)] : []),
-    ...(options.mode === "preview" && where.agents !== undefined
-      ? [`for ${list(where.agents)}`]
-      : []),
+    ...(mode === "preview" && where.scope !== undefined ? [scopePhrase(where.scope)] : []),
+    ...(mode === "preview" && where.agents !== undefined ? [`for ${list(where.agents)}`] : []),
     ...(changeCounts.length > 1 ? changeCounts : []),
-    unchanged === 0 ? undefined : `${String(unchanged)} ${unitState("unchanged")}`,
+    summary.unchanged === 0 ? undefined : `${String(summary.unchanged)} ${unitState("unchanged")}`,
+    summary.skipped === 0 ? undefined : `${String(summary.skipped)} ${unitState("skipped")}`,
+    summary.notApplicable === 0 ? undefined : `${String(summary.notApplicable)} ${NOT_APPLICABLE}`,
+    summary.unknown === 0 ? undefined : `${String(summary.unknown)} unknown`,
     warnings === 0 ? undefined : count(warnings, "warning"),
     errors === 0 ? undefined : count(errors, "error"),
-    options.mode === "preview" ? NO_CHANGES_MADE : undefined,
+    mode === "preview"
+      ? summary.unchanged === units.length
+        ? "preview only"
+        : NO_CHANGES_MADE
+      : undefined,
   ]);
   const ledger = foldedLedger(
     ledgerColumns(presentation, "Plan"),
-    (detailed ? steps : listed).flatMap((step) =>
-      step.readiness === "ready" && step.artifact?.packWithdrawal !== undefined
-        ? withdrawalRows(step.artifact, false, detailed)
-        : [planRow(step, presentation, detailed)],
-    ),
-    detailed
+    listed.flatMap((unit) => planRows(unit, presentation, detailed)),
+    listed.length === 0
       ? []
-      : foldGroups(presentation, [{ count: steps.length - listed.length, state: "unchanged" }]),
+      : foldGroups(presentation, [{ count: units.length - listed.length, state: "unchanged" }]),
   );
+  const claim =
+    errors > 0 && summary.changing === 0
+      ? `${capitalized(presentation.verb.imperative)} ${unitState(states.failed > 0 ? "failed" : "blocked")}`
+      : summary.unknown > 0 && summary.changing === 0
+        ? "Proposed changes unknown"
+        : summary.skipped + summary.notApplicable === units.length
+          ? `Nothing to ${presentation.verb.imperative}`
+          : (packClaim(presentation, units, mode, { direct: summary.changing, members }) ??
+            planVerdict(presentation, mode, summary.changing));
 
   return operationResultDoc({
     verdictFirst: true,
     title:
-      ledger.length === 0 || options.mode === "preview"
+      ledger.length === 0 || mode === "preview"
         ? []
-        : titleDoc(operationTitle(presentation, options.mode), where),
+        : titleDoc(operationTitle(presentation, mode), where),
     body: [
-      ...Option.match(plan.description, {
-        onNone: (): Lines => [],
-        onSome: (description): Lines => [textFormat.paragraph({ text: description })],
-      }),
+      ...(listed.length === 0 && warnings === 0
+        ? []
+        : Option.match(review.description, {
+            onNone: (): Lines => [],
+            onSome: (description): Lines => [textFormat.paragraph({ text: description })],
+          })),
       ...ledger,
       ...nativeLocationsDoc(
         combineNativeLocationOutcomes(
-          steps.flatMap((step) => step.artifact?.nativeLocations ?? []),
+          units.flatMap((unit) => settledUnitNativeLocations(unit, "preview")),
         ),
         detailed,
         true,
         [],
-        steps.every(explainsRetention),
+        units.every(explainsRetention),
       ),
     ],
     conditions: [
       ...groupedWarnings(units, options.workspace),
-      ...risks.map((risk) => conditionDoc({ tone: "warn", title: risk.detail })),
+      ...conditions.map((risk) => conditionDoc({ tone: "warn", title: risk.detail })),
     ],
     verdict: [
       textFormat.headline({
         tone: "neutral",
         verdict: true,
-        text: emphatic(
-          errors > 0 && changing.length === 0
-            ? `${capitalized(presentation.verb.imperative)} blocked`
-            : (packClaim(presentation, steps, options.mode) ??
-                planVerdict(presentation, options.mode, changing.length)),
-        ),
+        text: emphatic(claim),
         ...(aside.length === 0 ? {} : { aside }),
       }),
     ],
@@ -1950,26 +1958,33 @@ export const planDoc = (
     after:
       gated ||
       detailed ||
-      unchanged > 0 ||
-      steps.some((step) => step.artifact?.retainedByPacks !== undefined) ||
-      !detailAwaitsVerbose(steps)
+      summary.unchanged > 0 ||
+      units.some((unit) => unit.artifact?.retainedByPacks !== undefined) ||
+      !detailAwaitsVerbose(units)
         ? []
         : [textFormat.paragraph({ tone: "dim", text: DETAIL_HINT })],
   });
 };
 
 /** Paint the planning-time orientation through the application-owned screen. */
-export const presentPlan = (
-  plan: Plan<unknown, unknown>,
-  options?: { readonly mode?: "preview" | "apply" },
-) =>
+export const presentPlan = (review: OperationResolution<unknown>) =>
   Effect.gen(function* () {
     const screen = yield* Output;
+    if (screen.machine) return;
     const verbosity = yield* Verbosity;
-    const doc = planDoc(plan, {
+    const doc = planDoc(review, {
       workspace: yield* currentWorkspaceScoping,
-      mode: options?.mode ?? "preview",
       verbosity: verbosity.level,
     });
-    if (doc.length > 0) yield* writeNote(screen, doc);
-  });
+    if (doc.length === 0) return;
+    yield* review.mode === "preview" ? writeResult(screen, doc) : writeNote(screen, doc);
+  }).pipe(
+    Effect.mapError(
+      (cause) =>
+        new PlanInteractionFailed({
+          category: "internal",
+          detail: "The plan could not be displayed.",
+          cause,
+        }),
+    ),
+  );

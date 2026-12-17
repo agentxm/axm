@@ -28,7 +28,8 @@ import {
   type InstallStepRequirements,
 } from "@agentxm/workspace-kernel/reconciliation";
 import {
-  type JobStepResult,
+  successfulStepState,
+  withResultArtifact,
   type Plan,
   type PlannedJobStep,
   type OperationRefused,
@@ -85,14 +86,14 @@ export const planMcpServerUninstall: (
         );
         const result = yield* step.run;
         if (result.result !== "success") return result;
-        const unchanged = result.disposition === "unchanged";
+        const unchanged = successfulStepState(result) === "unchanged";
         const sourceTarget =
           lockEntry?.source.type === "registry"
             ? mcpSourceTarget(location.scope, lockEntry, "removed")
             : undefined;
-        return {
-          ...result,
-          artifact: mcpServerArtifact({
+        return withResultArtifact(
+          result,
+          mcpServerArtifact({
             lockEntry,
             scope: location.scope,
             nativeLocations: result.artifact?.nativeLocations ?? [],
@@ -105,7 +106,7 @@ export const planMcpServerUninstall: (
                   ...(sourceTarget === undefined ? [] : [sourceTarget]),
                 ],
           }),
-        } satisfies JobStepResult;
+        );
       }),
     };
   });

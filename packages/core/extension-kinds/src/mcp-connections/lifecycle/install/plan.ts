@@ -14,6 +14,10 @@ import * as Effect from "effect/Effect";
 import { extensionRefLifecycleWarnings } from "@agentxm/workspace-kernel/resolution";
 import {
   DesiredStateReader,
+  acceptedRowKey,
+  settingsEntries,
+  lockEntries,
+  registryEntrySelects,
   SettingsReader,
   prepareWorkspaceRead,
   runWorkspaceTransaction,
@@ -586,6 +590,19 @@ export const planMcpServerInstall: (
     }
   }
 
+  const { graph: currentGraph, inputs } = yield* DesiredStateReader.evaluation.pipe(
+    Effect.mapError((cause) =>
+      installRefused({
+        category: "validation",
+        detail: "Cannot establish affected MCP connections",
+        cause,
+      }),
+    ),
+  );
+  const entries = settingsEntries["mcp-server"].entries(inputs.settings);
+  const sourceClosure = currentGraph.mcpSourceClosures.find((candidate) =>
+    McpSourceKey.equals(candidate.key, intent.sourceKey),
+  );
   const preferences = yield* Effect.scoped(
     Effect.gen(function* () {
       const path = yield* Path.Path;
@@ -610,7 +627,6 @@ export const planMcpServerInstall: (
               "Plugin MCP connections retain their upstream declaration; Registry distribution, binding and authentication overrides are unsupported",
           });
         const definition = yield* readPluginMcpDefinition(manifestPath, nativeComponent);
-        const entries = yield* settings.entries("mcp-server");
         const entry = entries[intent.localName];
         yield* validatePluginMcpServerTargets({
           nativeDirectoryInputs: location.nativeDirectoryInputs,
@@ -647,7 +663,6 @@ export const planMcpServerInstall: (
           }),
         ),
       );
-      const entries = yield* settings.entries("mcp-server");
       const entry = entries[intent.localName];
       const selection = selectMcpDistribution({
         manifest,
@@ -668,15 +683,12 @@ export const planMcpServerInstall: (
         bindings,
         ...(auth === undefined ? {} : { auth }),
       };
-      const graph = yield* DesiredStateReader.graph;
-      const closure = graph.mcpSourceClosures.find((candidate) =>
-        McpSourceKey.equals(candidate.key, intent.sourceKey),
-      );
-      for (const name of closure?.localNames ?? []) {
+      for (const name of sourceClosure?.localNames ?? []) {
         if (name === intent.localName) continue;
         const preference =
           entries[name] ??
-          graph.nodes.find((node) => node.type === "mcp-server" && node.name === name)?.preference;
+          currentGraph.nodes.find((node) => node.type === "mcp-server" && node.name === name)
+            ?.preference;
         const resolution = resolveMcpInvocation({
           manifest,
           distribution: preference?.distribution,
@@ -726,27 +738,25 @@ export const planMcpServerInstall: (
 
   const lifecycleWarnings = extensionRefLifecycleWarnings(intent.ref);
   const registryLifecycle = extensionRefRegistryLifecycle(intent.ref);
-  const currentGraph = yield* DesiredStateReader.graph.pipe(
-    Effect.mapError((cause) =>
-      installRefused({
-        category: "validation",
-        detail: "Cannot establish affected MCP connections",
-        cause,
-      }),
-    ),
+  const observed = currentGraph.nodes.find(
+    (node) => node.type === "mcp-server" && node.name === intent.localName,
   );
-  const entries = yield* settings.entries("mcp-server").pipe(
-    Effect.mapError((cause) =>
-      installRefused({
-        category: "validation",
-        detail: "Cannot read affected MCP connections",
-        cause,
-      }),
-    ),
-  );
-  const sourceClosure = currentGraph.mcpSourceClosures.find((candidate) =>
-    McpSourceKey.equals(candidate.key, intent.sourceKey),
-  );
+  const accepted =
+    observed === undefined
+      ? Option.none()
+      : Option.flatMap(acceptedRowKey(observed), (key) =>
+          lockEntries["mcp-server"].entry(inputs.acceptedResolutions, key),
+        );
+  // A different selection requires a resolution write. Re-selecting an existing
+  // connection leaves native changes to the transaction's observed footprint.
+  const proposal =
+    observed === undefined && entries[intent.localName] === undefined
+      ? "created"
+      : intent.ref.refType === "registry" &&
+          Option.isSome(accepted) &&
+          !registryEntrySelects(accepted.value, intent.ref)
+        ? "updated"
+        : "unknown";
   const activeNames = [...new Set([intent.localName, ...(sourceClosure?.localNames ?? [])])].filter(
     (name) =>
       name === intent.localName
@@ -791,6 +801,7 @@ export const planMcpServerInstall: (
             key: `mcp-server:${intent.localName}`,
             subjects: [{ type: "mcp-server", name: intent.localName }],
             label: intent.localName,
+            proposal,
             ...(lifecycleWarnings.length === 0
               ? { readiness: "ready" as const }
               : { readiness: "warn" as const, warnings: lifecycleWarnings }),

@@ -135,7 +135,7 @@ export const progressTransitionDoc = (
     const key = failureKey(unit);
     const previousLabel = key === undefined ? undefined : reported.get(key);
     if (key !== undefined && previousLabel === undefined) reported.set(key, unit.label);
-    if (unit.status !== "running" && unit.status !== prior?.status) {
+    if (unit.status !== "running" && unit.status !== "completed" && unit.status !== prior?.status) {
       // A failed unit without a reported reason defers to the operation's final error.
       if (unit.status === "failed" && unit.failure === undefined && !options.detailed) continue;
       if (incomplete(unit)) {

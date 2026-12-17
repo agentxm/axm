@@ -516,7 +516,6 @@ export const installMcpServer: (
         `Installed ${localName} from ${settingsEntry.source} (canonical=success, agent-sync=${agentSync.status})`,
         warnings,
       ),
-      ...(change === "unchanged" ? { disposition: "unchanged" as const } : {}),
       artifact: mcpServerArtifact({
         lockEntry,
         scope: location.scope,

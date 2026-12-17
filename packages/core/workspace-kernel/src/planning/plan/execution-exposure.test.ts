@@ -172,7 +172,11 @@ describe("External execution review facts", () => {
                         ],
                       }
                     : {}),
-                  run: Effect.succeed({ result: "success", message: "unused" }),
+                  run: Effect.succeed({
+                    disposition: "committed" as const,
+                    result: "success",
+                    message: "unused",
+                  }),
                 },
               ],
             },

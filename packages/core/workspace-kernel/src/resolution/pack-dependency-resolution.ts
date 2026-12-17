@@ -59,6 +59,7 @@ import {
   releaseAgeRecords,
 } from "./release-age-policy.js";
 import { type ReleaseAgeBypassRecord, type ReleaseAgeHoldbackRecord } from "../operations/index.js";
+import type { ResolvedConfiguredEntry } from "./configured-entry.js";
 import type { ResolvedPackDependencyMap } from "./resolved-pack-dependency.js";
 import type { SourceAuthorityBlockedFact } from "./source-authority.js";
 
@@ -153,7 +154,7 @@ export type PackDependencyRefResolver<E = never, R = never> = (args: {
   readonly name: ExtensionName;
   readonly constraint: VersionRange;
   readonly root: string;
-}) => Effect.Effect<Option.Option<ExtensionRef>, E, R>;
+}) => Effect.Effect<Option.Option<ResolvedConfiguredEntry<ExtensionRef>>, E, R>;
 
 const validateSelectedDependency = (
   candidate: ExtensionRef,
@@ -339,7 +340,7 @@ const resolveDependencyRefWithReleaseAge = <E = never, R = never>(
         root,
       });
       if (Option.isSome(accepted)) {
-        const candidate = accepted.value;
+        const { ref: candidate, releaseAge } = accepted.value;
         // The accepted resolution is the member's authority, so one outside the
         // range it is selected within is a decision for an explicit update.
         if (
@@ -357,9 +358,18 @@ const resolveDependencyRefWithReleaseAge = <E = never, R = never>(
             constraint,
           });
         }
-        return selectedWithoutReleaseAge(
-          yield* validateSelectedDependency(candidate, expectedType, parsed, fqn, constraint),
-        );
+        return {
+          kind: "selected",
+          dependency: yield* validateSelectedDependency(
+            candidate,
+            expectedType,
+            parsed,
+            fqn,
+            constraint,
+          ),
+          holdbacks: releaseAge?.holdbacks ?? [],
+          bypasses: releaseAge?.bypasses ?? [],
+        };
       }
     }
 
@@ -466,7 +476,7 @@ const resolveDependencyRefWithReleaseAge = <E = never, R = never>(
     return {
       kind: "selected",
       dependency,
-      ...releaseAgeRecords(subject, resolution, resolution.ref.version),
+      ...releaseAgeRecords(subject, resolution),
     };
   });
 

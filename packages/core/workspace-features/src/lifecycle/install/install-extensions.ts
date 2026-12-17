@@ -1,3 +1,4 @@
+import { withReleaseAge } from "../release-age.js";
 import type { PlanSources } from "@agentxm/workspace-kernel/planning";
 import {
   collectSkillAcquisitions,
@@ -53,7 +54,6 @@ import {
 
 import {
   makeConfiguredReleaseAgeEvaluation,
-  normalizeReleaseAgeRecords,
   acceptedPackDependencyResolver,
   type ExtensionResolutionFailed,
 } from "@agentxm/workspace-kernel/resolution";
@@ -221,27 +221,6 @@ type InstallExtensionsFailure =
 
 const EMPTY_DIAGNOSTICS: InstallDiagnostics = { resolutionLines: [], companionPackages: [] };
 
-export const withInstallReleaseAge = <R>(
-  plan: Plan<R>,
-  evidence: Plan<R>["releaseAge"],
-): Plan<R> =>
-  evidence === undefined
-    ? plan
-    : {
-        ...plan,
-        releaseAge: {
-          evaluatedAt: evidence.evaluatedAt,
-          holdbacks: normalizeReleaseAgeRecords([
-            ...evidence.holdbacks,
-            ...(plan.releaseAge?.holdbacks ?? []),
-          ]),
-          bypasses: normalizeReleaseAgeRecords([
-            ...evidence.bypasses,
-            ...(plan.releaseAge?.bypasses ?? []),
-          ]),
-        },
-      };
-
 interface PlannedInstall {
   readonly types: ReadonlyArray<InstallableExtensionType>;
   readonly plan: Plan<InstallStepRequirements | BundledAxmSkillAsset>;
@@ -273,7 +252,7 @@ const combineTypePlans = (
     ...(riskConditions.length === 0 ? {} : { riskConditions }),
     ...(failureSuggestions.length === 0 ? {} : { failureSuggestions }),
   };
-  return plans.reduce((result, plan) => withInstallReleaseAge(result, plan.releaseAge), combined);
+  return plans.reduce((result, plan) => withReleaseAge(result, plan.releaseAge), combined);
 };
 
 const parseSourceInstallRequest = (
@@ -512,7 +491,7 @@ const planSettledType = (
         const plan = yield* planSkillInstall({ skillsToInstall: refs });
         const companions = buildCompanionPackagesSection(refs.map(({ ref }) => ref));
         return {
-          plan: withInstallReleaseAge(plan, releaseAge),
+          plan: withReleaseAge(plan, releaseAge),
           diagnostics: {
             resolutionLines: [
               ...(resolutionProbes.length > 0
@@ -528,7 +507,7 @@ const planSettledType = (
       return Effect.gen(function* () {
         const { refs, foundCount, resolutionProbes, releaseAge } = settled.settled;
         return {
-          plan: withInstallReleaseAge(
+          plan: withReleaseAge(
             yield* planSubagentInstall({ subagentsToInstall: refs }),
             releaseAge,
           ),
@@ -546,7 +525,7 @@ const planSettledType = (
     case "rule":
       return planRuleInstall({ refs: settled.settled.refs }).pipe(
         Effect.map((plan) => ({
-          plan: withInstallReleaseAge(plan, settled.settled.releaseAge),
+          plan: withReleaseAge(plan, settled.settled.releaseAge),
           diagnostics: EMPTY_DIAGNOSTICS,
         })),
       );
@@ -556,14 +535,14 @@ const planSettledType = (
         ...(request.configuration === undefined ? {} : { configuration: request.configuration }),
       }).pipe(
         Effect.map((plan) => ({
-          plan: withInstallReleaseAge(plan, settled.settled.releaseAge),
+          plan: withReleaseAge(plan, settled.settled.releaseAge),
           diagnostics: EMPTY_DIAGNOSTICS,
         })),
       );
     case "knowledge":
       return planKnowledgeInstall({ refs: settled.settled.refs }).pipe(
         Effect.map((plan) => ({
-          plan: withInstallReleaseAge(plan, settled.settled.releaseAge),
+          plan: withReleaseAge(plan, settled.settled.releaseAge),
           diagnostics: EMPTY_DIAGNOSTICS,
         })),
       );
@@ -593,7 +572,7 @@ const planSettledType = (
           }),
         );
         return {
-          plan: withInstallReleaseAge(combineTypePlans(settled.type, plans), settled.releaseAge),
+          plan: withReleaseAge(combineTypePlans(settled.type, plans), settled.releaseAge),
           diagnostics: EMPTY_DIAGNOSTICS,
         };
       });
@@ -617,7 +596,7 @@ const planSettledType = (
           }),
         );
         return {
-          plan: withInstallReleaseAge(combineTypePlans(settled.type, plans), settled.releaseAge),
+          plan: withReleaseAge(combineTypePlans(settled.type, plans), settled.releaseAge),
           diagnostics: {
             resolutionLines: settled.selected.flatMap((ref) =>
               packDiscoveryDiagnostics(sourceRequest, { ref, probes: [], sourceLabel: source }),
@@ -944,7 +923,7 @@ const planSelection = (
         return {
           types: matched.map(({ type }) => type),
           plan: matched.reduce<Plan<InstallStepRequirements>>(
-            (result, { plan }) => withInstallReleaseAge(result, plan.releaseAge),
+            (result, { plan }) => withReleaseAge(result, plan.releaseAge),
             {
               _tag: "Plan",
               name: request.planName,

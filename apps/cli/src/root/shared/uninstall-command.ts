@@ -24,21 +24,12 @@ import {
   operationPresentation,
 } from "@agentxm/workspace-kernel/operations";
 
-import {
-  setCommandSemanticProperties,
-  summarizeCommandOutcome,
-  withArgvTracking,
-} from "../../cli-runtime/index.js";
+import { withArgvTracking } from "../../cli-runtime/index.js";
 
 import { discardModifiedFlag } from "../../cli-flags/index.js";
 import { scopeFlag } from "../../cli-flags/scope-flag.js";
 import { failureToAppError } from "../../app-error/conversions.js";
-import {
-  emitNoOpOutcome,
-  emitOperationResolution,
-  operationResolutionSummary,
-  retryCanHelp,
-} from "../../operation-output.js";
+import { emitOperationResolution, retryCanHelp } from "../../operation-output.js";
 import { extensionTypePresentation, inspectExtension } from "../extension-type-presentation.js";
 import { withProjectionOutputPosture, withRuntime, withWorkspace } from "../../runtime.js";
 import {
@@ -99,15 +90,6 @@ const body = (args: UninstallCommandArgs) =>
       Effect.mapError(failureToAppError),
     );
 
-    yield* setCommandSemanticProperties(
-      summarizeCommandOutcome(
-        operationResolutionSummary(resolution, {
-          subjectType: candidate.type,
-          sourceKind: "registry",
-        }),
-      ),
-    );
-
     // A removal whose every unit found nothing to withdraw changed nothing,
     // even though the plan had units to run.
     const allUnitsAlreadyAbsent =
@@ -116,21 +98,20 @@ const body = (args: UninstallCommandArgs) =>
     const retainedBy = [
       ...new Set(resolution.units.flatMap((unit) => unit.artifact?.retainedByPacks ?? [])),
     ];
-    if (
-      retainedBy.length === 0 &&
-      (deriveOperationOutcome(resolution) === "no-op" || allUnitsAlreadyAbsent)
-    ) {
+    if (retainedBy.length === 0 && deriveOperationOutcome(resolution) === "no-op") {
       // The registry FQN the person typed is not what a report calls the
       // extension: the settled removal names the same subject a typed route
       // would have named.
-      yield* emitNoOpOutcome({
-        planName: resolution.name,
+      yield* emitOperationResolution(resolution, {
+        context: { subjectType: candidate.type },
+        recovery,
         message: noOpMessage(candidate.type, candidate.selector, allUnitsAlreadyAbsent),
       });
       return;
     }
 
     yield* emitOperationResolution(resolution, {
+      context: { subjectType: candidate.type },
       recovery,
       // An uninstall converges from the state the workspace is now in, so the
       // invocation the person typed is what tries the rest again.

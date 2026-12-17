@@ -1351,47 +1351,45 @@ export const collectMaterializeSteps = (
             });
           });
         const artifact = yield* buildArtifact();
-        return {
-          ...buildMaterializeOperation(skillManager, {
-            nativeInsertionEligiblePaths: directoryRoutes.skill,
-            toStepFailure: args.adapter.toStepFailure,
-            ref,
-            desiredActivation: desiredActivation(ref),
-            validateMaterialized: () => validateAcceptedLocalMaterialization(ref),
-            force,
-            label: transitionLabel,
-            message: `Synced skill ${ref.skill.name}`,
-            buildArtifact: ({ materialization }) => {
-              const { observation } = materialization;
-              const first = observation.targets[0];
-              if (first === undefined || observation.nativeLocations === undefined) {
-                const preview = desiredActivation(ref) ? buildArtifact() : Effect.succeed(artifact);
-                return preview.pipe(
-                  Effect.map((current) => ({
-                    ...current,
-                    ...(observation.nativeLocations === undefined
-                      ? {}
-                      : { nativeLocations: observation.nativeLocations }),
-                  })),
-                );
-              }
-              const version = registryVersion(ref);
-              return Effect.succeed({
-                path: first.path,
-                scope: location.scope,
-                change: "updated" as const,
-                agents: observation.agents,
-                targets: observation.targets.map((target) => ({
-                  ...target,
-                  change: "updated" as const,
+        const { proposal: _proposal, ...operation } = buildMaterializeOperation(skillManager, {
+          nativeInsertionEligiblePaths: directoryRoutes.skill,
+          toStepFailure: args.adapter.toStepFailure,
+          ref,
+          desiredActivation: desiredActivation(ref),
+          validateMaterialized: () => validateAcceptedLocalMaterialization(ref),
+          force,
+          label: transitionLabel,
+          message: `Synced skill ${ref.skill.name}`,
+          buildArtifact: ({ materialization }) => {
+            const { observation } = materialization;
+            const first = observation.targets[0];
+            if (first === undefined || observation.nativeLocations === undefined) {
+              const preview = desiredActivation(ref) ? buildArtifact() : Effect.succeed(artifact);
+              return preview.pipe(
+                Effect.map((current) => ({
+                  ...current,
+                  ...(observation.nativeLocations === undefined
+                    ? {}
+                    : { nativeLocations: observation.nativeLocations }),
                 })),
-                nativeLocations: observation.nativeLocations,
-                ...(version === undefined ? {} : { version }),
-              });
-            },
-          }),
-          artifact,
-        } satisfies PlannedJobStep<MaterializeStepRequirements>;
+              );
+            }
+            const version = registryVersion(ref);
+            return Effect.succeed({
+              path: first.path,
+              scope: location.scope,
+              change: "updated" as const,
+              agents: observation.agents,
+              targets: observation.targets.map((target) => ({
+                ...target,
+                change: "updated" as const,
+              })),
+              nativeLocations: observation.nativeLocations,
+              ...(version === undefined ? {} : { version }),
+            });
+          },
+        });
+        return { ...operation, artifact } satisfies PlannedJobStep<MaterializeStepRequirements>;
       });
     const subagentMaterializeStep = ({
       ref,
@@ -1406,7 +1404,7 @@ export const collectMaterializeSteps = (
       const replaced = plannedTargets
         .filter((target) => target.lastWrite === "modified")
         .map((target) => `Replaced ${target.path}, which was modified since AXM last wrote it`);
-      const operation = buildMaterializeOperation(subagentManager, {
+      const { proposal: _proposal, ...operation } = buildMaterializeOperation(subagentManager, {
         warnings: replaced,
         nativeInsertionEligiblePaths: directoryRoutes.subagent,
         toStepFailure: args.adapter.toStepFailure,

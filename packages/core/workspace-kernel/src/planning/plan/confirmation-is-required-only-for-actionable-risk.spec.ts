@@ -32,12 +32,13 @@ export const specification = defineSpecification({
 
 const step = (label: string, onRun: () => void) =>
   ({
+    proposal: "updated" as const,
     readiness: "ready" as const,
     key: `skill:${label}`,
     label,
     run: Effect.sync(() => {
       onRun();
-      return { result: "success" as const, message: "applied" };
+      return { disposition: "committed" as const, result: "success" as const, message: "applied" };
     }),
   }) satisfies Plan["jobs"][number]["steps"][number];
 

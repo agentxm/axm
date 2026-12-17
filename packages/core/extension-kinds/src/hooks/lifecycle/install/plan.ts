@@ -34,6 +34,7 @@ import {
   installProjectionOptions,
   directInstallProjection,
   forecastInstallChange,
+  observeSatisfiedInstall,
   type InstallArtifactPresentation,
   kernelFailureToStepFailure,
   type InstallStepRequirements,
@@ -180,9 +181,16 @@ export const planHookInstall: (
     intent.refs,
     ({ ref, versionRange }) =>
       Effect.gen(function* () {
-        const installedBefore = yield* hookManager.isInstalled({
-          target: { type: "hook", name: ref.hook.name },
-        });
+        const declaration = { name: ref.hook.name, versionRange };
+        const satisfied =
+          intent.configuration === undefined &&
+          priorGraph.nodes.some((node) => node.type === "hook" && node.name === ref.hook.name) &&
+          Option.isSome(yield* observeSatisfiedInstall({ ref, declaration }, "plan"));
+        const installedBefore =
+          satisfied ||
+          (yield* hookManager.isInstalled({
+            target: { type: "hook", name: ref.hook.name },
+          }));
         // Keep the selected routes and the manifest decoded from the local
         // package or integrity-checked Registry release through outcome rendering.
         const agentOutcomes =
@@ -196,7 +204,9 @@ export const planHookInstall: (
         const previewPath = hookRefArtifactPath(ref, location.scope);
         // The planner forecasts the change; execution replaces the forecast
         // with what the transition observed.
-        const forecast: ArtifactChange = forecastInstallChange({ installedBefore });
+        const forecast: ArtifactChange = satisfied
+          ? "unchanged"
+          : forecastInstallChange({ installedBefore });
         const previewArtifact = {
           path: previewPath,
           scope: location.scope,
@@ -233,7 +243,8 @@ export const planHookInstall: (
           toStepFailure: kernelFailureToStepFailure,
           ref,
           projectionExposureRefs: exposureRefs,
-          declaration: { name: ref.hook.name, versionRange },
+          plannedArtifact: previewArtifact,
+          declaration,
           ...(intent.configuration === undefined
             ? {}
             : { hookConfiguration: intent.configuration }),
@@ -294,10 +305,7 @@ export const planHookInstall: (
             artifact: previewArtifact,
           } satisfies PlannedJobStep<InstallStepRequirements>;
         }
-        return {
-          ...operation,
-          artifact: previewArtifact,
-        } satisfies PlannedJobStep<InstallStepRequirements>;
+        return operation;
       }).pipe(
         Effect.mapError((cause) =>
           installRefused({

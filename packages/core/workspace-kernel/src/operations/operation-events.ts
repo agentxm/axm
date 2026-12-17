@@ -20,6 +20,7 @@
  */
 
 import { collectSensitiveStrings, redactCredentialText } from "@agentxm/host-primitives";
+import { ProposedChangeSchema } from "./artifact-change.js";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";
@@ -155,7 +156,8 @@ const UnitResolvedEventSchema = Schema.TaggedStruct("UnitResolved", {
   ...EventBase,
   unitId: Schema.String,
   label: Schema.String,
-  state: UnitStateSchema,
+  state: Schema.Union([UnitStateSchema, Schema.Literal("completed")]),
+  proposal: Schema.optional(ProposedChangeSchema),
   index: Schema.Number,
   total: Schema.optional(Schema.Number),
   failure: Schema.optional(UnitFailureSchema),
@@ -436,9 +438,9 @@ export interface ObservedUnit<A = never> {
   readonly resolvedLabel?: (value: A) => string;
 }
 
-const unitStateForExit = (exit: Exit.Exit<unknown, unknown>): UnitState =>
+const unitStateForExit = (exit: Exit.Exit<unknown, unknown>): UnitState | "completed" =>
   Exit.isSuccess(exit)
-    ? "committed"
+    ? "completed"
     : Cause.hasInterruptsOnly(exit.cause)
       ? "interrupted"
       : "failed";
@@ -464,7 +466,7 @@ const unitFailureForExit = (exit: Exit.Exit<unknown, unknown>): UnitFailure | un
 
 /**
  * Run one unit of work under the lifecycle: `UnitStarted` before, then
- * `UnitResolved` with the state the exit proves (`committed`, `failed`, or
+ * `UnitResolved` with the state the exit proves (`completed`, `failed`, or
  * `interrupted`) and the label the unit settles with. The unit identity is
  * provided to the run so nested producers can publish progress. No-op wrapper
  * without a broadcast.

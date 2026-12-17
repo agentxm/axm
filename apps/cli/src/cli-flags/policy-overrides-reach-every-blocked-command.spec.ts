@@ -8,6 +8,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { afterEach } from "vitest";
 
 import { collectHelpFiles } from "../test-support/command-tree-test-helpers.js";
+import { handleAgentsAdd } from "../root/agents/add.js";
 import { handleInstall } from "../root/install/handler.js";
 import { handleSync } from "../root/sync/handler.js";
 import { handleUpdate } from "../root/update/handler.js";
@@ -22,7 +23,7 @@ export const specification = defineSpecification({
   requirement: "cli/policy-overrides-reach-every-blocked-command",
   title: "The one-shot release-age override reaches every command the gate can block",
   statement:
-    "Every command whose outcome the minimum release age can change shall accept --ignore-release-age; that flag shall carry the same one-shot meaning on every command that accepts it; and no other flag shall grant that bypass.",
+    "Every command whose outcome the minimum release age can change shall accept --ignore-release-age; that flag shall carry the same one-shot meaning on every command that accepts it and a newly accepted release shall identify the one-shot exemption in the operation result; and no other flag shall grant that bypass.",
   class: "functional",
   role: "experience",
   goals: ["workspace-intent-fidelity", "actionable-diagnostics"],
@@ -39,7 +40,7 @@ export const specification = defineSpecification({
   limitations: [
     {
       limitation:
-        "The one-shot meaning is exercised through each handler the flag reaches — root install, root update, sync, the shared workspace install, and the shared workspace update — rather than once per registered command path. Commands routing into the same handler share its behavior by construction, and the registration and parser checks below do cover every path.",
+        "The decision table exercises root and typed install and update, sync and agent addition. Commands routing into the same handler share its behavior by construction, and the registration and parser checks below do cover every path.",
       retirementCondition:
         "The specification harness exports a driver for every gate-blockable command path, letting the decision table run per path.",
     },
@@ -207,6 +208,14 @@ const blockedForms: ReadonlyArray<{
     run: (workspace) => handleSync({ preview: false }).pipe(Effect.provide(workspace.layer)),
   },
   {
+    form: "agents add",
+    fixture: heldOnlyRelease,
+    run: (workspace) =>
+      handleAgentsAdd({ ids: ["opencode"], detected: false, force: false, preview: false }).pipe(
+        Effect.provide(workspace.layer),
+      ),
+  },
+  {
     form: "the shared workspace install",
     fixture: heldOnlyRelease,
     run: (workspace) =>
@@ -330,7 +339,19 @@ describe("The one-shot release-age override", () => {
 
       yield* row.run(workspace);
 
-      expect(JSON.stringify(workspace.rendererState.results)).toContain("ignore-flag");
+      expect(workspace.rendererState.results.at(-1)).toMatchObject({
+        result: {
+          releaseAgeBypassCount: 1,
+          releaseAgeBypasses: [
+            {
+              target: FQN,
+              candidateVersion: heldVersion,
+              admission: "admitted",
+              bypassCause: "ignore-flag",
+            },
+          ],
+        },
+      });
       expect(workspace.readLockfileText()).toContain(`version = "${heldVersion}"`);
     }),
   );

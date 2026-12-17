@@ -22,9 +22,14 @@ import { StepFailure, type Plan, type PlannedJobStep } from "../../operations/in
 // -----------------------------------------------------------------------------
 
 const makeReadyStep = (label: string): PlannedJobStep => ({
+  proposal: "updated" as const,
   readiness: "ready",
   label,
-  run: Effect.succeed({ result: "success", message: `Done ${label}` }),
+  run: Effect.succeed({
+    disposition: "committed" as const,
+    result: "success",
+    message: `Done ${label}`,
+  }),
 });
 
 const makeErrorStep = (label: string, errorMessage: string): PlannedJobStep => ({
@@ -34,6 +39,7 @@ const makeErrorStep = (label: string, errorMessage: string): PlannedJobStep => (
 });
 
 const makeFailingReadyStep = (label: string): PlannedJobStep => ({
+  proposal: "updated" as const,
   readiness: "ready",
   label,
   run: Effect.fail(
@@ -63,11 +69,16 @@ describe("applyPlan", () => {
               concurrency: 1,
               steps: [
                 {
+                  proposal: "updated" as const,
                   readiness: "ready",
                   label: "would-mutate",
                   run: Effect.sync(() => {
                     appliedCount += 1;
-                    return { result: "success" as const, message: "mutated" };
+                    return {
+                      disposition: "committed" as const,
+                      result: "success" as const,
+                      message: "mutated",
+                    };
                   }),
                 },
               ],
@@ -191,6 +202,7 @@ describe("applyPlan interruption boundaries", () => {
                 concurrency: 1,
                 steps: [
                   {
+                    proposal: "updated" as const,
                     readiness: "ready",
                     label: "parked",
                     run: Deferred.succeed(runEntered, void 0).pipe(Effect.andThen(Effect.never)),

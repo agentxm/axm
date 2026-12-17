@@ -194,11 +194,13 @@ const promoteToDirectSettings = (
   })();
   return {
     readiness: "ready",
+    proposal: "updated",
     label: node.name,
     run: run.pipe(
       Effect.mapError(kernelFailureToStepFailure),
       Effect.as({
         result: "success",
+        disposition: "committed",
         message: `Promoted ${node.type} ${node.name}`,
       } satisfies JobStepResult),
     ),
@@ -316,41 +318,48 @@ const settleUnpack = Effect.fn("PromoteAuthoredPack.prepare")(function* (
           suggestions: [reconcileSuggestion(desiredPackageKey(packNode.identity))],
         });
       }
-      return node;
+      return { node, alreadyDirect: node.origins.some((origin) => origin.type === "settings") };
     }),
     { concurrency: 16 },
   );
 
-  const promotionSteps = promotions.map((node): PlannedJobStep<PromoteAuthoredPackRequirements> => {
-    // A declaration a person already wrote outranks the promotion: the
-    // member is theirs to own, on the terms they chose.
-    if (node.origins.some((origin) => origin.type === "settings")) {
-      return {
-        readiness: "ready",
-        label: node.name,
-        run: Effect.succeed<JobStepResult>({
-          result: "success",
-          message: "already directly configured",
-        }),
-      };
-    }
-    if (node.source === undefined) {
-      return {
-        readiness: "error",
-        errorMessage: "Inline MCP configuration has no Pack source.",
-        label: node.name,
-      };
-    }
-    return promoteToDirectSettings(settingsWriter, node);
-  });
+  const promotionSteps = promotions.map(
+    ({ node, alreadyDirect }): PlannedJobStep<PromoteAuthoredPackRequirements> => {
+      // A declaration a person already wrote outranks the promotion: the
+      // member is theirs to own, on the terms they chose.
+      if (alreadyDirect) {
+        const message = "Already directly configured";
+        return {
+          readiness: "ready",
+          proposal: "unchanged",
+          message,
+          label: node.name,
+          run: Effect.succeed<JobStepResult>({
+            result: "success",
+            disposition: "unchanged",
+            message,
+          }),
+        };
+      }
+      if (node.source === undefined) {
+        return {
+          readiness: "error",
+          errorMessage: "Inline MCP configuration has no Pack source.",
+          label: node.name,
+        };
+      }
+      return promoteToDirectSettings(settingsWriter, node);
+    },
+  );
 
   const uninstallPackStep = buildUninstallOperation(packManager, neverRetain, {
     toStepFailure: kernelFailureToStepFailure,
     target: { type: "pack", owner: packRef.owner, name: packRef.pack.name },
   });
 
+  const additions = promotions.filter(({ alreadyDirect }) => !alreadyDirect);
   const artifactTargets: ReadonlyArray<JobStepArtifactTarget> = [
-    ...promotions.map((node): JobStepArtifactTarget => ({
+    ...additions.map(({ node }): JobStepArtifactTarget => ({
       path: `${settingsDisplayPath(path, location)}#${node.type}.${node.name}`,
       change: "updated",
     })),
@@ -360,14 +369,13 @@ const settleUnpack = Effect.fn("PromoteAuthoredPack.prepare")(function* (
   const graphStep = yield* buildReconciliationClosure({
     toStepFailure: kernelFailureToStepFailure,
     label: formatDesiredIdentity(packNode.identity),
-    message: `Unpacked ${formatDesiredIdentity(packNode.identity)} into ${promotions.length} direct declaration${
-      promotions.length === 1 ? "" : "s"
+    message: `Unpacked ${formatDesiredIdentity(packNode.identity)} and added ${additions.length} direct declaration${
+      additions.length === 1 ? "" : "s"
     }`,
     artifact: {
       path: "pack provenance",
       scope: location.scope,
       change: "updated",
-      fileCount: promotions.length + 1,
       targets: artifactTargets,
     },
     children: [...promotionSteps, uninstallPackStep].map((step) => ({
@@ -375,7 +383,7 @@ const settleUnpack = Effect.fn("PromoteAuthoredPack.prepare")(function* (
       coverage: "ineligible" as const,
     })),
     validate: validatePackGraphPostcondition({
-      requiredMembers: promotions.flatMap((node) =>
+      requiredMembers: promotions.flatMap(({ node }) =>
         node.type === "pack"
           ? []
           : [{ type: node.type, name: node.name, direct: true, enabled: node.enabled }],
@@ -398,10 +406,10 @@ const settleUnpack = Effect.fn("PromoteAuthoredPack.prepare")(function* (
   return {
     packIdentity: formatDesiredIdentity(packNode.identity),
     packName: packNode.name,
-    members: promotions.map((node) => ({
+    members: promotions.map(({ node, alreadyDirect }) => ({
       type: node.type,
       name: node.name,
-      alreadyDirect: node.origins.some((origin) => origin.type === "settings"),
+      alreadyDirect,
     })),
     execution: yield* prepareExecutionCandidate(plan),
   } satisfies PromoteAuthoredPackCandidate;

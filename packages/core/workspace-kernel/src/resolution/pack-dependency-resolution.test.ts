@@ -281,7 +281,7 @@ describe("Pack member resolution without Registry release dates", () => {
         agedEvaluation,
         undefined,
         undefined,
-        () => Effect.succeed(Option.some(registrySkill())),
+        () => Effect.succeed(Option.some({ ref: registrySkill(), versionRange: Option.none() })),
       ).pipe(Effect.flip);
 
       expect(error).toMatchObject({ _tag: "AcceptedPackMemberIncompatible" });
@@ -337,7 +337,7 @@ describe("Pack member resolution under the minimum release age", () => {
           evaluation,
           undefined,
           undefined,
-          () => Effect.succeed(Option.some(registrySkill())),
+          () => Effect.succeed(Option.some({ ref: registrySkill(), versionRange: Option.none() })),
         );
 
         expect(resolved).toMatchObject({

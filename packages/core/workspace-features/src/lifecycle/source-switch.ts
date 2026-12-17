@@ -34,6 +34,8 @@ import {
   type SourceSwitchEvidence,
   type SourceSwitchFamily,
   installRefused,
+  withStepArtifact,
+  withResultArtifact,
   type OperationRefused,
 } from "@agentxm/workspace-kernel/operations";
 import type { PrepareInstallRequirements } from "./install/vocabulary.js";
@@ -374,14 +376,14 @@ const attachEvidence = <R, O>(
   const run = Effect.map(step.run, (result) =>
     result.result === "error"
       ? result
-      : {
-          ...result,
-          artifact: switchArtifact(result.artifact, fallbackArtifact, evidence),
-        },
+      : withResultArtifact(result, switchArtifact(result.artifact, fallbackArtifact, evidence)),
   );
-  return step.readiness === "warn"
-    ? { ...step, artifact, warnings: [...step.warnings, warning], run }
-    : { ...step, readiness: "warn", artifact, warnings: [warning], run };
+  return {
+    ...withStepArtifact(step, artifact),
+    readiness: "warn",
+    warnings: step.readiness === "warn" ? [...step.warnings, warning] : [warning],
+    run,
+  };
 };
 
 const blockedStep = <R, O>(

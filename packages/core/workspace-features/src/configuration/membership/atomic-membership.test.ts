@@ -122,6 +122,7 @@ describe("makeAtomicMembershipSteps", () => {
             steps: [
               {
                 readiness: "ready",
+                proposal: "updated",
                 label: "Change cursor membership",
                 run: Effect.sync(() => {
                   preparing = false;
@@ -133,7 +134,7 @@ describe("makeAtomicMembershipSteps", () => {
                     return {
                       result: "success",
                       message: "Changed",
-                      ...(missingOutput ? { artifact } : {}),
+                      ...(missingOutput ? { artifact } : { disposition: "committed" as const }),
                     };
                   }),
                 ),
@@ -173,17 +174,20 @@ describe("makeAtomicMembershipSteps", () => {
       const steps: ReadonlyArray<PlannedJobStep> = [
         {
           label: "Add cursor",
+          proposal: "updated",
           readiness: "ready",
           run: settingsWriter.addConfiguredAgent("cursor").pipe(
             Effect.mapError(testToStepFailure),
             Effect.as({
               result: "success",
               message: "Configured cursor",
+              disposition: "committed",
             } satisfies JobStepResult),
           ),
         },
         {
           label: "Materialize review skill",
+          proposal: "created",
           readiness: "ready",
           run: Effect.gen(function* () {
             yield* protectCreatedAncestors(effectFs, effectPath, path.dirname(target));

@@ -15,7 +15,7 @@ import type * as Effect from "effect/Effect";
 import * as Context from "effect/Context";
 import type { PlanInteractionFailed } from "./errors.js";
 import type { CommandInvocation } from "./command-invocation.js";
-import type { Plan } from "./plan.js";
+import type { OperationResolution } from "./operation-resolution.js";
 
 /**
  * Outcome of the apply confirmation. `cancelled` is the typed successor of a
@@ -29,7 +29,7 @@ export interface ResolvePlanInteractionService {
   readonly isConfirmationAvailable: Effect.Effect<boolean, PlanInteractionFailed>;
   readonly confirmApplyChanges: (
     recovery: CommandInvocation,
-    plan: Plan<unknown, unknown>,
+    review: OperationResolution<unknown>,
   ) => Effect.Effect<ApplyConfirmation, PlanInteractionFailed>;
   /**
    * Present the immutable candidate. The implementation owns the
@@ -37,8 +37,7 @@ export interface ResolvePlanInteractionService {
    * unconditionally.
    */
   readonly presentPlan: (
-    plan: Plan<unknown, unknown>,
-    options: { readonly mode: "preview" | "apply" },
+    review: OperationResolution<unknown>,
   ) => Effect.Effect<void, PlanInteractionFailed>;
 }
 

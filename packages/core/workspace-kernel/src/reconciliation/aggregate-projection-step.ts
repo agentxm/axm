@@ -1,3 +1,4 @@
+import { successfulStepState } from "../operations/index.js";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import type { ExtensionType } from "@agentxm/extension-model/unstable/extensions";
@@ -201,13 +202,19 @@ export const directInstallProjection = (
     readonly label: string;
     readonly message: string;
   },
-) => {
+): {
+  readonly member:
+    | { readonly projectionOwners: ReadonlyArray<AggregateUnitOwner> }
+    | { readonly enclosingClosure: "selection" };
+  readonly steps: ReadonlyArray<PlannedJobStep<ProjectionRequirements>>;
+} => {
   if (args.refs.length < 2) {
     const { type, manager, options } = args;
     return { member: { projectionOwners: [{ type, manager, options }] }, steps: [] };
   }
   const step: PlannedJobStep<ProjectionRequirements> = {
     key: args.key,
+    proposal: "unknown",
     ...(args.type === "hook" ? {} : { requiresInstructionReadiness: true }),
     label: args.label,
     readiness: "ready",
@@ -215,8 +222,14 @@ export const directInstallProjection = (
     run: Effect.gen(function* () {
       yield* renderAggregateProjections([args]);
       const result = { result: "success", message: args.message } as const;
-      if (args.type === "hook") return result;
       const observation = yield* installedProjection(args.manager);
+      if (args.type === "hook")
+        return {
+          ...result,
+          disposition: observation.nativeLocations?.some(isNativeMutation)
+            ? ("committed" as const)
+            : ("unchanged" as const),
+        };
       return {
         ...result,
         artifact: projectionArtifact(
@@ -269,9 +282,7 @@ export interface ChildOutcome {
 export const changedContributors = (rows: ReadonlyArray<ChildOutcome>) =>
   new Set(
     rows.flatMap(({ subjects, result }) =>
-      result.result === "success" &&
-      result.disposition !== "unchanged" &&
-      result.artifact?.change !== "unchanged"
+      result.result === "success" && successfulStepState(result) === "committed"
         ? subjects.map(({ type }) => type)
         : [],
     ),
@@ -318,12 +329,10 @@ const attributeProjections = (
       ...(result.artifact.nativeLocations ?? []),
       ...(artifact.nativeLocations ?? []),
     ]);
-    const { disposition, ...rest } = result;
     return {
       ...row,
       result: {
-        ...rest,
-        ...(changedHere || disposition === undefined ? {} : { disposition }),
+        ...result,
         artifact: {
           ...result.artifact,
           nativeLocations,

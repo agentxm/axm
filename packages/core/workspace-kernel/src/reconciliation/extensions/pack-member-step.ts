@@ -37,7 +37,12 @@ import {
   type MaterializationObservation,
   type McpConnectionInstallRequirements,
 } from "../../materialization/index.js";
-import type { JobStepArtifact, PlannedJobStep, StepFailure } from "../../operations/index.js";
+import {
+  plannedPackageSource,
+  type JobStepArtifact,
+  type PlannedJobStep,
+  type StepFailure,
+} from "../../operations/index.js";
 import { extensionRefLifecycleWarnings } from "../../resolution/index.js";
 import { registrySourceArtifact } from "./registry-source-artifact.js";
 import {
@@ -62,6 +67,7 @@ export type PackMemberRef =
   | KnowledgeExtensionRef;
 
 export interface PackMemberStepArgs {
+  readonly change: JobStepArtifact["change"];
   /** Reconcile this derived member without a containing Pack projection pass. */
   readonly standalone?: boolean;
   readonly ref: PackMemberRef;
@@ -114,7 +120,9 @@ export const buildPackMemberStep: (
 > = Effect.fn("Reconciliation.buildPackMemberStep")(function* (args: PackMemberStepArgs) {
   const location = yield* WorkspaceLocation;
   const { ref, toStepFailure } = args;
+  const planned = registrySourceArtifact({ ref, scope: location.scope, change: args.change });
   const common = {
+    plannedArtifact: planned,
     toStepFailure,
     ...(args.nativeInsertionEligible === undefined
       ? {}
@@ -185,12 +193,13 @@ export const buildPackMemberStep: (
               buildArtifact: materialized,
             },
           );
+      const { proposal: _proposal, ...selected } = selectedStep;
       const presentation = {
         agentOutcomes: outcomes,
         artifact: {
           path: ref.subagent.name,
           scope: location.scope,
-          change: "updated" as const,
+          change: args.change,
           agentOutcomes: outcomes,
         },
       };
@@ -203,12 +212,12 @@ export const buildPackMemberStep: (
         )
       )
         return {
-          ...selectedStep,
+          ...selected,
           ...presentation,
           readiness: "error",
           errorMessage: `No configured runtime can realize subagent ${ref.subagent.name}: ${outcomes.map((outcome) => `${outcome.agentId}: ${outcome.reason}`).join("; ")}`,
         };
-      return { ...selectedStep, ...presentation };
+      return { ...selected, ...presentation };
     }
     case "rule": {
       const manager = yield* RuleManager;
@@ -236,6 +245,8 @@ export const buildPackMemberStep: (
       const manager = yield* McpServerManager;
       const base = {
         key: `mcp-server:${ref.server.name}`,
+        ...(ref.refType === "workspace" ? {} : { packageSources: [plannedPackageSource(ref)] }),
+        artifact: planned,
         ...(args.authorizeDistributionSelection === true
           ? {
               executionPreferences: [

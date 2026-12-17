@@ -209,6 +209,14 @@ it.effect(
             })),
           );
           expect(preparations).toBe(1);
+          // Rejecting a group cannot erase an already evaluated holdback
+          // or duplicate it when an independent group's plan is rebuilt.
+          expect(refused.holdbacks?.map((record) => record.dependencyPath)).toEqual(
+            expect.arrayContaining([
+              ["@acme/packs/toolkit", "@acme/skills/review"],
+              ["@acme/packs/reviewing", "@acme/skills/review"],
+            ]),
+          );
           expect(refused.steps).toEqual([
             ["skills/review", false],
             ["mcps/context", false],

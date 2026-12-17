@@ -6,11 +6,7 @@ import {
   recoverySwitch,
   type CommandInvocation,
 } from "@agentxm/workspace-kernel/operations";
-import {
-  recordSkillInstalls,
-  setCommandSemanticProperties,
-  summarizeCommandOutcome,
-} from "../../cli-runtime/index.js";
+import { recordSkillInstalls } from "../../cli-runtime/index.js";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
@@ -26,7 +22,6 @@ import { ReleaseAgePosture } from "@agentxm/workspace-kernel/resolution";
 import {
   emitNoOpOutcome,
   emitOperationResolution,
-  operationResolutionSummary,
   retryCanHelp,
   type OperationRecoveryContext,
 } from "../../operation-output.js";
@@ -127,14 +122,8 @@ const handleWorkspaceUpdateBody = Effect.fn("Update.handleConfigured")(function*
   });
 
   if (candidate.outcome === "nothing-configured") {
-    yield* setCommandSemanticProperties(
-      summarizeCommandOutcome({
-        outcome: "no-op",
-        subjectType: candidate.subjectType,
-        sourceKind: "workspace",
-      }),
-    );
     yield* emitNoOpOutcome({
+      context: { subjectType: candidate.subjectType, sourceKind: "workspace" },
       planName: args.planName,
       message: candidate.message,
       ...Option.match(candidate.planDescription, {
@@ -161,14 +150,6 @@ const handleWorkspaceUpdateBody = Effect.fn("Update.handleConfigured")(function*
     execution,
   );
   yield* recordSkillInstalls(installedSkills);
-  yield* setCommandSemanticProperties(
-    summarizeCommandOutcome(
-      operationResolutionSummary(resolution, {
-        subjectType: candidate.subjectType,
-        sourceKind: "workspace",
-      }),
-    ),
-  );
   // A constraint contradiction is a choice to make, not a step to repeat:
   // point at the declarations that disagree instead of implying a rerun or a
   // sync would settle them.
@@ -176,6 +157,7 @@ const handleWorkspaceUpdateBody = Effect.fn("Update.handleConfigured")(function*
     (unit) => unit.blocking?.reference === PACK_CONSTRAINT_CONFLICT_BLOCKER_ID,
   );
   yield* emitOperationResolution(resolution, {
+    context: { subjectType: candidate.subjectType, sourceKind: "workspace" },
     recovery,
     suggestions: updateSuggestions({ type: args.type, recovery, constraintRefused }),
   });

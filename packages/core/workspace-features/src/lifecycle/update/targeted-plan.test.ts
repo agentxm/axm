@@ -61,7 +61,7 @@ describe("targeted update transaction", () => {
       jobs: [
         {
           concurrency: 1,
-          steps: [{ readiness: "ready", label: "reviewer", run }],
+          steps: [{ readiness: "ready", proposal: "updated", label: "reviewer", run }],
         },
       ],
     }) satisfies Plan<InstallStepRequirements>;
@@ -90,6 +90,7 @@ describe("targeted update transaction", () => {
               Effect.mapError(kernelFailureToStepFailure),
               Effect.map(() => ({
                 result: "success" as const,
+                disposition: "committed" as const,
                 message: "removed direct intent",
               })),
             ),

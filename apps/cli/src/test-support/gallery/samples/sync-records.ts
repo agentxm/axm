@@ -1,11 +1,10 @@
-import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
 import {
   makeOperationResolution,
   operationPresentation,
   type JobStepArtifact,
-  type Plan,
+  type ResolvedUnit,
 } from "@agentxm/workspace-kernel/operations";
 
 const syncPresentation = operationPresentation({
@@ -45,16 +44,12 @@ const artifact = (
   ...(options?.agents === undefined ? {} : { agents: options.agents }),
 });
 
-const planned = (label: string, value: JobStepArtifact) => ({
-  readiness: "ready" as const,
-  key: label,
+const planned = (label: string, value: JobStepArtifact): ResolvedUnit<never> => ({
+  id: label,
   label,
+  state: "ready",
+  proposal: value.change,
   artifact: value,
-  run: Effect.succeed({
-    result: "success" as const,
-    message: `${label} complete`,
-    artifact: value,
-  }),
 });
 
 const unchanged = Array.from({ length: 12 }, (_, index) => {
@@ -66,32 +61,25 @@ const unchanged = Array.from({ length: 12 }, (_, index) => {
 });
 
 /** The real plan input behind the mixed sync gallery frame. */
-export const mixedSyncPlan: Plan = {
-  _tag: "Plan",
+export const mixedSyncPlan = makeOperationResolution({
+  mode: "preview",
+  atomicity: { declared: "closure-atomic", applied: "closure-atomic" },
   name: "Sync workspace",
   description: Option.none(),
   presentation: syncPresentation,
-  jobs: [
-    {
-      concurrency: 1,
-      steps: [
-        planned("@acme/skills/standup", artifact("agent_extensions/standup", "created", "0.4.2")),
-        planned("github", artifact("agent_extensions/github", "created", "", { fileCount: 2 })),
-        planned(
-          "@acme/skills/triage",
-          artifact("agent_extensions/triage", "updated", "2.0.1", {
-            previousVersion: "1.9.4",
-          }),
-        ),
-        planned(
-          "@legacy/skills/changelog",
-          artifact("agent_extensions/changelog", "removed", "0.3.0"),
-        ),
-        ...unchanged,
-      ],
-    },
+  units: [
+    planned("@acme/skills/standup", artifact("agent_extensions/standup", "created", "0.4.2")),
+    planned("github", artifact("agent_extensions/github", "created", "", { fileCount: 2 })),
+    planned(
+      "@acme/skills/triage",
+      artifact("agent_extensions/triage", "updated", "2.0.1", {
+        previousVersion: "1.9.4",
+      }),
+    ),
+    planned("@legacy/skills/changelog", artifact("agent_extensions/changelog", "removed", "0.3.0")),
+    ...unchanged,
   ],
-};
+});
 
 export const syncNoOp = makeOperationResolution({
   name: "Sync workspace",

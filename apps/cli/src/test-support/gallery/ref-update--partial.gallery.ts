@@ -1,9 +1,6 @@
+import { releaseAgeDoc } from "../../release-age-output.js";
 import { operationDoc } from "../../operation-view.js";
-import {
-  operationNextActions,
-  releaseAgeDoc,
-  resolutionRecoveries,
-} from "../../operation-output.js";
+import { operationNextActions, resolutionRecoveries } from "../../operation-output.js";
 import { partialUpdate, partialUpdateReleaseAge } from "./samples/operation-stress.js";
 import { galleryModule, stressWidths } from "./fixture.js";
 
@@ -17,12 +14,6 @@ import { galleryModule, stressWidths } from "./fixture.js";
  * with the ledger it describes, where a reader can hold the two against each
  * other, and `Next` offers the route that covers the units still waiting.
  */
-const unsettled = new Set(
-  partialUpdate.units
-    .filter((unit) => unit.state !== "committed" && unit.state !== "unchanged")
-    .map((unit) => unit.label.split("/").at(-1) ?? unit.label),
-);
-
 const refUpdatePartial = operationDoc(partialUpdate, {
   verbosity: "normal",
   project: "platform-services",
@@ -32,9 +23,7 @@ const refUpdatePartial = operationDoc(partialUpdate, {
       cmd: "axm update",
     },
   ]),
-  callouts: releaseAgeDoc({ command: ["update"], arguments: [] }, partialUpdateReleaseAge, {
-    unsettled,
-  }),
+  callouts: releaseAgeDoc({ command: ["update"], arguments: [] }, partialUpdateReleaseAge),
 });
 
 export default galleryModule({

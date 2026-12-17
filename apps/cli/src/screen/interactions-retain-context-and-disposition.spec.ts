@@ -15,7 +15,8 @@ import { defineSpecification } from "@agentxm/specification-metadata";
 import {
   InstallSelectionInteraction,
   ResolvePlanInteraction,
-  type Plan,
+  makeOperationResolution,
+  releaseAgeAdmissions,
 } from "@agentxm/workspace-kernel/operations";
 import { InstallSelectionLive } from "../cli-runtime/extension-selection-interaction-live.js";
 import { ResolvePlanInteractionLive } from "../cli-runtime/resolve-plan-interaction-live.js";
@@ -35,7 +36,7 @@ export const specification = defineSpecification({
   requirement: "cli/interactions-retain-context-and-disposition",
   title: "Interactions retain their context and outcome",
   statement:
-    "AXM shall preserve review and required-action context before interaction controls, append each accepted answer or cancellation and each wait's truthful disposition, and keep input and foreground ownership exclusive while other observed work advances or settles. When a multi-select is cancelled, AXM shall replace its controls, hints and validation messages with one muted line naming the question and stating that it was cancelled. In normal interactive installs, AXM shall separate discovery, selection, review and outcome with one blank line between groups, keep keyboard hints beside their prompt, and align destination paths beneath the install summary.",
+    "AXM shall preserve review and required-action context, including proposed admissions under release-age exemptions, before interaction controls, append each accepted answer or cancellation and each wait's truthful disposition, and keep input and foreground ownership exclusive while other observed work advances or settles. When a multi-select is cancelled, AXM shall replace its controls, hints and validation messages with one muted line naming the question and stating that it was cancelled. In normal interactive installs, AXM shall separate discovery, selection, review and outcome with one blank line between groups, keep keyboard hints beside their prompt, and align destination paths beneath the install summary.",
   class: "human-factors",
   role: "experience",
   goals: ["actionable-diagnostics", "safe-repetition"],
@@ -189,34 +190,55 @@ describe("durable interactions", () => {
       yield* Effect.gen(function* () {
         const screen = yield* Output;
         const interaction = yield* ResolvePlanInteraction;
-        const plan: Plan = {
-          _tag: "Plan",
+        const review = makeOperationResolution({
           name: "Replace source",
           description: Option.none(),
+          mode: "apply",
+          atomicity: { declared: "closure-atomic", applied: "closure-atomic" },
           riskConditions: [risk],
-          jobs: [
+          releaseAge: {
+            evaluatedAt: "2026-09-21T18:00:00Z",
+            holdbacks: [],
+            bypasses: [
+              {
+                packageKey: "review-package",
+                proposedBy: ["skill:review"],
+                reason: "minimum-release-age",
+                target: "@acme/skills/review",
+                dependencyPath: ["@acme/skills/review"],
+                candidateVersion: "2.0.0",
+                publishedAt: "2026-09-21T16:44:17.865Z",
+                eligibleAt: "2026-09-22T16:44:17.865Z",
+                minimumReleaseAgeSeconds: 86_400,
+                bypassCause: "ignore-flag",
+              },
+            ],
+          },
+          units: [
             {
-              concurrency: 1,
-              steps: [
-                {
-                  readiness: "ready",
-                  label: "@acme/skills/review",
-                  run: Effect.succeed({ result: "success", message: "Applied" }),
-                },
-              ],
+              id: "skill:review",
+              label: "@acme/skills/review",
+              state: "ready",
+              proposal: "updated",
             },
           ],
-        };
-        yield* interaction.presentPlan(plan, { mode: "apply" });
+        });
+        yield* interaction.presentPlan(review);
         yield* h.terminal.inputKey("enter");
         expect(
-          yield* interaction.confirmApplyChanges({ command: ["sync"], arguments: [] }, plan),
+          yield* interaction.confirmApplyChanges({ command: ["sync"], arguments: [] }, review),
         ).toBe("declined");
         yield* checkDelivery(screen);
         const terminal = yield* makeTerminalReplay({ rows: 4, convertEol: true });
         yield* replayBytes(terminal, h.streams.state.stderr.join(""));
         const text = terminalTranscript(terminal).replace(/\s+/gu, " ");
         expect(text).toContain(risk.detail);
+        expect(text.match(/would be allowed before/gu)).toHaveLength(1);
+        expect(text).toContain("--ignore-release-age");
+        expect(text.indexOf("--ignore-release-age")).toBeLessThan(text.indexOf("Apply changes?"));
+        expect(releaseAgeAdmissions({ ...review, declined: true })).toMatchObject([
+          { admission: "evaluated" },
+        ]);
         expect(text).toContain("Replace source (@acme/skills/review). Apply changes?");
         expect(text).toContain("@acme/skills/review");
         expect(text.indexOf(risk.detail)).toBeLessThan(text.indexOf("Apply changes?"));

@@ -743,7 +743,7 @@ People and agents can understand invalid workspace state and recover it through 
 
 - Requirement: `cli/withheld-releases-name-recovery-from-the-emitting-command`
 - Owner: `cli`
-- Statement: When a command holds, refuses, or explicitly allows an otherwise-too-young release under the minimum release age, its diagnostic shall state that observable outcome before the policy mechanism, preserve the release and timing evidence, name recovery routes reachable from the emitting command when action is required, shall not name a command the operator did not run, and shall not report a release as allowed into the workspace when the unit it names did not commit.
+- Statement: When a command holds, refuses, or explicitly allows an otherwise-too-young release under the minimum release age, its diagnostic shall state that observable outcome before the policy mechanism, preserve the release and timing evidence, name recovery routes reachable from the emitting command when action is required, and avoid naming any command the operator did not run. Machine and detailed output shall retain each exemption evaluation. Ordinary output shall announce only a proposed new release in preview or a newly accepted release after a surviving commit, including releases supplied through Packs.
 - Class: functional
 - Role: experience
 - Product goals: `actionable-diagnostics`
@@ -863,7 +863,7 @@ People and agents can understand invalid workspace state and recover it through 
 
 - Requirement: `cli/interactions-retain-context-and-disposition`
 - Owner: `cli`
-- Statement: AXM shall preserve review and required-action context before interaction controls, append each accepted answer or cancellation and each wait's truthful disposition, and keep input and foreground ownership exclusive while other observed work advances or settles. When a multi-select is cancelled, AXM shall replace its controls, hints and validation messages with one muted line naming the question and stating that it was cancelled. In normal interactive installs, AXM shall separate discovery, selection, review and outcome with one blank line between groups, keep keyboard hints beside their prompt, and align destination paths beneath the install summary.
+- Statement: AXM shall preserve review and required-action context, including proposed admissions under release-age exemptions, before interaction controls, append each accepted answer or cancellation and each wait's truthful disposition, and keep input and foreground ownership exclusive while other observed work advances or settles. When a multi-select is cancelled, AXM shall replace its controls, hints and validation messages with one muted line naming the question and stating that it was cancelled. In normal interactive installs, AXM shall separate discovery, selection, review and outcome with one blank line between groups, keep keyboard hints beside their prompt, and align destination paths beneath the install summary.
 - Class: human-factors
 - Role: experience
 - Product goals: `actionable-diagnostics`, `safe-repetition`
@@ -1127,7 +1127,7 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 
 - Requirement: `cli/demote/replaces-workspace-source-with-selected-source`
 - Owner: `workspace-features`
-- Statement: When a person demotes a workspace-authored extension to a valid external source, AXM shall replace workspace source authority with that source and its content, selecting within the effective constraint the replacement's range and every Pack that requires the extension intersect, while preserving the configured activation state, and shall refuse a workspace replacement source, a target that is not workspace authored, or a replacement whose effective constraint admits no version.
+- Statement: When a person demotes a workspace-authored extension to a valid external source, AXM shall replace workspace source authority with that source and its content, selecting within the effective constraint the replacement's range and every Pack that requires the extension intersect, while preserving the configured activation state and reporting any release-age exemption that admits the replacement, and shall refuse a workspace replacement source, a target that is not workspace authored, or a replacement whose effective constraint admits no version.
 - Class: functional
 - Role: experience
 - Product goals: `authoring-and-creation`, `workspace-intent-fidelity`
@@ -1942,7 +1942,7 @@ People and agents can find, install, update, and remove reusable extensions acro
 
 - Requirement: `cli/pack-operations-name-affected-members`
 - Owner: `cli`
-- Statement: A preview and its successful receipt shall count changed members when editing a pack and count packs and distinct departing members when uninstalling packs. They shall identify each affected pack and member, distinguish retained members from removals, and explain which remaining packs require an extension that an uninstall keeps.
+- Statement: Preview and successful completion shall count changed members separately from packs, count a shared member only once, name the affected packs and members, and explain which remaining packs require an extension that an uninstall keeps.
 - Class: functional
 - Role: experience
 - Product goals: `extension-adoption`, `workspace-intent-fidelity`
@@ -2067,7 +2067,7 @@ People and agents can find, install, update, and remove reusable extensions acro
 
 - Requirement: `cli/update/advances-resolution-within-intent`
 - Owner: `workspace-features`
-- Statement: Update of a desired Registry extension shall advance its accepted resolution and realized content to the newest version within its effective constraint — the intersection of its durable direct constraint with the range of every Pack that requires it — without changing axm.json or any other extension, shall be a no-op when already current, and when that intersection admits no version shall change nothing and report a conflict naming every contributor. Every type-group spelling of update shall be the root sweep narrowed to one type, so a range never selects a yanked release, a release under the minimum age is taken only under a declared exemption or the one-shot override and is otherwise reported as held, an unchanged resolution leaves missing or edited content untouched, and an entry pinned to a Git tag or commit is held unchanged while a newer tag is reported, while an entry that follows a Git branch is a no-op that acquires nothing while it is current and its branch has not moved, and advances to the commit the branch moved to once it moves. A bare declaration, one qualified by the configured Registry it binds to, and one qualified by another alias of the same endpoint shall advance identically and keep the author's spelling, while a binding that moves to another Registry endpoint between planning and apply shall commit nothing.
+- Statement: Update of a desired Registry extension shall advance its accepted resolution and realized content to the newest version within its effective constraint — the intersection of its durable direct constraint with the range of every Pack that requires it — without changing axm.json or any other extension, shall be a no-op when already current, and when that intersection admits no version shall change nothing and report a conflict naming every contributor. Every type-group spelling of update shall be the root sweep narrowed to one type, so a range never selects a yanked release, a release under the minimum age is taken only under a declared exemption or the one-shot override and is otherwise reported as held, an exemption on an already accepted release remains an evaluation even when another member of its Pack advances, an unchanged resolution leaves missing or edited content untouched, and an entry pinned to a Git tag or commit is held unchanged while a newer tag is reported, while an entry that follows a Git branch is a no-op that acquires nothing while it is current and its branch has not moved, and advances to the commit the branch moved to once it moves. A bare declaration, one qualified by the configured Registry it binds to, and one qualified by another alias of the same endpoint shall advance identically and keep the author's spelling, while a binding that moves to another Registry endpoint between planning and apply shall commit nothing.
 - Class: functional
 - Role: experience
 - Product goals: `extension-adoption`, `workspace-intent-fidelity`, `safe-repetition`
@@ -3431,14 +3431,13 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 
 - Requirement: `cli/install/reinstall-is-idempotent`
 - Owner: `workspace-features`
-- Statement: At the same accepted constraint, a repeated install of a direct extension or Pack member shall leave a satisfied installation unchanged, restore a wholly absent package only from the accepted snapshot, and refuse to replace a present partial or modified copy without altering the affected workspace state.
+- Statement: At the same accepted constraint, a repeated install of a direct extension or Pack member shall report proven satisfaction as unchanged and unresolved materialization as unknown in preview, leave a satisfied installation unchanged, restore a wholly absent package only from the accepted snapshot, and refuse to replace a present partial or modified copy without altering the affected workspace state.
 - Class: functional
 - Role: experience
 - Product goals: `safe-repetition`
 - Boundary: platform; selection: per-change
 - Boundary rationale: Production acquisition, state capture and settlement share a native temporary workspace and file Registry; accepted resolutions and realized output bytes are observed on disk.
 - Methods: example
-- Open questions: Applying a satisfied install reports `no-op` while previewing the same request reports `previewed`, because the outcome follows planned units and only execution observes that a unit changes nothing. Should a preview that would change nothing report `no-op`, and if so must every planner decide the satisfied case before planning?
 - Source: [`packages/core/workspace-features/src/lifecycle/install/reinstall-is-idempotent.spec.ts`](../packages/core/workspace-features/src/lifecycle/install/reinstall-is-idempotent.spec.ts)
 
 ##### Instruction region adoption preview leaves both scopes unchanged
@@ -4058,7 +4057,7 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 
 - Requirement: `cli/update/settles-current-entries-before-apply`
 - Owner: `workspace-features`
-- Statement: When selected constraints, bindings, accepted identity and dependencies are unchanged, update and preview shall report the resolution unchanged without acquiring or exposing the entry, certifying its installation, repairing drift or replaying install-time diagnostics. Update shall retain selection warnings and refusals and plan material changes with all affected owners and dependencies.
+- Statement: When selected constraints, bindings, accepted identity and dependencies are unchanged, update and preview shall report the resolution unchanged without acquiring or exposing the entry, certifying its installation, repairing drift or replaying install-time diagnostics. Workspace-authoritative entries and pinned selectors shall propose and settle as unchanged without claiming any installed output. Inline MCP entries shall be identified as not applicable and skipped. Update shall retain selection warnings and refusals and plan material changes with all affected owners and dependencies.
 - Class: functional
 - Role: experience
 - Product goals: `safe-repetition`, `workspace-intent-fidelity`
@@ -4073,7 +4072,7 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 
 - Requirement: `cli/update/settles-current-packs-as-one-unit`
 - Owner: `workspace-features`
-- Statement: When a selected Pack and its members retain their accepted identity, constraints, bindings and membership, including MCP connections, update and preview shall report one unchanged resolution with applicable warnings and release-age evidence without acquiring, exposing or inspecting installed outputs. A change to any member, manifest, withdrawal or relevant graph problem shall require planning with the affected owners. When a Registry Pack alone advances and live authorization suffices, planning shall reuse its intact, exactly matched Rule and Knowledge packages without extracting them again. The installed tree and shared output shall reflect the selected archive even when its version is unchanged. Preserve source authority, direct and shared dependencies and independent successes.
+- Statement: When a selected Pack and its members retain their accepted identity, constraints, bindings and membership, including MCP connections, update and preview shall report one unchanged resolution with applicable warnings and release-age evidence without acquiring, exposing or inspecting installed outputs. A change to any member, manifest, withdrawal or relevant graph problem shall require planning with the affected owners. When a Registry Pack alone advances and live authorization suffices, planning shall show its intact, exactly matched member packages as unchanged and reuse them without extracting them again. The installed tree and shared output shall reflect the selected archive even when its version is unchanged. Preserve source authority, direct and shared dependencies and independent successes.
 - Class: functional
 - Role: experience
 - Product goals: `safe-repetition`, `workspace-intent-fidelity`
@@ -4981,7 +4980,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 
 - Requirement: `cli/install/unversioned-sources-follow-release-age`
 - Owner: `workspace-features`
-- Statement: Installing an unversioned Registry source shall select an eligible release under the configured minimum release age for every extension type, refuse when no release is eligible, and preserve holdback evidence when an older release is selected. The one-run release-age override shall permit and report the younger release. Preparation shall not change durable workspace state.
+- Statement: Installing an unversioned Registry source shall select an eligible release under the configured minimum release age for every extension type, refuse when no release is eligible, and preserve holdback evidence when an older release is selected. The one-run release-age override shall permit the younger release and report it as a proposed admission in preview. Preparation shall not change durable workspace state.
 - Class: functional
 - Role: experience
 - Product goals: `workspace-intent-fidelity`, `actionable-diagnostics`
@@ -5476,6 +5475,19 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Methods: example
 - Source: [`apps/cli-e2e/src/migration-review.spec.ts`](../apps/cli-e2e/src/migration-review.spec.ts)
 
+##### Preview and approval report the proposed changes and their limits
+
+- Requirement: `cli/operation-review-reports-proposals`
+- Owner: `cli`
+- Statement: Human review before approval and in preview shall count only proposed material changes to eligible units, identify unknown, skipped, inapplicable and blocked work distinctly, and limit claims about unchanged resolutions to the evidence available.
+- Class: functional
+- Role: experience
+- Product goals: `workspace-intent-fidelity`, `actionable-diagnostics`
+- Boundary: memory; selection: per-change
+- Boundary rationale: Review and completion render the operation units directly. The resulting text exposes the counts, labels and reasons a person sees.
+- Methods: example, decision-table
+- Source: [`apps/cli/src/operation-review-reports-proposals.spec.ts`](../apps/cli/src/operation-review-reports-proposals.spec.ts)
+
 ##### Configuring a Pack-supplied member declares no acquisition
 
 - Requirement: `cli/pack-member-configuration-does-not-create-acquisition-intent`
@@ -5523,7 +5535,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 
 - Requirement: `cli/policy-overrides-reach-every-blocked-command`
 - Owner: `cli`
-- Statement: Every command whose outcome the minimum release age can change shall accept --ignore-release-age; that flag shall carry the same one-shot meaning on every command that accepts it; and no other flag shall grant that bypass.
+- Statement: Every command whose outcome the minimum release age can change shall accept --ignore-release-age; that flag shall carry the same one-shot meaning on every command that accepts it and a newly accepted release shall identify the one-shot exemption in the operation result; and no other flag shall grant that bypass.
 - Class: functional
 - Role: experience
 - Product goals: `workspace-intent-fidelity`, `actionable-diagnostics`
@@ -5532,7 +5544,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Methods: contract, decision-table, static
 - Derived from: `cli/force-bypasses-only-named-policies`
 - Open questions: Whether enabling an already-installed extension should resolve from source at all, or should read only the accepted resolution and never reach the gate. Activation accepts the override today because the gate can block it today; deciding that question may remove activation from the gated inventory instead.
-- Limitation: The one-shot meaning is exercised through each handler the flag reaches — root install, root update, sync, the shared workspace install, and the shared workspace update — rather than once per registered command path. Commands routing into the same handler share its behavior by construction, and the registration and parser checks below do cover every path. Retires when: The specification harness exports a driver for every gate-blockable command path, letting the decision table run per path.
+- Limitation: The decision table exercises root and typed install and update, sync and agent addition. Commands routing into the same handler share its behavior by construction, and the registration and parser checks below do cover every path. Retires when: The specification harness exports a driver for every gate-blockable command path, letting the decision table run per path.
 - Source: [`apps/cli/src/cli-flags/policy-overrides-reach-every-blocked-command.spec.ts`](../apps/cli/src/cli-flags/policy-overrides-reach-every-blocked-command.spec.ts)
 
 ##### Whole-file projection overrides reach every command that writes or deletes projections
@@ -6027,7 +6039,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 
 - Requirement: `source-resolution/minimum-release-age-withholds-unaged-releases`
 - Owner: `workspace-kernel`
-- Statement: A resolution shall never let an exemption or a previously accepted version admit a release that its version request — `*` when absent — would not select, when it selects a release without an explicit version request it shall withhold a candidate that has not reached the configured minimum release age unless that candidate's identity matches a declared exemption, and every withheld and every exempted candidate shall be reported with its eligibility time and, when exempted, its exemption cause and scope.
+- Statement: All release-age evaluations in one prepared candidate, including its child plans, shall use one cutoff. A resolution shall never let an exemption or a previously accepted version admit a release that its version request — `*` when absent — would not select, when it selects a release without an explicit version request it shall withhold a candidate that has not reached the configured minimum release age unless that candidate's identity matches a declared exemption, and every withheld and every exempted candidate shall be reported with its eligibility time and, when exempted, its exemption cause and scope.
 - Class: functional
 - Role: experience
 - Product goals: `workspace-intent-fidelity`, `trustworthy-distribution`
@@ -7111,7 +7123,7 @@ Machine consumers can drive AgentXM surfaces non-interactively with complete, sc
 
 - Requirement: `cli/long-running-operations-emit-lifecycle-events`
 - Owner: `workspace-kernel`
-- Statement: A plan-family operation shall publish an operation-started event, a phase-started event for each phase it enters, a unit-started and a unit-resolved event for every unit it attempts, and exactly one settled event whose outcome equals the outcome of its result document; a unit it resolves as failed shall state on that event the category and detail its producer settled with, and a unit that settled as planned shall state none.
+- Statement: A plan-family operation shall publish an operation-started event, a phase-started event for each phase it enters, a unit-started and a unit-resolved event for every unit it attempts with its reviewed proposal on settlement, and exactly one settled event whose outcome equals the outcome of its result document; a unit it resolves as failed shall state on that event the category and detail its producer settled with, and a unit that settled as planned shall state none.
 - Class: functional
 - Role: interface
 - Product goals: `machine-automation`, `actionable-diagnostics`
@@ -7210,6 +7222,20 @@ Machine consumers can drive AgentXM surfaces non-interactively with complete, sc
 - Methods: example
 - Open questions: When a stream is a capable terminal, should CI prohibit styling even when FORCE_COLOR explicitly requests it? Earlier environment help described unconditional plain CI output, while the resolver permits that terminal override; this requirement governs pipes and does not decide terminal precedence.
 - Source: [`apps/cli/src/screen/non-tty-output-is-plain-and-unpadded.spec.ts`](../apps/cli/src/screen/non-tty-output-is-plain-and-unpadded.spec.ts)
+
+##### Automation can compare a candidate with the work it settled
+
+- Requirement: `cli/operation-proposals-survive-settlement`
+- Owner: `cli`
+- Statement: A plan result shall preserve each unit's reviewed proposal through settlement, count only affirmative proposals as changes in preview, and report only surviving commits as applied in both the machine result and completion telemetry.
+- Class: functional
+- Role: interface
+- Product goals: `machine-automation`, `safe-repetition`
+- Boundary: memory; selection: per-change
+- Boundary rationale: The plan executor runs instrumented steps and the machine and telemetry adapters consume its actual result without a terminal or filesystem.
+- Methods: contract
+- Additional evidence: process via [`apps/cli-e2e/src/root-uninstall.e2e.test.ts`](../apps/cli-e2e/src/root-uninstall.e2e.test.ts) — Runs the real CLI against a published file registry, proving root and type-specific uninstall parity, the machine result document, exit codes, second-pass no-op state, and root retirement of a pack whose manifest is unreadable, which in-memory execution cannot observe. It also observes that root uninstall refuses a versioned target without changing workspace bytes.
+- Source: [`apps/cli/src/operation-proposals-survive-settlement.spec.ts`](../apps/cli/src/operation-proposals-survive-settlement.spec.ts)
 
 ##### Output writes await delivery acknowledgement
 

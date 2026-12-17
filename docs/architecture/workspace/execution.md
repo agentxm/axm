@@ -131,6 +131,24 @@ the workspace mutation lock. Preview, rendering, confirmation, structured
 output, and application refer to the same candidate rather than rebuilding it
 independently.
 
+The feature planner compares the requested intent with observed state.
+Each runnable step carries the proposed change on its artifact or states the
+proposal directly. A verification can be ready with an unchanged resolution.
+An inline declaration can be outside the scope of an update. If a write
+depends on a later observation, the planner can leave its effect unknown.
+Only positive evidence of creation, replacement or removal contributes to
+a proposed change count.
+
+The kernel binds these decisions to the prepared candidate. It projects the
+same units into the review, approval request and interruption journal. Neither
+the review nor the approval port receives executable steps. The executor
+checks admission and revalidates the candidate before mutation. Each
+successful step returns an observed artifact or an explicit disposition.
+The closure keeps the proposal alongside that result, including when a
+different member already performed a shared write. The operation outcome
+follows from the surviving commits, failures and operation-level decisions.
+[CLI output](../commands/output.md) describes how consumers use these facts.
+
 A semantic mutation closure is the smallest unit whose postcondition must hold
 together. Work joins one closure through:
 

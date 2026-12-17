@@ -249,23 +249,33 @@ describe("previewOrApply", () => {
             executionPolicy: "best-effort",
             steps: [
               {
+                proposal: "updated" as const,
                 readiness: "ready",
                 key: "skill:broken",
                 label: "broken",
                 packageSources: [plannedPackageSource(failedRef)],
                 run: Effect.sync(() => {
                   failedApplied = true;
-                  return { result: "success" as const, message: "installed" };
+                  return {
+                    disposition: "committed" as const,
+                    result: "success" as const,
+                    message: "installed",
+                  };
                 }),
               },
               {
+                proposal: "updated" as const,
                 readiness: "ready",
                 key: "skill:healthy",
                 label: "healthy",
                 packageSources: [plannedPackageSource(healthyRef)],
                 run: Effect.sync(() => {
                   healthyApplied = true;
-                  return { result: "success" as const, message: "installed" };
+                  return {
+                    disposition: "committed" as const,
+                    result: "success" as const,
+                    message: "installed",
+                  };
                 }),
               },
             ],
@@ -318,13 +328,18 @@ describe("previewOrApply", () => {
             concurrency: 1,
             steps: [
               {
+                proposal: "updated" as const,
                 readiness: "ready",
                 key: "skill:example",
                 label: "example",
                 packageSources: [plannedPackageSource(ref)],
                 run: Effect.sync(() => {
                   applied = true;
-                  return { result: "success" as const, message: "installed" };
+                  return {
+                    disposition: "committed" as const,
+                    result: "success" as const,
+                    message: "installed",
+                  };
                 }),
               },
             ],
@@ -356,9 +371,14 @@ describe("previewOrApply", () => {
           concurrency: 1,
           steps: [
             {
+              proposal: "updated" as const,
               readiness: "ready",
               label: "code-review",
-              run: Effect.succeed({ result: "success", message: "installed" }),
+              run: Effect.succeed({
+                disposition: "committed" as const,
+                result: "success",
+                message: "installed",
+              }),
             },
           ],
         },
@@ -391,9 +411,14 @@ describe("previewOrApply", () => {
             concurrency: 1,
             steps: [
               {
+                proposal: "updated" as const,
                 readiness: "ready",
                 label: "review",
-                run: Effect.succeed({ result: "success", message: "disabled" }),
+                run: Effect.succeed({
+                  disposition: "committed" as const,
+                  result: "success",
+                  message: "disabled",
+                }),
               },
             ],
           },
@@ -457,11 +482,16 @@ describe("previewOrApply", () => {
             concurrency: 1,
             steps: [
               {
+                proposal: "updated" as const,
                 label: "review",
                 readiness: "ready",
                 run: Effect.sync(() => {
                   admittedReads.push(reads.length);
-                  return { result: "success" as const, message: "disabled" };
+                  return {
+                    disposition: "committed" as const,
+                    result: "success" as const,
+                    message: "disabled",
+                  };
                 }),
               },
             ],
@@ -554,7 +584,11 @@ describe("previewOrApply", () => {
             });
             expect(reads.get(settings)).toBe(before + 1);
             previous = counts();
-            return { result: "success" as const, message: "first unit" };
+            return {
+              disposition: "committed" as const,
+              result: "success" as const,
+              message: "first unit",
+            };
           });
           const second = Effect.gen(function* () {
             expect(yield* values).toEqual({
@@ -580,7 +614,11 @@ describe("previewOrApply", () => {
             expect(counts()).toEqual(
               previous.map((n, index) => n + (mode === "native" && index === 1 ? 0 : 1)),
             );
-            return { result: "success" as const, message: "second unit" };
+            return {
+              disposition: "committed" as const,
+              result: "success" as const,
+              message: "second unit",
+            };
           });
           const plan: Plan<WorkspaceOperations | FileSystem.FileSystem> = {
             _tag: "Plan",
@@ -591,6 +629,7 @@ describe("previewOrApply", () => {
               {
                 concurrency: 1,
                 steps: [first, second].map((run, index) => ({
+                  proposal: "updated" as const,
                   readiness: "ready",
                   label: `unit ${String(index)}`,
                   run: run.pipe(
@@ -712,6 +751,7 @@ describe("previewOrApply", () => {
             concurrency: 1,
             steps: [
               {
+                proposal: "updated" as const,
                 label: "A shared package",
                 readiness: "ready",
                 subjects: [
@@ -719,7 +759,11 @@ describe("previewOrApply", () => {
                   { type: "mcp-server", name: "office" },
                 ],
                 agentOutcomes: [owner],
-                run: Effect.succeed({ result: "success", message: "applied" }),
+                run: Effect.succeed({
+                  disposition: "committed" as const,
+                  result: "success",
+                  message: "applied",
+                }),
               },
             ],
           },
@@ -769,10 +813,15 @@ describe("previewOrApply", () => {
           concurrency: 1,
           steps: [
             {
+              proposal: "updated" as const,
               readiness: "ready",
               key: "rule:review",
               label: "review",
-              run: Effect.succeed({ result: "success", message: "installed" }),
+              run: Effect.succeed({
+                disposition: "committed" as const,
+                result: "success",
+                message: "installed",
+              }),
             },
           ],
         },
@@ -808,11 +857,16 @@ describe("previewOrApply", () => {
     () => {
       const context = makeTestContext();
       const settledPack = (name: string, subject: boolean): PlannedJobStep => ({
+        proposal: "updated" as const,
         readiness: "ready",
         label: `@acme/packs/${name}`,
         ...(subject ? { subjects: [{ type: "pack", name }] } : {}),
         settled: true,
-        run: Effect.succeed({ result: "success", message: "unchanged" }),
+        run: Effect.succeed({
+          disposition: "committed" as const,
+          result: "success",
+          message: "unchanged",
+        }),
       });
       const plan: Plan = {
         _tag: "Plan",
@@ -860,15 +914,21 @@ describe("previewOrApply", () => {
             executionPolicy: "best-effort",
             steps: [
               {
+                proposal: "updated" as const,
                 readiness: "ready",
                 label: "offline",
                 subjects: [{ type: "skill", name: "offline", unavailable: failure }],
                 run: Effect.fail(failure),
               },
               {
+                proposal: "updated" as const,
                 readiness: "ready",
                 label: "independent",
-                run: Effect.succeed({ result: "success", message: "updated" }),
+                run: Effect.succeed({
+                  disposition: "committed" as const,
+                  result: "success",
+                  message: "updated",
+                }),
               },
             ],
           },
@@ -877,7 +937,7 @@ describe("previewOrApply", () => {
       const interaction = ResolvePlanInteractionTest({
         presentPlan: (plan) =>
           Effect.sync(() => {
-            expect(plan.jobs[0]?.steps[0]).toMatchObject({ readiness: "error", failure });
+            expect(plan.units[0]).toMatchObject({ state: "failed", error: failure });
           }),
       });
       const preview = yield* resolveExecutionCandidate(candidate, previewPlanExecution).pipe(
@@ -909,11 +969,16 @@ describe("previewOrApply", () => {
           executionPolicy: "fail-fast",
           steps: [
             {
+              proposal: "updated" as const,
               readiness: "ready",
               label: "safe-looking",
               run: Effect.sync(() => {
                 appliedCount += 1;
-                return { result: "success" as const, message: "installed" };
+                return {
+                  disposition: "committed" as const,
+                  result: "success" as const,
+                  message: "installed",
+                };
               }),
             },
             {
@@ -1114,11 +1179,16 @@ describe("previewOrApply", () => {
             concurrency: 1,
             steps: [
               {
+                proposal: "updated" as const,
                 readiness: "ready",
                 label: "publish",
                 run: Effect.sync(() => {
                   appliedCount += 1;
-                  return { result: "success" as const, message: "published" };
+                  return {
+                    disposition: "committed" as const,
+                    result: "success" as const,
+                    message: "published",
+                  };
                 }),
               },
             ],
@@ -1277,14 +1347,17 @@ describe("previewOrApply", () => {
               concurrency: 1,
               steps: [
                 {
+                  proposal: "updated" as const,
                   readiness: "ready",
                   label: selected,
-                  run: fs
-                    .writeFileString(output, selected)
-                    .pipe(
-                      Effect.orDie,
-                      Effect.as({ result: "success" as const, message: "updated" }),
-                    ),
+                  run: fs.writeFileString(output, selected).pipe(
+                    Effect.orDie,
+                    Effect.as({
+                      disposition: "committed" as const,
+                      result: "success" as const,
+                      message: "updated",
+                    }),
+                  ),
                 },
               ],
             },
@@ -1367,6 +1440,7 @@ describe("previewOrApply", () => {
             concurrency: 1,
             steps: [
               {
+                proposal: "updated" as const,
                 readiness: "ready",
                 key: "skill:a",
                 label: "a",
@@ -1385,10 +1459,15 @@ describe("previewOrApply", () => {
                       Effect.andThen(recordFootprint({ path: fileA, change: "modified" })),
                     ),
                   ),
-                  Effect.as({ result: "success" as const, message: "updated" }),
+                  Effect.as({
+                    disposition: "committed" as const,
+                    result: "success" as const,
+                    message: "updated",
+                  }),
                 ),
               },
               {
+                proposal: "updated" as const,
                 readiness: "ready",
                 key: "skill:b",
                 label: "b",
@@ -1409,7 +1488,11 @@ describe("previewOrApply", () => {
                   ),
                   Effect.andThen(Deferred.succeed(inFlight, void 0)),
                   Effect.andThen(Effect.never),
-                  Effect.as({ result: "success" as const, message: "updated" }),
+                  Effect.as({
+                    disposition: "committed" as const,
+                    result: "success" as const,
+                    message: "updated",
+                  }),
                 ),
               },
             ],
@@ -1454,13 +1537,18 @@ describe("previewOrApply", () => {
             concurrency: 1,
             steps: [
               {
+                proposal: "updated" as const,
                 readiness: "ready",
                 label: "observe",
                 run: Effect.gen(function* () {
                   const scope = yield* WorkspaceTransactionScope;
                   heldDuringApply.push(yield* scope.isHeld);
                   lockOnDisk.push(yield* fs.exists(lockPath).pipe(Effect.orDie));
-                  return { result: "success" as const, message: "observed" };
+                  return {
+                    disposition: "committed" as const,
+                    result: "success" as const,
+                    message: "observed",
+                  };
                 }),
               },
             ],

@@ -4,6 +4,7 @@ import {
 } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
 import {
   buildReconciliationClosure,
+  observeSatisfiedInstall,
   buildInstallOperation,
   buildPackMemberStep,
   targetFromRef,
@@ -955,11 +956,52 @@ export const planPackInstall: (
     );
     const preservedPackActivation = currentPackNode?.enabled ?? true;
 
+    const acceptedPackRef = yield* acceptedLockedResolutionRef({
+      type: "pack",
+      name: intent.packToInstall.name,
+    }).pipe(
+      Effect.mapError((cause) =>
+        installRefused({
+          category: "internal",
+          detail: `The accepted source for Pack ${packIdentity} could not be reconstructed`,
+          cause,
+        }),
+      ),
+    );
+    const retained = Result.isSuccess(inspection) ? inspection.success.retained : [];
+    const declaration = { name: intent.packToInstall.pack.name, versionRange: intent.versionRange };
+    const satisfiedPack =
+      intent.forceCanonical !== true &&
+      currentPackNode !== undefined &&
+      Option.isSome(
+        yield* observeSatisfiedInstall({ ref: intent.packToInstall, declaration }, "plan").pipe(
+          Effect.mapError((cause) =>
+            installRefused({ category: cause.category, detail: cause.detail, cause }),
+          ),
+        ),
+      );
+    // A reused package does not advance just because a sibling does. The
+    // child and the enclosing graph describe the same source decision.
+    const sources = refs.map((ref) => {
+      const target = targetFromRef(ref);
+      const keep =
+        ref.refType === "workspace" ||
+        (ref.type === "pack"
+          ? satisfiedPack
+          : retained.some((member) => member.type === target.type && member.name === target.name));
+      const change: JobStepArtifactTarget["change"] = keep
+        ? "unchanged"
+        : graph.nodes.some((node) => node.type === target.type && node.name === target.name)
+          ? "updated"
+          : "created";
+      return { ref, change };
+    });
     const installSteps = yield* Effect.forEach(
-      refs,
-      (
+      sources,
+      ({
         ref,
-      ): Effect.Effect<
+        change,
+      }): Effect.Effect<
         PlannedJobStep<InstallStepRequirements>,
         never,
         | HookManager
@@ -975,10 +1017,11 @@ export const planPackInstall: (
           ? Effect.succeed(
               buildInstallOperation(packManager, {
                 toStepFailure: conversion.toStepFailure,
+                plannedArtifact: registrySourceArtifact({ ref, scope: location.scope, change }),
                 ref,
                 nativeInsertionEligible:
                   desiredReachability(graph, targetFromRef(ref)).decision === "not-reached",
-                declaration: { name: ref.pack.name, versionRange: intent.versionRange },
+                declaration,
                 // Path and Git packages may change companions without a
                 // manifest change. Materialize the selected update snapshot.
                 force:
@@ -991,6 +1034,7 @@ export const planPackInstall: (
             )
           : buildPackMemberStep({
               ref,
+              change,
               force: intent.forceCanonical === true,
               authorizeDistributionSelection: true,
               nativeInsertionEligible:
@@ -1106,16 +1150,10 @@ export const planPackInstall: (
       proposedGraph.nodes.find((node) => node.type === target.type && node.name === target.name)
         ?.enabled;
     const artifactTargets: ReadonlyArray<JobStepArtifactTarget> = [
-      ...refs.map((ref): JobStepArtifactTarget => {
-        const target = targetFromRef(ref);
-        if (ref.refType === "workspace") return { path: ref.location, change: "unchanged" };
-        return {
-          path: registrySourcePath(ref, location.scope),
-          change: graph.nodes.some((node) => node.type === target.type && node.name === target.name)
-            ? "updated"
-            : "created",
-        };
-      }),
+      ...sources.map(({ ref, change }) => ({
+        path: registrySourcePath(ref, location.scope),
+        change,
+      })),
       ...droppedTargets.map((dropped): JobStepArtifactTarget => ({
         path: dropped.sourcePath,
         change: "removed",
@@ -1154,18 +1192,6 @@ export const planPackInstall: (
       packRef?.refType === "registry" || packRef?.refType === "workspace"
         ? packRef.version
         : undefined;
-    const acceptedPackRef = yield* acceptedLockedResolutionRef({
-      type: "pack",
-      name: intent.packToInstall.name,
-    }).pipe(
-      Effect.mapError((cause) =>
-        installRefused({
-          category: "internal",
-          detail: `The accepted source for Pack ${packIdentity} could not be reconstructed`,
-          cause,
-        }),
-      ),
-    );
     const previousPackVersion = Option.match(acceptedPackRef, {
       onNone: () => undefined,
       onSome: (ref) =>
@@ -1182,8 +1208,7 @@ export const planPackInstall: (
       artifact: {
         path: "pack graph",
         scope: location.scope,
-        change: "updated",
-        fileCount: refs.length + droppedTargets.length,
+        change: currentPackNode === undefined ? "created" : "updated",
         targets: artifactTargets,
         ...(packVersion === undefined ? {} : { version: packVersion }),
         ...(previousPackVersion === undefined || previousPackVersion === packVersion

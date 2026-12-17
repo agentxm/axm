@@ -39,6 +39,7 @@ import {
   type Plan,
   type PlannedJobStep,
   declaredAtomicity,
+  executedUnit,
   executedUnits,
   makeOperationResolution,
   plannedUnits,
@@ -75,8 +76,7 @@ import { applyPlan, errorStepMessage } from "./apply-plan.js";
 import { verifyConfiguredAgentOutcomes } from "./configured-agent-outcomes.js";
 import { isExecutionCandidateFresh, type ExecutionCandidate } from "./execution-candidate.js";
 import { enterPhase, withPhaseSpan } from "./operation-phase.js";
-import { readinessBlockersOf, type prepareExecutionCandidate } from "./prepare-candidate.js";
-import { scanPlanReadiness } from "../operations/scan-plan-readiness.js";
+import type { prepareExecutionCandidate } from "./prepare-candidate.js";
 import { isSourceResolutionFailure, SourceNotResolvable } from "../../sources/index.js";
 import { resolutionFailureToStepFailure } from "../resolution-step-failure.js";
 
@@ -208,11 +208,6 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
   }));
   const forecastUnits = plannedUnits(forecast);
   const operations = candidate.configuredAgentOperations;
-  const readiness = scanPlanReadiness({
-    ...candidatePlan,
-    jobs: candidatePlan.jobs.filter((job) => job.executionPolicy !== "best-effort"),
-  });
-  const readinessBlockers = readinessBlockersOf(candidatePlan);
   const riskConditions = candidatePlan.riskConditions ?? [];
 
   const atomicity = declaredAtomicity(candidatePlan);
@@ -269,22 +264,11 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
     yield* enterPhase("preview");
   }
   const hasConfirmableRisk = riskConditions.some((condition) => condition.level === "confirmable");
-  const present = interaction.presentPlan({ ...candidatePlan, jobs: forecast }, { mode });
+  const review = notExecuted({});
+  const present = interaction.presentPlan(review);
   yield* mode === "preview" ? withPhaseSpan("preview", present) : present;
 
   // Hard blockers dominate preview, overrides, and confirmation.
-  if (readiness.hasErrors) {
-    const firstError = readinessBlockers[0];
-    return notExecuted({
-      blocking: {
-        class: "precondition-unmet",
-        subject: firstError?.id ?? candidatePlan.name,
-        phase: "planning",
-        detail: firstError?.detail ?? readiness.errorMessages[0] ?? "The plan cannot proceed.",
-        causeCode: firstError?.errorCode ?? "conflict",
-      },
-    });
-  }
   const blocked = riskConditions.find((condition) => condition.level === "blocked");
   if (blocked !== undefined) {
     return notExecuted({
@@ -301,11 +285,7 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
 
   // Preview is speculative and never grants approval to a later invocation.
   if (execution.request.mode === "preview") {
-    return makeOperationResolution<Output>({
-      ...resolutionBase,
-      atomicity: { declared: atomicity, applied: "closure-atomic" },
-      units: forecastUnits,
-    });
+    return review;
   }
 
   if (!("approvalRecovery" in execution)) {
@@ -549,7 +529,7 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
       }
       yield* enterPhase("confirmation");
       const confirmation = yield* interaction
-        .confirmApplyChanges(applyExecution.approvalRecovery, candidatePlan)
+        .confirmApplyChanges(applyExecution.approvalRecovery, review)
         .pipe(Effect.withSpan("axm.wait.confirmation"), (effect) =>
           withPhaseSpan("confirmation", effect),
         );
@@ -574,16 +554,6 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
   // preview, and confirmation ran without it — then revalidate every material
   // candidate preimage and apply the exact candidate while holding it.
   const totalUnits = candidate.plan.jobs.reduce((count, job) => count + job.steps.length, 0);
-  const resolvedUnitState = (step: CompletedJobStep<Output>) =>
-    executedUnits<Output>(
-      {
-        _tag: "ExecutedPlan",
-        name: candidatePlan.name,
-        description: candidatePlan.description,
-        jobs: [{ concurrency: 1, steps: [step] }],
-      },
-      { restored: false },
-    )[0]?.state ?? "committed";
   /**
    * The failure a resolved unit states while the operation is still running:
    * the category and detail its producer settled with, redacted the way every
@@ -719,7 +689,8 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
                   atMs,
                   unitId: unitIdOf(step),
                   label: step.label,
-                  state: resolvedUnitState(step),
+                  state: executedUnit(step).state,
+                  proposal: step.proposal,
                   index,
                   total: totalUnits,
                   ...(publishedUnitFailure(step) === undefined

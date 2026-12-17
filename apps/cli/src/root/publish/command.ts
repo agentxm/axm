@@ -274,8 +274,7 @@ const withPublishPreviewOwnedByView = Effect.updateService(
   ResolvePlanInteraction,
   (interaction): ResolvePlanInteractionService => ({
     ...interaction,
-    presentPlan: (plan, options) =>
-      options.mode === "preview" ? Effect.void : interaction.presentPlan(plan, options),
+    presentPlan: (plan) => (plan.mode === "preview" ? Effect.void : interaction.presentPlan(plan)),
   }),
 );
 

@@ -6,7 +6,11 @@ import {
   settingsDisplayPath,
   type McpServerLockEntry,
 } from "@agentxm/workspace-kernel/workspace-state";
-import type { JobStepArtifact, JobStepArtifactTarget } from "@agentxm/workspace-kernel/operations";
+import {
+  mergeArtifactChange,
+  type JobStepArtifact,
+  type JobStepArtifactTarget,
+} from "@agentxm/workspace-kernel/operations";
 import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
 import {
   combineNativeLocationOutcomes,
@@ -29,16 +33,7 @@ export interface AgentMcpConfigOutcome {
   readonly targets?: ReadonlyArray<JobStepArtifactTarget>;
 }
 
-const mergeTargetChange = (
-  current: JobStepArtifactTarget["change"],
-  next: JobStepArtifactTarget["change"],
-): JobStepArtifactTarget["change"] => {
-  if (current === "created" || next === "created") return "created";
-  if (current === "updated" || next === "updated") return "updated";
-  if (current === "removed" || next === "removed") return "removed";
-  return "unchanged";
-};
-
+/** One target per shared native config, listing all participating agents. */
 export const agentConfigTargets = (
   outcomes: ReadonlyArray<AgentMcpConfigOutcome>,
 ): ReadonlyArray<JobStepArtifactTarget> => {
@@ -62,7 +57,7 @@ export const agentConfigTargets = (
         });
         continue;
       }
-      existing.change = mergeTargetChange(existing.change, target.change);
+      existing.change = mergeArtifactChange(existing.change, target.change);
       existing.agentIds.push(outcome.agentId);
     }
   }

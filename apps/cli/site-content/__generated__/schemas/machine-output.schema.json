@@ -1046,6 +1046,71 @@
       "title": "Unit Counts",
       "description": "Unit states sum to total. Warnings count annotations. For updates, unchanged refers only to the selected resolution and intent. It does not certify installed content or agent outputs."
     },
+    "ProposalCounts": {
+      "type": "object",
+      "properties": {
+        "created": {
+          "anyOf": [
+            { "type": "number" },
+            { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
+          ]
+        },
+        "updated": {
+          "anyOf": [
+            { "type": "number" },
+            { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
+          ]
+        },
+        "removed": {
+          "anyOf": [
+            { "type": "number" },
+            { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
+          ]
+        },
+        "unchanged": {
+          "anyOf": [
+            { "type": "number" },
+            { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
+          ]
+        },
+        "skipped": {
+          "anyOf": [
+            { "type": "number" },
+            { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
+          ]
+        },
+        "notApplicable": {
+          "anyOf": [
+            { "type": "number" },
+            { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
+          ]
+        },
+        "unknown": {
+          "anyOf": [
+            { "type": "number" },
+            { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
+          ]
+        },
+        "changing": {
+          "anyOf": [
+            { "type": "number" },
+            { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
+          ]
+        }
+      },
+      "required": [
+        "created",
+        "updated",
+        "removed",
+        "unchanged",
+        "skipped",
+        "notApplicable",
+        "unknown",
+        "changing"
+      ],
+      "additionalProperties": false,
+      "description": "Ready preview units by proposed change. Changing sums created, updated and removed."
+    },
     "ExtensionType": {
       "type": "string",
       "enum": ["skill", "mcp-server", "subagent", "rule", "hook", "knowledge", "pack"],
@@ -2029,6 +2094,23 @@
             { "type": "null" }
           ]
         },
+        "proposal": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "created",
+                "updated",
+                "unchanged",
+                "removed",
+                "skipped",
+                "not-applicable",
+                "unknown"
+              ]
+            },
+            { "type": "null" }
+          ]
+        },
         "state": { "$ref": "#/$defs/UnitState" },
         "disposition": { "anyOf": [{ "$ref": "#/$defs/UnitDisposition" }, { "type": "null" }] },
         "blocking": { "anyOf": [{ "$ref": "#/$defs/OperationBlock" }, { "type": "null" }] },
@@ -2242,12 +2324,6 @@
             { "type": "number" },
             { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
           ]
-        },
-        "bypassCause": {
-          "anyOf": [{ "type": "string", "enum": ["exclude", "ignore-flag"] }, { "type": "null" }]
-        },
-        "exemptionScope": {
-          "anyOf": [{ "type": "string", "enum": ["project", "user"] }, { "type": "null" }]
         }
       },
       "required": [
@@ -2261,7 +2337,83 @@
       ],
       "additionalProperties": false,
       "title": "Release Age Record",
-      "description": "One deterministic minimum-release-age holdback or bypass record."
+      "description": "One minimum-release-age holdback decision."
+    },
+    "ReleaseAgeBypass": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "reason": { "type": "string", "enum": ["minimum-release-age"] },
+            "target": { "type": "string" },
+            "dependencyPath": { "type": "array", "items": { "type": "string" } },
+            "requestedRange": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+            "currentVersion": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+            "selectedVersion": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+            "candidateVersion": { "type": "string" },
+            "publishedAt": { "type": "string" },
+            "eligibleAt": { "type": "string" },
+            "minimumReleaseAgeSeconds": {
+              "anyOf": [
+                { "type": "number" },
+                { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
+              ]
+            },
+            "admission": { "type": "string", "enum": ["admitted", "proposed", "evaluated"] },
+            "bypassCause": { "type": "string", "enum": ["exclude"] },
+            "exemptionScope": { "type": "string", "enum": ["project", "user"] }
+          },
+          "required": [
+            "reason",
+            "target",
+            "dependencyPath",
+            "candidateVersion",
+            "publishedAt",
+            "eligibleAt",
+            "minimumReleaseAgeSeconds",
+            "admission",
+            "bypassCause",
+            "exemptionScope"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "reason": { "type": "string", "enum": ["minimum-release-age"] },
+            "target": { "type": "string" },
+            "dependencyPath": { "type": "array", "items": { "type": "string" } },
+            "requestedRange": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+            "currentVersion": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+            "selectedVersion": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+            "candidateVersion": { "type": "string" },
+            "publishedAt": { "type": "string" },
+            "eligibleAt": { "type": "string" },
+            "minimumReleaseAgeSeconds": {
+              "anyOf": [
+                { "type": "number" },
+                { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
+              ]
+            },
+            "admission": { "type": "string", "enum": ["admitted", "proposed", "evaluated"] },
+            "bypassCause": { "type": "string", "enum": ["ignore-flag"] }
+          },
+          "required": [
+            "reason",
+            "target",
+            "dependencyPath",
+            "candidateVersion",
+            "publishedAt",
+            "eligibleAt",
+            "minimumReleaseAgeSeconds",
+            "admission",
+            "bypassCause"
+          ],
+          "additionalProperties": false
+        }
+      ],
+      "title": "Release Age Exemption",
+      "description": "One exemption decision. An evaluated exemption alone implies no new release. A proposed admission belongs to a preview and an admitted release to a surviving commit."
     },
     "OperationPrecondition": {
       "type": "object",
@@ -2437,6 +2589,13 @@
         },
         "divergence": { "anyOf": [{ "type": "boolean" }, { "type": "null" }] },
         "counts": { "$ref": "#/$defs/UnitCounts" },
+        "changedMemberCount": {
+          "anyOf": [
+            { "type": "number" },
+            { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
+          ]
+        },
+        "proposalCounts": { "anyOf": [{ "$ref": "#/$defs/ProposalCounts" }, { "type": "null" }] },
         "units": { "type": "array", "items": { "$ref": "#/$defs/Unit" } },
         "nativeLocations": { "type": "array", "items": { "$ref": "#/$defs/NativeLocationRecord" } },
         "nativeReaderDeclarations": {
@@ -2530,7 +2689,7 @@
         },
         "releaseAgeBypasses": {
           "anyOf": [
-            { "type": "array", "items": { "$ref": "#/$defs/ReleaseAgeRecord" } },
+            { "type": "array", "items": { "$ref": "#/$defs/ReleaseAgeBypass" } },
             { "type": "null" }
           ]
         },
@@ -2706,6 +2865,7 @@
         "planName",
         "atomicity",
         "counts",
+        "changedMemberCount",
         "units",
         "nativeLocations",
         "nativeReaderDeclarations",

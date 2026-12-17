@@ -23,7 +23,6 @@ import {
   type Plan,
   type PlanExecution,
   type PlannedJobStep,
-  type ReadyJobStep,
   type OperationRefused,
 } from "@agentxm/workspace-kernel/operations";
 
@@ -32,6 +31,7 @@ import * as Equal from "effect/Equal";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import { agentConfigTargets } from "@agentxm/extension-kinds/mcp-connections";
 import { currentMcpProjection } from "@agentxm/workspace-kernel/projection";
 import { combineNativeLocationOutcomes } from "@agentxm/workspace-kernel/locations";
 
@@ -39,7 +39,7 @@ import {
   NativeWriteAuthority,
   syncInlineMcpServerToAgents,
   validateInlineMcpServerTargets,
-  type McpServerSyncTarget,
+  type McpServerSyncOutcome,
   type McpConnection,
   type McpAuth,
 } from "@agentxm/workspace-kernel/agent-adapters";
@@ -204,143 +204,48 @@ const configArtifact = (
   targets: [{ path: settingsDisplayPath(scope), change }],
 });
 
-const recordStep = (candidate: InlineMcpServerAddition): ReadyJobStep<SettingsWriter> => ({
-  label: `Configure ${candidate.name}`,
-  readiness: "ready",
-  run: Effect.gen(function* () {
-    const settings = yield* SettingsWriter;
-    yield* settings
-      .setEntry("mcp-server", candidate.name, {
-        kind: "inline",
-        connection: candidate.definition,
-        ...(candidate.auth === undefined ? {} : { auth: candidate.auth }),
-        enabled: true,
-      })
-      .pipe(Effect.mapError(workspaceChangeFailedToStepFailure));
-    return {
-      result: "success",
-      message: `Configured ${candidate.name}`,
-      artifact: configArtifact(
-        candidate.scope,
-        candidate.replacesExistingEntry ? "updated" : "created",
-      ),
-    } satisfies JobStepResult;
-  }),
-});
-
-/**
- * Project the recorded entry into every configured agent's native MCP
- * configuration. A refused native write fails the same closure as the settings change.
- */
-const projectStep = (
+/** The settings change and the projections it actually produced form one result. */
+const additionResult = (
   candidate: InlineMcpServerAddition,
-): ReadyJobStep<
-  NativeWriteAuthority | SettingsReader | WorkspaceLocation | FileSystem.FileSystem | Path.Path
-> => ({
-  label: `Sync ${candidate.name} to configured agents`,
-  readiness: "ready",
-  run: Effect.gen(function* () {
-    const settings = yield* SettingsReader;
-    const location = yield* WorkspaceLocation;
-    const entries = yield* settings
-      .entries("mcp-server")
-      .pipe(Effect.mapError(workspaceChangeFailedToStepFailure));
-    const entry = entries[candidate.name];
-    if (entry === undefined) {
-      return {
-        result: "success",
-        message: `${candidate.name} is not configured`,
-      } satisfies JobStepResult;
-    }
-    const agentIds = yield* settings.configuredAgents.pipe(
-      Effect.mapError(workspaceChangeFailedToStepFailure),
-    );
-    const outcomes = yield* syncInlineMcpServerToAgents(agentIds, {
-      nativeDirectoryInputs: location.nativeDirectoryInputs,
-      workspaceRoot: location.baseDir,
-      serverName: candidate.name,
-
-      entry,
-      scope: location.scope,
-    }).pipe(Effect.mapError(kernelFailureToStepFailure));
-    const warningDetails = outcomes.flatMap((outcome, index) => {
-      const agentId = agentIds[index] ?? "unknown";
-      return outcome._tag === "success"
-        ? (outcome.warnings ?? []).map((warning) => `${agentId}: ${warning}`)
-        : [`${agentId}: ${outcome.reason}`];
-    });
-    const successfulAgentIds = outcomes.flatMap((outcome, index) => {
-      const agentId = agentIds[index];
-      return outcome._tag === "success" && agentId !== undefined ? [agentId] : [];
-    });
-    const groupedTargets = new Map<
-      string,
-      {
-        readonly path: string;
-        change: McpServerSyncTarget["change"];
-        agentIds: Array<string>;
-      }
-    >();
-    outcomes.forEach((outcome, index) => {
-      const agentId = agentIds[index];
-      if (outcome._tag !== "success" || agentId === undefined) return;
-      (outcome.targets ?? []).forEach((target) => {
-        const grouped = groupedTargets.get(target.path);
-        if (grouped === undefined) {
-          groupedTargets.set(target.path, {
-            path: target.path,
-            change: target.change,
-            agentIds: [agentId],
-          });
-          return;
-        }
-        grouped.agentIds.push(agentId);
-        if (grouped.change !== "created" && target.change === "created") {
-          grouped.change = "created";
-        }
-      });
-    });
-    const syncTargets = [...groupedTargets.values()].map((target) => ({
-      path: target.path,
-      change: target.change,
-      agentIds: target.agentIds,
-    }));
-    const artifact =
-      successfulAgentIds.length === 0
-        ? undefined
-        : ({
-            path:
-              syncTargets.length === 1
-                ? (syncTargets[0]?.path ?? ".mcp.json")
-                : "agent MCP configs",
-            scope: candidate.scope,
-            agents: successfulAgentIds,
-            change: syncTargets.some((target) => target.change === "created")
-              ? "created"
-              : "updated",
-            fileCount: syncTargets.length,
-            targets: syncTargets,
-            nativeLocations: combineNativeLocationOutcomes(
-              outcomes.flatMap((outcome) =>
-                outcome._tag === "success"
-                  ? (outcome.targets ?? []).flatMap((target) =>
-                      target.nativeLocation === undefined ? [] : [target.nativeLocation],
-                    )
-                  : [],
-              ),
-            ),
-          } satisfies JobStepArtifact);
-    return {
-      result: "success",
-      message:
-        warningDetails.length === 0
-          ? `Synced ${candidate.name} to ${plural(successfulAgentIds.length, "agent")}`
-          : `Synced ${candidate.name} to ${plural(successfulAgentIds.length, "agent")} with ${plural(warningDetails.length, "warning")}`,
-      ...(warningDetails.length > 0 ? { warnings: warningDetails } : {}),
-      ...(artifact === undefined ? {} : { artifact }),
-    } satisfies JobStepResult;
-  }),
-});
+  artifact: JobStepArtifact,
+  agentIds: ReadonlyArray<string>,
+  outcomes: ReadonlyArray<McpServerSyncOutcome>,
+): JobStepResult => {
+  const warningDetails = outcomes.flatMap((outcome, index) => {
+    const agentId = agentIds[index] ?? "unknown";
+    return outcome._tag === "success"
+      ? (outcome.warnings ?? []).map((warning) => `${agentId}: ${warning}`)
+      : [`${agentId}: ${outcome.reason}`];
+  });
+  const projections = outcomes.flatMap((outcome, index) => {
+    const agentId = agentIds[index];
+    return outcome._tag === "success" && agentId !== undefined
+      ? [{ agentId, targets: outcome.targets ?? [] }]
+      : [];
+  });
+  return {
+    result: "success",
+    message:
+      warningDetails.length === 0
+        ? `Synced ${candidate.name} to ${plural(projections.length, "agent")}`
+        : `Synced ${candidate.name} to ${plural(projections.length, "agent")} with ${plural(warningDetails.length, "warning")}`,
+    ...(warningDetails.length > 0 ? { warnings: warningDetails } : {}),
+    artifact: {
+      ...artifact,
+      targets: [...(artifact.targets ?? []), ...agentConfigTargets(projections)],
+      nativeLocations: combineNativeLocationOutcomes(
+        projections.flatMap(({ targets }) =>
+          targets.flatMap((target) =>
+            target.nativeLocation === undefined ? [] : [target.nativeLocation],
+          ),
+        ),
+      ),
+      agentOutcomes: projections.map(({ agentId }) =>
+        currentMcpProjection(candidate.name, agentId, candidate.auth),
+      ),
+    },
+  };
+};
 
 /** Every service an inline MCP change and its plan resolution need. */
 type AddInlineMcpServerRequirements =
@@ -379,6 +284,10 @@ const planAddition = (candidate: InlineMcpServerAddition) =>
         enabled: true,
       },
     };
+    const artifact = configArtifact(
+      candidate.scope,
+      candidate.replacesExistingEntry ? "updated" : "created",
+    );
     const inspect = validateInlineMcpServerTargets(agentIds, nativeArgs);
     const preflight = yield* Effect.result(inspect);
     const steps: ReadonlyArray<PlannedJobStep<AddInlineMcpServerRequirements>> =
@@ -395,30 +304,16 @@ const planAddition = (candidate: InlineMcpServerAddition) =>
               readiness: "ready",
               label: `Configure and project ${candidate.name}`,
               materialPaths: preflight.success.writes.map((write) => write.path),
+              artifact,
               run: Effect.gen(function* () {
-                const record = recordStep(candidate);
-                const project = projectStep(candidate);
-                const recorded = yield* record.run;
-                if (recorded.result === "error") return recorded;
-                const projected = yield* project.run;
-                if (projected.result === "error") return projected;
-                return {
-                  ...projected,
-                  artifact: {
-                    ...configArtifact(
-                      candidate.scope,
-                      candidate.replacesExistingEntry ? "updated" : "created",
-                    ),
-                    targets: [
-                      ...(recorded.artifact?.targets ?? []),
-                      ...(projected.artifact?.targets ?? []),
-                    ],
-                    nativeLocations: projected.artifact?.nativeLocations ?? [],
-                    agentOutcomes: (projected.artifact?.agents ?? []).map((agentId) =>
-                      currentMcpProjection(candidate.name, agentId, candidate.auth),
-                    ),
-                  },
-                };
+                const writer = yield* SettingsWriter;
+                yield* writer
+                  .setEntry("mcp-server", candidate.name, nativeArgs.entry)
+                  .pipe(Effect.mapError(workspaceChangeFailedToStepFailure));
+                const outcomes = yield* syncInlineMcpServerToAgents(agentIds, nativeArgs).pipe(
+                  Effect.mapError(kernelFailureToStepFailure),
+                );
+                return additionResult(candidate, artifact, agentIds, outcomes);
               }),
             },
           ];

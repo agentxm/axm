@@ -310,8 +310,11 @@ describe("Update preview purity", () => {
               expect(Option.getOrUndefined(resolution.description)).toMatch(
                 /^Apply checks .*widen permissions\.$/m,
               );
-            expect(resolution.units.map((unit) => unit.label)).toEqual(
-              expect.arrayContaining([expect.stringContaining(row.name)]),
+            expect(resolution.units).toContainEqual(
+              expect.objectContaining({
+                label: expect.stringContaining(row.name),
+                proposal: expect.stringMatching(/^(created|updated)$/u),
+              }),
             );
             expect(resolution.units.every((unit) => unit.state === "ready")).toBe(true);
             expect(countUnitStates(resolution.units).committed).toBe(0);
@@ -385,6 +388,8 @@ describe("Update preview purity", () => {
             expect(resolution.units).toEqual([
               expect.objectContaining({
                 id: `pack:${TOOLKIT}:planning-error`,
+                state: "failed",
+                error: expect.objectContaining({ category: "not_found" }),
                 // Every row of one ledger names its unit in the same form.
                 label: `packs/${TOOLKIT}`,
               }),

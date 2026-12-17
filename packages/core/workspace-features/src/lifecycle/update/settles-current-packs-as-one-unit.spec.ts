@@ -51,7 +51,7 @@ export const specification = defineSpecification({
   requirement: "cli/update/settles-current-packs-as-one-unit",
   title: "Update judges a Pack and its members as a unit",
   statement:
-    "When a selected Pack and its members retain their accepted identity, constraints, bindings and membership, including MCP connections, update and preview shall report one unchanged resolution with applicable warnings and release-age evidence without acquiring, exposing or inspecting installed outputs. A change to any member, manifest, withdrawal or relevant graph problem shall require planning with the affected owners. When a Registry Pack alone advances and live authorization suffices, planning shall reuse its intact, exactly matched Rule and Knowledge packages without extracting them again. The installed tree and shared output shall reflect the selected archive even when its version is unchanged. Preserve source authority, direct and shared dependencies and independent successes.",
+    "When a selected Pack and its members retain their accepted identity, constraints, bindings and membership, including MCP connections, update and preview shall report one unchanged resolution with applicable warnings and release-age evidence without acquiring, exposing or inspecting installed outputs. A change to any member, manifest, withdrawal or relevant graph problem shall require planning with the affected owners. When a Registry Pack alone advances and live authorization suffices, planning shall show its intact, exactly matched member packages as unchanged and reuse them without extracting them again. The installed tree and shared output shall reflect the selected archive even when its version is unchanged. Preserve source authority, direct and shared dependencies and independent successes.",
   class: "functional",
   role: "experience",
   goals: ["safe-repetition", "workspace-intent-fidelity"],
@@ -360,7 +360,15 @@ it.effect(
                 extractions += 1;
               }).pipe(Effect.andThen(run)),
           });
-          expect((yield* preview(request).pipe(count))._tag).toBe("Success");
+          const forecast = yield* preview(request).pipe(count);
+          if (forecast._tag === "Failure") throw new Error(String(forecast.failure));
+          const proposed = steps(forecast.success.candidate)[0]?.artifact?.members;
+          expect(proposed?.filter((member) => member.changed).map((member) => member.id)).toEqual([
+            "pack:@acme/toolkit",
+          ]);
+          expect(proposed?.filter((member) => !member.changed).map((member) => member.id)).toEqual(
+            expect.arrayContaining(["skill:review", "rule:policy", "knowledge:policy"]),
+          );
           const previewExtractions = extractions;
           const { resolution, acquired } = yield* apply(request).pipe(count);
           expect(deriveOperationOutcome(resolution)).toBe("applied");

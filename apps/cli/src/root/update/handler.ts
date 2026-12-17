@@ -8,11 +8,7 @@ import {
   type OperationResolution,
 } from "@agentxm/workspace-kernel/operations";
 
-import {
-  recordSkillInstalls,
-  setCommandSemanticProperties,
-  summarizeCommandOutcome,
-} from "../../cli-runtime/index.js";
+import { recordSkillInstalls } from "../../cli-runtime/index.js";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
@@ -28,12 +24,7 @@ import {
 } from "@agentxm/workspace-kernel/resolution";
 import { toExtensionTypePlural } from "@agentxm/extension-model/unstable/extensions";
 
-import {
-  emitNoOpOutcome,
-  emitOperationResolution,
-  operationResolutionSummary,
-  retryCanHelp,
-} from "../../operation-output.js";
+import { emitNoOpOutcome, emitOperationResolution, retryCanHelp } from "../../operation-output.js";
 import { toAppError } from "../../app-error/conversions.js";
 import {
   makeConfirmationRecovery,
@@ -211,15 +202,8 @@ const reportTargeted = (
     yield* recordSkillInstalls(installedSkills);
     const context = candidate.targetedContext;
     const reported = withRecovery(resolution, context, requestedSource);
-    yield* setCommandSemanticProperties(
-      summarizeCommandOutcome(
-        operationResolutionSummary(reported, {
-          subjectType: candidate.subjectType,
-          sourceKind: "registry",
-        }),
-      ),
-    );
     yield* emitOperationResolution(reported, {
+      context: { subjectType: candidate.subjectType, sourceKind: "registry" },
       recovery,
       // A targeted update names one extension, so the invocation that
       // recovers it is the one the person just typed.

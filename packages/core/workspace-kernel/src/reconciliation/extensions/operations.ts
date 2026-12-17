@@ -89,11 +89,7 @@ import type {
   WorkspaceRestorationIncomplete,
   WorkspaceTransactionScope,
 } from "../../settlement/index.js";
-import {
-  isExtensionType,
-  toExtensionTypePlural,
-  type ExtensionType,
-} from "@agentxm/extension-model/unstable/extensions/common";
+import { toExtensionTypePlural } from "@agentxm/extension-model/unstable/extensions/common";
 import type {
   AuthorMaterialization,
   InstallMaterialization,
@@ -179,25 +175,6 @@ export const toStepKey = (target: ExtensionTarget): string =>
   target.type === "pack"
     ? `${target.type}:${target.owner}/${target.name}`
     : `${target.type}:${target.name}`;
-
-/**
- * The extension a step key names, read back from `toStepKey`'s grammar: the
- * type before the first `:`, then the name, owner-qualified for a Pack. A key
- * of another shape — a projection, a readback, a gate, or an extension key
- * carrying a suffix — names no extension, and a consumer that has to select
- * an extension by name treats such a unit as one it cannot identify.
- */
-export const extensionFromStepKey = (
-  key: string,
-): { readonly type: ExtensionType; readonly name: string } | undefined => {
-  const separator = key.indexOf(":");
-  if (separator === -1) return undefined;
-  const type = key.slice(0, separator);
-  const rest = key.slice(separator + 1);
-  if (!isExtensionType(type) || rest.length === 0 || rest.includes(":")) return undefined;
-  const name = type === "pack" ? rest.slice(rest.lastIndexOf("/") + 1) : rest;
-  return name.length === 0 ? undefined : { type, name };
-};
 
 /**
  * Format a single PackageUrlParts as a compact display string.
@@ -543,9 +520,8 @@ const runInstallOperation = Effect.fnUntraced(
       return {
         result: "success" as const,
         message: args.message ?? "Applied install operation",
-        disposition: "unchanged" as const,
         ...(presentation === undefined
-          ? {}
+          ? { disposition: "unchanged" as const }
           : {
               artifact: {
                 ...presentation,
@@ -701,8 +677,12 @@ const runInstallOperation = Effect.fnUntraced(
         return {
           result: "success" as const,
           message: args.message ?? "Applied install operation",
-          ...(change === "unchanged" ? { disposition: "unchanged" as const } : {}),
-          ...(artifact === undefined ? {} : { artifact }),
+          ...(artifact === undefined
+            ? {
+                disposition:
+                  change === "unchanged" ? ("unchanged" as const) : ("committed" as const),
+              }
+            : { artifact }),
           ...(transaction.projectionWarnings.length === 0
             ? {}
             : { warnings: transaction.projectionWarnings }),
@@ -742,7 +722,9 @@ export const buildInstallOperation = <
     subjects: [target],
     label: toLabelWithCompanions(target, companionPkgs),
     materialPaths: sourceMaterialPaths(args.ref),
-    ...(args.plannedArtifact === undefined ? {} : { artifact: args.plannedArtifact }),
+    ...(args.plannedArtifact === undefined
+      ? { proposal: intent === "verify" ? ("unchanged" as const) : ("unknown" as const) }
+      : { artifact: args.plannedArtifact }),
     run: runInstallOperation(manager, args, intent),
     ...(args.projectionOwners === undefined ? {} : { projectionOwners: args.projectionOwners }),
     ...(registryLifecycle === undefined ? {} : { registryLifecycle }),
@@ -831,7 +813,6 @@ export const buildUnchangedUpdateStep = (
     run: Effect.succeed({
       result: "success",
       message: "Resolution unchanged",
-      disposition: "unchanged",
       artifact,
     } satisfies JobStepResult),
     ...(registryLifecycle === undefined ? {} : { registryLifecycle }),
@@ -872,7 +853,9 @@ export const buildAuthoredExtensionStep = <
     subjects: [target],
     label: args.label ?? toLabel(target),
     readiness: "ready",
-    ...(args.plannedArtifact === undefined ? {} : { artifact: args.plannedArtifact }),
+    ...(args.plannedArtifact === undefined
+      ? { proposal: "created" as const }
+      : { artifact: args.plannedArtifact }),
     run: Effect.gen(function* () {
       // The authored declaration and physical installation are observed together before
       // the transaction begins. The transition validates its writes independently.
@@ -1005,8 +988,11 @@ export const buildAuthoredExtensionStep = <
       return {
         result: "success" as const,
         message: args.message,
-        ...(change === "unchanged" ? { disposition: "unchanged" as const } : {}),
-        ...(presentation === undefined ? {} : { artifact: { ...presentation, change } }),
+        ...(presentation === undefined
+          ? {
+              disposition: change === "unchanged" ? ("unchanged" as const) : ("committed" as const),
+            }
+          : { artifact: { ...presentation, change } }),
       } satisfies JobStepResult;
     }).pipe(Effect.mapError(args.toStepFailure)),
   } satisfies PlannedJobStep<R | RecipeRequirements>;
@@ -1102,7 +1088,7 @@ const materializeAndRecord = Effect.fnUntraced(
         result: "success" as const,
         message: args.message ?? "Synced agent artifacts",
         ...(args.warnings?.length ? { warnings: args.warnings } : {}),
-        ...(artifact === undefined ? {} : { artifact }),
+        ...(artifact === undefined ? { disposition: "committed" as const } : { artifact }),
       } satisfies JobStepResult;
     }).pipe(Effect.mapError(args.toStepFailure));
     return { verify, present };
@@ -1140,6 +1126,7 @@ export const buildMaterializeOperation = <
     ...(args.ref.refType === "workspace" || args.desiredActivation === false
       ? {}
       : { exposureRefs: [args.ref] }),
+    proposal: "updated",
     materialize: Effect.flatMap(apply, ({ verify, present }) =>
       Effect.map(present, (result) => ({ result, verify })),
     ),
@@ -1605,8 +1592,14 @@ const runUninstallOperation = Effect.fnUntraced(
     return {
       result: "success",
       message: uninstallSettlementMessage(args.target, result.settlement),
-      ...(result.settlement.declaration === "absent" ? { disposition: "unchanged" as const } : {}),
-      ...(artifact === undefined ? {} : { artifact }),
+      ...(artifact === undefined
+        ? {
+            disposition:
+              result.settlement.declaration === "absent"
+                ? ("unchanged" as const)
+                : ("committed" as const),
+          }
+        : { artifact }),
       ...(warnings.length === 0 ? {} : { warnings }),
     } satisfies JobStepResult;
   },
@@ -1636,7 +1629,9 @@ export const buildUninstallOperation = <
     subjects: [args.target],
     label: toLabel(args.target),
     readiness: "ready",
-    ...(args.artifact === undefined ? {} : { artifact: args.artifact }),
+    ...(args.artifact === undefined
+      ? { proposal: "removed" as const }
+      : { artifact: args.artifact }),
     run: runUninstallOperation(manager, retentionPolicy, args),
   } satisfies PlannedJobStep<R | RecipeRequirements>;
 };

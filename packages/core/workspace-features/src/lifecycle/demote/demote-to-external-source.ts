@@ -20,6 +20,7 @@
  * @experimental This API is unstable and may change without notice.
  */
 
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Ref from "effect/Ref";
 import {
@@ -51,6 +52,7 @@ import {
 } from "@agentxm/workspace-kernel/materialization";
 import {
   buildInstallOperation,
+  registrySourceArtifact,
   StepFailureConversion,
   type InstallStepRequirements,
 } from "@agentxm/workspace-kernel/reconciliation";
@@ -213,7 +215,7 @@ const replacementStep = Effect.fn("Demote.replacementStep")(function* (
   if (Result.isFailure(effective)) {
     return yield* constraintRefusal(subject, [effective.failure]);
   }
-  const { ref, versionRange } = yield* resolveConfiguredEntry({
+  const resolved = yield* resolveConfiguredEntry({
     type,
     name,
     source,
@@ -221,31 +223,50 @@ const replacementStep = Effect.fn("Demote.replacementStep")(function* (
     // A replacement Pack contributes its own manifest in place of the authored one.
     selectionRange: type === "pack" ? undefined : effective.success.range,
   });
+  const { ref, versionRange } = resolved;
+  const evidence = "releaseAge" in resolved ? resolved.releaseAge : undefined;
   // The one place source authority is deliberately overridden.
   const common = {
     toStepFailure: conversion.toStepFailure,
+    plannedArtifact: registrySourceArtifact({
+      ref,
+      scope: (yield* WorkspaceLocation).scope,
+      change: "updated",
+    }),
     sourceReplacements: [{ type, name }],
     declaration: { name, versionRange },
   } as const;
-  switch (ref.type) {
-    case "skill":
-      return buildInstallOperation(yield* SkillManager, { ...common, ref });
-    case "mcp-server":
-      return buildInstallOperation(yield* McpServerManager, { ...common, ref });
-    case "subagent":
-      return buildInstallOperation(yield* SubagentManager, { ...common, ref });
-    case "rule":
-      return buildInstallOperation(yield* RuleManager, { ...common, ref });
-    case "hook":
-      return buildInstallOperation(yield* HookManager, { ...common, ref });
-    case "knowledge":
-      return buildInstallOperation(yield* KnowledgeManager, { ...common, ref });
-    case "pack": {
-      const conflicts = packMemberConflicts(ref, yield* readProposedGraph([ref]));
-      if (conflicts.length > 0) return yield* constraintRefusal(subject, conflicts);
-      return buildInstallOperation(yield* PackManager, { ...common, ref });
+  const operation = yield* Effect.gen(function* () {
+    switch (ref.type) {
+      case "skill":
+        return buildInstallOperation(yield* SkillManager, { ...common, ref });
+      case "mcp-server":
+        return buildInstallOperation(yield* McpServerManager, { ...common, ref });
+      case "subagent":
+        return buildInstallOperation(yield* SubagentManager, { ...common, ref });
+      case "rule":
+        return buildInstallOperation(yield* RuleManager, { ...common, ref });
+      case "hook":
+        return buildInstallOperation(yield* HookManager, { ...common, ref });
+      case "knowledge":
+        return buildInstallOperation(yield* KnowledgeManager, { ...common, ref });
+      case "pack": {
+        const conflicts = packMemberConflicts(ref, yield* readProposedGraph([ref]));
+        if (conflicts.length > 0) return yield* constraintRefusal(subject, conflicts);
+        return buildInstallOperation(yield* PackManager, { ...common, ref });
+      }
     }
-  }
+  });
+  return {
+    operation,
+    releaseAge:
+      evidence === undefined
+        ? undefined
+        : {
+            evaluatedAt: DateTime.formatIso(evaluation.evaluatedAt),
+            ...evidence,
+          },
+  };
 });
 
 // -----------------------------------------------------------------------------
@@ -290,7 +311,7 @@ const settleDemotion = Effect.fn("Demote.prepare")(function* (request: DemoteReq
   }
 
   const authoredDir = path.join(layout.authoredRoot(parsed.type), parsed.name);
-  const operation = yield* replacementStep(
+  const { operation, releaseAge } = yield* replacementStep(
     formatFqn(parsed),
     parsed.type,
     parsed.name,
@@ -334,6 +355,7 @@ const settleDemotion = Effect.fn("Demote.prepare")(function* (request: DemoteReq
       gerund: "Demoting",
     }),
     jobs: [{ concurrency: 1, steps: [step] }],
+    ...(releaseAge === undefined ? {} : { releaseAge }),
     riskConditions: [
       {
         level: "confirmable",

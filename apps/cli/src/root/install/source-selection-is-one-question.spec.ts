@@ -196,6 +196,24 @@ describe("Choosing what to install from a source", () => {
     }),
   );
 
+  it.effect("shows all choices that fit on the first page and describes the focused skill", () =>
+    Effect.gen(function* () {
+      const source = path.join(tempDir, "upstream");
+      const names = Array.from({ length: 12 }, (_, i) => `review-${String(i + 1)}`);
+      for (const name of names) writeSkill(path.join(source, "skills", name), name);
+      const screen = makeTestScreen({ interactive: true });
+      screen.state.script.keys.push(["down", "down", "escape"]);
+
+      yield* install(source, screen).pipe(Effect.flip);
+
+      const opening = screen.state.docs.find(({ doc }) =>
+        doc.includes("Select at least one skill"),
+      );
+      for (const name of names) expect(opening?.doc).toContain(name);
+      expect(screen.state.script.views[0]).toContain("The review-1 skill.");
+    }),
+  );
+
   it.effect("changes nothing when the question is cancelled", () =>
     Effect.gen(function* () {
       const screen = makeTestScreen({ interactive: true });

@@ -1,7 +1,8 @@
 import { AGENT_DESCRIPTORS } from "@agentxm/extension-model/unstable/agents/registry";
 import type { Prompt } from "effect/cli";
 import * as Option from "effect/Option";
-import { extensionSelectionPrompt } from "../../../cli-runtime/extension-selection-interaction-live.js";
+import { extensionSelection } from "../../../cli-runtime/extension-selection-interaction-live.js";
+import type { TerminalSize } from "../../../screen/index.js";
 import { applyChangesPrompt } from "../../../cli-runtime/resolve-plan-interaction-live.js";
 import {
   customSourcePrompt,
@@ -13,11 +14,11 @@ import {
 
 export const sampleAsks: ReadonlyArray<{
   readonly name: string;
-  readonly ask: (rows: number) => Prompt.Prompt<unknown>;
+  readonly ask: (size: TerminalSize) => Prompt.Prompt<unknown>;
 }> = [
   {
     name: "agents",
-    ask: (rows) =>
+    ask: ({ rows }) =>
       selectAgentsPrompt(
         {
           allAgents: [
@@ -44,7 +45,7 @@ export const sampleAsks: ReadonlyArray<{
   { name: "instruction-file", ask: () => customSourcePrompt },
   {
     name: "instruction-source",
-    ask: (rows) =>
+    ask: ({ rows }) =>
       instructionSourcePrompt(
         "AGENTS.md",
         [
@@ -65,8 +66,8 @@ export const sampleAsks: ReadonlyArray<{
   },
   {
     name: "toolkit",
-    ask: (rows) =>
-      extensionSelectionPrompt(
+    ask: (size) =>
+      extensionSelection(
         [
           {
             type: "pack",
@@ -90,7 +91,7 @@ export const sampleAsks: ReadonlyArray<{
             brings: [],
           },
         ],
-        rows,
-      ),
+        size,
+      ).prompt,
   },
 ];

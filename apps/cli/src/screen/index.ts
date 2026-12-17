@@ -90,7 +90,9 @@ export {
   moment,
   versionMove,
 } from "./grammar.js";
-export { displayWidth } from "./width.js";
+export { multiSelectOptions } from "./ask/prompt.js";
+export type { TerminalSize } from "./streams.js";
+export { displayWidth, truncateLine } from "./width.js";
 export { fieldsDoc, inventoryDoc, tableDoc, type ViewColumn } from "./view.js";
 export {
   errorDoc,

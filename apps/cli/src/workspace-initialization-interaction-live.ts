@@ -3,20 +3,12 @@ import {
   writeNote,
   count,
   headlineDoc,
+  multiSelectOptions,
   Output,
   askFailureFields,
   type AskFailure,
-  type AskFailureWording,
+  type QuestionCancelled,
 } from "./screen/index.js";
-/**
- * CLI implementation of the workspace-initialization interaction port.
- *
- * Owns the setup prompts and every piece of setup presentation wording: the
- * agent scan line, retired-agent warnings, the plan ledger, and the apply
- * gate. Prompt cancellations map into the kernel-owned
- * `WorkspaceInitializationCancelled`.
- */
-
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { Prompt } from "effect/cli";
@@ -28,14 +20,12 @@ import {
   type InstructionSourceChoice,
   type WorkspaceInitializationInteractionService,
 } from "@agentxm/workspace-features/configuration";
-import type { OperationRefused } from "@agentxm/workspace-kernel/operations";
 import { initTelemetryMode, initTelemetryNotice } from "./root/init/telemetry-notice.js";
 import { initAgentScanDoc, initPlanDoc } from "./root/init/view.js";
 
 const selectAgentsMessage = "Select agents to configure";
 const confirmInstructionSyncMessage = "Sync instructions to the selected agents?";
 const selectInstructionSourceMessage = "Instructions source";
-const customInstructionSourceMessage = "Instructions file name (relative to project root)";
 type PlanTarget = Parameters<WorkspaceInitializationInteractionService["confirmSetupPlan"]>[0];
 
 const confirmSetupPlanMessage = (target: PlanTarget) =>
@@ -48,16 +38,10 @@ const confirmSetupPlanMessage = (target: PlanTarget) =>
 /** Which agents the scan found, and which of them a person already chose. */
 type AgentFacts = Parameters<WorkspaceInitializationInteractionService["selectAgents"]>[0];
 
-/**
- * Workstation evidence alone does not enroll an agent in a project.
- * Effect adds two bulk actions, so keep at least one actual agent visible.
- */
 export const selectAgentsPrompt = (facts: AgentFacts, rows: number) => {
   const initial = new Set([...facts.configuredIds, ...facts.suggestedIds]);
   return Prompt.MultiSelect({
-    message: `${selectAgentsMessage}\n${String(initial.size)} preset. Space toggle, Enter submit`,
-    inverseSelection: "Invert",
-    maxPerPage: Math.max(3, Math.min(12, rows - 4)),
+    ...multiSelectOptions(`${selectAgentsMessage} (${String(initial.size)} preselected)`, rows),
     choices: facts.allAgents.map((agent) => ({
       title: agent.name,
       value: agent.id,
@@ -91,9 +75,9 @@ export const instructionSourcePrompt = (
   choices: ReadonlyArray<InstructionSourceChoice>,
   rows: number,
 ) =>
-  Prompt.Select({
+  Prompt.AutoComplete({
     message: selectInstructionSourceMessage,
-    maxPerPage: Math.max(2, Math.min(10, rows - 3)),
+    maxPerPage: Math.max(1, rows - 3),
     choices: [
       ...choices.map((choice) => ({
         title: `${choice.fileName}  ${choice.exists ? count(choice.lines, "line") : "new"}${choice.fileName === defaultFileName ? " (recommended)" : ""}`,
@@ -102,10 +86,14 @@ export const instructionSourcePrompt = (
       })),
       { title: "Other...", description: "type a file name", value: undefined },
     ],
-  });
+  }).pipe(
+    Prompt.flatMap((fileName) =>
+      fileName === undefined ? customSourcePrompt : Prompt.succeed(fileName),
+    ),
+  );
 
 export const customSourcePrompt = Prompt.String({
-  message: customInstructionSourceMessage,
+  message: "Instructions file name (relative to project root)",
   validate: (raw) => {
     const fileName = raw.trim();
     if (!fileName) return Effect.fail("Enter a file name, such as docs/AGENTS.md.");
@@ -115,25 +103,15 @@ export const customSourcePrompt = Prompt.String({
   },
 });
 
-const cancelled = (error: { readonly message: string }) =>
-  Effect.fail(new WorkspaceInitializationCancelled({ message: error.message }));
-
-const initWording: AskFailureWording = {
-  configuration: "Workspace interaction configuration could not be read.",
-  output: "The workspace setup interaction could not be displayed.",
-};
-
-/**
- * Carry a prompt-guard envelope into the feature's refusal; the
- * boundary conversion back is a field copy, so the rendered envelope stays
- * byte-identical. A cancellation passes through as itself.
- */
-const toInteractionFailure = (
-  error: AskFailure | WorkspaceInitializationCancelled,
-): OperationRefused | WorkspaceInitializationCancelled =>
-  error instanceof WorkspaceInitializationCancelled
-    ? error
-    : configurationRefused(askFailureFields(error, initWording));
+const toInteractionFailure = (error: AskFailure | QuestionCancelled) =>
+  error._tag === "QuestionCancelled"
+    ? new WorkspaceInitializationCancelled({ message: error.message })
+    : configurationRefused(
+        askFailureFields(error, {
+          configuration: "Workspace interaction configuration could not be read.",
+          output: "The workspace setup interaction could not be displayed.",
+        }),
+      );
 
 export const WorkspaceInitializationInteractionLive = Layer.effect(
   WorkspaceInitializationInteraction,
@@ -144,35 +122,17 @@ export const WorkspaceInitializationInteractionLive = Layer.effect(
       selectAgents: (facts) =>
         Effect.flatMap(screen.facts, ({ rows }) =>
           ask(screen, selectAgentsPrompt(facts, rows), { message: selectAgentsMessage }),
-        ).pipe(
-          Effect.catchTag("QuestionCancelled", cancelled),
-          Effect.mapError(toInteractionFailure),
-        ),
+        ).pipe(Effect.mapError(toInteractionFailure)),
       confirmInstructionSync: (options) =>
         ask(screen, instructionSyncPrompt(options), {
           message: confirmInstructionSyncMessage,
-        }).pipe(
-          Effect.catchTag("QuestionCancelled", cancelled),
-          Effect.mapError(toInteractionFailure),
-        ),
+        }).pipe(Effect.mapError(toInteractionFailure)),
       selectInstructionSource: ({ defaultFileName, choices }) =>
-        Effect.gen(function* () {
-          const { rows } = yield* screen.facts;
-          const source = yield* ask(
-            screen,
-            instructionSourcePrompt(defaultFileName, choices, rows),
-            {
-              message: selectInstructionSourceMessage,
-            },
-          );
-          return (
-            source ??
-            (yield* ask(screen, customSourcePrompt, { message: customInstructionSourceMessage }))
-          );
-        }).pipe(
-          Effect.catchTag("QuestionCancelled", cancelled),
-          Effect.mapError(toInteractionFailure),
-        ),
+        Effect.flatMap(screen.facts, ({ rows }) =>
+          ask(screen, instructionSourcePrompt(defaultFileName, choices, rows), {
+            message: selectInstructionSourceMessage,
+          }),
+        ).pipe(Effect.mapError(toInteractionFailure)),
       confirmSetupPlan: (target) =>
         Effect.gen(function* () {
           const notice = initTelemetryNotice(yield* initTelemetryMode);
@@ -185,10 +145,7 @@ export const WorkspaceInitializationInteractionLive = Layer.effect(
           return yield* ask(screen, initPlanPrompt(target), {
             message: confirmSetupPlanMessage(target),
           });
-        }).pipe(
-          Effect.catchTag("QuestionCancelled", cancelled),
-          Effect.mapError(toInteractionFailure),
-        ),
+        }).pipe(Effect.mapError(toInteractionFailure)),
       presentAgentScan: (scan) =>
         writeNote(screen, initAgentScanDoc(scan)).pipe(
           Effect.mapError((cause) =>

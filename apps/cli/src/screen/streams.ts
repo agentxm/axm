@@ -9,7 +9,7 @@ import * as PlatformError from "effect/PlatformError";
 import * as Context from "effect/Context";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
-interface TerminalSize {
+export interface TerminalSize {
   readonly columns: number;
   readonly rows: number;
 }

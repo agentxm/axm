@@ -90,17 +90,25 @@ describe("WorkspaceInitializationInteractionLive", () => {
     }),
   );
 
+  it.effect("filters instruction sources by typing and returns the matching file name", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness;
+      harness.script.keys.push([..."clau", "enter"]);
+      expect(yield* selectSource.pipe(Effect.provide(harness.layer))).toBe("CLAUDE.md");
+    }),
+  );
+
   it.effect("refuses a source file name outside the project", () =>
     Effect.gen(function* () {
       const harness = yield* makeHarness;
       for (const invalid of ["/etc/AGENTS.md", "C:\\AGENTS.md"]) {
-        harness.script.keys.push(["up", "enter"], [...invalid, "enter", "escape"]);
+        harness.script.keys.push(["up", "enter", ...invalid, "enter", "escape"]);
         expect(yield* selectSource.pipe(Effect.provide(harness.layer), Effect.flip)).toMatchObject({
           _tag: "WorkspaceInitializationCancelled",
         });
         expect(harness.script.views.at(-1)).toContain("Enter a path relative to the project root.");
       }
-      harness.script.keys.push(["up", "enter"], [..."docs/AGENTS.md", "enter"]);
+      harness.script.keys.push([..."other", "enter", ..."docs/AGENTS.md", "enter"]);
       expect(yield* selectSource.pipe(Effect.provide(harness.layer))).toBe("docs/AGENTS.md");
     }),
   );

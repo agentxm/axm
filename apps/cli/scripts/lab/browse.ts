@@ -25,7 +25,7 @@ export const browseFixtures = (fixtures: ReadonlyArray<GalleryFixture>, style: L
         title: "Prompt " + sample.name,
         value: () =>
           resolveSize(Option.none()).pipe(
-            Effect.flatMap(({ rows }) => Prompt.run(sample.ask(rows))),
+            Effect.flatMap((size) => Prompt.run(sample.ask(size))),
             Effect.flatMap((answer) => Console.log(Formatter.format(answer))),
             Effect.catchTag("QuitError", () => Console.log("Cancelled.")),
           ),

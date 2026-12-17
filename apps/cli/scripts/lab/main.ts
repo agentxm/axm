@@ -149,7 +149,7 @@ const askCommand = Command.make(
       const style = yield* paintStyle(flags);
       const theme = promptTheme(style.colors, style.glyphs === asciiGlyphs);
       if (steps.success.length === 0) {
-        const answer = yield* Prompt.run(sample.ask(terminal.rows)).pipe(
+        const answer = yield* Prompt.run(sample.ask(terminal)).pipe(
           Effect.provideService(Prompt.Theme, theme),
           Effect.result,
         );
@@ -157,7 +157,7 @@ const askCommand = Command.make(
           Result.isSuccess(answer) ? Formatter.format(answer.success) : "Cancelled.",
         );
       }
-      const run = yield* driveAsk(sample.ask(terminal.rows), steps.success, terminal).pipe(
+      const run = yield* driveAsk(sample.ask(terminal), steps.success, terminal).pipe(
         Effect.provideService(Prompt.Theme, theme),
       );
       if (Result.isFailure(run)) return yield* userError(run.failure);

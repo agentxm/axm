@@ -4,15 +4,21 @@ import { Prompt } from "effect/cli";
 import * as Effect from "effect/Effect";
 import * as Terminal from "effect/Terminal";
 import { systemError, isPlatformError } from "effect/PlatformError";
-import { type Channels, OutputWriteFailed, write } from "../streams.js";
+import { type Channels, type TerminalSize, OutputWriteFailed, write } from "../streams.js";
 import { QuestionCancelled } from "./question-cancelled.js";
+
+/** Leave room for the question, wrapped details and validation. Effect adds two bulk actions. */
+export const multiSelectOptions = (message: string, rows: number) => ({
+  message: `${message}  (Space toggles, Enter submits)`,
+  inverseSelection: "Invert",
+  maxPerPage: Math.max(3, rows - 6),
+});
 
 export const promptTheme = (colors: boolean, ascii: boolean) =>
   Prompt.makeTheme({
     // MultiSelect marks focus only with underline. Preserve it on a monochrome
     // terminal so Select All and Inverse Selection remain distinguishable.
     colors: true,
-    descriptionSeparator: "- ",
     ...(colors
       ? {}
       : { primaryColor: "", mutedColor: "", successColor: "", errorColor: "", submittedColor: "" }),
@@ -37,7 +43,7 @@ export const runPrompt = <A>(
   prompt: Prompt.Prompt<A>,
   terminal: Terminal.Terminal,
   channels: Channels,
-  size: Effect.Effect<{ readonly columns: number; readonly rows: number }>,
+  size: Effect.Effect<TerminalSize>,
   colors: boolean,
   ascii: boolean,
 ) =>

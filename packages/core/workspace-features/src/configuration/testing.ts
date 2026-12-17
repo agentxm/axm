@@ -188,11 +188,11 @@ export const WorkspaceInitializationInteractionTest = (
       Effect.sync(() => {
         state.presentAgentScanCalls.push(scan);
       }),
-    presentSetupPlan: (rows, settings) =>
+    presentSetupPlan: (rows, settings, willConfirm) =>
       Effect.gen(function* () {
         state.presentSetupPlanCalls.push(rows);
         if (overrides.presentSetupPlan !== undefined)
-          yield* overrides.presentSetupPlan(rows, settings);
+          yield* overrides.presentSetupPlan(rows, settings, willConfirm);
       }),
   } satisfies WorkspaceInitializationInteractionService);
 

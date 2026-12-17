@@ -1,0 +1,46 @@
+ ✔   Resolved mattpocock/skills
+ ✔   Found 27 skills across 2 categories
+
+↑↓ Move · Space Toggle ·
+Enter Continue · Esc Cancel
+✔ Select skills … code-review
+
+     Setting up axm-onboarding-test
+     Detected 7 agents on this computer
+
+↑↓ Move · Space Toggle ·
+Enter Continue · Esc Cancel
+✔ Select agents … Antigravity App
+✔ Project instructions … AGENTS.md
+(recommended)
+
+     Installation summary
+
+     Skill         code-review
+     Source        mattpocock/skills
+     Agent         Antigravity App
+     Destination   .agents/skills/
+                   code-review
+
+     Workspace changes
+
+ +   axm.json    Configure Antigravity
+                 App
+ +   axm.lock    Lock extension versions
+ ○   AGENTS.md   Sync when content is
+                 available
+
+     Workspace setup will remain if
+     installation fails.
+     Telemetry is off.
+
+✔ Set up project and install
+code-review? … yes
+
+ ✔   Installed code-review for
+     Antigravity App
+     .agents/skills/code-review
+
+Next
+     axm skills show code-review
+       Inspect this skill

@@ -2,6 +2,7 @@ import {
   ask,
   canPrompt,
   writeNote,
+  writeGap,
   writeResult,
   Output,
   askFailureFields,
@@ -74,9 +75,10 @@ export const ResolvePlanInteractionLive = Layer.effect(
             message: confirmApplyChangesMessage,
             suggestions: confirmationRecoverySuggestions(recovery, "interactive"),
           };
-          return (yield* ask(screen, applyChangesPrompt(subject), guard))
-            ? ("approved" as const)
-            : ("declined" as const);
+          yield* writeGap(screen);
+          const approved = yield* ask(screen, applyChangesPrompt(subject), guard);
+          yield* writeGap(screen);
+          return approved ? ("approved" as const) : ("declined" as const);
         }).pipe(
           Effect.catchTag("QuestionCancelled", () => Effect.succeed("cancelled" as const)),
           Effect.mapError(

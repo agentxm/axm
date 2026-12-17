@@ -125,10 +125,11 @@ export interface WorkspaceInitializationInteractionService {
   ) => Effect.Effect<boolean, WorkspaceInitializationCancelled | OperationRefused>;
   /** Present the agent scan summary. The implementation owns all wording. */
   readonly presentAgentScan: (scan: SetupAgentScan) => Effect.Effect<void, OperationRefused>;
-  /** Present the setup plan rows before confirmation. */
+  /** Present the setup plan, indicating whether an approval question follows. */
   readonly presentSetupPlan: (
     rows: ReadonlyArray<SetupPlanRow>,
     settings: Settings,
+    willConfirm: boolean,
   ) => Effect.Effect<void, OperationRefused>;
 }
 

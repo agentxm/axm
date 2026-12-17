@@ -829,13 +829,13 @@ const configureProjectWorkspace = (args: {
     ];
     const presented =
       Option.isSome(interaction) && (!nonInteractive || args.options.preview === true);
-    if (presented) yield* interaction.value.presentSetupPlan(plan, settings);
-    // Any external interaction retires the lockfile observation from planning.
     const unattended = args.options.yes === true || nonInteractive || Option.isNone(interaction);
+    const willConfirm = args.options.preview !== true && !unattended;
+    if (presented) yield* interaction.value.presentSetupPlan(plan, settings, willConfirm);
+    // Any external interaction retires the lockfile observation from planning.
     const confirmed =
-      args.options.preview === true || unattended
-        ? true
-        : yield* interaction.value.confirmSetupPlan(completing ? "instructions" : agentIds.length);
+      !willConfirm ||
+      (yield* interaction.value.confirmSetupPlan(completing ? "instructions" : agentIds.length));
     if (!confirmed) {
       return {
         settings: args.existingSettings,
@@ -921,15 +921,14 @@ const initializeUserWorkspace = (workspaceRoot: string, options: BootstrapOption
         detail: { _tag: "nativeOutputConcern", concern },
       })),
     ];
+    const willConfirm =
+      options.preview !== true &&
+      options.yes !== true &&
+      !nonInteractive &&
+      Option.isSome(interaction);
     if (Option.isSome(interaction) && (!nonInteractive || options.preview === true))
-      yield* interaction.value.presentSetupPlan(plan, settings);
-    const confirmed =
-      options.preview === true ||
-      options.yes === true ||
-      nonInteractive ||
-      Option.isNone(interaction)
-        ? true
-        : yield* interaction.value.confirmSetupPlan(agentIds.length);
+      yield* interaction.value.presentSetupPlan(plan, settings, willConfirm);
+    const confirmed = !willConfirm || (yield* interaction.value.confirmSetupPlan(agentIds.length));
     if (!confirmed) {
       return {
         settings: createDefaultSettings(),

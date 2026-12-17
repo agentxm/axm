@@ -12,7 +12,12 @@ import * as Option from "effect/Option";
 
 import * as Terminal from "effect/Terminal";
 import { defineSpecification } from "@agentxm/specification-metadata";
-import { ResolvePlanInteraction, type Plan } from "@agentxm/workspace-kernel/operations";
+import {
+  InstallSelectionInteraction,
+  ResolvePlanInteraction,
+  type Plan,
+} from "@agentxm/workspace-kernel/operations";
+import { InstallSelectionLive } from "../cli-runtime/extension-selection-interaction-live.js";
 import { ResolvePlanInteractionLive } from "../cli-runtime/resolve-plan-interaction-live.js";
 
 import { TestFlagsLayer } from "../cli-flags/index.js";
@@ -29,7 +34,7 @@ export const specification = defineSpecification({
   requirement: "cli/interactions-retain-context-and-disposition",
   title: "Interactions retain their context and outcome",
   statement:
-    "AXM shall preserve review and required-action context before interaction controls, append each accepted answer or cancellation and each wait's truthful disposition, and keep input and foreground ownership exclusive while other observed work advances or settles.",
+    "AXM shall preserve review and required-action context before interaction controls, append each accepted answer or cancellation and each wait's truthful disposition, and keep input and foreground ownership exclusive while other observed work advances or settles. In normal interactive installs, AXM shall separate discovery, selection, review and outcome with one blank line between groups, keep keyboard hints beside their prompt, and align destination paths beneath the install summary.",
   class: "human-factors",
   role: "experience",
   goals: ["actionable-diagnostics", "safe-repetition"],
@@ -62,6 +67,38 @@ const harness = (quiet = false) =>
   });
 
 describe("durable interactions", () => {
+  it.effect("keeps discovery, the skill picker and the outcome in separate groups", () =>
+    Effect.gen(function* () {
+      const h = yield* harness();
+      const layer = Layer.provideMerge(InstallSelectionLive, h.layer);
+      yield* Effect.gen(function* () {
+        const screen = yield* Output;
+        const selection = yield* InstallSelectionInteraction;
+        yield* h.terminal.inputKey("space");
+        yield* h.terminal.inputKey("enter");
+        yield* selection.select(
+          [
+            {
+              type: "skill",
+              name: "review",
+              description: Option.none(),
+              group: Option.none(),
+              brings: [],
+            },
+          ],
+          "acme/skills",
+        );
+        yield* writeNote(screen, [textFormat.headline({ tone: "ok", text: "Installed review" })]);
+        const terminal = yield* makeTerminalReplay({ rows: 16, convertEol: true });
+        yield* replayBytes(terminal, h.streams.state.stderr.join(""));
+        const text = terminalTranscript(terminal);
+        expect(text).toMatch(
+          /Resolved acme\/skills\n[^\n]*Found 1 skill\n\n[^\n]*Move.*Esc Cancel\n[^\n]*Select skills.*review\n\n[^\n]*Installed review/u,
+        );
+      }).pipe(Effect.provide(layer), Effect.scoped);
+    }),
+  );
+
   it.effect.each([
     {
       level: "confirmable",

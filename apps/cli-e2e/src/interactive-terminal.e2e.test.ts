@@ -141,24 +141,38 @@ describe.skipIf(!ptyIsSupported)("axm prompts under a pseudo-terminal", () => {
     const result = await runCliUnderPty(["skills", "install", source, "--all"], {
       cwd,
       home,
-      env: { PATH: tempDir("axm-pty-path-") },
+      env: { PATH: tempDir("axm-pty-path-"), AXM_TELEMETRY: "0" },
       columns: 86,
       rows: 24,
       actions: [
-        { awaiting: "Which agents should receive 2 skills?" },
+        { awaiting: "Select agents" },
         { send: Keys.enter.sequence },
-        { awaiting: "How should AXM manage project instructions?" },
+        { awaiting: "Project instructions" },
         { send: Keys.enter.sequence },
-        { awaiting: "Set up this project and install 2 skills?" },
+        { awaiting: "Set up project and install 2 skills?" },
         { send: "y" },
       ],
     });
     expect(result.exitCode, result.transcript).toBe(0);
     expect(result.transcript).toContain("Codemaker unavailable for project skills");
-    const [before] = result.transcript.split("Set up this project and install 2 skills?", 2);
-    expect(before).toContain("Install draft and review");
+    const [before] = result.transcript.split("Set up project and install 2 skills?", 2);
+    expect(before).toMatch(/Skills\s+draft and review/u);
+    expect(before).toMatch(/Workspace changes\s+\+\s+axm\.json\s+Configure Claude Code/u);
+    expect(before).toMatch(/Telemetry is off\.\n\n/u);
+    expect(before).toMatch(/AGENTS\.md \(recommended\)\n\n[^\n]*Installation summary/u);
     expect(before).toContain(".claude/skills/");
-    expect(result.transcript).toContain("Installed 2 skills for Claude Code");
+    // A slower install can emit progress before the receipt.
+    expect(result.transcript).toMatch(/install 2 skills\?[^\n]*yes\n\n[^\n]/u);
+    expect(result.transcript).toContain(
+      [
+        "Installed 2 skills for Claude Code",
+        "     draft and review",
+        "     .agents/skills/",
+        "     .claude/skills/",
+        "",
+        "Next",
+      ].join("\n"),
+    );
     expect(result.transcript).toContain("axm skills list");
     expect(JSON.parse(fs.readFileSync(path.join(cwd, "axm.json"), "utf8"))).toMatchObject({
       agents: ["claude-code"],
@@ -183,7 +197,7 @@ describe.skipIf(!ptyIsSupported)("axm prompts under a pseudo-terminal", () => {
       columns: 60,
       rows: 16,
       actions: [
-        { awaiting: "Select skills to install" },
+        { awaiting: "Select skills" },
         { send: Keys.down.sequence },
         { send: Keys.down.sequence },
         { send: Keys.interrupt.sequence },
@@ -206,7 +220,7 @@ describe.skipIf(!ptyIsSupported)("axm prompts under a pseudo-terminal", () => {
       columns: 80,
       rows: 30,
       actions: [
-        { awaiting: "Select agents to configure" },
+        { awaiting: "Select agents" },
         { send: Keys.down.sequence },
         { send: Keys.down.sequence },
         { send: Keys.space.sequence },
@@ -239,12 +253,12 @@ describe.skipIf(!ptyIsSupported)("setup's instructions source under a pseudo-ter
       columns: 100,
       rows: 30,
       actions: [
-        { awaiting: "Select agents to configure" },
+        { awaiting: "Select agents" },
         { send: Keys.down.sequence },
         { send: Keys.down.sequence },
         { send: Keys.space.sequence },
         { send: Keys.enter.sequence },
-        { awaiting: "How should AXM manage project instructions?" },
+        { awaiting: "Project instructions" },
         // Up wraps to unmanaged, then the custom file choice.
         { send: Keys.up.sequence },
         { send: Keys.up.sequence },

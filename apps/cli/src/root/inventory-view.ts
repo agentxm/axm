@@ -4,6 +4,7 @@ import {
   ABSENT,
   conditionDoc,
   type FormatLine,
+  type Span,
   agentOutcome,
   count,
   type Text,
@@ -38,6 +39,12 @@ const isInstallableExtensionType = (type: string): type is InstallableExtensionT
 /** An extension type in its tint; a type this CLI does not know stays plain. */
 export const extensionTypeText = (type: string): Text =>
   isInstallableExtensionType(type) ? [{ text: type, tint: extensionTypeTints[type] }] : type;
+
+export const extensionTypeHeading = (type: InstallableExtensionType, text: string): Span => ({
+  text,
+  tint: extensionTypeTints[type],
+  bold: true,
+});
 
 /** Facts every inventory row carries, whatever its extension type. */
 interface InventoryRowFacts {

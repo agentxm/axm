@@ -25,9 +25,10 @@ import {
   askFailureFields,
   choiceDescription,
   count,
-  headlineDoc,
+  discoveryDoc,
+  writeGap,
   list,
-  multiSelectHelp,
+  writeMultiSelectHelp,
   multiSelectOptions,
   Output,
   writeNote,
@@ -89,13 +90,8 @@ const candidateChoices = (
 };
 
 const groupSummary = (candidates: ReadonlyArray<InstallSelectionCandidate>) => {
-  const sizes = new Map<string, number>();
-  for (const { group } of candidates) {
-    if (Option.isSome(group)) sizes.set(group.value, (sizes.get(group.value) ?? 0) + 1);
-  }
-  if (sizes.size <= 1) return "";
-  if (sizes.size > 4) return ` in ${String(sizes.size)} groups`;
-  return ` in ${list([...sizes].map(([group, size]) => `${group} (${String(size)})`))}`;
+  const categories = new Set(candidates.flatMap(({ group }) => Option.toArray(group)));
+  return categories.size > 1 ? ` across ${count(categories.size, "category", "categories")}` : "";
 };
 
 /** One question across all offered types, with the same subject in unattended guidance. */
@@ -110,7 +106,7 @@ export const extensionSelection = (
     types.length === 1 && first !== undefined ? extensionTypePresentation(first) : undefined;
   const noun = single?.noun ?? { singular: "extension", plural: "extensions" };
   const flag = single === undefined ? "their per-type flags" : `--${single.selectorFlag}`;
-  const message = `Select ${noun.plural} to install`;
+  const message = `Select ${noun.plural}`;
   const offered = types
     .map((type) => {
       const { singular, plural } = extensionTypePresentation(type).noun;
@@ -121,8 +117,7 @@ export const extensionSelection = (
       );
     })
     .join(", ");
-  const summary =
-    single === undefined ? offered : offered + groupSummary(candidates).replace(/\p{Cc}/gu, "?");
+  const summary = single === undefined ? offered : offered + groupSummary(candidates);
   return {
     summary,
     prompt: Prompt.MultiSelect({
@@ -150,11 +145,11 @@ export const InstallSelectionLive = Layer.effect(InstallSelectionInteraction)(
           );
           const resolved = `Resolved ${publicInstallSource(source)}`;
           yield* writeNote(screen, [
-            ...(screen.quiet ? [] : headlineDoc("ok", resolved)),
-            ...headlineDoc("ok", `Found ${summary}`),
-            ...headlineDoc("dim", multiSelectHelp(screen.promptTheme)),
+            ...(screen.quiet ? [] : discoveryDoc(resolved)),
+            ...discoveryDoc(`Found ${summary}`),
           ]);
-          return yield* ask(screen, prompt, guard);
+          yield* writeMultiSelectHelp(screen);
+          return yield* ask(screen, prompt, guard).pipe(Effect.tap(() => writeGap(screen)));
         }).pipe(
           Effect.mapError((error) =>
             error._tag === "QuestionCancelled"

@@ -22,7 +22,7 @@ export const specification = defineSpecification({
   requirement: "cli/install/source-selection-is-one-question",
   title: "Choosing what to install from a source is one question",
   statement:
-    "Where a prompt can open and an install request leaves open what to take from a source, AXM shall identify the source when safe to display, state how many extensions of each type it offers, and ask one question listing all choices, Packs first. AXM shall distinguish types in a mixed list and same-name skills by source path, keep focused descriptions within the space left on the row, and show the extensions a picked Pack brings as included without counting them among those picked. AXM shall require at least one selection and leave workspace state unchanged on cancellation.",
+    "Where a prompt can open and an install request leaves open what to take from a source, AXM shall identify the source when safe to display, state how many extensions of each type it offers and the category count for a single type spanning multiple categories, and ask one question listing all choices, Packs first. AXM shall distinguish types in a mixed list and same-name skills by source path, keep focused descriptions within the space left on the row, and show the extensions a picked Pack brings as included without counting them among those picked. AXM shall require at least one selection and leave workspace state unchanged on cancellation.",
   class: "human-factors",
   role: "experience",
   goals: ["extension-adoption", "workspace-intent-fidelity"],
@@ -175,14 +175,12 @@ describe("Choosing what to install from a source", () => {
       const output = rendered(screen.state);
       expect(output).toContain(`Resolved ${source}`);
       expect(output).toContain("Found 1 pack, 2 skills, 1 rule");
-      expect(output.indexOf("Found 1 pack")).toBeLessThan(
-        output.indexOf("Select extensions to install"),
-      );
+      expect(output.indexOf("Found 1 pack")).toBeLessThan(output.indexOf("Select extensions"));
       expect(screen.state.script.views).toHaveLength(1);
       const view = screen.state.script.views[0];
       for (const fact of [
         "Select all 4 extensions",
-        "Select extensions to install",
+        "Select extensions",
         "Packs/kit",
         "includes skill review",
         "Skills/lint",
@@ -212,7 +210,7 @@ describe("Choosing what to install from a source", () => {
 
       yield* install(source, screen).pipe(Effect.flip);
 
-      const opening = screen.state.docs.find(({ doc }) => doc.includes("Select skills to install"));
+      const opening = screen.state.docs.find(({ doc }) => doc.includes("Select skills"));
       for (const name of names) expect(opening?.doc).toContain(name);
       expect(screen.state.script.views[0]).toContain("The review-1 skill.");
     }),
@@ -237,6 +235,7 @@ describe("Choosing what to install from a source", () => {
       screen.state.script.keys.push(["down", "down", "down", "down", "space", "enter"]);
       yield* install(source, screen);
       const view = screen.state.script.views[0];
+      expect(rendered(screen.state)).toContain("Found 3 skills across 2 categories");
       expect(view).toContain("one/review");
       expect(view).toContain("two/review");
       expect(view).toContain("draft");

@@ -304,8 +304,6 @@ const body = <R>(args: InstallCommandArgs<R>) =>
         scope,
         subject,
         skillAgents,
-        source:
-          selected.kind === "bundled" ? "Bundled AXM skill" : publicInstallSource(selected.source),
         preview: (settings) =>
           proposed(settings).pipe(
             Effect.provideContext(context),
@@ -316,7 +314,17 @@ const body = <R>(args: InstallCommandArgs<R>) =>
                 cause,
               }),
             ),
-            Effect.flatMap(({ execution }) => reviewInstallPlan(execution.plan, labels)),
+            Effect.flatMap(({ execution }) =>
+              reviewInstallPlan(execution.plan, {
+                labels,
+                skills,
+                agents: settings.agents ?? [],
+                source:
+                  selected.kind === "bundled"
+                    ? "Bundled AXM skill"
+                    : publicInstallSource(selected.source),
+              }),
+            ),
           ),
       }),
     );

@@ -1,4 +1,8 @@
-import { extensionTypeToPlural } from "@agentxm/extension-model/unstable/extensions";
+import * as Arr from "effect/Array";
+import {
+  extensionTypePluralLabels,
+  extensionTypeToPlural,
+} from "@agentxm/extension-model/unstable/extensions";
 import type { InstallableExtensionType } from "@agentxm/extension-model/unstable/extensions/installable-types";
 import type {
   ExtensionListDocument,
@@ -15,6 +19,8 @@ import {
 import {
   ABSENT,
   PROSE_SEPARATOR,
+  emphatic,
+  list,
   count,
   day,
   inventoryDoc,
@@ -25,14 +31,15 @@ import {
   type Text,
   type ViewColumn,
 } from "../../screen/index.js";
-import { extensionTypeText } from "../inventory-view.js";
+import { agentDisplayName } from "../../operation-view.js";
+import { extensionTypeHeading } from "../inventory-view.js";
 
 type ListItem = ExtensionListDocument["items"][number];
 
 const itemRef = (item: ListItem) => item.fqn ?? `${extensionTypeToPlural[item.type]}/${item.name}`;
 
 interface ListTableRow {
-  readonly extension: string;
+  readonly extension: Text;
   readonly type: InstallableExtensionType;
   readonly management: ListItem["management"];
   readonly installed: boolean | null;
@@ -44,10 +51,11 @@ interface ListTableRow {
   readonly guidance: string;
   readonly configuredAgents: string;
   readonly observedAgents: string;
+  readonly observedCount: number;
 }
 
 /** What `axm lint` reports on: an installation desired state no longer reaches, or one that is missing. */
-const lintExplains = (row: ListTableRow): boolean =>
+const lintExplains = (row: Pick<ListTableRow, "management" | "installed">): boolean =>
   row.management === "leftover" || !row.installed;
 
 const needsAttention = (row: ListTableRow): boolean =>
@@ -56,92 +64,95 @@ const needsAttention = (row: ListTableRow): boolean =>
 const attention = (value: string, flagged: boolean): Text =>
   flagged ? [{ text: value, tone: "warn" }] : value;
 
-/** How desired state explains a row, in the word a table cell can carry. */
-const managementWord = (management: ListItem["management"]): string => {
-  switch (management) {
-    case "configured":
-      return "managed";
-    case "implicit":
-      return "from a pack";
-    case "leftover":
-      return "leftover";
-    case "undeclared":
-      return "not added";
-    case "unmanaged":
-      return "outside AXM";
-  }
+const managementLabels: Readonly<Record<ListItem["management"], string>> = {
+  configured: "direct",
+  implicit: "via pack",
+  leftover: "leftover",
+  undeclared: "not added",
+  unmanaged: "unmanaged",
 };
 
-/**
- * One row's local state: how desired state explains it, then whatever departs
- * from an ordinary installed and enabled extension. What needs attention is
- * toned so it stands out in the row the gutter mark points at.
- */
-const stateText = (row: ListTableRow): Text => {
-  const warn = (text: string): Span => ({ text, tone: "warn" });
-  const parts: ReadonlyArray<Span> = [
-    row.management === "leftover" ? warn("leftover") : { text: managementWord(row.management) },
-    ...(row.installed === false ? [warn("missing")] : []),
-    ...(row.installed === null ? [warn("install unknown")] : []),
-    ...(row.enabled === false ? [{ text: "disabled" }] : []),
-  ];
+const statusText = (row: ListTableRow): Text => {
+  const parts: Span[] = [];
+  if (row.management === "leftover") parts.push({ text: "unexpected", tone: "warn" });
+  if (row.installed === false) parts.push({ text: "missing", tone: "warn" });
+  if (row.installed === null) parts.push({ text: "unknown", tone: "warn" });
+  if (row.enabled === false) parts.push({ text: "disabled", tone: "dim" });
   return parts.flatMap((part, index) => (index === 0 ? [part] : [{ text: PROSE_SEPARATOR }, part]));
 };
 
-/** The agents a column lists, stated once when every row lists the same ones. */
-const agentsFact =
-  (verb: string, emptyFact: string | undefined) =>
-  (agents: string): Text | undefined =>
-    agents === ABSENT ? emptyFact : `${verb} ${agents}`;
+const extensionText = (item: ListItem): Text => {
+  const ref = itemRef(item);
+  const split = ref.lastIndexOf("/") + 1;
+  return split === 0
+    ? ref
+    : [{ text: ref.slice(0, split), tone: "dim" }, { text: ref.slice(split) }];
+};
 
-const ExtensionListColumns = [
-  {
-    header: "Extension",
-    role: "name",
-    priority: "required",
-    value: (row: ListTableRow) => row.extension,
-  },
-  {
-    header: "Type",
-    priority: "optional",
-    value: (row: ListTableRow) => extensionTypeText(row.type),
-  },
-  { header: "State", priority: "required", value: stateText },
-  { header: "Version", priority: "required", value: (row: ListTableRow) => row.version },
-  { header: "Source", priority: "optional", value: (row: ListTableRow) => row.source },
-  {
-    header: "Configured agents",
-    priority: "optional",
-    value: (row: ListTableRow) => row.configuredAgents,
-    whenUniform: (row: ListTableRow) =>
-      agentsFact("configured for", "no agents configured")(row.configuredAgents),
-  },
-  {
-    header: "Observed agents",
-    priority: "optional",
-    value: (row: ListTableRow) => row.observedAgents,
-    // Observing nothing is the ordinary case, so it goes unsaid.
-    whenUniform: (row: ListTableRow) => agentsFact("observed in", undefined)(row.observedAgents),
-  },
-  {
-    header: "Assessment",
-    priority: "required",
-    value: (row: ListTableRow) =>
-      attention(
-        row.state === "not-checked"
-          ? "not checked"
-          : row.state === "not-applicable"
-            ? "not applicable"
-            : row.state === "available"
-              ? "update available"
-              : row.state === "changed"
-                ? "source changed"
-                : row.lifecycle || row.state,
-        row.state === "deprecated" || row.state === "archived",
-      ),
-  },
-  { header: "Guidance", priority: "optional", value: (row: ListTableRow) => row.guidance },
-] satisfies ReadonlyArray<ViewColumn<ListTableRow>>;
+const agentNames = (ids: ReadonlyArray<string>) =>
+  list([...new Set(ids)].map(agentDisplayName)) || ABSENT;
+
+const observedFact = (row: ListTableRow, verbose: boolean) => {
+  if (row.observedCount === 0) return undefined;
+  return verbose || row.observedCount <= 5
+    ? `Observed in ${row.observedAgents}`
+    : `Observed in ${count(row.observedCount, "agent")} (names with --verbose)`;
+};
+
+const extensionListColumns = (verbose: boolean) =>
+  [
+    {
+      header: "Extension",
+      role: "name",
+      priority: "required",
+      value: (row: ListTableRow) => row.extension,
+    },
+    {
+      header: "Management",
+      priority: "required",
+      value: (row: ListTableRow): Text => [{ text: managementLabels[row.management], tone: "dim" }],
+    },
+    { header: "Version", priority: "required", value: (row: ListTableRow) => row.version },
+    {
+      header: "Source",
+      priority: "optional",
+      value: (row: ListTableRow): Text => [{ text: row.source, tone: "dim" }],
+    },
+    { header: "Status", priority: "required", value: statusText },
+    {
+      header: "Configured agents",
+      priority: "optional",
+      value: (row: ListTableRow) => row.configuredAgents,
+      whenUniform: (row: ListTableRow) =>
+        row.configuredAgents === ABSENT
+          ? "No agents configured"
+          : `Configured for ${row.configuredAgents}`,
+    },
+    {
+      header: "Observed agents",
+      priority: "optional",
+      value: (row: ListTableRow) => row.observedAgents,
+      whenUniform: (row: ListTableRow) => observedFact(row, verbose),
+    },
+    {
+      header: "Assessment",
+      priority: "required",
+      value: (row: ListTableRow) =>
+        attention(
+          row.state === "not-checked"
+            ? "not checked"
+            : row.state === "not-applicable"
+              ? "not applicable"
+              : row.state === "available"
+                ? "update available"
+                : row.state === "changed"
+                  ? "source changed"
+                  : row.lifecycle || row.state,
+          row.state === "deprecated" || row.state === "archived",
+        ),
+    },
+    { header: "Guidance", priority: "optional", value: (row: ListTableRow) => row.guidance },
+  ] satisfies ReadonlyArray<ViewColumn<ListTableRow>>;
 
 const guidanceFor = (item: ListItem): string => {
   if (item.assessment.state === "unknown")
@@ -186,7 +197,7 @@ const sourceText = (source: ListItem["source"]): string => {
 };
 
 const toRow = (item: ListItem): ListTableRow => ({
-  extension: itemRef(item),
+  extension: extensionText(item),
   type: item.type,
   management: item.management,
   installed: item.installed,
@@ -199,43 +210,29 @@ const toRow = (item: ListItem): ListTableRow => ({
     ...(item.assessment.archival === undefined ? [] : ["archived"]),
   ].join(", "),
   guidance: guidanceFor(item),
-  configuredAgents: item.agents.configured.join(", ") || ABSENT,
-  observedAgents: item.agents.observed.join(", ") || ABSENT,
+  configuredAgents: agentNames(item.agents.configured),
+  observedAgents: agentNames(item.agents.observed),
+  observedCount: new Set(item.agents.observed).size,
 });
 
-/** The inventory's closing facts: how many, and how many are enabled. */
-const inventorySentence = (rows: ReadonlyArray<ListTableRow>): ReadonlyArray<Text> => [
-  count(rows.length, "extension"),
-  `${String(rows.filter((row) => row.enabled === true).length)} enabled`,
-];
-
-/**
- * When a row is flagged, how many need attention, and the command that
- * explains the local ones.
- */
-const attentionSentence = (rows: ReadonlyArray<ListTableRow>): ReadonlyArray<Text> => {
+const inventorySummary = (rows: ReadonlyArray<ListTableRow>): ReadonlyArray<Text> => {
   const flagged = rows.filter(needsAttention).length;
-  return flagged === 0
-    ? []
-    : [
-        [
-          {
-            text: `${String(flagged)} ${flagged === 1 ? "needs" : "need"} attention`,
-            tone: "warn",
-          },
-        ] satisfies Text,
-      ];
+  const enabled = rows.filter((row) => row.enabled === true).length;
+  return [
+    emphatic(count(rows.length, "extension")),
+    flagged > 0
+      ? attention(`${String(flagged)} ${flagged === 1 ? "needs" : "need"} attention`, true)
+      : enabled === rows.length
+        ? "All enabled"
+        : `${String(enabled)} enabled`,
+  ];
 };
 
 /** Inspect a specific affected source when there is one. */
-const listNext = (
-  items: ReadonlyArray<ListItem>,
-  rows: ReadonlyArray<ListTableRow>,
-): ReadonlyArray<FailureSuggestedAction> => {
-  const index = rows.findIndex(lintExplains);
-  const item = items[index];
+const listNext = (items: ReadonlyArray<ListItem>): ReadonlyArray<FailureSuggestedAction> => {
+  const item = items.find(lintExplains);
   const scope =
-    items[0]?.scope === "user" ? [recoveryOption("--scope", publicRecoveryValue("user"))] : [];
+    item?.scope === "user" ? [recoveryOption("--scope", publicRecoveryValue("user"))] : [];
   if (item === undefined) return [];
   return [
     { description: "Diagnose local issues", invocation: { command: ["lint"], arguments: scope } },
@@ -295,19 +292,37 @@ const emptyFilteredInventory = (
 });
 
 /**
- * `axm list` for a person: one table whose rows that need attention carry a
- * mark and a toned cell, and the summary sentence after it.
+ * A single grid keeps columns aligned across type groups. Shared observations
+ * can cover dozens of agents, so state them once per group when possible.
  */
 export const listDoc = (options: {
   readonly items: ReadonlyArray<ListItem>;
   readonly filter: ExtensionListFilter;
+  readonly verbose?: boolean;
   /** How much of the inventory a filtered listing could assess. */
   readonly coverage?: ExtensionListDocument["coverage"];
   readonly emptyState?: EmptyInventory;
   /** Conditions about the inventory, such as observations it could not make. */
   readonly conditions?: ReadonlyArray<FormatLine>;
 }): Lines => {
-  const rows = options.items.map(toRow);
+  const groups = Object.values(Arr.groupBy(options.items.map(toRow), (row) => row.type));
+  const rows = groups.flat();
+  const verbose = options.verbose === true;
+  const groupObservations =
+    groups.length > 1 &&
+    rows.some((row) => row.observedAgents !== rows[0]?.observedAgents) &&
+    groups.every((group) => group.every((row) => row.observedAgents === group[0].observedAgents));
+  const headings = new Map<ListTableRow, Text>();
+  for (const group of groups) {
+    const first = group[0];
+    const label = extensionTypePluralLabels[extensionTypeToPlural[first.type]];
+    const title = extensionTypeHeading(first.type, `${label} (${String(group.length)})`);
+    const observed = groupObservations ? observedFact(first, verbose) : undefined;
+    headings.set(
+      first,
+      observed === undefined ? [title] : [title, { text: `\n${observed}`, tone: "dim" }],
+    );
+  }
   const coverage = options.coverage;
   const empty =
     options.filter === "all"
@@ -315,16 +330,19 @@ export const listDoc = (options: {
       : emptyFilteredInventory(options.filter, coverage);
   return inventoryDoc({
     rows,
-    columns:
-      options.filter === "all"
-        ? ExtensionListColumns.filter(
-            (column) => column.header !== "Assessment" && column.header !== "Guidance",
-          )
-        : ExtensionListColumns,
-    ...(coverage === undefined ? { summaryTail: attentionSentence(rows) } : {}),
+    groupHeading: (row) => headings.get(row),
+    hiddenHint: "Show with --verbose",
+    columns: extensionListColumns(verbose)
+      .filter(({ header }) => {
+        if (header === "Observed agents" && groupObservations) return false;
+        if (header === "Status") return rows.some((row) => statusText(row).length > 0);
+        if (header === "Assessment" || header === "Guidance") return options.filter !== "all";
+        return true;
+      })
+      .map((column) => (verbose ? { ...column, priority: "required" as const } : column)),
     summary:
       coverage === undefined
-        ? inventorySentence(rows)
+        ? inventorySummary(rows)
         : [
             count(
               rows.filter((row) => row.state !== "unknown").length,
@@ -336,7 +354,7 @@ export const listDoc = (options: {
           ],
     mark: (row) => (needsAttention(row) ? "warn" : undefined),
     ...(options.conditions === undefined ? {} : { conditions: options.conditions }),
-    next: coverage === undefined ? listNext(options.items, rows) : [],
+    next: coverage === undefined ? listNext(options.items) : [],
     empty,
   });
 };

@@ -30,16 +30,14 @@ const item = (ref: string, type: ListItem["type"], facts: Partial<ListItem> = {}
  * An inventory that points at the row needing attention (*Interaction
  * patterns*, board `A · Read`, frame *Inventory table*).
  *
- * Types carry their tint, the leftover row carries a warning mark in the
- * gutter and a toned state cell, the disabled server says so in its state,
- * and agent columns no row fills leave the table for the summary, which
- * counts what needs attention and names `axm lint`, which reports leftovers.
+ * Groups share columns. A leftover carries a warning, a disabled server
+ * retains its management, and a pack member is distinguished from both.
  */
 const aReadInventoryTable: Lines = listDoc({
   filter: "all",
   items: [
     item("@acme/skills/code-review", "skill", { version: "1.4.0" }),
-    item("@acme/skills/triage", "skill", { version: "2.0.1" }),
+    item("@acme/skills/triage", "skill", { version: "2.0.1", management: "implicit" }),
     item("@acme/subagents/reviewer", "subagent", { version: "0.9.0" }),
     item("@acme/packs/review-kit", "pack", { version: "2.1.0", enabled: null }),
     item("github", "mcp-server", { enabled: false, source: { kind: "path", locator: "./github" } }),

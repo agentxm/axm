@@ -24,6 +24,7 @@ import { WorkspaceLocation } from "@agentxm/workspace-kernel/workspace-state";
 import { inspectionFailureToAppError } from "../../feature-errors.js";
 import { inventoryDiagnosticsDoc } from "../inventory-view.js";
 import { listDoc } from "./view.js";
+import { Verbosity } from "../../cli-flags/index.js";
 import { scopeFlag } from "../../cli-flags/scope-flag.js";
 import { withRuntime, withWorkspace } from "../../runtime.js";
 
@@ -91,6 +92,7 @@ export const handleList = Effect.fn("List.handle")(function* (args: ListHandlerA
     screen,
     listDoc({
       items: result.items,
+      verbose: (yield* Verbosity).isAtLeast("verbose"),
       filter,
       ...(coverage === undefined ? {} : { coverage }),
       ...(emptyState === undefined ? {} : { emptyState }),

@@ -1,33 +1,41 @@
+6 extensions · 1 needs attention
+No agents configured
+
+Skills (3)
+
      @acme/skills/code-review
-     State    managed
-     Version  1.4.0
+     Management  direct
+     Version     1.4.0
 
      @acme/skills/triage
-     State    managed
-     Version  2.0.1
-
-     @acme/subagents/reviewer
-     State    managed
-     Version  0.9.0
-
-     @acme/packs/review-kit
-     State    managed
-     Version  2.1.0
-
-     github
-     State    managed, disabled
-     Version  1.0.0
+     Management  via pack
+     Version     2.0.1
 
  ▲   @legacy/skills/changelog
-     State    leftover
-     Version  0.3.0
+     Management  leftover
+     Version     0.3.0
+     Status      unexpected
 
-     Not shown at this width: Type,
-     Source. A wider terminal shows
-     them.
+Subagents (1)
 
-6 extensions, 3 enabled, no agents
-configured, 1 needs attention
+     @acme/subagents/reviewer
+     Management  direct
+     Version     0.9.0
+
+Packs (1)
+
+     @acme/packs/review-kit
+     Management  direct
+     Version     2.1.0
+
+MCP Servers (1)
+
+     github
+     Management  direct
+     Version     1.0.0
+     Status      disabled
+
+     Source · Show with --verbose
 
 Next
      axm lint   Diagnose local issues

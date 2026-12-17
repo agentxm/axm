@@ -1,12 +1,28 @@
 import * as textFormat from "./paint-text.js";
 import { describe, expect, it } from "vitest";
 
+import { asciiGlyphs, unicodeGlyphs } from "./glyphs.js";
 import type { Lines } from "./doc.js";
 import { paintText, type PaintStyle } from "./paint-text.js";
 
 const plain = (doc: Lines, width: PaintStyle["width"]) => paintText(doc, { width, colors: false });
 
 describe("paintText", () => {
+  it.each([
+    { arrows: "^v", glyphs: asciiGlyphs },
+    { arrows: "↑↓", glyphs: unicodeGlyphs },
+  ])("keeps each keyboard hint together on a narrow terminal ($arrows)", ({ arrows, glyphs }) => {
+    const lines = paintText([textFormat.multiSelectHelp(arrows)], {
+      width: 28,
+      colors: false,
+      glyphs,
+    });
+    expect(lines).toEqual([
+      `${arrows} Move${glyphs.keySeparator}Space Toggle${glyphs.keySeparator.trimEnd()}`,
+      `Enter Continue${glyphs.keySeparator}Esc Cancel`,
+    ]);
+  });
+
   describe("vertical spacing", () => {
     it("sets sibling sections apart and keeps each group's lines together", () => {
       const groups: Lines = [
@@ -45,7 +61,7 @@ describe("paintText", () => {
     it("sets an inset value apart from its prose and the guidance's Next apart too", () => {
       const guidance: Lines = [
         textFormat.paragraph({ text: "Open this link:" }),
-        textFormat.paragraph({ inset: true, text: "https://agentxm.ai/device" }),
+        textFormat.paragraph({ inset: "block", text: "https://agentxm.ai/device" }),
         textFormat.paragraph({ text: "Check the code." }),
         textFormat.next({ actions: [{ description: "Resume", cmd: "axm login" }] }),
       ];

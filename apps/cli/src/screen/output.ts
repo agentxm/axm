@@ -145,10 +145,12 @@ export const outputState = (options: {
     }),
   );
 
-export const cliOutput = (machine: boolean, quiet = false) =>
+export const cliOutput = (machine: boolean, quiet = false, interactive = true) =>
   Layer.provide(
     Layer.unwrap(
-      Effect.map(terminalPolicy, (policy) => outputState({ machine, quiet, ...policy })),
+      Effect.map(terminalPolicy, (policy) =>
+        outputState({ machine, quiet, ...policy, interactive: interactive && policy.interactive }),
+      ),
     ),
     acknowledgedStdio,
   );
@@ -208,6 +210,7 @@ const render = (out: Destination, doc: Lines, stream: "stdout" | "stderr") =>
         .paintText(doc, {
           width: streamPaintWidth(isTTY, stream === "stdout" ? facts.stdoutColumns : facts.columns),
           colors: out.colors[stream],
+          interactive: isTTY && out.interactive && !out.quiet,
           glyphs: out.glyphs,
         })
         .join("\n"),
@@ -242,6 +245,23 @@ export const writeNote = (
     Effect.flatMap(render(out, content, "stderr"), (text) => write(out, "stderr", text)),
   );
 };
+
+/** Separate two interactive groups written independently, outside the prompt frame. */
+export const writeGap = (out: Destination) =>
+  out.machine || out.quiet || !out.interactive
+    ? Effect.void
+    : Effect.flatMap(out.facts, ({ stderrIsTTY }) =>
+        stderrIsTTY ? writeNote(out, "\n") : Effect.void,
+      );
+
+export const writeMultiSelectHelp = (out: Destination) =>
+  writeGap(out).pipe(
+    Effect.andThen(
+      writeNote(out, [
+        textFormat.multiSelectHelp(out.promptTheme.arrowUp + out.promptTheme.arrowDown),
+      ]),
+    ),
+  );
 
 export const writeWarnings = (out: Destination, messages: ReadonlyArray<string>) =>
   Effect.forEach(

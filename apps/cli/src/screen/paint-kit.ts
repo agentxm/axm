@@ -23,12 +23,14 @@ export const MIN_FIELD_VALUE_WIDTH = 12;
 export type PaintWidth = number | "unbounded";
 
 export interface PaintStyle {
+  readonly interactive?: boolean;
   readonly width: PaintWidth;
   readonly colors: boolean;
   readonly glyphs?: Glyphs;
 }
 
 export interface ResolvedStyle {
+  readonly interactive: boolean;
   readonly width: PaintWidth;
   readonly colors: boolean;
   readonly glyphs: Glyphs;
@@ -48,6 +50,7 @@ export const resolveStyle = (style: PaintStyle): ResolvedStyle => {
   return {
     width,
     colors: style.colors,
+    interactive: style.interactive ?? width !== "unbounded",
     glyphs,
 
     valueColumn:
@@ -175,10 +178,10 @@ export const bold = (value: PaintText): ReadonlyArray<PaintSpan> =>
 
 export const joinedParts = (
   parts: ReadonlyArray<{ readonly text: PaintText }>,
-  glyphs: Glyphs,
+  separator: string,
 ): ReadonlyArray<PaintSpan> =>
   parts.flatMap((part, index) => [
-    ...(index === 0 ? [] : [{ text: glyphs.separator, separator: true as const }]),
+    ...(index === 0 ? [] : [{ text: separator, separator: true as const }]),
     ...(typeof part.text === "string" ? [{ text: part.text }] : part.text),
   ]);
 

@@ -22,8 +22,10 @@ import {
   bold,
   dim,
   gutter,
+  markGlyph,
   joinedParts,
   paintPrefixed,
+  paintValue,
   resolveStyle,
   spaces,
   statusGlyph,
@@ -54,11 +56,14 @@ export const paragraph =
   ({ text, inset, tone }: ParagraphOptions): FormatLine =>
   (style, indent) => {
     const words = paintPrefixed(text, style, {
-      indent: inset === true ? indent + GUTTER_WIDTH : indent,
+      indent:
+        inset === "block" || (inset === "line" && style.interactive)
+          ? indent + GUTTER_WIDTH
+          : indent,
       first: "",
       ...(tone === undefined ? {} : { tone }),
     });
-    return inset === true ? ["", ...words, ""] : words;
+    return inset === "block" ? ["", ...words, ""] : words;
   };
 
 export const headline =
@@ -67,13 +72,14 @@ export const headline =
     const mark = verdict === true ? undefined : statusGlyph(tone, style.glyphs);
     const title = paintPrefixed(verdict === true ? bold(text) : text, style, {
       indent,
-      first: mark === undefined ? "" : gutter(mark),
+      first:
+        mark === undefined ? "" : gutter(style.interactive ? paintValue(mark, style, tone) : mark),
       tone,
     });
     if (aside === undefined) return title;
     return withSupplement(
       title,
-      joinedParts(aside, style.glyphs),
+      joinedParts(aside, style.glyphs.separator),
       style,
       mark === undefined ? indent + 2 : style.valueColumn,
       mark === undefined
@@ -116,29 +122,45 @@ export const ledger = (data: LedgerOptions): FormatLine => {
   return (style, indent) => ["", ...paintLedger(visible, style, indent, lines), ""];
 };
 export const table =
-  ({ caption, columns, rows }: TableOptions): FormatLine =>
+  (options: TableOptions): FormatLine =>
   (style, indent) => [
     "",
-    ...(caption === undefined ? [] : paintPrefixed(caption, style, { indent, first: "" })),
-    ...paintTable(columns, rows, style, indent),
+    ...(options.caption === undefined
+      ? []
+      : paintPrefixed(options.caption, style, { indent, first: "" })),
+    ...paintTable(options, style, indent),
     "",
   ];
 export const fields =
-  ({ fields }: FieldsOptions): FormatLine =>
-  (style, indent) => [
-    "",
-    ...paintFields(fields, style, {
-      indent: Math.max(indent, GUTTER_WIDTH),
-      valueStart: style.valueColumn,
-      gap: COLUMN_GAP,
-    }),
-    "",
-  ];
+  ({ fields, compact }: FieldsOptions): FormatLine =>
+  (style, indent) => {
+    const start = Math.max(indent, GUTTER_WIDTH);
+    const valueStart = compact
+      ? Math.min(
+          style.valueColumn,
+          start +
+            Math.max(0, ...fields.map(({ label }) => displayWidth(plain(label)))) +
+            COLUMN_GAP,
+        )
+      : style.valueColumn;
+    return [
+      "",
+      ...fields.flatMap((field) => {
+        const lines = paintFields([field], style, { indent: start, valueStart, gap: COLUMN_GAP });
+        const [first, ...rest] = lines;
+        if (field.mark === undefined || first === undefined) return lines;
+        const glyph =
+          field.mark === "deferred" ? style.glyphs.deferred : markGlyph(field.mark, style);
+        return [spaces(start - GUTTER_WIDTH) + gutter(glyph) + first.slice(start), ...rest];
+      }),
+      "",
+    ];
+  };
 export const next =
   ({ actions }: NextOptions): FormatLine =>
   (style, indent) => [
     "",
-    spaces(indent) + dim("Next", style),
+    spaces(indent) + (style.interactive ? paintValue(bold("Next"), style) : dim("Next", style)),
     ...actions.flatMap((action) => {
       const description = fragment(action.description);
       const targetText = action.cmd ?? action.url ?? "";
@@ -158,10 +180,25 @@ export const next =
     }),
     "",
   ];
+export const multiSelectHelp =
+  (arrows: string): FormatLine =>
+  (style, indent) => {
+    const keys = [`${arrows} Move`, "Space Toggle", "Enter Continue", "Esc Cancel"];
+    const parts = joinedParts(
+      keys.map((text) => ({ text: [{ text, copyable: true }] })),
+      style.glyphs.keySeparator,
+    );
+    return paintPrefixed(parts, style, { indent, first: "", tone: "dim" });
+  };
+
 export const summary =
-  ({ parts }: SummaryOptions): FormatLine =>
+  ({ parts, separator }: SummaryOptions): FormatLine =>
   (style, indent) =>
-    paintPrefixed(joinedParts(parts, style.glyphs), style, { indent, first: "" });
+    paintPrefixed(
+      joinedParts(parts, separator === "dot" ? style.glyphs.keySeparator : style.glyphs.separator),
+      style,
+      { indent, first: "" },
+    );
 export const section =
   ({ title, children }: SectionOptions): FormatLine =>
   (style, indent) =>

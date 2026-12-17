@@ -16,7 +16,7 @@ import { inspectionFailureToAppError } from "../../feature-errors.js";
 import { emitNoOpOutcome, emitOperationResolution } from "../../operation-output.js";
 import { withOperationLifecycle } from "../../operation-lifecycle.js";
 import { withWorkspace } from "../../runtime.js";
-import { actionList, ask, canPrompt, Output } from "../../screen/index.js";
+import { actionList, ask, canPrompt, Output, writeGap } from "../../screen/index.js";
 import { makePlanInvocation } from "../shared/confirmation-recovery.js";
 
 const planName = "Migrate deprecated extensions";
@@ -90,6 +90,7 @@ export const handleBatch = ({
             }).pipe(Effect.catchTag("ConfigError", interactionError))
           : undefined;
       if (interactive && rows.length > 0 && choices === undefined) return;
+      if (choices !== undefined) yield* writeGap(screen);
       const candidate = yield* MigrateDeprecated.prepareBatch(rows, choices).pipe(
         Effect.mapError(failureToAppError),
       );
@@ -151,11 +152,13 @@ export const offerMigrationReview =
           .filter(([n]) => n > 0)
           .map(([n, label]) => `${String(n)} ${label}`)
           .join(", ")})`;
+        yield* writeGap(screen);
         if (
           yield* ask(screen, Prompt.Confirm({ message, initial: false }), { message }).pipe(
             Effect.catchTag("ConfigError", interactionError),
           )
         ) {
+          yield* writeGap(screen);
           yield* handleBatch({ preview: false, all: false, offered: rows });
         }
       }).pipe(withWorkspace(scope));

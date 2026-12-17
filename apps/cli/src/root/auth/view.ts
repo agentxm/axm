@@ -91,7 +91,7 @@ const browserSignInBrief = (handoff: {
         ? "To sign in, finish in the browser that opened, or open this link:"
         : "To sign in, open this link in a browser:",
   }),
-  textFormat.paragraph({ inset: true, text: [urlSpan(handoff.authorizeUrl)] }),
+  textFormat.paragraph({ inset: "block", text: [urlSpan(handoff.authorizeUrl)] }),
   textFormat.next({ actions: [deviceCodeAction] }),
 ];
 

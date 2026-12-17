@@ -45,8 +45,8 @@ describe("first install without detected agents", () => {
       yield* firstInstall(writeSource(["review", "triage"]), screen);
 
       expect(screen.state.script.views).toEqual([
-        expect.stringContaining("Select skills to install"),
-        expect.stringContaining("Which agents should receive review?"),
+        expect.stringContaining("Select skills"),
+        expect.stringContaining("Select agents"),
       ]);
       const settings: unknown = JSON.parse(fs.readFileSync("axm.json", "utf8"));
       expect(settings).toMatchObject({ agents: ["codex"] });
@@ -67,8 +67,8 @@ describe("first install without detected agents", () => {
 
       expect(failure).toMatchObject({ _tag: "WorkspaceInitializationCancelled" });
       expect(screen.state.script.views).toEqual([
-        expect.stringContaining("Select skills to install"),
-        expect.stringContaining("Which agents should receive review?"),
+        expect.stringContaining("Select skills"),
+        expect.stringContaining("Select agents"),
       ]);
       expect(fs.existsSync("axm.json")).toBe(false);
     }),

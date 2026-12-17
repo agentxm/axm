@@ -24,6 +24,7 @@ import {
   debugFlag,
   verboseFlag,
   quietFlag,
+  promptAvailability,
   makeVerbosityLayer,
   resolveVerbosityLevel,
   Verbosity,
@@ -184,7 +185,7 @@ export const makeFoundationLayer = (format: OutputFormat) =>
       const envDebug = axmBooleanEnabled(yield* envWithDefault("AXM_DEBUG", ""));
       const envVerbose = axmBooleanEnabled(yield* envWithDefault("AXM_VERBOSE", ""));
       return Layer.merge(
-        cliOutput(format !== "text", flagQuiet),
+        cliOutput(format !== "text", flagQuiet, yield* promptAvailability),
         makeVerbosityLayer(
           resolveVerbosityLevel({ flagQuiet, flagDebug, flagVerbose, envDebug, envVerbose }),
         ),

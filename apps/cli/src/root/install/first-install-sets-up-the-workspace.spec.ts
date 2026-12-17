@@ -12,7 +12,7 @@ export const specification = defineSpecification({
   requirement: "cli/install/first-install-sets-up-the-workspace",
   title: "A first install a person can answer sets the workspace up",
   statement:
-    "Where a prompt can open, an install applied into an uninitialized scope shall, after the person has selected what to install, offer compatible agents for a skill install when none were named, ask in one project instruction choice whether and from which file to manage instructions, show the selected extensions and their planned destinations alongside setup’s plan, and on approval set the workspace up before installing into it. A cancelled or empty selection shall ask nothing further, and a cancelled question or declined plan shall write no state. For new skills AXM shall identify unavailable agents before approval and report the resulting delivery and a relevant inspection command.",
+    "Where a prompt can open, an install applied into an uninitialized scope shall, after the person has selected what to install, offer compatible agents for a skill install when none were named, ask in one project instruction choice whether and from which file to manage instructions, summarize the selected extensions, source, configured agents and planned destinations separately from the workspace changes, and on approval set the workspace up before installing into it. A cancelled or empty selection shall ask nothing further, and a cancelled question or declined plan shall write no state. For new skills AXM shall identify unavailable agents before approval and report the resulting delivery and a relevant inspection command.",
   class: "functional",
   role: "experience",
   goals: ["extension-adoption", "workspace-intent-fidelity"],
@@ -53,16 +53,19 @@ describe("First install where a person can answer", () => {
       yield* setUpInstall(writeSource(["review", "triage"]), screen);
 
       expect(screen.state.script.views).toEqual([
-        expect.stringContaining("Select skills to install"),
-        expect.stringContaining("Which agents should receive review?"),
-        expect.stringContaining("How should AXM manage project instructions?"),
-        expect.stringContaining("Set up this project and install review?"),
+        expect.stringContaining("Select skills"),
+        expect.stringContaining("Select agents"),
+        expect.stringContaining("Project instructions"),
+        expect.stringContaining("Set up project and install review?"),
       ]);
       const output = rendered(screen.state);
-      const review = output.split("Set up this project and install review?")[0];
-      expect(review).toContain("Installation summary");
+      const review = output.split("Set up project and install review?")[0];
+      expect(review).toMatch(
+        /Installation summary\s+Skill\s+review\s+Source\s+.+\s+Agent\s+Claude Code\s+Destinations?/u,
+      );
+      expect(review).toContain("Workspace changes");
       expect(review).toContain(".claude/skills/review");
-      expect(review).toContain("Workspace setup remains if installation fails.");
+      expect(review).toContain("Workspace setup will remain if installation fails.");
       expect(screen.state.script.views[1]).not.toContain("Codemaker");
       expect(output).not.toContain("bundled AXM skill");
       expect(output).toContain("Selected Claude Code");
@@ -93,9 +96,9 @@ describe("First install where a person can answer", () => {
       );
 
       expect(screen.state.script.views).toEqual([
-        expect.stringContaining("Select skills to install"),
-        expect.stringContaining("How should AXM manage project instructions?"),
-        expect.stringContaining("Set up this project and install review?"),
+        expect.stringContaining("Select skills"),
+        expect.stringContaining("Project instructions"),
+        expect.stringContaining("Set up project and install review?"),
       ]);
       expect(JSON.parse(fs.readFileSync("axm.json", "utf8"))).toMatchObject({
         agents: ["codex"],
@@ -117,7 +120,7 @@ describe("First install where a person can answer", () => {
           setUpFirstUse({ scope: "project", agents: ["augment", "codemaker"] }),
         );
         const output = rendered(screen.state);
-        expect(output.split("Set up this project and install review?")[0]).toContain(
+        expect(output.split("Set up project and install review?")[0]).toContain(
           "Skills unavailable for Codemaker",
         );
         expect(output).toContain("Installed review for 1 of 2 configured agents");
@@ -176,9 +179,7 @@ describe("First install where a person can answer", () => {
       );
 
       expect(failure).toMatchObject({ _tag: "InstallSelectionCancelled" });
-      expect(screen.state.script.views).toEqual([
-        expect.stringContaining("Select skills to install"),
-      ]);
+      expect(screen.state.script.views).toEqual([expect.stringContaining("Select skills")]);
       expect(fs.readdirSync(".")).toEqual([]);
     }),
   );

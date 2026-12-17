@@ -8,9 +8,9 @@ import { listDoc } from "./view.js";
 
 export const specification = defineSpecification({
   requirement: "cli/list/human-inventory-states-each-row",
-  title: "A person's inventory states each row's local state in one column",
+  title: "The inventory separates management from operational status",
   statement:
-    "When `axm list` renders an inventory for a person, each row shall state in one State column how desired state explains it and whether it is missing, of unknown installation, or disabled, its Source column shall name a registry extension's registry rather than repeat its identity, and an inventory with a row that `axm lint` explains shall offer `axm lint` as its next command.",
+    "The human axm list inventory shall open with its summary and group full extension identities by type with counts. Each row shall identify management separately from missing, unknown, disabled or unexpected installations. A table with no such exceptions shall omit Status. Source shall name the registry without repeating the identity. Verbose output shall recover optional details hidden by terminal width. AXM shall offer axm lint for local problems it explains.",
   class: "functional",
   role: "experience",
   goals: ["workspace-intent-fidelity", "actionable-diagnostics"],
@@ -46,30 +46,114 @@ describe("A person's inventory states each row", () => {
   const doc = listDoc({
     filter: "all",
     items: [
-      item("@acme/skills/review"),
+      item("@acme/skills/review", { management: "implicit" }),
+      item("github", { type: "mcp-server", source: { kind: "path", locator: "./github" } }),
       item("@acme/skills/triage", { enabled: false }),
       item("@acme/skills/gone", { installed: false }),
+      item("@acme/skills/uncertain", { installed: null }),
       item("@legacy/skills/changelog", { management: "leftover", enabled: null }),
-      item("github", { type: "mcp-server", source: { kind: "path", locator: "./github" } }),
     ],
   });
 
-  it("states management and every departure from an installed, enabled row in one column", () => {
+  it("keeps management and exceptions distinct and counts only issues that need attention", () => {
     const text = paintText(doc, { width: 200, colors: false }).join("\n");
-    expect(text).toContain("State");
-    expect(text).not.toMatch(/Management|Installed/u);
-    for (const [name, state] of [
-      ["review", "managed"],
-      ["triage", "managed, disabled"],
-      ["gone", "managed, missing"],
-      ["changelog", "leftover"],
-      ["github", "managed"],
+    expect(text).toMatch(/^6 extensions · 3 need attention/u);
+    expect(text).toMatch(/Skills \(5\)\s+Extension\s+Management\s+Version\s+Source\s+Status/u);
+    expect(text).toContain("MCP Servers (1)");
+    expect(text).not.toMatch(/\b(?:State|Type)\b/u);
+    for (const [name, management, status] of [
+      ["review", "via pack", ""],
+      ["triage", "direct", "disabled"],
+      ["gone", "direct", "missing"],
+      ["uncertain", "direct", "unknown"],
+      ["changelog", "leftover", "unexpected"],
+      ["github", "direct", ""],
     ] as const) {
       const row = text.split("\n").find((line) => line.includes(name));
-      expect(row).toContain(state);
-      expect(row).toContain(name === "github" ? "./github" : "company");
+      expect(
+        row
+          ?.replace(/^\s*▲\s*/u, "")
+          .trim()
+          .split(/\s{2,}/u)
+          .slice(1),
+      ).toEqual([
+        management,
+        "1.0.0",
+        name === "github" ? "./github" : "company",
+        ...(status ? [status] : []),
+      ]);
     }
   });
+
+  it("groups interleaved types and omits Status for enabled rows", () => {
+    const agents = { configured: ["claude-code", "codex"], observed: [] };
+    const healthy = listDoc({
+      filter: "all",
+      items: [
+        item("@acme/skills/one", { agents }),
+        item("@acme/packs/tools", { agents, type: "pack" }),
+        item("@acme/skills/two", { agents, management: "implicit" }),
+      ],
+    });
+    const text = paintText(healthy, { width: 120, colors: false }).join("\n");
+    expect(text).toContain("3 extensions · All enabled\nConfigured for Claude Code and Codex");
+    expect(text).toMatch(
+      /Skills \(2\)[\s\S]*skills\/one[\s\S]*skills\/two\s+via pack[\s\S]*Packs \(1\)/u,
+    );
+    expect(text).not.toMatch(/Status|attention|axm lint/u);
+  });
+
+  it("recovers source and varying observed agents in verbose output at the same width", () => {
+    const items = ["claude-code", "codex"].map((id) =>
+      item(`@acme/skills/${id}`, { agents: { configured: [], observed: [id, id] } }),
+    );
+    const render = (verbose: boolean) =>
+      paintText(listDoc({ filter: "all", items, verbose }), { width: 40, colors: false }).join(
+        "\n",
+      );
+    expect(render(false)).toMatch(/Source, Observed agents[\s\S]*--verbose/u);
+    const details = render(true);
+    expect(details).toMatch(/Source\s+company/u);
+    expect(details).toMatch(/Observed agents\s+Claude Code/u);
+    expect(details).toMatch(/Observed agents\s+Codex/u);
+    expect(details).not.toContain("--verbose");
+  });
+
+  it("names shared agent observations once per group in detailed output", () => {
+    const agents = { configured: ["codex"], observed: ["codex", "codex", "claude-code"] };
+    const detailed = listDoc({
+      filter: "all",
+      verbose: true,
+      items: [
+        item("@acme/skills/one", { agents }),
+        item("@acme/skills/two", { agents }),
+        item("@acme/packs/tools", { type: "pack" }),
+      ],
+    });
+    const text = paintText(detailed, { width: 80, colors: false }).join("\n");
+    expect(text).toContain("Skills (2)\nObserved in Codex and Claude Code");
+    expect(text.match(/Claude Code/gu)).toHaveLength(1);
+  });
+
+  it("summarizes long shared observations and expands them once with --verbose", () => {
+    const agents = {
+      configured: ["codex"],
+      observed: ["amp", "codex", "cursor", "augment", "claude-code", "goose"],
+    };
+    const items = [
+      item("@acme/skills/one", { agents }),
+      item("@acme/skills/two", { agents }),
+      item("@acme/packs/tools", { type: "pack" }),
+    ];
+    const render = (verbose: boolean) =>
+      paintText(listDoc({ filter: "all", items, verbose }), {
+        width: "unbounded",
+        colors: false,
+      }).join("\n");
+    expect(render(false)).toContain("Skills (2)\nObserved in 6 agents (names with --verbose)");
+    expect(render(true).match(/Claude Code/gu)).toHaveLength(1);
+  });
+
   it("keeps states and full identities together on narrow terminals", () => {
     const text = paintText(doc, { width: 40, colors: false }).join("\n");
     expect(text).toMatch(/@acme\/skills\/triage[\s\S]*?disabled/u);

@@ -86,7 +86,7 @@ describe("WorkspaceInitializationInteractionLive", () => {
       const selected = yield* selectSource.pipe(Effect.provide(harness.layer));
 
       expect(selected).toBe("AGENTS.md");
-      expect(harness.script.views[0]).toContain("Use CLAUDE.md");
+      expect(harness.script.views[0]).toContain("CLAUDE.md");
       expect(harness.script.views[0]).not.toContain("GEMINI.md");
     }),
   );

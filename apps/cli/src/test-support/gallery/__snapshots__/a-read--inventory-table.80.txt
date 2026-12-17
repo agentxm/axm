@@ -1,14 +1,24 @@
-     Extension                  Type         State               Version
-     @acme/skills/code-review   skill        managed             1.4.0
-     @acme/skills/triage        skill        managed             2.0.1
-     @acme/subagents/reviewer   subagent     managed             0.9.0
-     @acme/packs/review-kit     pack         managed             2.1.0
-     github                     mcp-server   managed, disabled   1.0.0
- ▲   @legacy/skills/changelog   skill        leftover            0.3.0
+6 extensions · 1 needs attention
+No agents configured
 
-     Not shown at this width: Source. A wider terminal shows it.
+Skills (3)
 
-6 extensions, 3 enabled, no agents configured, 1 needs attention
+     Extension                  Management   Version   Source     Status
+     @acme/skills/code-review   direct       1.4.0     agentxm
+     @acme/skills/triage        via pack     2.0.1     agentxm
+ ▲   @legacy/skills/changelog   leftover     0.3.0     agentxm    unexpected
+
+Subagents (1)
+
+     @acme/subagents/reviewer   direct       0.9.0     agentxm
+
+Packs (1)
+
+     @acme/packs/review-kit     direct       2.1.0     agentxm
+
+MCP Servers (1)
+
+     github                     direct       1.0.0     ./github   disabled
 
 Next
      axm lint   Diagnose local issues

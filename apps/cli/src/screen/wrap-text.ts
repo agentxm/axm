@@ -72,7 +72,8 @@ const tokenize = (spans: ReadonlyArray<PaintSpan>): ReadonlyArray<ReadonlyArray<
     if (span.separator === true) {
       // Glued to the fact before it, so a line may end after the mark but
       // never begin with one.
-      const mark = span.text.trim();
+      // Keep a spaced separator’s leading space. The next word supplies the trailing one.
+      const mark = span.text.trimEnd();
       if (mark.length === 0) continue;
       const line = currentLine();
       const last = line[line.length - 1];

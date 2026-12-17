@@ -1,4 +1,4 @@
-import { canPrompt, writeNote, Output, headlineDoc, list } from "../../screen/index.js";
+import { canPrompt, writeNote, Output, headingDoc, headlineDoc, list } from "../../screen/index.js";
 /**
  * What a command that can establish a workspace does when its scope has no
  * settings yet.
@@ -201,9 +201,8 @@ export const setUpFirstUse = (args: {
     yield* writeNote(
       screen,
       pending
-        ? headlineDoc(
-            "info",
-            `Set up ${args.scope === "project" ? (projectDirectoryName(where) ?? where) : "your user workspace"} for ${pending.subject}`,
+        ? headingDoc(
+            `Setting up ${args.scope === "project" ? (projectDirectoryName(where) ?? where) : "your user workspace"}`,
           )
         : initTitleDoc({
             preview: false,

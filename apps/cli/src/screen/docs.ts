@@ -3,9 +3,17 @@ import type { FailureSuggestedAction } from "@agentxm/workspace-kernel/operation
 
 import type { Lines, SummaryPart, Text, Tone } from "./doc.js";
 import type { SuggestionOptions } from "./output.js";
-import { normalizeSuggestions } from "./presenter-helpers.js";
+import { emphatic, normalizeSuggestions } from "./presenter-helpers.js";
 
 export const paragraphDoc = (message: string): Lines => [textFormat.paragraph({ text: message })];
+
+export const headingDoc = (title: string): Lines => [
+  textFormat.paragraph({ text: emphatic(title), inset: "line" }),
+];
+
+export const detailDoc = (text: string): Lines => [
+  textFormat.paragraph({ text, tone: "dim", inset: "line" }),
+];
 
 /** Semantic facts an aside or summary asks the active glyph set to join. */
 export const factParts = (values: ReadonlyArray<Text | undefined>): ReadonlyArray<SummaryPart> =>
@@ -13,6 +21,15 @@ export const factParts = (values: ReadonlyArray<Text | undefined>): ReadonlyArra
 
 export const headlineDoc = (tone: Tone, message: string): Lines => [
   textFormat.headline({ tone, text: message }),
+];
+
+/** Completed discovery steps have a success mark and ordinary text. */
+export const discoveryDoc = (message: string, aside?: ReadonlyArray<SummaryPart>): Lines => [
+  textFormat.headline({
+    tone: "ok",
+    text: [{ text: message, tone: "neutral" }],
+    ...(aside ? { aside } : {}),
+  }),
 ];
 
 export const suggestionsDoc = (

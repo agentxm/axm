@@ -69,9 +69,7 @@ describe("first use where only the agents are open", () => {
       );
 
       expect(agents).toEqual(["codex"]);
-      expect(screen.state.script.views).toEqual([
-        expect.stringContaining("Select agents to configure"),
-      ]);
+      expect(screen.state.script.views).toEqual([expect.stringContaining("Select agents")]);
     }),
   );
 

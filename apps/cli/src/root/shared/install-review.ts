@@ -10,8 +10,9 @@ import {
 import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
 import type { Settings } from "@agentxm/workspace-kernel/workspace-state";
 import { configurationRefused } from "@agentxm/workspace-features/configuration";
-import { headlineDoc, list, type Lines } from "../../screen/index.js";
-import { agentDisplayName, installDestinations } from "../../operation-view.js";
+import * as textFormat from "../../screen/paint-text.js";
+import { headingDoc, headlineDoc, list, pathSpan, type Lines } from "../../screen/index.js";
+import { agentDisplayName, installationPaths } from "../../operation-view.js";
 
 export const publicInstallSource = (source: string) => {
   const locator = credentialFreeLocatorRecoveryValue(source);
@@ -23,7 +24,6 @@ export const publicInstallSource = (source: string) => {
 /** Only in scope while an install is asking setup's questions. */
 export interface InstallReview {
   readonly subject: string;
-  readonly source: string;
   readonly scope: WorkspaceScope;
   readonly skillAgents: ReadonlySet<string> | undefined;
   readonly preview: (settings: Settings) => Effect.Effect<Lines, OperationRefused>;
@@ -47,8 +47,41 @@ export const skillLimitations = (plan: Plan<unknown, unknown>) => {
     : [];
 };
 
+interface InstallSelection {
+  readonly source: string;
+  readonly labels: ReadonlyArray<string>;
+  readonly skills: boolean;
+  readonly agents: ReadonlyArray<string>;
+}
+
+export const installationSummaryDoc = (
+  { source, labels, skills, agents }: InstallSelection,
+  paths: ReadonlyArray<string>,
+): Lines => {
+  const noun = skills ? "Skill" : "Extension";
+  const destinations = installationPaths(labels, paths);
+  return [
+    ...headingDoc("Installation summary"),
+    textFormat.fields({
+      compact: true,
+      fields: [
+        { label: labels.length === 1 ? noun : `${noun}s`, value: list(labels) },
+        { label: "Source", value: source },
+        {
+          label: agents.length === 1 ? "Agent" : "Agents",
+          value: agents.length ? list(agents.map(agentDisplayName)) : "None",
+        },
+        ...destinations.map((path, index) => ({
+          label: index > 0 ? "" : destinations.length === 1 ? "Destination" : "Destinations",
+          value: [pathSpan(path)],
+        })),
+      ],
+    }),
+  ];
+};
+
 /** Review only the facts the planner established. Execution still owns risk approval. */
-export const reviewInstallPlan = (plan: Plan<unknown, unknown>, labels: ReadonlyArray<string>) =>
+export const reviewInstallPlan = (plan: Plan<unknown, unknown>, selection: InstallSelection) =>
   Effect.gen(function* () {
     const steps = plan.jobs.flatMap((job) => job.steps);
     const blocked = steps.find((step) => step.readiness === "error");
@@ -62,8 +95,7 @@ export const reviewInstallPlan = (plan: Plan<unknown, unknown>, labels: Readonly
       (step) => step.artifact?.targets?.map((target) => target.path) ?? [],
     );
     return [
-      ...headlineDoc("info", `Install ${list(labels)}`),
-      ...installDestinations(labels, paths),
+      ...installationSummaryDoc(selection, paths),
       ...[...warnings].flatMap((warning) => headlineDoc("warn", warning)),
       ...skillLimitations(plan),
     ];

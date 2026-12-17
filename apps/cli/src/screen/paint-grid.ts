@@ -8,6 +8,7 @@ import type {
   Mark,
   TableColumn,
   TableRow,
+  TableOptions,
   PaintText,
   Tone,
 } from "./doc.js";
@@ -106,7 +107,9 @@ const nameColumn = (laid: LayoutColumn): LayoutColumn => ({
 });
 
 const stackedName = (name: PaintText): PaintText =>
-  /^@[^\s]+\//u.test(plain(name)) ? [{ text: plain(name), kind: "identifier" }] : name;
+  /^@[^\s]+\//u.test(plain(name))
+    ? spansOf(name).map((span) => ({ ...span, kind: "identifier" }))
+    : name;
 
 interface PaintedCell {
   readonly text: PaintText;
@@ -158,6 +161,7 @@ const hiddenColumnsNote = (
   hidden: ReadonlyArray<number>,
   style: ResolvedStyle,
   indent: number,
+  hint?: string,
 ): ReadonlyArray<string> => {
   if (hidden.length === 0) return [];
   const names = hidden.map((index) => plain(source.headers[index] ?? "")).join(", ");
@@ -166,7 +170,9 @@ const hiddenColumnsNote = (
   return [
     "",
     ...paintPrefixed(
-      `Not shown at this width: ${names}. A wider terminal shows ${hidden.length === 1 ? "it" : "them"}.`,
+      hint
+        ? `${names}${style.glyphs.keySeparator}${hint}`
+        : `Not shown at this width: ${names}. A wider terminal shows ${hidden.length === 1 ? "it" : "them"}.`,
       style,
       { indent, first: "", tone: "dim" },
     ),
@@ -179,11 +185,14 @@ const hiddenColumnsNote = (
  * Stacked rows carry their mark on their first field.
  */
 export const paintTable = (
-  columns: ReadonlyArray<TableColumn>,
-  rows: ReadonlyArray<TableRow>,
+  { columns, rows, hiddenHint }: TableOptions,
   style: ResolvedStyle,
   indent: number,
 ): ReadonlyArray<string> => {
+  const heading = (row: TableRow): ReadonlyArray<string> =>
+    row.heading === undefined
+      ? []
+      : ["", ...paintPrefixed(row.heading, style, { indent, first: "" }), ""];
   const headers = columns.map((column) => column.header);
   const rowGutter = (row: TableRow): string =>
     row.mark === undefined ? blankGutter : gutter(style.glyphs.outcomes[row.mark]);
@@ -236,26 +245,31 @@ export const paintTable = (
       if (first === undefined) return [];
       return [
         ...(rowIndex === 0 ? [] : [""]),
+        ...heading(row),
         spaces(indent) + rowGutter(row) + first.slice(fieldsStart),
         ...rest,
       ];
     });
-    return [...stacked, ...hiddenColumnsNote(source, hidden, style, fieldsStart)];
+    return [...stacked, ...hiddenColumnsNote(source, hidden, style, fieldsStart, hiddenHint)];
   }
-  const painted = rows.map((row) =>
-    paintCells(gridCells(layout, row.cells), style, { indent, first: rowGutter(row) }),
-  );
-  // Once a row wraps, its continuation lines look like rows of their own, so
-  // a blank line sets each row apart.
-  const wraps = painted.some((lines) => lines.length > 1);
+  const painted = rows.map((row) => ({
+    row,
+    lines: paintCells(gridCells(layout, row.cells), style, { indent, first: rowGutter(row) }),
+  }));
+  // Once a row wraps, set all rows apart so continuations stay unambiguous.
+  const wraps = painted.some(({ lines }) => lines.length > 1);
+  const header = paintCells(gridCells(layout, headers), style, {
+    indent,
+    first: blankGutter,
+    tone: "dim",
+  });
   return [
-    ...paintCells(gridCells(layout, headers), style, {
-      indent,
-      first: blankGutter,
-      tone: "dim",
-    }),
-    ...painted.flatMap((lines, index) => (wraps && index > 0 ? ["", ...lines] : lines)),
-    ...hiddenColumnsNote(source, layout.hidden, style, indent + GUTTER_WIDTH),
+    ...painted.flatMap(({ row, lines }, index) => [
+      ...heading(row),
+      ...(index === 0 ? header : wraps ? [""] : []),
+      ...lines,
+    ]),
+    ...hiddenColumnsNote(source, layout.hidden, style, indent + GUTTER_WIDTH, hiddenHint),
   ];
 };
 

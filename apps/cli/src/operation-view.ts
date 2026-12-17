@@ -1038,10 +1038,10 @@ export const agentDisplayName = (id: string): string =>
 
 /** Collapse only a complete set of identical placements. A renamed skill or
  * an exceptional placement still needs its exact destination. */
-export const installDestinations = (
+export const installationPaths = (
   names: ReadonlyArray<string>,
   paths: ReadonlyArray<string>,
-): Lines => {
+): ReadonlyArray<string> => {
   const unique = new Set(paths);
   if (unique.size === 0) return [];
   const directories = new Set([...unique].map((path) => path.slice(0, path.lastIndexOf("/") + 1)));
@@ -1051,8 +1051,26 @@ export const installDestinations = (
     [...directories].every(
       (dir) => dir.length > 0 && names.every((name) => unique.has(dir + name)),
     );
-  const destinations = shared ? directories : unique;
-  return [textFormat.paragraph({ tone: "dim", text: `In ${list([...destinations])}` })];
+  return [...(shared ? directories : unique)];
+};
+
+export const installDestinations = (
+  names: ReadonlyArray<string>,
+  paths: ReadonlyArray<string>,
+): Lines => {
+  const destinations = installationPaths(names, paths);
+  if (destinations.length === 0) return [];
+  return [
+    (style, indent) =>
+      style.interactive
+        ? destinations.flatMap((path) =>
+            textFormat.paragraph({ tone: "dim", inset: "line", text: [pathSpan(path)] })(
+              style,
+              indent,
+            ),
+          )
+        : textFormat.paragraph({ tone: "dim", text: `In ${list(destinations)}` })(style, indent),
+  ];
 };
 
 /** Compact receipts for new skills with the same observed delivery. Retain the
@@ -1117,7 +1135,7 @@ const skillInstallReceipt = (
   return {
     claim: `Installed ${subject} ${delivered.length ? `for ${audience}` : "in the workspace"}`,
     body: [
-      ...(names.length > 1 ? [textFormat.paragraph({ text: list(names) })] : []),
+      ...(names.length > 1 ? [textFormat.paragraph({ text: list(names), inset: "line" })] : []),
       ...(limited.length > 0
         ? [
             ...(delivered.length

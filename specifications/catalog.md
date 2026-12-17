@@ -863,7 +863,7 @@ People and agents can understand invalid workspace state and recover it through 
 
 - Requirement: `cli/interactions-retain-context-and-disposition`
 - Owner: `cli`
-- Statement: AXM shall preserve review and required-action context before interaction controls, append each accepted answer or cancellation and each wait's truthful disposition, and keep input and foreground ownership exclusive while other observed work advances or settles.
+- Statement: AXM shall preserve review and required-action context before interaction controls, append each accepted answer or cancellation and each wait's truthful disposition, and keep input and foreground ownership exclusive while other observed work advances or settles. In normal interactive installs, AXM shall separate discovery, selection, review and outcome with one blank line between groups, keep keyboard hints beside their prompt, and align destination paths beneath the install summary.
 - Class: human-factors
 - Role: experience
 - Product goals: `actionable-diagnostics`, `safe-repetition`
@@ -1751,7 +1751,7 @@ People and agents can find, install, update, and remove reusable extensions acro
 
 - Requirement: `cli/install/first-install-sets-up-the-workspace`
 - Owner: `cli`
-- Statement: Where a prompt can open, an install applied into an uninitialized scope shall, after the person has selected what to install, offer compatible agents for a skill install when none were named, ask in one project instruction choice whether and from which file to manage instructions, show the selected extensions and their planned destinations alongside setup’s plan, and on approval set the workspace up before installing into it. A cancelled or empty selection shall ask nothing further, and a cancelled question or declined plan shall write no state. For new skills AXM shall identify unavailable agents before approval and report the resulting delivery and a relevant inspection command.
+- Statement: Where a prompt can open, an install applied into an uninitialized scope shall, after the person has selected what to install, offer compatible agents for a skill install when none were named, ask in one project instruction choice whether and from which file to manage instructions, summarize the selected extensions, source, configured agents and planned destinations separately from the workspace changes, and on approval set the workspace up before installing into it. A cancelled or empty selection shall ask nothing further, and a cancelled question or declined plan shall write no state. For new skills AXM shall identify unavailable agents before approval and report the resulting delivery and a relevant inspection command.
 - Class: functional
 - Role: experience
 - Product goals: `extension-adoption`, `workspace-intent-fidelity`
@@ -2167,7 +2167,7 @@ People and agents can find, install, update, and remove reusable extensions acro
 
 - Requirement: `cli/install/source-selection-is-one-question`
 - Owner: `cli`
-- Statement: Where a prompt can open and an install request leaves open what to take from a source, AXM shall identify the source when safe to display, state how many extensions of each type it offers, and ask one question listing all choices, Packs first. AXM shall distinguish types in a mixed list and same-name skills by source path, keep focused descriptions within the space left on the row, and show the extensions a picked Pack brings as included without counting them among those picked. AXM shall require at least one selection and leave workspace state unchanged on cancellation.
+- Statement: Where a prompt can open and an install request leaves open what to take from a source, AXM shall identify the source when safe to display, state how many extensions of each type it offers and the category count for a single type spanning multiple categories, and ask one question listing all choices, Packs first. AXM shall distinguish types in a mixed list and same-name skills by source path, keep focused descriptions within the space left on the row, and show the extensions a picked Pack brings as included without counting them among those picked. AXM shall require at least one selection and leave workspace state unchanged on cancellation.
 - Class: human-factors
 - Role: experience
 - Product goals: `extension-adoption`, `workspace-intent-fidelity`
@@ -5179,11 +5179,11 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Supersedes: `cli/list/human-inventory-points-to-deprecation-guidance`
 - Source: [`apps/cli/src/root/list/human-inventory-reports-local-state.spec.ts`](../apps/cli/src/root/list/human-inventory-reports-local-state.spec.ts)
 
-##### A person's inventory states each row's local state in one column
+##### The inventory separates management from operational status
 
 - Requirement: `cli/list/human-inventory-states-each-row`
 - Owner: `cli`
-- Statement: When `axm list` renders an inventory for a person, each row shall state in one State column how desired state explains it and whether it is missing, of unknown installation, or disabled, its Source column shall name a registry extension's registry rather than repeat its identity, and an inventory with a row that `axm lint` explains shall offer `axm lint` as its next command.
+- Statement: The human axm list inventory shall open with its summary and group full extension identities by type with counts. Each row shall identify management separately from missing, unknown, disabled or unexpected installations. A table with no such exceptions shall omit Status. Source shall name the registry without repeating the identity. Verbose output shall recover optional details hidden by terminal width. AXM shall offer axm lint for local problems it explains.
 - Class: functional
 - Role: experience
 - Product goals: `workspace-intent-fidelity`, `actionable-diagnostics`

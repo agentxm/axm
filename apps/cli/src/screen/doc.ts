@@ -76,13 +76,8 @@ export interface HeadlineOptions {
 export interface ParagraphOptions {
   readonly text: Text;
   readonly tone?: Tone;
-  /**
-   * Set apart at the content edge, past the gutter, the way a `Next` action's
-   * target is, and by a blank line from the prose around it: for the one value
-   * a sentence above it asks a person to act on, such as the link a sign-in
-   * asks them to open.
-   */
-  readonly inset?: true;
+  /** Align supporting lines with an interactive headline. A block always gets indentation and space around it. */
+  readonly inset?: "line" | "block";
 }
 
 /**
@@ -160,6 +155,8 @@ export interface TableColumn {
 }
 
 export interface TableRow {
+  /** The first row of a group introduces it without restarting column layout. */
+  readonly heading?: Text;
   readonly cells: ReadonlyArray<Text>;
   /**
    * The status of a row that needs attention, painted in the gutter before
@@ -174,6 +171,8 @@ export interface TableRow {
  * first column starts at the content column like every marked node.
  */
 export interface TableOptions {
+  /** How to recover optional fields that did not fit this table. */
+  readonly hiddenHint?: string;
   readonly columns: ReadonlyArray<TableColumn>;
   readonly rows: ReadonlyArray<TableRow>;
   /** A title above the table, at the content column. */
@@ -181,11 +180,13 @@ export interface TableOptions {
 }
 
 export interface Field {
+  readonly mark?: Mark | "deferred";
   readonly label: Text;
   readonly value: Text;
 }
 
 export interface FieldsOptions {
+  readonly compact?: boolean;
   readonly fields: ReadonlyArray<Field>;
 }
 
@@ -198,6 +199,7 @@ export interface SummaryPart {
 }
 
 export interface SummaryOptions {
+  readonly separator?: "dot";
   readonly parts: ReadonlyArray<SummaryPart>;
 }
 

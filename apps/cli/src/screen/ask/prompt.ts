@@ -46,9 +46,6 @@ export const multiSelectOptions = (message: string, total: string, rows: number)
   maxPerPage: Math.max(3, rows - 6),
 });
 
-export const multiSelectHelp = (theme: Prompt.Theme) =>
-  `${theme.arrowUp}${theme.arrowDown} Move | Space Toggle | Enter Continue | Esc Cancel`;
-
 const sentences = new Intl.Segmenter("en", { granularity: "sentence" });
 
 /** Leave one cell free so focusing a long description never pushes the next choice down. */

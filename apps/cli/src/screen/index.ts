@@ -26,6 +26,8 @@ export {
   outputState,
   writeWarnings,
   writeNote,
+  writeGap,
+  writeMultiSelectHelp,
   writeInstruction,
   writeResult,
   writeCredential,
@@ -90,7 +92,7 @@ export {
   moment,
   versionMove,
 } from "./grammar.js";
-export { choiceDescription, multiSelectHelp, multiSelectOptions } from "./ask/prompt.js";
+export { choiceDescription, multiSelectOptions } from "./ask/prompt.js";
 export type { TerminalSize } from "./streams.js";
 export { displayWidth } from "./width.js";
 export { fieldsDoc, inventoryDoc, tableDoc, type ViewColumn } from "./view.js";
@@ -98,6 +100,9 @@ export {
   errorDoc,
   factParts,
   headlineDoc,
+  discoveryDoc,
+  headingDoc,
+  detailDoc,
   paragraphDoc,
   successDoc,
   suggestionsDoc,

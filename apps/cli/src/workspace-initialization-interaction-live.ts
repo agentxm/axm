@@ -1,10 +1,13 @@
+import * as textFormat from "./screen/paint-text.js";
 import {
   ask,
   writeNote,
+  writeGap,
   count,
   list,
   headlineDoc,
-  multiSelectHelp,
+  detailDoc,
+  writeMultiSelectHelp,
   multiSelectOptions,
   Output,
   askFailureFields,
@@ -12,6 +15,8 @@ import {
   type QuestionCancelled,
 } from "./screen/index.js";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import { Verbosity } from "./cli-flags/index.js";
 import * as Layer from "effect/Layer";
 import { Prompt } from "effect/cli";
 
@@ -24,15 +29,15 @@ import {
 import { initTelemetryMode, initTelemetryNotice } from "./root/init/telemetry-notice.js";
 import { PendingInstall, type InstallReview } from "./root/shared/install-review.js";
 import { agentDisplayName } from "./operation-view.js";
-import { initAgentScanDoc, initPlanDoc } from "./root/init/view.js";
+import { initAgentScanDoc, initPlanDoc, workspaceChangesDoc } from "./root/init/view.js";
 
-const selectAgentsMessage = "Select agents to configure";
-const selectInstructionSourceMessage = "How should AXM manage project instructions?";
+const selectAgentsMessage = "Select agents";
+const selectInstructionSourceMessage = "Project instructions";
 type PlanTarget = Parameters<WorkspaceInitializationInteractionService["confirmSetupPlan"]>[0];
 
 const confirmSetupPlanMessage = (target: PlanTarget, pending?: InstallReview) =>
   pending && target !== "instructions"
-    ? `Set up ${pending.scope === "project" ? "this project" : "your workspace"} and install ${pending.subject}?`
+    ? `Set up ${pending.scope === "project" ? "project" : "user workspace"} and install ${pending.subject}?`
     : target === "instructions"
       ? "Complete instruction settings?"
       : target === 0
@@ -45,13 +50,10 @@ type AgentFacts = Parameters<WorkspaceInitializationInteractionService["selectAg
 export const selectAgentsPrompt = (facts: AgentFacts, rows: number, pending?: InstallReview) => {
   const compatible = pending?.skillAgents;
   const agents = facts.allAgents.filter(({ id }) => !compatible || compatible.has(id));
-  const question = compatible
-    ? `Which agents should receive ${pending?.subject}?`
-    : selectAgentsMessage;
   const initial = new Set([...facts.configuredIds, ...facts.suggestedIds]);
   return Prompt.MultiSelect({
     ...multiSelectOptions(
-      question,
+      selectAgentsMessage,
       count(agents.length, compatible ? "compatible agent" : "agent"),
       rows,
     ),
@@ -92,7 +94,7 @@ export const instructionSourcePrompt = (
   const sources = choices
     .filter(({ exists, fileName }) => exists || fileName === defaultFileName)
     .map(({ fileName, exists, lines }) => ({
-      title: `Use ${fileName}${enabled && fileName === defaultFileName ? " (recommended)" : ""}`,
+      title: `${fileName}${enabled && fileName === defaultFileName ? " (recommended)" : ""}`,
       description: exists ? count(lines, "line") : "New shared file",
       value: fileName,
     }));
@@ -142,7 +144,7 @@ export const WorkspaceInitializationInteractionLive = Layer.effect(
         Effect.gen(function* () {
           const { rows } = yield* screen.facts;
           const pending = yield* PendingInstall;
-          yield* writeNote(screen, headlineDoc("dim", multiSelectHelp(screen.promptTheme)));
+          yield* writeMultiSelectHelp(screen);
           return yield* ask(screen, selectAgentsPrompt(facts, rows, pending), {
             message: selectAgentsMessage,
           });
@@ -159,15 +161,17 @@ export const WorkspaceInitializationInteractionLive = Layer.effect(
           const mode = yield* initTelemetryMode;
           const notice =
             pending && mode === "off" ? "Telemetry is off." : initTelemetryNotice(mode);
-          yield* writeNote(screen, headlineDoc("dim", notice));
+          if (!pending) yield* writeGap(screen);
+          yield* writeNote(screen, detailDoc(notice));
           if (target === 0)
             yield* writeNote(
               screen,
               headlineDoc("warn", "No agents selected. AXM will skip agent-specific locations."),
             );
+          yield* writeGap(screen);
           return yield* ask(screen, initPlanPrompt(target, pending), {
             message: confirmSetupPlanMessage(target, pending),
-          });
+          }).pipe(Effect.tap(() => writeGap(screen)));
         }).pipe(Effect.mapError(toInteractionFailure)),
       presentAgentScan: (scan) =>
         Effect.gen(function* () {
@@ -184,21 +188,17 @@ export const WorkspaceInitializationInteractionLive = Layer.effect(
             ids.length > 5 ? count(ids.length, "agent") : list(ids.map(agentDisplayName));
           yield* writeNote(screen, [
             ...(project.length
-              ? headlineDoc("dim", `Detected ${detectedNames(project)} in this project`)
+              ? detailDoc(`Detected ${detectedNames(project)} in this project`)
               : []),
             ...(others.length
-              ? headlineDoc("dim", `Detected ${detectedNames(others)} on this computer only`)
+              ? detailDoc(`Detected ${detectedNames(others)} on this computer`)
               : []),
             ...(!project.length && !others.length
-              ? headlineDoc(
-                  "dim",
-                  "No compatible agents detected. Choose from the supported agents below.",
-                )
+              ? detailDoc("No compatible agents detected. Choose from the supported agents below.")
               : []),
             ...(unavailable.length === 0
               ? []
-              : headlineDoc(
-                  "dim",
+              : detailDoc(
                   `${list(unavailable.map(agentDisplayName))} unavailable for ${pending.scope} skills`,
                 )),
           ]);
@@ -211,19 +211,22 @@ export const WorkspaceInitializationInteractionLive = Layer.effect(
             }),
           ),
         ),
-      presentSetupPlan: (rows, settings) =>
+      presentSetupPlan: (rows, settings, willConfirm) =>
         Effect.gen(function* () {
           const pending = yield* PendingInstall;
-          const plan = initPlanDoc(rows);
+          const verbosity = yield* Effect.serviceOption(Verbosity);
+          const verbose = Option.exists(verbosity, (v) => v.isAtLeast("verbose"));
+          const plan = willConfirm ? workspaceChangesDoc(rows, verbose) : initPlanDoc(rows);
           const content = pending
             ? [
-                ...headlineDoc("info", `Installation summary for ${pending.source}`),
-                ...plan,
                 ...(yield* pending.preview(settings)),
-                ...headlineDoc("dim", "Workspace setup remains if installation fails."),
+                textFormat.blank,
+                ...plan,
+                ...detailDoc("Workspace setup will remain if installation fails."),
               ]
             : plan;
-          yield* writeNote(screen, content).pipe(
+          yield* writeGap(screen).pipe(
+            Effect.andThen(writeNote(screen, content)),
             Effect.mapError((cause) =>
               configurationRefused({
                 category: "internal",

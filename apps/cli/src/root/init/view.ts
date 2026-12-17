@@ -10,7 +10,7 @@ import type { SuggestedAction } from "@agentxm/registry-protocol/unstable/sugges
 import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
 
 import type { VerbosityLevel } from "../../cli-flags/index.js";
-import type { Lines, LedgerColumn, LedgerRow, Mark } from "../../screen/index.js";
+import type { Field, Lines, LedgerColumn, LedgerRow, Mark } from "../../screen/index.js";
 import {
   artifactChange,
   artifactChangeMark,
@@ -18,6 +18,8 @@ import {
   count,
   emphatic,
   factParts,
+  discoveryDoc,
+  headingDoc,
   ledgerViewPolicy,
   NO_CHANGES_MADE,
   suggestionsDoc,
@@ -48,14 +50,13 @@ export const initTitleDoc = (args: {
  * answers that follow it, with how much it found at the value column.
  */
 export const initAgentScanDoc = (scan: SetupAgentScan): Lines => [
-  textFormat.headline({
-    tone: "ok",
-    text: `Detected ${count(scan.project.length + scan.workstationOnly.length, "agent")}`,
-    aside: factParts([
+  ...discoveryDoc(
+    `Detected ${count(scan.project.length + scan.workstationOnly.length, "agent")}`,
+    factParts([
       `${String(scan.project.length)} in project`,
       `${String(scan.workstationOnly.length)} on this computer only`,
     ]),
-  }),
+  ),
   ...scan.retiredAgents.map((agent) =>
     textFormat.callout({
       tone: "warn",
@@ -162,6 +163,46 @@ export const initPlanDoc = (rows: ReadonlyArray<SetupPlanRow>): Lines => [
     }),
   }),
 ];
+
+/** Use short rows only when they account for every change in the plan. */
+export const workspaceChangesDoc = (rows: ReadonlyArray<SetupPlanRow>, verbose: boolean): Lines => {
+  const heading = headingDoc("Workspace changes");
+  const fields: Field[] = [];
+  for (const { target, action, detail } of rows) {
+    if (action === "create" && detail._tag === "settings") {
+      const agents = detail.agentIds.map(agentDisplayName);
+      const instructions = detail.instructionFiles;
+      const configure = agents.length ? `Configure ${list(agents)}` : "Configure without agents";
+      if (
+        instructions &&
+        !rows.some(
+          (row) => row.target === instructions.fileName && row.detail._tag === "instructionSource",
+        )
+      )
+        break;
+      fields.push({
+        mark: "create",
+        label: target,
+        value: instructions === false ? `${configure}. Instruction sync off` : configure,
+      });
+    } else if (action === "create" && detail._tag === "acceptedResolution") {
+      fields.push({ mark: "create", label: target, value: "Lock extension versions" });
+    } else if (
+      action === "skip" &&
+      detail._tag === "instructionSource" &&
+      detail.deferred &&
+      !detail.seededFrom
+    ) {
+      fields.push({ mark: "deferred", label: target, value: "Sync when content is available" });
+    } else break;
+  }
+  return [
+    ...heading,
+    ...(!verbose && fields.length === rows.length
+      ? [textFormat.fields({ fields, compact: true })]
+      : initPlanDoc(rows)),
+  ];
+};
 
 const resultColumns: ReadonlyArray<LedgerColumn> = [
   { header: "Target", role: "name" },

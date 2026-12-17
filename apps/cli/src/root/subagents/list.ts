@@ -1,32 +1,7 @@
-import { listSubagents, type TypeListRow } from "@agentxm/workspace-features/inspection";
-import { type ViewColumn } from "../../screen/index.js";
-import { inventoryActivation, agentOutcomesColumn, inventoryLifecycle } from "../inventory-view.js";
-import { inventoryList, makePerTypeListCommand } from "../shared/list-command.js";
+import { listSubagents } from "@agentxm/workspace-features/inspection";
+import { makePerTypeListCommand } from "../shared/list-command.js";
 
-const SubagentListColumns = [
-  { header: "Name", role: "name", priority: "required", value: (row: TypeListRow) => row.name },
-  {
-    header: "Management",
-    priority: "required",
-    value: (row: TypeListRow) => inventoryLifecycle(row),
-  },
-  {
-    header: "Activation",
-    priority: "required",
-    value: (row: TypeListRow) => inventoryActivation(row),
-  },
-  {
-    header: "Agents",
-    value: (row: TypeListRow) =>
-      row.agents.length === 0 ? "all configured agents" : row.agents.join(", "),
-  },
-  agentOutcomesColumn,
-] satisfies ReadonlyArray<ViewColumn<TypeListRow>>;
-
-const { command } = makePerTypeListCommand({
+export const { command: listCommand } = makePerTypeListCommand({
   type: "subagent",
-  ...inventoryList("subagent", (agents) => listSubagents({ agents })),
-  columns: SubagentListColumns,
+  query: (agents) => listSubagents({ agents }),
 });
-
-export const listCommand = command;

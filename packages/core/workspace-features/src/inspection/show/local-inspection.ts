@@ -281,13 +281,6 @@ export const LocalInspection = {
                   ? "Several local identities or ownership claims match; select an exact source identity or ownership address."
                   : "No subject is established in the selected scope and types.",
             }),
-        ...(resolved
-          ? {}
-          : {
-              navigation: [
-                `axm ${request.types?.length === 1 && request.types[0] !== undefined ? `${toExtensionTypePlural(request.types[0])} ` : ""}list`,
-              ],
-            }),
         ...(pathFacts === undefined ? {} : { path: pathFacts }),
       };
       requests.push(result);

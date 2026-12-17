@@ -1,10 +1,10 @@
  ✔   Updated 4 extensions          27 unchanged, 3 not selected
 
  ▲   4 deprecated extensions
-     use @acme/skills/review, axm migrate @acme/skills/audit --preview
-     use @acme/packs/engineering, axm migrate @acme/packs/dev --preview
-     use @acme/skills/engineering, axm migrate @acme/skills/dev --preview
-     use @acme/knowledge/engineering, axm migrate @acme/knowledge/dev --preview
+     use @acme/skills/review, axm migrate --preview @acme/skills/audit
+     use @acme/packs/engineering, axm migrate --preview @acme/packs/dev
+     use @acme/skills/engineering, axm migrate --preview @acme/skills/dev
+     use @acme/knowledge/engineering, axm migrate --preview @acme/knowledge/dev
 
  ▲   5 releases allowed before the 24h minimum release age
      Allowed by project minimumReleaseAgeExclude, otherwise held until 22 Sep 2026 16:44 UTC

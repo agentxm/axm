@@ -94,7 +94,6 @@ export default galleryModule(
     doc: operationDoc(result, {
       verbosity,
       project: "storefront",
-      suggestions: [{ description: "Inspect installed extensions", cmd: "axm list" }],
       callouts: releaseAgeDoc(
         { command: ["update"], arguments: [] },
         { releaseAgeBypasses },

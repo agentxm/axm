@@ -173,6 +173,16 @@ export const PackMembershipDeltaSchema = Schema.Struct({
 });
 export type PackMembershipDelta = typeof PackMembershipDeltaSchema.Type;
 
+/** The desired packages affected by a single, possibly multi-pack withdrawal. */
+export const PackWithdrawalSchema = Schema.Array(
+  Schema.Struct({
+    pack: Schema.String,
+    registrationOnly: Schema.Boolean,
+    removedMembers: Schema.Array(Schema.String),
+    retainedMembers: Schema.Array(Schema.String),
+  }),
+);
+
 export interface JobStepArtifact {
   /** Informational execution withdrawals; these do not require execution-change consent. */
   readonly executionChanges?: ReadonlyArray<ExecutionChange>;
@@ -200,6 +210,9 @@ export interface JobStepArtifact {
   readonly source?: JobStepArtifactSource;
   readonly managedRegions?: ReadonlyArray<JobStepManagedRegion>;
   readonly packMembership?: PackMembershipDelta;
+  readonly packWithdrawal?: typeof PackWithdrawalSchema.Type;
+  /** Remaining pack routes after the requested direct declaration is withdrawn. */
+  readonly retainedByPacks?: ReadonlyArray<string>;
   /** Registry lifecycle evidence captured when the candidate was resolved. */
   readonly registryLifecycle?: RegistryLifecycleEvidence;
   /** Evidence for an explicit cross-authority replacement. */

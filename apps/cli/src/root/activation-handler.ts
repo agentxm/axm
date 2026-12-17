@@ -355,6 +355,7 @@ const handleSetActivationBody = <R>(
     );
     yield* emitOperationResolution(resolution, {
       recovery,
-      suggestions: [inspect, ...presentation.suggestions],
+      suggestions: ({ outcome }) =>
+        outcome === "applied" ? [inspect, ...presentation.suggestions] : [inspect],
     });
   });

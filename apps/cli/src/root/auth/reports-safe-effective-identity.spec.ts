@@ -20,7 +20,7 @@ export const specification = defineSpecification({
   requirement: "cli/whoami/reports-safe-effective-identity",
   title: "Identity inspection shows the active identity and permissions",
   statement:
-    "When signed in, whoami shall report the handle, Registry, credential type, credential authority, the approving sign-in time when there is one, the name of the trusted publisher behind a workload token when there is one, and source-backed or unavailable expiry from the canonical Registry identity operation in human and machine output; it shall report the permission level, its owner and extension allowlist, and enforced extension restrictions only for a limited credential, in the vocabulary a token is described in, and shall exclude email, credential identifiers, token material, and the Registry's internal scope strings and permission markers.",
+    "When signed in, whoami shall report the handle, Registry, credential type, credential authority, the approving sign-in time when there is one, the name of the trusted publisher behind a workload token when there is one, and source-backed or unavailable expiry from the canonical Registry identity operation in labeled human fields and machine output; it shall report the permission level, its owner and extension allowlist, and enforced extension restrictions only for a limited credential, in the vocabulary a token is described in, and shall exclude email, credential identifiers, token material, and the Registry's internal scope strings and permission markers.",
   class: "functional",
   role: "experience",
   goals: ["actionable-diagnostics", "machine-automation"],
@@ -137,6 +137,7 @@ describe("Safe effective identity", () => {
                 "@alice",
                 registry,
                 "pat",
+                "Can do",
                 "Publish versions",
                 "@alice/skills/review",
                 expiresAt ?? "unavailable",
@@ -195,7 +196,7 @@ describe("Safe effective identity", () => {
               trustedPublisher: { name: "release" },
             });
           } else {
-            expect(output).toContain("Trusted publisher  release");
+            expect(output).toMatch(/Trusted publisher +release/u);
           }
         }),
     );

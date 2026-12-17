@@ -2,33 +2,21 @@
      .codex/hooks.json: The file is not
      valid JSON
 
-     format-on-save
-     Management      managed by this
-                     workspace
-     Activation      enabled
-     Source          @acme/hooks/
-                     format-on-save
-     Agent outcomes  claude-code:
-                     already available
+3 hook extensions · 2 enabled
+Configured for Claude Code
 
-     block-secrets
-     Management      included by a pack
-     Activation      enabled
-     Source          @acme/packs/
-                     review-kit
-     Agent outcomes  claude-code:
-                     already available
+     @acme/hooks/format-on-save
+     Management  direct
+     Version     1.0.0
 
-     legacy-notify
-     Management      outside AXM
-     Activation      disabled
-     Source          .claude/
-                     settings.json
-     Agent outcomes  none
+     @acme/hooks/block-secrets
+     Management  via review-kit
+     Version     1.0.0
 
-     Not shown at this width: Locked. A
-     wider terminal shows it.
+     @acme/hooks/legacy-notify
+     Management  unmanaged
+     Version     1.0.0
+     Status      disabled
 
-3 hooks, 1 managed by this workspace, 1
-included by packs, 3 installed, 1 found
-outside AXM
+     Source, Locked · Show with
+     --verbose

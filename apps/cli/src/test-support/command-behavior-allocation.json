@@ -559,7 +559,7 @@
         }
       ],
       "arguments": [],
-      "relatedRequirements": [],
+      "relatedRequirements": ["cli/agents/list/reports-instruction-status"],
       "parameterBindings": [
         {
           "parameters": ["flag:scope"],
@@ -4463,6 +4463,14 @@
           }
         },
         {
+          "name": "by-pack",
+          "rawHelp": {
+            "aliases": [],
+            "type": "boolean",
+            "required": false
+          }
+        },
+        {
           "name": "type",
           "rawHelp": {
             "aliases": [],
@@ -4505,6 +4513,10 @@
         "cli/inventories/use-one-item-and-envelope-contract"
       ],
       "parameterBindings": [
+        {
+          "parameters": ["flag:by-pack"],
+          "requirements": ["cli/list/human-inventory-states-each-row"]
+        },
         {
           "parameters": ["flag:scope"],
           "requirements": [

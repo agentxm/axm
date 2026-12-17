@@ -37,9 +37,17 @@ const aReadInventoryTable: Lines = listDoc({
   filter: "all",
   items: [
     item("@acme/skills/code-review", "skill", { version: "1.4.0" }),
-    item("@acme/skills/triage", "skill", { version: "2.0.1", management: "implicit" }),
+    item("@acme/skills/triage", "skill", {
+      version: "2.0.1",
+      management: "implicit",
+      packOrigins: ["@acme/packs/review-kit"],
+    }),
     item("@acme/subagents/reviewer", "subagent", { version: "0.9.0" }),
-    item("@acme/packs/review-kit", "pack", { version: "2.1.0", enabled: null }),
+    item("@acme/packs/review-kit", "pack", {
+      version: "2.1.0",
+      enabled: null,
+      activeMemberCount: 1,
+    }),
     item("github", "mcp-server", { enabled: false, source: { kind: "path", locator: "./github" } }),
     item("@legacy/skills/changelog", "skill", {
       version: "0.3.0",

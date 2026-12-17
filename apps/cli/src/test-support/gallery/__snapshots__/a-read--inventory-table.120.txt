@@ -3,22 +3,22 @@ No agents configured
 
 Skills (3)
 
-     Extension                  Management   Version   Source     Status
-     @acme/skills/code-review   direct       1.4.0     agentxm
-     @acme/skills/triage        via pack     2.0.1     agentxm
- ▲   @legacy/skills/changelog   leftover     0.3.0     agentxm    unexpected
+     Extension                  Management          Version   Source     Status
+     @acme/skills/code-review   direct              1.4.0     agentxm
+     @acme/skills/triage        via review-kit      2.0.1     agentxm
+ ▲   @legacy/skills/changelog   leftover            0.3.0     agentxm    unexpected
 
 Subagents (1)
 
-     @acme/subagents/reviewer   direct       0.9.0     agentxm
+     @acme/subagents/reviewer   direct              0.9.0     agentxm
 
 Packs (1)
 
-     @acme/packs/review-kit     direct       2.1.0     agentxm
+     @acme/packs/review-kit     direct (1 member)   2.1.0     agentxm
 
 MCP Servers (1)
 
-     github                     direct       1.0.0     ./github   disabled
+     mcps/github                direct              1.0.0     ./github   disabled
 
 Next
      axm lint   Diagnose local issues

@@ -56,7 +56,8 @@ describe("registry-access envelope projection", () => {
         verificationUriComplete: "https://agentxm.ai/device?user_code=ABCD-1234",
         userCode: "ABCD-1234",
         expiresAt: "2026-08-10T16:05:00.000Z",
-        resume: "axm login --device-code --wait-for-human 300 --json",
+        resume:
+          "axm login --registry https://registry.example.test --device-code --wait-for-human 300 --json",
       }),
     );
     expect(error.code).toBe("timeout");
@@ -73,7 +74,8 @@ describe("registry-access envelope projection", () => {
       fallbackUrl: "https://agentxm.ai/device",
       code: "ABCD-1234",
       expiresAt: "2026-08-10T16:05:00.000Z",
-      resume: "axm login --device-code --wait-for-human 300 --json",
+      resume:
+        "axm login --registry https://registry.example.test --device-code --wait-for-human 300 --json",
     });
   });
 });

@@ -26,6 +26,7 @@ import { isWorkspaceFailure } from "../../app-error/failure-catalog.js";
 import { type WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
 import { AppError, makeAppError } from "../../app-error/index.js";
 import { toAppError } from "../../app-error/conversions.js";
+import { directoryFlag } from "../../cli-flags/index.js";
 import { commandSpecAt } from "../../cli-parameters.js";
 
 export type AcceptsScope = (path: ReadonlyArray<string>) => boolean;
@@ -46,37 +47,62 @@ export const scopedRoutesOf =
 export const ScopedRoutesLive = (root: CliCommand.Command.Any) =>
   Layer.succeed(ScopedRoutes, scopedRoutesOf(root));
 
-/** Scope is an option on a known route, never a substring in a shell command. */
+/** Keep an explicit execution directory, including relative paths with spaces. */
+export const selectedDirectory = Effect.map(Effect.serviceOption(directoryFlag), (option) =>
+  Option.getOrUndefined(Option.flatten(option)),
+);
+
+/** Address only the target. Never inherit an earlier command's approval switches. */
 export const commandForScope = (
   invocation: CommandInvocation,
   scope: WorkspaceScope,
   acceptsScope: AcceptsScope,
-): CommandInvocation =>
-  scope === "user" &&
-  !invocation.arguments.some(
-    (argument) => argument._tag !== "Positional" && argument.flag === "--scope",
-  ) &&
-  acceptsScope(invocation.command)
-    ? withInvocationOption(invocation, "--scope", publicRecoveryValue("user"))
-    : invocation;
+  directory?: string,
+): CommandInvocation => {
+  const supplied = (flag: string) =>
+    invocation.arguments.some((arg) => arg._tag !== "Positional" && arg.flag === flag);
+  const located =
+    directory === undefined || supplied("--directory") || supplied("-C")
+      ? invocation
+      : withInvocationOption(invocation, "--directory", publicRecoveryValue(directory));
+  return scope === "user" && !supplied("--scope") && acceptsScope(invocation.command)
+    ? withInvocationOption(located, "--scope", publicRecoveryValue("user"))
+    : located;
+};
+
+export interface WorkspaceScoping {
+  readonly scope: WorkspaceScope;
+  readonly routes: AcceptsScope;
+  readonly directory: string | undefined;
+}
+
+export const suggestionForWorkspace = (
+  suggestion: FailureSuggestedAction,
+  workspace?: WorkspaceScoping,
+): FailureSuggestedAction =>
+  workspace === undefined ||
+  suggestion.invocation === undefined ||
+  suggestion.commandScope === "global"
+    ? suggestion
+    : {
+        ...suggestion,
+        invocation: commandForScope(
+          suggestion.invocation,
+          workspace.scope,
+          workspace.routes,
+          workspace.directory,
+        ),
+      };
 
 export const suggestionsForScope = (
   suggestions: ReadonlyArray<FailureSuggestedAction>,
   scope: WorkspaceScope,
   routes: AcceptsScope,
+  directory?: string,
 ): ReadonlyArray<SuggestedAction> =>
   suggestions.map((suggestion) =>
-    renderSuggestedAction(
-      suggestion.invocation === undefined || suggestion.commandScope === "global"
-        ? suggestion
-        : { ...suggestion, invocation: commandForScope(suggestion.invocation, scope, routes) },
-    ),
+    renderSuggestedAction(suggestionForWorkspace(suggestion, { scope, routes, directory })),
   );
-
-export interface WorkspaceScoping {
-  readonly scope: WorkspaceScope;
-  readonly routes: AcceptsScope;
-}
 
 /**
  * The workspace a running command addresses its suggestions to: the scope it
@@ -89,6 +115,7 @@ export const currentWorkspaceScoping: Effect.Effect<WorkspaceScoping> = Effect.g
   return {
     scope: Option.match(location, { onNone: () => "project", onSome: ({ scope }) => scope }),
     routes: yield* ScopedRoutes,
+    directory: yield* selectedDirectory,
   };
 });
 
@@ -100,8 +127,8 @@ export const currentWorkspaceScoping: Effect.Effect<WorkspaceScoping> = Effect.g
 export const suggestionsForCurrentWorkspace = (
   suggestions: ReadonlyArray<FailureSuggestedAction>,
 ) =>
-  Effect.map(currentWorkspaceScoping, ({ scope, routes }) =>
-    suggestionsForScope(suggestions, scope, routes),
+  Effect.map(currentWorkspaceScoping, ({ scope, routes, directory }) =>
+    suggestionsForScope(suggestions, scope, routes, directory),
   );
 
 /**
@@ -114,6 +141,7 @@ export const failureForWorkspaceScope = <E>(
   error: E,
   scope: WorkspaceScope,
   routes: AcceptsScope,
+  directory?: string,
 ): E | AppError => {
   const envelope =
     error instanceof AppError ? error : isWorkspaceFailure(error) ? toAppError(error) : undefined;
@@ -122,6 +150,6 @@ export const failureForWorkspaceScope = <E>(
   return makeAppError({
     ...envelope,
     cause: envelope.cause,
-    suggestions: suggestionsForScope(envelope.suggestions, scope, routes),
+    suggestions: suggestionsForScope(envelope.suggestions, scope, routes, directory),
   });
 };

@@ -22,6 +22,7 @@
 
  +   axm.json    Configure Antigravity App
  +   axm.lock    Lock extension versions
+ +   axm         Install bundled AXM skill
  ○   AGENTS.md   Sync when content is available
 
      Workspace setup will remain if installation fails.

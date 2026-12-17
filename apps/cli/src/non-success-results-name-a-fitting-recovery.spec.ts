@@ -3,6 +3,7 @@ import * as Option from "effect/Option";
 
 import {
   StepFailure,
+  deriveOperationOutcome,
   recoverySwitch,
   type FailureSuggestedAction,
   makeOperationResolution,
@@ -25,7 +26,7 @@ import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace
 import { rootCommand } from "./app.js";
 import { workspaceFailureToStepFailure } from "./app-error/failure-catalog.js";
 import { operationDoc, unsettledUnits } from "./operation-view.js";
-import { operationNextActions, resolutionRecoveries, retryCanHelp } from "./operation-output.js";
+import { settledNextActions, retryCanHelp } from "./operation-output.js";
 import { scopedRoutesOf, suggestionsForScope } from "./root/shared/scoped-command.js";
 import { paintText } from "./screen/paint-text.js";
 
@@ -129,7 +130,7 @@ const nextLines = (
   scope: WorkspaceScope = "project",
 ): ReadonlyArray<string> => {
   const suggestions = suggestionsForScope(
-    operationNextActions(resolutionRecoveries(resolution), offered),
+    settledNextActions(resolution, deriveOperationOutcome(resolution), () => offered),
     scope,
     scopedRoutes,
   );

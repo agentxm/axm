@@ -160,6 +160,7 @@ describe.skipIf(!ptyIsSupported)("axm prompts under a pseudo-terminal", () => {
     expect(before).toMatch(/Workspace changes\s+\+\s+axm\.json\s+Configure Claude Code/u);
     expect(before).toMatch(/Telemetry is off\.\n\n/u);
     expect(before).toMatch(/AGENTS\.md \(recommended\)\n\n[^\n]*Installation summary/u);
+    expect(before?.match(/Install bundled AXM skill/gu)).toHaveLength(1);
     expect(before).toContain(".claude/skills/");
     // A slower install can emit progress before the receipt.
     expect(result.transcript).toMatch(/install 2 skills\?[^\n]*yes\n\n[^\n]/u);
@@ -174,6 +175,12 @@ describe.skipIf(!ptyIsSupported)("axm prompts under a pseudo-terminal", () => {
       ].join("\n"),
     );
     expect(result.transcript).toContain("axm skills list");
+    expect(fs.existsSync(path.join(cwd, ".claude/skills/axm/SKILL.md"))).toBe(true);
+    for (const args of [["lint"], ["sync", "--preview"]]) {
+      const check = await runCli(args, { cwd, env: { HOME: home, AXM_USER_HOME: home } });
+      expect(check.exitCode, `${check.stderr}\n${check.stdout}`).toBe(0);
+      if (args[0] === "sync") expect(check.stdout).toContain("Nothing to sync");
+    }
     expect(JSON.parse(fs.readFileSync(path.join(cwd, "axm.json"), "utf8"))).toMatchObject({
       agents: ["claude-code"],
     });
@@ -283,9 +290,11 @@ describe.skipIf(!ptyIsSupported)("setup's instructions source under a pseudo-ter
     expect(result.transcript).toContain("Choose another file");
     expect(result.transcript).toContain("Enter a path relative to the project root.");
     expect(result.transcript).toContain("docs/AGENTS.md");
-    // Setup opens with its title line, not a logo, and gates on a plan ledger.
+    // A new project reviews all three creations and the deferred instructions before approval.
     expect(result.transcript).toMatch(/Initializing workspace {2}in /u);
-    expect(result.transcript).toMatch(/Target +Plan +Detail/u);
+    expect(result.transcript).toMatch(/Workspace changes\s+\+ +axm\.json +Configure/u);
+    expect(result.transcript).toContain("Lock extension versions");
+    expect(result.transcript.match(/Install bundled AXM skill/gu)).toHaveLength(1);
     expect(result.transcript).toMatch(/ {3}docs\/AGENTS\.md +\S/u);
 
     // Declining the plan writes nothing, says so, and the terminal comes back.
@@ -401,7 +410,9 @@ describe.skipIf(!ptyIsSupported)("a wait under a pseudo-terminal", () => {
       expect(result.transcript).toContain("Stopped waiting. The code is still good for");
       expect(result.timedOut, result.transcript).toBe(false);
       expect(result.exitCode, result.transcript).toBe(16);
-      expect(result.transcript).toContain("axm login --device-code --wait-for-human 300");
+      expect(result.transcript).toContain(
+        `axm login --registry ${auth.url} --device-code --wait-for-human 300 --json`,
+      );
       expect(result.rawModeRestored, "raw mode was not handed back").toBe(true);
       expect(result.cursorRestored, "the cursor was left hidden").toBe(true);
     } finally {

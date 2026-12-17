@@ -71,6 +71,37 @@ const compatibilityFindings = (document: LintDocument) =>
   document.result.findings.filter(({ ruleId }) => ruleId === "workspace/axm-skill-compatible");
 
 describe("AXM skill compatibility lifecycle", () => {
+  it("offers one bundled recovery for a first-use workspace with a missing AXM skill", async () => {
+    const temp = createTempDir("axm-missing-bundled-skill-");
+    try {
+      const options = { cwd: temp.path };
+      const project = path.join(temp.path, "other project");
+      fs.mkdirSync(project);
+      fs.writeFileSync(
+        path.join(project, "axm.json"),
+        JSON.stringify({
+          agents: ["antigravity"],
+          skills: { axm: { source: "workspace", origin: "bundled" } },
+        }),
+      );
+      const lint = await runCli(["-C", project, "lint"], options);
+      expect(lint.exitCode).toBe(1);
+      expect(lint.stdout).toContain("1 error");
+      const sync = await runCli(["-C", project, "sync", "--preview"], options);
+      expect(sync.exitCode).toBe(9);
+      expect(sync.stderr).toContain("Cannot sync workspace");
+      expect(sync.stderr).not.toMatch(/declare an owner|No reason was reported|sync plan: failed/u);
+      const list = await runCli(["-C", project, "list"], options);
+      for (const text of [lint.stdout, sync.stderr, list.stdout])
+        expect(text).toContain(
+          `axm skills install --bundled --directory '${project}' @agentxm/skills/axm`,
+        );
+      expect(fs.existsSync(skillMdPath(project))).toBe(false);
+    } finally {
+      temp.cleanup();
+    }
+  });
+
   it("recovers the selected skill beside a stale copy through the bundled install", async () => {
     const temp = createTempDir("axm-skill-stale-copy-e2e-");
     try {

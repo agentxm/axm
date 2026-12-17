@@ -161,7 +161,6 @@ const hiddenColumnsNote = (
   hidden: ReadonlyArray<number>,
   style: ResolvedStyle,
   indent: number,
-  hint?: string,
 ): ReadonlyArray<string> => {
   if (hidden.length === 0) return [];
   const names = hidden.map((index) => plain(source.headers[index] ?? "")).join(", ");
@@ -169,13 +168,11 @@ const hiddenColumnsNote = (
   // to see what it left out.
   return [
     "",
-    ...paintPrefixed(
-      hint
-        ? `${names}${style.glyphs.keySeparator}${hint}`
-        : `Not shown at this width: ${names}. A wider terminal shows ${hidden.length === 1 ? "it" : "them"}.`,
-      style,
-      { indent, first: "", tone: "dim" },
-    ),
+    ...paintPrefixed(`${names}${style.glyphs.keySeparator}Show with --verbose`, style, {
+      indent,
+      first: "",
+      tone: "dim",
+    }),
   ];
 };
 
@@ -185,7 +182,7 @@ const hiddenColumnsNote = (
  * Stacked rows carry their mark on their first field.
  */
 export const paintTable = (
-  { columns, rows, hiddenHint }: TableOptions,
+  { columns, rows }: TableOptions,
   style: ResolvedStyle,
   indent: number,
 ): ReadonlyArray<string> => {
@@ -205,7 +202,8 @@ export const paintTable = (
         column.header,
         rows.map((row) => cellAt(row.cells, index)),
       );
-      return column.role === "name" ? nameColumn(laid) : laid;
+      if (column.role === "name") return nameColumn(laid);
+      return style.verbose ? { ...laid, priority: "required" } : laid;
     }),
   };
   const layout = layoutTable({
@@ -218,8 +216,8 @@ export const paintTable = (
   if (layout._tag === "stacked") {
     const fieldsStart = indent + GUTTER_WIDTH;
     const nameIndex = columns.findIndex((column) => column.role === "name");
-    const hidden = columns.flatMap((column, index) =>
-      column.priority === "optional" && column.role !== "name" ? [index] : [],
+    const hidden = source.columns.flatMap((column, index) =>
+      column.priority === "optional" ? [index] : [],
     );
     const stacked = rows.flatMap((row, rowIndex) => {
       const name = cellAt(row.cells, nameIndex);
@@ -250,7 +248,7 @@ export const paintTable = (
         ...rest,
       ];
     });
-    return [...stacked, ...hiddenColumnsNote(source, hidden, style, fieldsStart, hiddenHint)];
+    return [...stacked, ...hiddenColumnsNote(source, hidden, style, fieldsStart)];
   }
   const painted = rows.map((row) => ({
     row,
@@ -269,7 +267,7 @@ export const paintTable = (
       ...(index === 0 ? header : wraps ? [""] : []),
       ...lines,
     ]),
-    ...hiddenColumnsNote(source, layout.hidden, style, indent + GUTTER_WIDTH, hiddenHint),
+    ...hiddenColumnsNote(source, layout.hidden, style, indent + GUTTER_WIDTH),
   ];
 };
 

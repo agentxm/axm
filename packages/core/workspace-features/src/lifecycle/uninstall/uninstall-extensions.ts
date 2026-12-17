@@ -560,8 +560,13 @@ const settleUninstallExtensions: <Execution>(
       }),
     })),
     presentation: operationPresentation(
-      { imperative: "uninstall", past: "Uninstalled", gerund: "Uninstalling" },
-      Option.getOrUndefined(request.type),
+      {
+        imperative: "uninstall",
+        past: "Uninstalled",
+        gerund: "Uninstalling",
+        unchanged: "Nothing to uninstall",
+      },
+      resolved.type,
     ),
   };
   // Every removal withdraws the extension's per-agent projection, so the

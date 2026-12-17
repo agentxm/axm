@@ -1,9 +1,11 @@
+import { INSPECT_INSTALLED } from "./root/suggested-actions.js";
 import * as textFormat from "./screen/paint-text.js";
 import {
   warningText,
   renderSuggestedAction,
   ArtifactMechanismSchema,
   PackMembershipDeltaSchema,
+  PackWithdrawalSchema,
   AtomicityClassSchema,
   BlockingClassSchema,
   FailureMetadataSchema,
@@ -103,7 +105,12 @@ import {
   invocation,
   type FormatLine,
 } from "./screen/index.js";
-import { currentWorkspaceScoping, suggestionsForScope } from "./root/shared/scoped-command.js";
+import {
+  currentWorkspaceScoping,
+  suggestionsForScope,
+  suggestionForWorkspace,
+  type WorkspaceScoping,
+} from "./root/shared/scoped-command.js";
 
 export const PLAN_RESULT_CONTRACT = "plan-result-v4";
 
@@ -244,6 +251,8 @@ const StepArtifactCoreSchema = Schema.Struct({
   source: Schema.optional(StepArtifactSourceSchema),
   managedRegions: Schema.optional(Schema.Array(StepManagedRegionSchema)),
   packMembership: Schema.optional(PackMembershipDeltaSchema),
+  packWithdrawal: Schema.optional(PackWithdrawalSchema),
+  retainedByPacks: Schema.optional(Schema.Array(Schema.String)),
   registryLifecycle: Schema.optional(
     Schema.Struct({
       archival: Schema.optional(ArchivalViewSchema),
@@ -558,6 +567,7 @@ export const PlanResolutionPayloadSchema = projectResultSchema(
 // -----------------------------------------------------------------------------
 
 export interface PlanResolutionResultOptions {
+  readonly workspace?: WorkspaceScoping;
   readonly verbose?: boolean;
   readonly debug?: boolean;
   readonly message?: string;
@@ -777,7 +787,12 @@ const unitForJson = (
             detail: redactCredentialText(unit.blocking.detail, { secrets }),
             ...(unit.blocking.escape === undefined
               ? {}
-              : { escape: redactSuggestedAction(unit.blocking.escape, secrets) }),
+              : {
+                  escape: redactSuggestedAction(
+                    suggestionForWorkspace(unit.blocking.escape, options.workspace),
+                    secrets,
+                  ),
+                }),
           },
         }),
     ...(unit.message === undefined || unit.message.length === 0
@@ -847,7 +862,11 @@ export const toPlanResolutionResult = (
             detail: redactCredentialText(resolution.blocking.detail),
             ...(resolution.blocking.escape === undefined
               ? {}
-              : { escape: redactSuggestedAction(resolution.blocking.escape) }),
+              : {
+                  escape: redactSuggestedAction(
+                    suggestionForWorkspace(resolution.blocking.escape, options.workspace),
+                  ),
+                }),
           },
         }),
     ...(resolution.failure === undefined
@@ -898,7 +917,9 @@ export const toPlanResolutionResult = (
       : {
           recovery: {
             ...resolution.recovery,
-            actions: resolution.recovery.actions.map((action) => redactSuggestedAction(action)),
+            actions: resolution.recovery.actions.map((action) =>
+              redactSuggestedAction(suggestionForWorkspace(action, options.workspace)),
+            ),
             retained: resolution.recovery.retained.map((path) => redactCredentialText(path)),
             entries: resolution.recovery.entries.map((entry) => ({
               ...entry,
@@ -1219,16 +1240,18 @@ export const settledNextActions = (
   suggestions: OperationSuggestions | undefined,
 ): ReadonlyArray<FailureSuggestedAction> => {
   const recoveries = resolutionRecoveries(resolution);
-  if (typeof suggestions === "function") {
-    return operationNextActions(
-      recoveries,
-      suggestions({ outcome, unsettled: unsettledUnits(resolution) }),
-    );
-  }
-  const general =
-    outcome === "failed" && operationNextActions(recoveries, []).length > 0
-      ? []
+  const offered =
+    typeof suggestions === "function"
+      ? suggestions({ outcome, unsettled: unsettledUnits(resolution) })
       : (suggestions ?? []);
+  // Keep both output modes aligned before scope and directory flags are added.
+  const relevant =
+    outcome === "applied" || outcome === "no-op"
+      ? offered.filter((action) => !sameAction(action, INSPECT_INSTALLED))
+      : offered;
+  if (typeof suggestions === "function") return operationNextActions(recoveries, relevant);
+  const general =
+    outcome === "failed" && operationNextActions(recoveries, []).length > 0 ? [] : relevant;
   return operationNextActions(recoveries, [], general);
 };
 
@@ -1248,15 +1271,18 @@ export const emitOperationResolution = (
     const exitCode = operationExitCode(resolution, outcome);
 
     const next = settledNextActions(resolution, outcome, options?.suggestions);
-    const { scope, routes } = yield* currentWorkspaceScoping;
+    const workspace = yield* currentWorkspaceScoping;
+    const { scope, routes, directory } = workspace;
     // The title names the project a command acted in by its directory, so a
     // reader with several checkouts open sees which one changed.
     const project = yield* currentProjectName;
     // Paths under the user's home read from `~`, as a person types them.
     const home = yield* resolveUserHome().pipe(Effect.orElseSucceed(() => undefined));
-    const suggestions = next.length === 0 ? undefined : suggestionsForScope(next, scope, routes);
+    const suggestions =
+      next.length === 0 ? undefined : suggestionsForScope(next, scope, routes, directory);
 
     const result = toPlanResolutionResult(resolution, {
+      workspace,
       verbose: verbosity.isAtLeast("verbose"),
       debug: verbosity.level === "debug",
       ...(options?.message === undefined ? {} : { message: options.message }),
@@ -1321,7 +1347,7 @@ export const emitOperationResolution = (
         return operationDoc(resolution, {
           verbosity: verbosity.level,
           ...(suggestions === undefined ? {} : { suggestions }),
-          scopedRoutes: routes,
+          workspace,
           ...(options?.message === undefined ? {} : { message: options.message }),
           // A condition the operation reports stands with the ledger it is
           // about, so `Next` stays the last thing a reader sees.

@@ -1,3 +1,5 @@
+import { installBundledAxmSkill } from "@agentxm/extension-kinds/skills";
+import { toAppError } from "../../app-error/conversions.js";
 import { canPrompt, writeNote, Output, headingDoc, headlineDoc, list } from "../../screen/index.js";
 /**
  * What a command that can establish a workspace does when its scope has no
@@ -162,6 +164,11 @@ const screenFailure = (cause: unknown) =>
     cause,
   });
 
+/** Standalone init and first-use setup install the embedded skill in the setup transaction. */
+export const workspaceSetupOptions = {
+  bundledSkill: installBundledAxmSkill.pipe(Effect.mapError(toAppError)),
+};
+
 /**
  * Set the scope up as `axm init` does, asking what it asks. Agents a request
  * names settle that question; a declined plan cancels the command that needed
@@ -210,7 +217,7 @@ export const setUpFirstUse = (args: {
             scope: args.scope,
           }),
     ).pipe(Effect.mapError(screenFailure));
-    const transition = yield* SetupWorkspace.previewOrApply(prepared).pipe(
+    const transition = yield* SetupWorkspace.previewOrApply(prepared, workspaceSetupOptions).pipe(
       Effect.provide(
         setupWorkspaceLayer({ scope: args.scope, projectRoot: executionDirectory.path }),
       ),

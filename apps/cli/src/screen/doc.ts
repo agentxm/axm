@@ -171,8 +171,6 @@ export interface TableRow {
  * first column starts at the content column like every marked node.
  */
 export interface TableOptions {
-  /** How to recover optional fields that did not fit this table. */
-  readonly hiddenHint?: string;
   readonly columns: ReadonlyArray<TableColumn>;
   readonly rows: ReadonlyArray<TableRow>;
   /** A title above the table, at the content column. */

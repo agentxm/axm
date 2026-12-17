@@ -1,12 +1,7 @@
 import { listRules } from "@agentxm/workspace-features/inspection";
+import { makePerTypeListCommand } from "../shared/list-command.js";
 
-import { sourcedListColumns } from "../inventory-view.js";
-import { inventoryList, makePerTypeListCommand } from "../shared/list-command.js";
-
-const { command } = makePerTypeListCommand({
+export const { command: listCommand } = makePerTypeListCommand({
   type: "rule",
-  ...inventoryList("rule", (agents) => listRules({ agents })),
-  columns: sourcedListColumns,
+  query: (agents) => listRules({ agents }),
 });
-
-export const listCommand = command;

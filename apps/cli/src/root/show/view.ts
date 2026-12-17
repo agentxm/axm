@@ -1,8 +1,11 @@
+import { agentDisplayName } from "../../operation-view.js";
 import * as textFormat from "../../screen/paint-text.js";
 import type { LocalInspectionDocument } from "@agentxm/workspace-features/inspection";
 import type { NativeLocationRecord } from "@agentxm/workspace-kernel/locations";
 import {
   ABSENT,
+  list,
+  count,
   conditionDoc,
   emptyDoc,
   fieldsDoc,
@@ -100,23 +103,45 @@ const packDoc = (
   ]);
   return [
     ...fieldsDoc(pack, [
-      { label: "Pack membership", value: (value) => value.membership },
+      {
+        label: "Pack membership",
+        value: (value) =>
+          value.membership === "known"
+            ? count(value.members.length, "declared member")
+            : value.membership,
+      },
       { label: "Pack routes", value: (value) => value.routes },
-      { label: "Membership evidence", value: (value) => value.reason ?? ABSENT },
+      ...(pack.reason === undefined
+        ? []
+        : [{ label: "Membership evidence", value: () => pack.reason ?? ABSENT }]),
     ]),
     ...tableDoc(pack.members, [
       {
         header: "Member",
+        role: "name",
         value: (member) =>
           identities.get(member.subjectRef)?.fqn ??
           identities.get(member.subjectRef)?.name ??
           member.subjectRef,
       },
-      { header: "Constraint", value: (member) => member.declaration.constraint },
-      { header: "Declared source", value: (member) => member.declaration.endpoint ?? "inherited" },
-      { header: "Local names", value: (member) => member.localNames.join(", ") || ABSENT },
+      {
+        header: "Constraint",
+        priority: "optional",
+        value: (member) => member.declaration.constraint,
+      },
+      {
+        header: "Declared source",
+        priority: "optional",
+        value: (member) => member.declaration.endpoint ?? "inherited",
+      },
+      {
+        header: "Local names",
+        priority: "optional",
+        value: (member) => member.localNames.join(", ") || ABSENT,
+      },
       {
         header: "Bound source",
+        priority: "optional",
         value: (member) =>
           member.sourceIdentity === null
             ? ABSENT
@@ -124,11 +149,16 @@ const packDoc = (
       },
       {
         header: "Resolution",
+        priority: "required",
         value: (member) =>
           `${member.resolution.status}${member.resolution.status === "unresolved" ? `: ${member.resolution.reason}` : ""}`,
       },
-      { header: "Version", value: (member) => member.version ?? ABSENT },
-      { header: "Reachability", value: (member) => member.reachability ?? ABSENT },
+      { header: "Version", priority: "required", value: (member) => member.version ?? ABSENT },
+      {
+        header: "Reachability",
+        priority: "required",
+        value: (member) => member.reachability ?? ABSENT,
+      },
     ]),
   ];
 };
@@ -224,6 +254,31 @@ const stateDetails = (item: Subject): Lines =>
     },
   ]);
 
+/** Keep individual exceptions visible and state identical per-agent evidence once. */
+const agentResults = (item: Subject, detailed: boolean): Lines => {
+  const [first, ...rest] = item.agentOutcomes;
+  if (
+    !detailed &&
+    first !== undefined &&
+    rest.length > 0 &&
+    rest.every((row) => row.outcome === first.outcome && row.reason === first.reason)
+  ) {
+    return fieldsDoc(first, [
+      {
+        label: "Agent outcome",
+        value: (row) =>
+          `${row.outcome.replaceAll("-", " ")} for ${list(item.agentOutcomes.map((agent) => agentDisplayName(agent.agentId)))}`,
+      },
+      { label: "Reason", value: (row) => row.reason },
+    ]);
+  }
+  return tableDoc(item.agentOutcomes, [
+    { header: "Agent", role: "name", value: (row) => agentDisplayName(row.agentId) },
+    { header: "Outcome", priority: "required", value: (row) => row.outcome.replaceAll("-", " ") },
+    { header: "Reason", priority: "required", value: (row) => row.reason },
+  ]);
+};
+
 const localInspectionGroups = (result: LocalInspectionDocument, detailed: boolean): Lines => [
   ...result.items.map((item) =>
     group(item.identity.fqn ?? item.identity.name, [
@@ -251,14 +306,14 @@ const localInspectionGroups = (result: LocalInspectionDocument, detailed: boolea
         {
           label: "Native coverage",
           value: (value) =>
-            `${value.nativeCoverage.state}${value.nativeCoverage.reasons.length === 0 ? "" : `: ${value.nativeCoverage.reasons.join("; ")}`}`,
+            `${value.nativeCoverage.state.replaceAll("-", " ")}${value.nativeCoverage.reasons.length === 0 ? "" : `: ${value.nativeCoverage.reasons.join("; ")}`}`,
         },
         { label: "Runtime", value: ({ runtime }) => runtime.state.replaceAll("-", " ") },
         { label: "Scope", value: (value) => value.identity.scope },
         { label: "Source", value: sourceValue },
         {
           label: "Configured agents",
-          value: (value) => value.agents.configured.join(", ") || ABSENT,
+          value: (value) => list(value.agents.configured.map(agentDisplayName)) || ABSENT,
         },
         {
           label: "Native locations",
@@ -271,9 +326,9 @@ const localInspectionGroups = (result: LocalInspectionDocument, detailed: boolea
               .join(", ") || "no native location established",
         },
         {
-          label: "Edit owner",
+          label: "Editing",
           value: (value) =>
-            `${value.editing.kind}${value.editing.address === undefined ? "" : `: ${value.editing.address.path}${value.editing.address.keys === undefined ? "" : ` (${value.editing.address.keys.join(" → ")})`}`}`,
+            `${value.editing.kind === "authoring-transition-required" ? "Requires an authoring transition" : value.editing.kind.replaceAll("-", " ")}${value.editing.address === undefined ? "" : `: ${value.editing.address.path}${value.editing.address.keys === undefined ? "" : ` (${value.editing.address.keys.join(" → ")})`}`}`,
         },
       ]),
       ...(item.duplicateDiscoveries.length === 0
@@ -284,7 +339,7 @@ const localInspectionGroups = (result: LocalInspectionDocument, detailed: boolea
               title: "Duplicate discovery",
               body: item.duplicateDiscoveries.map(
                 (duplicate) =>
-                  `${duplicate.agentId} already discovers ${duplicate.nativeLocationRefs.length} native locations`,
+                  `${agentDisplayName(duplicate.agentId)} already discovers ${duplicate.nativeLocationRefs.length} native locations`,
               ),
             }),
           ]),
@@ -322,13 +377,18 @@ const localInspectionGroups = (result: LocalInspectionDocument, detailed: boolea
               { label: "Working directory", value: (mcp) => mcp.cwd },
             ]),
             ...tableDoc(item.mcp.distributions, [
-              { header: "Distribution", value: (distribution) => distribution.id },
+              { header: "Distribution", role: "name", value: (distribution) => distribution.id },
               { header: "Kind", value: (distribution) => distribution.kind },
               { header: "Transport", value: (distribution) => distribution.transport },
               { header: "Destination", value: (distribution) => distribution.destination },
-              { header: "Selected", value: (distribution) => String(distribution.selected) },
+              {
+                header: "Selected",
+                priority: "required",
+                value: (distribution) => String(distribution.selected),
+              },
               {
                 header: "Support",
+                priority: "required",
                 value: (distribution) =>
                   distribution.supported ? "supported" : (distribution.reason ?? "unsupported"),
               },
@@ -337,9 +397,17 @@ const localInspectionGroups = (result: LocalInspectionDocument, detailed: boolea
               tableDoc(
                 distribution.inputs,
                 [
-                  { header: "Input", value: (input) => input.id },
-                  { header: "Required", value: (input) => String(input.required) },
-                  { header: "Secret", value: (input) => String(input.secret) },
+                  { header: "Input", role: "name", value: (input) => input.id },
+                  {
+                    header: "Required",
+                    priority: "required",
+                    value: (input) => String(input.required),
+                  },
+                  {
+                    header: "Secret",
+                    priority: "required",
+                    value: (input) => String(input.secret),
+                  },
                   { header: "Repeated", value: (input) => String(input.repeated) },
                   { header: "Default", value: (input) => (input.hasDefault ? "declared" : ABSENT) },
                 ],
@@ -347,14 +415,10 @@ const localInspectionGroups = (result: LocalInspectionDocument, detailed: boolea
               ),
             ),
           ]),
-      ...tableDoc(item.agentOutcomes, [
-        { header: "Agent", value: (outcome) => outcome.agentId },
-        { header: "Outcome", value: (outcome) => outcome.outcome },
-        { header: "Reason", value: (outcome) => outcome.reason },
-      ]),
+      ...agentResults(item, detailed),
       ...item.agentOutcomes.flatMap((agent) =>
         (agent.manualActions ?? []).map((text) =>
-          textFormat.paragraph({ text: `${agent.agentId}: ${text}` }),
+          textFormat.paragraph({ text: `${agentDisplayName(agent.agentId)}: ${text}` }),
         ),
       ),
       ...item.agentOutcomes.flatMap((agent) => {
@@ -379,7 +443,7 @@ const localInspectionGroups = (result: LocalInspectionDocument, detailed: boolea
               ],
             ),
             ...tableDoc(hook.bindings, [
-              { header: "Binding", value: (row) => row.id },
+              { header: "Binding", role: "name", value: (row) => row.id },
               { header: "Event", value: (row) => row.event },
               { header: "Matcher", value: (row) => row.matcher ?? ABSENT },
               { header: "Runtime", value: (row) => row.runtime },
@@ -397,10 +461,11 @@ const localInspectionGroups = (result: LocalInspectionDocument, detailed: boolea
               { label: "Configuration", value: (row) => row.status },
             ]),
             ...tableDoc(hook.configuration.fields, [
-              { header: "Setting", value: (row) => row.key },
+              { header: "Setting", role: "name", value: (row) => row.key },
               { header: "Source", value: (row) => row.source },
               {
                 header: "Value",
+                priority: "required",
                 value: (row) =>
                   row.redacted
                     ? "[redacted]"
@@ -410,17 +475,17 @@ const localInspectionGroups = (result: LocalInspectionDocument, detailed: boolea
               },
             ]),
             ...tableDoc(hook.configuration.issues, [
-              { header: "Setting", value: (row) => row.key },
-              { header: "Issue", value: (row) => row.message },
+              { header: "Setting", role: "name", value: (row) => row.key },
+              { header: "Issue", priority: "required", value: (row) => row.message },
             ]),
             ...(hook.fixtureEvidence.receipt === undefined
               ? []
               : tableDoc(
                   hook.fixtureEvidence.receipt.fixtures,
                   [
-                    { header: "Fixture", value: (row) => row.fixture },
+                    { header: "Fixture", role: "name", value: (row) => row.fixture },
                     { header: "Implementation", value: (row) => row.implementation },
-                    { header: "Result", value: (row) => row.outcome },
+                    { header: "Result", priority: "required", value: (row) => row.outcome },
                     { header: "Detail", value: (row) => row.detail },
                   ],
                   { caption: "Recorded fixture execution; native invocation was not observed" },

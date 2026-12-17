@@ -20,7 +20,6 @@ import {
   UpdateExtensions,
   contextForResolution,
   type UpdateCandidate,
-  type UpdateSubjectType,
 } from "@agentxm/workspace-features/lifecycle";
 import { AXM_SKILL_FQN } from "@agentxm/cli-maintenance/official-skill/domain";
 import {
@@ -63,11 +62,15 @@ export interface RootUpdateHandlerArgs extends RootUpdateFlags {
  */
 export const blockerSuggestions = (
   context: TargetedUpdatePublicContext | undefined,
+  requestedSource?: string,
 ): ReadonlyArray<FailureSuggestedAction> => {
   // An unclassified context carries no blocker to recover from; the switch
   // below answers only the classified ones, so a ninth blocker is a compile
   // error here rather than a silently empty suggestion list.
   if (context === undefined || context.blocker === undefined) return [];
+  const requested = recoveryPositional(
+    credentialFreeLocatorRecoveryValue(requestedSource?.trim() ?? context.target.fqn),
+  );
   switch (context.blocker) {
     case "not-desired":
       return [
@@ -75,7 +78,7 @@ export const blockerSuggestions = (
           description: "Install the extension to create direct workspace intent",
           invocation: {
             command: ["install"],
-            arguments: [recoveryPositional(publicRecoveryValue(context.target.fqn))],
+            arguments: [requested],
           },
         },
       ];
@@ -111,7 +114,13 @@ export const blockerSuggestions = (
         pack.source === "workspace"
           ? {
               description: `Replace ${pack.fqn}'s authored member constraint`,
-              cmd: `axm packs add ${pack.fqn} ${context.target.fqn}`,
+              invocation: {
+                command: ["packs", "add"],
+                arguments: [
+                  recoveryPositional(publicRecoveryValue(pack.fqn)),
+                  recoveryPositional(publicRecoveryValue(context.target.fqn)),
+                ],
+              },
             }
           : {
               description: `Update ${pack.fqn} if its owner published a compatible constraint`,
@@ -153,7 +162,7 @@ export const blockerSuggestions = (
           description: "Rerun the command to classify a fresh ownership context",
           invocation: {
             command: ["update"],
-            arguments: [recoveryPositional(publicRecoveryValue(context.target.fqn))],
+            arguments: [requested],
           },
         },
       ];
@@ -164,8 +173,9 @@ export const blockerSuggestions = (
 const withRecovery = (
   resolution: OperationResolution,
   context: TargetedUpdatePublicContext | undefined,
+  requestedSource: string,
 ): OperationResolution => {
-  const suggestions = blockerSuggestions(context);
+  const suggestions = blockerSuggestions(context, requestedSource);
   const escape = suggestions[0];
   if (resolution.blocking === undefined || escape === undefined) return resolution;
   return {
@@ -191,7 +201,7 @@ const targetedInvocation = (args: RootUpdateHandlerArgs, source: string) =>
 const reportTargeted = (
   candidate: Exclude<UpdateCandidate, { readonly outcome: "nothing-configured" }>,
   { execution, recovery }: PlanInvocation,
-  subjectType: UpdateSubjectType,
+  requestedSource: string,
 ) =>
   Effect.gen(function* () {
     const { resolution, installedSkills } = yield* UpdateExtensions.previewOrApply(
@@ -200,20 +210,25 @@ const reportTargeted = (
     );
     yield* recordSkillInstalls(installedSkills);
     const context = candidate.targetedContext;
-    const reported = withRecovery(resolution, context);
+    const reported = withRecovery(resolution, context, requestedSource);
     yield* setCommandSemanticProperties(
       summarizeCommandOutcome(
-        operationResolutionSummary(reported, { subjectType, sourceKind: "registry" }),
+        operationResolutionSummary(reported, {
+          subjectType: candidate.subjectType,
+          sourceKind: "registry",
+        }),
       ),
     );
     yield* emitOperationResolution(reported, {
       recovery,
       // A targeted update names one extension, so the invocation that
       // recovers it is the one the person just typed.
-      suggestions: ({ unsettled }) =>
-        unsettled.length === 0 || !retryCanHelp(unsettled)
+      suggestions: ({ unsettled }) => {
+        if (reported.blocking?.escape !== undefined) return [];
+        return unsettled.length === 0 || !retryCanHelp(unsettled)
           ? [INSPECT_INSTALLED]
-          : [retrySuggestion("Try the extension that did not update again", recovery)],
+          : [retrySuggestion("Try the extension that did not update again", recovery)];
+      },
       ...(context === undefined ? {} : { targetedUpdate: contextForResolution(context, reported) }),
     });
     return reported;
@@ -263,5 +278,5 @@ const handleTargetedUpdateBody = Effect.fn("Update.handleTargeted")(function* (
     return;
   }
   const invocation = yield* targetedInvocation(args, source);
-  return yield* reportTargeted(candidate, invocation, candidate.subjectType);
+  return yield* reportTargeted(candidate, invocation, source);
 });

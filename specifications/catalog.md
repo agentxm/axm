@@ -180,7 +180,7 @@ People and agents can understand invalid workspace state and recover it through 
 
 - Requirement: `cli/inventories-state-uniform-columns-once`
 - Owner: `cli`
-- Statement: When every row of an inventory with two or more rows holds the same value in a column whose view states a shared form, the inventory shall omit that column from its table and shall state that form once in its summary, after the inventory's own facts and before what needs attention.
+- Statement: An inventory shall put its summary before its rows, whether grouped or flat. When every row of an inventory with two or more rows holds the same value in a column whose view states a shared form, the inventory shall omit that column from its table and shall state that form once in its summary, after the inventory's own facts and before what needs attention.
 - Class: functional
 - Role: experience
 - Product goals: `actionable-diagnostics`, `extension-adoption`
@@ -661,7 +661,7 @@ People and agents can understand invalid workspace state and recover it through 
 
 - Requirement: `cli/tables-keep-rows-scannable`
 - Owner: `cli`
-- Statement: When a read-only table does not fit the available width, it shall give up its optional columns before it wraps any cell, shall stack fields under the full name when required columns no longer fit, shall set its rows apart with a blank line whenever any row spans more than one line, and shall name the columns it hid on a line set apart from its rows that says how to see them.
+- Statement: When a read-only table does not fit the available width, it shall give up its optional columns before it wraps any cell, shall stack fields under the full name when required columns no longer fit, shall set its rows apart with a blank line whenever any row spans more than one line, and shall name the columns it hid on a line set apart from its rows that says how to see them with --verbose. Columns without values shall be omitted. Verbose output shall show every populated column at the same width.
 - Class: functional
 - Role: experience
 - Product goals: `actionable-diagnostics`, `extension-adoption`
@@ -731,7 +731,7 @@ People and agents can understand invalid workspace state and recover it through 
 
 - Requirement: `cli/whoami/reports-safe-effective-identity`
 - Owner: `cli`
-- Statement: When signed in, whoami shall report the handle, Registry, credential type, credential authority, the approving sign-in time when there is one, the name of the trusted publisher behind a workload token when there is one, and source-backed or unavailable expiry from the canonical Registry identity operation in human and machine output; it shall report the permission level, its owner and extension allowlist, and enforced extension restrictions only for a limited credential, in the vocabulary a token is described in, and shall exclude email, credential identifiers, token material, and the Registry's internal scope strings and permission markers.
+- Statement: When signed in, whoami shall report the handle, Registry, credential type, credential authority, the approving sign-in time when there is one, the name of the trusted publisher behind a workload token when there is one, and source-backed or unavailable expiry from the canonical Registry identity operation in labeled human fields and machine output; it shall report the permission level, its owner and extension allowlist, and enforced extension restrictions only for a limited credential, in the vocabulary a token is described in, and shall exclude email, credential identifiers, token material, and the Registry's internal scope strings and permission markers.
 - Class: functional
 - Role: experience
 - Product goals: `actionable-diagnostics`, `machine-automation`
@@ -876,7 +876,7 @@ People and agents can understand invalid workspace state and recover it through 
 
 - Requirement: `cli/output-preserves-committed-history`
 - Owner: `cli`
-- Statement: AXM human output shall preserve committed context, phase dispositions, decisions and exceptions in emission order through later activity, interaction, resize and settlement; animation shall replace only current activity or controls, and a unit that fails shall append its reason when observed or identify an earlier unit with the same reported failure.
+- Statement: AXM human output shall preserve committed context, phase dispositions, decisions and exceptions in emission order through later activity, interaction, resize and settlement; animation shall replace only current activity or controls, and a unit that fails shall append its reason when observed or identify an earlier unit with the same reported failure. Normal output shall defer reasonless failed units to the final operation error.
 - Class: human-factors
 - Role: experience
 - Product goals: `actionable-diagnostics`, `extension-adoption`
@@ -952,6 +952,20 @@ Configured extensions realize correctly and completely for every configured codi
 - Limitation: These cases inspect AXM's catalog report; they do not establish that the named vendors or plugins currently realize the modeled behavior. Retires when: Verify vendor interoperability through separately identified vendor/runtime evidence when making that claim.
 - Limitation: The current catalog provides no planned or unknown AXM-support row for this handler to report; those distinctions retain producer-only fixture evidence. Retires when: Exercise a real catalog row or an explicitly controlled production catalog input for each missing report distinction.
 - Source: [`apps/cli/src/root/agents/capabilities/describes-native-support-and-axm-integration.spec.ts`](../apps/cli/src/root/agents/capabilities/describes-native-support-and-axm-integration.spec.ts)
+
+##### Agent inventory distinguishes configured agents, detection and instruction status
+
+- Requirement: `cli/agents/list/reports-instruction-status`
+- Owner: `cli`
+- Statement: The human agent inventory shall distinguish configuration from detection, label the state of instruction files as instructions, and direct an empty selection to the supported agent catalog.
+- Class: functional
+- Role: experience
+- Product goals: `agent-interoperability`, `actionable-diagnostics`
+- Boundary: platform; selection: per-change
+- Boundary rationale: The command reads configuration and detects agents in an isolated workspace with a controlled executable resolver.
+- Methods: example
+- Derived from: `cli/agents/list/reports-configured-detected-and-available-agents`
+- Source: [`apps/cli/src/root/agents/reports-instruction-status.spec.ts`](../apps/cli/src/root/agents/reports-instruction-status.spec.ts)
 
 ##### Removing a coding agent retires it together with the outputs only it reached
 
@@ -1751,7 +1765,7 @@ People and agents can find, install, update, and remove reusable extensions acro
 
 - Requirement: `cli/install/first-install-sets-up-the-workspace`
 - Owner: `cli`
-- Statement: Where a prompt can open, an install applied into an uninitialized scope shall, after the person has selected what to install, offer compatible agents for a skill install when none were named, ask in one project instruction choice whether and from which file to manage instructions, summarize the selected extensions, source, configured agents and planned destinations separately from the workspace changes, and on approval set the workspace up before installing into it. A cancelled or empty selection shall ask nothing further, and a cancelled question or declined plan shall write no state. For new skills AXM shall identify unavailable agents before approval and report the resulting delivery and a relevant inspection command.
+- Statement: Where a prompt can open, an install applied into an uninitialized scope shall, after the person has selected what to install, offer compatible agents for a skill install when none were named, ask in one project instruction choice whether and from which file to manage instructions, summarize the selected extensions, source, configured agents and planned destinations separately from the workspace changes, and show the bundled AXM skill in the setup plan. On approval AXM shall install the bundled skill within the setup transaction before installing the selected extensions. A cancelled or empty selection shall ask nothing further, and a cancelled question or declined plan shall write no state. For new skills AXM shall identify unavailable agents before approval and report the resulting delivery and a relevant inspection command.
 - Class: functional
 - Role: experience
 - Product goals: `extension-adoption`, `workspace-intent-fidelity`
@@ -1759,7 +1773,7 @@ People and agents can find, install, update, and remove reusable extensions acro
 - Boundary rationale: The production first-use and install handlers run over native temporary directories; settings, instruction links and installed content establish the accepted setup outcome. Scripted questions do not establish terminal-emulator rendering.
 - Methods: example
 - Derived from: `cli/install/first-install-establishes-minimal-state`, `cli/setup/first-use-plan-and-migration`
-- Open questions: Whether a first install should also offer the official AXM skill that setup seeds is undecided; it installs only what the person selected.; A Skills-manager handoff into an uninitialized scope sets the workspace up the same way, but no example here exercises that route.
+- Open questions: A Skills-manager handoff into an uninitialized scope sets the workspace up the same way, but no example here exercises that route.
 - Source: [`apps/cli/src/root/install/first-install-sets-up-the-workspace.spec.ts`](../apps/cli/src/root/install/first-install-sets-up-the-workspace.spec.ts)
 
 ##### Install observations follow committed fresh skill acquisitions
@@ -1923,6 +1937,20 @@ People and agents can find, install, update, and remove reusable extensions acro
 - Boundary rationale: Production acquisition, state capture and settlement share a native temporary workspace and file Registry; accepted resolutions and realized output bytes are observed on disk.
 - Methods: example
 - Source: [`packages/core/workspace-features/src/lifecycle/install/mcp-connections/warns-when-deprecated.spec.ts`](../packages/core/workspace-features/src/lifecycle/install/mcp-connections/warns-when-deprecated.spec.ts)
+
+##### Pack changes distinguish membership edits, package removals and retained extensions
+
+- Requirement: `cli/pack-operations-name-affected-members`
+- Owner: `cli`
+- Statement: A preview and its successful receipt shall count changed members when editing a pack and count packs and distinct departing members when uninstalling packs. They shall identify each affected pack and member, distinguish retained members from removals, and explain which remaining packs require an extension that an uninstall keeps.
+- Class: functional
+- Role: experience
+- Product goals: `extension-adoption`, `workspace-intent-fidelity`
+- Boundary: memory; selection: per-change
+- Boundary rationale: The count and the identities visible in human output depend on the planned and settled artifacts. Reachability and actual withdrawals belong to the uninstall feature.
+- Methods: example, decision-table
+- Derived from: `cli/uninstall/removes-direct-route-and-recomputes-reachability`
+- Source: [`apps/cli/src/pack-operations-name-affected-members.spec.ts`](../apps/cli/src/pack-operations-name-affected-members.spec.ts)
 
 ##### Creators can publish an existing directory without creating an AXM workspace
 
@@ -2436,7 +2464,7 @@ People and agents can discover concepts, commands, and contracts from the surfac
 
 - Requirement: `cli/knowledge/concepts/renders-authored-text-safely`
 - Owner: `cli`
-- Statement: When rendering bundle-authored Knowledge text for a person, AXM shall preserve ordinary text and line structure while displaying terminal-control and bidirectional-control characters as inert escapes.
+- Statement: When rendering bundle-authored Knowledge text for a person, AXM shall preserve ordinary text and line structure while displaying terminal-control and bidirectional-control characters as inert escapes. Related results shall retain their concept references at narrow widths. Paged queries shall report the visible and total counts and offer the next page with the same criteria in verbose output.
 - Class: functional
 - Role: experience
 - Product goals: `knowledge-access`, `actionable-diagnostics`
@@ -2824,7 +2852,7 @@ Machine consumers can drive AgentXM surfaces non-interactively with complete, sc
 
 - Requirement: `cli/login/starts-resumable-device-sign-in`
 - Owner: `registry-access`
-- Statement: When sign-in requests machine output or explicit unattended initiation without a wait bound, AXM shall retain the pending authorization and return its verification URL, user code, expiry, and resume command without waiting for approval or opening a browser, with the CLI reporting apply/pending-human, ok false, and exit 13 while preserving the handoff. A pending sign-in for another Registry shall preserve that request and offer a recovery selecting its Registry through --registry.
+- Statement: When sign-in requests machine output or explicit unattended initiation without a wait bound, AXM shall retain the pending authorization and return its verification URL, user code, expiry, and resume command selecting the same Registry without waiting for approval or opening a browser, with the CLI reporting apply/pending-human, ok false, and exit 13 while preserving the handoff. A pending sign-in for another Registry shall preserve that request and offer a recovery selecting its Registry through --registry.
 - Class: functional
 - Role: experience
 - Product goals: `machine-automation`, `actionable-diagnostics`
@@ -2866,7 +2894,7 @@ Machine consumers can drive AgentXM surfaces non-interactively with complete, sc
 
 - Requirement: `cli/recovery-commands-preserve-classified-arguments`
 - Owner: `cli`
-- Statement: AXM shall apply workspace scope to classified recovery invocations without reinterpreting positional text, preserve an explicit scope, omit commands containing protected or unclassified values, and leave opaque external commands unchanged.
+- Statement: AXM shall preserve an explicit execution directory and apply workspace scope to classified recovery invocations without reinterpreting positional text, preserve an explicit scope, omit commands containing protected or unclassified values, and leave opaque external commands unchanged.
 - Class: functional
 - Role: experience
 - Product goals: `machine-automation`, `actionable-diagnostics`
@@ -3898,7 +3926,7 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 
 - Requirement: `cli/sync/realizes-desired-state`
 - Owner: `workspace-features`
-- Statement: Sync shall realize desired installations and activation within all types or the union of explicitly selected types without duplicates, accepting a first resolution when absent and restoring missing content only from its accepted identity, shall remove unreachable accepted records, verified acquired installations and obsolete owned file outputs when reachability and ownership are established, retain native MCP and Hook registrations after lost reachability, and retain canonical content and accepted source integrity while native registrations reference its code, preserving authored and unowned content, shall keep the owned outputs of every desired extension whose own closure is blocked in a run that commits others, and shall report convergence only when every required postcondition in its scope is satisfied.
+- Statement: Sync shall realize desired installations and activation within all types or the union of explicitly selected types without duplicates, accepting a first resolution when absent and restoring missing content only from its accepted identity, shall remove unreachable accepted records, verified acquired installations and obsolete owned file outputs when reachability and ownership are established, retain native MCP and Hook registrations after lost reachability, and retain canonical content and accepted source integrity while native registrations reference its code, preserving authored and unowned content, shall keep the owned outputs of every desired extension whose own closure is blocked in a run that commits others, and shall report convergence only when every required postcondition in its scope is satisfied. A missing bundled AXM skill shall block sync with a scoped bundled install recovery instead of resolving an authored workspace source.
 - Class: functional
 - Role: experience
 - Product goals: `safe-repetition`, `agent-interoperability`
@@ -4781,7 +4809,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 
 - Requirement: `cli/commands-use-selected-directory`
 - Owner: `cli-e2e`
-- Statement: AXM shall execute workspace commands in the directory selected by --directory or -C, including when that selection is a symbolic link, and shall use the launch directory when no directory is selected.
+- Statement: AXM shall execute workspace commands in the directory selected by --directory or -C, including when that selection is a symbolic link, and shall use the launch directory when no directory is selected. Suggested commands for unresolved local selections shall address the same working directory and extension type.
 - Class: functional
 - Role: experience
 - Product goals: `workspace-intent-fidelity`
@@ -4967,7 +4995,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 
 - Requirement: `cli/installed-state-stays-in-selected-scope`
 - Owner: `cli-e2e`
-- Statement: Installed-extension operations, coding-agent configured membership and membership changes, and instruction-file inspection, enablement, and disablement shall use the selected project or user workspace and its native files for workspace results and changes, default to project scope when no workspace scope is selected, name only selected-scope native files in any permission guidance they emit, and preserve the other scope's workspace and native files.
+- Statement: Installed-extension operations, coding-agent configured membership and membership changes, and instruction-file inspection, enablement, and disablement shall use the selected project or user workspace and its native files for workspace results, suggested actions, and changes, default to project scope when no workspace scope is selected, name only selected-scope native files in any permission guidance they emit, and preserve the other scope's workspace and native files.
 - Class: functional
 - Role: experience
 - Product goals: `workspace-intent-fidelity`, `safe-repetition`
@@ -5183,7 +5211,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 
 - Requirement: `cli/list/human-inventory-states-each-row`
 - Owner: `cli`
-- Statement: The human axm list inventory shall open with its summary and group full extension identities by type with counts. Each row shall identify management separately from missing, unknown, disabled or unexpected installations. A table with no such exceptions shall omit Status. Source shall name the registry without repeating the identity. Verbose output shall recover optional details hidden by terminal width. AXM shall offer axm lint for local problems it explains.
+- Statement: Root and type-specific human inventories shall open with the selection count and shared agent display names, grouping by type when listing multiple types. They shall retain full extension identities and type-specific details. A type or agent selection with no matches shall name the selection and offer a broader inventory, while an uninitialized project shall offer initialization. Management shall name the contributing pack, qualifying ambiguous names by publisher, retaining direct declarations and summarizing additional packs as +N until expanded with --verbose. Pack rows shall show active member counts or identify unknown counts. With --by-pack, AXM shall group members under each contributing pack, separate direct-only declarations, and count shared items once in the summary. Each row shall identify management separately from missing, unknown, disabled or unexpected installations. A table with no such exceptions shall omit Status. Ordinary source labels shall name the registry without repeating the identity except where a local MCP connection must identify its source. Verbose output shall recover optional details hidden by terminal width. AXM shall offer bundled recovery for the missing bundled AXM skill and axm lint for other local problems it explains. An unpinned GitHub source may show its repository when the extension name identifies its subpath. Verbose output shall retain the complete locator.
 - Class: functional
 - Role: experience
 - Product goals: `workspace-intent-fidelity`, `actionable-diagnostics`
@@ -5257,7 +5285,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 
 - Requirement: `cli/list/reports-the-cross-type-inventory`
 - Owner: `workspace-features`
-- Statement: When listing extensions, AXM shall report the current local inventory across all extension types or the union of explicitly selected types without duplicates, including configured extensions that are disabled or missing.
+- Statement: When listing extensions, AXM shall report the current local inventory across all extension types or the union of explicitly selected types without duplicates, including configured extensions that are disabled or missing. List items with active pack contributors shall name each distinct fully qualified pack, including for directly configured members. Pack items shall report the active member count across the full workspace independently of list filters, zero for dormant packs and null for unavailable membership.
 - Class: functional
 - Role: experience
 - Product goals: `workspace-intent-fidelity`, `machine-automation`, `actionable-diagnostics`
@@ -5439,7 +5467,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 
 - Requirement: `cli/migrate/review-deprecated-extensions`
 - Owner: `cli-e2e`
-- Statement: Interactive migration shall offer one editable review of replacements, removals and retained installations followed by confirmation, also offered after a successful interactive extension update with deprecation warnings, while unattended updates keep deprecated installations and workspace migration requires explicit --all to apply the recommendations or --preview to inspect them.
+- Statement: Interactive migration shall offer one editable review of replacements, removals and retained installations with visible review and cancellation keys on narrow terminals followed by confirmation, also offered after a successful interactive extension update with deprecation warnings, while unattended updates keep deprecated installations and workspace migration requires explicit --all to apply the recommendations or --preview to inspect them.
 - Class: functional
 - Role: experience
 - Product goals: `workspace-intent-fidelity`, `safe-repetition`, `machine-automation`
@@ -7053,7 +7081,7 @@ Machine consumers can drive AgentXM surfaces non-interactively with complete, sc
 
 - Requirement: `cli/lint/compatibility-result-names-reason-and-recovery`
 - Owner: `workspace-features`
-- Statement: When lint runs in machine output mode, the result shall carry a compatibility result only when the workspace declares the official AXM skill and its desired and accepted state select a package to assess, and that result shall describe that selected package: its source and version, the reason it is incompatible, and the recovery action for its source authority with its next command, or no action when it is compatible. When settings or accepted state prevent selecting a package, the result shall carry no compatibility result, the workspace shall remain declared, and the canonical-state finding shall name the cause.
+- Statement: When lint runs in machine output mode, the result shall carry a compatibility result only when the workspace declares the official AXM skill and its desired and accepted state select a package to assess, and that result shall describe that selected package: its source and version, the reason it is incompatible, and the recovery action for its source authority with its next command, or no action when it is compatible. When settings or accepted state prevent selecting a package, the result shall carry no compatibility result, the workspace shall remain declared, and the canonical-state finding shall name the cause. A missing bundled AXM skill shall produce one compatibility finding without a duplicate authored-package error.
 - Class: functional
 - Role: interface
 - Product goals: `machine-automation`, `actionable-diagnostics`
@@ -7366,7 +7394,7 @@ Machine consumers can drive AgentXM surfaces non-interactively with complete, sc
 
 - Requirement: `cli/upgrade/machine-result-is-upgrade-assessment`
 - Owner: `cli`
-- Statement: When upgrade reports an assessment in machine mode, AXM shall emit exactly one upgrade-assessment-v1 result that separately records intent, platform, ownership, canonical selection, installer availability, target, mutation, verification, recovery, command evidence, and disposition, with its operation mode and outcome in the common envelope and ok agreeing with process exit.
+- Statement: When upgrade reports an assessment in machine mode, AXM shall emit exactly one upgrade-assessment-v1 result that separately records intent, platform, ownership, canonical selection, installer availability, target, mutation, verification, recovery, command evidence, and disposition, with its operation mode and outcome in the common envelope and ok agreeing with process exit. The command offered to apply a preview shall pin the resolved target version and retain the reinstall choice.
 - Class: functional
 - Role: interface
 - Product goals: `machine-automation`, `actionable-diagnostics`

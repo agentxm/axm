@@ -127,7 +127,11 @@ import {
 import { LatestReleaseCheckLive } from "@agentxm/cli-maintenance/self-update/composition";
 
 import { loadVersion } from "./version.js";
-import { ScopedRoutes, failureForWorkspaceScope } from "./root/shared/scoped-command.js";
+import {
+  ScopedRoutes,
+  selectedDirectory,
+  failureForWorkspaceScope,
+} from "./root/shared/scoped-command.js";
 import { ScreenLoggerLive } from "./screen/index.js";
 import { makeAxmSkillCompatibilityPolicyLayer } from "@agentxm/cli-maintenance/official-skill/composition";
 import { ReleaseAgePosture } from "@agentxm/workspace-kernel/resolution";
@@ -540,10 +544,11 @@ export const withWorkspace =
         projectRoot: configured.projectRoot ?? executionDirectory.path,
       } satisfies Omit<WorkspaceStateOptions, "builtInSources">;
       const scopedRoutes = yield* ScopedRoutes;
+      const directory = yield* selectedDirectory;
       // Naming the channel keeps the emitted declaration on the alias rather
       // than on every workspace failure it spans.
       const scopedFailure = (error: ExpectedCliError): ExpectedCliError =>
-        failureForWorkspaceScope(error, resolved.scope, scopedRoutes);
+        failureForWorkspaceScope(error, resolved.scope, scopedRoutes, directory);
       // A workspace opened inside another shares its layer memoization, and
       // services bound to the outer location would answer for this one. Each
       // boundary builds its own.

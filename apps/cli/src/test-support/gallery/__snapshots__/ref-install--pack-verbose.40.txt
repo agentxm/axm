@@ -1,6 +1,6 @@
 Installed 1 pack and 2 members
-  in platform-services, agents:
-  claude-code, codex
+  in platform-services, for Claude Code
+  and Codex
 
  +   @acme/packs/review-kit
      2.1.0, created
@@ -20,3 +20,7 @@ Installed 1 pack and 2 members
        agent_extensions/
        registry.agentxm.ai/@acme/
        knowledge/runbooks
+
+Next
+     axm packs show review-kit
+       Inspect this pack

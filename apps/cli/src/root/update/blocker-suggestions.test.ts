@@ -38,6 +38,37 @@ const contextFor = (blocker: TargetedUpdateBlocker): TargetedUpdatePublicContext
 });
 
 describe("targeted update blocker suggestions", () => {
+  it("scopes pack repairs to their routes and preserves both positional identities", () => {
+    const context = contextFor("constraint-conflict");
+    const packs = (["workspace", "registry"] as const).map((source) => ({
+      fqn: `@acme/packs/${source}`,
+      source,
+      memberSource: "registry" as const,
+      enabled: true,
+      constraint: "^1.0.0",
+    }));
+    const actions = suggestionsForScope(
+      blockerSuggestions({ ...context, packs }),
+      "user",
+      ([route]) => route === "update",
+      "../my project",
+    );
+    expect(actions.map(({ cmd }) => cmd)).toEqual([
+      "axm packs add --directory '../my project' @acme/packs/workspace @agentxm/skills/axm",
+      "axm update --directory '../my project' --scope user @acme/packs/registry",
+    ]);
+  });
+
+  it("keeps the requested version unless the pack owns the constraint", () => {
+    const source = "@agentxm/skills/axm@^1.2.0";
+    const next = (blocker: TargetedUpdateBlocker) =>
+      suggestionsForScope(blockerSuggestions(contextFor(blocker), source), "project", () => true)[0]
+        ?.cmd;
+    expect(next("not-desired")).toBe(`axm install ${source}`);
+    expect(next("stale-plan")).toBe(`axm update ${source}`);
+    expect(next("pack-owned-constraint")).toBe("axm update @agentxm/skills/axm");
+  });
+
   it("offers the bundled reinstall for a source embedded in the executable", () => {
     expect(
       suggestionsForScope(

@@ -7,6 +7,8 @@ import {
   type FailureSuggestedAction,
 } from "@agentxm/workspace-kernel/operations";
 
+import { NO_SCOPED_ROUTES, suggestionsForScope } from "../shared/scoped-command.js";
+import { restoreBundledAxmSkill } from "@agentxm/workspace-kernel/resolution";
 import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
 import type { FindingCounts } from "@agentxm/workspace-features/linting";
 import type { LintHumanFinding } from "./human-findings.js";
@@ -43,6 +45,8 @@ const FOLD_PREVIEW = 2;
 const FOLD_HINT = "--verbose lists every location";
 
 export interface LintViewInput {
+  readonly directory?: string | undefined;
+  readonly recoverBundledSkill?: boolean;
   /** What remains after the run, errors first. */
   readonly findings: ReadonlyArray<LintHumanFinding>;
   /** What `--fix` repaired. */
@@ -289,6 +293,17 @@ export const lintDoc = (input: LintViewInput): Lines => {
   const remaining = findingRows(shown, detailed);
   const rows = [...remaining.rows, ...(quiet ? [] : input.repaired.map(fixedRow))];
   const repairable = shown.filter((finding) => finding.fixable);
+  const suggestions = suggestionsForScope(
+    [
+      ...(input.recoverBundledSkill === true && !input.staged && input.workspace === undefined
+        ? [restoreBundledAxmSkill(input.scope)]
+        : []),
+      ...(repairable.length === 0 || input.fix ? [] : [fixSuggestion(input, repairable)]),
+    ],
+    input.scope,
+    NO_SCOPED_ROUTES,
+    input.directory,
+  );
   const where = {
     scope: input.scope,
     ...(input.project === undefined ? {} : { project: input.project }),
@@ -357,9 +372,7 @@ export const lintDoc = (input: LintViewInput): Lines => {
             text: `${hidden.join(" and ")} hidden. Omit --quiet to see all findings.`,
           }),
         ]),
-    ...(repairable.length === 0 || input.fix || quiet
-      ? []
-      : suggestionsDoc([fixSuggestion(input, repairable)])),
+    ...(quiet ? [] : suggestionsDoc(suggestions)),
     ...drift,
   ];
 };

@@ -5,7 +5,12 @@
  * view.
  */
 
-import { type FailureSuggestedAction } from "@agentxm/workspace-kernel/operations";
+import {
+  publicRecoveryValue,
+  recoveryPositional,
+  recoverySwitch,
+  type FailureSuggestedAction,
+} from "@agentxm/workspace-kernel/operations";
 
 import {
   UpgradeFailed,
@@ -34,6 +39,7 @@ import { emitResult } from "../../screen/index.js";
 
 import { withLiveOperation } from "../../operation-lifecycle.js";
 import { loadVersion } from "../../version.js";
+import { suggestionsForCurrentWorkspace } from "../shared/scoped-command.js";
 import { upgradeView } from "./view.js";
 
 export const UpgradePayloadSchema = projectResultSchema(
@@ -66,8 +72,15 @@ export interface UpgradeHandlerArgs {
 const upgradeSuggestions = (
   result: UpgradeAssessmentResult,
 ): ReadonlyArray<FailureSuggestedAction> => {
+  const upgrade = {
+    command: ["upgrade"],
+    arguments: [
+      recoverySwitch("--reinstall", result.intent.reinstall),
+      recoveryPositional(publicRecoveryValue(result.target.version)),
+    ],
+  };
   if (result.disposition === "previewed") {
-    return [{ description: "Perform the upgrade this preview resolved", cmd: "axm upgrade" }];
+    return [{ description: "Perform the upgrade this preview resolved", invocation: upgrade }];
   }
   if (result.recovery.recommendedCommand !== null) {
     return [{ description: "Next safe action", cmd: result.recovery.recommendedCommand.display }];
@@ -75,7 +88,7 @@ const upgradeSuggestions = (
   switch (result.details.homebrewFailure) {
     case "target-formula-unavailable":
       return [
-        { description: "Retry after Homebrew publishes the selected formula", cmd: "axm upgrade" },
+        { description: "Retry after Homebrew publishes the selected formula", invocation: upgrade },
       ];
     case "formula-ahead-of-target":
       return [
@@ -171,7 +184,7 @@ export const handleUpgrade = Effect.fn("Upgrade.handle")(function* (args: Upgrad
       blockedCount: result.outcome === "failed" ? 1 : 0,
     }),
   );
-  const suggestions = upgradeSuggestions(result);
+  const suggestions = yield* suggestionsForCurrentWorkspace(upgradeSuggestions(result));
   return yield* emitResult(
     result,
     UpgradePayloadSchema,

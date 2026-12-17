@@ -4,13 +4,13 @@ import * as Effect from "effect/Effect";
 import { defineSpecification } from "@agentxm/specification-metadata";
 
 import { ListExtensions } from "./list-extensions.js";
-import { makeInspectionFixture } from "../testing.js";
+import { makeInspectionFixture, inspectionRegistryUrl } from "../testing.js";
 
 export const specification = defineSpecification({
   requirement: "cli/list/reports-the-cross-type-inventory",
   title: "List reports the current inventory across extension types",
   statement:
-    "When listing extensions, AXM shall report the current local inventory across all extension types or the union of explicitly selected types without duplicates, including configured extensions that are disabled or missing.",
+    "When listing extensions, AXM shall report the current local inventory across all extension types or the union of explicitly selected types without duplicates, including configured extensions that are disabled or missing. List items with active pack contributors shall name each distinct fully qualified pack, including for directly configured members. Pack items shall report the active member count across the full workspace independently of list filters, zero for dormant packs and null for unavailable membership.",
   class: "functional",
   role: "experience",
   goals: ["workspace-intent-fidelity", "machine-automation", "actionable-diagnostics"],
@@ -28,6 +28,60 @@ export const specification = defineSpecification({
 });
 
 describe("Cross-type local inventory", () => {
+  it.effect(
+    "preserves active pack routes in filtered lists without counting dormant routes",
+    () => {
+      const manifest = (name: string) =>
+        JSON.stringify({
+          owner: "@acme",
+          name,
+          type: "pack",
+          version: "1.0.0",
+          dependencies: { "@acme/skills/review": "*", "@acme/rules/style": "*" },
+        });
+      const fixture = makeInspectionFixture({
+        settings: {
+          owner: "@acme",
+          defaultRegistry: "test",
+          sources: [{ name: "test", type: "registry", location: inspectionRegistryUrl }],
+          skills: { review: { source: "test:@acme/skills/review" } },
+          packs: {
+            team: { source: "workspace" },
+            audit: { source: "workspace" },
+            disabled: { source: "workspace", enabled: false },
+            missing: { source: "workspace" },
+          },
+        },
+        files: Object.fromEntries(
+          ["team", "audit", "disabled"].map((name) => [`packs/${name}/pack.json`, manifest(name)]),
+        ),
+      });
+      return fixture
+        .provide(
+          Effect.gen(function* () {
+            const members = yield* ListExtensions.query({
+              filter: "all",
+              types: ["skill", "rule"],
+            });
+            const packOrigins = ["@acme/packs/audit", "@acme/packs/team"];
+            expect(members.document.items).toMatchObject([
+              { name: "style", management: "implicit", packOrigins },
+              { name: "review", management: "configured", packOrigins },
+            ]);
+            const packs = yield* ListExtensions.query({ filter: "all", types: ["pack"] });
+            expect(packs.document.items).toMatchObject([
+              { name: "audit", activeMemberCount: 2 },
+              { name: "disabled", activeMemberCount: 0 },
+              { name: "missing", activeMemberCount: null },
+              { name: "team", activeMemberCount: 2 },
+            ]);
+            expect(fixture.requests).toEqual([]);
+          }),
+        )
+        .pipe(Effect.provide(NativePlatformTest), Effect.ensuring(Effect.sync(fixture.cleanup)));
+    },
+  );
+
   // Repeated names prove inventory identity includes the type.
   it.effect("keeps all seven extension types distinct and selects each type independently", () => {
     const fixture = makeInspectionFixture({

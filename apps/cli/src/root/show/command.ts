@@ -21,6 +21,7 @@ import { withArgvTracking } from "../../cli-runtime/index.js";
 import { inspectionFailureToAppError } from "../../feature-errors.js";
 import { withLiveOperation } from "../../operation-lifecycle.js";
 import { emitResult } from "../../screen/index.js";
+import { suggestionsForCurrentWorkspace } from "../shared/scoped-command.js";
 import { localInspectionDoc } from "./view.js";
 import { withRuntime, withWorkspace } from "../../runtime.js";
 import { extensionTypePresentation } from "../extension-type-presentation.js";
@@ -34,6 +35,29 @@ const inspectionExitCode = (document: LocalInspectionDocument): number => {
       ? (failures[0]?.code ?? 1)
       : 1;
 };
+/** Build the same scope-aware list command for unresolved show and check requests. */
+export const inspectionNavigation = Effect.fnUntraced(function* (
+  requests: LocalInspectionDocument["requests"],
+  types: LocalInspectionRequest["types"],
+) {
+  if (requests.every((row) => row.resolution === "resolved")) return { requests, suggestions: [] };
+  const type = types?.length === 1 ? types[0] : undefined;
+  const suggestions = yield* suggestionsForCurrentWorkspace([
+    {
+      description: "Inspect available local entries",
+      invocation: {
+        command: type === undefined ? ["list"] : [extensionTypePresentation(type).route, "list"],
+        arguments: [],
+      },
+    },
+  ]);
+  const navigation = suggestions.flatMap(({ cmd }) => (cmd === undefined ? [] : [cmd]));
+  return {
+    suggestions,
+    requests: requests.map((row) => (row.resolution === "resolved" ? row : { ...row, navigation })),
+  };
+});
+
 export const handleLocalInspection = Effect.fn("Show.handle")(function* (
   request: LocalInspectionRequest,
 ) {
@@ -48,8 +72,10 @@ export const handleLocalInspection = Effect.fn("Show.handle")(function* (
     (document) => ({ outcome: "completed", exitCode: inspectionExitCode(document) }),
   );
   const detailed = (yield* Verbosity).isAtLeast("verbose");
-  return yield* emitResult(result, LocalInspectionDocumentSchema, () =>
-    localInspectionDoc(result, detailed),
+  const { requests } = yield* inspectionNavigation(result.requests, request.types);
+  const document = { ...result, requests };
+  return yield* emitResult(document, LocalInspectionDocumentSchema, () =>
+    localInspectionDoc(document, detailed),
   );
 });
 

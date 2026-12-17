@@ -25,6 +25,7 @@ import { ExitCode } from "../../app-error/index.js";
 
 import { Verbosity } from "../../cli-flags/index.js";
 import { lintFailureToAppError } from "../../feature-errors.js";
+import { selectedDirectory } from "../shared/scoped-command.js";
 import { lintDoc } from "./view.js";
 import { withLiveOperation } from "../../operation-lifecycle.js";
 import type { ResultVerdict } from "../../cli-runtime/result-completion.js";
@@ -52,6 +53,10 @@ const emitHumanOutput = (args: {
       screen,
       lintDoc({
         findings: toLintHumanFindings(summary.findings),
+        directory: yield* selectedDirectory,
+        recoverBundledSkill:
+          args.result.document.axmSkillCompatibility?.reasonCode === "axm-skill-missing" &&
+          args.result.document.axmSkillCompatibility.recovery.action === "install-bundled-skill",
         repaired: toLintHumanFindings(repaired),
         counts: summary.counts,
         driftBanner: summary.driftBanner,

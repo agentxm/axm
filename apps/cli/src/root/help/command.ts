@@ -87,7 +87,7 @@ interface HelpTopicRow {
 }
 
 const helpTopicColumns: ReadonlyArray<ViewColumn<HelpTopicRow>> = [
-  { header: "Topic", value: (row) => row.topic },
+  { header: "Topic", role: "name", value: (row) => row.topic },
   { header: "Description", value: (row) => row.description },
 ];
 

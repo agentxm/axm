@@ -1,6 +1,8 @@
-/** Shared list command shell; each type supplies its own rows and document. */
+/** Root and type-specific lists share presentation, while each query retains its machine schema. */
 
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import { WorkspaceLocation } from "@agentxm/workspace-kernel/workspace-state";
 import { Param, Command } from "effect/cli";
 
 import type { InstallableExtensionType } from "@agentxm/extension-model/unstable/extensions/installable-types";
@@ -8,98 +10,83 @@ import {
   ExtensionInventoryDocumentSchema,
   type ExtensionInventoryDocument,
 } from "@agentxm/workspace-features/inspection";
-import type { TypeListResult } from "@agentxm/workspace-features/inspection";
 
-import { agentFlag } from "../../cli-flags/index.js";
+import { agentFlag, Verbosity } from "../../cli-flags/index.js";
 import { scopeFlag } from "../../cli-flags/scope-flag.js";
 import { withArgvTracking, type ExpectedCliError } from "../../cli-runtime/index.js";
 import { withLiveOperation } from "../../operation-lifecycle.js";
 import { withRuntime, withWorkspace } from "../../runtime.js";
-import { emitResult, inventoryDoc, type Text, type ViewColumn } from "../../screen/index.js";
+import { emitResult } from "../../screen/index.js";
 import { extensionTypePresentation } from "../extension-type-presentation.js";
-import { inventorySummary, inventoryDiagnosticsDoc } from "../inventory-view.js";
+import { inventoryDiagnosticsDoc } from "../inventory-view.js";
+import { listDoc, listSuggestions, type ListSelection } from "../list/view.js";
+import { suggestionsForCurrentWorkspace } from "./scoped-command.js";
 import { readOnlyCapabilities, withCommandCapabilities } from "./command-capabilities.js";
 
-interface InventoryListRow {
-  readonly installed: boolean | null;
-  readonly configuredAgents?: ReadonlyArray<string>;
-  readonly observedAgents?: ReadonlyArray<string>;
-}
-interface ListDefinition<Row extends InventoryListRow, E extends ExpectedCliError, R> {
+/** Distinguish an absent project from an initialized workspace with no matching rows. */
+const emptyWorkspace = Effect.fn("List.emptyWorkspace")(function* () {
+  const location = yield* WorkspaceLocation;
+  if (location.scope === "user") return "empty-user" as const;
+  const fs = yield* FileSystem.FileSystem;
+  const initialized = yield* fs
+    .exists(location.settingsPath)
+    .pipe(Effect.orElseSucceed(() => false));
+  return initialized ? ("empty-project" as const) : ("no-workspace" as const);
+});
+
+export const inventoryOutput = Effect.fn("List.output")(function* (
+  document: ExtensionInventoryDocument,
+  selection: ListSelection,
+) {
+  const options = {
+    ...selection,
+    filter: document.filter,
+    items: document.items,
+    ...(document.items.length === 0 && document.filter === "all"
+      ? { emptyState: yield* emptyWorkspace() }
+      : {}),
+  };
+  const suggestions = yield* suggestionsForCurrentWorkspace(listSuggestions(options));
+  const verbose = (yield* Verbosity).isAtLeast("verbose");
+  const human = () =>
+    listDoc({
+      ...options,
+      verbose,
+      next: suggestions,
+      nativeLocations: document.nativeLocations,
+      nativeLocationCounts: document.nativeLocationCounts,
+      conditions: inventoryDiagnosticsDoc(
+        document,
+        selection.types?.length === 1 && selection.types[0]
+          ? extensionTypePresentation(selection.types[0]).noun.singular
+          : "extension",
+      ),
+    });
+  return { human, suggestions };
+});
+
+export const makePerTypeListCommand = <E extends ExpectedCliError, R>(definition: {
   readonly type: InstallableExtensionType;
   readonly query: (
     agents: ReadonlyArray<string>,
-  ) => Effect.Effect<
-    { readonly document: ExtensionInventoryDocument; readonly rows: ReadonlyArray<Row> },
-    E,
-    R
-  >;
-  readonly schema: typeof ExtensionInventoryDocumentSchema;
-  readonly columns: ReadonlyArray<ViewColumn<Row>>;
-  readonly summary: (
-    document: ExtensionInventoryDocument,
-    rows: ReadonlyArray<Row>,
-  ) => ReadonlyArray<Text>;
-}
-
-export const inventoryList = <Row, E, R>(
-  type: InstallableExtensionType,
-  list: (agents: ReadonlyArray<string>) => Effect.Effect<TypeListResult<Row>, E, R>,
-) => ({
-  query: (agents: ReadonlyArray<string>) =>
-    Effect.map(list(agents), ({ document, rows }) => ({ document, rows })),
-  schema: ExtensionInventoryDocumentSchema,
-  summary: (inventory: ExtensionInventoryDocument) =>
-    inventorySummary(inventory, extensionTypePresentation(type).noun.singular),
-});
-
-export const makePerTypeListCommand = <Row extends InventoryListRow, E extends ExpectedCliError, R>(
-  definition: ListDefinition<Row, E, R>,
-) => {
+  ) => Effect.Effect<{ readonly document: ExtensionInventoryDocument }, E, R>;
+  readonly schema?: typeof ExtensionInventoryDocumentSchema;
+}) => {
   const { route, noun } = extensionTypePresentation(definition.type);
   const handler = Effect.fn(`${route}.list`)(function* (
     args: { readonly agents: ReadonlyArray<string> } = { agents: [] },
   ) {
-    const { document, rows } = yield* withLiveOperation(
+    const { document } = yield* withLiveOperation(
       { name: `List ${noun.plural}`, mode: "query" },
       definition.query(args.agents),
     );
-    const common: ReadonlyArray<ViewColumn<Row>> = [
-      {
-        header: "Installed",
-        priority: "required",
-        value: (row) => (row.installed === null ? "unknown" : row.installed ? "yes" : "missing"),
-      },
-      {
-        header: "Configured agents",
-        priority: "optional",
-        value: (row) => row.configuredAgents?.join(", ") || "none",
-      },
-      {
-        header: definition.type === "mcp-server" ? "Direct observations" : "Observed agents",
-        priority: "optional",
-        value: (row) => row.observedAgents?.join(", ") || "none",
-      },
-    ];
-    yield* emitResult(document, definition.schema, () => [
-      ...inventoryDoc({
-        rows,
-        columns: [
-          ...definition.columns,
-          ...common.filter(
-            (column) => !definition.columns.some((existing) => existing.header === column.header),
-          ),
-        ],
-        summary: definition.summary(document, rows),
-        conditions: inventoryDiagnosticsDoc(document, noun.singular, rows.length),
-        empty: {
-          statement:
-            args.agents.length > 0
-              ? `No ${noun.plural} match the selected agents`
-              : `No ${noun.plural} found`,
-        },
-      }),
-    ]);
+    const { human, suggestions } = yield* inventoryOutput(document, {
+      types: [definition.type],
+      agents: args.agents,
+    });
+    yield* emitResult(document, definition.schema ?? ExtensionInventoryDocumentSchema, human, {
+      suggestions,
+    });
   });
   const scope = scopeFlag;
   const description = `List detected ${noun.plural} and how AXM manages them`;

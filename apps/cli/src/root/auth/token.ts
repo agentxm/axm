@@ -29,7 +29,7 @@ import {
 import { jsonFlag, registryFlag } from "../../cli-flags/index.js";
 import { DateTimeUtcSchema } from "@agentxm/extension-model/unstable/date-time";
 
-import { type SuggestedAction } from "@agentxm/registry-protocol/unstable/suggested-action";
+import { registryAction } from "../shared/registry-action.js";
 import { withArgvTracking } from "../../cli-runtime/index.js";
 import { publicRecoveryValue, recoveryOption } from "@agentxm/workspace-kernel/operations";
 import { makeConfirmationRecovery, retrySuggestion } from "../shared/confirmation-recovery.js";
@@ -65,10 +65,6 @@ export const RevokeTokenResultSchema = Schema.Struct({
   status: Schema.Literal("revoked"),
   tokenId: Schema.String,
 });
-
-const RevokeTokenSuggestions = [
-  { description: "List remaining tokens", cmd: "axm token list" },
-] satisfies ReadonlyArray<SuggestedAction>;
 
 interface TokenTableItem {
   readonly id: string;
@@ -221,6 +217,9 @@ const handleRevokeToken = Effect.fn("AuthTokenRevoke.handle")(
       revokeToken(tokenId, registry),
     );
 
+    const suggestions = [
+      registryAction(registry.endpoint, ["token", "list"], "List remaining tokens"),
+    ];
     yield* emitResult(
       { status: "revoked", tokenId },
       RevokeTokenResultSchema,
@@ -229,10 +228,10 @@ const handleRevokeToken = Effect.fn("AuthTokenRevoke.handle")(
           tone: "ok",
           text: `Revoked token ${tokenId}. It is refused on its next request.`,
         }),
-        textFormat.next({ actions: RevokeTokenSuggestions }),
+        textFormat.next({ actions: suggestions }),
       ],
       {
-        suggestions: RevokeTokenSuggestions,
+        suggestions,
       },
     );
   },

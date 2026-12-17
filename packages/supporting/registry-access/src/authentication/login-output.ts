@@ -3,6 +3,25 @@ import * as Schema from "effect/Schema";
 
 import type { Handle } from "@agentxm/extension-model/unstable/extensions/handle";
 
+/** Pending records carry an origin. Only an inert HTTP origin belongs in a shell command. */
+export const loginCommand = (
+  registryUrl: string,
+  flags:
+    | ""
+    | "--device-code"
+    | "--device-code --json"
+    | "--device-code --restart --json"
+    | "--device-code --wait-for-human 300 --json" = "",
+): string => {
+  if (
+    !/^https?:\/\/[a-z0-9_.:-]+$/iu.test(registryUrl) &&
+    !/^https?:\/\/\[[a-f0-9:]+\](?::[0-9]+)?$/iu.test(registryUrl)
+  )
+    return "axm login --help";
+  const origin = registryUrl.includes("[") ? `'${registryUrl}'` : registryUrl;
+  return `axm login --registry ${origin}${flags === "" ? "" : ` ${flags}`}`;
+};
+
 export const LoginResultSchema = Schema.Struct({
   status: Schema.Literal("logged-in"),
   registryHost: Schema.String,

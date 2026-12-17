@@ -405,6 +405,7 @@ describe("Uninstall a directly desired extension", () => {
                 }),
               ]),
             );
+            expect(unit?.artifact?.retainedByPacks).toEqual(["@acme/packs/review-pack"]);
             expect(unit?.message).toContain("retained its package");
           }),
         )

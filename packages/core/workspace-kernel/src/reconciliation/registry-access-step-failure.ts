@@ -23,6 +23,10 @@ import { decodeHttpRegistryEndpointSync } from "@agentxm/extension-model/unstabl
 import {
   defineFailureFamily,
   makeStepFailure,
+  publicRecoveryValue,
+  recoveryOption,
+  recoverySwitch,
+  type FailureSuggestedAction,
   type ErrorCode,
   type StepFailure,
 } from "../operations/index.js";
@@ -39,6 +43,26 @@ const tokenSettingsUrl = (registryUrl: string): string =>
 /** Sign-in runs for the whole installation, never narrowed to a workspace scope. */
 const signIn = (description: string, cmd: string) =>
   ({ description, cmd, commandScope: "global" }) as const;
+
+const registrySignIn = (
+  registryUrl: string,
+  description: string,
+  deviceCode = false,
+): FailureSuggestedAction => ({
+  description,
+  commandScope: "global",
+  invocation: {
+    command: ["login"],
+    arguments: [
+      recoveryOption(
+        "--registry",
+        publicRecoveryValue(decodeHttpRegistryEndpointSync(registryUrl).href),
+      ),
+      recoverySwitch("--device-code", deviceCode),
+      recoverySwitch("--json", deviceCode),
+    ],
+  },
+});
 
 const minutes = (count: number): string => (count === 1 ? "1 minute" : `${String(count)} minutes`);
 
@@ -71,10 +95,11 @@ const registryAccessFailureToStepFailure = (error: RegistryAccessFailure): StepF
         detail: error.message,
         blockedOn: "human",
         suggestions: [
-          signIn("Sign in.", "axm login"),
-          signIn(
+          registrySignIn(error.registryUrl, "Sign in."),
+          registrySignIn(
+            error.registryUrl,
             "Start a non-blocking sign-in with a code and ask a person to approve it.",
-            "axm login --device-code --json",
+            true,
           ),
           {
             description: "Create a personal access token in AgentXM.ai.",

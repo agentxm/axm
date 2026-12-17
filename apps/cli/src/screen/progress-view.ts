@@ -136,6 +136,8 @@ export const progressTransitionDoc = (
     const previousLabel = key === undefined ? undefined : reported.get(key);
     if (key !== undefined && previousLabel === undefined) reported.set(key, unit.label);
     if (unit.status !== "running" && unit.status !== prior?.status) {
+      // A failed unit without a reported reason defers to the operation's final error.
+      if (unit.status === "failed" && unit.failure === undefined && !options.detailed) continue;
       if (incomplete(unit)) {
         const tone: Tone = unit.status === "failed" ? "error" : "warn";
         if (previousLabel !== undefined && !options.detailed) {
@@ -151,11 +153,10 @@ export const progressTransitionDoc = (
           textFormat.callout({
             tone,
             title: `${unit.label}: ${unitState(unit.status)}`,
-            children: [
-              textFormat.paragraph({
-                text: unit.failure?.detail ?? "No reason was reported.",
-              }),
-            ],
+            children:
+              unit.failure === undefined
+                ? []
+                : [textFormat.paragraph({ text: unit.failure.detail })],
           }),
         );
       }

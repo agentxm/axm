@@ -1,7 +1,6 @@
-import { emitDocument, writeResult, Output } from "../../screen/index.js";
+import { emitResult } from "../../screen/index.js";
 
 import * as Effect from "effect/Effect";
-import * as FileSystem from "effect/FileSystem";
 import { Param, Command, Flag } from "effect/cli";
 
 import { makeAppError } from "../../app-error/index.js";
@@ -17,35 +16,20 @@ import {
 import {
   ExtensionListDocumentSchema,
   ListExtensions,
-  type ExtensionListDocument,
 } from "@agentxm/workspace-features/inspection";
-import { WorkspaceLocation } from "@agentxm/workspace-kernel/workspace-state";
 
 import { inspectionFailureToAppError } from "../../feature-errors.js";
-import { inventoryDiagnosticsDoc } from "../inventory-view.js";
-import { listDoc } from "./view.js";
-import { Verbosity } from "../../cli-flags/index.js";
+import { inventoryOutput } from "../shared/list-command.js";
 import { scopeFlag } from "../../cli-flags/scope-flag.js";
 import { withRuntime, withWorkspace } from "../../runtime.js";
 
 export interface ListHandlerArgs {
+  readonly byPack?: boolean;
   readonly types: ReadonlyArray<InstallableExtensionType>;
   readonly outdated: boolean;
   readonly deprecated: boolean;
   readonly archived: boolean;
 }
-
-/** Where an empty unfiltered inventory stands: no workspace, or one with nothing installed. */
-const emptyInventory = Effect.fn("List.emptyInventory")(function* () {
-  const location = yield* WorkspaceLocation;
-  const fs = yield* FileSystem.FileSystem;
-  if (location.scope === "user") return "empty-user" as const;
-  const initialized = yield* fs.exists(location.settingsPath).pipe(
-    // An unreadable settings path is not a workspace this command can list.
-    Effect.orElseSucceed(() => false),
-  );
-  return initialized ? ("empty-project" as const) : ("no-workspace" as const);
-});
 
 export const handleList = Effect.fn("List.handle")(function* (args: ListHandlerArgs) {
   if (args.outdated && (args.deprecated || args.archived)) {
@@ -54,7 +38,6 @@ export const handleList = Effect.fn("List.handle")(function* (args: ListHandlerA
       detail: "--outdated cannot be combined with --deprecated or --archived",
     });
   }
-  const screen = yield* Output;
   const filter = args.outdated
     ? "outdated"
     : args.deprecated && args.archived
@@ -80,29 +63,21 @@ export const handleList = Effect.fn("List.handle")(function* (args: ListHandlerA
       }).pipe(Effect.mapError(inspectionFailureToAppError)),
     ),
   );
-  const document: ExtensionListDocument = result.document;
-  if (screen.machine) {
-    yield* emitDocument(screen, document, ExtensionListDocumentSchema);
-    return;
-  }
-  const coverage = document.coverage;
-  const emptyState =
-    result.items.length === 0 && filter === "all" ? yield* emptyInventory() : undefined;
-  yield* writeResult(
-    screen,
-    listDoc({
-      items: result.items,
-      verbose: (yield* Verbosity).isAtLeast("verbose"),
-      filter,
-      ...(coverage === undefined ? {} : { coverage }),
-      ...(emptyState === undefined ? {} : { emptyState }),
-      conditions: inventoryDiagnosticsDoc(document),
-    }),
-  );
+  const { document } = result;
+  const { human, suggestions } = yield* inventoryOutput(document, {
+    types: [...new Set(args.types)],
+    byPack: args.byPack === true,
+    ...(document.coverage === undefined ? {} : { coverage: document.coverage }),
+  });
+  yield* emitResult(document, ExtensionListDocumentSchema, human, { suggestions });
 });
 
 const listConfig = {
   scope: scopeFlag,
+  byPack: Flag.Boolean("by-pack").pipe(
+    Param.withDescription("Group the human inventory by contributing pack and direct declaration"),
+    Param.withDefault(false),
+  ),
   type: Flag.Literals("type", [...installableExtensionTypes]).pipe(
     Param.withDescription("Restrict to this extension type"),
     Flag.atLeast(0),
@@ -126,8 +101,8 @@ const listConfig = {
 export const listCommand = Command.make(
   "list",
   listConfig,
-  ({ scope, type, outdated, deprecated, archived }) =>
-    handleList({ types: type, outdated, deprecated, archived }).pipe(
+  ({ scope, type, byPack, outdated, deprecated, archived }) =>
+    handleList({ types: type, byPack, outdated, deprecated, archived }).pipe(
       withWorkspace({ scope, allowUninitialized: true }),
       withRuntime(),
     ),
@@ -138,6 +113,7 @@ export const listCommand = Command.make(
   Command.withShortDescription("List installed extensions"),
   Command.withExamples([
     { command: "axm list", description: "List the local project inventory" },
+    { command: "axm list --by-pack", description: "See which extensions each pack contributes" },
     { command: "axm list --type skill", description: "List only skills" },
     { command: "axm list --outdated", description: "Check installed extensions for updates" },
     { command: "axm list --deprecated", description: "Check for deprecated extensions" },

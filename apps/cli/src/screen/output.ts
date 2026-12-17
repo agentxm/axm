@@ -222,13 +222,16 @@ const writeJson = (out: Destination, content: string) =>
   );
 
 const render = (out: Destination, doc: Lines, stream: "stdout" | "stderr") =>
-  Effect.map(out.facts, (facts) => {
+  Effect.gen(function* () {
+    const facts = yield* out.facts;
+    const verbosity = yield* Effect.serviceOption(Verbosity);
     const isTTY = stream === "stdout" ? facts.stdoutIsTTY : facts.stderrIsTTY;
     return ensureNewline(
       textFormat
         .paintText(doc, {
           width: streamPaintWidth(isTTY, stream === "stdout" ? facts.stdoutColumns : facts.columns),
           colors: out.colors[stream],
+          verbose: Option.exists(verbosity, (level) => level.isAtLeast("verbose")),
           interactive: isTTY && out.interactive && !out.quiet,
           glyphs: out.glyphs,
         })

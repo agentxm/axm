@@ -1,3 +1,5 @@
+5 companion extensions for 2 of 14 detected packages
+
      Extension                   For package     Trust                Type       Resolution
      @acme/skills/code-review    vitest@3.2.4    attested, official   skill      1.4.0
      @acme/subagents/reviewer    vitest@3.2.4    attested             subagent   0.9.0
@@ -5,9 +7,7 @@
      @sam/skills/review-notes    eslint@9.30.0   extension only       skill      0.2.1
      @acme/skills/local-review   eslint@9.30.0   package only         skill      extensions/local-review
 
-     Not shown at this width: Source. A wider terminal shows it.
-
-5 companion extensions for 2 of 14 detected packages
+     Source · Show with --verbose
 
 Next
      axm view --registry https://registry.agentxm.ai/ @acme/skills/code-review   Inspect this recommendation

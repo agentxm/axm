@@ -1,4 +1,10 @@
 import * as Option from "effect/Option";
+import {
+  publicRecoveryValue,
+  recoveryPositional,
+  recoverySwitch,
+  type CommandInvocation,
+} from "@agentxm/workspace-kernel/operations";
 
 import {
   makePerTypeNewCommand,
@@ -21,7 +27,13 @@ const handleMcpServersNew = (args: NewExtensionArgs) =>
       },
       {
         description: `Select it in ${candidate.settingsPath} under mcpServers.${candidate.name}.distribution, then review activation.`,
-        cmd: `axm mcps enable ${candidate.name} --preview`,
+        invocation: {
+          command: ["mcps", "enable"],
+          arguments: [
+            recoveryPositional(publicRecoveryValue(candidate.name)),
+            recoverySwitch("--preview", true),
+          ],
+        } satisfies CommandInvocation,
       },
     ],
   });

@@ -69,6 +69,17 @@ export default galleryModule({
         },
         { target: "axm.lock", action: "create", detail: { _tag: "acceptedResolution" } },
         {
+          target: "agent_extensions/registry.agentxm.ai/@agentxm/skills/axm",
+          action: "create",
+          detail: { _tag: "bundledSkill" },
+        },
+        {
+          target: ".agents/skills/axm",
+          action: "create",
+          detail: { _tag: "bundledSkill" },
+          agentIds: agents,
+        },
+        {
           target: "AGENTS.md",
           action: "skip",
           detail: { _tag: "instructionSource", deferred: true },

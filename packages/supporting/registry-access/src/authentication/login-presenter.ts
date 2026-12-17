@@ -14,6 +14,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Context from "effect/Context";
 
+import type { HttpRegistryEndpoint } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
 import type { DeviceLoginPendingResult } from "./device-login.js";
 import { AuthInteractionAbandoned, type RegistryAccessFailed } from "./errors.js";
 
@@ -53,6 +54,7 @@ export type HumanHandoff =
   /** Browser sign-in through a loopback redirect. */
   | {
       readonly _tag: "LoopbackLogin";
+      readonly endpoint: HttpRegistryEndpoint;
       readonly registryHost: string;
       readonly authorizeUrl: string;
       readonly redirectUri: string;
@@ -95,6 +97,7 @@ export interface AuthLoginPresenterService {
     result: DeviceLoginPendingResult,
   ) => Effect.Effect<void, RegistryAccessFailed>;
   readonly presentLoopbackStart: (start: {
+    readonly endpoint: HttpRegistryEndpoint;
     readonly redirectUri: string;
     readonly authorizeUrl: string;
   }) => Effect.Effect<void, RegistryAccessFailed>;

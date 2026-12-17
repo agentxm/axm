@@ -12,7 +12,7 @@ export const specification = defineSpecification({
   requirement: "cli/install/first-install-sets-up-the-workspace",
   title: "A first install a person can answer sets the workspace up",
   statement:
-    "Where a prompt can open, an install applied into an uninitialized scope shall, after the person has selected what to install, offer compatible agents for a skill install when none were named, ask in one project instruction choice whether and from which file to manage instructions, summarize the selected extensions, source, configured agents and planned destinations separately from the workspace changes, and on approval set the workspace up before installing into it. A cancelled or empty selection shall ask nothing further, and a cancelled question or declined plan shall write no state. For new skills AXM shall identify unavailable agents before approval and report the resulting delivery and a relevant inspection command.",
+    "Where a prompt can open, an install applied into an uninitialized scope shall, after the person has selected what to install, offer compatible agents for a skill install when none were named, ask in one project instruction choice whether and from which file to manage instructions, summarize the selected extensions, source, configured agents and planned destinations separately from the workspace changes, and show the bundled AXM skill in the setup plan. On approval AXM shall install the bundled skill within the setup transaction before installing the selected extensions. A cancelled or empty selection shall ask nothing further, and a cancelled question or declined plan shall write no state. For new skills AXM shall identify unavailable agents before approval and report the resulting delivery and a relevant inspection command.",
   class: "functional",
   role: "experience",
   goals: ["extension-adoption", "workspace-intent-fidelity"],
@@ -27,7 +27,6 @@ export const specification = defineSpecification({
   supersedes: [],
   assumptions: [],
   openQuestions: [
-    "Whether a first install should also offer the official AXM skill that setup seeds is undecided; it installs only what the person selected.",
     "A Skills-manager handoff into an uninitialized scope sets the workspace up the same way, but no example here exercises that route.",
   ],
 });
@@ -67,7 +66,8 @@ describe("First install where a person can answer", () => {
       expect(review).toContain(".claude/skills/review");
       expect(review).toContain("Workspace setup will remain if installation fails.");
       expect(screen.state.script.views[1]).not.toContain("Codemaker");
-      expect(output).not.toContain("bundled AXM skill");
+      expect(review).toContain("bundled AXM skill");
+      expect(fs.existsSync(".claude/skills/axm/SKILL.md")).toBe(true);
       expect(output).toContain("Selected Claude Code");
       expect(output).toContain("Installed review for Claude Code");
       expect(output).toContain("axm skills show review");

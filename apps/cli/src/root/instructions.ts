@@ -2,7 +2,11 @@ import { LearnMore, formatLearnMore } from "../formatter.js";
 
 import { Param, Argument, Command, Flag } from "effect/cli";
 import * as Effect from "effect/Effect";
+import * as Path from "effect/Path";
+import { WorkspaceLocation } from "@agentxm/workspace-kernel/workspace-state";
 import { withArgvTracking } from "../cli-runtime/index.js";
+import { suggestionsForCurrentWorkspace } from "./shared/scoped-command.js";
+import { recoverySwitch } from "@agentxm/workspace-kernel/operations";
 import { conditionDoc, count, emitResult, inventoryDoc, type ViewColumn } from "../screen/index.js";
 import {
   InstructionsStatusSchema,
@@ -35,16 +39,30 @@ export const InstructionsStatusOutputSchema = InstructionsStatusSchema;
 type InstructionStatusRow = InstructionsStatus["items"][number];
 
 const InstructionsColumns = [
-  { header: "Agent", priority: "required", value: (row: InstructionStatusRow) => row.agentId },
+  {
+    header: "Target",
+    role: "name",
+    priority: "required",
+    value: (row: InstructionStatusRow) => row.targetFile,
+  },
+  { header: "Agent", priority: "required", value: (row: InstructionStatusRow) => row.agentName },
   { header: "Mode", value: (row: InstructionStatusRow) => row.mechanism },
-  { header: "Status", value: (row: InstructionStatusRow) => row.health },
+  {
+    header: "Status",
+    priority: "required",
+    value: (row: InstructionStatusRow) => row.health.replaceAll("-", " "),
+  },
   {
     header: "Ownership",
     priority: "optional",
-    value: (row: InstructionStatusRow) => row.ownership,
+    value: (row: InstructionStatusRow) => row.ownership.replaceAll("-", " "),
   },
-  { header: "Source", priority: "optional", value: (row: InstructionStatusRow) => row.sourceFile },
-  { header: "Target", value: (row: InstructionStatusRow) => row.targetFile },
+  {
+    header: "Source",
+    priority: "optional",
+    value: (row: InstructionStatusRow) => row.sourceFile,
+    whenUniform: (row) => `Source ${row.sourceFile}`,
+  },
 ] satisfies ReadonlyArray<ViewColumn<InstructionStatusRow>>;
 
 const handleInstructionsStatus = Effect.fn("Instructions.inspect")(function* () {
@@ -56,33 +74,75 @@ const handleInstructionsStatus = Effect.fn("Instructions.inspect")(function* () 
     ManageInstructions.status().pipe(Effect.mapError(failureToAppError)),
   );
 
-  yield* emitResult(status, InstructionsStatusSchema, () => {
-    if (!status.enabled) {
-      return inventoryDoc({
-        rows: [],
-        columns: InstructionsColumns,
-        empty: {
-          statement: "Instruction-file management is disabled",
-          next: [{ description: "Turn it on", cmd: "axm instructions enable" }],
-        },
-      });
-    }
+  const path = yield* Path.Path;
+  const location = yield* WorkspaceLocation;
+  const displayPath = (file: string) => {
+    if (!path.isAbsolute(file)) return file;
+    const relative = path.relative(location.baseDir, file);
+    if (path.isAbsolute(relative) || relative.startsWith(`..${path.sep}`)) return file;
+    return location.scope === "user" ? path.join("~", relative) : relative;
+  };
 
-    // Stale rows follow the configured rows so residue AXM still owns is visible
-    // beside the targets it currently maintains.
-    const rows = [...status.items, ...status.staleTargets];
-    return inventoryDoc({
-      rows,
-      columns: InstructionsColumns,
-      conditions: rows.flatMap((row) =>
-        row.sizeWarning === undefined
-          ? []
-          : [conditionDoc({ tone: "warn", title: row.sizeWarning })],
-      ),
-      summary: [count(rows.length, "instruction file")],
-      empty: { statement: "No configured agents need instruction files" },
-    });
-  });
+  // Owned residue belongs beside the current targets. Flag issues even when optional fields are hidden.
+  const rows = [...status.items, ...status.staleTargets];
+  const needsAttention = (row: InstructionStatusRow) =>
+    row.health !== "ok" || row.sizeWarning !== undefined;
+  const issues = rows.filter(needsAttention).length;
+  const suggestions = yield* suggestionsForCurrentWorkspace(
+    !status.enabled
+      ? [
+          {
+            description: "Preview instruction-file management",
+            invocation: {
+              command: ["instructions", "enable"],
+              arguments: [recoverySwitch("--preview", true)],
+            },
+          },
+        ]
+      : issues > 0
+        ? [
+            {
+              description: "Inspect instruction-file issues",
+              invocation: { command: ["lint"], arguments: [] },
+            },
+          ]
+        : [],
+  );
+  yield* emitResult(
+    status,
+    InstructionsStatusSchema,
+    () =>
+      inventoryDoc({
+        rows: rows.map((row) => ({
+          ...row,
+          targetFile: displayPath(row.targetFile),
+          sourceFile: displayPath(row.sourceFile),
+        })),
+        columns: InstructionsColumns,
+        mark: (row) => (needsAttention(row) ? "warn" : undefined),
+        conditions: rows.flatMap((row) =>
+          row.sizeWarning === undefined
+            ? []
+            : [conditionDoc({ tone: "warn", title: row.sizeWarning })],
+        ),
+        summary: [
+          count(rows.length, "instruction file"),
+          ...(issues === 0
+            ? []
+            : [`${String(issues)} ${issues === 1 ? "needs" : "need"} attention`]),
+        ],
+        next: suggestions,
+        empty: {
+          statement: !status.enabled
+            ? "Instruction-file management is disabled"
+            : status.roots.length === 0
+              ? `No ${status.sourceFileName} instruction source found`
+              : "No configured agents need instruction files",
+          next: suggestions,
+        },
+      }),
+    { suggestions },
+  );
 });
 
 const PLAN_NAME = {

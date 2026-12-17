@@ -42,6 +42,7 @@ import {
   ConfiguredAgentOutcomesProvider,
   WorkspaceLocation,
   desiredPackageKey,
+  desiredIdentityFqn,
   formatDesiredIdentity,
   isRequiredByAnotherOrigin,
   sameSourceIdentity,
@@ -75,6 +76,7 @@ import {
 } from "@agentxm/workspace-kernel/projection";
 import {
   parseExtensionFqnParts,
+  extensionTypeToPlural,
   type ExtensionFqnParts,
   type ExtensionName,
   type Handle,
@@ -444,16 +446,44 @@ export const planPackUninstall: (
     for (const pack of intent.packsToUninstall) {
       allTargets.set(`pack:${pack.name}`, pack);
     }
-    const removingPackIdentities = new Set(
-      intent.packsToUninstall.map((pack) => desiredPackageKey(pack.desiredIdentity)),
+    // A closure is one transaction even when several packs share a member.
+    // Preserve each relationship alongside the physical targets it produces.
+    const removals = new Map(
+      intent.packsToUninstall.map((pack) => {
+        const fqn = desiredPackageKey(pack.desiredIdentity);
+        const removedMembers: string[] = [];
+        const retainedMembers: string[] = [];
+        return [
+          fqn,
+          {
+            pack: fqn,
+            registrationOnly: retirementByIdentity.has(fqn),
+            removedMembers,
+            retainedMembers,
+          },
+        ];
+      }),
     );
+    const removingPackIdentities = new Set(removals.keys());
     for (const node of graph.nodes) {
       if (node.type === "pack") continue;
-      const removedOrigin = node.origins.some(
-        (origin) => origin.type === "pack" && removingPackIdentities.has(origin.pack.fqn),
+      const owners = new Set(
+        node.origins.flatMap((origin) => {
+          const removal = origin.type === "pack" ? removals.get(origin.pack.fqn) : undefined;
+          return removal === undefined ? [] : [removal];
+        }),
       );
-      if (!removedOrigin || isRequiredByAnotherOrigin(node, removingPackIdentities)) continue;
-      allTargets.set(`${node.type}:${node.name}`, { type: node.type, name: node.name });
+      if (owners.size === 0) continue;
+      const retained = isRequiredByAnotherOrigin(node, removingPackIdentities);
+      const member = Option.getOrElse(
+        desiredIdentityFqn(node.identity),
+        () => `${extensionTypeToPlural[node.type]}/${node.name}`,
+      );
+      for (const owner of owners) {
+        (retained ? owner.retainedMembers : owner.removedMembers).push(member);
+      }
+      if (!retained)
+        allTargets.set(`${node.type}:${node.name}`, { type: node.type, name: node.name });
     }
 
     // Remove members while their pack-derived desired state is still
@@ -619,6 +649,7 @@ export const planPackUninstall: (
         change: "removed",
         fileCount: orderedTargets.length,
         targets: artifactTargets,
+        packWithdrawal: [...removals.values()],
         references: artifacts.flatMap((artifact) => artifact.references ?? []),
         managedRegions: artifacts.flatMap((artifact) => artifact.managedRegions ?? []),
       },

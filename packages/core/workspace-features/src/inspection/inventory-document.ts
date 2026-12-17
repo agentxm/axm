@@ -89,6 +89,10 @@ export const ExtensionListItemSchema = Schema.Struct({
   scope: ExtensionInventoryRowSchema.fields.scope,
   fqn: Schema.optionalKey(Schema.String),
   management: ExtensionInventoryLifecycleSchema,
+  /** Active contributors, including those shared with a direct declaration. */
+  packOrigins: Schema.optionalKey(Schema.Array(Schema.String)),
+  /** Pack rows only. Unknown membership is distinct from an empty pack. */
+  activeMemberCount: Schema.optionalKey(Schema.NullOr(Schema.Number)),
   installed: Schema.NullOr(Schema.Boolean),
   enabled: Schema.NullOr(Schema.Boolean),
   version: Schema.optionalKey(Schema.String),
@@ -260,11 +264,27 @@ export const projectInventoryDocument = Effect.fnUntraced(function* (
   const path = yield* Path.Path;
   const configuredAgents = yield* settings.configuredAgents;
   const nativeLocations = createNativeLocationTable();
+  // Count the whole pack even when the inventory selects only some types or assessments.
+  const memberCounts = new Map(
+    graph.packMembership.map(({ pack, routes, declared }) => [
+      pack,
+      routes === "dormant"
+        ? 0
+        : routes === "active" && declared.status === "known"
+          ? declared.members.length
+          : null,
+    ]),
+  );
   const items = yield* Effect.forEach(selected, ({ item: row, record: locked }) =>
     Effect.gen(function* () {
       const node = graph.nodes.find(
         (candidate) => candidate.type === row.type && candidate.name === row.name,
       );
+      const packOrigins = [
+        ...new Set(
+          node?.origins.flatMap((origin) => (origin.type === "pack" ? [origin.pack.fqn] : [])),
+        ),
+      ].sort();
       const fqn =
         node === undefined
           ? locked?.identity.owner === undefined
@@ -364,6 +384,10 @@ export const projectInventoryDocument = Effect.fnUntraced(function* (
         scope: row.scope,
         ...(fqn === undefined ? {} : { fqn }),
         management: row.classification.lifecycle,
+        ...(packOrigins.length === 0 ? {} : { packOrigins }),
+        ...(row.type === "pack"
+          ? { activeMemberCount: fqn === undefined ? null : (memberCounts.get(fqn) ?? null) }
+          : {}),
         installed: row.installed,
         enabled: row.enabled,
         ...(version === undefined || version === "n/a" ? {} : { version }),

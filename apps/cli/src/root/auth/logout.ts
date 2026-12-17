@@ -7,7 +7,7 @@ import { logout, selectedRegistry } from "@agentxm/registry-access/authenticatio
 import { coerceAuthFailure } from "../../feature-errors.js";
 import { emitResult, successDoc, suggestionsDoc } from "../../screen/index.js";
 import { withLiveOperation } from "../../operation-lifecycle.js";
-import { type SuggestedAction } from "@agentxm/registry-protocol/unstable/suggested-action";
+import { registryAction } from "../shared/registry-action.js";
 import { withArgvTracking } from "../../cli-runtime/index.js";
 import * as Schema from "effect/Schema";
 import { withRuntime } from "../../runtime.js";
@@ -24,11 +24,6 @@ export const LogoutResultSchema = Schema.Struct({
 
 type LogoutResult = typeof LogoutResultSchema.Type;
 type LogoutStatus = LogoutResult["status"];
-
-const logoutSuggestions = (status: LogoutStatus): ReadonlyArray<SuggestedAction> =>
-  status === "not-logged-in"
-    ? [{ description: "Sign in to this registry", cmd: "axm login" }]
-    : [{ description: "Sign in again", cmd: "axm login" }];
 
 export const handleLogout = Effect.fn("AuthLogout.handle")(
   function* () {
@@ -56,7 +51,13 @@ export const handleLogout = Effect.fn("AuthLogout.handle")(
         ? { handle: outcome.handle }
         : {}),
     };
-    const suggestions = logoutSuggestions(status);
+    const suggestions = [
+      registryAction(
+        registry.endpoint,
+        ["login"],
+        status === "not-logged-in" ? "Sign in to this registry" : "Sign in again",
+      ),
+    ];
     yield* emitResult(
       result,
       LogoutResultSchema,

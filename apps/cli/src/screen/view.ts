@@ -42,7 +42,6 @@ type ViewRowMark<T> = (row: T) => Status | undefined;
 interface TableView<T> {
   readonly mark?: ViewRowMark<T>;
   readonly groupHeading?: (row: T) => Text | undefined;
-  readonly hiddenHint?: string;
 }
 
 export const tableDoc = <T>(
@@ -51,7 +50,7 @@ export const tableDoc = <T>(
   options: TableView<T> & { readonly caption?: Text } = {},
 ): Lines => {
   if (rows.length === 0) return [];
-  const { caption, hiddenHint } = options;
+  const { caption } = options;
   const renderRow = (row: T): TableRow => {
     const heading = options.groupHeading?.(row);
     const mark = options.mark?.(row);
@@ -66,7 +65,6 @@ export const tableDoc = <T>(
       columns: columns.map(({ value: _value, whenUniform: _uniform, ...column }) => column),
       rows: rows.map(renderRow),
       ...(caption === undefined ? {} : { caption }),
-      ...(hiddenHint === undefined ? {} : { hiddenHint }),
     }),
   ];
 };
@@ -78,7 +76,9 @@ export const fieldsDoc = <T>(row: T, fields: ReadonlyArray<ViewField<T>>): Lines
 ];
 
 const summaryDoc = (summary: ReadonlyArray<Text>): Lines =>
-  summary.length === 0 ? [] : [textFormat.summary({ parts: summary.map((text) => ({ text })) })];
+  summary.length === 0
+    ? []
+    : [textFormat.summary({ parts: summary.map((text) => ({ text })), separator: "dot" })];
 
 /** A column with a stated uniform form whose rows, two or more, all hold one value. */
 const isUniform = <T>(column: ViewColumn<T>, rows: ReadonlyArray<T>): boolean => {
@@ -89,8 +89,8 @@ const isUniform = <T>(column: ViewColumn<T>, rows: ReadonlyArray<T>): boolean =>
 };
 
 /**
- * An inventory leads with any limits on what AXM could observe. A grouped
- * table opens with its summary, a flat table closes with it. When there is
+ * An inventory leads with any limits on what AXM could observe, followed
+ * by the summary and facts shared by the displayed rows. When there is
  * nothing to list, the empty state says what is true and may name the
  * one next step. A column whose rows all hold one value leaves the table and
  * its stated form joins the summary, after `summary` and before `summaryTail`.
@@ -127,14 +127,10 @@ export const inventoryDoc = <T>(
   const tail = options.summaryTail ?? [];
   return [
     ...conditions,
-    ...(options.groupHeading
-      ? [
-          textFormat.summary({ parts: summary.map((text) => ({ text })), separator: "dot" }),
-          ...facts.map((text) => textFormat.paragraph({ text, tone: "dim" })),
-          ...summaryDoc(tail),
-          ...table,
-        ]
-      : [...table, ...summaryDoc([...summary, ...facts, ...tail])]),
+    ...summaryDoc(summary),
+    ...facts.map((text) => textFormat.paragraph({ text, tone: "dim" })),
+    ...summaryDoc(tail),
+    ...table,
     ...suggestionsDoc(options.next),
   ];
 };

@@ -12,7 +12,7 @@ const doc = (verbosity: "normal" | "verbose") =>
   operationDoc(packInstall, {
     verbosity,
     project: "platform-services",
-    suggestions: [{ description: "Inspect installed extensions", cmd: "axm list" }],
+    suggestions: [{ description: "Inspect this pack", cmd: "axm packs show review-kit" }],
   });
 
 export default galleryModule(

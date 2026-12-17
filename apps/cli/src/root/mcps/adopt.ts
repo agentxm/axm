@@ -1,5 +1,4 @@
 import {
-  recoveryPositional,
   publicRecoveryValue,
   recoveryOption,
   type OperationResolution,
@@ -14,7 +13,7 @@ import { scopeFlag } from "../../cli-flags/scope-flag.js";
 import { withArgvTracking } from "../../cli-runtime/index.js";
 import { failureToAppError } from "../../app-error/conversions.js";
 import { emitOperationResolution } from "../../operation-output.js";
-import { extensionTypePresentation } from "../extension-type-presentation.js";
+import { extensionTypePresentation, inspectExtension } from "../extension-type-presentation.js";
 import { withRuntime, withWorkspace } from "../../runtime.js";
 import {
   previewCapabilityFlag,
@@ -59,21 +58,12 @@ const handleMcpsAdoptBody = Effect.fn("Mcps.adopt")(function* (args: McpsAdoptAr
     Effect.mapError(failureToAppError),
   );
   const appliedCount = adoptedCount(resolution, preflight.candidates.length);
+  const adopted = appliedCount === 1 ? preflight.candidates[0] : undefined;
+  // Uninstall removes native registrations and cannot undo adoption.
   const suggestions = [
-    extensionTypePresentation("mcp-server").inspect,
-    ...(appliedCount === 1
-      ? [
-          {
-            description: "Undo",
-            invocation: {
-              command: ["mcps", "uninstall"],
-              arguments: [
-                recoveryPositional(publicRecoveryValue(preflight.candidates[0]?.name ?? "")),
-              ],
-            },
-          },
-        ]
-      : []),
+    adopted === undefined
+      ? extensionTypePresentation("mcp-server").inspect
+      : inspectExtension("mcp-server", adopted.name),
   ];
   yield* emitOperationResolution(resolution, {
     recovery,

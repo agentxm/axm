@@ -24,6 +24,7 @@ export type PaintWidth = number | "unbounded";
 
 export interface PaintStyle {
   readonly interactive?: boolean;
+  readonly verbose?: boolean;
   readonly width: PaintWidth;
   readonly colors: boolean;
   readonly glyphs?: Glyphs;
@@ -31,6 +32,7 @@ export interface PaintStyle {
 
 export interface ResolvedStyle {
   readonly interactive: boolean;
+  readonly verbose: boolean;
   readonly width: PaintWidth;
   readonly colors: boolean;
   readonly glyphs: Glyphs;
@@ -50,6 +52,7 @@ export const resolveStyle = (style: PaintStyle): ResolvedStyle => {
   return {
     width,
     colors: style.colors,
+    verbose: style.verbose === true,
     interactive: style.interactive ?? width !== "unbounded",
     glyphs,
 

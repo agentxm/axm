@@ -51,6 +51,7 @@ describe("mcps adopt output", () => {
 
         expect(rendererState.results[0]).toMatchObject({
           result: { adoptions: { adopted: 1, skipped: 0, conflicting: 0 } },
+          suggestions: [{ cmd: expect.stringMatching(/^axm mcps show .*demo$/u) }],
         });
         expect(fs.existsSync(path.join(tempDir, ".hermes", "config.yaml"))).toBe(false);
       }),

@@ -7,6 +7,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { afterEach, beforeEach } from "vitest";
 
+import { BundledAxmSkillAssetLive } from "../../cli-runtime/index.js";
 import { SettingsReader } from "@agentxm/workspace-kernel/workspace-state";
 
 import { agentKeys } from "../../test-support/scripted-ask.js";
@@ -61,7 +62,8 @@ describe("first use where only the agents are open", () => {
 
       const agents = yield* firstInstall.pipe(
         Effect.provide(
-          Layer.merge(
+          Layer.mergeAll(
+            BundledAxmSkillAssetLive,
             Layer.provide(WorkspaceInitializationInteractionLive, screen.layer),
             testContext.baseLayer,
           ),
@@ -84,7 +86,8 @@ describe("first use where only the agents are open", () => {
 
       const error = yield* firstInstall.pipe(
         Effect.provide(
-          Layer.merge(
+          Layer.mergeAll(
+            BundledAxmSkillAssetLive,
             Layer.provide(WorkspaceInitializationInteractionLive, screen.layer),
             testContext.baseLayer,
           ),
@@ -143,7 +146,8 @@ describe("first use settings observed after an open question", () => {
           return yield* setUpFirstUse({ scope: "project", agents: ["codex"] });
         }).pipe(
           Effect.provide(
-            Layer.merge(
+            Layer.mergeAll(
+              BundledAxmSkillAssetLive,
               Layer.provide(WorkspaceInitializationInteractionLive, screen.layer),
               testContext.baseLayer,
             ),

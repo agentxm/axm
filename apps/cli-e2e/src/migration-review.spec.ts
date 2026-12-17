@@ -13,7 +13,7 @@ export const specification = defineSpecification({
   requirement: "cli/migrate/review-deprecated-extensions",
   title: "Review deprecated extensions together during update or migration",
   statement:
-    "Interactive migration shall offer one editable review of replacements, removals and retained installations followed by confirmation, also offered after a successful interactive extension update with deprecation warnings, while unattended updates keep deprecated installations and workspace migration requires explicit --all to apply the recommendations or --preview to inspect them.",
+    "Interactive migration shall offer one editable review of replacements, removals and retained installations with visible review and cancellation keys on narrow terminals followed by confirmation, also offered after a successful interactive extension update with deprecation warnings, while unattended updates keep deprecated installations and workspace migration requires explicit --all to apply the recommendations or --preview to inspect them.",
   class: "functional",
   role: "experience",
   goals: ["workspace-intent-fidelity", "safe-repetition", "machine-automation"],
@@ -133,14 +133,16 @@ it.skipIf(!ptyIsSupported)("declines a standalone review by default", async () =
   const before = workspace.settings();
   const result = await runCliUnderPty(["migrate"], {
     ...workspace,
+    columns: 40,
     actions: [
-      { awaiting: "Enter review" },
+      { awaiting: "Esc cancel" },
       { send: Keys.enter.sequence },
       { awaiting: "Apply changes?" },
       { send: Keys.enter.sequence },
     ],
   });
   expect(result.actions[2]?.matched, result.transcript).toBe(true);
+  expect(result.transcript).toContain("Enter review");
   expect(result.transcript).toContain(replacement);
   expect(workspace.settings()).toBe(before);
 });

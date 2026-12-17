@@ -1,82 +1,53 @@
-import type { SourcedListRow } from "@agentxm/workspace-features/inspection";
-
-import { inventoryDoc } from "../screen/index.js";
 import { galleryModule } from "../test-support/gallery/fixture.js";
-import { inventoryDiagnosticsDoc, inventorySummary, sourcedListColumns } from "./inventory-view.js";
+import { inventoryDiagnosticsDoc, type InventoryItem } from "./inventory-view.js";
+import { listDoc } from "./list/view.js";
 
-const hook = (
-  name: string,
-  facts: Pick<SourcedListRow, "lifecycle" | "enabled" | "installed" | "source" | "locked">,
-): SourcedListRow => ({
+const hook = (name: string, facts: Partial<InventoryItem>): InventoryItem => ({
   name,
-  agents: ["claude-code"],
-  agentOutcomes:
-    facts.lifecycle === "unmanaged"
-      ? []
-      : [
-          {
-            agentId: "claude-code",
-            extensionType: "hook",
-            name,
-            outcome: "current",
-            reasonCode: "supported",
-            reason: "The configured projection is current.",
-          },
-        ],
+  type: "hook",
+  scope: "project",
+  fqn: `@acme/hooks/${name}`,
+  management: "configured",
+  source: {
+    kind: "registry",
+    locator: `company:@acme/hooks/${name}`,
+    identity: `@acme/hooks/${name}`,
+  },
+  agents: { configured: ["claude-code"], observed: [] },
+  inspection: { state: "not-requested" },
+  installed: true,
+  enabled: true,
+  version: "1.0.0",
+  locked: true,
   ...facts,
 });
 
-const hooks: ReadonlyArray<SourcedListRow> = [
-  hook("format-on-save", {
-    lifecycle: "configured",
-    enabled: true,
-    installed: true,
-    source: "@acme/hooks/format-on-save",
-    locked: true,
-  }),
-  hook("block-secrets", {
-    lifecycle: "implicit",
-    enabled: true,
-    installed: true,
-    source: "@acme/packs/review-kit",
-    locked: true,
-  }),
+const hooks = [
+  hook("format-on-save", {}),
+  hook("block-secrets", { management: "implicit", packOrigins: ["@acme/packs/review-kit"] }),
   hook("legacy-notify", {
-    lifecycle: "unmanaged",
+    management: "unmanaged",
     enabled: false,
-    installed: true,
-    source: ".claude/settings.json",
+    source: { kind: "unmanaged" },
     locked: false,
   }),
 ];
 
-/**
- * A per-type inventory: the shared sourced-row columns, the inventory's facts
- * as one summary and an incomplete read that qualifies the inventory.
- */
+/** A typed inventory retains pack names, lock state, and evidence of an incomplete read. */
 export default galleryModule({
   name: "a-read--type-inventory",
-  doc: inventoryDoc({
-    rows: hooks,
-    columns: sourcedListColumns,
-    summary: inventorySummary(
-      {
-        count: hooks.length,
-        managementCounts: { configured: 1, implicit: 1, leftover: 0, undeclared: 0, unmanaged: 1 },
-        items: hooks,
-      },
-      "hook",
-    ),
+  doc: listDoc({
+    items: hooks,
+    types: ["hook"],
+    filter: "all",
     conditions: inventoryDiagnosticsDoc(
       {
         observationDiagnostics: [
           { code: "unreadable", path: ".codex/hooks.json", message: "The file is not valid JSON" },
         ],
-        items: [],
+        items: hooks,
       },
       "hook",
-      hooks.length,
     ),
-    empty: { statement: "No hooks found" },
   }),
 });

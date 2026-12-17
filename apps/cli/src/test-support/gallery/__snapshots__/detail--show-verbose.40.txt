@@ -12,10 +12,10 @@
      Source
        https://registry.agentxm.ai
      Configured agents
-       claude-code, codex
+       Claude Code and Codex
      Native locations
        no native location established
-     Edit owner     unavailable
+     Editing        unavailable
 
      Local name     code-review
      Type           skill

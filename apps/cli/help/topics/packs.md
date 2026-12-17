@@ -7,6 +7,21 @@ Project-authored pack packages live in `./packs/<pack-name>`; acquired packs
 use the source-addressed retained-package scheme. For example, a
 Registry pack lives in `./agent_extensions/registry.agentxm.ai/<@owner>/packs/<pack-name>`.
 
+## Inspect pack membership
+
+`axm list` shows contributing pack names and active member counts in
+Management. A direct declaration can also belong to a pack.
+Use `--verbose` to expand a shared member’s `+N` into all contributing packs.
+
+`axm list --by-pack` groups extensions under each contributing pack. Combine
+it with `--type skill` to see only skills. Shared members appear in each
+applicable group and count once in the summary.
+
+`axm list --json` keeps one item per extension. Members include `packOrigins`
+with the fully qualified names of active packs. Pack items include
+`activeMemberCount` across all types, even with filters. Disabled packs
+contribute zero members. An unavailable count is `null`.
+
 ## pack.json
 
 [`pack.json`](https://axm.sh/schemas/pack.schema.json)

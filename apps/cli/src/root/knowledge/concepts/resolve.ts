@@ -30,7 +30,7 @@ interface CandidateRow {
 }
 
 const candidateColumns: ReadonlyArray<ViewColumn<CandidateRow>> = [
-  { header: "Concept", value: (row) => row.concept },
+  { header: "Concept", role: "name", value: (row) => row.concept },
   { header: "Title", value: (row) => row.title },
   { header: "Match", value: (row) => row.reason },
 ];

@@ -1,6 +1,8 @@
 import * as Effect from "effect/Effect";
 import { Prompt } from "effect/cli";
 import * as Terminal from "effect/Terminal";
+import { keyHints, paintText } from "../paint-text.js";
+import { asciiGlyphs, unicodeGlyphs } from "../glyphs.js";
 import { truncateLine } from "../width.js";
 
 interface ActionRow<A extends string> {
@@ -25,24 +27,38 @@ export const actionList = <A extends string>(title: string, rows: ReadonlyArray<
       const terminal = yield* Terminal.Terminal;
       const width = (yield* terminal.columns) - 1;
       const height = yield* terminal.rows;
-      const limit = Math.max(1, height - 3);
+      const theme = yield* Prompt.Theme;
+      const ascii = theme.arrowUp === "^";
+      const hints = paintText(
+        [
+          keyHints([
+            `${theme.arrowUp}${theme.arrowDown} Move`,
+            ascii ? "<> Change" : "←→ Change",
+            "Enter review",
+            "Esc cancel",
+          ]),
+        ],
+        { width, colors: false, glyphs: ascii ? asciiGlyphs : unicodeGlyphs },
+      );
+      const available = Math.max(1, height - hints.length);
+      const limit = Math.max(1, available - 2);
       const start = Math.max(
         0,
         Math.min(rows.length - limit, state.cursor - Math.floor(limit / 2)),
       );
       const selected = rows[state.cursor];
-      return [
-        `${title} (${String(state.cursor + 1)}/${String(rows.length)})`,
+      const lines = [
+        ...(available < 2 ? [] : [`${title} (${String(state.cursor + 1)}/${String(rows.length)})`]),
         ...rows.slice(start, start + limit).map((row, offset) => {
           const index = start + offset;
           const action = state.choices[index] ?? row.recommended;
-          return `${index === state.cursor ? ">" : " "} ${action.padEnd(7)} ${row.title}  ${row.detail}`;
+          return `${index === state.cursor ? theme.pointer : " "} ${action.padEnd(7)} ${row.title}  ${row.detail}`;
         }),
-        selected?.detail ?? "",
-        "Up/down move | Left/right change | Enter review | Esc cancel",
-      ]
-        .map((line) => truncateLine(line, width))
-        .join("\n");
+        ...(available < 3 || !selected ? [] : [selected.detail]),
+      ];
+      return [...lines.map((line) => truncateLine(line, width, theme.ellipsis)), ...hints].join(
+        "\n",
+      );
     });
   return Prompt.Custom<Selection<A>, ReadonlyArray<A> | undefined>(
     { cursor: 0, choices: rows.map((row) => row.recommended) },

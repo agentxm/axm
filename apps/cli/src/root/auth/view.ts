@@ -1,3 +1,6 @@
+import type { HttpRegistryEndpoint } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
+import { recoverySwitch } from "@agentxm/workspace-kernel/operations";
+import { registryAction } from "../shared/registry-action.js";
 import * as textFormat from "../../screen/paint-text.js";
 import type {
   AuthLoginProgress,
@@ -70,18 +73,13 @@ export const deviceCodeFallbackNote = (
   instruction: true,
 });
 
-/** The sign-in that needs no browser on this machine, for a remote or headless one. */
-const deviceCodeAction: SuggestedAction = {
-  description: "Sign in with a code instead, on a remote or headless machine",
-  cmd: "axm login --device-code",
-};
-
 /**
  * What browser sign-in asks of a person: the link the browser opened, or
  * should have, set apart so it is never cut, and the sign-in that needs no
  * local browser as the one alternative.
  */
 const browserSignInBrief = (handoff: {
+  readonly endpoint: HttpRegistryEndpoint;
   readonly authorizeUrl: string;
   readonly browserOpened?: boolean;
 }): Lines => [
@@ -92,7 +90,16 @@ const browserSignInBrief = (handoff: {
         : "To sign in, open this link in a browser:",
   }),
   textFormat.paragraph({ inset: "block", text: [urlSpan(handoff.authorizeUrl)] }),
-  textFormat.next({ actions: [deviceCodeAction] }),
+  textFormat.next({
+    actions: [
+      registryAction(
+        handoff.endpoint,
+        ["login"],
+        "Sign in with a code instead, on a remote or headless machine",
+        [recoverySwitch("--device-code", true)],
+      ),
+    ],
+  }),
 ];
 
 /** The page that carries the code already: the one a person is asked to open. */
@@ -124,8 +131,11 @@ export const pendingDeviceSuggestions = (
   resumeAction(result),
 ];
 
-export const loginSuccessSuggestions = (webOrigin: string): ReadonlyArray<SuggestedAction> => [
-  { description: "Check active account", cmd: "axm whoami" },
+export const loginSuccessSuggestions = (
+  endpoint: HttpRegistryEndpoint,
+  webOrigin: string,
+): ReadonlyArray<SuggestedAction> => [
+  registryAction(endpoint, ["whoami"], "Check active account"),
   {
     description: "Create an API token in web settings",
     url: `${webOrigin}/u/settings/tokens`,
@@ -250,22 +260,21 @@ export const loginSuccessDoc = (
     readonly handle?: string | undefined;
     readonly email?: string | undefined;
   },
-  webOrigin: string,
+  suggestions: ReadonlyArray<SuggestedAction>,
 ): Lines => {
   const account = signedInAs(result);
   return successDoc(
     account === undefined
       ? `Signed in to ${result.registryHost}`
       : `Signed in to ${result.registryHost} as ${account}`,
-    { suggestions: loginSuccessSuggestions(webOrigin) },
+    { suggestions },
   );
 };
 export const loopbackStartView = (start: {
+  readonly endpoint: HttpRegistryEndpoint;
   readonly redirectUri: string;
   readonly authorizeUrl: string;
-}): ReadonlyArray<AuthViewEntry> => [
-  { doc: browserSignInBrief({ authorizeUrl: start.authorizeUrl }), instruction: true },
-];
+}): ReadonlyArray<AuthViewEntry> => [{ doc: browserSignInBrief(start), instruction: true }];
 
 export const loopbackBrowserOutcomeView = (opened: boolean): AuthViewEntry =>
   opened

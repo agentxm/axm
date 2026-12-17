@@ -1820,6 +1820,28 @@
             { "type": "null" }
           ]
         },
+        "packWithdrawal": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "pack": { "type": "string" },
+                  "registrationOnly": { "type": "boolean" },
+                  "removedMembers": { "type": "array", "items": { "type": "string" } },
+                  "retainedMembers": { "type": "array", "items": { "type": "string" } }
+                },
+                "required": ["pack", "registrationOnly", "removedMembers", "retainedMembers"],
+                "additionalProperties": false
+              }
+            },
+            { "type": "null" }
+          ]
+        },
+        "retainedByPacks": {
+          "anyOf": [{ "type": "array", "items": { "type": "string" } }, { "type": "null" }]
+        },
         "registryLifecycle": {
           "anyOf": [
             {
@@ -5553,6 +5575,14 @@
                 "type": "string",
                 "enum": ["configured", "implicit", "leftover", "undeclared", "unmanaged"]
               },
+              "packOrigins": { "type": "array", "items": { "type": "string" } },
+              "activeMemberCount": {
+                "anyOf": [
+                  { "type": "number" },
+                  { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] },
+                  { "type": "null" }
+                ]
+              },
               "installed": { "anyOf": [{ "type": "boolean" }, { "type": "null" }] },
               "enabled": { "anyOf": [{ "type": "boolean" }, { "type": "null" }] },
               "version": { "type": "string" },
@@ -5851,6 +5881,14 @@
               "management": {
                 "type": "string",
                 "enum": ["configured", "implicit", "leftover", "undeclared", "unmanaged"]
+              },
+              "packOrigins": { "type": "array", "items": { "type": "string" } },
+              "activeMemberCount": {
+                "anyOf": [
+                  { "type": "number" },
+                  { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] },
+                  { "type": "null" }
+                ]
               },
               "installed": { "anyOf": [{ "type": "boolean" }, { "type": "null" }] },
               "enabled": { "anyOf": [{ "type": "boolean" }, { "type": "null" }] },
@@ -9805,6 +9843,14 @@
                 "type": "string",
                 "enum": ["configured", "implicit", "leftover", "undeclared", "unmanaged"]
               },
+              "packOrigins": { "type": "array", "items": { "type": "string" } },
+              "activeMemberCount": {
+                "anyOf": [
+                  { "type": "number" },
+                  { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] },
+                  { "type": "null" }
+                ]
+              },
               "installed": { "anyOf": [{ "type": "boolean" }, { "type": "null" }] },
               "enabled": { "anyOf": [{ "type": "boolean" }, { "type": "null" }] },
               "version": { "type": "string" },
@@ -11183,6 +11229,14 @@
               "management": {
                 "type": "string",
                 "enum": ["configured", "implicit", "leftover", "undeclared", "unmanaged"]
+              },
+              "packOrigins": { "type": "array", "items": { "type": "string" } },
+              "activeMemberCount": {
+                "anyOf": [
+                  { "type": "number" },
+                  { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] },
+                  { "type": "null" }
+                ]
               },
               "installed": { "anyOf": [{ "type": "boolean" }, { "type": "null" }] },
               "enabled": { "anyOf": [{ "type": "boolean" }, { "type": "null" }] },

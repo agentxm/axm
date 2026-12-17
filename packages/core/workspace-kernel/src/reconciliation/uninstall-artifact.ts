@@ -290,7 +290,13 @@ export const prepareUninstallArtifact = <E = never, R = never>(
       if (!targets.some((entry) => entry.path === fact.subject.path))
         targets.push({ path: fact.subject.path, change: "updated" });
     }
+    const retainedByPacks = [
+      ...new Set(
+        after?.origins.flatMap((origin) => (origin.type === "pack" ? [origin.pack.fqn] : [])),
+      ),
+    ].sort();
     return {
+      ...(retainedByPacks.length === 0 ? {} : { retainedByPacks }),
       path: targets[0]?.path ?? references[0]?.path ?? settingsPath,
       scope: location.scope,
       change: targets.length === 0 ? "unchanged" : "updated",

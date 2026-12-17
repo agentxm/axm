@@ -29,7 +29,9 @@ import {
   withCommandCapabilities,
   type CommandCapabilities,
 } from "../shared/command-capabilities.js";
-import { type SuggestedAction } from "@agentxm/registry-protocol/unstable/suggested-action";
+import type { HttpRegistryEndpoint } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
+import { registryAction } from "../shared/registry-action.js";
+import { recoverySwitch } from "@agentxm/workspace-kernel/operations";
 
 import { coerceAuthFailure } from "../../feature-errors.js";
 import { withRuntime } from "../../runtime.js";
@@ -50,12 +52,6 @@ export const LoginNoOpResultSchema = Schema.Struct({
 
 type LoginNoOpResult = typeof LoginNoOpResultSchema.Type;
 
-const LoginNoOpSuggestions = [
-  { description: "Check active account", cmd: "axm whoami" },
-  { description: "Log out", cmd: "axm logout" },
-  { description: "Sign in again with a different account", cmd: "axm login --yes" },
-] satisfies ReadonlyArray<SuggestedAction>;
-
 const loginCompletion = (outcome: LoginOutcome): ResultVerdict => ({
   outcome:
     outcome._tag === "PendingApproval"
@@ -67,14 +63,15 @@ const loginCompletion = (outcome: LoginOutcome): ResultVerdict => ({
 });
 
 /** Deliver one terminal result after the login operation has settled. */
-const emitLoginOutcome = (outcome: LoginOutcome, webOrigin: string) =>
+const emitLoginOutcome = (outcome: LoginOutcome, endpoint: HttpRegistryEndpoint) =>
   Effect.gen(function* () {
     if (outcome._tag === "SignedIn") {
+      const suggestions = loginSuccessSuggestions(endpoint, webOriginForRegistry(endpoint));
       return yield* emitResult(
         outcome.result,
         LoginResultSchema,
-        () => loginSuccessDoc(outcome.result, webOrigin),
-        { suggestions: loginSuccessSuggestions(webOrigin) },
+        () => loginSuccessDoc(outcome.result, suggestions),
+        { suggestions },
       );
     }
     if (outcome._tag === "PendingApproval") {
@@ -87,6 +84,13 @@ const emitLoginOutcome = (outcome: LoginOutcome, webOrigin: string) =>
         },
       );
     }
+    const suggestions = [
+      registryAction(endpoint, ["whoami"], "Check active account"),
+      registryAction(endpoint, ["logout"], "Log out"),
+      registryAction(endpoint, ["login"], "Sign in again with a different account", [
+        recoverySwitch("--yes", true),
+      ]),
+    ];
     const result: LoginNoOpResult = {
       status: "already-logged-in",
       registryHost: outcome.registryHost,
@@ -97,10 +101,10 @@ const emitLoginOutcome = (outcome: LoginOutcome, webOrigin: string) =>
       LoginNoOpResultSchema,
       () =>
         successDoc(`Already signed in to ${result.registryHost} as ${result.handle}`, {
-          suggestions: LoginNoOpSuggestions,
+          suggestions,
         }),
       {
-        suggestions: LoginNoOpSuggestions,
+        suggestions,
       },
     );
   });
@@ -153,7 +157,7 @@ export const handleLogin = Effect.fn("AuthLogin.handle")(
       loginCompletion,
     );
 
-    yield* emitLoginOutcome(outcome, webOriginForRegistry(registry.endpoint));
+    yield* emitLoginOutcome(outcome, registry.endpoint);
   },
   // A person who abandoned the replace-session question cancelled the command.
   Effect.catchTag("AuthInteractionAbandoned", (abandoned) =>

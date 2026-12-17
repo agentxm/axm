@@ -21,7 +21,11 @@ import {
   makePersistedCredentialsUnsupportedError,
 } from "../credentials/credential-store.js";
 import { DeviceLoginInteraction } from "../authentication/device-login.js";
-import { makeLoginResult, type LoginIdentity } from "../authentication/login-output.js";
+import {
+  loginCommand,
+  makeLoginResult,
+  type LoginIdentity,
+} from "../authentication/login-output.js";
 import { AuthLoginPresenter } from "../authentication/login-presenter.js";
 import { RegistryAccessFailed } from "../authentication/errors.js";
 import { LoopbackCallbackRejected, startLoopbackServer } from "./loopback-server.js";
@@ -97,6 +101,7 @@ const loopbackLoginAttempt = (endpoint: HttpRegistryEndpoint, newAccount: boolea
           .awaitHuman(
             {
               _tag: "LoopbackLogin",
+              endpoint,
               registryHost,
               authorizeUrl,
               redirectUri: server.redirectUri,
@@ -114,10 +119,10 @@ const loopbackLoginAttempt = (endpoint: HttpRegistryEndpoint, newAccount: boolea
                   category: "auth",
                   detail: "Browser sign-in was stopped. No credentials were changed.",
                   suggestions: [
-                    { description: "Try browser sign-in again.", cmd: "axm login" },
+                    { description: "Try browser sign-in again.", cmd: loginCommand(endpoint.href) },
                     {
                       description: "Sign in with a code on a remote or headless machine.",
-                      cmd: "axm login --device-code",
+                      cmd: loginCommand(endpoint.href, "--device-code"),
                     },
                   ],
                 }),

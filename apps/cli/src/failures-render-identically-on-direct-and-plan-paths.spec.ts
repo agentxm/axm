@@ -884,7 +884,8 @@ const representatives: Representatives = {
       verificationUriComplete: "https://agentxm.ai/device?user_code=ABCD-1234",
       userCode: "ABCD-1234",
       expiresAt: "2099-01-01T00:00:00.000Z",
-      resume: "axm login --device-code --wait-for-human 300 --json",
+      resume:
+        "axm login --registry https://registry.example.test --device-code --wait-for-human 300 --json",
     }),
   ],
   AuthInteractionAbandoned: [
@@ -1196,6 +1197,12 @@ describe("A failure reads the same on the direct and plan paths", () => {
         ])) {
           const commands = view.suggestions.flatMap((suggestion) => suggestion.cmd ?? []);
           expect(commands.length).toBeGreaterThan(0);
+          if (failure._tag === "SignedOut") {
+            expect(commands).toEqual([
+              `axm login --registry ${failure.registryUrl}`,
+              `axm login --registry ${failure.registryUrl} --device-code --json`,
+            ]);
+          }
           for (const command of commands) {
             expect(command).toMatch(/^axm login/);
             expect(command).not.toContain("--scope");

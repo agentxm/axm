@@ -78,6 +78,7 @@ export { requireAcceptedRegistryContent } from "./accepted-registry-content.js";
 export { validateAxmSkillCandidate } from "./axm-skill-candidate.js";
 export { validateAxmSkillCandidateReadingSkillMd } from "./axm-skill-candidate.js";
 export {
+  restoreBundledAxmSkill,
   assessOfficialAxmSkill,
   selectOfficialAxmSkill,
   type OfficialAxmSkillAssessment,

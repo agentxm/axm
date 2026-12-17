@@ -9,7 +9,7 @@ export const specification = defineSpecification({
   requirement: "cli/commands-use-selected-directory",
   title: "Commands use the selected working directory",
   statement:
-    "AXM shall execute workspace commands in the directory selected by --directory or -C, including when that selection is a symbolic link, and shall use the launch directory when no directory is selected.",
+    "AXM shall execute workspace commands in the directory selected by --directory or -C, including when that selection is a symbolic link, and shall use the launch directory when no directory is selected. Suggested commands for unresolved local selections shall address the same working directory and extension type.",
   class: "functional",
   role: "experience",
   goals: ["workspace-intent-fidelity"],
@@ -26,6 +26,27 @@ export const specification = defineSpecification({
 });
 
 describe("Commands use the selected working directory", () => {
+  it("keeps typed inspection recovery in the selected directory, including nested check results", async () => {
+    const fixture = makeDirectoryFixture();
+    try {
+      const selected = path.join(fixture.selected, "project with spaces");
+      fs.mkdirSync(selected);
+      const setup = await fixture.run(["-C", selected, ...unattendedProjectSetup]);
+      expect(setup.exitCode, setup.stderr).toBe(0);
+      const followup = `axm skills list --directory '${selected}'`;
+      const missing = { requests: [expect.objectContaining({ navigation: [followup] })] };
+      for (const route of ["show", "check"]) {
+        const result = await fixture.run(["-C", selected, "skills", route, "absent", "--json"]);
+        expect(result.exitCode).not.toBe(0);
+        expect(JSON.parse(result.stdout)).toMatchObject({
+          result: route === "show" ? missing : { selection: missing, inspection: missing },
+        });
+      }
+    } finally {
+      fixture.cleanup();
+    }
+  });
+
   it("discovers dependencies from the selected directory without setup", async () => {
     const fixture = makeDirectoryFixture();
     try {

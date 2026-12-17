@@ -82,11 +82,11 @@ const readAndEmit = (args: {
               Effect.flatMap(
                 failure.reason === "not-found" && isHttpRegistryEndpoint(endpoint)
                   ? observedRegistryCredential(endpoint).pipe(
-                      Effect.map((observed) => observed === "absent"),
+                      Effect.map((observed) => (observed === "absent" ? endpoint : undefined)),
                     )
-                  : Effect.succeed(false),
-                (offerSignIn) =>
-                  Effect.fail(publishedMetadataUnavailableToAppError(failure, offerSignIn)),
+                  : Effect.succeed(undefined),
+                (signedOutRegistry) =>
+                  Effect.fail(publishedMetadataUnavailableToAppError(failure, signedOutRegistry)),
               ),
           },
         ),
@@ -101,7 +101,7 @@ const readAndEmit = (args: {
  */
 const unresolvable = {
   PublishedMetadataUnavailable: (failure: PublishedMetadataUnavailable) =>
-    Effect.fail(publishedMetadataUnavailableToAppError(failure, false)),
+    Effect.fail(publishedMetadataUnavailableToAppError(failure)),
 } as const;
 
 export const handleView = Effect.fn("View.handle")(function* (args: ViewHandlerArgs) {

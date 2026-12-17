@@ -173,6 +173,29 @@ describe("toPlanResolutionResult", () => {
     expect(() => Schema.decodeUnknownSync(PlanResolutionResultSchema)(result)).not.toThrow();
   });
 
+  it("addresses every nested escape and recovery to the same selected workspace", () => {
+    const escape = { description: "Inspect", invocation: { command: ["list"], arguments: [] } };
+    const blocking = {
+      class: "approval-required",
+      subject: "install",
+      phase: "confirmation",
+      detail: "Review the selected package",
+      escape,
+    } as const;
+    const result = toPlanResolutionResult(
+      resolution({
+        blocking,
+        units: [unit("review", "blocked", { blocking })],
+        recovery: { retained: [], entries: [], actions: [escape] },
+      }),
+      { workspace: { scope: "user", routes: () => true, directory: "other project" } },
+    );
+    const command = "axm list --directory 'other project' --scope user";
+    expect(result.blocking?.escape?.cmd).toBe(command);
+    expect(result.units[0]?.blocking?.escape?.cmd).toBe(command);
+    expect(result.recovery?.actions[0]?.cmd).toBe(command);
+  });
+
   it("keeps precise preserved-original recovery addresses", () => {
     const entries = [
       {

@@ -118,7 +118,7 @@ const unavailableExtensionSuggestions = Effect.fnUntraced(function* (
   if (!unavailable || Result.isFailure(endpoint) || !isHttpRegistryEndpoint(endpoint.success))
     return [];
   const observed = yield* observedRegistryCredential(endpoint.success);
-  return observed === "absent" ? [signInIfPrivateSuggestion] : [];
+  return observed === "absent" ? [signInIfPrivateSuggestion(endpoint.success)] : [];
 });
 
 /**

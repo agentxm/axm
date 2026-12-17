@@ -47,7 +47,6 @@ export {
   UpdateExtensions,
   contextForResolution,
   type UpdateCandidate,
-  type UpdateSubjectType,
 } from "./update/update-extensions.js";
 export { type ConfiguredUpdateSelector } from "./update/selector.js";
 export { type WorkspaceUpdatableType } from "./update/configured.js";

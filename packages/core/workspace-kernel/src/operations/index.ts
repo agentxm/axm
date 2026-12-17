@@ -27,6 +27,7 @@ export {
   presentationOf,
   ArtifactMechanismSchema,
   PackMembershipDeltaSchema,
+  PackWithdrawalSchema,
   OperationPreconditionSchema,
   PlanRiskConditionSchema,
   ExecutionChangeSchema,

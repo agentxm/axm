@@ -354,7 +354,6 @@ export {
   ExtensionInventoryRowSchema,
   ExtensionInventorySchema,
   type ExtensionInventory,
-  type ExtensionInventoryLifecycle,
   type ExtensionInventoryRow,
 } from "./observed/extensions/inventory.js";
 export { scanAllSubagentFiles, type AgentSubagentSummary } from "./observed/discovery/index.js";

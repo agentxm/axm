@@ -51,6 +51,8 @@ describe("axm login", () => {
         env,
       });
       expect(started.exitCode).toBe(13);
+      // Bracketed IPv6 loopback addresses must remain a single literal shell argument.
+      const registry = auth.url.includes("[") ? `'${auth.url}'` : auth.url;
       expect(JSON.parse(started.stdout)).toMatchObject({
         ok: false,
         mode: "apply",
@@ -58,7 +60,7 @@ describe("axm login", () => {
         result: {
           status: "pending-human",
           userCode: "ABCD-1234",
-          resume: "axm login --device-code --wait-for-human 300 --json",
+          resume: `axm login --registry ${registry} --device-code --wait-for-human 300 --json`,
           verificationUri: `${auth.url}/device`,
         },
       });
@@ -72,6 +74,9 @@ describe("axm login", () => {
       expect(resumed.exitCode).toBe(0);
       expect(JSON.parse(resumed.stdout)).toMatchObject({
         result: { status: "logged-in", handle: "@alice" },
+        suggestions: expect.arrayContaining([
+          expect.objectContaining({ cmd: `axm whoami --registry ${registry}` }),
+        ]),
       });
     }).pipe(Effect.scoped),
   );

@@ -10,7 +10,7 @@ export const specification = defineSpecification({
   requirement: "cli/inventories-state-uniform-columns-once",
   title: "An inventory states a value every row shares once, in its summary",
   statement:
-    "When every row of an inventory with two or more rows holds the same value in a column whose view states a shared form, the inventory shall omit that column from its table and shall state that form once in its summary, after the inventory's own facts and before what needs attention.",
+    "An inventory shall put its summary before its rows, whether grouped or flat. When every row of an inventory with two or more rows holds the same value in a column whose view states a shared form, the inventory shall omit that column from its table and shall state that form once in its summary, after the inventory's own facts and before what needs attention.",
   class: "functional",
   role: "experience",
   goals: ["actionable-diagnostics", "extension-adoption"],
@@ -57,9 +57,11 @@ const tableHeaders = (doc: Lines) =>
     .split(/\s+/u);
 const summaryParts = (doc: Lines) =>
   lines(doc)
-    .find((line) => line.includes("skills"))
-    ?.trim()
-    .split(", ");
+    .slice(
+      0,
+      lines(doc).findIndex((line) => line.includes("Name")),
+    )
+    .filter(Boolean);
 
 describe("Inventories state a shared value once", () => {
   it("moves a column every row shares into the summary, before what needs attention", () => {

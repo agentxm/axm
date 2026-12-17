@@ -8940,6 +8940,14 @@
             "default": "project"
           },
           {
+            "name": "by-pack",
+            "aliases": [],
+            "type": "boolean",
+            "required": false,
+            "description": "Group the human inventory by contributing pack and direct declaration",
+            "default": false
+          },
+          {
             "name": "type",
             "aliases": [],
             "type": "choice",
@@ -8984,6 +8992,10 @@
         "globalOptions": [],
         "examples": [
           { "command": "axm list", "description": "List the local project inventory" },
+          {
+            "command": "axm list --by-pack",
+            "description": "See which extensions each pack contributes"
+          },
           { "command": "axm list --type skill", "description": "List only skills" },
           {
             "command": "axm list --outdated",

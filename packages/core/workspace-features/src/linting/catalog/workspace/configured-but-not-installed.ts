@@ -9,6 +9,8 @@
  * not reported.
  */
 import * as Effect from "effect/Effect";
+import * as Result from "effect/Result";
+import { AXM_SKILL_FQN } from "@agentxm/cli-maintenance/official-skill/domain";
 import { extensionTypeSentenceLabels } from "@agentxm/extension-model/unstable/extensions/common";
 import { isWorkspaceSourceLocator } from "@agentxm/extension-model/unstable/sources/workspace";
 import {
@@ -53,7 +55,26 @@ export const configuredButNotInstalledRule: AdvisoryRule<WorkspaceRuleContext> =
   kind: "advisory",
   severity: "error",
   check: (context) =>
-    Effect.map(observationsReportedBy(context, RULE_ID), (observed) =>
-      observed.map(({ desired }) => findingFor(desired, context.subject.scope)),
-    ),
+    Effect.gen(function* () {
+      const observed = yield* observationsReportedBy(context, RULE_ID);
+      const findings: AdvisoryFinding[] = [];
+      for (const { desired } of observed) {
+        // Compatibility owns this finding when it can name the bundled recovery.
+        if (
+          desired.identity.authority === "bundled" &&
+          desired.identity.fqn === AXM_SKILL_FQN &&
+          context.officialAxmSkill !== undefined
+        ) {
+          const assessment = yield* Effect.result(context.officialAxmSkill);
+          if (
+            Result.isSuccess(assessment) &&
+            assessment.success._tag === "assessed" &&
+            assessment.success.compatibility.reasonCode === "axm-skill-missing"
+          )
+            continue;
+        }
+        findings.push(findingFor(desired, context.subject.scope));
+      }
+      return findings;
+    }),
 };

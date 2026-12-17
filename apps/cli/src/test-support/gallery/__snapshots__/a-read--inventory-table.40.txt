@@ -8,7 +8,7 @@ Skills (3)
      Version     1.4.0
 
      @acme/skills/triage
-     Management  via pack
+     Management  via review-kit
      Version     2.0.1
 
  ▲   @legacy/skills/changelog
@@ -25,12 +25,12 @@ Subagents (1)
 Packs (1)
 
      @acme/packs/review-kit
-     Management  direct
+     Management  direct (1 member)
      Version     2.1.0
 
 MCP Servers (1)
 
-     github
+     mcps/github
      Management  direct
      Version     1.0.0
      Status      disabled

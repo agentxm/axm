@@ -14,8 +14,6 @@ import {
   deriveOperationOutcome,
   operationPresentation,
   type CommandInvocationArgument,
-  publicRecoveryValue,
-  recoveryPositional,
 } from "@agentxm/workspace-kernel/operations";
 
 import * as Effect from "effect/Effect";
@@ -35,7 +33,7 @@ import {
   type InstallExtensionsCandidate,
   type InstallExtensionsRequest,
 } from "@agentxm/workspace-features/lifecycle";
-import { extensionRefName } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
+import { extensionTypePresentation, inspectExtension } from "../extension-type-presentation.js";
 import { extensionTypeToPlural } from "@agentxm/extension-model/unstable/extensions";
 import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
 
@@ -74,7 +72,6 @@ export interface InstallCommandArgs<R = never> {
   readonly recoveryLocators: ReadonlyArray<string>;
   /** Extra flags that line reproduces, such as `--all` or `--ignore-release-age`. */
   readonly recoveryArguments?: ReadonlyArray<CommandInvocationArgument>;
-  readonly suggestions: ReadonlyArray<FailureSuggestedAction>;
   /**
    * What to say when the request matched nothing to install. A route that
    * leaves this out reports the empty operation itself instead.
@@ -177,45 +174,33 @@ const complete = <R, E, PrepareR>(
 
     // An applied install whose extensions wait on instruction files nobody set
     // up says what settles them rather than look finished.
-    const skillInstall = subjectType === "skill" && outcome === "applied";
     const limited = resolution.units.some((unit) =>
       (unit.agentOutcomes ?? unit.artifact?.agentOutcomes ?? []).some(
         (agent) => agent.outcome === "unsupported",
       ),
     );
-    const onlySkill = installedSkills.length === 1 ? installedSkills[0] : undefined;
-    const suggestions: ReadonlyArray<FailureSuggestedAction> = instructionFilesPending
-      ? [
-          {
-            description:
-              "Instruction files are not set up. Complete instruction settings so agents can use installed Rules and Knowledge.",
-            invocation: { command: ["init"], arguments: [] },
-          },
-          ...args.suggestions,
-        ]
-      : skillInstall
-        ? [
-            limited
-              ? {
-                  description: "Review configured agents",
-                  invocation: { command: ["agents", "list"], arguments: [] },
-                }
-              : onlySkill
-                ? {
-                    description: "Inspect this skill",
-                    invocation: {
-                      command: ["skills", "show"],
-                      arguments: [
-                        recoveryPositional(publicRecoveryValue(onlySkill.ref.skill.name)),
-                      ],
-                    },
-                  }
-                : {
-                    description: "Inspect installed skills",
-                    invocation: { command: ["skills", "list"], arguments: [] },
-                  },
-          ]
-        : args.suggestions;
+    const single = candidate.selected.length === 1 ? candidate.selected[0] : undefined;
+    const type = candidate.types.length === 1 ? candidate.types[0] : undefined;
+    const suggestions: FailureSuggestedAction[] = [];
+    if (instructionFilesPending) {
+      suggestions.push({
+        description:
+          "Instruction files are not set up. Configure them so agents can use installed rules and knowledge",
+        invocation: { command: ["init"], arguments: [] },
+      });
+    }
+    if (outcome === "applied" || outcome === "no-op") {
+      if (limited) {
+        suggestions.push({
+          description: "Review configured agents",
+          invocation: { command: ["agents", "list"], arguments: [] },
+        });
+      } else if (single !== undefined) {
+        suggestions.push(inspectExtension(single.type, single.name));
+      } else if (type !== undefined) {
+        suggestions.push(extensionTypePresentation(type).inspect);
+      }
+    }
 
     yield* emitOperationResolution(resolution, {
       recovery,
@@ -256,17 +241,8 @@ const body = <R>(args: InstallCommandArgs<R>) =>
       Effect.mapError(settlingFailure),
     );
     const screen = yield* Output;
-    const refs =
-      selected.kind === "bundled"
-        ? []
-        : (selected.kind === "typed" ? [selected.settled] : selected.settled).flatMap((part) => {
-            const chosen =
-              "selectedRefs" in part ? part.selectedRefs : part.settled.refs.map(({ ref }) => ref);
-            return chosen.map((ref) => ({ type: ref.type, name: extensionRefName(ref) }));
-          });
-    const skills =
-      selected.kind === "bundled" ||
-      (refs.length > 0 && refs.every(({ type }) => type === "skill"));
+    const refs = InstallExtensions.selectedExtensions(selected);
+    const skills = refs.length > 0 && refs.every(({ type }) => type === "skill");
     const labels =
       selected.kind === "bundled"
         ? ["@agentxm/skills/axm"]

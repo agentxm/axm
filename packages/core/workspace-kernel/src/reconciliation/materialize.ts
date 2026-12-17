@@ -11,6 +11,7 @@ import { resolveNativeReferent, type NativeLocationOutcome } from "../locations/
  * @experimental All exports from this module are unstable and may change without notice.
  */
 
+import { AXM_SKILL_FQN } from "@agentxm/cli-maintenance/official-skill/domain";
 import { acquiredFilesForRef, skillDirectoryNameForRef } from "../acquisition/index.js";
 import { fromFileLocation, toFileLocation } from "@agentxm/host-primitives";
 import * as DateTime from "effect/DateTime";
@@ -51,6 +52,7 @@ import {
   extensionRefLifecycleWarnings,
   ExtensionResolutionFailed,
   resolveConfiguredEntry,
+  restoreBundledAxmSkill,
   type ConfiguredReleaseAgePolicy,
   normalizeReleaseAgeRecords,
   type ResolvedConfiguredEntry,
@@ -887,6 +889,19 @@ export const collectMaterializeSteps = (
           const conflict = acceptedPackageConflict(canonical);
           if (conflict !== undefined)
             return yield* syncRefused({ category: "conflict", detail: conflict });
+          if (
+            node.identity.authority === "bundled" &&
+            node.identity.fqn === AXM_SKILL_FQN &&
+            observation.status === "missing" &&
+            !localOnly
+          ) {
+            return yield* syncRefused({
+              category: "validation",
+              title: "Cannot sync workspace",
+              detail: `The bundled AXM skill (${AXM_SKILL_FQN}) is missing.`,
+              suggestions: [restoreBundledAxmSkill(location.scope)],
+            });
+          }
           const forceCanonical = observation.status !== "usable";
           if (localOnly && forceCanonical) {
             const reason = canonicalObservationFactText(node, observation);

@@ -28,7 +28,7 @@ import {
   CredentialStore,
   makePersistedCredentialsUnsupportedError,
 } from "../credentials/credential-store.js";
-import { makeLoginResult, type LoginIdentity } from "./login-output.js";
+import { loginCommand, makeLoginResult, type LoginIdentity } from "./login-output.js";
 import { AuthLoginPresenter } from "./login-presenter.js";
 import type { NormalizedTokenResponse } from "./oauth-contract.js";
 import { PendingDeviceLoginStore, type PendingDeviceLogin } from "./pending-device-login-store.js";
@@ -197,13 +197,16 @@ const openDeviceHandoff = (
     return { browserOpened };
   });
 
+const resumeCommand = (registryUrl: string) =>
+  loginCommand(registryUrl, "--device-code --wait-for-human 300 --json");
+
 const makePendingResult = (
   pending: PendingDeviceLogin,
   flow: DeviceLoginPendingResult["flow"] = "started",
 ): DeviceLoginPendingResult => {
   const registryHost = new URL(pending.registryUrl).host;
   const expiresAt = DateTime.formatIso(pending.expiresAt);
-  const resume = "axm login --device-code --wait-for-human 300 --json";
+  const resume = resumeCommand(pending.registryUrl);
   return {
     status: "pending-human",
     blockedOn: "human",
@@ -272,11 +275,11 @@ export const startDeviceLogin = (
           suggestions: [
             {
               description: "Finish the pending sign-in before starting another.",
-              cmd: `axm login --registry ${existing.value.registryUrl} --device-code --wait-for-human 300 --json`,
+              cmd: resumeCommand(existing.value.registryUrl),
             },
             {
               description: "Replace the pending sign-in intentionally.",
-              cmd: "axm login --device-code --restart --json",
+              cmd: loginCommand(endpoint.href, "--device-code --restart --json"),
             },
           ],
         });
@@ -307,14 +310,14 @@ export const initiateDeviceLogin = (
   options: Pick<RunDeviceLoginOptions, "restart"> = {},
 ) => startDeviceLogin(endpoint, options).pipe(Effect.map(({ result }) => result));
 
-const pendingLoginNotFound = () =>
+const pendingLoginNotFound = (endpoint: HttpRegistryEndpoint) =>
   new RegistryAccessFailed({
     category: "not_found",
     detail: "No pending sign-in was found.",
     suggestions: [
       {
         description: "Start a sign-in first.",
-        cmd: "axm login --device-code --json",
+        cmd: loginCommand(endpoint.href, "--device-code --json"),
       },
     ],
   });
@@ -336,7 +339,7 @@ export const resumeDeviceLogin = (
 
     const loaded =
       options.prepared === undefined ? yield* pendingStore.load() : Option.some(options.prepared);
-    if (Option.isNone(loaded)) return yield* pendingLoginNotFound();
+    if (Option.isNone(loaded)) return yield* pendingLoginNotFound(endpoint);
     const pending = loaded.value;
     if (pending.registryUrl !== credentialKey(endpoint)) {
       return yield* new RegistryAccessFailed({
@@ -345,7 +348,7 @@ export const resumeDeviceLogin = (
         suggestions: [
           {
             description: "Resume with the registry that started the sign-in.",
-            cmd: `axm login --registry ${pending.registryUrl} --device-code --wait-for-human 300 --json`,
+            cmd: resumeCommand(pending.registryUrl),
           },
         ],
       });
@@ -359,7 +362,7 @@ export const resumeDeviceLogin = (
         suggestions: [
           {
             description: "Get a new sign-in code.",
-            cmd: "axm login --device-code --json",
+            cmd: loginCommand(endpoint.href, "--device-code --json"),
           },
         ],
       });
@@ -436,7 +439,7 @@ export const resumeDeviceLogin = (
                   suggestions: [
                     {
                       description: "Get a new sign-in code.",
-                      cmd: "axm login --device-code --json",
+                      cmd: loginCommand(endpoint.href, "--device-code --json"),
                     },
                   ],
                   cause: error,
@@ -455,7 +458,7 @@ export const resumeDeviceLogin = (
                   suggestions: [
                     {
                       description: "Start a new sign-in when ready.",
-                      cmd: "axm login --device-code --json",
+                      cmd: loginCommand(endpoint.href, "--device-code --json"),
                     },
                   ],
                   cause: error,

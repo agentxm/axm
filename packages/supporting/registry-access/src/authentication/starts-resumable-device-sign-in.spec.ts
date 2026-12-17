@@ -22,7 +22,7 @@ export const specification = defineSpecification({
   requirement: "cli/login/starts-resumable-device-sign-in",
   title: "Unattended device sign-in returns the human action",
   statement:
-    "When sign-in requests machine output or explicit unattended initiation without a wait bound, AXM shall retain the pending authorization and return its verification URL, user code, expiry, and resume command without waiting for approval or opening a browser, with the CLI reporting apply/pending-human, ok false, and exit 13 while preserving the handoff. A pending sign-in for another Registry shall preserve that request and offer a recovery selecting its Registry through --registry.",
+    "When sign-in requests machine output or explicit unattended initiation without a wait bound, AXM shall retain the pending authorization and return its verification URL, user code, expiry, and resume command selecting the same Registry without waiting for approval or opening a browser, with the CLI reporting apply/pending-human, ok false, and exit 13 while preserving the handoff. A pending sign-in for another Registry shall preserve that request and offer a recovery selecting its Registry through --registry.",
   class: "functional",
   role: "experience",
   goals: ["machine-automation", "actionable-diagnostics"],
@@ -93,7 +93,7 @@ describe("Unattended device sign-in", () => {
         verificationUriComplete: "https://identity.example.test/device?user_code=ABCD-1234",
         userCode: "ABCD-1234",
         expiresAt: "1970-01-01T00:15:00.000Z",
-        resume: "axm login --device-code --wait-for-human 300 --json",
+        resume: `axm login --registry ${authRegistry} --device-code --wait-for-human 300 --json`,
       });
       expect(JSON.stringify(outcome)).not.toContain("fixture-device-secret");
     }).pipe(Effect.provide(ports.layer));

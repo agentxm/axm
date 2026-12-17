@@ -9,7 +9,11 @@
  * its id. Only the article and the example name belong to the command line.
  */
 
-import { type FailureSuggestedAction } from "@agentxm/workspace-kernel/operations";
+import {
+  publicRecoveryValue,
+  recoveryPositional,
+  type FailureSuggestedAction,
+} from "@agentxm/workspace-kernel/operations";
 
 import {
   extensionTypePluralSentenceLabels,
@@ -67,6 +71,21 @@ export const extensionTypePresentation = (
     inspect: {
       description: `Inspect installed ${plural}`,
       invocation: { command: [route, "list"], arguments: [] },
+    },
+  };
+};
+
+/** Inspect a single resolved target, never a wildcard or the raw source argument. */
+export const inspectExtension = (
+  type: InstallableExtensionType,
+  name: string,
+): FailureSuggestedAction => {
+  const { route, noun } = extensionTypePresentation(type);
+  return {
+    description: `Inspect this ${noun.singular}`,
+    invocation: {
+      command: [route, "show"],
+      arguments: [recoveryPositional(publicRecoveryValue(name))],
     },
   };
 };

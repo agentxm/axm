@@ -56,9 +56,9 @@ export const AgentCapabilitiesOutputSchema = Schema.Struct({
 });
 
 const AgentCapabilityColumns = [
-  { header: "Type", priority: "required", value: (row: AgentCapabilityItem) => row.type },
   {
     header: "Capability",
+    role: "name",
     priority: "required",
     value: (row: AgentCapabilityItem) => row.capabilityKey,
   },
@@ -66,6 +66,7 @@ const AgentCapabilityColumns = [
   { header: "AXM", value: (row: AgentCapabilityItem) => row.axm },
   {
     header: "Installability",
+    priority: "required",
     value: (row: AgentCapabilityItem) => row.assessment.installability.status,
   },
   {
@@ -155,7 +156,7 @@ export const handleAgentsCapabilities = Effect.fn("Agents.capabilities")(functio
   yield* emitResult(output, AgentCapabilitiesOutputSchema, () => {
     const lifecycle = lifecycleCell(agent.id);
     return tableDoc(items, AgentCapabilityColumns, {
-      caption: `${agent.name}${lifecycle === "" ? "" : ` (${lifecycle})`}   ${count(items.length, "capability")}`,
+      caption: `${agent.name}${lifecycle === "" ? "" : ` (${lifecycle})`}   ${count(items.length, "capability", "capabilities")}`,
     });
   });
 });

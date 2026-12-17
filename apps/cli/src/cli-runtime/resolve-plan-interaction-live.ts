@@ -20,6 +20,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { Prompt } from "effect/cli";
 import { Verbosity } from "../cli-flags/index.js";
+import { currentWorkspaceScoping } from "../root/shared/scoped-command.js";
 import { planDoc } from "../operation-view.js";
 
 import {
@@ -89,7 +90,11 @@ export const ResolvePlanInteractionLive = Layer.effect(
       // preapproved apply needs only the final result; material risks remain visible.
       presentPlan: (plan, options) =>
         Effect.gen(function* () {
-          const doc = planDoc(plan, { mode: options.mode, verbosity: verbosity.level });
+          const doc = planDoc(plan, {
+            mode: options.mode,
+            verbosity: verbosity.level,
+            workspace: yield* currentWorkspaceScoping,
+          });
           if (options.mode === "preview") return yield* writeResult(screen, doc);
           if (doc.length > 0) yield* writeNote(screen, doc);
         }).pipe(

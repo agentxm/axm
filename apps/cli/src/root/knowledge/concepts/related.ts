@@ -30,9 +30,9 @@ interface RelatedRow {
 }
 
 const relatedColumns: ReadonlyArray<ViewColumn<RelatedRow>> = [
-  { header: "Depth", value: (row) => String(row.depth), align: "right" },
-  { header: "Relation", value: (row) => row.relation },
-  { header: "Concept", value: (row) => row.concept },
+  { header: "Concept", role: "name", value: (row) => row.concept },
+  { header: "Depth", priority: "required", value: (row) => String(row.depth), align: "right" },
+  { header: "Relation", priority: "required", value: (row) => row.relation },
   { header: "Title", value: (row) => row.title },
 ];
 

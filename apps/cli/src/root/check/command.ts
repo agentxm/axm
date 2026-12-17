@@ -22,8 +22,9 @@ import { emitResult } from "../../screen/index.js";
 import { withRuntime, withWorkspace } from "../../runtime.js";
 import { extensionTypePresentation } from "../extension-type-presentation.js";
 import { readOnlyCapabilities, withCommandCapabilities } from "../shared/command-capabilities.js";
-import { localShowConfig, selectLocalInspection } from "../show/command.js";
-import { localCheckDoc } from "./view.js";
+import { inspectionNavigation, localShowConfig, selectLocalInspection } from "../show/command.js";
+import { suggestionsForCurrentWorkspace } from "../shared/scoped-command.js";
+import { localCheckActions, localCheckDoc } from "./view.js";
 import { localCheckOwners } from "./owners.js";
 
 const handleLocalCheck = Effect.fn("Check.handle")(function* (request: LocalCheckRequest) {
@@ -39,7 +40,26 @@ const handleLocalCheck = Effect.fn("Check.handle")(function* (request: LocalChec
     (document) => ({ outcome: "completed", exitCode: document.verdict.ok ? 0 : 1 }),
   );
   const detailed = (yield* Verbosity).isAtLeast("verbose");
-  return yield* emitResult(result, LocalCheckDocumentSchema, () => localCheckDoc(result, detailed));
+  const navigation = yield* inspectionNavigation(result.selection.requests, request.types);
+  const expanded = result.scope.subjects.some((subject) => !subject.requested);
+  const inspection = expanded
+    ? yield* inspectionNavigation(result.inspection.requests, undefined)
+    : navigation;
+  const document = {
+    ...result,
+    selection: { ...result.selection, requests: navigation.requests },
+    inspection: { ...result.inspection, requests: inspection.requests },
+  };
+  const suggestions = [
+    ...navigation.suggestions,
+    ...(yield* suggestionsForCurrentWorkspace(localCheckActions(result))),
+  ];
+  return yield* emitResult(
+    document,
+    LocalCheckDocumentSchema,
+    () => localCheckDoc(result, detailed, suggestions),
+    { suggestions },
+  );
 });
 
 export const makeLocalCheckCommand = (type?: InstallableExtensionType) => {

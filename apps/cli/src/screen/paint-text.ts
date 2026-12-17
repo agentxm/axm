@@ -6,6 +6,10 @@ import {
   type HeadlineOptions,
   type ParagraphOptions,
   type LedgerOptions,
+  type LedgerColumn,
+  type LedgerRow,
+  type TableColumn,
+  type TableRow,
   type CalloutOptions,
   type FieldsOptions,
   type TableOptions,
@@ -35,7 +39,7 @@ import {
 } from "./paint-kit.js";
 export type { PaintStyle, PaintWidth } from "./paint-kit.js";
 
-// Only width and color depend on the destination. Compose ordinary text
+// Resolve width, color and detail when printing. Compose ordinary text
 // formatters directly, including the rows of nested operation reports.
 const lines = (parts: Lines, style: ResolvedStyle, indent: number) =>
   parts.flatMap((format) => format(style, indent));
@@ -97,8 +101,11 @@ export const callout =
     "",
   ];
 
-export const ledger = (data: LedgerOptions): FormatLine => {
-  // A column of absent values steals room from names and useful detail.
+/** A column of absent values steals room from names and useful detail. */
+const populatedGrid = <C extends LedgerColumn | TableColumn, R extends LedgerRow | TableRow>(data: {
+  readonly columns: ReadonlyArray<C>;
+  readonly rows: ReadonlyArray<R>;
+}) => {
   const keep = data.columns.flatMap((column, index) =>
     column.role === "name" ||
     data.rows.some((row) => {
@@ -108,29 +115,33 @@ export const ledger = (data: LedgerOptions): FormatLine => {
       ? [index]
       : [],
   );
-  const visible =
-    keep.length === data.columns.length
-      ? data
-      : {
-          ...data,
-          columns: data.columns.filter((_, index) => keep.includes(index)),
-          rows: data.rows.map((row) => ({
-            ...row,
-            cells: keep.map((index) => row.cells[index] ?? ""),
-          })),
-        };
+  return keep.length === data.columns.length
+    ? data
+    : {
+        ...data,
+        columns: data.columns.filter((_, index) => keep.includes(index)),
+        rows: data.rows.map((row) => ({
+          ...row,
+          cells: keep.map((index) => row.cells[index] ?? ""),
+        })),
+      };
+};
+
+export const ledger = (data: LedgerOptions): FormatLine => {
+  const visible = { ...data, ...populatedGrid(data) };
   return (style, indent) => ["", ...paintLedger(visible, style, indent, lines), ""];
 };
-export const table =
-  (options: TableOptions): FormatLine =>
-  (style, indent) => [
+export const table = (options: TableOptions): FormatLine => {
+  const visible = populatedGrid(options);
+  return (style, indent) => [
     "",
     ...(options.caption === undefined
       ? []
       : paintPrefixed(options.caption, style, { indent, first: "" })),
-    ...paintTable(options, style, indent),
+    ...paintTable(visible, style, indent),
     "",
   ];
+};
 export const fields =
   ({ fields, compact }: FieldsOptions): FormatLine =>
   (style, indent) => {
@@ -200,12 +211,18 @@ export const multiSelectHelp =
   (arrows: string): FormatLine =>
   (style, indent) => {
     const keys = [`${arrows} Move`, "Space Toggle", "Enter Continue", "Esc Cancel"];
+    const hints = keyHints(keys)(style, indent);
+    return hints.length > 2 ? [dim(`${arrows} Space Enter Esc`, style)] : hints;
+  };
+
+export const keyHints =
+  (keys: ReadonlyArray<string>): FormatLine =>
+  (style, indent) => {
     const parts = joinedParts(
       keys.map((text) => ({ text: [{ text, copyable: true }] })),
       style.glyphs.keySeparator,
     );
-    const hints = paintPrefixed(parts, style, { indent, first: "", tone: "dim" });
-    return hints.length > 2 ? [dim(`${arrows} Space Enter Esc`, style)] : hints;
+    return paintPrefixed(parts, style, { indent, first: "", tone: "dim" });
   };
 
 export const summary =

@@ -1,16 +1,12 @@
  ▲   3 hooks observed, 1 file unreadable
      .codex/hooks.json: The file is not valid JSON
 
-     Name             Management              Activation   Agent outcomes
-     format-on-save   managed by this         enabled      claude-code: already
-                      workspace                            available
+3 hook extensions · 2 enabled
+Configured for Claude Code
 
-     block-secrets    included by a pack      enabled      claude-code: already
-                                                           available
+     Extension                    Management       Version   Status
+     @acme/hooks/format-on-save   direct           1.0.0
+     @acme/hooks/block-secrets    via review-kit   1.0.0
+     @acme/hooks/legacy-notify    unmanaged        1.0.0     disabled
 
-     legacy-notify    outside AXM             disabled     none
-
-     Not shown at this width: Source, Locked. A wider terminal shows them.
-
-3 hooks, 1 managed by this workspace, 1 included by packs, 3 installed, 1 found
-outside AXM
+     Source, Locked · Show with --verbose

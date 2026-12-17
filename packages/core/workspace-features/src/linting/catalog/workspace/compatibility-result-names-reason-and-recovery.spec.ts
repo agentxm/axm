@@ -16,7 +16,7 @@ export const specification = defineSpecification({
   requirement: "cli/lint/compatibility-result-names-reason-and-recovery",
   title: "The machine lint result names the official skill's compatibility reason and recovery",
   statement:
-    "When lint runs in machine output mode, the result shall carry a compatibility result only when the workspace declares the official AXM skill and its desired and accepted state select a package to assess, and that result shall describe that selected package: its source and version, the reason it is incompatible, and the recovery action for its source authority with its next command, or no action when it is compatible. When settings or accepted state prevent selecting a package, the result shall carry no compatibility result, the workspace shall remain declared, and the canonical-state finding shall name the cause.",
+    "When lint runs in machine output mode, the result shall carry a compatibility result only when the workspace declares the official AXM skill and its desired and accepted state select a package to assess, and that result shall describe that selected package: its source and version, the reason it is incompatible, and the recovery action for its source authority with its next command, or no action when it is compatible. When settings or accepted state prevent selecting a package, the result shall carry no compatibility result, the workspace shall remain declared, and the canonical-state finding shall name the cause. A missing bundled AXM skill shall produce one compatibility finding without a duplicate authored-package error.",
   class: "functional",
   role: "interface",
   goals: ["machine-automation", "actionable-diagnostics"],
@@ -113,6 +113,28 @@ describe("Official AXM skill compatibility result", () => {
           nextAction: testCase.nextAction,
         });
       }
+    }).pipe(Effect.provide(lintServices(workspace)));
+  });
+
+  it.live("reports a missing bundled skill once and keeps other missing workspace findings", () => {
+    const workspace = makeOfficialAxmSkillWorkspace("undeclared", {
+      settings: {
+        owner: "@acme",
+        skills: { axm: { source: "workspace", origin: "bundled" }, review: "workspace" },
+      },
+    });
+    cleanups.push(workspace.cleanup);
+    return Effect.gen(function* () {
+      const { document } = yield* lintProject(workspace);
+      const missing = document.findings.filter(
+        ({ ruleId }) => ruleId === "workspace/configured-but-not-installed",
+      );
+      expect(missing).toHaveLength(1);
+      expect(missing[0]?.message).toContain("review");
+      expect(
+        document.findings.filter(({ ruleId }) => ruleId === "workspace/axm-skill-compatible"),
+      ).toHaveLength(1);
+      expect(document.axmSkillCompatibility?.recovery.action).toBe("install-bundled-skill");
     }).pipe(Effect.provide(lintServices(workspace)));
   });
 

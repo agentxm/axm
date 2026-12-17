@@ -678,7 +678,7 @@ const planSetupSkillOutputs = (
     }),
   );
 
-/** Only standalone setup plans installation of the bundled skill. */
+/** Setup declares the bundled skill only when its installation is planned. */
 type BootstrapOptions = WorkspaceStateOptions & { readonly installingBundledSkill: boolean };
 
 /**
@@ -763,7 +763,12 @@ const configureProjectWorkspace = (args: {
       ...args.existingSettings,
       ...(completing
         ? {}
-        : { agents: agentIds, skills: args.existingSettings.skills ?? DEFAULT_SETUP_SKILLS }),
+        : {
+            agents: agentIds,
+            ...(args.options.installingBundledSkill && args.existingSettings.skills === undefined
+              ? { skills: DEFAULT_SETUP_SKILLS }
+              : {}),
+          }),
       instructionFiles: instructionSetup.enabled
         ? {
             fileName: instructionSetup.fileName,
@@ -891,7 +896,7 @@ const initializeUserWorkspace = (workspaceRoot: string, options: BootstrapOption
     const agentIds = configuredAgentIds(selectedAgents);
     const settings: Settings = {
       agents: agentIds,
-      skills: DEFAULT_SETUP_SKILLS,
+      ...(options.installingBundledSkill ? { skills: DEFAULT_SETUP_SKILLS } : {}),
     };
     const nativeRoot = yield* resolveNativeReferent(yield* resolveUserHome());
     const settingsRoot = yield* resolveNativeReferent(workspaceRoot);

@@ -15,7 +15,7 @@ export const specification = defineSpecification({
   requirement: "cli/installed-state-stays-in-selected-scope",
   title: "Installed extensions, coding agents, and instruction files stay in the selected scope",
   statement:
-    "Installed-extension operations, coding-agent configured membership and membership changes, and instruction-file inspection, enablement, and disablement shall use the selected project or user workspace and its native files for workspace results and changes, default to project scope when no workspace scope is selected, name only selected-scope native files in any permission guidance they emit, and preserve the other scope's workspace and native files.",
+    "Installed-extension operations, coding-agent configured membership and membership changes, and instruction-file inspection, enablement, and disablement shall use the selected project or user workspace and its native files for workspace results, suggested actions, and changes, default to project scope when no workspace scope is selected, name only selected-scope native files in any permission guidance they emit, and preserve the other scope's workspace and native files.",
   class: "functional",
   role: "experience",
   goals: ["workspace-intent-fidelity", "safe-repetition"],
@@ -326,6 +326,17 @@ describe("Agent membership and instruction files stay in the selected scope", ()
         expect(disabled.exitCode, disabled.stdout + disabled.stderr).toBe(0);
         const disabledJson: unknown = JSON.parse(disabled.stdout);
         expect(decodeInstructionScopeResult(disabledJson).result).toMatchObject({ enabled: false });
+        expect(disabledJson).toMatchObject({
+          suggestions: [
+            {
+              cmd: expect.stringMatching(
+                fixture.scope === "user"
+                  ? /^axm instructions enable --preview --directory .+ --scope user$/u
+                  : /^axm instructions enable --preview --directory .+$/u,
+              ),
+            },
+          ],
+        });
         expect(snapshotTree(fixture.selectedNative)).toEqual(beforeRead);
         expect(snapshotTree(fixture.otherNative)).toEqual(otherBefore);
 

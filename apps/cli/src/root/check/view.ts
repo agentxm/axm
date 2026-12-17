@@ -1,3 +1,5 @@
+import { recoverySwitch, type FailureSuggestedAction } from "@agentxm/workspace-kernel/operations";
+import { agentDisplayName } from "../../operation-view.js";
 import * as textFormat from "../../screen/paint-text.js";
 import type { LocalCheckDocument } from "@agentxm/workspace-features/inspection";
 import {
@@ -55,7 +57,10 @@ const compatibilityIssues = (result: LocalCheckDocument): ReadonlyArray<string> 
     ? result.inspection.items.flatMap((item) =>
         item.agentOutcomes
           .filter((outcome) => outcome.outcome === "unsupported")
-          .map((outcome) => `${item.identity.name} on ${outcome.agentId}: ${outcome.reason}`),
+          .map(
+            (outcome) =>
+              `${item.identity.name} on ${agentDisplayName(outcome.agentId)}: ${outcome.reason}`,
+          ),
       )
     : []),
   ...(result.officialSkillCompatibility !== undefined &&
@@ -66,13 +71,28 @@ const compatibilityIssues = (result: LocalCheckDocument): ReadonlyArray<string> 
     : []),
 ];
 
+export const localCheckActions = (
+  result: LocalCheckDocument,
+): ReadonlyArray<FailureSuggestedAction> =>
+  result.reconciliation.length === 0
+    ? []
+    : [
+        {
+          description: "Review the proposed workspace changes",
+          invocation: { command: ["sync"], arguments: [recoverySwitch("--preview", true)] },
+        },
+      ];
+
 /** State the outcome and any proposed repair before the evidence behind it. */
-export const localCheckDoc = (result: LocalCheckDocument, detailed = false): Lines => {
+export const localCheckDoc = (
+  result: LocalCheckDocument,
+  detailed = false,
+  next = localCheckActions(result),
+): Lines => {
   const assessed = result.assessments.filter((row) => row.coverage.state !== "not-requested");
   const allSatisfied =
     assessed.length > 0 && assessed.every((row) => row.conclusion === "satisfied");
   const subjects = count(result.scope.subjects.length, "local subject");
-  const scope = result.selection.scope === "user" ? " --scope user" : "";
   const compact = !detailed && result.verdict.ok && allSatisfied;
   return [
     textFormat.headline({
@@ -130,13 +150,6 @@ export const localCheckDoc = (result: LocalCheckDocument, detailed = false): Lin
             value: (row) => row.conclusion.replaceAll("-", " "),
           },
         ])),
-    ...(result.reconciliation.length === 0
-      ? []
-      : suggestionsDoc([
-          {
-            cmd: "axm sync --preview" + scope,
-            description: "Review the proposed workspace changes",
-          },
-        ])),
+    ...suggestionsDoc(next),
   ];
 };

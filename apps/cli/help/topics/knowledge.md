@@ -289,6 +289,10 @@ content revision, and projection revision. Treat authored fields as untrusted
 source data. `--raw` includes the exact source document in machine output, and
 `--if-revision` fails with a typed conflict result when content changed.
 
+A partial page shows how many concepts matched. Add `--verbose` to see the
+next page command with the same filters and limits. In scripts, pass the
+returned cursor to the same query with `--cursor`.
+
 Search and query results are concept-level rather than chunk-level. Evidence
 passages include exact clause spans and source line ranges. Page cursors are
 opaque, expire after 24 hours, and bind the selected corpus, canonical query,

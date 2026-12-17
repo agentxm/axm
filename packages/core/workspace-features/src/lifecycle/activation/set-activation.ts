@@ -1005,10 +1005,12 @@ const prepareActivationExecution = (candidate: SettledActivation) =>
     const plan: Plan<ActivationRequirements> = {
       _tag: "Plan",
       name: `${candidate.enabled ? "Enable" : "Disable"} ${PLAN_SUBJECT[candidate.type]}`,
-      description: Option.some(
-        `${candidate.enabled ? "Enable" : "Disable"} ${candidate.name}${
-          candidate.type === "pack" ? " without changing locked versions" : ""
-        }${candidate.connectionReview === undefined ? "" : `\n${candidate.connectionReview}`}`,
+      description: Option.fromUndefinedOr(
+        candidate.type === "pack"
+          ? ["Locked versions stay unchanged.", candidate.connectionReview]
+              .filter(Boolean)
+              .join("\n")
+          : candidate.connectionReview,
       ),
       presentation: operationPresentation(
         candidate.enabled

@@ -16,7 +16,7 @@ export const specification = defineSpecification({
   requirement: "cli/upgrade/machine-result-is-upgrade-assessment",
   title: "Machine upgrade emits one complete assessment",
   statement:
-    "When upgrade reports an assessment in machine mode, AXM shall emit exactly one upgrade-assessment-v1 result that separately records intent, platform, ownership, canonical selection, installer availability, target, mutation, verification, recovery, command evidence, and disposition, with its operation mode and outcome in the common envelope and ok agreeing with process exit.",
+    "When upgrade reports an assessment in machine mode, AXM shall emit exactly one upgrade-assessment-v1 result that separately records intent, platform, ownership, canonical selection, installer availability, target, mutation, verification, recovery, command evidence, and disposition, with its operation mode and outcome in the common envelope and ok agreeing with process exit. The command offered to apply a preview shall pin the resolved target version and retain the reinstall choice.",
   class: "functional",
   role: "interface",
   goals: ["machine-automation", "actionable-diagnostics"],
@@ -62,6 +62,18 @@ describe("Upgrade assessment contract", () => {
       "upgrade-assessment-v1",
     );
   });
+  it.effect("offers the exact previewed upgrade with reinstall preserved", () =>
+    Effect.gen(function* () {
+      const preview = yield* runUpgradeCommand({
+        preview: true,
+        requestedVersion: TARGET_VERSION,
+        reinstall: true,
+      });
+      expect(preview.document).toMatchObject({
+        suggestions: [{ cmd: `axm upgrade --reinstall ${TARGET_VERSION}` }],
+      });
+    }),
+  );
   for (const scenario of [
     { name: "applied", options: {}, outcome: "applied", disposition: "upgraded" },
     { name: "preview", options: { preview: true }, outcome: "previewed", disposition: "previewed" },

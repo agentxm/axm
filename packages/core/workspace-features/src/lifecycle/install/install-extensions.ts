@@ -198,6 +198,10 @@ export interface InstallExtensionsCandidate<
   Execution = ExecutionCandidate<InstallStepRequirements | BundledAxmSkillAsset>,
 > {
   readonly types: ReadonlyArray<InstallableExtensionType>;
+  readonly selected: ReadonlyArray<{
+    readonly type: InstallableExtensionType;
+    readonly name: string;
+  }>;
   readonly diagnostics: InstallDiagnostics;
   readonly execution: Execution;
   readonly skillCandidates: ReadonlyArray<SkillAcquisitionCandidate>;
@@ -683,6 +687,22 @@ type InstallExtensionsSelection =
       readonly sources: SourceHostProvidersService;
     };
 
+/** Only requested extensions, excluding any dependencies, shared files and projection jobs. */
+const selectedExtensions = (selection: InstallExtensionsSelection) =>
+  selection.kind === "bundled"
+    ? [{ type: "skill" as const, name: "axm" }]
+    : (selection.kind === "typed" ? [selection.settled] : selection.settled).flatMap((part) => {
+        const chosen =
+          "selectedRefs" in part ? part.selectedRefs : part.settled.refs.map(({ ref }) => ref);
+        return chosen.map((ref) => ({
+          type: part.type,
+          name:
+            part.type === "mcp-server"
+              ? Option.getOrElse(part.parsed.localName, () => extensionRefName(ref))
+              : extensionRefName(ref),
+        }));
+      });
+
 /**
  * A locator names a place, not a type. Every installable type opens the source
  * and the ones that find nothing there simply do not contribute; if no type
@@ -929,11 +949,14 @@ const planSelection = (
               _tag: "Plan",
               name: request.planName,
               description: request.planDescription,
-              presentation: operationPresentation({
-                imperative: "install",
-                past: "Installed",
-                gerund: "Installing",
-              }),
+              presentation: operationPresentation(
+                {
+                  imperative: "install",
+                  past: "Installed",
+                  gerund: "Installing",
+                },
+                matched.length === 1 ? matched[0]?.type : undefined,
+              ),
               jobs: [{ concurrency: 1, steps, executionPolicy: "best-effort" }],
               ...(riskConditions.length === 0 ? {} : { riskConditions }),
               ...(failureSuggestions.length === 0 ? {} : { failureSuggestions }),
@@ -976,6 +999,7 @@ const settleInstallPlan: <Execution>(
   const execution = yield* seal(grouped);
   return {
     types: planned.types,
+    selected: selectedExtensions(selection).filter(({ type }) => planned.types.includes(type)),
     diagnostics: planned.diagnostics,
     execution,
     skillCandidates,
@@ -1125,6 +1149,7 @@ function previewOrApplyInstallExtensions(
  */
 export const InstallExtensions = {
   select: selectInstallExtensions,
+  selectedExtensions,
   plan: planInstallExtensions,
   prepare: prepareInstallExtensions,
   previewOrApply: previewOrApplyInstallExtensions,

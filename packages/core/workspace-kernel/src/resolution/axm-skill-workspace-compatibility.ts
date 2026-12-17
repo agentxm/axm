@@ -1,3 +1,11 @@
+import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
+import {
+  publicRecoveryValue,
+  recoveryOption,
+  recoveryPositional,
+  recoverySwitch,
+  type FailureSuggestedAction,
+} from "../operations/index.js";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
@@ -19,6 +27,19 @@ import {
 import { type AxmSkillCompatibilityPolicyService } from "@agentxm/cli-maintenance/official-skill/application";
 import { manifestFilenameForType } from "@agentxm/extension-model/unstable/extensions/common";
 import { readFileStringIfPresent } from "@agentxm/host-primitives";
+
+/** Restore the official skill from this executable without changing its source authority. */
+export const restoreBundledAxmSkill = (scope: WorkspaceScope): FailureSuggestedAction => ({
+  description: "Restore the bundled AXM skill",
+  invocation: {
+    command: ["skills", "install"],
+    arguments: [
+      ...(scope === "user" ? [recoveryOption("--scope", publicRecoveryValue(scope))] : []),
+      recoverySwitch("--bundled", true),
+      recoveryPositional(publicRecoveryValue(AXM_SKILL_FQN)),
+    ],
+  },
+});
 
 /** One desired node and the canonical observation workspace state made of it. */
 export interface ObservedOfficialAxmSkillCandidate {

@@ -168,7 +168,11 @@ export const initPlanDoc = (rows: ReadonlyArray<SetupPlanRow>): Lines => [
 export const workspaceChangesDoc = (rows: ReadonlyArray<SetupPlanRow>, verbose: boolean): Lines => {
   const heading = headingDoc("Workspace changes");
   const fields: Field[] = [];
-  for (const { target, action, detail } of rows) {
+  const full = () => [...heading, ...initPlanDoc(rows)];
+  if (verbose) return full();
+  const bundle = rows.find((row) => row.detail._tag === "bundledSkill");
+  for (const row of rows) {
+    const { target, action, detail } = row;
     if (action === "create" && detail._tag === "settings") {
       const agents = detail.agentIds.map(agentDisplayName);
       const instructions = detail.instructionFiles;
@@ -179,12 +183,20 @@ export const workspaceChangesDoc = (rows: ReadonlyArray<SetupPlanRow>, verbose: 
           (row) => row.target === instructions.fileName && row.detail._tag === "instructionSource",
         )
       )
-        break;
+        return full();
       fields.push({
         mark: "create",
         label: target,
         value: instructions === false ? `${configure}. Instruction sync off` : configure,
       });
+    } else if (
+      action === "create" &&
+      detail._tag === "bundledSkill" &&
+      detail.reason === undefined
+    ) {
+      // Native links are part of the same install. Existing or blocked targets keep the full ledger.
+      if (row === bundle)
+        fields.push({ mark: "create", label: "axm", value: "Install bundled AXM skill" });
     } else if (action === "create" && detail._tag === "acceptedResolution") {
       fields.push({ mark: "create", label: target, value: "Lock extension versions" });
     } else if (
@@ -194,14 +206,9 @@ export const workspaceChangesDoc = (rows: ReadonlyArray<SetupPlanRow>, verbose: 
       !detail.seededFrom
     ) {
       fields.push({ mark: "deferred", label: target, value: "Sync when content is available" });
-    } else break;
+    } else return full();
   }
-  return [
-    ...heading,
-    ...(!verbose && fields.length === rows.length
-      ? [textFormat.fields({ fields, compact: true })]
-      : initPlanDoc(rows)),
-  ];
+  return [...heading, textFormat.fields({ fields, compact: true })];
 };
 
 const resultColumns: ReadonlyArray<LedgerColumn> = [

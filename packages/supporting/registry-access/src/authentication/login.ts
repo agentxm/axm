@@ -33,7 +33,7 @@ import type {
   LoopbackCallbackRejected,
   LoopbackLoginFallback,
 } from "../adapters/loopback-server.js";
-import type { LoginResult } from "./login-output.js";
+import { loginCommand, type LoginResult } from "./login-output.js";
 import { AuthLoginPresenter } from "./login-presenter.js";
 import { PendingDeviceLoginStore, type PendingDeviceLogin } from "./pending-device-login-store.js";
 import { LOOPBACK_TIMEOUT_MINUTES, runLoopbackLogin } from "../adapters/loopback-login.js";
@@ -93,6 +93,7 @@ const deviceLoginOptions = (
  * credentials untouched.
  */
 const classifyLoopbackFailure = (
+  endpoint: HttpRegistryEndpoint,
   error: LoopbackLoginFallback | LoopbackCallbackRejected,
 ): RegistryAccessFailed =>
   error._tag === "LoopbackLoginFallback"
@@ -100,10 +101,10 @@ const classifyLoopbackFailure = (
         category: "auth",
         detail: `Browser sign-in expired after ${String(LOOPBACK_TIMEOUT_MINUTES)} minutes. No credentials were changed.`,
         suggestions: [
-          { description: "Try browser sign-in again.", cmd: "axm login" },
+          { description: "Try browser sign-in again.", cmd: loginCommand(endpoint.href) },
           {
             description: "Sign in with a code on a remote or headless machine.",
-            cmd: "axm login --device-code",
+            cmd: loginCommand(endpoint.href, "--device-code"),
           },
         ],
         cause: error,
@@ -114,7 +115,7 @@ const classifyLoopbackFailure = (
           error.reason === "access_denied"
             ? "Sign-in was cancelled. No credentials were changed."
             : "The authorization callback was invalid and sign-in could not be completed. Run `axm login` to try again.",
-        suggestions: [{ description: "Try signing in again.", cmd: "axm login" }],
+        suggestions: [{ description: "Try signing in again.", cmd: loginCommand(endpoint.href) }],
         cause: error,
       });
 
@@ -279,10 +280,10 @@ export const login = Effect.fn("Login.run")(function* (
               ),
               Effect.andThen(runDeviceLogin(endpoint, deviceOptions(true))),
             )
-        : Effect.fail(classifyLoopbackFailure(error)),
+        : Effect.fail(classifyLoopbackFailure(endpoint, error)),
     ),
     Effect.catchTag("LoopbackCallbackRejected", (error) =>
-      Effect.fail(classifyLoopbackFailure(error)),
+      Effect.fail(classifyLoopbackFailure(endpoint, error)),
     ),
   );
   return { _tag: "SignedIn", result } as const satisfies LoginOutcome;

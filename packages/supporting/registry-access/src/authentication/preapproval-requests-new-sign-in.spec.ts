@@ -9,6 +9,7 @@ import type { SessionReplacementDecision } from "./login-presenter.js";
 import {
   authCredentialFile,
   authEmail,
+  authRegistry,
   authRegistryHost,
   deviceLoginRequest,
   makeAuthPorts,
@@ -146,7 +147,7 @@ describe("Login preapproval over a valid session", () => {
           result: {
             status: "pending-human",
             userCode: "ABCD-1234",
-            resume: "axm login --device-code --wait-for-human 300 --json",
+            resume: `axm login --registry ${authRegistry} --device-code --wait-for-human 300 --json`,
           },
         });
         // The existing session stays until the pending sign-in is approved.

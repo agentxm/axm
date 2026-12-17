@@ -30,13 +30,18 @@ import * as Path from "effect/Path";
 import * as Struct from "effect/Struct";
 import { projectResultSchema } from "../cli-runtime/json-envelope.js";
 
-import { toAppError } from "../app-error/conversions.js";
+import { workspaceSetupOptions } from "./shared/first-use.js";
 import { coerceConfigurationFailure } from "../feature-errors.js";
 import { LearnMore, formatLearnMore } from "../formatter.js";
 import { ExecutionDirectory } from "../execution-directory.js";
 import { setupWorkspaceLayer, withProjectionOutputPosture, withRuntime } from "../runtime.js";
 import { formatDisplayPath } from "./shared/display-path.js";
-import { ScopedRoutes, suggestionsForScope } from "./shared/scoped-command.js";
+import {
+  ScopedRoutes,
+  selectedDirectory,
+  suggestionsForCurrentWorkspace,
+  suggestionsForScope,
+} from "./shared/scoped-command.js";
 import {
   preapprovalCapabilityFlag,
   previewCapabilityFlag,
@@ -46,7 +51,6 @@ import {
 import { initApprovalRequiredDoc, initResultDoc, initTitleDoc } from "./init/view.js";
 import { AXM_SKILL_VERSION } from "../__generated__/bundled-axm-skill.js";
 import { ProjectionOutputPosture } from "@agentxm/workspace-kernel/projection";
-import { installBundledAxmSkill } from "@agentxm/extension-kinds/skills";
 
 /**
  * Initialization applies a documented unattended candidate when explicitly asked to,
@@ -180,7 +184,12 @@ const initSuggestions = (args: {
       },
     ];
   return args.status === "initialized" && !args.settingsExist && args.scope === "project"
-    ? [{ description: "Discover recommended extensions", cmd: "axm discover" }]
+    ? [
+        {
+          description: "Discover recommended extensions",
+          invocation: { command: ["discover"], arguments: [] },
+        },
+      ]
     : [];
 };
 
@@ -225,7 +234,7 @@ export const handleInit = Effect.fn("Init.handle")(function* (args: HandleInitAr
           ...(args.agents?.length ? [] : ["--agent"]),
           ...(args.yes === true ? [] : ["--yes"]),
         ];
-        const suggestions = [
+        const suggestions = yield* suggestionsForCurrentWorkspace([
           {
             description: "Preview workspace initialization",
             invocation: {
@@ -242,7 +251,7 @@ export const handleInit = Effect.fn("Init.handle")(function* (args: HandleInitAr
               ],
             },
           },
-        ];
+        ]);
         return yield* emitResult(
           prepared.outcome,
           InitPayloadSchema,
@@ -282,14 +291,8 @@ export const handleInit = Effect.fn("Init.handle")(function* (args: HandleInitAr
         ]);
       }
 
-      // The bundled AXM skill is a lifecycle installation, not a configuration
-      // decision, so the application supplies it. AXM applies it inside the
-      // initialization closure so a skill that cannot be installed leaves no
-      // half-initialized workspace behind.
       const { result, transition } = yield* Effect.gen(function* () {
-        const transition = yield* SetupWorkspace.previewOrApply(prepared, {
-          bundledSkill: installBundledAxmSkill.pipe(Effect.mapError(toAppError)),
-        });
+        const transition = yield* SetupWorkspace.previewOrApply(prepared, workspaceSetupOptions);
         const result = yield* SetupWorkspace.report({
           candidate: prepared,
           transition,
@@ -329,6 +332,7 @@ export const handleInit = Effect.fn("Init.handle")(function* (args: HandleInitAr
         }),
         transition.location.scope,
         scopedRoutes,
+        yield* selectedDirectory,
       );
 
       const migratedAliases = result.steps

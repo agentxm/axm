@@ -1,6 +1,7 @@
 import { withLiveOperation } from "../../operation-lifecycle.js";
 import { Param, Command, Flag } from "effect/cli";
 import * as Effect from "effect/Effect";
+import { recoverySwitch } from "@agentxm/workspace-kernel/operations";
 import {
   ConfigureAgents,
   ConfiguredAgentInventorySchema,
@@ -19,7 +20,7 @@ import { scopeFlag } from "../../cli-flags/scope-flag.js";
 import { readOnlyCapabilities, withCommandCapabilities } from "../shared/command-capabilities.js";
 import { lifecycleCell } from "./lifecycle-cell.js";
 import { withRuntime, withWorkspace } from "../../runtime.js";
-import { INITIALIZE_WORKSPACE } from "../suggested-actions.js";
+import { suggestionsForCurrentWorkspace } from "../shared/scoped-command.js";
 import { failureToAppError } from "../../app-error/conversions.js";
 
 export interface AgentsListArgs {
@@ -38,15 +39,35 @@ type AgentListItem = ConfiguredAgentInventory["items"][number];
 
 const AgentListColumns = [
   { header: "ID", role: "name", priority: "required", value: (row: AgentListItem) => row.id },
-  { header: "Kind", value: (row: AgentListItem) => row.kind },
-  { header: "Agent", value: (row: AgentListItem) => row.name },
-  { header: "Configured", value: (row: AgentListItem) => (row.configured ? "yes" : "no") },
-  { header: "Project", value: (row: AgentListItem) => (row.projectDetected ? "yes" : "no") },
-  { header: "Workstation", value: (row: AgentListItem) => (row.userDetected ? "yes" : "no") },
   {
-    header: "Rules",
+    header: "Kind",
     priority: "optional",
-    value: (row: AgentListItem) => row.instructions ?? ABSENT,
+    value: (row: AgentListItem) => row.kind,
+    whenUniform: (row: AgentListItem) =>
+      row.kind === "configurable" ? undefined : "Hosted agents",
+  },
+  { header: "Agent", priority: "required", value: (row: AgentListItem) => row.name },
+  {
+    header: "Configured",
+    priority: "required",
+    value: (row: AgentListItem) => (row.configured ? "yes" : "no"),
+  },
+  {
+    header: "Detected",
+    priority: "required",
+    value: (row: AgentListItem) =>
+      row.projectDetected
+        ? row.userDetected
+          ? "both"
+          : "project"
+        : row.userDetected
+          ? "user"
+          : "no",
+  },
+  {
+    header: "Instructions",
+    priority: "required",
+    value: (row: AgentListItem) => row.instructions?.replaceAll("-", " ") ?? ABSENT,
   },
   {
     header: "Lifecycle",
@@ -64,7 +85,29 @@ export const handleAgentsList = Effect.fn("Agents.list")(function* (args: Agents
     }).pipe(Effect.mapError(failureToAppError)),
   );
 
-  const suggestions = inventory.items.length === 0 ? [INITIALIZE_WORKSPACE] : [];
+  const needsAttention = ({ instructions }: AgentListItem) =>
+    instructions !== null && instructions !== "manual" && instructions !== "ok";
+  const affected = inventory.items.filter(needsAttention);
+  const suggestions = yield* suggestionsForCurrentWorkspace(
+    affected.length > 0
+      ? [
+          {
+            description: "Inspect instruction files",
+            invocation: { command: ["instructions", "status"], arguments: [] },
+          },
+        ]
+      : inventory.items.length === 0 && !args.available
+        ? [
+            {
+              description: "See supported agents",
+              invocation: {
+                command: ["agents", "list"],
+                arguments: [recoverySwitch("--available", true)],
+              },
+            },
+          ]
+        : [],
+  );
 
   yield* emitResult(
     inventory,
@@ -73,8 +116,21 @@ export const handleAgentsList = Effect.fn("Agents.list")(function* (args: Agents
       ...inventoryDoc({
         rows: inventory.items,
         columns: AgentListColumns,
-        summary: [count(inventory.items.length, "coding agent")],
-        empty: { statement: "No coding agents configured or detected" },
+        mark: (row) => (needsAttention(row) ? "warn" : undefined),
+        summary: [
+          count(inventory.items.length, "coding agent"),
+          `${String(inventory.items.filter((row) => row.configured).length)} configured`,
+          ...(affected.length === 0
+            ? []
+            : [`Check instructions for ${count(affected.length, "agent")}`]),
+        ],
+        empty: {
+          statement: args.detected
+            ? "No coding agents detected"
+            : args.available
+              ? "No coding agents available"
+              : "No coding agents configured or detected",
+        },
       }),
       ...suggestionsDoc(suggestions),
     ],

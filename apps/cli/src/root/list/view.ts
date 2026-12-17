@@ -1,11 +1,18 @@
 import * as Arr from "effect/Array";
+import * as Option from "effect/Option";
+import * as Result from "effect/Result";
+import { parseForgeCoordinate } from "@agentxm/extension-model/unstable/sources/forge-grammar";
+import { AXM_SKILL_FQN } from "@agentxm/cli-maintenance/official-skill/domain";
+import { restoreBundledAxmSkill } from "@agentxm/workspace-kernel/resolution";
 import {
+  parseExtensionFqnParts,
   extensionTypePluralLabels,
   extensionTypeToPlural,
 } from "@agentxm/extension-model/unstable/extensions";
 import type { InstallableExtensionType } from "@agentxm/extension-model/unstable/extensions/installable-types";
 import type {
   ExtensionListDocument,
+  ExtensionInventoryDocument,
   ExtensionListFilter,
 } from "@agentxm/workspace-features/inspection";
 import {
@@ -31,22 +38,36 @@ import {
   type Text,
   type ViewColumn,
 } from "../../screen/index.js";
-import { agentDisplayName } from "../../operation-view.js";
-import { extensionTypeHeading } from "../inventory-view.js";
+import { extensionTypePresentation } from "../extension-type-presentation.js";
+import {
+  extensionTypeHeading,
+  extensionTypeSpan,
+  inventoryAgentNames,
+  inventoryDetails,
+  type InventoryItem,
+} from "../inventory-view.js";
 
-type ListItem = ExtensionListDocument["items"][number];
+type Assessment = ExtensionListDocument["items"][number]["assessment"];
+type ListItem = InventoryItem & { readonly assessment?: Assessment };
 
-const itemRef = (item: ListItem) => item.fqn ?? `${extensionTypeToPlural[item.type]}/${item.name}`;
+/** Multiple MCP connections can share a published identity. Address each by its local name. */
+const selectionFqn = (item: ListItem) => (item.type === "mcp-server" ? undefined : item.fqn);
+
+const itemRef = (item: ListItem) =>
+  selectionFqn(item) ?? `${extensionTypeToPlural[item.type]}/${item.name}`;
 
 interface ListTableRow {
+  readonly item: ListItem;
   readonly extension: Text;
+  readonly managedBy: Text;
+  readonly packs: ReadonlyArray<string>;
   readonly type: InstallableExtensionType;
   readonly management: ListItem["management"];
   readonly installed: boolean | null;
   readonly enabled: boolean | null;
   readonly version: string;
   readonly source: string;
-  readonly state: ListItem["assessment"]["state"];
+  readonly state: Assessment["state"];
   readonly lifecycle: string;
   readonly guidance: string;
   readonly configuredAgents: string;
@@ -72,6 +93,48 @@ const managementLabels: Readonly<Record<ListItem["management"], string>> = {
   unmanaged: "unmanaged",
 };
 
+/** Short names are enough unless two publishers contribute packs with the same name. */
+const packLabels = (items: ReadonlyArray<ListItem>) => {
+  const identities = new Set(
+    items.flatMap((item) => (item.type === "pack" ? [itemRef(item)] : (item.packOrigins ?? []))),
+  );
+  const packs = [...identities].flatMap((ref) => {
+    const pack = parseExtensionFqnParts(ref);
+    return pack === undefined ? [] : [{ ref, ...pack }];
+  });
+  const labels = new Map<string, string>();
+  for (const group of Object.values(Arr.groupBy(packs, (pack) => pack.name))) {
+    for (const { ref, name, owner } of group) {
+      labels.set(ref, group.length === 1 ? name : `${owner}/${name}`);
+    }
+  }
+  return labels;
+};
+
+const managementText = (
+  item: ListItem,
+  labels: ReadonlyMap<string, string>,
+  verbose: boolean,
+): Text => {
+  const packs = item.packOrigins ?? [];
+  const label = managementLabels[item.management];
+  const size = item.activeMemberCount;
+  if (size !== undefined) {
+    const members = size === null ? "members unknown" : count(size, "member");
+    return [{ text: `${label} (${members})`, tone: "dim" }];
+  }
+  if (packs.length === 0) return [{ text: label, tone: "dim" }];
+  const visible = verbose ? packs : packs.slice(0, 1);
+  const names = visible.map((ref) => labels.get(ref) ?? ref);
+  const parts: Span[] = [
+    { text: item.management === "implicit" ? "via " : `${label} + `, tone: "dim" },
+    extensionTypeSpan("pack", names.join(PROSE_SEPARATOR)),
+  ];
+  if (visible.length < packs.length)
+    parts.push({ text: ` +${String(packs.length - 1)}`, tone: "dim" });
+  return parts;
+};
+
 const statusText = (row: ListTableRow): Text => {
   const parts: Span[] = [];
   if (row.management === "leftover") parts.push({ text: "unexpected", tone: "warn" });
@@ -89,35 +152,44 @@ const extensionText = (item: ListItem): Text => {
     : [{ text: ref.slice(0, split), tone: "dim" }, { text: ref.slice(split) }];
 };
 
-const agentNames = (ids: ReadonlyArray<string>) =>
-  list([...new Set(ids)].map(agentDisplayName)) || ABSENT;
+const MAX_AGENT_NAMES = 5;
 
 const observedFact = (row: ListTableRow, verbose: boolean) => {
   if (row.observedCount === 0) return undefined;
-  return verbose || row.observedCount <= 5
+  return verbose || row.observedCount <= MAX_AGENT_NAMES
     ? `Observed in ${row.observedAgents}`
     : `Observed in ${count(row.observedCount, "agent")} (names with --verbose)`;
 };
 
-const extensionListColumns = (verbose: boolean) =>
-  [
+const extensionListColumns = (
+  verbose: boolean,
+  type: InstallableExtensionType | undefined,
+  compactObservations: boolean,
+) => {
+  const mcp = type === "mcp-server";
+  const version: ViewColumn<ListTableRow> = {
+    header: "Version",
+    priority: "required",
+    value: (row) => row.version,
+  };
+  const source: ViewColumn<ListTableRow> = {
+    header: "Source",
+    priority: mcp ? "required" : "optional",
+    value: (row): Text => [{ text: row.source, tone: "dim" }],
+  };
+  return [
     {
-      header: "Extension",
+      header: mcp ? "Local name" : "Extension",
       role: "name",
       priority: "required",
-      value: (row: ListTableRow) => row.extension,
+      value: (row: ListTableRow) => (mcp ? row.item.name : row.extension),
     },
     {
       header: "Management",
       priority: "required",
-      value: (row: ListTableRow): Text => [{ text: managementLabels[row.management], tone: "dim" }],
+      value: (row: ListTableRow) => row.managedBy,
     },
-    { header: "Version", priority: "required", value: (row: ListTableRow) => row.version },
-    {
-      header: "Source",
-      priority: "optional",
-      value: (row: ListTableRow): Text => [{ text: row.source, tone: "dim" }],
-    },
+    ...(mcp ? [source, version] : [version, source]),
     { header: "Status", priority: "required", value: statusText },
     {
       header: "Configured agents",
@@ -129,10 +201,16 @@ const extensionListColumns = (verbose: boolean) =>
           : `Configured for ${row.configuredAgents}`,
     },
     {
-      header: "Observed agents",
+      header: mcp ? "Direct observations" : "Observed agents",
       priority: "optional",
-      value: (row: ListTableRow) => row.observedAgents,
-      whenUniform: (row: ListTableRow) => observedFact(row, verbose),
+      value: (row: ListTableRow) =>
+        compactObservations && row.observedCount > MAX_AGENT_NAMES
+          ? count(row.observedCount, "agent")
+          : row.observedAgents,
+      // Equal counts can represent different sets of agents.
+      ...(compactObservations
+        ? {}
+        : { whenUniform: (row: ListTableRow) => observedFact(row, verbose) }),
     },
     {
       header: "Assessment",
@@ -153,8 +231,10 @@ const extensionListColumns = (verbose: boolean) =>
     },
     { header: "Guidance", priority: "optional", value: (row: ListTableRow) => row.guidance },
   ] satisfies ReadonlyArray<ViewColumn<ListTableRow>>;
+};
 
 const guidanceFor = (item: ListItem): string => {
+  if (item.assessment === undefined) return ABSENT;
   if (item.assessment.state === "unknown")
     return item.assessment.reason ?? "Assessment evidence is unavailable";
   const deprecation = item.assessment.deprecation;
@@ -179,11 +259,25 @@ const REGISTRY_SOURCE_NAME = /^([A-Za-z0-9][\w.-]*):(?!\/\/)/u;
  * column already names a registry extension, so its source names only the
  * registry it was acquired through.
  */
-const sourceText = (source: ListItem["source"]): string => {
+const sourceText = ({ source, name }: ListItem, verbose: boolean): string => {
   switch (source.kind) {
     case "registry":
-      return REGISTRY_SOURCE_NAME.exec(source.locator)?.[1] ?? source.kind;
-    case "git":
+      return verbose
+        ? source.locator
+        : (REGISTRY_SOURCE_NAME.exec(source.locator)?.[1] ?? source.kind);
+    case "git": {
+      if (verbose || !source.locator.startsWith("github:")) return source.locator;
+      const coordinate = parseForgeCoordinate("github", source.locator.slice("github:".length));
+      if (Result.isFailure(coordinate)) return source.locator;
+      const { repository, ref, subPath } = coordinate.success;
+      // A pin or an aliased subpath distinguishes this selection from the repository default.
+      if (
+        Option.isSome(ref) ||
+        (Option.isSome(subPath) && subPath.value.split("/").at(-1) !== name)
+      )
+        return source.locator;
+      return repository;
+    }
     case "http":
     case "path":
       return source.locator;
@@ -196,30 +290,42 @@ const sourceText = (source: ListItem["source"]): string => {
   }
 };
 
-const toRow = (item: ListItem): ListTableRow => ({
+const toRow = (
+  item: ListItem,
+  labels: ReadonlyMap<string, string>,
+  verbose: boolean,
+): ListTableRow => ({
+  item,
+  managedBy: managementText(item, labels, verbose),
+  packs: item.packOrigins ?? [],
   extension: extensionText(item),
   type: item.type,
   management: item.management,
   installed: item.installed,
   enabled: item.enabled,
   version: item.version ?? ABSENT,
-  source: sourceText(item.source),
-  state: item.assessment.state,
+  source: sourceText(item, verbose || item.type === "mcp-server"),
+  state: item.assessment?.state ?? "not-checked",
   lifecycle: [
-    ...(item.assessment.deprecation === undefined ? [] : ["deprecated"]),
-    ...(item.assessment.archival === undefined ? [] : ["archived"]),
+    ...(item.assessment?.deprecation === undefined ? [] : ["deprecated"]),
+    ...(item.assessment?.archival === undefined ? [] : ["archived"]),
   ].join(", "),
   guidance: guidanceFor(item),
-  configuredAgents: agentNames(item.agents.configured),
-  observedAgents: agentNames(item.agents.observed),
+  configuredAgents: inventoryAgentNames(item.agents.configured),
+  observedAgents: inventoryAgentNames(item.agents.observed),
   observedCount: new Set(item.agents.observed).size,
 });
 
-const inventorySummary = (rows: ReadonlyArray<ListTableRow>): ReadonlyArray<Text> => {
+const inventorySummary = (
+  rows: ReadonlyArray<ListTableRow>,
+  type: InstallableExtensionType | undefined,
+): ReadonlyArray<Text> => {
   const flagged = rows.filter(needsAttention).length;
   const enabled = rows.filter((row) => row.enabled === true).length;
   return [
-    emphatic(count(rows.length, "extension")),
+    emphatic(
+      count(rows.length, type ? extensionTypePresentation(type).noun.singular : "extension"),
+    ),
     flagged > 0
       ? attention(`${String(flagged)} ${flagged === 1 ? "needs" : "need"} attention`, true)
       : enabled === rows.length
@@ -230,11 +336,21 @@ const inventorySummary = (rows: ReadonlyArray<ListTableRow>): ReadonlyArray<Text
 
 /** Inspect a specific affected source when there is one. */
 const listNext = (items: ReadonlyArray<ListItem>): ReadonlyArray<FailureSuggestedAction> => {
-  const item = items.find(lintExplains);
+  const missing = items.find(
+    (item) =>
+      item.type === "skill" &&
+      item.source.kind === "bundled" &&
+      item.fqn === AXM_SKILL_FQN &&
+      item.installed === false,
+  );
+  const item = items.find((candidate) => candidate !== missing && lintExplains(candidate));
+  const recovery = missing === undefined ? [] : [restoreBundledAxmSkill(missing.scope)];
+  if (item === undefined) return recovery;
+  const fqn = selectionFqn(item);
   const scope =
-    item?.scope === "user" ? [recoveryOption("--scope", publicRecoveryValue("user"))] : [];
-  if (item === undefined) return [];
+    item.scope === "user" ? [recoveryOption("--scope", publicRecoveryValue("user"))] : [];
   return [
+    ...recovery,
     { description: "Diagnose local issues", invocation: { command: ["lint"], arguments: scope } },
     {
       description: "Inspect the affected source",
@@ -242,10 +358,8 @@ const listNext = (items: ReadonlyArray<ListItem>): ReadonlyArray<FailureSuggeste
         command: ["show"],
         arguments: [
           ...scope,
-          ...(item.fqn === undefined
-            ? [recoveryOption("--type", publicRecoveryValue(item.type))]
-            : []),
-          recoveryPositional(publicRecoveryValue(item.fqn ?? item.name)),
+          ...(fqn === undefined ? [recoveryOption("--type", publicRecoveryValue(item.type))] : []),
+          recoveryPositional(publicRecoveryValue(fqn ?? item.name)),
         ],
       },
     },
@@ -271,52 +385,143 @@ export const emptyInventory = (state: EmptyInventory): EmptyResult => {
     case "empty-project":
       return {
         statement: "No extensions installed in this project",
-        next: [{ description: "Find recommended extensions", cmd: "axm discover" }],
+        next: [
+          {
+            description: "Find recommended extensions",
+            invocation: { command: ["discover"], arguments: [] },
+          },
+        ],
       };
     case "empty-user":
       return { statement: "No extensions installed for this user" };
   }
 };
 
-/** A filtered empty state distinguishes no matches from incomplete assessment. */
-const emptyFilteredInventory = (
-  filter: Exclude<ExtensionListFilter, "all">,
-  coverage: ExtensionListDocument["coverage"] | undefined,
-): EmptyResult => ({
-  statement: `No ${filter === "lifecycle" ? "deprecated or archived" : filter} extensions found`,
-  facts: [
-    coverage !== undefined && coverage.unknown > 0
-      ? `${String(coverage.unknown)} could not be assessed`
-      : undefined,
-  ],
-});
+export interface ListSelection {
+  readonly types?: ReadonlyArray<InstallableExtensionType>;
+  readonly agents?: ReadonlyArray<string>;
+  readonly byPack?: boolean;
+  readonly coverage?: ExtensionListDocument["coverage"];
+}
 
-/**
- * A single grid keeps columns aligned across type groups. Shared observations
- * can cover dozens of agents, so state them once per group when possible.
- */
-export const listDoc = (options: {
+interface ListOptions extends ListSelection {
   readonly items: ReadonlyArray<ListItem>;
   readonly filter: ExtensionListFilter;
-  readonly verbose?: boolean;
-  /** How much of the inventory a filtered listing could assess. */
-  readonly coverage?: ExtensionListDocument["coverage"];
   readonly emptyState?: EmptyInventory;
-  /** Conditions about the inventory, such as observations it could not make. */
-  readonly conditions?: ReadonlyArray<FormatLine>;
-}): Lines => {
-  const groups = Object.values(Arr.groupBy(options.items.map(toRow), (row) => row.type));
-  const rows = groups.flat();
+}
+
+const noMatches = (options: ListOptions): EmptyResult => {
+  const types = options.types ?? [];
+  const agents = options.agents ?? [];
+  const plural =
+    list(types.map((type) => extensionTypePresentation(type).noun.plural)) || "extensions";
+  if (options.filter !== "all") {
+    const unknown = options.coverage?.unknown ?? 0;
+    return {
+      statement: `No ${options.filter === "lifecycle" ? "deprecated or archived" : options.filter} ${plural} found`,
+      facts: [unknown > 0 ? `${String(unknown)} could not be assessed` : undefined],
+    };
+  }
+  if (options.emptyState === "no-workspace" || types.length === 0)
+    return emptyInventory(options.emptyState ?? "empty-project");
+  const type = types[0];
+  if (agents.length > 0 && type !== undefined) {
+    const { route } = extensionTypePresentation(type);
+    return {
+      statement: `No ${plural} match ${inventoryAgentNames(agents)}`,
+      next: [
+        {
+          description: `Show all ${plural}`,
+          invocation: { command: [route, "list"], arguments: [] },
+        },
+      ],
+    };
+  }
+  return {
+    statement: `No ${plural} match this selection`,
+    next: [
+      { description: "Show all extensions", invocation: { command: ["list"], arguments: [] } },
+    ],
+  };
+};
+
+export const listSuggestions = (options: ListOptions): ReadonlyArray<FailureSuggestedAction> =>
+  options.items.length === 0
+    ? (noMatches(options).next ?? [])
+    : options.filter === "all"
+      ? listNext(options.items)
+      : [];
+
+const typeGroups = (rows: ReadonlyArray<ListTableRow>) =>
+  Object.values(Arr.groupBy(rows, (row) => row.type)).map((members) => {
+    const type = members[0].type;
+    const label = extensionTypePluralLabels[extensionTypeToPlural[type]];
+    return { title: extensionTypeHeading(type, `${label} (${String(members.length)})`), members };
+  });
+
+/** A shared member appears under each contributor. Summary and coverage use the original rows. */
+const packGroups = (rows: ReadonlyArray<ListTableRow>) => {
+  const groups = new Map<string, ListTableRow[]>();
+  const direct: ListTableRow[] = [];
+  const other: ListTableRow[] = [];
+  for (const row of rows) {
+    if (row.type === "pack") continue;
+    if (row.packs.length === 0) {
+      if (row.management === "configured") direct.push(row);
+      else other.push(row);
+      continue;
+    }
+    for (const ref of row.packs) {
+      const members = groups.get(ref) ?? [];
+      members.push({
+        ...row,
+        managedBy: [
+          { text: row.management === "configured" ? "direct + member" : "member", tone: "dim" },
+        ],
+      });
+      groups.set(ref, members);
+    }
+  }
+  return [
+    ...typeGroups(rows.filter((row) => row.type === "pack")),
+    ...[...groups]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([ref, members]) => ({ title: extensionTypeHeading("pack", ref), members })),
+    { title: { text: "Direct only", bold: true }, members: direct },
+    { title: { text: "Other extensions", bold: true }, members: other },
+  ].filter(({ members }) => members.length > 0);
+};
+
+export const listDoc = (
+  options: ListOptions & {
+    readonly verbose?: boolean;
+    readonly nativeLocations?: ExtensionInventoryDocument["nativeLocations"];
+    readonly nativeLocationCounts?: ExtensionInventoryDocument["nativeLocationCounts"];
+    readonly conditions?: ReadonlyArray<FormatLine>;
+    readonly next?: ReadonlyArray<FailureSuggestedAction>;
+  },
+): Lines => {
+  const type = options.types?.length === 1 ? options.types[0] : undefined;
   const verbose = options.verbose === true;
+  const labels = packLabels(options.items);
+  const rows = options.items.map((item) => toRow(item, labels, verbose));
+  const groups = options.byPack ? packGroups(rows) : typeGroups(rows);
+  const observationsVary = rows.some((row) => row.observedAgents !== rows[0]?.observedAgents);
   const groupObservations =
     groups.length > 1 &&
-    rows.some((row) => row.observedAgents !== rows[0]?.observedAgents) &&
-    groups.every((group) => group.every((row) => row.observedAgents === group[0].observedAgents));
+    observationsVary &&
+    groups.every(({ members }) =>
+      members.every((row) => row.observedAgents === members[0]?.observedAgents),
+    );
+  const compactObservations =
+    !verbose &&
+    !groupObservations &&
+    (observationsVary || rows.length === 1) &&
+    rows.some((row) => row.observedCount > MAX_AGENT_NAMES);
   const headings = new Map<ListTableRow, Text>();
-  for (const group of groups) {
-    const first = group[0];
-    const label = extensionTypePluralLabels[extensionTypeToPlural[first.type]];
-    const title = extensionTypeHeading(first.type, `${label} (${String(group.length)})`);
+  for (const { title, members } of groups) {
+    const first = members[0];
+    if (first === undefined) continue;
     const observed = groupObservations ? observedFact(first, verbose) : undefined;
     headings.set(
       first,
@@ -324,25 +529,39 @@ export const listDoc = (options: {
     );
   }
   const coverage = options.coverage;
-  const empty =
-    options.filter === "all"
-      ? emptyInventory(options.emptyState ?? "empty-project")
-      : emptyFilteredInventory(options.filter, coverage);
-  return inventoryDoc({
-    rows,
-    groupHeading: (row) => headings.get(row),
-    hiddenHint: "Show with --verbose",
-    columns: extensionListColumns(verbose)
-      .filter(({ header }) => {
-        if (header === "Observed agents" && groupObservations) return false;
-        if (header === "Status") return rows.some((row) => statusText(row).length > 0);
-        if (header === "Assessment" || header === "Guidance") return options.filter !== "all";
-        return true;
-      })
-      .map((column) => (verbose ? { ...column, priority: "required" as const } : column)),
+  const next = options.next ?? listSuggestions(options);
+  const native = options.nativeLocationCounts;
+  const columns = extensionListColumns(verbose, type, compactObservations).filter(({ header }) => {
+    if ((header === "Observed agents" || header === "Direct observations") && groupObservations)
+      return false;
+    if (header === "Assessment" || header === "Guidance") return options.filter !== "all";
+    return true;
+  });
+  return inventoryDoc<ListTableRow>({
+    rows: groups.flatMap(({ members }) => members),
+    ...(type === undefined || options.byPack ? { groupHeading: (row) => headings.get(row) } : {}),
+    columns: [
+      ...columns,
+      ...(type === undefined
+        ? []
+        : inventoryDetails(type, options.items, options.nativeLocations, verbose)),
+    ],
+    summaryTail: [
+      ...(compactObservations ? ["Observed agent names with --verbose"] : []),
+      ...(native === undefined || type === undefined
+        ? []
+        : [
+            count(native.units, "native unit"),
+            count(native.physicalLocations, "physical location"),
+            count(native.configuredConsumers, "configured consumer"),
+            ...(native.unverifiedExtensions === 0
+              ? []
+              : [`${String(native.unverifiedExtensions)} with unverified native locations`]),
+          ]),
+    ],
     summary:
       coverage === undefined
-        ? inventorySummary(rows)
+        ? inventorySummary(rows, type)
         : [
             count(
               rows.filter((row) => row.state !== "unknown").length,
@@ -354,7 +573,7 @@ export const listDoc = (options: {
           ],
     mark: (row) => (needsAttention(row) ? "warn" : undefined),
     ...(options.conditions === undefined ? {} : { conditions: options.conditions }),
-    next: coverage === undefined ? listNext(options.items) : [],
-    empty,
+    next,
+    empty: { ...noMatches(options), next },
   });
 };

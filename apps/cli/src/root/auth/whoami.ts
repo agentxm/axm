@@ -11,7 +11,7 @@ import {
   selectedRegistry,
   TokenPermissionsSchema,
 } from "@agentxm/registry-access/authentication";
-import { emitResult } from "../../screen/index.js";
+import { emitResult, recordDoc } from "../../screen/index.js";
 import { observeUnit } from "@agentxm/workspace-kernel/operations";
 import { withLiveOperation } from "../../operation-lifecycle.js";
 import { withArgvTracking } from "../../cli-runtime/index.js";
@@ -47,33 +47,44 @@ export const handleWhoami = Effect.fn("AuthWhoami.handle")(
 
     yield* emitResult(identity, WhoamiDocumentSchema, () => {
       const restrictions = identity.resourceRestrictions?.extensions ?? null;
-      const limits =
-        identity.authority === "account"
-          ? [`Authority  everything your permissions allow`]
-          : [
-              `Authority  limited`,
-              `Can do  ${describeTokenPermissions(identity.permissions)}`,
-              `Extensions  ${restrictions === null ? "unrestricted" : restrictions.length === 0 ? "none" : restrictions.join(", ")}`,
-            ];
-      return [
-        `Authenticated as ${identity.user}`,
-        `Registry  ${identity.registry}`,
-        `Credential  ${identity.credentialType}`,
-        // A workload token acts for its owner under a trusted publisher's
-        // permissions; which publisher is what a CI log reader needs.
-        ...(identity.trustedPublisher === null
-          ? []
-          : [`Trusted publisher  ${identity.trustedPublisher.name}`]),
-        ...limits,
-        // Only a CLI session has an approving sign-in, and how recently that
-        // person authenticated is what stands behind this session's
-        // authority.
-        ...(identity.approvedAt === null
-          ? []
-          : [`Approved  ${DateTime.formatIso(identity.approvedAt)}`]),
-        `Expires  ${identity.expiresAt === null ? "unavailable" : DateTime.formatIso(identity.expiresAt)}`,
-        "",
-      ].join("\n");
+      return recordDoc({
+        tone: "neutral",
+        verdict: `Authenticated as ${identity.user}`,
+        fields: [
+          { label: "Registry", value: identity.registry },
+          { label: "Credential", value: identity.credentialType },
+          identity.trustedPublisher === null
+            ? undefined
+            : { label: "Trusted publisher", value: identity.trustedPublisher.name },
+          {
+            label: "Authority",
+            value:
+              identity.authority === "account" ? "everything your permissions allow" : "limited",
+          },
+          ...(identity.authority === "account"
+            ? []
+            : [
+                { label: "Can do", value: describeTokenPermissions(identity.permissions) },
+                {
+                  label: "Extensions",
+                  value:
+                    restrictions === null
+                      ? "unrestricted"
+                      : restrictions.length === 0
+                        ? "none"
+                        : restrictions.join(", "),
+                },
+              ]),
+          identity.approvedAt === null
+            ? undefined
+            : { label: "Approved", value: DateTime.formatIso(identity.approvedAt) },
+          {
+            label: "Expires",
+            value:
+              identity.expiresAt === null ? "unavailable" : DateTime.formatIso(identity.expiresAt),
+          },
+        ],
+      });
     });
   },
   Effect.mapError(coerceAuthFailure),

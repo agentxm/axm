@@ -39,7 +39,7 @@ export const specification = defineSpecification({
   requirement: "cli/sync/realizes-desired-state",
   title: "Sync realizes desired additions and removes what desired state no longer includes",
   statement:
-    "Sync shall realize desired installations and activation within all types or the union of explicitly selected types without duplicates, accepting a first resolution when absent and restoring missing content only from its accepted identity, shall remove unreachable accepted records, verified acquired installations and obsolete owned file outputs when reachability and ownership are established, retain native MCP and Hook registrations after lost reachability, and retain canonical content and accepted source integrity while native registrations reference its code, preserving authored and unowned content, shall keep the owned outputs of every desired extension whose own closure is blocked in a run that commits others, and shall report convergence only when every required postcondition in its scope is satisfied.",
+    "Sync shall realize desired installations and activation within all types or the union of explicitly selected types without duplicates, accepting a first resolution when absent and restoring missing content only from its accepted identity, shall remove unreachable accepted records, verified acquired installations and obsolete owned file outputs when reachability and ownership are established, retain native MCP and Hook registrations after lost reachability, and retain canonical content and accepted source integrity while native registrations reference its code, preserving authored and unowned content, shall keep the owned outputs of every desired extension whose own closure is blocked in a run that commits others, and shall report convergence only when every required postcondition in its scope is satisfied. A missing bundled AXM skill shall block sync with a scoped bundled install recovery instead of resolving an authored workspace source.",
   class: "functional",
   role: "experience",
   goals: ["safe-repetition", "agent-interoperability"],
@@ -64,6 +64,32 @@ describe("Sync realizes desired workspace state", () => {
     for (const cleanup of cleanups.splice(0)) {
       cleanup();
     }
+  });
+
+  it.effect("directs a missing embedded skill to its bundled installer", () => {
+    const workspace = makeSyncFixture({
+      settings: {
+        agents: ["claude-code"],
+        skills: { axm: { source: "workspace", origin: "bundled" } },
+      },
+    });
+    cleanups.push(workspace.cleanup);
+    return workspace
+      .provide(
+        Effect.gen(function* () {
+          const refusal = yield* applySync().pipe(Effect.flip);
+          expect(refusal).toMatchObject({
+            title: "Cannot sync workspace",
+            detail: expect.stringContaining("bundled AXM skill"),
+            suggestions: [
+              expect.objectContaining({
+                invocation: expect.objectContaining({ command: ["skills", "install"] }),
+              }),
+            ],
+          });
+        }),
+      )
+      .pipe(Effect.provide(NodeServices.layer));
   });
 
   // Allow for the three complete native sync passes in this journey.

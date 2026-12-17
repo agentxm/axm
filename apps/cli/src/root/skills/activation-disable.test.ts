@@ -28,6 +28,22 @@ describe("disable.handler", () => {
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
+  it.effect("does not offer an undo for a preview", () => {
+    const { provide, rendererState } = makeWorkspaceLifecycleTestContext({ machine: true });
+    writeWorkspaceFiles(path.join(tempDir, ".axm"), {
+      agents: ["claude-code"],
+      skills: { "my-skill": "@acme/skills/my-skill" },
+      lockfileSkills: {},
+    });
+    return provide(
+      Effect.gen(function* () {
+        yield* handleDisable("skill", { name: "my-skill", preview: true });
+        expect(rendererState.results[0]).toMatchObject({ outcome: "previewed" });
+        expect(JSON.stringify(rendererState.results[0])).not.toContain("Undo");
+      }),
+    );
+  });
+
   it.effect("disables a configured skill with no lockfile entry", () => {
     const { provide, rendererState } = makeWorkspaceLifecycleTestContext();
     // Skill in settings as enabled (string form) but not in lockfile

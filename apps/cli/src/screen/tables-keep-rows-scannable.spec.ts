@@ -10,7 +10,7 @@ export const specification = defineSpecification({
   requirement: "cli/tables-keep-rows-scannable",
   title: "A read-only table keeps each row on one line before it keeps an extra column",
   statement:
-    "When a read-only table does not fit the available width, it shall give up its optional columns before it wraps any cell, shall stack fields under the full name when required columns no longer fit, shall set its rows apart with a blank line whenever any row spans more than one line, and shall name the columns it hid on a line set apart from its rows that says how to see them.",
+    "When a read-only table does not fit the available width, it shall give up its optional columns before it wraps any cell, shall stack fields under the full name when required columns no longer fit, shall set its rows apart with a blank line whenever any row spans more than one line, and shall name the columns it hid on a line set apart from its rows that says how to see them with --verbose. Columns without values shall be omitted. Verbose output shall show every populated column at the same width.",
   class: "functional",
   role: "experience",
   goals: ["actionable-diagnostics", "extension-adoption"],
@@ -47,6 +47,14 @@ const INVENTORY = tableOf(
 );
 
 describe("Read-only tables keep rows scannable", () => {
+  it("omits entirely absent columns without offering them as hidden details", () => {
+    const doc = tableOf(
+      [{ header: "Agent", role: "name" }, { header: "Lifecycle" }, { header: "Version" }],
+      [{ cells: ["Claude Code", "", "-"] }, { cells: ["Codex", "", "-"] }],
+    );
+    expect(paint(doc, 40).map((line) => line.trim())).toEqual(["Agent", "Claude Code", "Codex"]);
+  });
+
   it("gives up an optional column before it wraps any cell", () => {
     // Every column but the optional one fits whole at 80 columns.
     const lines = paint(INVENTORY, 80);
@@ -92,8 +100,15 @@ describe("Read-only tables keep rows scannable", () => {
 
   it("names what it hid apart from its rows, and how to see it", () => {
     const lines = paint(INVENTORY, 80);
-    const note = lines.findIndex((line) => line.includes("Not shown at this width"));
+    const note = lines.findIndex((line) => line.includes("Show with --verbose"));
     expect(lines[note - 1]).toBe("");
-    expect(lines.slice(note).join(" ")).toMatch(/Configured agents\. A wider terminal shows it\./u);
+    expect(lines[note]).toContain("Configured agents");
+  });
+
+  it.each([40, 80])("shows hidden fields at %i columns in verbose mode", (width) => {
+    const text = paintText(INVENTORY, { width, colors: false, verbose: true }).join("\n");
+    expect(text).toContain("claude-code");
+    expect(text).toContain("Configured agents");
+    expect(text).not.toContain("--verbose");
   });
 });

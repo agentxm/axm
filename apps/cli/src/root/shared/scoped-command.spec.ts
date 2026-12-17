@@ -24,7 +24,7 @@ export const specification = defineSpecification({
   requirement: "cli/recovery-commands-preserve-classified-arguments",
   title: "Recovery commands preserve classified arguments when applying workspace scope",
   statement:
-    "AXM shall apply workspace scope to classified recovery invocations without reinterpreting positional text, preserve an explicit scope, omit commands containing protected or unclassified values, and leave opaque external commands unchanged.",
+    "AXM shall preserve an explicit execution directory and apply workspace scope to classified recovery invocations without reinterpreting positional text, preserve an explicit scope, omit commands containing protected or unclassified values, and leave opaque external commands unchanged.",
   class: "functional",
   role: "experience",
   goals: ["machine-automation", "actionable-diagnostics"],
@@ -50,6 +50,28 @@ describe("scoped command suggestions", () => {
   it("keeps project commands unchanged", () => {
     const command = invocation(["skills", "list"]);
     expect(commandForScope(command, "project", routes)).toBe(command);
+  });
+
+  it("quotes a selected directory once and leaves global or explicitly directed suggestions alone", () => {
+    const target = commandForScope(invocation(["skills", "list"]), "user", routes, "../a project");
+    expect(renderCommandInvocation(target)).toBe(
+      "axm skills list --directory '../a project' --scope user",
+    );
+    expect(commandForScope(target, "user", routes, "../b")).toBe(target);
+    expect(
+      suggestionsForScope(
+        [
+          { description: "Check", invocation: invocation(["lint"]) },
+          { description: "Global", invocation: invocation(["login"]), commandScope: "global" },
+        ],
+        "project",
+        routes,
+        "../b",
+      ),
+    ).toEqual([
+      { description: "Check", cmd: "axm lint --directory ../b" },
+      { description: "Global", cmd: "axm login" },
+    ]);
   });
 
   it("adds user scope exactly once and preserves an explicit scope", () => {

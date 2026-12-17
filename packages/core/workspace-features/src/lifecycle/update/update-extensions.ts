@@ -201,7 +201,7 @@ type UpdateManagers =
   | PackManager;
 
 /** What an update outcome is about: one extension type, or several. */
-export type UpdateSubjectType = WorkspaceUpdatableType | "mixed";
+type UpdateSubjectType = WorkspaceUpdatableType | "mixed";
 
 /** A settled update that has work to execute. */
 interface PlannedUpdateCandidate {

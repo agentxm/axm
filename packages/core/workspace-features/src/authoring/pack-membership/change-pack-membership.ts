@@ -287,11 +287,12 @@ const preparePackMembership = Effect.fn("ChangePackMembership.prepare")(function
             },
     },
   });
+  const relativePath = path.relative(location.baseDir, manifestPath);
   const step: PlannedJobStep<PackMembershipRequirements> = {
     readiness: "ready",
     label: pack,
     artifact: {
-      path: manifestPath,
+      path: relativePath,
       scope: location.scope,
       change: "updated",
       fileCount: 1,
@@ -300,21 +301,16 @@ const preparePackMembership = Effect.fn("ChangePackMembership.prepare")(function
     run: run.pipe(
       Effect.map((result) =>
         result.result === "success" && result.artifact !== undefined
-          ? { ...result, artifact: { ...result.artifact, packMembership } }
+          ? { ...result, artifact: { ...result.artifact, path: relativePath, packMembership } }
           : result,
       ),
     ),
   };
 
-  const memberCount = members.length;
   const plan: Plan<PackMembershipRequirements> = {
     _tag: "Plan",
     name: packMembershipPlanName(request.change),
-    description: Option.some(
-      request.change === "add"
-        ? `Add ${memberCount} ${memberCount === 1 ? "extension" : "extensions"} to ${pack}`
-        : `Remove ${memberCount} ${memberCount === 1 ? "extension" : "extensions"} from ${pack}`,
-    ),
+    description: Option.none(),
     presentation: operationPresentation(
       request.change === "add"
         ? { imperative: "add", past: "Added", gerund: "Adding" }

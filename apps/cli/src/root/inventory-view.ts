@@ -7,16 +7,16 @@ import {
   type Span,
   agentOutcome,
   count,
+  list,
   type Text,
   type Tint,
   type ViewColumn,
 } from "../screen/index.js";
 import type {
   ExtensionInventoryDocument,
-  SourcedListRow,
+  McpServerListQueryResultSchema,
 } from "@agentxm/workspace-features/inspection";
-import type { ConfiguredAgentOutcome } from "@agentxm/workspace-kernel/operations";
-import type { ExtensionInventoryLifecycle } from "@agentxm/workspace-kernel/workspace-state";
+import { agentDisplayName } from "../operation-view.js";
 
 /**
  * Each extension type's tint, so a reader tells types apart down an inventory
@@ -40,116 +40,140 @@ const isInstallableExtensionType = (type: string): type is InstallableExtensionT
 export const extensionTypeText = (type: string): Text =>
   isInstallableExtensionType(type) ? [{ text: type, tint: extensionTypeTints[type] }] : type;
 
-export const extensionTypeHeading = (type: InstallableExtensionType, text: string): Span => ({
+export const extensionTypeSpan = (type: InstallableExtensionType, text: string): Span => ({
   text,
   tint: extensionTypeTints[type],
+});
+
+export const extensionTypeHeading = (type: InstallableExtensionType, text: string): Span => ({
+  ...extensionTypeSpan(type, text),
   bold: true,
 });
 
-/** Facts every inventory row carries, whatever its extension type. */
-interface InventoryRowFacts {
-  readonly lifecycle: ExtensionInventoryLifecycle;
-  readonly enabled: boolean | null;
+export type InventoryItem = ExtensionInventoryDocument["items"][number] &
+  Partial<Pick<(typeof McpServerListQueryResultSchema.Type.items)[number], "transport">>;
+
+export const inventoryAgentNames = (ids: ReadonlyArray<string>) =>
+  list([...new Set(ids)].map(agentDisplayName)) || ABSENT;
+
+interface Row {
+  readonly item: InventoryItem;
 }
 
-export const inventoryLifecycle = (row: Pick<InventoryRowFacts, "lifecycle">): string => {
-  switch (row.lifecycle) {
-    case "configured":
-      return "managed by this workspace";
-    case "implicit":
-      return "included by a pack";
-    case "leftover":
-      return "installed but no longer selected";
-    case "undeclared":
-      return "authored here but not added";
-    case "unmanaged":
-      return "outside AXM";
+const outcomes = ({ item }: Row) =>
+  "agentOutcomes" in item.inspection ? item.inspection.agentOutcomes : [];
+
+/** Supplement shared facts with the details that distinguish each type. */
+export const inventoryDetails = (
+  type: InstallableExtensionType,
+  items: ReadonlyArray<InventoryItem>,
+  native: ExtensionInventoryDocument["nativeLocations"],
+  verbose: boolean,
+): ReadonlyArray<ViewColumn<Row>> => {
+  const columns: ViewColumn<Row>[] = [];
+  if (type === "knowledge") {
+    if (items.some((item) => item.instructionEntry !== undefined)) {
+      const instructionEntry = ({ item }: Row) => {
+        const entry = item.instructionEntry;
+        return entry === undefined
+          ? ABSENT
+          : entry.included
+            ? "included"
+            : `excluded (${entry.reason.replaceAll("-", " ")})`;
+      };
+      columns.push({
+        header: "Instruction entry",
+        value: instructionEntry,
+        whenUniform: (row) => `Instruction entries ${instructionEntry(row)}`,
+      });
+    }
+    if (verbose && items.some((item) => item.sourceRoot !== undefined))
+      columns.push({ header: "Source root", value: ({ item }) => item.sourceRoot ?? ABSENT });
   }
-};
-
-export const inventoryActivation = (row: InventoryRowFacts): string =>
-  row.enabled === null ? ABSENT : row.enabled ? "enabled" : "disabled";
-
-const inventoryAgentOutcomes = (outcomes: ReadonlyArray<ConfiguredAgentOutcome>): string =>
-  outcomes.length === 0
-    ? "none"
-    : outcomes.map(({ agentId, outcome }) => `${agentId}: ${agentOutcome(outcome)}`).join(", ");
-
-export const agentOutcomesColumn: ViewColumn<{
-  readonly agentOutcomes: ReadonlyArray<ConfiguredAgentOutcome>;
-}> = {
-  header: "Agent outcomes",
-  priority: "required",
-  value: (row) => inventoryAgentOutcomes(row.agentOutcomes),
-  whenUniform: (row) =>
-    row.agentOutcomes.length === 0 ? undefined : inventoryAgentOutcomes(row.agentOutcomes),
-};
-
-/** Shared sourced-row presentation for Hooks and Rules. */
-export const sourcedListColumns = [
-  { header: "Name", role: "name", priority: "required", value: (row: SourcedListRow) => row.name },
-  {
-    header: "Management",
-    priority: "required",
-    value: (row: SourcedListRow) => inventoryLifecycle(row),
-  },
-  {
-    header: "Activation",
-    priority: "required",
-    value: (row: SourcedListRow) => inventoryActivation(row),
-  },
-  { header: "Source", value: (row: SourcedListRow) => row.source },
-  {
-    header: "Locked",
-    priority: "optional",
-    value: (row: SourcedListRow) => (row.locked ? "yes" : "no"),
-  },
-  agentOutcomesColumn,
-] satisfies ReadonlyArray<ViewColumn<SourcedListRow>>;
-
-type InventoryCounts = Pick<
-  ExtensionInventoryDocument,
-  "count" | "managementCounts" | "nativeLocationCounts"
-> & {
-  readonly items: ReadonlyArray<{ readonly installed: boolean | null }>;
-};
-
-export const inventorySummary = (
-  inventory: InventoryCounts,
-  label: string,
-): ReadonlyArray<string> => {
-  const native = inventory.nativeLocationCounts;
-  const parts = [
-    ...(native === undefined
-      ? []
-      : [
-          count(native.units, "native unit"),
-          count(native.physicalLocations, "physical location"),
-          count(native.configuredConsumers, "configured consumer"),
-          ...(native.unverifiedExtensions === 0
-            ? []
-            : [`${native.unverifiedExtensions} extensions have unverified native locations`]),
-        ]),
-    inventory.managementCounts.configured === 0
-      ? undefined
-      : `${String(inventory.managementCounts.configured)} managed by this workspace`,
-    inventory.managementCounts.implicit === 0
-      ? undefined
-      : `${String(inventory.managementCounts.implicit)} included by packs`,
-    inventory.items.filter((item) => item.installed).length === 0
-      ? undefined
-      : `${String(inventory.items.filter((item) => item.installed).length)} installed`,
-    inventory.managementCounts.leftover === 0
-      ? undefined
-      : `${String(inventory.managementCounts.leftover)} installed but no longer selected`,
-    inventory.managementCounts.undeclared === 0
-      ? undefined
-      : `${String(inventory.managementCounts.undeclared)} authored here but not added`,
-    inventory.managementCounts.unmanaged === 0
-      ? undefined
-      : `${String(inventory.managementCounts.unmanaged)} found outside AXM`,
-  ].filter((part): part is string => part !== undefined);
-  return [count(inventory.count, label), ...parts];
+  if (items.some((item) => item.locked !== undefined))
+    columns.push({
+      header: "Locked",
+      priority: "optional",
+      value: ({ item }) => (item.locked === undefined ? ABSENT : item.locked ? "yes" : "no"),
+      whenUniform: ({ item }) => (item.locked ? "All locked" : "None locked"),
+    });
+  if (items.some((item) => outcomes({ item }).length > 0)) {
+    const agentOutcomes = (row: Row) =>
+      outcomes(row)
+        .map(({ agentId, outcome }) => `${agentDisplayName(agentId)}: ${agentOutcome(outcome)}`)
+        .join(", ") || ABSENT;
+    columns.push({
+      header: "Agent outcomes",
+      priority: "required",
+      value: agentOutcomes,
+      whenUniform: agentOutcomes,
+    });
+    if (type === "hook") {
+      columns.push(
+        {
+          header: "Native implementation",
+          value: (row) =>
+            outcomes(row)
+              .map(
+                ({ agentId, hook, reason }) =>
+                  `${agentDisplayName(agentId)}: ${hook?.implementationId ?? reason}`,
+              )
+              .join("; ") || ABSENT,
+        },
+        {
+          header: "Verification",
+          value: (row) =>
+            outcomes(row)
+              .map(
+                ({ agentId, hook }) =>
+                  `${agentDisplayName(agentId)}: fixtures ${hook?.fixtureEvidence.state ?? "not evaluated"}, native invocation ${hook?.nativeInvocation ?? "not observed"}`,
+              )
+              .join("; ") || ABSENT,
+        },
+      );
+    }
+  }
+  if (type === "mcp-server") {
+    if (items.some((item) => item.transport !== undefined)) {
+      const detected = ({ item }: Row) =>
+        item.transport === "config" ? "native config" : "inventory";
+      columns.push({
+        header: "Detected via",
+        value: detected,
+        whenUniform: (row) => `Detected via ${detected(row)}`,
+      });
+    }
+    const projection = ({ item }: Row) =>
+      item.inspection.state === "not-requested"
+        ? "not checked"
+        : item.inspection.state.replaceAll("-", " ");
+    columns.push({
+      header: "Projection",
+      value: projection,
+      whenUniform: (row) => `Projection ${projection(row)}`,
+    });
+    if (native?.length) {
+      const locations = new Map(native.map((unit) => [unit.id, unit]));
+      const readers = ({ item }: Row) =>
+        item.inspection.nativeLocationRefs
+          ?.flatMap((ref) => {
+            const unit = locations.get(ref);
+            return unit === undefined
+              ? []
+              : [
+                  `${unit.address.path} (${unit.configuredConsumers.length > 0 ? inventoryAgentNames(unit.configuredConsumers) : "no configured readers"})`,
+                ];
+          })
+          .join(", ") || ABSENT;
+      columns.push({
+        header: "Shared files and configured readers",
+        priority: "required",
+        value: readers,
+        whenUniform: (row) => `Shared files and configured readers include ${readers(row)}`,
+      });
+    }
+  }
+  return columns;
 };
 
 /** A partial read qualifies the count before anyone relies on it. */

@@ -66,13 +66,12 @@ const updateSuggestions =
       return [
         {
           description:
-            "Review the declarations that disagree, then widen or remove the declared range, or hold the Pack at a compatible version",
+            "Review the conflicting pack requirements and choose compatible version ranges",
           invocation: {
-            command: ["packs", "show"],
-            arguments: [recoveryPositional(publicRecoveryValue("<pack>"))],
+            command: ["packs", "list"],
+            arguments: [recoverySwitch("--verbose", true)],
           },
         },
-        INSPECT_INSTALLED,
       ];
     }
     if (unsettled.length === 0) return [INSPECT_INSTALLED];

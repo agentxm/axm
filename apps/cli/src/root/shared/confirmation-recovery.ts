@@ -5,7 +5,6 @@ import * as Option from "effect/Option";
 import {
   acceptExecutionChangesFlag,
   debugFlag,
-  directoryFlag,
   jsonFlag,
   nonInteractiveFlag,
   quietFlag,
@@ -40,6 +39,7 @@ import {
 } from "@agentxm/extension-model/unstable/extensions/installable-types";
 import { WorkspaceLocation } from "@agentxm/workspace-kernel/workspace-state";
 import { extensionFromStepKey } from "@agentxm/workspace-kernel/reconciliation";
+import { selectedDirectory } from "./scoped-command.js";
 import { extensionTypePresentation } from "../extension-type-presentation.js";
 
 /**
@@ -68,13 +68,13 @@ export const explicitGlobalArguments = Effect.gen(function* () {
     yield* Effect.serviceOption(acceptExecutionChangesFlag),
     () => false,
   );
-  const directory = Option.flatten(yield* Effect.serviceOption(directoryFlag));
+  const directory = yield* selectedDirectory;
   const location = yield* Effect.serviceOption(WorkspaceLocation);
   const userScope = Option.exists(location, ({ scope }) => scope === "user");
   return [
-    ...Option.toArray(
-      Option.map(directory, (value) => recoveryOption("--directory", publicRecoveryValue(value))),
-    ),
+    ...(directory === undefined
+      ? []
+      : [recoveryOption("--directory", publicRecoveryValue(directory))]),
     ...(userScope
       ? [
           {

@@ -7,9 +7,17 @@ import {
   KnowledgeConceptQueryPageSchema,
   KnowledgeDiscovery,
 } from "@agentxm/workspace-features/knowledge-query";
-import { observeUnit } from "@agentxm/workspace-kernel/operations";
+import {
+  observeUnit,
+  recoveryOption,
+  recoveryPositional,
+  publicRecoveryValue,
+  type CommandInvocationArgument,
+} from "@agentxm/workspace-kernel/operations";
 import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
 
+import { Verbosity } from "../../../cli-flags/index.js";
+import { suggestionsForCurrentWorkspace } from "../../shared/scoped-command.js";
 import { LearnMore, formatLearnMore } from "../../../formatter.js";
 import { ABSENT, count, emitResult, inventoryDoc, type ViewColumn } from "../../../screen/index.js";
 import { withArgvTracking } from "../../../cli-runtime/index.js";
@@ -29,15 +37,13 @@ import {
 import { sanitizeKnowledgeTerminalText } from "./terminal-text.js";
 
 interface ConceptRow {
-  readonly bundle: string;
   readonly concept: string;
   readonly title: string;
   readonly matched: string;
 }
 
 const conceptColumns: ReadonlyArray<ViewColumn<ConceptRow>> = [
-  { header: "Bundle", value: (row) => row.bundle },
-  { header: "Concept", value: (row) => row.concept },
+  { header: "Concept", role: "name", value: (row) => row.concept },
   { header: "Title", value: (row) => row.title },
   { header: "Matched", value: (row) => row.matched },
 ];
@@ -58,6 +64,37 @@ export interface KnowledgeConceptQueryArgs {
   readonly cursor?: string;
 }
 
+/** A continuation must repeat the same search and limits with only the cursor changed. */
+const pageArguments = (
+  args: KnowledgeConceptQueryArgs,
+  cursor: string,
+): ReadonlyArray<CommandInvocationArgument> => {
+  const flags = [
+    ["--field", args.fields],
+    ["--property", args.properties],
+    ["--metadata", args.metadata],
+    ["--lifecycle", args.lifecycle],
+    ["--tag", args.tags],
+    ["--bundle", [args.bundle]],
+    ["--kind", [args.kind]],
+    ["--status", [args.status]],
+    ["--limit", [args.resultLimit]],
+    ["--passages", [args.passageLimit]],
+    ["--passage-length", [args.passageLength]],
+    ["--cursor", [cursor]],
+  ] as const;
+  return [
+    ...(args.expression === undefined
+      ? []
+      : [recoveryPositional(publicRecoveryValue(args.expression))]),
+    ...flags.flatMap(([flag, values]) =>
+      values.flatMap((value) =>
+        value === undefined ? [] : [recoveryOption(flag, publicRecoveryValue(String(value)))],
+      ),
+    ),
+  ];
+};
+
 export const handleKnowledgeConceptQuery = Effect.fnUntraced(function* (
   scope: WorkspaceScope,
   args: KnowledgeConceptQueryArgs,
@@ -73,20 +110,44 @@ export const handleKnowledgeConceptQuery = Effect.fnUntraced(function* (
   if (result.outcome === "corpus-changing") return yield* failKnowledgeCorpusChanging();
   if (result.outcome === "cursor-expired") return yield* failKnowledgeCursorExpired();
   const page = result.page;
-  return yield* emitResult(page, KnowledgeConceptQueryPageSchema, () => {
-    const rows = page.items.map(({ ref, title, matchedFields }) => ({
-      bundle: sanitizeKnowledgeTerminalText(ref.bundle),
-      concept: sanitizeKnowledgeTerminalText(ref.conceptId),
-      title: sanitizeKnowledgeTerminalText(title ?? ABSENT),
-      matched: matchedFields.join(", ") || ABSENT,
-    }));
-    return inventoryDoc({
-      rows,
-      columns: conceptColumns,
-      summary: [count(rows.length, "concept result")],
-      empty: { statement: "No installed knowledge concepts match the query" },
-    });
-  });
+  const verbose = yield* Effect.serviceOption(Verbosity);
+  const detailed = Option.exists(verbose, (value) => value.isAtLeast("verbose"));
+  const suggestions =
+    page.hasMore && page.cursor !== undefined
+      ? yield* suggestionsForCurrentWorkspace([
+          {
+            description: "Show the next page",
+            invocation: {
+              command: ["knowledge", "concepts", "query"],
+              arguments: pageArguments(args, page.cursor),
+            },
+          },
+        ])
+      : [];
+  return yield* emitResult(
+    page,
+    KnowledgeConceptQueryPageSchema,
+    () => {
+      const rows = page.items.map(({ ref, title, matchedFields }) => ({
+        concept: sanitizeKnowledgeTerminalText(`${ref.bundle}#${ref.conceptId}`),
+        title: sanitizeKnowledgeTerminalText(title ?? ABSENT),
+        matched: matchedFields.join(", ") || ABSENT,
+      }));
+      return inventoryDoc({
+        rows,
+        columns: conceptColumns,
+        summary: [
+          rows.length === page.count
+            ? count(rows.length, "concept result")
+            : `Showing ${String(rows.length)} of ${count(page.count, "matching concept")}`,
+        ],
+        summaryTail: page.hasMore && !detailed ? ["Next page command with --verbose"] : [],
+        next: detailed ? suggestions : [],
+        empty: { statement: "No installed knowledge concepts match the query" },
+      });
+    },
+    { suggestions },
+  );
 });
 
 const optionalString = (name: string, description: string) =>

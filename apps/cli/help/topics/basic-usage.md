@@ -117,7 +117,11 @@ archive boundary.
 
 Use `axm list` for the fast, local inventory across all extension types. It combines
 accepted identity and version from the lockfile with current presence and agent
-associations. Use `axm show <name>` or a type's `show <name>` command for editing
+associations. Run `axm list --by-pack` to see which extensions each pack supplies.
+A typed list such as `axm skills list` shows the same relationships for one type.
+If the table hides columns, add `--verbose` to see them at the same terminal width.
+
+Use `axm show <name>` or a type's `show <name>` command for editing
 authority, desired and accepted state, native ownership, and retention. Use
 `axm show --all` for the complete local inventory, or `axm show --path <path>`
 for ownership at an exact path. Requests retain missing and ambiguous selections;

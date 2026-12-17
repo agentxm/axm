@@ -189,13 +189,19 @@ describe("a preview with unchanged units", () => {
     const text = paint(
       planDoc(
         { ...plan, jobs: [{ concurrency: 1, steps }] },
-        { mode: "preview", verbosity: "normal" },
+        {
+          mode: "preview",
+          verbosity: "normal",
+          workspace: { scope: "user", directory: "project one", routes: () => true },
+        },
       ),
       40,
     );
     expect(text).toContain("3 deprecated extensions");
     for (const kind of ["packs", "skills", "knowledge"]) {
-      expect(text).toContain(`axm migrate @acme/${kind}/legacy --preview`);
+      expect(text).toContain(
+        `axm migrate --preview --directory 'project one' --scope user @acme/${kind}/legacy`,
+      );
     }
   });
 

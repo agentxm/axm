@@ -5,6 +5,8 @@ import type {
 import { extensionTypeSentenceLabels } from "@agentxm/extension-model/unstable/extensions";
 
 import { makeAppError, type AppError } from "../app-error/index.js";
+import type { HttpRegistryEndpoint } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
+import { registryAction } from "./shared/registry-action.js";
 import { extensionTypePresentation } from "./extension-type-presentation.js";
 
 /**
@@ -23,13 +25,11 @@ export const extensionNotInstalledToAppError = (failure: ExtensionNotInstalled):
  * The recovery a signed-out reader is offered when a Registry answers as if an
  * extension were absent: it hides what the caller may not see behind absence.
  */
-export const signInIfPrivateSuggestion = {
-  description: "Sign in if this extension is private.",
-  cmd: "axm login",
-} as const;
+export const signInIfPrivateSuggestion = (endpoint: HttpRegistryEndpoint) =>
+  registryAction(endpoint, ["login"], "Sign in if this extension is private.");
 
 /**
- * `offerSignIn` decides one thing: whether a miss suggests signing in.
+ * Only a signed-out HTTP Registry can offer sign-in after a miss.
  *
  * A read hides an extension the caller may not see behind the same not-found
  * as one that does not exist, so a signed-out reader is told that signing in
@@ -38,7 +38,7 @@ export const signInIfPrivateSuggestion = {
  */
 export const publishedMetadataUnavailableToAppError = (
   failure: PublishedMetadataUnavailable,
-  offerSignIn: boolean,
+  signedOutRegistry?: HttpRegistryEndpoint,
 ): AppError => {
   switch (failure.reason) {
     case "registry-not-configured":
@@ -69,9 +69,9 @@ export const publishedMetadataUnavailableToAppError = (
       return makeAppError({
         code: "not_found",
         detail: failure.detail,
-        ...(offerSignIn
+        ...(signedOutRegistry !== undefined
           ? {
-              suggestions: [signInIfPrivateSuggestion],
+              suggestions: [signInIfPrivateSuggestion(signedOutRegistry)],
             }
           : {}),
       });

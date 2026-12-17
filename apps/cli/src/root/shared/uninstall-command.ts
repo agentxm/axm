@@ -39,7 +39,7 @@ import {
   operationResolutionSummary,
   retryCanHelp,
 } from "../../operation-output.js";
-import { extensionTypePresentation } from "../extension-type-presentation.js";
+import { extensionTypePresentation, inspectExtension } from "../extension-type-presentation.js";
 import { withProjectionOutputPosture, withRuntime, withWorkspace } from "../../runtime.js";
 import {
   previewCapabilityFlag,
@@ -113,7 +113,13 @@ const body = (args: UninstallCommandArgs) =>
     const allUnitsAlreadyAbsent =
       candidate.empty ||
       (resolution.units.length > 0 && resolution.units.every((unit) => unit.state === "unchanged"));
-    if (deriveOperationOutcome(resolution) === "no-op" || allUnitsAlreadyAbsent) {
+    const retainedBy = [
+      ...new Set(resolution.units.flatMap((unit) => unit.artifact?.retainedByPacks ?? [])),
+    ];
+    if (
+      retainedBy.length === 0 &&
+      (deriveOperationOutcome(resolution) === "no-op" || allUnitsAlreadyAbsent)
+    ) {
       // The registry FQN the person typed is not what a report calls the
       // extension: the settled removal names the same subject a typed route
       // would have named.
@@ -130,7 +136,9 @@ const body = (args: UninstallCommandArgs) =>
       // invocation the person typed is what tries the rest again.
       suggestions: ({ unsettled }) =>
         unsettled.length === 0 || !retryCanHelp(unsettled)
-          ? [inspect]
+          ? retainedBy.length > 0
+            ? retainedBy.map((pack) => inspectExtension("pack", pack))
+            : [inspect]
           : [retrySuggestion("Try removing what is left again", recovery), inspect],
     });
   });

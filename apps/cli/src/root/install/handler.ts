@@ -187,12 +187,6 @@ export const handleInstall = <R = never>(
           : [recoveryOption("--distribution", publicRecoveryValue(args.distributionId))]),
         recoverySwitch("--native-oauth", args.nativeOauth === true),
       ],
-      suggestions: [
-        {
-          description: "Inspect workspace facts",
-          invocation: { command: ["lint"], arguments: [] },
-        },
-      ],
       noOpMessage: "No extensions installed",
       ...(firstInstall === undefined ? {} : { firstInstall }),
     });

@@ -41,7 +41,9 @@ import { coerceConfigurationFailure } from "../../feature-errors.js";
 import { setupWorkspaceLayer, withWorkspace } from "../../runtime.js";
 
 import { agentDisplayName } from "../../operation-view.js";
+import { projectDirectoryName } from "../../project-name.js";
 import { initTitleDoc } from "../init/view.js";
+import { PendingInstall } from "./install-review.js";
 import { formatDisplayPath } from "./display-path.js";
 
 const NO_AGENTS_DETECTED = "No coding agents were detected for this workspace";
@@ -194,13 +196,20 @@ export const setUpFirstUse = (args: {
         detail: "Interactive first-use setup was refused as unattended",
       });
     }
+    const pending = yield* PendingInstall;
+    const where = formatDisplayPath(path, path.dirname(prepared.settingsPath));
     yield* writeNote(
       screen,
-      initTitleDoc({
-        preview: false,
-        where: formatDisplayPath(path, path.dirname(prepared.settingsPath)),
-        scope: args.scope,
-      }),
+      pending
+        ? headlineDoc(
+            "info",
+            `Set up ${args.scope === "project" ? (projectDirectoryName(where) ?? where) : "your user workspace"} for ${pending.subject}`,
+          )
+        : initTitleDoc({
+            preview: false,
+            where,
+            scope: args.scope,
+          }),
     ).pipe(Effect.mapError(screenFailure));
     const transition = yield* SetupWorkspace.previewOrApply(prepared).pipe(
       Effect.provide(
@@ -216,7 +225,8 @@ export const setUpFirstUse = (args: {
       agentIds.length > 0
         ? `Initialized workspace for ${list(agentIds.map(agentDisplayName))}`
         : "Initialized workspace without agents";
-    yield* writeNote(screen, headlineDoc("ok", outcome)).pipe(Effect.mapError(screenFailure));
+    if (!pending)
+      yield* writeNote(screen, headlineDoc("ok", outcome)).pipe(Effect.mapError(screenFailure));
     const setUp: FirstUse = { _tag: "SetUp" };
     return setUp;
   });

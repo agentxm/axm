@@ -290,7 +290,6 @@ const allocations = [
     "WorkspaceInitializationInteraction",
     [
       "selectAgents",
-      "confirmInstructionSync",
       "selectInstructionSource",
       "confirmSetupPlan",
       "presentAgentScan",

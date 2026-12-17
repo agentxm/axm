@@ -8,7 +8,6 @@ import {
   customSourcePrompt,
   selectAgentsPrompt,
   instructionSourcePrompt,
-  instructionSyncPrompt,
   initPlanPrompt,
 } from "../../../workspace-initialization-interaction-live.js";
 
@@ -47,22 +46,16 @@ export const sampleAsks: ReadonlyArray<{
     name: "instruction-source",
     ask: ({ rows }) =>
       instructionSourcePrompt(
-        "AGENTS.md",
-        [
-          { fileName: "AGENTS.md", exists: true, lines: 128 },
-          { fileName: "CLAUDE.md", exists: true, lines: 64 },
-        ],
+        {
+          enabled: true,
+          defaultFileName: "AGENTS.md",
+          choices: [
+            { fileName: "AGENTS.md", exists: true, lines: 128 },
+            { fileName: "CLAUDE.md", exists: true, lines: 64 },
+          ],
+        },
         rows,
       ),
-  },
-  {
-    name: "sync-instructions",
-    ask: () =>
-      instructionSyncPrompt({
-        enabled: true,
-        defaultFileName: "AGENTS.md",
-        targetFiles: ["AGENTS.md", "CLAUDE.md"],
-      }),
   },
   {
     name: "toolkit",

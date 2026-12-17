@@ -174,7 +174,7 @@ describe("Repeated initialization", () => {
         "axm.lock": "version = 1\n",
         "CLAUDE.md": "# Team instructions\n",
       },
-      confirmInstructionSync: false,
+      syncInstructions: false,
     });
     cleanups.push(fixture.cleanup);
     return fixture

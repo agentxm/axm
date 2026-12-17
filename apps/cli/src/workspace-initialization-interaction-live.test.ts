@@ -39,6 +39,7 @@ const selectAgents = (options: {
 const selectSource = Effect.gen(function* () {
   const interaction = yield* WorkspaceInitializationInteraction;
   return yield* interaction.selectInstructionSource({
+    enabled: true,
     defaultFileName: "AGENTS.md",
     choices: [
       { fileName: "AGENTS.md", exists: true, lines: 12 },
@@ -67,10 +68,10 @@ describe("WorkspaceInitializationInteractionLive", () => {
 
       const enabled = yield* Effect.gen(function* () {
         const interaction = yield* WorkspaceInitializationInteraction;
-        return yield* interaction.confirmInstructionSync({
+        return yield* interaction.selectInstructionSource({
           enabled: false,
           defaultFileName: "AGENTS.md",
-          targetFiles: ["CLAUDE.md"],
+          choices: [{ fileName: "AGENTS.md", exists: false, lines: 0 }],
         });
       }).pipe(Effect.provide(harness.layer));
 
@@ -85,15 +86,15 @@ describe("WorkspaceInitializationInteractionLive", () => {
       const selected = yield* selectSource.pipe(Effect.provide(harness.layer));
 
       expect(selected).toBe("AGENTS.md");
-      expect(harness.script.views[0]).toContain("CLAUDE.md  84 lines");
-      expect(harness.script.views[0]).toContain("GEMINI.md  new");
+      expect(harness.script.views[0]).toContain("Use CLAUDE.md");
+      expect(harness.script.views[0]).not.toContain("GEMINI.md");
     }),
   );
 
-  it.effect("filters instruction sources by typing and returns the matching file name", () =>
+  it.effect("offers existing sources and returns the chosen file name", () =>
     Effect.gen(function* () {
       const harness = yield* makeHarness;
-      harness.script.keys.push([..."clau", "enter"]);
+      harness.script.keys.push(["down", "enter"]);
       expect(yield* selectSource.pipe(Effect.provide(harness.layer))).toBe("CLAUDE.md");
     }),
   );
@@ -102,13 +103,13 @@ describe("WorkspaceInitializationInteractionLive", () => {
     Effect.gen(function* () {
       const harness = yield* makeHarness;
       for (const invalid of ["/etc/AGENTS.md", "C:\\AGENTS.md"]) {
-        harness.script.keys.push(["up", "enter", ...invalid, "enter", "escape"]);
+        harness.script.keys.push(["up", "up", "enter", ...invalid, "enter", "escape"]);
         expect(yield* selectSource.pipe(Effect.provide(harness.layer), Effect.flip)).toMatchObject({
           _tag: "WorkspaceInitializationCancelled",
         });
         expect(harness.script.views.at(-1)).toContain("Enter a path relative to the project root.");
       }
-      harness.script.keys.push([..."other", "enter", ..."docs/AGENTS.md", "enter"]);
+      harness.script.keys.push(["up", "up", "enter", ..."docs/AGENTS.md", "enter"]);
       expect(yield* selectSource.pipe(Effect.provide(harness.layer))).toBe("docs/AGENTS.md");
     }),
   );

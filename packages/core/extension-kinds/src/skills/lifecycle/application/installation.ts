@@ -20,7 +20,7 @@ export interface SkillInstallationInspection<NativeLocation = never> {
   readonly displayPath: string;
   readonly agents: ReadonlyArray<string>;
   readonly unknownAgents: ReadonlyArray<string>;
-  readonly unavailableAgents: ReadonlyArray<string>;
+  readonly unavailableAgents: ReadonlyArray<{ readonly agentId: string; readonly reason: string }>;
   readonly nativeLocations?: ReadonlyArray<NativeLocation>;
   readonly targets: ReadonlyArray<{
     readonly path: string;
@@ -91,16 +91,26 @@ export const prepareSkillInstallation = <E, Preparation, Execution, NativeLocati
         );
       }
     }
-    const agentWarnings = [
-      ...(before.unknownAgents.length === 0
-        ? []
-        : [`Skipping unknown configured agents: ${before.unknownAgents.join(", ")}`]),
-      ...(before.unavailableAgents.length === 0
-        ? []
-        : [`Skipping non-installable configured agents: ${before.unavailableAgents.join(", ")}`]),
-    ];
-    if (agentWarnings.length > 0) warnings.push(agentWarnings.join("; "));
-
+    const unsupported = [
+      ...before.unavailableAgents.map((agent) => ({
+        ...agent,
+        reasonCode: "axm-capability-unavailable" as const,
+      })),
+      ...before.unknownAgents.map((agentId) => ({
+        agentId,
+        reason: "Unknown configured agent",
+        reasonCode: "unknown-agent" as const,
+      })),
+    ].map(
+      (agent) =>
+        ({
+          ...agent,
+          extensionType: "skill",
+          name: ref.skill.name,
+          outcome: "unsupported",
+        }) as const,
+    );
+    const delivery = unsupported.length === 0 ? {} : { agentOutcomes: unsupported };
     const version = ref.refType === "registry" ? ref.version : undefined;
     return {
       warnings,
@@ -109,6 +119,7 @@ export const prepareSkillInstallation = <E, Preparation, Execution, NativeLocati
         path: before.displayPath.length === 0 ? "." : before.displayPath,
         scope: before.scope,
         agents: before.agents,
+        ...delivery,
         targets,
         change: before.installed ? ("updated" as const) : ("created" as const),
         ...(before.nativeLocations === undefined
@@ -131,6 +142,7 @@ export const prepareSkillInstallation = <E, Preparation, Execution, NativeLocati
             path: before.displayPath.length === 0 ? "." : before.displayPath,
             scope: before.scope,
             agents: before.agents,
+            ...delivery,
             ...(nativeLocations === undefined ? {} : { nativeLocations }),
             ...(version === undefined ? {} : { version }),
             ...(before.previousVersion !== undefined && before.previousVersion !== version

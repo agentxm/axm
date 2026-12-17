@@ -56,7 +56,7 @@ interface SetupFixtureOptions {
   /** Canned answers for the prompts an interactive setup raises. */
   readonly selectAgents?: ReadonlyArray<string>;
   readonly confirmSetupPlan?: boolean;
-  readonly confirmInstructionSync?: boolean;
+  readonly syncInstructions?: boolean;
   /** Files written into the bare project directory before setup runs. */
   readonly files?: Readonly<Record<string, string>>;
   /** Files written into the pinned user home before setup runs. */
@@ -101,9 +101,12 @@ export const makeSetupFixture = (options: SetupFixtureOptions = {}) => {
     ...(options.confirmSetupPlan === undefined
       ? {}
       : { confirmSetupPlan: () => Effect.succeed(options.confirmSetupPlan ?? true) }),
-    ...(options.confirmInstructionSync === undefined
+    ...(options.syncInstructions === undefined
       ? {}
-      : { confirmInstructionSync: () => Effect.succeed(options.confirmInstructionSync ?? true) }),
+      : {
+          selectInstructionSource: ({ defaultFileName }) =>
+            Effect.succeed<string | false>(options.syncInstructions ? defaultFileName : false),
+        }),
   });
   const installedExecutables = new Set(options.installedExecutables ?? []);
   const services = Layer.mergeAll(

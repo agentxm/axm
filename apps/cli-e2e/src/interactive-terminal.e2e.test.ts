@@ -123,6 +123,50 @@ describe.skipIf(!ptyIsSupported)("the review gate under a pseudo-terminal", () =
 });
 
 describe.skipIf(!ptyIsSupported)("axm prompts under a pseudo-terminal", () => {
+  it("reviews the selected skills and the detected project agent together before setup", async () => {
+    const source = tempDir("axm-pty-skills-");
+    for (const name of ["draft", "review"]) {
+      const directory = path.join(source, name);
+      fs.mkdirSync(directory);
+      fs.writeFileSync(
+        path.join(directory, "SKILL.md"),
+        `---\nname: ${name}\ndescription: Example ${name} skill.\n---\n# ${name}\n`,
+      );
+    }
+    const home = tempDir("axm-pty-home-");
+    const cwd = tempDir("axm-pty-workspace-");
+    fs.mkdirSync(path.join(cwd, ".claude"));
+    fs.mkdirSync(path.join(home, ".codemaker"));
+    fs.mkdirSync(path.join(home, ".codex"));
+    const result = await runCliUnderPty(["skills", "install", source, "--all"], {
+      cwd,
+      home,
+      env: { PATH: tempDir("axm-pty-path-") },
+      columns: 86,
+      rows: 24,
+      actions: [
+        { awaiting: "Which agents should receive 2 skills?" },
+        { send: Keys.enter.sequence },
+        { awaiting: "How should AXM manage project instructions?" },
+        { send: Keys.enter.sequence },
+        { awaiting: "Set up this project and install 2 skills?" },
+        { send: "y" },
+      ],
+    });
+    expect(result.exitCode, result.transcript).toBe(0);
+    expect(result.transcript).toContain("Codemaker unavailable for project skills");
+    const [before] = result.transcript.split("Set up this project and install 2 skills?", 2);
+    expect(before).toContain("Install draft and review");
+    expect(before).toContain(".claude/skills/");
+    expect(result.transcript).toContain("Installed 2 skills for Claude Code");
+    expect(result.transcript).toContain("axm skills list");
+    expect(JSON.parse(fs.readFileSync(path.join(cwd, "axm.json"), "utf8"))).toMatchObject({
+      agents: ["claude-code"],
+    });
+    expect(result.rawModeRestored).toBe(true);
+    expect(result.cursorRestored).toBe(true);
+  });
+
   it("keeps a long skill description on its focused row in a narrow terminal", async () => {
     const source = tempDir("axm-pty-skills-");
     for (const name of ["draft", "review"]) {
@@ -200,10 +244,9 @@ describe.skipIf(!ptyIsSupported)("setup's instructions source under a pseudo-ter
         { send: Keys.down.sequence },
         { send: Keys.space.sequence },
         { send: Keys.enter.sequence },
-        { awaiting: "Sync instructions to the selected agents?" },
-        { send: "y" },
-        { awaiting: "Instructions source" },
-        // Up from the recommended first file wraps to Other.
+        { awaiting: "How should AXM manage project instructions?" },
+        // Up wraps to unmanaged, then the custom file choice.
+        { send: Keys.up.sequence },
         { send: Keys.up.sequence },
         { send: Keys.enter.sequence },
         { awaiting: "Instructions file name" },
@@ -223,7 +266,7 @@ describe.skipIf(!ptyIsSupported)("setup's instructions source under a pseudo-ter
     }
     expect(result.transcript).toContain("AGENTS.md");
     expect(result.transcript).toContain("recommended");
-    expect(result.transcript).toContain("Other...");
+    expect(result.transcript).toContain("Choose another file");
     expect(result.transcript).toContain("Enter a path relative to the project root.");
     expect(result.transcript).toContain("docs/AGENTS.md");
     // Setup opens with its title line, not a logo, and gates on a plan ledger.

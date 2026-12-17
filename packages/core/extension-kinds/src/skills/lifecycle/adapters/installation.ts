@@ -223,7 +223,7 @@ const inspect = (ref: SkillExtensionRef, retiringEntries?: ReadonlySet<string>) 
     const unknownAgents = yield* agentRepo.getUnknownConfiguredAgentIds();
     const skippedAgents = resolvedAgents.flatMap(({ agentId, outcome }) =>
       outcome._tag === "unsupported" || outcome._tag === "disabled" || outcome._tag === "unverified"
-        ? [`${agentId}: ${outcome.reason}`]
+        ? [{ agentId, reason: outcome.reason }]
         : [],
     );
     const directoryName = yield* skillDirectoryNameForRef(ref);

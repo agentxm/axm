@@ -156,7 +156,6 @@ export const WorkspaceInitializationInteractionTest = (
 } => {
   const state: RecordedCalls = {
     selectAgentsCalls: [],
-    confirmInstructionSyncCalls: [],
     selectInstructionSourceCalls: [],
     confirmSetupPlanCalls: [],
     presentAgentScanCalls: [],
@@ -172,18 +171,12 @@ export const WorkspaceInitializationInteractionTest = (
           Effect.succeed([...new Set([...options.configuredIds, ...options.suggestedIds])])
         );
       }),
-    confirmInstructionSync: (options) =>
-      Effect.gen(function* () {
-        state.confirmInstructionSyncCalls.push(options);
-        return yield* (
-          overrides.confirmInstructionSync?.(options) ?? Effect.succeed(options.enabled)
-        );
-      }),
     selectInstructionSource: (options) =>
       Effect.gen(function* () {
         state.selectInstructionSourceCalls.push(options);
         return yield* (
-          overrides.selectInstructionSource?.(options) ?? Effect.succeed(options.defaultFileName)
+          overrides.selectInstructionSource?.(options) ??
+          Effect.succeed<string | false>(options.enabled ? options.defaultFileName : false)
         );
       }),
     confirmSetupPlan: (target) =>
@@ -195,10 +188,11 @@ export const WorkspaceInitializationInteractionTest = (
       Effect.sync(() => {
         state.presentAgentScanCalls.push(scan);
       }),
-    presentSetupPlan: (rows) =>
+    presentSetupPlan: (rows, settings) =>
       Effect.gen(function* () {
         state.presentSetupPlanCalls.push(rows);
-        if (overrides.presentSetupPlan !== undefined) yield* overrides.presentSetupPlan(rows);
+        if (overrides.presentSetupPlan !== undefined)
+          yield* overrides.presentSetupPlan(rows, settings);
       }),
   } satisfies WorkspaceInitializationInteractionService);
 

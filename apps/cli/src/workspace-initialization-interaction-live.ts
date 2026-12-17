@@ -2,6 +2,7 @@ import {
   ask,
   writeNote,
   count,
+  list,
   headlineDoc,
   multiSelectHelp,
   multiSelectOptions,
@@ -18,42 +19,52 @@ import {
   WorkspaceInitializationCancelled,
   configurationRefused,
   WorkspaceInitializationInteraction,
-  type InstructionSourceChoice,
   type WorkspaceInitializationInteractionService,
 } from "@agentxm/workspace-features/configuration";
 import { initTelemetryMode, initTelemetryNotice } from "./root/init/telemetry-notice.js";
+import { PendingInstall, type InstallReview } from "./root/shared/install-review.js";
+import { agentDisplayName } from "./operation-view.js";
 import { initAgentScanDoc, initPlanDoc } from "./root/init/view.js";
 
 const selectAgentsMessage = "Select agents to configure";
-const confirmInstructionSyncMessage = "Sync instructions to the selected agents?";
-const selectInstructionSourceMessage = "Instructions source";
+const selectInstructionSourceMessage = "How should AXM manage project instructions?";
 type PlanTarget = Parameters<WorkspaceInitializationInteractionService["confirmSetupPlan"]>[0];
 
-const confirmSetupPlanMessage = (target: PlanTarget) =>
-  target === "instructions"
-    ? "Complete instruction settings?"
-    : target === 0
-      ? "Initialize without agents?"
-      : `Initialize workspace for ${count(target, "agent")}?`;
+const confirmSetupPlanMessage = (target: PlanTarget, pending?: InstallReview) =>
+  pending && target !== "instructions"
+    ? `Set up ${pending.scope === "project" ? "this project" : "your workspace"} and install ${pending.subject}?`
+    : target === "instructions"
+      ? "Complete instruction settings?"
+      : target === 0
+        ? "Initialize without agents?"
+        : `Initialize workspace for ${count(target, "agent")}?`;
 
 /** Which agents the scan found, and which of them a person already chose. */
 type AgentFacts = Parameters<WorkspaceInitializationInteractionService["selectAgents"]>[0];
 
-export const selectAgentsPrompt = (facts: AgentFacts, rows: number) => {
+export const selectAgentsPrompt = (facts: AgentFacts, rows: number, pending?: InstallReview) => {
+  const compatible = pending?.skillAgents;
+  const agents = facts.allAgents.filter(({ id }) => !compatible || compatible.has(id));
+  const question = compatible
+    ? `Which agents should receive ${pending?.subject}?`
+    : selectAgentsMessage;
   const initial = new Set([...facts.configuredIds, ...facts.suggestedIds]);
   return Prompt.MultiSelect({
     ...multiSelectOptions(
-      `${selectAgentsMessage} (${String(initial.size)} preselected)`,
-      count(facts.allAgents.length, "agent"),
+      question,
+      count(agents.length, compatible ? "compatible agent" : "agent"),
       rows,
     ),
-    choices: facts.allAgents.map((agent) => ({
+    min: compatible ? 1 : 0,
+    choices: agents.map((agent) => ({
       title: agent.name,
       value: agent.id,
       description: [
         ...(facts.configuredIds.includes(agent.id) ? ["configured"] : []),
-        ...(facts.projectDetectedIds.includes(agent.id) ? ["project"] : []),
-        ...(facts.userDetectedIds.includes(agent.id) ? ["workstation"] : []),
+        ...(facts.projectDetectedIds.includes(agent.id) ? ["detected in project"] : []),
+        ...(!facts.projectDetectedIds.includes(agent.id) && facts.userDetectedIds.includes(agent.id)
+          ? ["on this computer"]
+          : []),
         ...(agent.skills === undefined ? ["skills unsupported"] : []),
       ].join(", "),
       selected: initial.has(agent.id),
@@ -61,41 +72,44 @@ export const selectAgentsPrompt = (facts: AgentFacts, rows: number) => {
   });
 };
 
-export const initPlanPrompt = (target: PlanTarget) =>
-  Prompt.Confirm({ message: confirmSetupPlanMessage(target), initial: target !== 0 });
-
-export const instructionSyncPrompt = (
-  options: Parameters<WorkspaceInitializationInteractionService["confirmInstructionSync"]>[0],
-) =>
-  Prompt.Confirm({
-    message:
-      options.targetFiles.length === 0
-        ? `Enable instruction sync for future agents using ${options.defaultFileName} by default?`
-        : `Default source ${options.defaultFileName}. Agent files: ${options.targetFiles.join(", ")}.\n${confirmInstructionSyncMessage}`,
-    initial: options.enabled,
-  });
+export const initPlanPrompt = (target: PlanTarget, pending?: InstallReview) =>
+  Prompt.Confirm({ message: confirmSetupPlanMessage(target, pending), initial: target !== 0 });
 
 export const instructionSourcePrompt = (
-  defaultFileName: string,
-  choices: ReadonlyArray<InstructionSourceChoice>,
+  {
+    enabled,
+    defaultFileName,
+    choices,
+  }: Parameters<WorkspaceInitializationInteractionService["selectInstructionSource"]>[0],
   rows: number,
-) =>
-  Prompt.AutoComplete({
+) => {
+  const unmanaged = { title: "Leave instructions unmanaged", value: false } as const;
+  if (choices.length === 0)
+    return Prompt.Select<string | false>({
+      message: "AXM could not read the project instructions.",
+      choices: [{ title: "Stop and show the error", value: defaultFileName }, unmanaged],
+    });
+  const sources = choices
+    .filter(({ exists, fileName }) => exists || fileName === defaultFileName)
+    .map(({ fileName, exists, lines }) => ({
+      title: `Use ${fileName}${enabled && fileName === defaultFileName ? " (recommended)" : ""}`,
+      description: exists ? count(lines, "line") : "New shared file",
+      value: fileName,
+    }));
+  return Prompt.Select<string | false | undefined>({
     message: selectInstructionSourceMessage,
     maxPerPage: Math.max(1, rows - 3),
     choices: [
-      ...choices.map((choice) => ({
-        title: `${choice.fileName}  ${choice.exists ? count(choice.lines, "line") : "new"}${choice.fileName === defaultFileName ? " (recommended)" : ""}`,
-        value: choice.fileName,
-        selected: choice.fileName === defaultFileName,
-      })),
-      { title: "Other...", description: "type a file name", value: undefined },
+      ...(enabled ? sources : [unmanaged, ...sources]),
+      { title: "Choose another file", value: undefined },
+      ...(enabled ? [unmanaged] : []),
     ],
   }).pipe(
     Prompt.flatMap((fileName) =>
       fileName === undefined ? customSourcePrompt : Prompt.succeed(fileName),
     ),
   );
+};
 
 export const customSourcePrompt = Prompt.String({
   message: "Instructions file name (relative to project root)",
@@ -127,36 +141,68 @@ export const WorkspaceInitializationInteractionLive = Layer.effect(
       selectAgents: (facts) =>
         Effect.gen(function* () {
           const { rows } = yield* screen.facts;
+          const pending = yield* PendingInstall;
           yield* writeNote(screen, headlineDoc("dim", multiSelectHelp(screen.promptTheme)));
-          return yield* ask(screen, selectAgentsPrompt(facts, rows), {
+          return yield* ask(screen, selectAgentsPrompt(facts, rows, pending), {
             message: selectAgentsMessage,
           });
         }).pipe(Effect.mapError(toInteractionFailure)),
-      confirmInstructionSync: (options) =>
-        ask(screen, instructionSyncPrompt(options), {
-          message: confirmInstructionSyncMessage,
-        }).pipe(Effect.mapError(toInteractionFailure)),
-      selectInstructionSource: ({ defaultFileName, choices }) =>
+      selectInstructionSource: (options) =>
         Effect.flatMap(screen.facts, ({ rows }) =>
-          ask(screen, instructionSourcePrompt(defaultFileName, choices, rows), {
+          ask(screen, instructionSourcePrompt(options, rows), {
             message: selectInstructionSourceMessage,
           }),
         ).pipe(Effect.mapError(toInteractionFailure)),
       confirmSetupPlan: (target) =>
         Effect.gen(function* () {
-          const notice = initTelemetryNotice(yield* initTelemetryMode);
+          const pending = yield* PendingInstall;
+          const mode = yield* initTelemetryMode;
+          const notice =
+            pending && mode === "off" ? "Telemetry is off." : initTelemetryNotice(mode);
           yield* writeNote(screen, headlineDoc("dim", notice));
           if (target === 0)
             yield* writeNote(
               screen,
               headlineDoc("warn", "No agents selected. AXM will skip agent-specific locations."),
             );
-          return yield* ask(screen, initPlanPrompt(target), {
-            message: confirmSetupPlanMessage(target),
+          return yield* ask(screen, initPlanPrompt(target, pending), {
+            message: confirmSetupPlanMessage(target, pending),
           });
         }).pipe(Effect.mapError(toInteractionFailure)),
       presentAgentScan: (scan) =>
-        writeNote(screen, initAgentScanDoc(scan)).pipe(
+        Effect.gen(function* () {
+          const pending = yield* PendingInstall;
+          const compatible = pending?.skillAgents;
+          if (!compatible) return yield* writeNote(screen, initAgentScanDoc(scan));
+          const detected = [...scan.project, ...scan.workstationOnly];
+          const unavailable = [...detected, ...scan.retiredAgents.map(({ id }) => id)].filter(
+            (id) => !compatible.has(id),
+          );
+          const project = scan.project.filter((id) => compatible.has(id));
+          const others = scan.workstationOnly.filter((id) => compatible.has(id));
+          const detectedNames = (ids: ReadonlyArray<string>) =>
+            ids.length > 5 ? count(ids.length, "agent") : list(ids.map(agentDisplayName));
+          yield* writeNote(screen, [
+            ...(project.length
+              ? headlineDoc("dim", `Detected ${detectedNames(project)} in this project`)
+              : []),
+            ...(others.length
+              ? headlineDoc("dim", `Detected ${detectedNames(others)} on this computer only`)
+              : []),
+            ...(!project.length && !others.length
+              ? headlineDoc(
+                  "dim",
+                  "No compatible agents detected. Choose from the supported agents below.",
+                )
+              : []),
+            ...(unavailable.length === 0
+              ? []
+              : headlineDoc(
+                  "dim",
+                  `${list(unavailable.map(agentDisplayName))} unavailable for ${pending.scope} skills`,
+                )),
+          ]);
+        }).pipe(
           Effect.mapError((cause) =>
             configurationRefused({
               category: "internal",
@@ -165,16 +211,28 @@ export const WorkspaceInitializationInteractionLive = Layer.effect(
             }),
           ),
         ),
-      presentSetupPlan: (rows) =>
-        writeNote(screen, initPlanDoc(rows)).pipe(
-          Effect.mapError((cause) =>
-            configurationRefused({
-              category: "internal",
-              detail: "The initialization plan could not be displayed.",
-              cause,
-            }),
-          ),
-        ),
+      presentSetupPlan: (rows, settings) =>
+        Effect.gen(function* () {
+          const pending = yield* PendingInstall;
+          const plan = initPlanDoc(rows);
+          const content = pending
+            ? [
+                ...headlineDoc("info", `Installation summary for ${pending.source}`),
+                ...plan,
+                ...(yield* pending.preview(settings)),
+                ...headlineDoc("dim", "Workspace setup remains if installation fails."),
+              ]
+            : plan;
+          yield* writeNote(screen, content).pipe(
+            Effect.mapError((cause) =>
+              configurationRefused({
+                category: "internal",
+                detail: "The initialization plan could not be displayed.",
+                cause,
+              }),
+            ),
+          );
+        }),
     } satisfies WorkspaceInitializationInteractionService;
   }),
 );

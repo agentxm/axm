@@ -2,6 +2,6 @@ Updated 1 extension  delivery limited for Cursor, in this project, agents: claud
 
      Extension                     Version          Status    Detail
  ~   @acme/skills/triage           1.9.4 to 2.0.1   updated   8 files, agent_extensions/triage
-     claude-code: available at .claude/skills/triage
-     codex: available at .agents/skills/triage
-     cursor: not updated (project-scoped skills are unsupported)
+     Claude Code: available at .claude/skills/triage
+     Codex: available at .agents/skills/triage
+     Cursor: not updated (project-scoped skills are unsupported)

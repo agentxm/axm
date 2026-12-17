@@ -433,7 +433,6 @@ interface ResolvedSetupInstructions {
 
 const resolveInstructionSetup = <A, E, R>(
   args: {
-    readonly selectedAgents: ReadonlyArray<AgentDescriptor>;
     readonly options: WorkspaceStateOptions;
     readonly existingSettings: Settings;
     readonly workspaceRoot: string;
@@ -457,70 +456,57 @@ const resolveInstructionSetup = <A, E, R>(
       explicit !== undefined && explicit !== false
         ? path.normalize(explicit.fileName)
         : currentInstructionFileName(args.existingSettings);
-    const syncEnabled =
-      explicit !== undefined
-        ? explicit !== false
-        : unattended
-          ? true
-          : Option.isSome(interaction)
-            ? yield* interaction.value.confirmInstructionSync({
-                enabled: defaultSyncEnabled,
-                defaultFileName,
-                targetFiles: [
-                  ...new Set(
-                    args.selectedAgents.flatMap(({ instructions }) => {
-                      const target = resolveInstructionTarget({
-                        instructions,
-                        sourceFileName: defaultFileName,
-                        symlinkSupported: true,
-                      });
-                      return target.action === "write" || target.action === "native"
-                        ? [target.relativeTarget]
-                        : [];
-                    }),
-                  ),
-                ],
-              })
-            : defaultSyncEnabled;
-    if (syncEnabled) yield* validateInstructionSource(args.workspaceRoot, defaultFileName);
-    const asksForSource =
-      syncEnabled && explicit === undefined && !unattended && Option.isSome(interaction);
-    const choose = (supported?: boolean) =>
+    const ask = explicit === undefined && !unattended && Option.isSome(interaction);
+    const enabled = explicit !== undefined ? explicit !== false : unattended || defaultSyncEnabled;
+    const unmanaged: ResolvedSetupInstructions = {
+      enabled: false,
+      fileName: defaultFileName,
+      choices: [],
+      sourcePresence: Option.none(),
+    };
+    if (!ask && !enabled) return yield* use(unmanaged);
+    const validate = validateInstructionSource(args.workspaceRoot, defaultFileName);
+    const readChoices = instructionSourceChoices(args.workspaceRoot, defaultFileName);
+    if (ask) {
+      // An unreadable candidate must not prevent opting out of instruction sync.
+      const observed = yield* validate.pipe(Effect.andThen(readChoices), Effect.result);
+      const selected = yield* interaction.value.selectInstructionSource({
+        enabled,
+        defaultFileName,
+        choices:
+          observed._tag === "Failure"
+            ? []
+            : observed.success.map(({ fileName, exists, lines }) => ({ fileName, exists, lines })),
+      });
+      if (selected === false) return yield* use(unmanaged);
+      if (observed._tag === "Failure") return yield* observed.failure;
+      yield* validateInstructionSource(args.workspaceRoot, selected);
+      return yield* use({
+        enabled: true,
+        fileName: selected,
+        choices: observed.success,
+        // The prompt invalidates the earlier observation.
+        sourcePresence: Option.none(),
+      });
+    }
+    yield* validate;
+    return yield* withInstructionProjectionCapability(args.workspaceRoot, (supported) =>
       Effect.gen(function* () {
-        const choices = syncEnabled
-          ? yield* instructionSourceChoices(args.workspaceRoot, defaultFileName)
-          : [];
-        const selectedFileName = asksForSource
-          ? yield* interaction.value.selectInstructionSource({
-              defaultFileName,
-              choices: choices.map(({ fileName, exists, lines }) => ({ fileName, exists, lines })),
-            })
-          : defaultFileName;
-
-        if (syncEnabled && selectedFileName !== defaultFileName)
-          yield* validateInstructionSource(args.workspaceRoot, selectedFileName);
+        const choices = yield* readChoices;
         return yield* use(
           {
-            enabled: syncEnabled,
-            fileName: selectedFileName,
+            enabled: true,
+            fileName: defaultFileName,
             choices,
-            /**
-             * Whether the selected source exists, as the candidate read just
-             * observed it; none when a prompt has run since that read.
-             */
-            sourcePresence: asksForSource
-              ? Option.none<boolean>()
-              : Option.map(
-                  Array.findFirst(choices, (choice) => choice.fileName === selectedFileName),
-                  (choice) => choice.exists,
-                ),
+            sourcePresence: Option.map(
+              Array.findFirst(choices, (choice) => choice.fileName === defaultFileName),
+              (choice) => choice.exists,
+            ),
           },
           supported,
         );
-      });
-    return yield* syncEnabled && !asksForSource
-      ? withInstructionProjectionCapability(args.workspaceRoot, choose)
-      : choose();
+      }),
+    );
   });
 
 const applyProjectSetup = (args: {
@@ -738,7 +724,6 @@ const configureProjectWorkspace = (args: {
     const { instructionSetup, sourceContent, sourceSeed, instructionPlan } =
       yield* resolveInstructionSetup(
         {
-          selectedAgents,
           options: args.options,
           existingSettings: args.existingSettings,
           workspaceRoot,
@@ -844,7 +829,7 @@ const configureProjectWorkspace = (args: {
     ];
     const presented =
       Option.isSome(interaction) && (!nonInteractive || args.options.preview === true);
-    if (presented) yield* interaction.value.presentSetupPlan(plan);
+    if (presented) yield* interaction.value.presentSetupPlan(plan, settings);
     // Any external interaction retires the lockfile observation from planning.
     const unattended = args.options.yes === true || nonInteractive || Option.isNone(interaction);
     const confirmed =
@@ -937,7 +922,7 @@ const initializeUserWorkspace = (workspaceRoot: string, options: BootstrapOption
       })),
     ];
     if (Option.isSome(interaction) && (!nonInteractive || options.preview === true))
-      yield* interaction.value.presentSetupPlan(plan);
+      yield* interaction.value.presentSetupPlan(plan, settings);
     const confirmed =
       options.preview === true ||
       options.yes === true ||

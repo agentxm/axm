@@ -23,7 +23,7 @@ import {
   suggestionsDoc,
   titleDoc,
 } from "../../screen/index.js";
-import { verdictDoc } from "../../operation-view.js";
+import { agentDisplayName, verdictDoc } from "../../operation-view.js";
 import { projectDirectoryName } from "../../project-name.js";
 
 /**
@@ -109,7 +109,9 @@ const planDetail = (detail: SetupPlanDetail): string => {
       return `Also read at ${detail.concern.otherPath} by ${detail.concern.agentIds.join(", ")}.`;
     case "settings": {
       const agents =
-        detail.agentIds.length === 0 ? "No agents selected" : `Selected ${list(detail.agentIds)}`;
+        detail.agentIds.length === 0
+          ? "No agents selected"
+          : `Selected ${list(detail.agentIds.map(agentDisplayName))}`;
       if (detail.instructionFiles === undefined) return agents;
       return detail.instructionFiles === false
         ? `${agents}. Instruction sync off`
@@ -146,7 +148,9 @@ export const initPlanDoc = (rows: ReadonlyArray<SetupPlanRow>): Lines => [
       const action = planAction(row.action);
       const detail = planDetail(row.detail);
       const consumers =
-        row.detail._tag === "instructionTarget" ? undefined : row.agentIds?.join(", ");
+        row.detail._tag === "instructionTarget"
+          ? undefined
+          : row.agentIds?.map(agentDisplayName).join(", ");
       return {
         mark: action.mark,
         cells: [

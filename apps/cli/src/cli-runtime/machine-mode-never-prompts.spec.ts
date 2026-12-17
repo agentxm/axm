@@ -111,7 +111,6 @@ describe("Machine mode never prompts", () => {
         expect(exit).toEqual(Exit.succeed({ _tag: "ProcessOutcome", exitCode: 2 }));
         expect(context.promptState.selectAgentsCalls).toEqual([]);
         expect(context.promptState.confirmSetupPlanCalls).toEqual([]);
-        expect(context.promptState.confirmInstructionSyncCalls).toEqual([]);
         expect(context.promptState.selectInstructionSourceCalls).toEqual([]);
 
         const entry = context.rendererState.results.at(-1);

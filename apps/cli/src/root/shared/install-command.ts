@@ -1,4 +1,4 @@
-import { writeNote, Output, conditionDoc, headlineDoc, list } from "../../screen/index.js";
+import { writeNote, Output, conditionDoc, headlineDoc, list, count } from "../../screen/index.js";
 /**
  * The command shell every `axm install` route shares.
  *
@@ -14,10 +14,21 @@ import {
   deriveOperationOutcome,
   operationPresentation,
   type CommandInvocationArgument,
+  publicRecoveryValue,
+  recoveryPositional,
 } from "@agentxm/workspace-kernel/operations";
 
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import { CodingAgentRepository } from "@agentxm/workspace-kernel/projection";
+import { WorkspaceLocation, type Settings } from "@agentxm/workspace-kernel/workspace-state";
+import { configurationRefused } from "@agentxm/workspace-features/configuration";
+import {
+  PendingInstall,
+  publicInstallSource,
+  skillLimitations,
+  reviewInstallPlan,
+} from "./install-review.js";
 
 import {
   InstallExtensions,
@@ -131,6 +142,11 @@ const complete = <R, E, PrepareR>(
       withUnrecordedOutputRecovery(recovery),
     );
     yield* showDiagnostics(candidate);
+    const screen = yield* Output;
+    if (!args.preview && !args.firstInstall && !screen.quiet && !screen.machine) {
+      const limitations = skillLimitations(candidate.execution.plan);
+      if (limitations.length > 0) yield* writeNote(screen, limitations);
+    }
 
     const noOpMessage = args.noOpMessage;
     const { resolution, installedSkills, instructionFilesPending } =
@@ -161,6 +177,13 @@ const complete = <R, E, PrepareR>(
 
     // An applied install whose extensions wait on instruction files nobody set
     // up says what settles them rather than look finished.
+    const skillInstall = subjectType === "skill" && outcome === "applied";
+    const limited = resolution.units.some((unit) =>
+      (unit.agentOutcomes ?? unit.artifact?.agentOutcomes ?? []).some(
+        (agent) => agent.outcome === "unsupported",
+      ),
+    );
+    const onlySkill = installedSkills.length === 1 ? installedSkills[0] : undefined;
     const suggestions: ReadonlyArray<FailureSuggestedAction> = instructionFilesPending
       ? [
           {
@@ -170,7 +193,29 @@ const complete = <R, E, PrepareR>(
           },
           ...args.suggestions,
         ]
-      : args.suggestions;
+      : skillInstall
+        ? [
+            limited
+              ? {
+                  description: "Review configured agents",
+                  invocation: { command: ["agents", "list"], arguments: [] },
+                }
+              : onlySkill
+                ? {
+                    description: "Inspect this skill",
+                    invocation: {
+                      command: ["skills", "show"],
+                      arguments: [
+                        recoveryPositional(publicRecoveryValue(onlySkill.ref.skill.name)),
+                      ],
+                    },
+                  }
+                : {
+                    description: "Inspect installed skills",
+                    invocation: { command: ["skills", "list"], arguments: [] },
+                  },
+          ]
+        : args.suggestions;
 
     yield* emitOperationResolution(resolution, {
       recovery,
@@ -211,28 +256,70 @@ const body = <R>(args: InstallCommandArgs<R>) =>
       Effect.mapError(settlingFailure),
     );
     const screen = yield* Output;
-    if (!args.preview) {
-      const pending =
-        selected.kind === "bundled"
-          ? ["@agentxm/skills/axm"]
-          : (selected.kind === "typed" ? [selected.settled] : selected.settled).flatMap((part) => {
-              const refs =
-                "selectedRefs" in part
-                  ? part.selectedRefs
-                  : part.settled.refs.map(({ ref }) => ref);
-              return refs.map(
-                (ref) => `${extensionTypeToPlural[ref.type]}/${extensionRefName(ref)}`,
-              );
-            });
-      yield* writeNote(
-        screen,
-        headlineDoc(
-          "info",
-          `AXM needs a workspace before installing ${list(pending)}. Setup will remain if installation fails.`,
-        ),
+    const refs =
+      selected.kind === "bundled"
+        ? []
+        : (selected.kind === "typed" ? [selected.settled] : selected.settled).flatMap((part) => {
+            const chosen =
+              "selectedRefs" in part ? part.selectedRefs : part.settled.refs.map(({ ref }) => ref);
+            return chosen.map((ref) => ({ type: ref.type, name: extensionRefName(ref) }));
+          });
+    const skills =
+      selected.kind === "bundled" ||
+      (refs.length > 0 && refs.every(({ type }) => type === "skill"));
+    const labels =
+      selected.kind === "bundled"
+        ? ["@agentxm/skills/axm"]
+        : refs.map(({ type, name }) => (skills ? name : `${extensionTypeToPlural[type]}/${name}`));
+    const scope = firstInstall.scope;
+    const subject =
+      labels.length === 1 ? list(labels) : count(labels.length, skills ? "skill" : "extension");
+
+    // Resolve the same scoped adapters as installation, including directory overrides.
+    const location = yield* WorkspaceLocation;
+    const compatible = skills
+      ? yield* Effect.filter(yield* CodingAgentRepository.all, (agent) =>
+          agent.resolveEffectiveSkillsDir({ workspaceRoot: location.baseDir, scope }).pipe(
+            Effect.map((result) => result._tag === "supported"),
+            Effect.mapError(settlingFailure),
+          ),
+        )
+      : undefined;
+    const skillAgents = compatible && new Set(compatible.map((agent) => agent.id));
+
+    // Plan against the proposed settings before setup writes. After approval we
+    // plan afresh against the actual workspace, including any intervening changes.
+    const proposed = (settings: Settings) =>
+      InstallExtensions.plan(args.request, selected).pipe(
+        Effect.mapError(settlingFailure),
+        withWorkspace({
+          scope,
+          allowUninitialized: true,
+          initialSettings: settings,
+        }),
       );
-    }
-    const firstUse = yield* firstInstall.establish;
+    const context = yield* Effect.context<Effect.Services<ReturnType<typeof proposed>>>();
+    const firstUse = yield* firstInstall.establish.pipe(
+      Effect.provideService(PendingInstall, {
+        scope,
+        subject,
+        skillAgents,
+        source:
+          selected.kind === "bundled" ? "Bundled AXM skill" : publicInstallSource(selected.source),
+        preview: (settings) =>
+          proposed(settings).pipe(
+            Effect.provideContext(context),
+            Effect.mapError((cause) =>
+              configurationRefused({
+                category: "validation",
+                detail: failureToAppError(cause).detail,
+                cause,
+              }),
+            ),
+            Effect.flatMap(({ execution }) => reviewInstallPlan(execution.plan, labels)),
+          ),
+      }),
+    );
     const install = complete(args, InstallExtensions.plan(args.request, selected)).pipe(
       withWorkspace(firstUseWorkspace(firstInstall.scope, firstUse)),
     );

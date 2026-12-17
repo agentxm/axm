@@ -445,7 +445,7 @@ const rowChildren = (
           outcome.outcome === "unsupported"
             ? "warn"
             : "dim",
-        text: `${outcome.agentId}: ${agentOutcome(outcome.outcome)}${outcome.path === undefined ? "" : ` at ${outcome.path}`}${outcome.reason === undefined || (!personalSubagent(outcome) && (outcome.outcome === "projected" || outcome.outcome === "current")) ? "" : ` (${cellReason(outcome.reason)})`}`,
+        text: `${agentDisplayName(outcome.agentId)}: ${agentOutcome(outcome.outcome)}${outcome.path === undefined ? "" : ` at ${outcome.path}`}${outcome.reason === undefined || (!personalSubagent(outcome) && (outcome.outcome === "projected" || outcome.outcome === "current")) ? "" : ` (${cellReason(outcome.reason)})`}`,
       }),
     ),
   ];
@@ -1036,56 +1036,101 @@ export const resolutionAgentCoverage = (
 export const agentDisplayName = (id: string): string =>
   isConfigurableAgentId(id) ? AGENT_DESCRIPTORS[id].name : id;
 
-/** Summarize only new, unversioned skills written to one shared directory. */
-const localSkillInstall = (
+/** Collapse only a complete set of identical placements. A renamed skill or
+ * an exceptional placement still needs its exact destination. */
+export const installDestinations = (
+  names: ReadonlyArray<string>,
+  paths: ReadonlyArray<string>,
+): Lines => {
+  const unique = new Set(paths);
+  if (unique.size === 0) return [];
+  const directories = new Set([...unique].map((path) => path.slice(0, path.lastIndexOf("/") + 1)));
+  const shared =
+    names.length > 1 &&
+    directories.size * names.length === unique.size &&
+    [...directories].every(
+      (dir) => dir.length > 0 && names.every((name) => unique.has(dir + name)),
+    );
+  const destinations = shared ? directories : unique;
+  return [textFormat.paragraph({ tone: "dim", text: `In ${list([...destinations])}` })];
+};
+
+/** Compact receipts for new skills with the same observed delivery. Retain the
+ * full ledger for version changes, mixed outcomes and other row details. */
+const skillInstallReceipt = (
   units: ReadonlyArray<ResolvedUnit<unknown>>,
   rows: ReadonlyArray<LedgerRow>,
   locations: ReadonlyArray<NativeLocationOutcome>,
-  coverage: AgentCoverageSummary | undefined,
+  limited: ReadonlyArray<string>,
 ) => {
-  const first = units[0]?.artifact?.path;
-  if (
-    first === undefined ||
-    coverage === undefined ||
-    coverage.agents.length === 0 ||
-    rows.length !== units.length ||
-    locations.length !== units.length
-  )
+  const agents = units[0]?.artifact?.agents;
+  if (!agents || units.length === 0 || rows.length !== units.length || locations.length === 0)
     return undefined;
-  const directory = first.slice(0, first.lastIndexOf("/") + 1);
   if (
-    !directory ||
     !locations.every(
       (location) =>
         location.state === "created" &&
         location.address.kind === "entry" &&
-        location.configuredConsumers.length > 0 &&
         !location.availability.some((entry) => entry.state === "unavailable"),
     )
   )
     return undefined;
+  const delivered = agents.filter(
+    (id) =>
+      !limited.includes(id) &&
+      locations.some((location) => location.configuredConsumers.includes(id)),
+  );
+  if (delivered.length !== agents.length) return undefined;
   const atDestination = nativeLocationPath(locations);
-  const names: Array<string> = [];
+  const names: string[] = [];
   for (const [index, unit] of units.entries()) {
     const row = rows[index];
+    const artifact = unit.artifact;
+    const unsupported = (unit.agentOutcomes ?? artifact?.agentOutcomes ?? []).filter(
+      (agent) => agent.outcome === "unsupported",
+    );
     if (
+      unit.state !== "committed" ||
+      !unit.label.startsWith("skills/") ||
+      !artifact?.agents ||
+      artifact.agents.length !== agents.length ||
+      !artifact.agents.every((id) => agents.includes(id)) ||
       row?.mark !== "create" ||
       row.cells[1] !== ABSENT ||
       row.cells[DETAIL_COLUMN] !== "" ||
-      row.children?.length ||
       row.reason !== undefined ||
-      !unit.label.startsWith("skills/")
+      (row.children?.length ?? 0) !== unsupported.length ||
+      unsupported.length !== limited.length ||
+      !artifactTargetPaths(artifact).every(atDestination)
     )
       return undefined;
-    const name = unit.label.slice("skills/".length);
-    const path = directory + name;
-    if (unit.artifact?.path !== path || !atDestination(path)) return undefined;
-    names.push(name);
+    names.push(unit.label.slice("skills/".length));
   }
-  const subject = names.length === 1 ? `skill ${names[0]}` : count(names.length, "skill");
+  const subject = names.length === 1 ? names[0] : count(names.length, "skill");
+  const audience =
+    limited.length > 0
+      ? `${String(delivered.length)} of ${count(delivered.length + limited.length, "configured agent")}`
+      : list(delivered.map(agentDisplayName));
+  const destinations = units.flatMap((unit) =>
+    unit.artifact ? artifactTargetPaths(unit.artifact) : [],
+  );
   return {
-    claim: `Installed ${subject} for ${list(coverage.agents.map(agentDisplayName))} in ${directory}`,
-    body: names.length === 1 ? [] : [textFormat.paragraph({ text: names.join(", ") })],
+    claim: `Installed ${subject} ${delivered.length ? `for ${audience}` : "in the workspace"}`,
+    body: [
+      ...(names.length > 1 ? [textFormat.paragraph({ text: list(names) })] : []),
+      ...(limited.length > 0
+        ? [
+            ...(delivered.length
+              ? [textFormat.headline({ tone: "ok", text: list(delivered.map(agentDisplayName)) })]
+              : []),
+            textFormat.headline({
+              tone: "warn",
+              text: `${list(limited.map(agentDisplayName))} unavailable for ${units[0]?.artifact?.scope} skills`,
+            }),
+          ]
+        : []),
+      ...installDestinations(names, destinations),
+    ],
   };
 };
 
@@ -1444,11 +1489,10 @@ export const operationDoc = (
     outcome === "applied" &&
     presentation.verb.imperative === "install" &&
     options.message === undefined &&
-    members === 0 &&
-    limitedAgents.length === 0
-      ? localSkillInstall(visible, shared.rows, nativeLocations, coverage)
+    members === 0
+      ? skillInstallReceipt(visible, shared.rows, nativeLocations, limitedAgents)
       : undefined;
-  // Compact installs still owe the native paths unless the headline names the directory.
+  // Compact receipts already include their destinations.
   const destinations =
     quiet || detailed || shortInstall !== undefined || presentation.verb.imperative === "update"
       ? []
@@ -1552,7 +1596,7 @@ export const operationDoc = (
           : verdict,
         [
           ...aside,
-          ...(limitedAgents.length > 0
+          ...(limitedAgents.length > 0 && !shortInstall
             ? [`delivery limited for ${list(limitedAgents.map(agentDisplayName))}`]
             : []),
           ...context,

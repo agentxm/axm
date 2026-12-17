@@ -5,13 +5,13 @@ Previewing initialization  in storefront
 
      Target                     Plan
  +   axm.json                   create
-     Selected claude-code, codex, and
-     cursor
+     Selected Claude Code, Codex, and
+     Cursor
  ~   .gitignore                 update
      AXM runtime and package transaction
      artifacts
  =   AGENTS.md                  keep
-     source: codex
+     source: Codex
  +   CLAUDE.md                  link
      Claude Code
  +   .cursor/rules/agents.mdc   copy

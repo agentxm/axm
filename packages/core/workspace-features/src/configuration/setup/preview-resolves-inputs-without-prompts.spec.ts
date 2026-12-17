@@ -33,7 +33,6 @@ export const specification = defineSpecification({
 const expectNoPrompt = (fixture: SetupFixture): void => {
   const state = fixture.promptState();
   expect(state.selectAgentsCalls).toEqual([]);
-  expect(state.confirmInstructionSyncCalls).toEqual([]);
   expect(state.selectInstructionSourceCalls).toEqual([]);
   expect(state.confirmSetupPlanCalls).toEqual([]);
 };

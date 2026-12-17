@@ -45,7 +45,10 @@ const makeInitTestContext = (opts?: {
       : { confirmSetupPlan: () => Effect.succeed(opts.confirmSetup ?? true) }),
     ...(syncInstructionsOverride === undefined
       ? {}
-      : { confirmInstructionSync: () => Effect.succeed(syncInstructionsOverride) }),
+      : {
+          selectInstructionSource: ({ defaultFileName }) =>
+            Effect.succeed<string | false>(syncInstructionsOverride ? defaultFileName : false),
+        }),
   });
   const configuration = ConfigProvider.layer(
     ConfigProvider.fromEnvRecord(

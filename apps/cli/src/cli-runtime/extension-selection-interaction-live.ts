@@ -9,9 +9,8 @@ import {
   extensionTypeSentenceLabels,
   extensionTypeToPlural,
 } from "@agentxm/extension-model/unstable/extensions";
-import { redactCredentialText } from "@agentxm/host-primitives";
+import { publicInstallSource } from "../root/shared/install-review.js";
 import {
-  credentialFreeLocatorRecoveryValue,
   InstallSelectionCancelled,
   InstallSelectionInteraction,
   InstallSelectionUnavailable,
@@ -149,11 +148,7 @@ export const InstallSelectionLive = Layer.effect(InstallSelectionInteraction)(
             yield* screen.facts,
             screen.promptTheme,
           );
-          const locator = credentialFreeLocatorRecoveryValue(source);
-          const resolved =
-            locator._tag === "Public" && !/\p{Cc}/u.test(locator.value)
-              ? `Resolved ${redactCredentialText(locator.value)}`
-              : "Resolved install source";
+          const resolved = `Resolved ${publicInstallSource(source)}`;
           yield* writeNote(screen, [
             ...(screen.quiet ? [] : headlineDoc("ok", resolved)),
             ...headlineDoc("ok", `Found ${summary}`),

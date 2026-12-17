@@ -12,7 +12,7 @@ export const specification = defineSpecification({
   requirement: "cli/install/first-install-sets-up-the-workspace",
   title: "A first install a person can answer sets the workspace up",
   statement:
-    "Where a prompt can open, an install applied into an uninitialized scope shall, after the person has selected what to install, ask what setup asks — the coding agents the request did not name and, in a project, whether and from which file to manage instruction files — show setup's plan, and on approval set the workspace up before installing into it; a cancelled or empty selection shall ask nothing further, and a cancelled question or declined plan shall write no state.",
+    "Where a prompt can open, an install applied into an uninitialized scope shall, after the person has selected what to install, offer compatible agents for a skill install when none were named, ask in one project instruction choice whether and from which file to manage instructions, show the selected extensions and their planned destinations alongside setup’s plan, and on approval set the workspace up before installing into it. A cancelled or empty selection shall ask nothing further, and a cancelled question or declined plan shall write no state. For new skills AXM shall identify unavailable agents before approval and report the resulting delivery and a relevant inspection command.",
   class: "functional",
   role: "experience",
   goals: ["extension-adoption", "workspace-intent-fidelity"],
@@ -30,20 +30,6 @@ export const specification = defineSpecification({
     "Whether a first install should also offer the official AXM skill that setup seeds is undecided; it installs only what the person selected.",
     "A Skills-manager handoff into an uninitialized scope sets the workspace up the same way, but no example here exercises that route.",
   ],
-  limitations: [
-    {
-      limitation:
-        "The questions are answered through the scripted terminal, which replays keys through the production Effect prompts; the examples do not establish the rendering in a real terminal emulator.",
-      retirementCondition:
-        "Add process-boundary evidence when an interactive terminal harness is allocated to the install route.",
-    },
-    {
-      limitation:
-        "The examples drive the install handler with the first use its command selects where a prompt can open; the command's own choice between setup and the unattended path is exercised only by cli/install/first-install-establishes-minimal-state at the process boundary.",
-      retirementCondition:
-        "Drive the registered install command against a scripted terminal once the command harness can open prompts.",
-    },
-  ],
 });
 
 describe("First install where a person can answer", () => {
@@ -59,8 +45,7 @@ describe("First install where a person can answer", () => {
       const screen = makeTestScreen({ interactive: true });
       screen.state.script.keys.push(
         ["down", "down", "space", "enter"],
-        agentKeys("claude-code"),
-        ["y"],
+        agentKeys("claude-code", "project"),
         ["enter"],
         ["y"],
       );
@@ -69,18 +54,20 @@ describe("First install where a person can answer", () => {
 
       expect(screen.state.script.views).toEqual([
         expect.stringContaining("Select skills to install"),
-        expect.stringContaining("Select agents to configure"),
-        expect.stringContaining("Sync instructions to the selected agents?"),
-        expect.stringContaining("Instructions source"),
-        expect.stringContaining("Initialize workspace for 1 agent?"),
+        expect.stringContaining("Which agents should receive review?"),
+        expect.stringContaining("How should AXM manage project instructions?"),
+        expect.stringContaining("Set up this project and install review?"),
       ]);
       const output = rendered(screen.state);
-      expect(output).toContain("before installing skills/review");
-      expect(output.indexOf("before installing skills/review")).toBeLessThan(
-        output.indexOf("Select agents to configure"),
-      );
+      const review = output.split("Set up this project and install review?")[0];
+      expect(review).toContain("Installation summary");
+      expect(review).toContain(".claude/skills/review");
+      expect(review).toContain("Workspace setup remains if installation fails.");
+      expect(screen.state.script.views[1]).not.toContain("Codemaker");
       expect(output).not.toContain("bundled AXM skill");
-      expect(output).toContain("Initialized workspace for Claude Code");
+      expect(output).toContain("Selected Claude Code");
+      expect(output).toContain("Installed review for Claude Code");
+      expect(output).toContain("axm skills show review");
       const settings: unknown = JSON.parse(fs.readFileSync("axm.json", "utf8"));
       expect(settings).toMatchObject({
         agents: ["claude-code"],
@@ -97,7 +84,7 @@ describe("First install where a person can answer", () => {
   it.effect("skips agents the request named and records a declined instruction choice", () =>
     Effect.gen(function* () {
       const screen = makeTestScreen({ interactive: true });
-      screen.state.script.keys.push(["down", "down", "space", "enter"], ["n"], ["y"]);
+      screen.state.script.keys.push(["down", "down", "space", "enter"], ["up", "enter"], ["y"]);
 
       yield* install(
         writeSource(["review"]),
@@ -107,8 +94,8 @@ describe("First install where a person can answer", () => {
 
       expect(screen.state.script.views).toEqual([
         expect.stringContaining("Select skills to install"),
-        expect.stringContaining("Sync instructions to the selected agents?"),
-        expect.stringContaining("Initialize workspace for 1 agent?"),
+        expect.stringContaining("How should AXM manage project instructions?"),
+        expect.stringContaining("Set up this project and install review?"),
       ]);
       expect(JSON.parse(fs.readFileSync("axm.json", "utf8"))).toMatchObject({
         agents: ["codex"],
@@ -118,13 +105,57 @@ describe("First install where a person can answer", () => {
     }),
   );
 
+  it.effect(
+    "warns about a named incompatible agent before approval and reports partial delivery",
+    () =>
+      Effect.gen(function* () {
+        const screen = makeTestScreen({ interactive: true });
+        screen.state.script.keys.push(["down", "down", "space", "enter"], ["up", "enter"], ["y"]);
+        yield* install(
+          writeSource(["review"]),
+          screen,
+          setUpFirstUse({ scope: "project", agents: ["augment", "codemaker"] }),
+        );
+        const output = rendered(screen.state);
+        expect(output.split("Set up this project and install review?")[0]).toContain(
+          "Skills unavailable for Codemaker",
+        );
+        expect(output).toContain("Installed review for 1 of 2 configured agents");
+        expect(output).toContain("axm agents list");
+        expect(fs.existsSync(".augment/skills/review/SKILL.md")).toBe(true);
+        expect(fs.existsSync(".codemaker/skills/review")).toBe(false);
+      }),
+  );
+
+  it.effect("lets the person leave unreadable instructions alone or stop before setup", () =>
+    Effect.gen(function* () {
+      fs.mkdirSync("AGENTS.md");
+      const source = writeSource(["review"]);
+      const start = (answer: string[]) => {
+        const screen = makeTestScreen({ interactive: true });
+        screen.state.script.keys.push(["down", "down", "space", "enter"], answer, ["y"]);
+        return install(source, screen, setUpFirstUse({ scope: "project", agents: ["codex"] }));
+      };
+
+      const error = yield* start(["enter"]).pipe(Effect.flip);
+      expect(error).toMatchObject({ detail: "Instruction source must be a file" });
+      expect(fs.readdirSync(".")).toEqual(["AGENTS.md"]);
+
+      yield* start(["down", "enter"]);
+      expect(JSON.parse(fs.readFileSync("axm.json", "utf8"))).toMatchObject({
+        instructionFiles: false,
+      });
+      expect(fs.statSync("AGENTS.md").isDirectory()).toBe(true);
+    }),
+  );
+
   it.effect("writes nothing when the setup plan is declined", () =>
     Effect.gen(function* () {
       const screen = makeTestScreen({ interactive: true });
       screen.state.script.keys.push(
         ["down", "down", "space", "enter"],
-        agentKeys("codex"),
-        ["n"],
+        agentKeys("codex", "project"),
+        ["up", "enter"],
         ["n"],
       );
 

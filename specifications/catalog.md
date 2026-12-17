@@ -1751,7 +1751,7 @@ People and agents can find, install, update, and remove reusable extensions acro
 
 - Requirement: `cli/install/first-install-sets-up-the-workspace`
 - Owner: `cli`
-- Statement: Where a prompt can open, an install applied into an uninitialized scope shall, after the person has selected what to install, ask what setup asks — the coding agents the request did not name and, in a project, whether and from which file to manage instruction files — show setup's plan, and on approval set the workspace up before installing into it; a cancelled or empty selection shall ask nothing further, and a cancelled question or declined plan shall write no state.
+- Statement: Where a prompt can open, an install applied into an uninitialized scope shall, after the person has selected what to install, offer compatible agents for a skill install when none were named, ask in one project instruction choice whether and from which file to manage instructions, show the selected extensions and their planned destinations alongside setup’s plan, and on approval set the workspace up before installing into it. A cancelled or empty selection shall ask nothing further, and a cancelled question or declined plan shall write no state. For new skills AXM shall identify unavailable agents before approval and report the resulting delivery and a relevant inspection command.
 - Class: functional
 - Role: experience
 - Product goals: `extension-adoption`, `workspace-intent-fidelity`
@@ -1760,8 +1760,6 @@ People and agents can find, install, update, and remove reusable extensions acro
 - Methods: example
 - Derived from: `cli/install/first-install-establishes-minimal-state`, `cli/setup/first-use-plan-and-migration`
 - Open questions: Whether a first install should also offer the official AXM skill that setup seeds is undecided; it installs only what the person selected.; A Skills-manager handoff into an uninitialized scope sets the workspace up the same way, but no example here exercises that route.
-- Limitation: The questions are answered through the scripted terminal, which replays keys through the production Effect prompts; the examples do not establish the rendering in a real terminal emulator. Retires when: Add process-boundary evidence when an interactive terminal harness is allocated to the install route.
-- Limitation: The examples drive the install handler with the first use its command selects where a prompt can open; the command's own choice between setup and the unattended path is exercised only by cli/install/first-install-establishes-minimal-state at the process boundary. Retires when: Drive the registered install command against a scripted terminal once the command harness can open prompts.
 - Source: [`apps/cli/src/root/install/first-install-sets-up-the-workspace.spec.ts`](../apps/cli/src/root/install/first-install-sets-up-the-workspace.spec.ts)
 
 ##### Install observations follow committed fresh skill acquisitions

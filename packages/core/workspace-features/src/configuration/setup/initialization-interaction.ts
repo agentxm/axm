@@ -1,3 +1,4 @@
+import type { Settings } from "@agentxm/workspace-kernel/workspace-state";
 import * as Data from "effect/Data";
 import * as Schema from "effect/Schema";
 import type { ArtifactChange, OperationRefused } from "@agentxm/workspace-kernel/operations";
@@ -113,15 +114,12 @@ export interface WorkspaceInitializationInteractionService {
     readonly suggestedIds: ReadonlyArray<string>;
     readonly configuredIds: ReadonlyArray<string>;
   }) => Effect.Effect<ReadonlyArray<string>, WorkspaceInitializationCancelled | OperationRefused>;
-  readonly confirmInstructionSync: (options: {
+  readonly selectInstructionSource: (options: {
     readonly enabled: boolean;
     readonly defaultFileName: string;
-    readonly targetFiles: ReadonlyArray<string>;
-  }) => Effect.Effect<boolean, WorkspaceInitializationCancelled | OperationRefused>;
-  readonly selectInstructionSource: (options: {
-    readonly defaultFileName: string;
+    /** Empty when reading the candidates failed. Only opting out can proceed. */
     readonly choices: ReadonlyArray<InstructionSourceChoice>;
-  }) => Effect.Effect<string, WorkspaceInitializationCancelled | OperationRefused>;
+  }) => Effect.Effect<string | false, WorkspaceInitializationCancelled | OperationRefused>;
   readonly confirmSetupPlan: (
     target: number | "instructions",
   ) => Effect.Effect<boolean, WorkspaceInitializationCancelled | OperationRefused>;
@@ -130,6 +128,7 @@ export interface WorkspaceInitializationInteractionService {
   /** Present the setup plan rows before confirmation. */
   readonly presentSetupPlan: (
     rows: ReadonlyArray<SetupPlanRow>,
+    settings: Settings,
   ) => Effect.Effect<void, OperationRefused>;
 }
 

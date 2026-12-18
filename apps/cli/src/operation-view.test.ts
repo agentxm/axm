@@ -152,8 +152,9 @@ describe("a preview with unchanged units", () => {
     expect(text).toContain("retiring");
     expect(text).toContain("@acme/skills/retiring is deprecated: No longer maintained.");
     expect(text).not.toMatch(/steady/u);
-    expect(text.match(/2 unchanged/gu)).toHaveLength(1);
-    expect(text).toContain("--verbose to list");
+    // The row with a warning is listed; only the other is folded and counted.
+    expect(text).toMatch(/1 unchanged\s+--verbose to list/u);
+    expect(text).not.toMatch(/2 unchanged/u);
     expect(text).toMatch(/retiring\s+1\.0\.0\s+unchanged/u);
   });
 

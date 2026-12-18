@@ -97,7 +97,12 @@ import {
 } from "@agentxm/workspace-kernel/locations";
 import { CatalogExtensionTypeSchema } from "@agentxm/extension-model/unstable/extension-types";
 
-import { operationDoc, operationAgentCoverage, unsettledUnits } from "./operation-view.js";
+import {
+  operationDoc,
+  operationAgentCoverage,
+  previewApplies,
+  unsettledUnits,
+} from "./operation-view.js";
 import { currentProjectName } from "./project-name.js";
 import { resolveUserHome } from "@agentxm/workspace-kernel/workspace-state";
 import { emitResult } from "./screen/index.js";
@@ -1076,7 +1081,29 @@ export const operationNextActions = (
 };
 
 /**
- * The `Next` list a settled operation emits for an adapter's suggestions. An
+ * What a preview that found changes offers first: the command it previewed,
+ * without `--preview`. Where apply checks the staged files before replacing
+ * installed ones, the action says so, because that check can still refuse.
+ */
+const applyPreviewedAction = (
+  operationResult: OperationResult<unknown>,
+  recovery: CommandInvocation,
+): FailureSuggestedAction => ({
+  description:
+    operationResult.stagedPermissionCheck === true
+      ? "Apply these changes; AXM checks the downloaded files first and stops if an update would grant new permissions"
+      : "Apply these changes",
+  invocation: {
+    ...recovery,
+    arguments: recovery.arguments.filter(
+      (argument) => argument._tag !== "Switch" || argument.flag !== "--preview",
+    ),
+  },
+});
+
+/**
+ * The `Next` list a settled operation emits for an adapter's suggestions. A
+ * preview that found changes to apply offers to apply them first. An
  * adapter that derives its suggestions from the outcome offers ones that fit
  * it, ahead of everything else; a fixed list is general, so it follows the
  * recoveries, and a failure that changed nothing and names a recovery leaves
@@ -1086,21 +1113,27 @@ export const settledNextActions = (
   operationResult: OperationResult<unknown>,
   outcome: OperationOutcome,
   suggestions: OperationSuggestions | undefined,
+  recovery?: CommandInvocation,
 ): ReadonlyArray<FailureSuggestedAction> => {
   const recoveries = operationRecoveries(operationResult);
+  const apply =
+    outcome === "previewed" && recovery !== undefined && previewApplies(operationResult)
+      ? [applyPreviewedAction(operationResult, recovery)]
+      : [];
   const offered =
     typeof suggestions === "function"
       ? suggestions({ outcome, unsettled: unsettledUnits(operationResult) })
       : (suggestions ?? []);
   // Keep both output modes aligned before scope and directory flags are added.
   const relevant =
-    outcome === "applied" || outcome === "no-op"
+    outcome === "applied" || outcome === "no-op" || apply.length > 0
       ? offered.filter((action) => !sameAction(action, INSPECT_INSTALLED))
       : offered;
-  if (typeof suggestions === "function") return operationNextActions(recoveries, relevant);
+  if (typeof suggestions === "function")
+    return operationNextActions(recoveries, [...apply, ...relevant]);
   const general =
     outcome === "failed" && operationNextActions(recoveries, []).length > 0 ? [] : relevant;
-  return operationNextActions(recoveries, [], general);
+  return operationNextActions(recoveries, apply, general);
 };
 
 /**
@@ -1118,7 +1151,12 @@ export const emitOperationResult = (
     const outcome = deriveOperationOutcome(operationResult);
     const exitCode = operationExitCode(operationResult, outcome);
 
-    const next = settledNextActions(operationResult, outcome, options?.suggestions);
+    const next = settledNextActions(
+      operationResult,
+      outcome,
+      options?.suggestions,
+      options?.recovery,
+    );
     const workspace = yield* currentWorkspaceScoping;
     const { scope, routes, directory } = workspace;
     // The title names the project a command acted in by its directory, so a

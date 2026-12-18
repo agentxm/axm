@@ -1,6 +1,5 @@
 /** Generate the seven typed update routes over one configured workspace sweep. */
 import * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
 import { Param, Argument, Command, Flag } from "effect/cli";
 import type { WorkspaceUpdatableType } from "@agentxm/workspace-features/lifecycle";
 
@@ -63,7 +62,6 @@ export const makePerTypeUpdateCommand = (type: WorkspaceUpdatableType) => {
     }) =>
       handleWorkspaceUpdate({
         planName: `Update ${noun.plural}`,
-        planDescription: Option.some(`Update configured ${noun.plural}`),
         flags: { preview, reinstall },
         selector: { resourceType: type, source, nameFilters: name },
       }).pipe(

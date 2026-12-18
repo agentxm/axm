@@ -231,7 +231,6 @@ export const handleUpdate = (args: RootUpdateHandlerArgs) =>
     onNone: () =>
       handleWorkspaceUpdate({
         planName: "Update configured extensions",
-        planDescription: Option.some("Update configured workspace extensions"),
         flags: { reinstall: args.reinstall, preview: args.preview },
       }),
     onSome: (source) =>

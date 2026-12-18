@@ -1,4 +1,4 @@
-Installed 1 pack and 2 members
+Installed 3 extensions
   in platform-services, for Claude Code
   and Codex
 

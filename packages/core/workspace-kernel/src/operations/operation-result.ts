@@ -21,7 +21,7 @@ import {
   type ExtensionType,
 } from "@agentxm/extension-model/unstable/extensions/common";
 import { stepProposal, successfulStepState } from "./plan.js";
-import { proposesChange, type ProposedChange } from "./artifact-change.js";
+import { proposesChange, type ArtifactChange, type ProposedChange } from "./artifact-change.js";
 import type * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import type { WorkspaceRecoveryEntry } from "../settlement/index.js";
@@ -255,6 +255,12 @@ export interface OperationResult<Output = never> {
   readonly interruption?: OperationInterruption;
   /** A flag-requested divergence check found divergence on a preview. */
   readonly divergence?: boolean;
+  /**
+   * A preview whose replacements come from a source that cannot state the
+   * permissions of its files: apply compares the staged files with the
+   * installed copies and refuses a replacement that would widen them.
+   */
+  readonly stagedPermissionCheck?: boolean;
   /** Observed durable footprint reported by the mutation layers. */
   readonly footprint?: ReadonlyArray<OperationFootprintEntry>;
   readonly recovery?: OperationRecovery;
@@ -455,12 +461,15 @@ export const nestedMembers = (unit: UnitResult<unknown>) => {
   return [...members.values()];
 };
 
-/** Count a shared member once, separately from the top-level settlement units. */
-export const changedMemberCount = (
+/**
+ * Each pack member a set of units changes, keyed once even when two packs
+ * share it, with the change it makes. The top-level units are not members.
+ */
+export const changedMembers = (
   units: ReadonlyArray<UnitResult<unknown>>,
   phase: "proposed" | "committed",
-): number => {
-  const members = new Set<string>();
+): ReadonlyMap<string, ArtifactChange> => {
+  const members = new Map<string, ArtifactChange>();
   for (const unit of units) {
     const changing =
       phase === "proposed"
@@ -469,15 +478,21 @@ export const changedMemberCount = (
     if (!changing || unit.artifact === undefined) continue;
     const { packMembership, packWithdrawal } = unit.artifact;
     if (packMembership !== undefined) {
-      for (const { member } of packMembership.members) members.add(memberKey(member));
+      for (const { member, before, after } of packMembership.members)
+        members.set(
+          memberKey(member),
+          before === null ? "created" : after === null ? "removed" : "updated",
+        );
     } else if (packWithdrawal !== undefined) {
       for (const pack of packWithdrawal)
-        for (const id of pack.removedMembers) members.add(memberKey(id));
+        for (const id of pack.removedMembers) members.set(memberKey(id), "removed");
     } else if (unit.artifact.members !== undefined) {
-      for (const member of nestedMembers(unit)) if (member.changed) members.add(member.id);
+      for (const member of nestedMembers(unit))
+        if (member.changed && !members.has(member.id))
+          members.set(member.id, member.artifact.change);
     }
   }
-  if (members.size === 0) return 0;
+  if (members.size === 0) return members;
   // A manifest edit can be keyed by the member used to request it. The
   // enclosing subject is the Pack whose declaration changes.
   for (const unit of units) {
@@ -488,8 +503,14 @@ export const changedMemberCount = (
       members.delete(memberKey(unit.artifact?.packMembership?.pack ?? unit.id));
     }
   }
-  return members.size;
+  return members;
 };
+
+/** Count a shared member once, separately from the top-level settlement units. */
+export const changedMemberCount = (
+  units: ReadonlyArray<UnitResult<unknown>>,
+  phase: "proposed" | "committed",
+): number => changedMembers(units, phase).size;
 
 /** Identify a step by its stable key, falling back to its label when unkeyed. */
 export const unitIdOf = (step: { readonly key?: string; readonly label: string }): string =>
@@ -652,6 +673,7 @@ export interface MakeOperationResultArgs<Output> {
   readonly failure?: StepFailure | undefined;
   readonly interruption?: OperationInterruption | undefined;
   readonly divergence?: boolean | undefined;
+  readonly stagedPermissionCheck?: boolean | undefined;
   readonly footprint?: ReadonlyArray<OperationFootprintEntry> | undefined;
   readonly recovery?: OperationRecovery | undefined;
   readonly presentation?: OperationPresentation | undefined;
@@ -677,6 +699,7 @@ export const makeOperationResult = <Output = never>(
   ...(args.failure === undefined ? {} : { failure: args.failure }),
   ...(args.interruption === undefined ? {} : { interruption: args.interruption }),
   ...(args.divergence === undefined ? {} : { divergence: args.divergence }),
+  ...(args.stagedPermissionCheck === true ? { stagedPermissionCheck: true } : {}),
   ...(args.footprint === undefined ? {} : { footprint: args.footprint }),
   ...(args.recovery === undefined ? {} : { recovery: args.recovery }),
   ...(args.presentation === undefined ? {} : { presentation: args.presentation }),

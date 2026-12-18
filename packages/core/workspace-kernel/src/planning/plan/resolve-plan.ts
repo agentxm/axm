@@ -172,7 +172,7 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
   const mode = execution.request.mode;
   // Registry selection identifies a release, but only its staged files
   // establish which permissions a replacement would grant.
-  const pendingPermissions =
+  const stagedPermissionCheck =
     mode === "preview" &&
     candidate.plan.jobs.some((job) =>
       job.steps.some(
@@ -181,17 +181,7 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
           acquisitionRefsForStep(step).some((ref) => ref.refType !== "local"),
       ),
     );
-  const candidatePlan = pendingPermissions
-    ? {
-        ...candidate.plan,
-        description: Option.some(
-          [
-            ...Option.toArray(candidate.plan.description),
-            "Apply checks the staged files and refuses replacements that would widen permissions.",
-          ].join("\n"),
-        ),
-      }
-    : candidate.plan;
+  const candidatePlan = candidate.plan;
   // A known refusal can follow live integrity checks in a shared transaction.
   // Present the first known cause without changing apply's ordered checks.
   const forecast = candidatePlan.jobs.map((job) => ({
@@ -220,6 +210,7 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
     preconditions: candidatePlan.preconditions,
     riskConditions: riskConditions.length === 0 ? undefined : riskConditions,
     presentation: candidatePlan.presentation,
+    stagedPermissionCheck,
   };
 
   yield* recordOperationJournal({

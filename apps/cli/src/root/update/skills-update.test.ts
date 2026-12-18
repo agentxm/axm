@@ -27,7 +27,6 @@ const TRIAGE = "triage";
 const skillsUpdate = (args: { readonly names: ReadonlyArray<string>; readonly preview: boolean }) =>
   handleWorkspaceUpdate({
     planName: "Update skills",
-    planDescription: Option.some("Update configured skills"),
     flags: { preview: args.preview },
     selector: {
       resourceType: "skill",

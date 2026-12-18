@@ -1,7 +1,6 @@
 Would sync 4 extensions
-  in this project, 2 installs, 1 update,
-  1 removal, 12 unchanged, --verbose to
-  list, no changes made
+  no changes made, in this project, 2
+  installs, 1 update, 1 removal
 
  +   @acme/skills/standup
      0.4.2, install
@@ -11,3 +10,4 @@ Would sync 4 extensions
      1.9.4 → 2.0.1, update
  -   @legacy/skills/changelog
      0.3.0, remove
+ =   12 unchanged  --verbose to list

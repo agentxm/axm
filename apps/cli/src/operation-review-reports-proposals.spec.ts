@@ -55,7 +55,7 @@ const inline: UnitResult<never> = {
   label: "mcps/inline",
   state: "ready",
   proposal: "not-applicable",
-  message: "Run axm sync to apply inline settings",
+  message: "Set up directly in axm.json, so there is no package to update",
 };
 
 describe("Review of a prepared update", () => {
@@ -158,8 +158,17 @@ describe("Review of a prepared update", () => {
     );
     expect(text).toMatch(/~\s+rules\/selected\s+update/u);
     expect(text).toContain("1 unchanged");
-    expect(text).toMatch(/mcps\/inline\s+not applicable/u);
-    expect(text).toContain("Run axm sync");
+    // A unit the update does not apply to says so in the operation's verb, with
+    // its producer's reason: on its own row where review lists every unit, and
+    // counted and named beneath the ledger otherwise.
+    if (mode === "apply") {
+      expect(text).toMatch(/mcps\/inline\s+not updated\s+Set up directly in axm\.json/u);
+    } else {
+      expect(text).toContain(
+        "1 extension not updated (mcps/inline): set up directly in axm.json, so there is no package to update",
+      );
+      expect(text).not.toMatch(/mcps\/inline\s+not updated/u);
+    }
     expect(text).toMatch(/skills\/other\s+not selected/u);
     expect(text).toMatch(/skills\/unresolved\s+unknown/u);
     expect(text).toMatch(/skills\/blocked\s+blocked/u);
@@ -226,8 +235,9 @@ describe("Review of a prepared update", () => {
         { verbosity: "normal" },
       ),
     );
-    expect(receipt).toContain("not applicable");
-    expect(receipt).toContain("Run axm sync");
+    expect(receipt).toContain(
+      "1 extension not updated (mcps/inline): set up directly in axm.json, so there is no package to update",
+    );
     expect(receipt).not.toContain("not selected");
   });
 

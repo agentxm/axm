@@ -1,5 +1,4 @@
 import * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import { afterEach } from "vitest";
@@ -306,10 +305,7 @@ describe("Update preview purity", () => {
             const resolution = expectResolved(outcome);
             expect(resolution.mode).toBe("preview");
             expect(deriveOperationOutcome(resolution)).toBe("previewed");
-            if (row.type === "skill")
-              expect(Option.getOrUndefined(resolution.description)).toMatch(
-                /^Apply checks .*widen permissions\.$/m,
-              );
+            if (row.type === "skill") expect(resolution.stagedPermissionCheck).toBe(true);
             expect(resolution.units).toContainEqual(
               expect.objectContaining({
                 label: expect.stringContaining(row.name),

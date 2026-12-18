@@ -79,6 +79,7 @@ export {
   UnitStateSchema,
   countUnitStates,
   changedMemberCount,
+  changedMembers,
   extensionFromStepKey,
   nestedMembers,
   summarizeProposals,

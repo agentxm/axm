@@ -196,7 +196,6 @@ describe("Approval-required recovery", () => {
 
         yield* handleWorkspaceUpdate({
           planName: "Update skills",
-          planDescription: Option.some("Update configured skills"),
           flags: { preview: false },
           selector: { resourceType: "skill", source: Option.none(), nameFilters: [] },
         }).pipe(withCommandRoute("skills", "update"), Effect.provide(workspace.layer));

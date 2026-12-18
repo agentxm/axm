@@ -1,4 +1,5 @@
 import * as Effect from "effect/Effect";
+import { SETTINGS_FILENAME } from "@agentxm/extension-model/unstable/workspace-files";
 import { chunksOf } from "effect/Array";
 import { MAX_RESOLUTION_ITEMS } from "@agentxm/registry-protocol/unstable/registry/resolution-metadata";
 import * as Option from "effect/Option";
@@ -254,8 +255,7 @@ const localAssessment = (
   if (node?.authority === "inline")
     return {
       state: "not-applicable",
-      reason:
-        "This server is configured directly in the workspace. Run axm sync to apply its settings.",
+      reason: `Set up directly in ${SETTINGS_FILENAME}, so there is no package to update.`,
     };
   if (item.installed === null)
     return {

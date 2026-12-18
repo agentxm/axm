@@ -85,7 +85,6 @@ const updateSuggestions =
 
 export interface WorkspaceUpdateHandlerArgs {
   readonly planName: string;
-  readonly planDescription: Option.Option<string>;
   readonly flags: WorkspaceUpdateFlags;
   /** A selector to narrow the sweep; omit to update every configured entry. */
   readonly selector?: ConfiguredUpdateSelector;
@@ -115,7 +114,7 @@ const handleWorkspaceUpdateBody = Effect.fn("Update.handleConfigured")(function*
     kind: "configured",
     reinstall: args.flags.reinstall === true,
     planName: args.planName,
-    planDescription: args.planDescription,
+    planDescription: Option.none(),
     ...(args.selector === undefined ? {} : { selector: args.selector }),
   });
 
@@ -124,10 +123,6 @@ const handleWorkspaceUpdateBody = Effect.fn("Update.handleConfigured")(function*
       context: { subjectType: candidate.subjectType, sourceKind: "workspace" },
       planName: args.planName,
       message: candidate.message,
-      ...Option.match(candidate.planDescription, {
-        onNone: () => ({}),
-        onSome: (planDescription) => ({ planDescription }),
-      }),
     });
     return;
   }

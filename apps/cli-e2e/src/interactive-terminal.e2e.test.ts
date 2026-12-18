@@ -159,7 +159,11 @@ describe.skipIf(!ptyIsSupported)("axm prompts under a pseudo-terminal", () => {
     expect(before).toMatch(/Skills\s+draft and review/u);
     expect(before).toMatch(/Workspace changes\s+\+\s+axm\.json\s+Configure Claude Code/u);
     expect(before).toMatch(/Telemetry is off\.\n\n/u);
-    expect(before).toMatch(/AGENTS\.md \(recommended\)\n\n[^\n]*Installation summary/u);
+    // A slower check can paint one progress frame, beside or in place of the
+    // blank line that sets the summary apart.
+    expect(before).toMatch(
+      /AGENTS\.md \(recommended\)\n(?:\n|\n?\r?[\u2800-\u28ff][^\n]*\n)[^\n]*Installation summary/u,
+    );
     expect(before?.match(/Install bundled AXM skill/gu)).toHaveLength(1);
     expect(before).toContain(".claude/skills/");
     // A slower install can emit progress before the receipt.

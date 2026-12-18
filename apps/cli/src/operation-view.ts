@@ -71,6 +71,7 @@ import {
   recoverySwitch,
   countUnitStates,
   changedMemberCount,
+  changedMembers,
   extensionFromStepKey,
   nestedMembers,
   proposesChange,
@@ -153,8 +154,12 @@ const regionModified = (artifact: JobStepArtifact, path: string): boolean =>
     return file === path || file.endsWith(`/${path}`);
   });
 
-/** Whether a path is named once for the whole operation rather than on each row. */
-type SaidOnce = ((path: string) => boolean) | "omit";
+/**
+ * Whether a path is named once for the whole operation rather than on each
+ * row. `omit` leaves a row only its paths edited since AXM last wrote them;
+ * `size` also keeps the count of files the change writes.
+ */
+type SaidOnce = ((path: string) => boolean) | "omit" | "size";
 
 const onEveryRow: SaidOnce = () => false;
 
@@ -186,28 +191,28 @@ const detailCell = (
   extra: ReadonlyArray<string | undefined>,
   saidOnce: SaidOnce = onEveryRow,
 ): string =>
-  saidOnce === "omit"
-    ? joined([
-        ...extra,
-        artifact === undefined
-          ? undefined
-          : artifactPaths(
-              artifact,
-              (path) =>
-                !regionModified(artifact, path) &&
-                !artifact.targets?.some(
-                  (target) => target.path === path && target.lastWrite === "modified",
-                ),
-            ),
-      ])
-    : joined([
-        // A package file count may exclude settings and other listed targets.
-        artifact?.fileCount === undefined || (artifact.targets?.length ?? 0) > artifact.fileCount
-          ? undefined
-          : count(artifact.fileCount, "file"),
-        ...extra,
-        artifact === undefined ? undefined : artifactPaths(artifact, saidOnce),
-      ]);
+  joined([
+    // A package file count may exclude settings and other listed targets.
+    saidOnce === "omit" ||
+    artifact?.fileCount === undefined ||
+    (artifact.targets?.length ?? 0) > artifact.fileCount
+      ? undefined
+      : count(artifact.fileCount, "file"),
+    ...extra,
+    artifact === undefined
+      ? undefined
+      : artifactPaths(
+          artifact,
+          saidOnce === "omit" || saidOnce === "size" ? unmodifiedPath(artifact) : saidOnce,
+        ),
+  ]);
+
+/** Whether a path holds nothing edited since AXM last wrote it. */
+const unmodifiedPath =
+  (artifact: JobStepArtifact) =>
+  (path: string): boolean =>
+    !regionModified(artifact, path) &&
+    !artifact.targets?.some((target) => target.path === path && target.lastWrite === "modified");
 
 /**
  * What a location policy means to a reader. A policy this view has no words
@@ -363,6 +368,51 @@ const MEMBER_COLUMNS: ReadonlyArray<LedgerColumn> = [
   { header: "", role: "fixed", priority: "required" },
 ];
 
+/** The words a closure's headline counts each kind of change with. */
+const CLOSURE_CHANGES = [
+  { change: "created", imperative: "install", past: "installed" },
+  { change: "updated", imperative: "update", past: "updated" },
+  { change: "removed", imperative: "remove", past: "removed" },
+] as const;
+
+/**
+ * A closure's headline: every extension it changes, whether a command
+ * selected it or a pack reached it, counted once by the change it makes. A
+ * single kind of change reads in the operation's own verb; mixed kinds name
+ * each, so a pack update that adds members does not call them updates.
+ */
+const closureClaim = (
+  presentation: OperationPresentation,
+  units: ReadonlyArray<UnitResult<unknown>>,
+  phase: "preview" | "apply" | "settled",
+): string => {
+  const settled = phase === "settled";
+  const tally = new Map<JobStepArtifact["change"], number>();
+  const add = (change: JobStepArtifact["change"] | undefined) => {
+    if (change !== undefined && change !== "unchanged")
+      tally.set(change, (tally.get(change) ?? 0) + 1);
+  };
+  for (const unit of units) {
+    if (settled ? unit.state !== "committed" : unit.state !== "ready") continue;
+    const change = settled ? unit.artifact?.change : unit.proposal;
+    if (change === "created" || change === "updated" || change === "removed") add(change);
+  }
+  for (const change of changedMembers(units, settled ? "committed" : "proposed").values())
+    add(change);
+  const total = [...tally.values()].reduce((sum, n) => sum + n, 0);
+  const lead = settled
+    ? presentation.verb.past
+    : `${phase === "preview" ? "Would" : "Ready to"} ${presentation.verb.imperative}`;
+  const kinds = CLOSURE_CHANGES.filter(({ change }) => tally.has(change));
+  if (kinds.length <= 1) return `${lead} ${count(total, "extension")}`;
+  const parts = kinds.map(
+    ({ change, imperative, past }) =>
+      `${settled ? past : imperative} ${String(tally.get(change) ?? 0)}`,
+  );
+  const phrase = parts.join(" and ");
+  return `${settled ? capitalized(phrase) : `${phase === "preview" ? "Would" : "Ready to"} ${phrase}`} ${total === 1 ? "extension" : "extensions"}`;
+};
+
 // One atomic operation can edit several members or withdraw several packs.
 // Count the requested subjects once, even when two packs share an extension.
 const packClaim = (
@@ -375,6 +425,11 @@ const packClaim = (
   const verb =
     phase === "settled" ? presentation.verb.past : `${prefix} ${presentation.verb.imperative}`;
   const unit = units.length === 1 ? units[0] : undefined;
+  const editsPacks = units.some(
+    (each) =>
+      each.artifact?.packMembership !== undefined || each.artifact?.packWithdrawal !== undefined,
+  );
+  if (changes.members > 0 && !editsPacks) return closureClaim(presentation, units, phase);
   if (
     changes.members > 0 &&
     unit?.artifact?.packMembership === undefined &&
@@ -386,7 +441,8 @@ const packClaim = (
     const direct = pack
       ? count(changes.direct, "pack")
       : count(changes.direct, presentation.subject.singular, presentation.subject.plural);
-    return `${verb} ${direct} and ${count(changes.members, "member")}`;
+    // Beside other kinds of extension, "member" alone does not say of what.
+    return `${verb} ${direct} and ${count(changes.members, pack ? "member" : "pack member")}`;
   }
   if (unit?.artifact === undefined) return undefined;
   const artifact = unit.artifact;
@@ -681,7 +737,22 @@ type Settlement =
   | { readonly _tag: "rolled-back-in-flight" }
   | { readonly _tag: "state"; readonly state: UnitState };
 
-const NOT_APPLICABLE = "not applicable";
+/**
+ * What a row says for a unit the operation does not apply to, in the
+ * operation's own verb: `not updated` tells a reader what did not happen,
+ * where a category such as `not applicable` leaves them to guess why it
+ * matters. The producer's reason says why.
+ */
+const notApplied = (presentation: OperationPresentation): string =>
+  `not ${presentation.verb.past.toLowerCase()}`;
+
+/** A unit the operation leaves alone because it does not apply to it. */
+const inapplicable = (unit: UnitResult<unknown>): boolean =>
+  unit.proposal === "not-applicable" && (unit.state === "ready" || unit.state === "skipped");
+
+/** A reason set after a colon reads as the rest of the sentence. */
+const continuedReason = (reason: string): string =>
+  /^[A-Z][a-z]/u.test(reason) ? reason.charAt(0).toLowerCase() + reason.slice(1) : reason;
 
 /** States whose unit did not settle as planned, so its message is the reason why. */
 const UNSETTLED: ReadonlySet<UnitState> = new Set([
@@ -872,6 +943,17 @@ const settlementOf = (
 /** Where the version and the detail sit in the columns plan and result ledgers share. */
 const DETAIL_COLUMN = 3;
 
+/**
+ * The order a closure's members read in: what it adds, then what it changes,
+ * each by name.
+ */
+const MEMBER_ORDER: ReadonlyArray<JobStepArtifact["change"]> = [
+  "created",
+  "updated",
+  "removed",
+  "unchanged",
+];
+
 /** Present the same closure beneath its parent in review and in the receipt. */
 const withMemberRows = (
   row: LedgerRow,
@@ -881,7 +963,11 @@ const withMemberRows = (
   saidOnce: SaidOnce,
   owners: Map<string, string>,
 ): ReadonlyArray<LedgerRow> => {
-  const members = nestedMembers(unit).filter((member) => detailed || member.changed);
+  const rank = (member: ReturnType<typeof nestedMembers>[number]) =>
+    MEMBER_ORDER.indexOf(member.changed ? member.artifact.change : "unchanged");
+  const members = nestedMembers(unit)
+    .filter((member) => detailed || member.changed)
+    .sort((a, b) => rank(a) - rank(b) || a.label.localeCompare(b.label));
   if (members.length === 0) return [row];
   return [
     { ...row, cells: row.cells.map((cell, index) => (index === DETAIL_COLUMN ? "" : cell)) },
@@ -995,7 +1081,10 @@ const resultRow = (
         };
       }
       case "not-applicable":
-        return { mark: "info", cells: [name, version, statusWord(settlement), unit.message ?? ""] };
+        return {
+          mark: "info",
+          cells: [name, version, statusWord(settlement, presentation), unit.message ?? ""],
+        };
       case "not-tried":
         // Nothing happened to it, so there is nothing to detail; why it was
         // never reached is the reason line beneath it.
@@ -1041,7 +1130,7 @@ const planStatus = (
     case "unknown":
       return { mark: "info", word: "unknown" };
     case "not-applicable":
-      return { mark: "info", word: NOT_APPLICABLE };
+      return { mark: "info", word: notApplied(presentation) };
     case "skipped":
       return { mark: unitStateChange("skipped"), word: unitState("skipped") };
     default:
@@ -1100,24 +1189,33 @@ const planRows = (
           [artifact === undefined && unit.state === "ready" ? unit.message : undefined],
           !detailed && artifact?.retainedByPacks !== undefined
             ? "omit"
-            : !detailed && changing && artifact !== undefined && reason === undefined
-              ? (path) =>
-                  (destinations.some((directory) => path.startsWith(directory)) ||
-                    (presentation.verb.imperative === "sync" &&
-                      path.startsWith("agent_extensions/") &&
-                      !artifact.targets?.length)) &&
-                  !regionModified(artifact, path) &&
-                  !artifact.targets?.some(
-                    (target) => target.path === path && target.lastWrite === "modified",
-                  )
-              : onEveryRow,
+            : // An update rewrites files a reader already has; how much it
+              // writes is the news, and verbose level names where.
+              !detailed &&
+                changing &&
+                reason === undefined &&
+                presentation.verb.imperative === "update"
+              ? "size"
+              : !detailed && changing && artifact !== undefined && reason === undefined
+                ? (path) =>
+                    (destinations.some((directory) => path.startsWith(directory)) ||
+                      (presentation.verb.imperative === "sync" &&
+                        path.startsWith("agent_extensions/") &&
+                        !artifact.targets?.length)) &&
+                    !regionModified(artifact, path) &&
+                    !artifact.targets?.some(
+                      (target) => target.path === path && target.lastWrite === "modified",
+                    )
+                : onEveryRow,
         ),
       ],
       ...(reason === undefined ? {} : { reason }),
     },
     rowChildren(unit, detailed),
   );
-  return changing ? withMemberRows(row, unit, detailed, "plan", onEveryRow, owners) : [row];
+  return changing
+    ? withMemberRows(row, unit, detailed, "plan", detailed ? onEveryRow : "size", owners)
+    : [row];
 };
 
 /**
@@ -1149,6 +1247,8 @@ interface FoldGroup {
   readonly mark: LedgerFold["mark"];
   readonly count: number;
   readonly noun: string;
+  /** Whether the line names the flag that lists the folded rows. */
+  readonly hint?: boolean;
 }
 
 /**
@@ -1162,6 +1262,42 @@ const untriedFold = (presentation: OperationPresentation, untried: number): Fold
   count: untried,
   noun: `${subjectNoun(presentation, untried)} ${NOT_TRIED}`,
 });
+
+/** The most units a fold line names in place of the flag that lists them. */
+const FOLD_NAMES = 3;
+
+/**
+ * The units an operation does not apply to, counted beneath the ledger with
+ * the reason their producer gave. Their rows would only repeat that nothing
+ * happens to them, so units that share a reason share a line, which names a
+ * few of them itself and leaves more to verbose level.
+ */
+const inapplicableFolds = (
+  units: ReadonlyArray<UnitResult<unknown>>,
+  presentation: OperationPresentation,
+): ReadonlyArray<FoldGroup> => {
+  const byReason = new Map<string, ReadonlyArray<string>>();
+  for (const unit of units) {
+    const reason = unit.message === undefined ? "" : cellReason(unit.message);
+    byReason.set(reason, [...(byReason.get(reason) ?? []), unitName(unit)]);
+  }
+  return [...byReason].map(([reason, names]) => {
+    const named = names.length <= FOLD_NAMES;
+    const noun = `${subjectNoun(presentation, names.length)} ${notApplied(presentation)}${
+      named ? ` (${[...names].sort((a, b) => a.localeCompare(b)).join(", ")})` : ""
+    }`;
+    return {
+      mark: "info",
+      count: names.length,
+      noun: reason === "" ? noun : `${noun}: ${continuedReason(reason)}`,
+      hint: !named,
+    };
+  });
+};
+
+/** The unchanged units a plan leaves out of its ledger, counted on one line. */
+const unchangedFold = (unchanged: number): ReadonlyArray<FoldGroup> =>
+  unchanged === 0 ? [] : [{ mark: "unchanged", count: unchanged, noun: unitState("unchanged") }];
 
 /**
  * Each group folds into its own line to keep both counts visible.
@@ -1179,7 +1315,9 @@ const foldedLedger = (
       ...(folds.length === 0
         ? {}
         : {
-            folds: folds.map((fold): LedgerFold => ({ ...fold, hint: FOLD_HINT })),
+            folds: folds.map(({ hint, ...fold }): LedgerFold =>
+              hint === false ? fold : { ...fold, hint: FOLD_HINT },
+            ),
           }),
     }),
   ];
@@ -1475,7 +1613,7 @@ const skillPlacement = (
 };
 
 /** The word a result row's status column says for a unit, whatever its settlement. */
-const statusWord = (settlement: Settlement): string => {
+const statusWord = (settlement: Settlement, presentation: OperationPresentation): string => {
   switch (settlement._tag) {
     case "changed":
       // The row says what the change was, so the tally that counts the row
@@ -1483,7 +1621,7 @@ const statusWord = (settlement: Settlement): string => {
       // `updated` asks a reader to work out that they are the same five.
       return artifactChange(settlement.artifact.change);
     case "not-applicable":
-      return NOT_APPLICABLE;
+      return notApplied(presentation);
     case "not-tried":
       return NOT_TRIED;
     case "rolled-back-in-flight":
@@ -1494,7 +1632,7 @@ const statusWord = (settlement: Settlement): string => {
 };
 
 /** The settlements a verdict's aside counts, in the order it names them. */
-const TALLIED: ReadonlyArray<string> = [
+const tallied = (presentation: OperationPresentation): ReadonlyArray<string> => [
   artifactChange("created"),
   artifactChange("updated"),
   artifactChange("removed"),
@@ -1505,7 +1643,7 @@ const TALLIED: ReadonlyArray<string> = [
   NOT_TRIED,
   unitState("unchanged"),
   unitState("skipped"),
-  NOT_APPLICABLE,
+  notApplied(presentation),
   unitState("planned"),
   unitState("ready"),
   unitState("cancelled"),
@@ -1515,7 +1653,8 @@ const TALLIED: ReadonlyArray<string> = [
 /**
  * The counts a verdict carries as its aside — how much, never what happened
  * — tallied the way the rows read, so a unit the operation stopped before
- * counts as not tried rather than blocked. An outcome that exits non-zero
+ * counts as not tried rather than blocked. A unit a fold line beneath the
+ * ledger already counts is not counted again. An outcome that exits non-zero
  * adds the exit code a script will see.
  */
 const verdictAside = (
@@ -1523,16 +1662,18 @@ const verdictAside = (
   mode: "preview" | "apply",
   outcome: ReturnType<typeof deriveOperationOutcome>,
   exitCode: number,
+  presentation: OperationPresentation,
+  folded: (unit: UnitResult<unknown>) => boolean,
 ): ReadonlyArray<string> => {
   const tallies = new Map<string, number>();
   for (const unit of units) {
     // The successful headline already counts each commit.
-    if (outcome === "applied" && unit.state === "committed") continue;
-    const word = statusWord(settlementOf(unit, mode));
+    if ((outcome === "applied" && unit.state === "committed") || folded(unit)) continue;
+    const word = statusWord(settlementOf(unit, mode), presentation);
     tallies.set(word, (tallies.get(word) ?? 0) + 1);
   }
   return [
-    ...TALLIED.map((word) => {
+    ...tallied(presentation).map((word) => {
       const value = tallies.get(word);
       return value === undefined ? undefined : `${String(value)} ${word}`;
     }),
@@ -1626,6 +1767,16 @@ const reviewPresentation = (
     : presentation;
 };
 
+/**
+ * Whether a preview found changes that applying would make: a unit ready to
+ * change, and nothing blocked or failed that would stop the apply.
+ */
+export const previewApplies = (operationResult: OperationResult<unknown>): boolean =>
+  operationResult.mode === "preview" &&
+  operationResult.units.some((unit) => unit.state === "ready" && proposesChange(unit.proposal)) &&
+  !operationResult.units.some((unit) => unit.state === "blocked" || unit.state === "failed") &&
+  !(operationResult.riskConditions ?? []).some((risk) => risk.level === "blocked");
+
 export interface OperationDocOptions {
   readonly invocation?: CommandInvocation;
   readonly verbosity: VerbosityLevel;
@@ -1676,7 +1827,9 @@ export const operationDoc = (
       ...(retained && !ledgerViewPolicy(options.verbosity).detailed
         ? [textFormat.paragraph({ tone: "dim", text: DETAIL_HINT })]
         : []),
-      ...(retained || diverged || obstructed ? suggestionsDoc(options.suggestions) : []),
+      ...(retained || diverged || obstructed || previewApplies(operationResult)
+        ? suggestionsDoc(options.suggestions)
+        : []),
     ];
   }
   const counts = countUnitStates(operationResult.units);
@@ -1729,9 +1882,11 @@ export const operationDoc = (
     ]),
   ];
   const needsAttention = (unit: UnitResult<unknown>) =>
-    unit.artifact?.retainedByPacks !== undefined ||
-    (unit.state === "skipped" && unit.proposal === "not-applicable") ||
-    exceptions(unit).length > 0;
+    unit.artifact?.retainedByPacks !== undefined || exceptions(unit).length > 0;
+  // Units the operation does not apply to are counted beneath the ledger with
+  // their reason, and listed only for a reader who asked for every row.
+  const folded = (unit: UnitResult<unknown>) =>
+    !detailed && !quiet && unit.state === "skipped" && inapplicable(unit);
   const secondary = (unit: UnitResult<unknown>) =>
     (unit.state === "unchanged" || unit.state === "skipped") && !needsAttention(unit);
   const visible = operationResult.units.filter(
@@ -1824,11 +1979,10 @@ export const operationDoc = (
     referenceOf(unit).some((ref) => ref.state === "unknown" && ref.path === unitName(unit)),
   );
   const ledger = [
-    ...foldedLedger(
-      columns,
-      shared.rows,
-      untried.length === 0 || nameRemaining ? [] : [untriedFold(presentation, untried.length)],
-    ),
+    ...foldedLedger(columns, shared.rows, [
+      ...(untried.length === 0 || nameRemaining ? [] : [untriedFold(presentation, untried.length)]),
+      ...inapplicableFolds(operationResult.units.filter(folded), presentation),
+    ]),
     ...(nameRemaining && !namedByLocation
       ? [
           textFormat.callout({
@@ -1866,6 +2020,8 @@ export const operationDoc = (
     operationResult.mode,
     outcome,
     operationExitCode(operationResult, outcome),
+    presentation,
+    folded,
   );
 
   const where = titleCoverage(operationResult.units);
@@ -2121,11 +2277,13 @@ export const planDoc = (
     ? units
     : units.filter(
         (unit) =>
-          unit.state !== "ready" ||
-          unit.proposal !== "unchanged" ||
-          unit.artifact?.retainedByPacks !== undefined ||
-          (unit.warnings?.length ?? 0) > 0,
+          !inapplicable(unit) &&
+          (unit.state !== "ready" ||
+            unit.proposal !== "unchanged" ||
+            unit.artifact?.retainedByPacks !== undefined ||
+            (unit.warnings?.length ?? 0) > 0),
       );
+  const folded = detailed ? [] : units.filter(inapplicable);
   const changeCounts = (["created", "updated", "removed"] as const).flatMap((change) => {
     const n = summary[change];
     return n === 0
@@ -2133,22 +2291,27 @@ export const planDoc = (
       : [count(n, change === "created" ? "install" : change === "updated" ? "update" : "removal")];
   });
   const where = titleCoverage(units);
+  // Unchanged units the ledger leaves out are counted on a line of their own
+  // beneath it, which names the flag that lists them; the verdict counts
+  // them only where there is no ledger to hold that line.
+  const unlisted = listed.length === 0 ? 0 : units.length - listed.length - folded.length;
   const aside = factParts([
-    ...(mode === "preview" && where.scope !== undefined ? [scopePhrase(where.scope)] : []),
-    ...(mode === "preview" && where.agents !== undefined ? [`for ${list(where.agents)}`] : []),
-    ...(changeCounts.length > 1 ? changeCounts : []),
-    summary.unchanged === 0 ? undefined : `${String(summary.unchanged)} ${unitState("unchanged")}`,
-    listed.length > 0 && listed.length < units.length ? FOLD_HINT : undefined,
-    summary.skipped === 0 ? undefined : `${String(summary.skipped)} ${unitState("skipped")}`,
-    summary.notApplicable === 0 ? undefined : `${String(summary.notApplicable)} ${NOT_APPLICABLE}`,
-    summary.unknown === 0 ? undefined : `${String(summary.unknown)} unknown`,
-    warnings === 0 ? undefined : count(warnings, "warning"),
-    errors === 0 ? undefined : count(errors, "error"),
+    // A preview says first that it changed nothing; where it is, then what.
     mode === "preview"
       ? summary.unchanged === units.length
         ? "preview only"
         : NO_CHANGES_MADE
       : undefined,
+    ...(mode === "preview" && where.scope !== undefined ? [scopePhrase(where.scope)] : []),
+    ...(mode === "preview" && where.agents !== undefined ? [`for ${list(where.agents)}`] : []),
+    ...(changeCounts.length > 1 ? changeCounts : []),
+    summary.unchanged === 0 || unlisted > 0
+      ? undefined
+      : `${String(summary.unchanged)} ${unitState("unchanged")}`,
+    summary.skipped === 0 ? undefined : `${String(summary.skipped)} ${unitState("skipped")}`,
+    summary.unknown === 0 ? undefined : `${String(summary.unknown)} unknown`,
+    warnings === 0 ? undefined : count(warnings, "warning"),
+    errors === 0 ? undefined : count(errors, "error"),
   ]);
   const destinations =
     !detailed && presentation.verb.imperative === "install" ? sharedSkillPaths(listed) : [];
@@ -2156,7 +2319,7 @@ export const planDoc = (
   const ledger = foldedLedger(
     ledgerColumns(presentation, "Plan"),
     listed.flatMap((unit) => planRows(unit, presentation, detailed, destinations, owners)),
-    [],
+    [...unchangedFold(unlisted), ...inapplicableFolds(folded, presentation)],
   );
   const claim =
     errors > 0 && summary.changing === 0

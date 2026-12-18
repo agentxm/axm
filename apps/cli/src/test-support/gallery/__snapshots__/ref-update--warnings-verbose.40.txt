@@ -1,4 +1,4 @@
-Updated 2 extensions and 2 members
+Updated 4 extensions
   27 unchanged, 3 not selected, in
   storefront, for Claude Code, Codex,
   Grok Build, OpenCode, and Cursor
@@ -10,11 +10,6 @@ Updated 2 extensions and 2 members
      knowledge/development
  ~   @acme/packs/maintenance
      0.3.0, updated
- =     rules/complexity
-       0.1.0, unchanged, 3 files,
-       agent_extensions/
-       registry.agentxm.ai/rules/
-       complexity
  ~     skills/prune
        0.2.2, updated, 3 files,
        agent_extensions/
@@ -24,6 +19,11 @@ Updated 2 extensions and 2 members
        agent_extensions/
        registry.agentxm.ai/skills/
        simplify
+ =     rules/complexity
+       0.1.0, unchanged, 3 files,
+       agent_extensions/
+       registry.agentxm.ai/rules/
+       complexity
 
  ▲   4 deprecated extensions
      @acme/skills/audit, use

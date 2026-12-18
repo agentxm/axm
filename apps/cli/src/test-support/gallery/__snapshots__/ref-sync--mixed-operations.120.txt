@@ -1,8 +1,8 @@
-Would sync 4 extensions
-  in this project, 2 installs, 1 update, 1 removal, 12 unchanged, --verbose to list, no changes made
+Would sync 4 extensions  no changes made, in this project, 2 installs, 1 update, 1 removal
 
      Extension                     Version          Plan      Detail
  +   @acme/skills/standup          0.4.2            install
  +   github                        -                install   2 files
  ~   @acme/skills/triage           1.9.4 → 2.0.1    update
  -   @legacy/skills/changelog      0.3.0            remove
+ =   12 unchanged  --verbose to list

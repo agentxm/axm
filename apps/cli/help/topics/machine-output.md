@@ -161,6 +161,8 @@ For a replacement, `ready` means the planning checks passed. A Registry
 release digest cannot establish the permissions of the files inside the
 archive. Apply compares the staged files with the installed copies and
 refuses to widen permissions. Handle that conflict even after a successful preview.
+A preview that proposes changes and found nothing blocking lists the command
+that applies them as its first suggestion.
 
 A repeat install that previously repaired an edited or partial package now
 reports `conflict`. Check the error document's `code`, or the plan's

@@ -16,7 +16,7 @@ export const specification = defineSpecification({
   requirement: "cli/pack-operations-name-affected-members",
   title: "Pack changes distinguish membership edits, package removals and retained extensions",
   statement:
-    "Preview and successful completion shall count changed members separately from packs, count a shared member only once, name the affected packs and members, and explain which remaining packs require an extension that an uninstall keeps.",
+    "Preview and successful completion shall count each extension a pack closure changes once by the change it makes, whether the command selected it or a pack reached it, count a shared member only once, count the members a membership edit or withdrawal affects separately from the pack, name the affected packs and members, and explain which remaining packs require an extension that an uninstall keeps.",
   class: "functional",
   role: "experience",
   goals: ["extension-adoption", "workspace-intent-fidelity"],
@@ -125,8 +125,8 @@ describe("Pack operations", () => {
         },
       })),
     );
-    expect(preview).toContain("Would update 2 packs and 1 member");
-    expect(receipt).toContain("Updated 2 packs and 1 member");
+    expect(preview).toContain("Would update 3 extensions");
+    expect(receipt).toContain("Updated 3 extensions");
     for (const text of [preview, receipt]) {
       expect(text.match(/2\.0\.0/gu)).toHaveLength(1);
       expect(text).toMatch(/shared\s+with @acme\/packs\/team/u);
@@ -135,6 +135,30 @@ describe("Pack operations", () => {
       expect(text).toContain("@acme/skills/review");
       expect(text).not.toContain("@acme/rules/style");
     }
+  });
+
+  it("names each kind of change when a pack update also adds members", () => {
+    const presentation = operationPresentation(
+      { imperative: "update", past: "Updated", gerund: "Updating" },
+      "pack",
+    );
+    const { preview, receipt } = renderOperation(presentation, [
+      {
+        label: "@acme/packs/tools",
+        artifact: {
+          path: "packs/tools",
+          scope: "project",
+          change: "updated",
+          members: [
+            aPackMember("pack:@acme/tools", "@acme/packs/tools", "updated", "2.0.0"),
+            aPackMember("skill:review", "@acme/skills/review", "updated", "2.0.0"),
+            aPackMember("skill:triage", "@acme/skills/triage", "created", "1.0.0"),
+          ],
+        },
+      },
+    ]);
+    expect(preview).toContain("Would install 1 and update 2 extensions");
+    expect(receipt).toContain("Installed 1 and updated 2 extensions");
   });
 
   it("counts overlapping closures once and distinguishes members that stay", () => {

@@ -238,7 +238,6 @@ const blockedForms: ReadonlyArray<{
       handleWorkspaceUpdate({
         selector: { resourceType: "skill", source: Option.none(), nameFilters: [] },
         planName: "Update skills",
-        planDescription: Option.some("Update configured skills"),
         flags: { preview: false },
       }).pipe(Effect.provide(workspace.layer)),
   },

@@ -3,8 +3,8 @@
   "owner": "@craigsmitham",
   "type": "skill",
   "name": "simplify",
-  "version": "0.2.1",
-  "description": "Simplify a supported capability by reducing the concepts a contributor must understand and the decisions they must change in multiple places.",
+  "version": "0.3.0",
+  "description": "Simplify a codebase or specified scope by reducing the complexity required to understand, use, and change its supported capabilities.",
   "keywords": [
     "simplification",
     "maintenance burden",

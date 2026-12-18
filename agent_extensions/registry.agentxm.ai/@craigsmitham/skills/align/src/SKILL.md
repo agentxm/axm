@@ -4,17 +4,55 @@ description: Align a codebase or a specified part with supplied or identified re
 disable-model-invocation: true
 ---
 
-Align the requested scope with the applicable requirements and guidance:
-its behavior, structure, and constraints should satisfy mandatory
-requirements and reflect the intent of recommendations, with justified
-departures made explicit.
+Alignment brings the subject into agreement with applicable requirements
+and guidance while respecting their intent, authority, and permitted
+variation.
 
-For opportunity questions, assess candidates and their tradeoffs without
-implementing them. For change requests, carry the requested outcome through
-implementation and verification within the authorized scope.
+## Desired outcomes
 
-Respect the sources' scope, authority, and permitted variation. Preserve
-existing obligations that the alignment does not supersede.
+- **Conformance.** The subject satisfies applicable mandatory
+  requirements within the requested scope.
 
-The result should have evidence supporting its claimed alignment, with
-remaining discrepancies, unresolved conflicts, and uncertainty made clear.
+- **Fidelity to intent.** Behavior, structure, and design decisions
+  reflect the purposes and principles behind the applicable guidance.
+
+- **Consistency.** Related parts of the subject interpret and apply
+  the same requirements coherently. Meaningful differences in context
+  justify differences in application.
+
+- **Appropriate discretion.** Recommendations retain their advisory
+  character, optional choices remain optional, and implementation
+  freedom is preserved wherever the references permit it.
+
+- **Preserved obligations.** Existing commitments remain satisfied
+  unless an authoritative change supersedes them.
+
+- **Visible discrepancies.** Departures, exceptions, conflicting
+  requirements, and unresolved ambiguities are explicit. The basis
+  and authority for accepted exceptions are clear.
+
+- **Demonstrable alignment.** Evidence supports the claimed agreement
+  between the subject and its references, including the behavior and
+  constraints those references govern.
+
+## Appropriate scope
+
+Alignment is relative to the applicable references, their authority,
+and the scope over which they govern.
+
+Examples illustrate possibilities unless designated as requirements.
+Differences that remain within the permitted range of variation are
+valid.
+
+A discrepancy may reveal that a reference itself warrants reconsideration.
+Changing that reference requires appropriate authority.
+
+## Expected result
+
+For an opportunity question, the user receives an assessment of
+material discrepancies, their significance, and worthwhile ways to
+resolve them. The subject remains unchanged.
+
+For a change request, the subject is aligned within the authorized
+scope. Evidence establishes the extent of alignment achieved and
+makes any remaining discrepancies or uncertainty clear.

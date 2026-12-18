@@ -1,30 +1,63 @@
 ---
 name: assess
-description: Assess maintenance health and prioritize worthwhile interventions in a codebase or specified scope; assessment only.
+description: Assess the quality of a codebase or specified scope in light of its intended purpose, requirements, and context.
 disable-model-invocation: true
 ---
 
-Start with the maintenance decision the user needs to make and the scope they
-can act on. For example, choosing what to fix before the next release calls
-for evidence about that release and the people who depend on it.
+Assessment establishes how well something fulfills its intended
+purpose, what accounts for its quality, and where meaningful
+opportunities for improvement remain.
 
-Use whichever questions help with that decision.
+## Desired outcomes
 
-- Where do people repeatedly intervene to keep a supported workflow running?
-- Which upcoming change, support deadline, or failure would make waiting costly?
-- What observation would change which intervention you recommend first?
+- **Contextual judgment.** Quality is understood in relation to the
+  intended purpose, users, operating conditions, constraints, and
+  expected evolution of the subject.
 
-For a broad health assessment, look across behavior and data integrity,
-security, verification and delivery, compatibility, structure, operational
-work, and the instructions people rely on. For a bounded request, follow
-the relevant evidence. A failure history can establish recurrence. A complex
-module may warrant a closer look if a planned change will touch it.
+- **Relevant criteria.** The assessment reflects the qualities that
+  matter in context. The basis for each judgment is understandable
+  and consistent with applicable requirements and sound engineering
+  principles.
 
-Rank the worthwhile interventions. For each, point to the evidence, who bears
-the cost of leaving things as they are, and what the response would cost or
-risk. State which obligation it must preserve. Explain why the first choice
-deserves attention now and what it depends on.
+- **Balanced understanding.** The user understands the strengths worth
+  preserving, the weaknesses that detract from quality, and the
+  tradeoffs inherent in the current design.
 
-Identify material gaps in coverage and promising leads that still need
-evidence. If the evidence favors keeping the current arrangement, say why.
-Keep the assessment read-only, including the work tracker.
+- **Grounded conclusions.** Judgments are supported by observable
+  evidence and explain how particular characteristics contribute to
+  or detract from quality.
+
+- **Proportionate significance.** The importance of a finding reflects
+  its practical consequences, likelihood, reach, and relevance to the
+  intended purpose.
+
+- **Actionable insight.** The user understands where improvement
+  would be most valuable, what better would look like, and what
+  existing qualities should be preserved.
+
+- **Calibrated confidence.** Conclusions reflect the strength and
+  coverage of the available evidence. Material uncertainty and
+  limitations are explicit.
+
+## Appropriate scope
+
+The assessment is as broad or focused as the requested subject
+and purpose warrant.
+
+Relevant qualities may include correctness, completeness, reliability,
+security, usability, performance, maintainability, adaptability,
+and conceptual integrity. Their relative importance depends on
+the subject and its context.
+
+An assessment may conclude that the subject already serves its
+purpose well and that further intervention is unwarranted.
+
+## Expected result
+
+The user receives an evidence-supported judgment of overall quality
+within the requested scope, the significant strengths and weaknesses
+that account for it, and the most valuable opportunities for
+improvement, if any.
+
+The assessment leaves the subject, work tracker, and other supporting
+systems unchanged.

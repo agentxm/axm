@@ -125,21 +125,24 @@ reviewable, preserve intended behavior, and avoid unrelated rewrites.
 
 ## Minimize conceptual complexity
 
-Treat the existing architecture as revisable. Before adding complexity,
-consider how you would design the system if all current requirements
-were known from the beginning.
+Before introducing a new concept, mechanism, or special case,
+reconsider the design that makes it seem necessary. Could removing
+a limitation, refining an existing concept, or simplifying the
+architecture make the change straightforward?
 
-Prefer eliminating concepts, mechanisms, distinctions and decisions
-over introducing abstractions to manage them. Give each decision one
-owner, derive consequences from authoritative state, and make invalid
-states impossible where practical.
+Consider how you would design the system if today's requirements
+had been known from the beginning.
 
-When fixing defects or adding capabilities, reconsider the underlying
-design before adding flags, special cases or coordination mechanisms.
-Remove everything that loses its purpose.
+- Every concept should serve a distinct, meaningful purpose.
+- Eliminate unnecessary distinctions without conflating independent concerns.
+- Give each decision one owner and derive consequences from authoritative state.
+- Make correct usage natural and invalid states difficult to express.
 
-Choose the simplest design that preserves required functionality,
-safety, performance and quality. Optimize for how little a contributor
-must understand and change to extend the system.
+New complexity must justify its cost against simpler alternatives.
+When introducing substantial complexity, explain why a simpler
+design would be insufficient.
+
+Minimize what someone must understand, remember, and change while
+preserving required functionality, safety, performance, and quality.
 <!-- /axm:rules -->
 <!-- prettier-ignore-end -->

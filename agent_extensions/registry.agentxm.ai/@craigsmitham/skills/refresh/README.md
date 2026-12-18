@@ -38,11 +38,14 @@ compiler requirements, deployment environments, and data contracts. Installing
 or compiling a target is only part of compatibility evidence. Relevant upstream
 release and migration information must match the versions in question.
 
-For a format migration, try the oldest supported reader on the first record
-the new writer produces. Include already-written records when deciding how
-to recover from a failed rollout. Temporary adapters and compatibility paths
-remain obligations until their consumers have
-moved; unfinished transitions need explicit ownership and exit conditions.
+For example, a new writer may produce records that the oldest supported
+reader cannot open. Rolling back the writer still leaves those records
+unreadable. Evidence of compatibility covers both reading new records
+during the transition and recovering data after a failed rollout.
+
+A temporary adapter can still be necessary while consumers migrate.
+For an open transition, the user should know who still depends on it,
+who owns the remaining work, and when the adapter can be retired.
 
 ## Sources and inspiration
 

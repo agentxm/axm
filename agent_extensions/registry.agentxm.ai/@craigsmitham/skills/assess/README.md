@@ -1,42 +1,46 @@
 # assess
 
-Assess maintenance health and prioritize worthwhile interventions in a codebase or specified scope; assessment only.
+Assess the quality of a codebase or specified scope in light of its intended purpose, requirements, and context.
 
-Use this skill to decide where maintenance effort would be most valuable. The
-self-contained [skill](src/SKILL.md) covers relevant behavior, security,
-verification, lifecycle, structure, operational, and knowledge concerns while
-keeping findings bounded to the requested scope and available evidence.
+Install the [skill](src/SKILL.md) on its own.
+
+```bash
+axm install @craigsmitham/skills/assess
+```
+
+Try `$assess our importer's error reports from the perspective of someone
+correcting a rejected file`.
+
+A report that identifies the row, column, and invalid value helps the user
+find the problem. If it labels every date error “invalid” without giving
+the accepted format, the user still has to guess how to fix it. A useful
+assessment explains both observations and why showing the expected format
+would help. It also identifies what the evidence leaves open, such as
+whether users can correct the file on their first retry.
 
 ## Usage
 
-Invoke directly with the scope, intended changes, and limits that matter.
-Automatic model invocation is disabled through the supported native settings.
+Invoke the skill directly with the subject and any context that matters.
 
 ```text
-What maintenance opportunities does $assess identify in the checkout area of our app?
-$assess this repository for the most valuable maintenance before our next release
-$assess src/importers/ for recurring failure risk and unnecessary upkeep
-$assess our build and test pipeline; prioritize reliable feedback
+$assess the quality of our checkout flow
+$assess the reliability of the tests in src/importers/
+$assess the setup guide for someone installing the tool for the first time
+$assess this repository and recommend maintenance priorities before release
 ```
 
-## Judgment and result
+The result explains how well the subject serves its purpose, which qualities
+are worth preserving, and where a change would make the most difference.
+It can also explain why the current design is sufficient. The subject and
+work tracker stay unchanged.
 
-A supported finding connects evidence to a consequential burden or risk,
-identifies obligations to preserve, and weighs a plausible response against
-retention. Transition effort, uncertainty, consumer impact, and ongoing costs
-affect priority. Metrics and smells guide investigation without determining
-the verdict. Defects, vulnerabilities, and technical debt remain distinguishable
-even when they share a cause.
+The [software maintenance pack](https://github.com/craigsmitham/agent-extensions/tree/main/packs/software-maintenance)
+adds skills for making targeted changes and a standing rule to minimize
+conceptual complexity.
 
-For example, a team with a release tomorrow may have time to address either a
-recurring startup failure or a cumbersome configuration change. An assessment
-should explain which deserves that time, what evidence could reverse the
-choice, and what it would take to act. It can also recommend keeping the
-current arrangement. The codebase and work tracker stay untouched.
-
-`spot-sprawl` remains a narrower assessment of avoidable maintenance burden.
-`assess` applies compatible evidence requirements across a broader health
-scope. Neither requires the other to be installed.
+```bash
+axm install @craigsmitham/packs/software-maintenance
+```
 
 ## Sources and inspiration
 

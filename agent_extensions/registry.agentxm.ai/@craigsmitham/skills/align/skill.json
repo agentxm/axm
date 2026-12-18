@@ -3,7 +3,7 @@
   "owner": "@craigsmitham",
   "type": "skill",
   "name": "align",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "Align a codebase or a specified part with supplied or identified requirements and guidance.",
   "keywords": [
     "alignment",

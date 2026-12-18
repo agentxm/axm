@@ -1,5 +1,55 @@
 # Changelog
 
+## 0.6.0
+
+Restores `reconcile` (>=0.2.0) for finding, correcting, and preventing
+unintended drift. The skill preserves legitimate differences and makes
+unresolved conflicts explicit. When related parts already agree and the
+goal is to reduce duplicated upkeep, use `simplify`.
+
+The pack now includes ten explicitly invoked skills and the existing rule.
+`reconcile` remains available on its own.
+
+## 0.5.0
+
+Broadens `assess` (>=0.2.0) to judge how well the requested subject serves
+its purpose, including strengths worth preserving and limits on the evidence.
+Assessment remains read-only.
+
+Updates `align` (>=0.2.0) to distinguish mandatory requirements from
+recommendations and examples. Alignment preserves permitted variation
+and makes exceptions and remaining discrepancies explicit.
+
+Updates `stabilize` (>=0.2.0) to define dependable behavior, resilience,
+and trustworthy feedback. Evidence distinguishes a durable correction
+from temporary containment and makes remaining risks explicit.
+
+Updates `refresh` (>=0.2.0) to weigh ongoing support and adoption costs
+and preserve compatibility through migration and recovery. Open migrations
+identify remaining consumers, ownership, and conditions for completion.
+
+Updates `prune` (>=0.3.0) to define success by the upkeep eliminated and
+the capabilities preserved. Removal includes anything that existed solely
+to support a retired element.
+
+Updates `simplify` (>=0.3.0) to judge simplicity by what a representative
+task takes to understand and complete. The assessment accounts for work
+shifted to callers, operators, and maintainers.
+
+Updates `modularize` (>=0.3.0) to judge boundaries by the independence
+they provide. Representative changes show which decisions stay local
+and which dependencies remain necessary.
+
+Restores `generalize` (>=0.2.0) for extending a capability to related cases
+while preserving existing guarantees.
+
+Updates `improve` (>=0.3.0) to compare gains against a representative
+baseline, account for costs and tradeoffs, and distinguish demonstrated
+benefits from expected ones.
+
+The pack includes nine explicitly invoked skills and the existing rule.
+Each skill remains available on its own.
+
 ## 0.4.0
 
 Restores `align` (>=0.1.2) for bringing code back into line with applicable

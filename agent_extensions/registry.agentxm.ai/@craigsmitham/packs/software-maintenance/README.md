@@ -1,6 +1,6 @@
 # Software maintenance
 
-A standing rule to minimize conceptual complexity and eight explicitly invoked skills for software maintenance.
+A standing rule to minimize conceptual complexity and ten explicitly invoked skills for software maintenance.
 
 Keep software dependable, supportable, understandable, and economical to change
 by selecting worthwhile maintenance, preserving live obligations, and verifying
@@ -29,24 +29,32 @@ axm install @craigsmitham/skills/modularize
 
 ## Choose an outcome
 
-All eight skill identities are under `@craigsmitham/skills/`.
+All skill identities are under `@craigsmitham/skills/`.
 
 | Skill | Choose it when… | Desired outcome |
 | --- | --- | --- |
-| `assess` | You need to choose worthwhile maintenance in a bounded scope. | Evidence-supported priorities, prerequisites, and visible uncertainty; assessment only. |
-| `align` | Code has drifted from applicable requirements or guidance. | Verified conformance to requirements, with justified departures from guidance made explicit. |
-| `stabilize` | Behavior, tests, builds, or environments are unreliable or materially weak. | Corrected failures or weaknesses and trustworthy evidence of the correction. |
-| `refresh` | Dependencies, platforms, toolchains, or external contracts are changing. | A supportable, compatible configuration and completed justified migrations. |
-| `prune` | Elements no longer justify their continued presence. | A smaller, coherent system that preserves remaining obligations. |
-| `simplify` | Retained capabilities require unnecessarily burdensome machinery. | Less total maintenance burden through direct implementation, suitable reuse, or consolidation. |
-| `modularize` | Responsibilities are entangled and changes spread across unrelated concerns. | Cohesive responsibilities that can evolve independently. |
-| `improve` | A selected quality could better serve users, maintainers, or operators. | A worthwhile gain supported by comparison with a relevant baseline. |
+| `assess` | You want to know how well something serves its purpose. | A read-only judgment of quality grounded in evidence, including strengths, weaknesses, and worthwhile improvements. |
+| `align` | A reference has changed or code has drifted from it. | Verified conformance to requirements and fidelity to the intent of guidance, with permitted choices preserved and discrepancies visible. |
+| `reconcile` | Related parts disagree and you need to determine which should change. | Agreement on shared facts and behavior, with intentional differences preserved and unresolved conflicts visible. |
+| `stabilize` | Behavior, tests, builds, or environments are unreliable or materially weak. | Dependable behavior and trustworthy feedback under the conditions that exposed the weakness. |
+| `refresh` | Dependencies, platforms, toolchains, or external contracts are changing. | A supportable configuration that preserves compatibility throughout migration and recovery. |
+| `prune` | Elements no longer justify their continued presence. | Less upkeep for a system that still supports required uses, including recovery. |
+| `simplify` | A supported capability is harder to understand, use, or change than it needs to be. | Fewer concepts to understand and fewer edits to coordinate, with supported behavior preserved. |
+| `modularize` | Changes spread across unrelated responsibilities. | Related decisions stay together, and each module can change without exposing its internal decisions to others. |
+| `generalize` | An assumption prevents a capability from serving a related case. | A broader range of uses with the guarantees existing callers rely on. |
+| `improve` | A selected quality could better serve users, maintainers, or operators. | A worthwhile gain over a representative baseline, with costs, tradeoffs, and uncertainty made clear. |
 
-Stabilization restores dependable behavior or feedback; improvement advances a
+Use `align` when a known requirement governs the change. Use `reconcile`
+when the schema, examples, and implementation disagree and any of them
+could be wrong. If they already agree but updating them takes too much
+work, use `simplify`.
+
+Stabilization restores dependable behavior or feedback. Improvement advances a
 selected quality. Refresh responds to an evolving environment. Pruning removes
 expendable elements, simplification reduces the burden of retained capabilities,
-and modularization improves independent change. Their techniques may overlap;
-the requested outcome determines scope and completion.
+and modularization improves independent change. Generalization lets a
+capability serve more cases. The requested outcome determines which skill
+to use and when the work is complete.
 
 ## Ask for opportunities or action
 
@@ -55,15 +63,23 @@ opportunities requests findings and recommendations. A request to make a change
 requests implementation and verification within that scope. Mentioning a skill
 in an opportunity question does not authorize edits.
 
+For a read-only judgment of quality, try `$assess our checkout flow for
+first-time buyers`. The assessment explains what works well, where buyers
+may struggle, and how strong the evidence is. It leaves the checkout flow
+and work tracker unchanged.
+
+The other skills support both kinds of request.
+
 | Find opportunities | Direct request |
 | --- | --- |
-| `What maintenance opportunities does $assess identify in our checkout flow?` | `$assess our checkout flow and recommend the next maintenance priority` (assessment only) |
 | `Where does our API need to $align with the published error contract?` | `$align our API error responses with the published contract` |
+| `Where do our API schema and examples disagree? Use $reconcile to investigate.` | `$reconcile pagination across the v2 API, schema, tests, and docs` |
 | `Where could we $stabilize our build and test pipeline?` | `$stabilize the intermittent failures in our build and test pipeline` |
 | `What opportunities do we have to $refresh our runtime and dependencies?` | `$refresh our runtime and dependencies to a compatible supported configuration` |
 | `What could we safely $prune from our legacy import pipeline?` | `$prune the retired importer and its exclusive supporting machinery` |
 | `Where could we $simplify our configuration system?` | `$simplify the configuration system while preserving supported overrides` |
 | `What opportunities do we have to $modularize the billing area of our app?` | `$modularize billing so pricing changes remain independent of delivery details` |
+| `What assumptions make it hard to $generalize billing for quarterly plans?` | `$generalize billing to support monthly and quarterly plans` |
 | `How could we $improve the importer's memory use?` | `$improve the importer's memory use without sacrificing required throughput` |
 
 Each skill requires explicit invocation. Codex receives
@@ -98,13 +114,10 @@ skills' behavioral effectiveness or guarantee codebase health.
 
 ## Companion skills and migration
 
-`reconcile`, `reuse`, and `generalize` remain independently available.
-Use `reconcile` to resolve differences in meaning, `reuse` to adopt an existing
-capability, and `generalize` to support additional concrete cases.
-`spot-sprawl` remains a narrower assessment of avoidable maintenance burden.
-These companions are not dependencies of this pack.
+Use `reuse` to adopt an existing capability and `spot-sprawl` to assess
+avoidable maintenance burden. Both are available separately.
 
-Version 0.4.0 restores `align` after its removal in 0.2.0. See the
+Version 0.6.0 restores `reconcile` for detecting and correcting drift. See the
 [changelog](CHANGELOG.md) for exact membership and retention instructions.
 Existing direct installations can retain companion skills independently of
 pack membership. The discipline packs and their knowledge remain separately
@@ -129,8 +142,7 @@ This is an original synthesis of complementary practices:
 The original pack drew organizational inspiration from
 [Peter Drucker's renewal practices](https://drucker.institute/wp-content/uploads/2018/08/Reading_Drucker-on-Creating-an-Innovative-Culture.pdf).
 That inspiration remains relevant to purposeful abandonment and improvement.
-The eight-skill composition and sequencing are this pack's design, not a
-framework attributed to Drucker or an empirically established optimal set.
+The choice and ordering of skills reflect this pack's design.
 Each skill’s README explains its own sources and their limits.
 
 ## License

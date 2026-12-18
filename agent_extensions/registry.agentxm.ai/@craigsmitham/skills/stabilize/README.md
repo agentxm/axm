@@ -25,6 +25,11 @@ $stabilize the test pipeline's intermittent failures without masking regressions
 $stabilize our build so equivalent declared environments produce reliable results
 ```
 
+For the importer, suppose an interruption leaves some records committed.
+After recovery, each accepted record should appear exactly once, and any
+rejected records should still be reported. A successful run without an
+interruption leaves that recovery behavior untested.
+
 ## Boundaries and evidence
 
 Stabilization restores dependable behavior or feedback. Improvement advances a

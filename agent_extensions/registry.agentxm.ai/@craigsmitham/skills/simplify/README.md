@@ -1,6 +1,6 @@
 # simplify
 
-Make supported software easier to understand and change.
+Make supported software easier to understand, use, and change.
 
 Use `$simplify` when changing one rule requires coordinated edits across
 callers or keeping several copies of state in sync. The [skill](src/SKILL.md)
@@ -27,8 +27,8 @@ axm install @craigsmitham/skills/simplify
 ```
 
 This skill works on its own. The [software maintenance pack](https://github.com/craigsmitham/agent-extensions/tree/main/packs/software-maintenance)
-adds six other skills, including `prune`, and a standing rule for everyday
-design decisions.
+includes `prune`, other maintenance skills, and a standing rule to
+minimize conceptual complexity.
 
 In Claude Code, a [project skill takes precedence](https://code.claude.com/docs/en/skills#resolve-skills-that-share-a-name)
 over the bundled [`/simplify` cleanup review](https://code.claude.com/docs/en/commands).

@@ -2,10 +2,10 @@
 
 Modularize a codebase or a specified part around cohesive responsibilities that can evolve independently.
 
-The concise [skill](src/SKILL.md) describes the desired outcome and leaves
-methods to the caller and model. Boundaries follow responsibilities and
-reasons for change; improvement may involve bringing related knowledge
-together or separating independently changing policies.
+Use this [skill](src/SKILL.md) when a change to one responsibility
+requires edits or coordination across unrelated parts of the system.
+Better boundaries may bring related decisions together or separate
+policies that change independently.
 
 ## Usage
 
@@ -49,11 +49,10 @@ directory layout, or an interface for every implementation.
 
 ## Completion evidence
 
-Walk a pricing-rule change and a delivery-format change through the proposed
-design. Where would each edit land? Who would have to coordinate it? The
-answers show whether the interface earns the cost of introducing and owning
-it. Exercise existing consumers to check that both sides still agree on the
-meaning of a quote.
+A change to a discount threshold should stay in pricing. A change to how
+the delivery adapter encodes a quote should leave the pricing rules alone.
+These two changes reveal which edits and coordination the boundary saves.
+Existing consumers should still receive quotes with the expected meaning.
 
 Complete affected integrations and guidance. Temporary boundaries need removal
 when their obligations end, or named remaining consumers and exit conditions.

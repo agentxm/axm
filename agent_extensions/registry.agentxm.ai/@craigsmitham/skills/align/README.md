@@ -3,9 +3,9 @@
 Align a codebase or a specified part with supplied or identified requirements and guidance.
 
 Use this skill when guidance has changed, new requirements have been supplied,
-or implementation has drifted from its intended design. The concise
-[skill](src/SKILL.md) defines the desired outcome and leaves the method to the
-caller and model.
+or implementation has drifted from its intended design. The
+[skill](src/SKILL.md) distinguishes requirements from recommendations
+and preserves the choices a reference leaves open.
 
 ## Usage
 
@@ -13,7 +13,7 @@ Invoke this skill directly during maintenance. Automatic model invocation is
 disabled through the supported native settings.
 
 Name the scope and the requirements or guidance it should align with. Include
-the relevant version or applicability when needed. For example:
+the relevant version or applicability when needed.
 
 An opportunity question requests findings and recommendations without edits:
 
@@ -28,6 +28,12 @@ $align this codebase with the updated architecture in docs/architecture.md
 $align src/api/ with the supplied error-response requirements
 $align our database access with the repository's persistence guidance
 ```
+
+Suppose the API contract requires a stable error code and illustrates it
+with an English message. An endpoint that returns only a message needs a
+code. If the contract permits localized messages, the endpoint can keep
+its translations. A response with the required code and a translated
+message demonstrates both conformance and permitted variation.
 
 ## Philosophy
 
@@ -99,7 +105,7 @@ axm install @craigsmitham/skills/align
 ```
 
 The [software maintenance pack](https://github.com/craigsmitham/agent-extensions/tree/main/packs/software-maintenance)
-includes `align` again starting with 0.4.0. Install the pack for seven other
+includes `align` again starting with 0.4.0. Install the pack for other
 maintenance skills and a standing rule to minimize conceptual complexity.
 
 ```bash

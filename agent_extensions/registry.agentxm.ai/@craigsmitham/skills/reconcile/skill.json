@@ -1,0 +1,26 @@
+{
+  "$schema": "https://axm.sh/schemas/skill.schema.json",
+  "owner": "@craigsmitham",
+  "type": "skill",
+  "name": "reconcile",
+  "version": "0.2.0",
+  "description": "Detect and resolve unintended divergence across a codebase or specified scope while preserving legitimate differences.",
+  "keywords": [
+    "reconciliation",
+    "semantic consistency",
+    "drift",
+    "configuration drift",
+    "repository maintenance"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/craigsmitham/agent-extensions",
+    "directory": "skills/reconcile"
+  },
+  "homepage": "https://github.com/craigsmitham/agent-extensions",
+  "license": "MIT",
+  "standalone": true,
+  "recommendedPacks": [
+    "@craigsmitham/packs/software-maintenance"
+  ]
+}

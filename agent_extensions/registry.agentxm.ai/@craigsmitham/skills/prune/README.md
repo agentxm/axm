@@ -27,8 +27,8 @@ axm install @craigsmitham/skills/prune
 ```
 
 This skill works on its own. The [software maintenance pack](https://github.com/craigsmitham/agent-extensions/tree/main/packs/software-maintenance)
-adds six other skills, including `simplify`, and a standing rule for everyday
-design decisions.
+includes `simplify`, other maintenance skills, and a standing rule to
+minimize conceptual complexity.
 
 ## Try it
 

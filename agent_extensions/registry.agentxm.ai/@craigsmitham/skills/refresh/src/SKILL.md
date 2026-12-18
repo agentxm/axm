@@ -4,31 +4,60 @@ description: Refresh a codebase or specified scope to remain supportable as depe
 disable-model-invocation: true
 ---
 
-Keep the requested scope supportable as its environment changes. Identify
-what is changing upstream and which supported use depends on it.
+Refreshing keeps software viable as the technologies, services,
+and environments it depends on evolve.
 
-For opportunity questions, explain which migrations are worthwhile and why.
-For change requests, implement and verify the justified migration within scope.
+## Desired outcomes
 
-Use whichever questions bring the compatibility decision into focus.
+- **Currency.** Dependencies, platforms, toolchains, and external
+  contracts are sufficiently current for the intended uses and
+  anticipated support horizon.
 
-- Which support deadline, platform change, or consumer need gives us a reason to move?
-- What else must change for the target to work in the environments we support?
-- Which consumer must still work while old and new versions coexist?
-- Would retiring an unused dependency avoid the migration altogether?
+- **Supportability.** The resulting configuration has a credible
+  path for continued maintenance, security updates, defect correction,
+  and future adaptation.
 
-Confirm the relevant versions and constraints against authoritative release
-or support information. Choose a compatible target and transition order.
-Weigh adoption and operating costs, including any changes to licensing,
-provenance, or ownership that affect the decision.
+- **Compatibility.** The components of the system work together
+  across supported environments, including the constraints imposed
+  by transitive dependencies and external consumers.
 
-Match verification to the contract. For a build-tool update, a clean build
-on the supported runner may settle the question. For a stored-format change,
-check what the oldest supported reader does after the first new write.
-Restoring an earlier executable may leave those records unreadable.
+- **Continuity.** Supported capabilities, data, and consumer
+  obligations remain intact throughout the transition. Intentional
+  changes to those obligations are explicit and authorized.
 
-Update affected manifests, lockfiles, configuration, and operating guidance.
-Exercise the supported uses before declaring the transition complete. Retire
-temporary adapters when their last consumer moves. If the transition stays
-open, name the remaining consumers, owner, and exit condition. Keeping the
-current configuration can be the right outcome.
+- **Sustainable adoption.** The benefits of the resulting
+  configuration justify its adoption and ongoing costs, including
+  implications for licensing, provenance, ownership, and operation.
+
+- **Coherent migration.** Implementations, configuration, dependency
+  declarations, lockfiles, tests, and operating guidance reflect the
+  resulting configuration. Transitional machinery has a continuing
+  justification or has been retired.
+
+- **Demonstrable compatibility.** Evidence establishes that supported
+  uses work under the resulting configuration and that relevant
+  transition and recovery scenarios remain viable.
+
+## Appropriate scope
+
+The appropriate degree of currency depends on support commitments,
+upstream lifecycles, compatibility requirements, and the consequences
+of delaying or undertaking a change.
+
+A supported older version may remain preferable to a newer release.
+Retiring an unnecessary dependency may eliminate the need for migration
+altogether.
+
+Where a transition must remain open, the remaining consumers,
+obligations, ownership, and conditions for completion are clear.
+
+## Expected result
+
+For an opportunity question, the user receives an assessment of
+worthwhile updates and migrations, their urgency, dependencies,
+and tradeoffs. The subject remains unchanged.
+
+For a change request, the justified updates and migrations are
+implemented within the authorized scope. Evidence establishes
+the resulting compatibility and supportability, with outstanding
+transitions and residual risks made explicit.

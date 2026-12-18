@@ -4,43 +4,63 @@ description: Improve a codebase or a specified part with evidence-backed gains i
 disable-model-invocation: true
 ---
 
-Improve the requested scope's fitness for its intended purpose, with a
-worthwhile gain in the qualities that matter to its users, maintainers,
-or operators.
+Improvement increases the fitness of a system for its intended
+purpose by advancing qualities that matter to its users,
+maintainers, or operators.
 
-For opportunity questions, assess candidates and their tradeoffs without
-implementing them. For change requests, carry the requested outcome through
-implementation and verification within the authorized scope.
+## Desired outcomes
 
-Use whichever questions help select a quality and establish its baseline.
+- **Meaningful benefit.** The improvement addresses a genuine
+  limitation or opportunity and makes a worthwhile difference
+  to someone who uses, maintains, or operates the system.
 
-- Who experiences the shortfall, and during which task?
-- What difference would make the intervention worthwhile to them?
-- What could get worse while the chosen measure improves?
+- **Fitness for purpose.** The resulting system better serves its
+  intended uses, operating conditions, and anticipated evolution.
 
-Use the answers to identify a representative starting point, the obligations
-to preserve, and acceptable tradeoffs. For example, smaller import batches
-may lower peak memory while pushing the job past its processing window.
-Compare both outcomes on a representative import.
+- **Demonstrable progress.** A comparison with a representative
+  starting point establishes what has improved, to what extent,
+  and under which conditions.
 
-Choose a bounded intervention whose expected benefit justifies transition,
-operating, and ongoing maintenance costs. Keep intentional behavior changes
-distinguishable from restructuring. Establish confidence proportionate to
-the change's risk rather than requiring unrelated cleanup or perfect coverage.
+- **Balanced quality.** Gains in one quality account for their
+  effects on other qualities. Material tradeoffs are understood
+  and consistent with the priorities of the affected stakeholders.
 
-Evidence should fit the claim. Performance gains need representative
-measurements; maintainability gains may use concrete change scenarios and
-dependency reasoning. Passing tests can support behavior preservation without
-establishing that a design is better. Avoid selecting goals merely because a
-metric is easy to collect or a style is preferred.
+- **Preserved obligations.** Required behavior, supported uses,
+  and existing commitments remain satisfied unless their change
+  has been explicitly authorized.
 
-Complete affected configuration, tests, documentation, and operational guidance.
-Remove superseded or transitional machinery when its obligations end; name
-remaining work and exit conditions otherwise. Where worthwhile, retain a
-proportionate way to detect recurrence or preserve the gain.
+- **Proportionate cost.** The value of the improvement justifies
+  the effort, risk, complexity, and continuing obligations it
+  introduces.
 
-The result should have evidence supporting the claimed improvement over
-the starting point, with material costs, tradeoffs, and uncertainty made
-explicit. Distinguish demonstrated improvement from expected benefit. Stop
-when the selected outcome is supported; no change is needed when no worthwhile
-improvement is justified.
+- **Lasting benefit.** The improvement is integrated into the
+  system and its supporting practices. Its benefits can be
+  sustained as the system evolves.
+
+## Appropriate scope
+
+The qualities worth improving depend on the subject, its purpose,
+and the people it serves. They may include correctness, usability,
+reliability, performance, security, maintainability, adaptability,
+and operability.
+
+The nature of the evidence reflects the quality being improved.
+Quantitative measurements, representative scenarios, and reasoned
+comparisons can each establish meaningful progress.
+
+An improvement may be incremental. Its value does not depend on
+achieving perfection or resolving unrelated shortcomings.
+
+Where the expected benefit does not justify the intervention,
+retaining the current arrangement is a valid outcome.
+
+## Expected result
+
+For an opportunity question, the user receives an assessment of
+worthwhile improvements, the benefits they would provide, and
+their associated costs and tradeoffs. The subject remains unchanged.
+
+For a change request, the justified improvement is implemented
+within the authorized scope. Evidence establishes the gain relative
+to the starting point, distinguishes demonstrated benefits from
+expected ones, and makes remaining tradeoffs and uncertainty explicit.

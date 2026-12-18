@@ -60,13 +60,15 @@ verification methods, and presentation to the caller and model.
 
 ## Completion evidence
 
-Identify who experiences the shortfall and what a worthwhile gain would look
-like in their task. For example, compare peak memory on a representative
-import and check whether it still finishes within the processing window.
-Distinguish observed gains from benefits that still need evidence.
-Complete affected configuration, tests, and guidance; superseded machinery
-should disappear when its obligations end. Any unfinished transition needs
-remaining work and exit conditions.
+Suppose smaller batches reduce peak memory on a representative import
+from 2 GB to 1 GB but increase runtime from 20 to 35 minutes. With a
+30-minute processing window, the memory saving comes at the cost of a
+missed deadline. A worthwhile improvement would reduce memory use while
+still finishing on time.
+
+The result distinguishes observed gains from benefits that still need
+evidence. Affected configuration, tests, and guidance reflect the change.
+Any unfinished transition has clear remaining work and exit conditions.
 
 Stabilization restores dependable behavior or feedback; improvement advances a
 selected quality. The techniques can overlap. The request determines the

@@ -1,56 +1,68 @@
 ---
 name: simplify
-description: Simplify a supported capability by reducing the concepts a contributor must understand and the decisions they must change in multiple places.
+description: Simplify a codebase or specified scope by reducing the complexity required to understand, use, and change its supported capabilities.
 disable-model-invocation: true
 ---
 
-For an opportunity question, explain options and tradeoffs without editing.
-For a change request, implement and verify the worthwhile simplification.
-Stay within the requested scope. Mention a neighboring defect only when it
-affects the decision.
+Simplification reduces the knowledge, reasoning, and coordination
+required to work with a system while preserving its intended
+capabilities and qualities.
 
-## Trace one change
+## Desired outcomes
 
-Pick a real change a contributor would make. Follow it through callers,
-state, side effects and recovery. Where must someone know the same fact
-twice or edit several places to change one policy? Look especially at
-flags that suppress another step, parallel paths, handoffs, duplicated
-state and recurring fixes.
+- **Conceptual economy.** The system requires fewer concepts,
+  distinctions, mechanisms, and exceptions to explain how it works.
+  Each remaining concept serves a meaningful purpose.
 
-## Challenge the design
+- **Directness.** The relationship between intent and implementation
+  is readily understandable. Behavior can be followed without
+  unnecessary indirection, translation, or coordination.
 
-Given all supported cases today, how would you design this from scratch?
-Use that answer to find the smallest useful change to the existing system.
+- **Clear ownership.** Each decision has an identifiable owner.
+  Consequences follow from authoritative information wherever
+  practical, reducing the need to synchronize independent
+  representations of the same fact.
 
-- Can a decision disappear? Change the representation so an invalid
-  combination cannot arise, or derive the answer from authoritative state.
-- Can the existing owner or platform do the work? Check the version in use
-  and which guarantees callers still need.
-- Can one owner replace several implementations? Find a case where their
-  answers should differ. Keep independent policies, trust checks, lifetimes
-  and failure boundaries separate where that case requires it.
-- Before adding an abstraction, try removing or narrowing one. What could
-  you delete if responsibility moved to its natural owner?
+- **Fewer possible mistakes.** The design makes invalid states,
+  contradictory decisions, and incorrect usage difficult or
+  impossible to express.
 
-For example, if three writers must produce one index per transaction, try
-having the transaction publish it once. Test two independent transactions
-that write the same path. Each must still be able to commit or fail alone.
+- **Economy of change.** A meaningful change requires less knowledge
+  of unrelated concerns, fewer coordinated edits, and fewer places
+  where the same decision must be reconsidered.
 
-Compare the best alternative with keeping the current design. Include
-migration, operations, dependency costs and work shifted to callers.
-Keep the current design if the saving does not justify the change.
+- **Preserved distinctions.** Independently varying policies,
+  responsibilities, lifetimes, and failure boundaries remain
+  distinguishable wherever their differences matter.
 
-## Verify the simplification
+- **Preserved capabilities.** Supported behavior, safety, reliability,
+  recovery, performance, and other applicable obligations remain
+  intact.
 
-Preserve supported behavior, safety, recovery and performance. After a change,
-exercise the affected callers and a case that would expose a mistake in the
-new design. For example, if you split a shared implementation, check a rule
-both paths must still honor. Follow deletions through callers, tests, fixtures,
-diagnostics and docs. Remove machinery whose last obligation ended.
+- **Demonstrable simplicity.** A representative use or maintenance
+  task reveals what someone can now accomplish with less knowledge,
+  reasoning, or effort.
 
-Trace the same maintenance task through the proposed or implemented design.
-Show what the next contributor can ignore, which edits disappear and what
-complexity remains necessary. Compare counts of decisions, handoffs, modes
-or coordinated edits when they help explain the saving. Account for added
-complexity with a concrete requirement or counterexample. Distinguish
-expected savings from those you verified.
+## Appropriate scope
+
+Simplicity is judged in the context of the whole affected system.
+The benefits account for complexity transferred to callers,
+dependencies, operators, and future maintainers.
+
+A simpler design may contain more code, retain deliberate duplication,
+or introduce an abstraction that eliminates several other concepts.
+
+The existing architecture is open to reconsideration. Complexity
+that follows from genuine requirements remains justified. The cost
+of changing the design should be proportionate to the benefit.
+
+## Expected result
+
+For an opportunity question, the user receives an assessment of
+avoidable complexity, what gives rise to it, and worthwhile ways
+to eliminate it. The subject remains unchanged.
+
+For a change request, the justified simplification is implemented
+within the authorized scope. Evidence establishes which complexity
+has disappeared, which remains necessary, and how supported
+capabilities have been preserved.

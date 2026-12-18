@@ -3,11 +3,11 @@
   "owner": "@craigsmitham",
   "type": "skill",
   "name": "assess",
-  "version": "0.1.2",
-  "description": "Assess maintenance health and prioritize worthwhile interventions in a codebase or specified scope; assessment only.",
+  "version": "0.2.0",
+  "description": "Assess the quality of a codebase or specified scope in light of its intended purpose, requirements, and context.",
   "keywords": [
-    "maintenance assessment",
-    "prioritization",
+    "quality assessment",
+    "software quality",
     "codebase health",
     "technical debt",
     "read-only"

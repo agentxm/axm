@@ -4,39 +4,62 @@ description: Prune a codebase or a specified part by removing unnecessary elemen
 disable-model-invocation: true
 ---
 
-Prune within the requested scope so there is less to maintain and operate.
-Preserve required behavior and supported uses unless the user has authorized
-their retirement.
+Pruning reduces what must be understood, maintained, supported,
+and operated by removing elements that no longer justify their
+continued presence.
 
-For opportunity questions, assess candidates and their tradeoffs without
-implementing them. For change requests, carry the requested outcome through
-implementation and verification within the authorized scope.
+## Desired outcomes
 
-Use whichever questions fit the scope to find candidates.
+- **Purposeful retention.** The remaining elements serve a current
+  purpose, fulfill an applicable obligation, or provide value that
+  justifies their continued presence.
 
-- What remains from a retired feature or completed migration?
-- Which temporary workarounds have become permanent by default?
-- What do we maintain ourselves that something we already use now provides?
-- Which choices do we still configure, test, or document when only one behavior is supported?
-- If a candidate goes away, what else loses its only reason to exist?
+- **Reduced burden.** Removal meaningfully reduces the work, cost,
+  complexity, or risk associated with maintaining and operating
+  the system.
 
-For each candidate, ask what would break if it disappeared and who still
-relies on it. Explain which obligations have ended and how the remaining
-system meets any that still apply. Weigh the upkeep saved against transition
-costs and work shifted elsewhere.
+- **Complete removal.** Dependencies, configuration, abstractions,
+  tests, documentation, and operational machinery that existed
+  solely to support a removed element are retired with it.
 
-Match the evidence to the consequences of being wrong. Checking how the test
-runner discovers fixtures may settle whether a private fixture is expendable.
-A public entry point can still have external callers even when a repository
-search finds none.
+- **Preserved capabilities.** Supported uses, required behavior,
+  data, and recovery capabilities remain intact unless their
+  retirement has been explicitly authorized.
 
-When removal depends on migration, verify that consumers have switched
-and the replacement covers their supported uses, including recovery.
-If that remains uncertain or incomplete, keep the old path. Identify who
-may still need it and what would make removal safe.
+- **Coherent remainder.** The remaining system is internally
+  consistent and understandable on its own. Shared resources
+  and protections for retained behavior remain available.
 
-When removing an element, clean up anything that existed solely to support
-it. Preserve shared resources and tests of retained behavior. Verify that
-supported uses still work and the identified upkeep is gone. Report the
-evidence and any material uncertainty. A scope with nothing expendable
-needs no change.
+- **Resolved dependencies.** Consumers of removed elements have
+  migrated, been retired, or otherwise ceased to depend on them.
+
+- **Demonstrable benefit.** Evidence establishes that the identified
+  burden has been eliminated and that remaining obligations
+  continue to be fulfilled.
+
+## Appropriate scope
+
+The value of removal accounts for transition costs, continuing
+obligations, and any burden transferred elsewhere.
+
+The confidence required to establish that an element is expendable
+reflects the consequences of its removal. Absence of observed use
+alone may be insufficient, particularly for public interfaces,
+infrequent operations, and recovery mechanisms.
+
+Where removal depends on an incomplete migration or unresolved
+obligation, the dependency and conditions for safe removal are clear.
+
+A scope in which everything justifies its continued presence
+requires no change.
+
+## Expected result
+
+For an opportunity question, the user receives an assessment of
+what could be removed, why it is expendable, what burden its removal
+would eliminate, and what conditions affect that decision. The
+subject remains unchanged.
+
+For a change request, justified removals are complete within the
+authorized scope. Evidence establishes what has been eliminated,
+which capabilities remain intact, and any remaining uncertainty.

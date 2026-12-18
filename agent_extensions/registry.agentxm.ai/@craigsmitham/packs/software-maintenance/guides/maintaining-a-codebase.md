@@ -15,9 +15,12 @@ State gaps that limit the conclusion; missing telemetry is not proof of disuse.
 
 An opportunity question requests assessment and recommendations. An
 implementation request authorizes the requested bounded change and its necessary
-verification. If you use the [maintenance pack](../README.md), choose
-`assess` for the read-only assessment. Publishing, deployment, consumer
-retirement, and other external actions follow the authority of the actual task.
+verification. In the [maintenance pack](../README.md), `assess` gives a
+read-only judgment of how well the subject serves its purpose. It can
+inform maintenance priorities and identify strengths to preserve.
+
+Publishing, deployment, consumer retirement, and other external actions
+follow the authority of the actual task.
 
 Required behavior constrains maintenance. Existing behavior may contain defects,
 and requirements may be explicitly superseded. Identify that distinction rather
@@ -67,6 +70,7 @@ for an assessment, return that dependency and the evidence for it here.
 | --- | --- | --- |
 | Active failure or material exposure | Stabilize or apply the necessary refresh first. | Immediate mitigation may leave diagnosis and durable correction open. |
 | Relevant checks are unreliable | Establish sufficient trustworthy feedback before substantial restructuring. | A small preparatory change may be needed to make the behavior testable. |
+| Code, tests, and instructions disagree | Reconcile what they promise for the same version and use case before changing behavior. | Different versions or audiences may legitimately need different guidance. |
 | A subsystem can be retired | Resolve obligations and consumers, then prune before investing in improvement. | Retained consumers may require a limited migration or boundary change first. |
 | A supported dependency supplies a replacement capability | Refresh, then simplify the integration and remove superseded machinery. | Adoption and support costs may outweigh the substitution. |
 | An unnecessary integration drives an upgrade | Prune or simplify first, then reconsider the remaining refresh. | External consumers may still need the integration. |

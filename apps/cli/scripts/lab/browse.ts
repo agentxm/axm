@@ -9,8 +9,8 @@ import { sampleAsks } from "../../src/test-support/gallery/samples/sample-asks.j
 import * as Option from "effect/Option";
 import { resolveSize, type LabStyle } from "./shared.js";
 import { viewFixtures } from "./view.js";
-import { recordings, playRecording } from "./play.js";
-import { scenarios, runScenario } from "./scenarios.js";
+import { recordingKind, playbackDuration, recordings, playRecording } from "./play.js";
+import { scenarios, browseScenario, compareTransfers } from "./scenarios.js";
 
 export const browseFixtures = (fixtures: ReadonlyArray<GalleryFixture>, style: LabStyle) =>
   Effect.gen(function* () {
@@ -19,11 +19,19 @@ export const browseFixtures = (fixtures: ReadonlyArray<GalleryFixture>, style: L
     const choices = [
       ...scenarios.map((example) => ({
         title: "Run " + example.name,
-        description: "axm " + example.args.join(" "),
-        value: () => runScenario(example.name, flags),
+        description:
+          "axm " +
+          example.args.join(" ") +
+          (example.condition ? " · " + example.condition : " · local"),
+        value: () => browseScenario(example, flags),
       })),
+      {
+        title: "Compare transfers · blind",
+        description: "Run two live installs, then reveal the verified order",
+        value: () => compareTransfers(style),
+      },
       ...sampleAsks.map((sample) => ({
-        title: "Prompt " + sample.name,
+        title: "Try a prompt · " + sample.name,
         value: () =>
           resolveSize(Option.none()).pipe(
             Effect.flatMap((size) => Prompt.run(sample.ask(size, theme))),
@@ -32,11 +40,12 @@ export const browseFixtures = (fixtures: ReadonlyArray<GalleryFixture>, style: L
           ),
       })),
       ...Array.from(yield* recordings, ([name, events]) => ({
-        title: "Replay " + name,
+        title: "Replay events · " + name,
+        description: recordingKind(name) + " · " + playbackDuration(events, 1),
         value: () => playRecording(name, events, 1),
       })),
       ...fixtures.map((fixture, index) => ({
-        title: "View " + fixture.name,
+        title: "View example · " + fixture.name,
         value: () => viewFixtures(fixtures, index, style),
       })),
     ];

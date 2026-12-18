@@ -99,6 +99,19 @@ export const makeInterruptionResult = (
       preconditions: state.preconditions,
       riskConditions: state.riskConditions,
       interruption: { signal, disposition: "untouched" },
+      // Acquisition precedes workspace writes. Only replay a classified
+      // invocation the surface could render safely, with its original flags.
+      suggestions:
+        state.phase === "acquisition" && state.mode === "apply"
+          ? [
+              {
+                description: "Run the command again when you're ready",
+                ...(invocation.replayCommand === undefined
+                  ? {}
+                  : { cmd: invocation.replayCommand }),
+              },
+            ]
+          : undefined,
       ...observedFootprint,
     });
   }
@@ -162,7 +175,10 @@ export const makeInterruptionResult = (
           ),
           actions: [
             {
-              description: "Re-run the command to continue the remaining units.",
+              description:
+                disposition === "unknown"
+                  ? "Check what changed before running the command again."
+                  : "Review the changes AXM kept before running the command again.",
               ...(invocation.replayCommand === undefined ? {} : { cmd: invocation.replayCommand }),
             },
           ],

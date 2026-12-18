@@ -1,4 +1,4 @@
- ✖   @acme/knowledge/agent-engineering:
+ ✖   @acme/knowledge/agent-engineering
      failed
      Registry timeout resolving
      @acme/knowledge/agent-engineering
@@ -6,5 +6,6 @@
      Check registry status before
      retrying.
 
-Update extensions, 6 of 12 finished, 1
-unsuccessful, 5.2s
+ ●   Update extensions
+                    6 of 12 finished, 1
+                    unsuccessful

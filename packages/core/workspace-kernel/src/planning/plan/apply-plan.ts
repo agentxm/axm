@@ -280,10 +280,7 @@ const executeDependencyAwareJob = Effect.fnUntraced(function* <Requirements, Out
 });
 
 /** Identity of a unit whose run closure is starting. */
-interface StartedJobStep {
-  readonly key?: string;
-  readonly label: string;
-}
+type StartedJobStep = Pick<CompletedJobStep<unknown>, "key" | "label" | "transitions">;
 
 export interface ApplyPlanOptions<Output> {
   /** Observes each unit as its run closure starts; never controls execution. */

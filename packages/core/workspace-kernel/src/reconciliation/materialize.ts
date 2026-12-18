@@ -319,8 +319,7 @@ const skillSyncArtifact = (args: {
           {
             path: args.ref.skill.name,
             state: "unknown" as const,
-            reason:
-              "Native output locations depend on skill content that has not been observed in this planning phase.",
+            reason: "AXM needs the skill files to determine the destination.",
           },
         ],
       };
@@ -1445,8 +1444,7 @@ export const collectMaterializeSteps = (
                   {
                     path: ref.subagent.name,
                     state: "unknown" as const,
-                    reason:
-                      "Native output locations depend on source content that has not been observed in this planning phase.",
+                    reason: "AXM needs the source files to determine the destination.",
                   },
                 ],
               }

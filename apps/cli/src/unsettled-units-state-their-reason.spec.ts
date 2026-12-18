@@ -3,8 +3,10 @@ import * as Option from "effect/Option";
 
 import {
   makeOperationResult,
+  materializationTransitionLabel,
   operationPresentation,
   type JobStepArtifact,
+  type MaterializationTransition,
   type OperationResult,
   type UnitResult,
 } from "@agentxm/workspace-kernel/operations";
@@ -20,7 +22,7 @@ export const specification = defineSpecification({
   requirement: "cli/unsettled-units-state-their-reason",
   title: "A unit that did not settle as planned says why, and what it was left in",
   statement:
-    "For every unit of a settled operation that did not settle as planned, human output shall state that unit's reason in full beside its identity — the producer's sentence, naming its own unit as this unit because the row already identifies it, and without the category code the machine output carries as a field — and shall state whether the unit's prior state was kept, restored, or left incomplete, beneath its row or once for every unit that shares it, at every bounded terminal width AXM supports, on an unbounded stream, and at quiet, normal and verbose detail; a unit the operation never reached shall state what stopped it, except that where another unit's reason or the operation's interruption already states what stopped the operation, such units may be counted together at quiet and normal detail and shall be named with their reasons at verbose detail; and a unit whose producer supplied no reason shall state that rather than showing nothing.",
+    "At every supported width, including unbounded streams, and at quiet, normal and verbose detail, human output shall name each unsettled unit beside its full reason or an explicit statement that no reason was supplied, omit the machine category code, describe shared reasons and dispositions once where applicable, distinguish retained, restored, unverified and incomplete work, identify sync sources, versions and downgrade risk separately from extension names, and identify unattempted work by name with its reason except where another reason already explains the stop at quiet or normal detail, when AXM may group that work while naming small interrupted groups.",
   class: "functional",
   role: "experience",
   goals: ["actionable-diagnostics", "extension-adoption"],
@@ -211,6 +213,118 @@ const cases: ReadonlyArray<{
 ];
 
 describe("An unsettled unit states its reason", () => {
+  it("distinguishes a refused sync downgrade from the version that stayed in place", () => {
+    const source = {
+      kind: "registry",
+      identity: "@acme/skills/triage",
+      locator: "https://example.test",
+    };
+    const transition: MaterializationTransition = {
+      type: "skill",
+      name: "triage",
+      previous: { source, version: "2.1.0" },
+      proposed: { source, version: "1.0.0" },
+      observedReason: "missing",
+      downgrade: true,
+    };
+    const result = resultOf([
+      {
+        id: "skill:triage",
+        label: materializationTransitionLabel(transition),
+        transitions: [transition],
+        state: "failed",
+        disposition: "restored",
+        message: "The registry refused access.",
+      },
+      {
+        id: "review",
+        label: "review",
+        state: "committed",
+        artifact: { ...artifact("0.9.0"), version: "1.0.0" },
+      },
+    ]);
+    everywhere(result, (painted, where) => {
+      for (const fact of [
+        "triage",
+        "The registry refused access.",
+        "Changes were rolled back.",
+        "@acme/skills/triage",
+        "2.1.0",
+        "1.0.0",
+        "Downgrade",
+      ])
+        expect(painted, where).toContain(compact(fact));
+      expect(painted, where).not.toMatch(/source=|reason=|downgrade=/u);
+    });
+  });
+
+  it("keeps credentials out of a requested source even when its identity is the URL", () => {
+    const identity = "https://example.test/review?X-Amz-Signature=private-value";
+    const change: MaterializationTransition = {
+      type: "skill",
+      name: "review",
+      previous: null,
+      proposed: { source: { kind: "http", identity, locator: identity }, version: null },
+      observedReason: "missing",
+      downgrade: false,
+    };
+    const result = resultOf([
+      {
+        id: "skill:review",
+        label: materializationTransitionLabel(change),
+        transitions: [change],
+        state: "failed",
+        message: "The source was unavailable.",
+      },
+    ]);
+    everywhere(result, (painted, where) => {
+      expect(painted, where).not.toContain("private-value");
+      expect(painted, where).toContain(compact("protected source"));
+    });
+  });
+
+  it("names interrupted work without claiming that unverified destinations exist", () => {
+    const result = makeOperationResult({
+      name: "Sync workspace",
+      mode: "apply",
+      description: Option.none(),
+      atomicity: { declared: "closure-atomic", applied: "closure-atomic" },
+      interruption: { signal: "SIGINT", disposition: "untouched" },
+      units: ["review", "triage"].map((name) => ({
+        id: name,
+        label: name,
+        state: "ready" as const,
+        proposal: "updated" as const,
+        artifact: {
+          ...artifact("0.9.0"),
+          references: [
+            {
+              path: name,
+              state: "unknown" as const,
+              reason: "Destination depends on the package files.",
+            },
+          ],
+        },
+      })),
+    });
+    everywhere(result, (painted, where) => {
+      for (const fact of [
+        "Interrupted",
+        "no changes made",
+        "2 not tried",
+        "review",
+        "triage",
+        "Unverified locations",
+      ])
+        expect(painted, where).toContain(compact(fact));
+      expect(painted, where).not.toContain(compact("existing items"));
+      expect(
+        painted.split(compact("Destination depends on the package files.")),
+        where,
+      ).toHaveLength(2);
+    });
+  });
+
   it.each(cases)("$name", ({ unit, reason }) => {
     everywhere(resultOf([unit]), (painted, where) => {
       expect(painted, where).toContain(compact(reason));

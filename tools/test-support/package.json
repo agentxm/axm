@@ -33,6 +33,10 @@
       "types": "./src/distribution-targets.ts",
       "default": "./src/distribution-targets.ts"
     },
+    "./protected-state": {
+      "types": "./src/protected-state.ts",
+      "default": "./src/protected-state.ts"
+    },
     "./pty": {
       "types": "./src/pty.ts",
       "default": "./src/pty.ts"

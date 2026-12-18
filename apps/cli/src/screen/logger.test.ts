@@ -7,11 +7,15 @@ import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Sink from "effect/Sink";
 import * as Stdio from "effect/Stdio";
+import type { VerbosityLevel } from "../cli-flags/index.js";
 import { ScreenLogDrain, ScreenLoggerLive } from "./logger.js";
 import { outputState } from "./output.js";
 
-const logger = (send: (content: string) => Effect.Effect<void>) =>
-  ScreenLoggerLive("normal").pipe(
+const logger = (
+  send: (content: string) => Effect.Effect<void>,
+  verbosity: VerbosityLevel = "normal",
+) =>
+  ScreenLoggerLive(verbosity).pipe(
     Layer.provide(outputState({ machine: true })),
     Layer.provide(
       Stdio.layerTest({
@@ -24,6 +28,28 @@ const logger = (send: (content: string) => Effect.Effect<void>) =>
   );
 
 describe("Screen logger", () => {
+  it.effect("preserves debug records in verbose machine output", () =>
+    Effect.gen(function* () {
+      const writes: Array<string> = [];
+      yield* Effect.logDebug("Diagnostic").pipe(
+        Effect.provide(
+          logger(
+            (content) =>
+              Effect.sync(() => {
+                writes.push(content);
+              }),
+            "verbose",
+          ),
+        ),
+      );
+      expect(JSON.parse(writes.join(""))).toMatchObject({
+        type: "log",
+        level: "info",
+        message: "Diagnostic",
+      });
+    }),
+  );
+
   it.effect("drains accepted diagnostics and joins the final write during shutdown", () =>
     Effect.gen(function* () {
       const writes: Array<string> = [];

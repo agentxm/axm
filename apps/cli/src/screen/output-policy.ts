@@ -57,6 +57,7 @@ const outputPolicy = (env: NodeJS.ProcessEnv) =>
       },
       glyphs: ascii ? asciiGlyphs : unicodeGlyphs,
       interactive: stderr.canPrompt,
+      activity: stderr.canAnimate && !ciEnabled(env["CI"]),
     };
   }).pipe(Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnvRecord(env)));
 
@@ -86,6 +87,7 @@ export const terminalPolicy = Effect.all({
       emoji: false,
       glyphs: asciiGlyphs,
       interactive: false,
+      activity: false,
     }),
   ),
 );

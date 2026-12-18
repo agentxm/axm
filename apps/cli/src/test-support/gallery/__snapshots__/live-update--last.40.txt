@@ -1,4 +1,4 @@
- ✖   @acme/knowledge/agent-engineering:
+ ✖   @acme/knowledge/agent-engineering
      failed
      Registry timeout resolving
      @acme/knowledge/agent-engineering
@@ -6,12 +6,12 @@
      Check registry status before
      retrying.
 
- ✖   @acme/knowledge/
-     product-engineering: failed for the
-     same reason as
+ ✖   @acme/knowledge/product-engineering
+     failed
+     Same issue as
      @acme/knowledge/agent-engineering
 
- ✖   @acme/packs/field-notes: failed
+ ✖   @acme/packs/field-notes failed
      The archive for
      @acme/packs/field-notes differs
      from the lockfile. Confirm the
@@ -19,10 +19,11 @@
      before reinstalling.
 
  ✖   @acme-enterprise/knowledge/
-     effect-v4: failed for the same
-     reason as @acme/packs/field-notes
+     effect-v4 failed
+     Same issue as
+     @acme/packs/field-notes
 
- ✖   @acme/subagents/work-management:
+ ✖   @acme/subagents/work-management
      failed
      Cannot write to the read-only
      directory /home/dev/work/
@@ -30,13 +31,12 @@
      Check write access before retrying
      @acme/subagents/work-management.
 
- ✖   @acme/rules/typescript: failed
+ ✖   @acme/rules/typescript failed
      Cannot write to the read-only
      directory /home/dev/work/
      platform-services/.codex/rules.
      Check write access before retrying
      @acme/rules/typescript.
 
-Update extensions, 11 of 12 finished, 6
-unsuccessful,
-@acme/skills/incident-review, 10.6s
+ ●   @acme/skills/incident-review
+                    96 / 192 KB

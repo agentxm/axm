@@ -1,5 +1,5 @@
 import { SignalExitCode } from "./app-error/index.js";
-import { observeOperation, Output } from "./screen/index.js";
+import { duration, observeOperation, Output } from "./screen/index.js";
 /**
  * Plan<StepRequirements>-family operation lifecycle wrapper.
  *
@@ -35,6 +35,7 @@ import {
   OperationExtractionBudget,
   OperationBufferedArchiveBudget,
   RegistryRetryObservation,
+  type RegistryRetryWait,
   makeOperationExtractionBudget,
   makeOperationBufferedArchiveBudget,
   MAX_OPERATION_BUFFERED_ARCHIVE_BYTES,
@@ -109,6 +110,35 @@ export interface LiveOperationArgs {
   readonly productActivity?: ProductActivityIntent;
 }
 
+const retryTask: Record<RegistryRetryWait["purpose"], string> = {
+  index: "Checking the registry again",
+  "exact-version": "Checking the version again",
+  metadata: "Checking the registry again",
+  listing: "Listing extensions again",
+  owner: "Looking up the owner again",
+  eligibility: "Checking access again",
+  download: "Retrying the download",
+  existence: "Checking the registry again",
+  publish: "Retrying publication",
+  preview: "Retrying the publish preview",
+  visibility: "Retrying the visibility request",
+  discovery: "Looking for packages again",
+  other: "Retrying the registry request",
+};
+
+const retryDetail = (
+  { operation, purpose, nextAttempt, maxAttempts, delayMillis }: RegistryRetryWait,
+  machine: boolean,
+) => {
+  const attempt = `${String(nextAttempt)} of ${String(maxAttempts)}`;
+  // Preserve the existing machine detail, including fractional millisecond delays.
+  if (machine) {
+    const delay = delayMillis < 1_000 ? `${String(delayMillis)}ms` : duration(delayMillis);
+    return `${operation} retry ${attempt} after ${delay}`;
+  }
+  return `${retryTask[purpose]} in ${duration(delayMillis)}. Attempt ${attempt}`;
+};
+
 /**
  * Run a body as one observed operation: create the lifecycle broadcast,
  * attach the Output's observer and telemetry before anything publishes,
@@ -155,11 +185,11 @@ export const withLiveOperation = <A, E, R>(
         Effect.provideService(OperationBufferedArchiveBudget, bufferedArchiveBudget),
         Effect.provideService(OperationScratchBudget, scratchBudget),
         Effect.provideService(RegistryRetryObservation, {
-          waiting: ({ requestId, operation, nextAttempt, maxAttempts, delayMillis }) =>
+          waiting: (retry) =>
             publishWaiting({
               blockingClass: "external-blocked",
-              subject: `registry-retry:${requestId}`,
-              detail: `${operation} retry ${String(nextAttempt)} of ${String(maxAttempts)} after ${delayMillis < 1_000 ? `${String(delayMillis)}ms` : `${String(Math.round(delayMillis / 100) / 10)}s`}`,
+              subject: `registry-retry:${retry.requestId}`,
+              detail: retryDetail(retry, screen.machine),
             }),
           ended: (requestId) => publishWaitEnded(`registry-retry:${requestId}`),
         }),

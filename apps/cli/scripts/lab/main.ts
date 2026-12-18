@@ -2,7 +2,9 @@
  * The lab: a never-published CLI for terminal design work, run from source
  * with `pnpm lab`.
  *
- *   pnpm lab                          browse the gallery and view a fixture
+ *   pnpm lab                          pick a live command, prompt, replay or gallery view
+ *   pnpm lab scenario [name]          run a disposable project, optionally --inspect tty or pipes
+ *   pnpm lab compare                  compare two live transfers blind
  *   pnpm lab view <fixture>           view one fixture, repainted on resize
  *   pnpm lab gallery [--name <fixture>] [--size 80x24]
  *   pnpm lab ask <question> [--steps <script>] [--frames]
@@ -13,10 +15,12 @@
  *   pnpm lab review [--base <rev>]    changed snapshots, before and after
  *
  * Every command paints at the current terminal's size unless `--size` names
- * one. `--watch` anywhere on the line reruns the command whenever a source
- * file it loaded changes.
+ * one. Use `--watch` to rerun after edits.
  */
 
+import { fileURLToPath } from "node:url";
+import * as FileSystem from "effect/FileSystem";
+import * as Stream from "effect/Stream";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Config from "effect/Config";
@@ -38,10 +42,10 @@ import { paintFixture } from "../../src/test-support/gallery/fixture.js";
 import { sampleAsks } from "../../src/test-support/gallery/samples/sample-asks.js";
 
 import { acceptFixtures } from "./accept.js";
-import { scenarioCommand } from "./scenarios.js";
+import { compareTransfers, scenarioCommand } from "./scenarios.js";
 import { browseFixtures } from "./browse.js";
 import { newFixture } from "./new.js";
-import { playRecording, recordings } from "./play.js";
+import { recordingKind, playbackDuration, playRecording, recordings } from "./play.js";
 import { reviewSnapshots } from "./review.js";
 import { runUnderTerminal } from "./run.js";
 import { paintStyle, resolveSize, sizeFlag, styleFlags, userError } from "./shared.js";
@@ -195,7 +199,10 @@ const playCommand = Command.make(
     Effect.gen(function* () {
       const available = yield* recordings;
       if (Option.isNone(flags.name)) {
-        for (const name of available.keys()) yield* Console.log(name);
+        for (const [name, events] of available)
+          yield* Console.log(
+            `${name.padEnd(22)}${playbackDuration(events, flags.speed)}  ${recordingKind(name)}`,
+          );
         return;
       }
       const events = available.get(flags.name.value);
@@ -205,7 +212,9 @@ const playCommand = Command.make(
         );
       yield* playRecording(flags.name.value, events, flags.speed);
     }),
-).pipe(Command.withDescription("Replay a recorded operation through the real screen"));
+).pipe(
+  Command.withDescription("Replay timed examples and recorded operations through the real screen"),
+);
 
 const runCommand = Command.make(
   "run",
@@ -301,6 +310,18 @@ const reviewCommand = Command.make(
   Command.withDescription("Show each changed gallery snapshot before and after, side by side"),
 );
 
+const compareCommand = Command.make("compare", styleFlags, (flags) =>
+  Effect.gen(function* () {
+    const style = yield* paintStyle(flags);
+    yield* compareTransfers(style).pipe(
+      Effect.provideService(
+        Prompt.Theme,
+        promptTheme(style.colors, style.glyphs === asciiGlyphs, style.palette),
+      ),
+    );
+  }),
+).pipe(Command.withDescription("Compare two live transfers blind, then reveal the verified order"));
+
 const lab = Command.make("lab", { ...styleFlags }, (flags) =>
   Effect.gen(function* () {
     const gallery = yield* discoverGallery;
@@ -308,10 +329,11 @@ const lab = Command.make("lab", { ...styleFlags }, (flags) =>
   }),
 ).pipe(
   Command.withDescription(
-    "Terminal design tools for the axm CLI, run from source. With no command, browse live scenarios, prompts and results. --watch reruns any command when a source file it loaded changes.",
+    "Terminal design tools for the axm CLI, run from source. With no command, browse live scenarios, prompts and results. --watch reruns after source edits. Live scenarios finish before a fresh run starts.",
   ),
   Command.withSubcommands([
     scenarioCommand,
+    compareCommand,
     listCommand,
     viewCommand,
     galleryCommand,
@@ -333,7 +355,51 @@ const WATCHED = "AXM_LAB_WATCHED";
  */
 const watch = (args: ReadonlyArray<string>) =>
   Effect.gen(function* () {
-    const entry = new URL(import.meta.url).pathname;
+    const entry = fileURLToPath(import.meta.url);
+    // Bun's hot restart can discard a live fixture before its finalizers run.
+    // Keep one pending rerun while a real command still owns its workspace.
+    if (
+      args.includes("scenario") ||
+      args.includes("compare") ||
+      args.every((arg) => arg.startsWith("-"))
+    ) {
+      const fs = yield* FileSystem.FileSystem;
+      const directories = [
+        ".",
+        "../../src",
+        "../../../../tools/test-support/src",
+        "../../../../tools/e2e-utils/src",
+        "../../../../packages",
+      ];
+      const changes = directories.map((dir) =>
+        fs.watch(fileURLToPath(new URL(dir, import.meta.url)), { recursive: true }),
+      );
+      return yield* Stream.mergeAll(changes, { concurrency: "unbounded" }).pipe(
+        Stream.filter((event) => event.path.endsWith(".ts") && !event.path.endsWith(".d.ts")),
+        Stream.debounce(200),
+        Stream.map(() => undefined),
+        Stream.prepend([undefined]),
+        Stream.buffer({ capacity: 1, strategy: "sliding" }),
+        Stream.runForEach(() =>
+          Effect.scoped(
+            Effect.gen(function* () {
+              const child = yield* ChildProcess.make(
+                process.execPath,
+                ["--conditions=axm-source", entry, ...args],
+                {
+                  stdin: "inherit",
+                  stdout: "inherit",
+                  stderr: "inherit",
+                  detached: false,
+                  forceKillAfter: "5 seconds",
+                },
+              );
+              yield* child.exitStatus;
+            }),
+          ),
+        ),
+      );
+    }
     const watcher = yield* ChildProcess.make(
       "bun",
       ["--watch", "--conditions=axm-source", entry, ...args],

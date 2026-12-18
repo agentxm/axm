@@ -16,6 +16,7 @@ import { RegistryRequestFailed, type RegistryRequestMetadata } from "./errors.js
 import {
   executeRegistryRequest,
   RegistryRetryObservation,
+  type RegistryRetryWait,
   type RegistryRequestPolicy,
   type RegistryRequestReplaySafety,
 } from "./request-policy.js";
@@ -52,6 +53,7 @@ const execute = <A, E>(
 ) =>
   executeRegistryRequest(effect, {
     operation: "test",
+    purpose: "listing",
     request: requestMetadata,
     replaySafety: options?.replaySafety ?? { kind: "safe" },
     mapError,
@@ -127,7 +129,7 @@ describe("executeRegistryRequest", () => {
     Effect.gen(function* () {
       const attempts = yield* Ref.make(0);
       const released = yield* Ref.make(0);
-      const waiting = yield* Deferred.make<string>();
+      const waiting = yield* Deferred.make<RegistryRetryWait>();
       const ended = yield* Ref.make<ReadonlyArray<string>>([]);
       const fiber = yield* execute(
         Effect.gen(function* () {
@@ -138,13 +140,19 @@ describe("executeRegistryRequest", () => {
         }),
       ).pipe(
         Effect.provideService(RegistryRetryObservation, {
-          waiting: ({ requestId }) => Deferred.succeed(waiting, requestId).pipe(Effect.asVoid),
+          waiting: (retry) => Deferred.succeed(waiting, retry).pipe(Effect.asVoid),
           ended: (requestId) => Ref.update(ended, (ids) => [...ids, requestId]),
         }),
         Effect.forkChild,
       );
 
-      const requestId = yield* Deferred.await(waiting);
+      const retry = yield* Deferred.await(waiting);
+      expect(retry).toMatchObject({
+        purpose: "listing",
+        nextAttempt: 2,
+        maxAttempts: 3,
+        delayMillis: 2_000,
+      });
       expect(yield* Ref.get(released)).toBe(1);
       yield* TestClock.adjust("1999 millis");
       expect(yield* Ref.get(attempts)).toBe(1);
@@ -154,7 +162,7 @@ describe("executeRegistryRequest", () => {
       expect(yield* Fiber.join(fiber)).toBe("ok");
       expect(yield* Ref.get(attempts)).toBe(2);
       expect(yield* Ref.get(released)).toBe(2);
-      expect(yield* Ref.get(ended)).toEqual([requestId]);
+      expect(yield* Ref.get(ended)).toEqual([retry.requestId]);
     }),
   );
 

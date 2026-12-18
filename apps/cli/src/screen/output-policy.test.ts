@@ -6,6 +6,7 @@ import { terminalPolicy } from "./output-policy.js";
 
 describe("terminal capabilities", () => {
   it.effect.each([
+    { env: { CI: "true" }, color: false, prompt: true },
     { env: { TERM: "dumb" }, color: false, prompt: false },
     { env: { NO_COLOR: "1", FORCE_COLOR: "1" }, color: false, prompt: true },
     { env: { FORCE_COLOR: "1" }, color: true, prompt: true },
@@ -21,6 +22,7 @@ describe("terminal capabilities", () => {
       );
       expect(policy.colors).toEqual({ stdout: false, stderr: color });
       expect(policy.interactive).toBe(prompt);
+      expect(policy.activity).toBe(prompt && !("CI" in env));
     }).pipe(
       Effect.provide(
         Stdio.layerTest({

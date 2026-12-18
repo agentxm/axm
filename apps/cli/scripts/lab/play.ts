@@ -18,7 +18,9 @@ import {
 } from "@agentxm/workspace-kernel/operations";
 
 import { Output, cliOutput } from "../../src/screen/output.js";
+import { duration } from "../../src/screen/grammar.js";
 import { liveUpdateRecording } from "../../src/test-support/gallery/samples/operation-stress.js";
+import { timedRecordings } from "../../src/test-support/gallery/samples/timed-operations.js";
 
 /** The gap between events of a log that records none, at speed 1. */
 const EVEN_GAP_MS = 400;
@@ -27,7 +29,12 @@ const decodeLog = Schema.decodeUnknownEffect(
   Schema.fromJsonString(Schema.Array(OperationEventSchema)),
 );
 
-/** Every recording the lab can play, by name: the timed live update and each recorded log. */
+export const recordingKind = (name: string) =>
+  Object.hasOwn(timedRecordings, name) || name === "live-update"
+    ? "synthetic timeline"
+    : "recorded log · artificial spacing";
+
+/** Timed examples and captured logs share the same lifecycle observer. */
 export const recordings = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -44,6 +51,7 @@ export const recordings = Effect.gen(function* () {
     ),
   );
   return new Map<string, ReadonlyArray<OperationEvent>>([
+    ...Object.entries(timedRecordings),
     ["live-update", liveUpdateRecording],
     ...recorded,
   ]);
@@ -72,12 +80,24 @@ const gapsOf = (events: ReadonlyArray<OperationEvent>): ReadonlyArray<number> =>
   );
 };
 
+export const playbackDuration = (events: ReadonlyArray<OperationEvent>, speed: number) =>
+  duration(
+    operationsOf(events)
+      .flatMap(gapsOf)
+      .reduce((sum, gap) => sum + gap, 0) / speed,
+  );
+
 /** Replay one recording through the screen at `speed`. */
 export const playRecording = (name: string, events: ReadonlyArray<OperationEvent>, speed: number) =>
   Effect.gen(function* () {
     const screen = yield* Output;
     const operations = operationsOf(events);
-    yield* writeNote(screen, paragraphDoc(`Recorded progress for ${name} at ${String(speed)}x`));
+    yield* writeNote(
+      screen,
+      paragraphDoc(
+        `Replay events only · ${recordingKind(name)} · ${name} at ${String(speed)}x (about ${playbackDuration(events, speed)})`,
+      ),
+    );
     for (const [index, operation] of operations.entries()) {
       const started = operation.find((event) => event._tag === "OperationStarted");
       const settled = operation.find((event) => event._tag === "OperationSettled");
@@ -96,7 +116,8 @@ export const playRecording = (name: string, events: ReadonlyArray<OperationEvent
         Effect.gen(function* () {
           yield* observeOperation(screen, lifecycle);
           for (const [index, event] of operation.entries()) {
-            yield* Effect.sleep(Duration.millis((gaps[index] ?? 0) / speed));
+            const gap = gaps[index] ?? 0;
+            if (gap > 0) yield* Effect.sleep(Duration.millis(gap / speed));
             if (event._tag === "OperationSettled") yield* lifecycle.settle(event.outcome);
             else yield* lifecycle.publish((seq, atMs) => ({ ...event, seq, atMs }));
           }

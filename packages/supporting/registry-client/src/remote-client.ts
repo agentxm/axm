@@ -435,6 +435,50 @@ const registryRequestMetadata = (method: string, url: string): RegistryRequestMe
   url,
 });
 
+/** Unavailability deliberately says nothing about whether a private version exists. */
+const authorizationRefusal = (
+  result:
+    | Exclude<(typeof ExactContentResponseSchema.Type)["results"][number], { outcome: "allowed" }>
+    | undefined,
+): RegistryOperationFailed => {
+  switch (result?.outcome) {
+    case "unavailable":
+      return new RegistryOperationFailed({
+        category: "not_found",
+        detail: "The registry didn't authorize access to this version.",
+        suggestions: [{ description: "Check the version and your registry read access." }],
+      });
+    case "temporarily-unavailable":
+      return new RegistryOperationFailed({
+        category: "unavailable",
+        detail: "The registry is temporarily unable to authorize this version.",
+      });
+    case "lifecycle-blocked":
+      return new RegistryOperationFailed({
+        category: "forbidden",
+        detail: "The registry has placed this version on hold.",
+      });
+    case "binding-conflict":
+      return new RegistryOperationFailed({
+        category: "conflict",
+        detail: "The registry publisher doesn't match the expected publisher.",
+      });
+    case "exact-conflict":
+      return new RegistryOperationFailed({
+        category: "conflict",
+        detail:
+          result.reason === "integrity-mismatch"
+            ? "The registry content doesn't match the expected checksum."
+            : "The requested version is unavailable in the registry.",
+      });
+    case undefined:
+      return new RegistryOperationFailed({
+        category: "conflict",
+        detail: "The registry didn't return an authorization decision.",
+      });
+  }
+};
+
 /**
  * Creates a remote HTTPS registry client.
  *
@@ -912,21 +956,7 @@ export const createRemoteRegistryClient = (
           if (result?.outcome === "allowed") {
             results.push(Result.succeed(undefined));
           } else {
-            results.push(
-              Result.fail(
-                new RegistryOperationFailed({
-                  category:
-                    result?.outcome === "temporarily-unavailable"
-                      ? "unavailable"
-                      : result?.outcome === "unavailable"
-                        ? "not_found"
-                        : result?.outcome === "lifecycle-blocked"
-                          ? "forbidden"
-                          : "conflict",
-                  detail: `Registry exact-content authorization refused: ${result?.outcome ?? "missing-result"}.`,
-                }),
-              ),
-            );
+            results.push(Result.fail(authorizationRefusal(result)));
           }
         }
       }

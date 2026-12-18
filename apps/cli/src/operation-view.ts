@@ -18,6 +18,7 @@ import {
   count,
   disposition,
   emphatic,
+  extensionLabel,
   extensionName,
   fragment,
   invocation,
@@ -63,6 +64,7 @@ import {
 import {
   PlanInteractionFailed,
   renderCommandInvocation,
+  credentialFreeLocatorRecoveryValue,
   publicRecoveryValue,
   recoveryPositional,
   recoverySwitch,
@@ -79,6 +81,7 @@ import {
   presentationOf,
   type JobStepArtifact,
   type JobStepArtifactReference,
+  type MaterializationTransition,
   type OperationPresentation,
   type OperationWarning,
   type OperationResult,
@@ -91,6 +94,7 @@ import * as Option from "effect/Option";
 import * as Effect from "effect/Effect";
 
 import { isConfigurableAgentId } from "@agentxm/extension-model/unstable/agent-capabilities/identity";
+import { isInstallableExtensionType } from "@agentxm/extension-model/unstable/extensions/installable-types";
 import { AGENT_DESCRIPTORS } from "@agentxm/extension-model/unstable/agents/registry";
 import type { SuggestedAction } from "@agentxm/registry-protocol/unstable/suggested-action";
 
@@ -465,6 +469,11 @@ const membershipChildren = (artifact: JobStepArtifact | undefined): Lines => {
   ];
 };
 
+const publicLocator = (value: string) =>
+  credentialFreeLocatorRecoveryValue(value)._tag === "Protected"
+    ? "(protected source)"
+    : redactCredentialText(value);
+
 const sourceSwitchChildren = (artifact: JobStepArtifact | undefined): Lines => {
   const sourceSwitch = artifact?.sourceSwitch;
   if (sourceSwitch === undefined) return [];
@@ -477,7 +486,7 @@ const sourceSwitchChildren = (artifact: JobStepArtifact | undefined): Lines => {
     const describe = (endpoint: (typeof member)["before"] | (typeof member)["after"]): string =>
       endpoint === undefined
         ? "absent"
-        : `${endpoint.family} ${redactCredentialText(endpoint.locator)} (${endpoint.resolution})`;
+        : `${endpoint.family} ${publicLocator(endpoint.locator)} (${endpoint.resolution})`;
     return textFormat.paragraph({
       tone: "dim",
       text: `Pack member ${member.disposition}: ${member.member}; prior ${describe(member.before)}; target ${describe(member.after)}`,
@@ -486,7 +495,7 @@ const sourceSwitchChildren = (artifact: JobStepArtifact | undefined): Lines => {
   return [
     textFormat.paragraph({
       tone: "dim",
-      text: `Source: ${sourceSwitch.before.family} ${redactCredentialText(sourceSwitch.before.locator)} to ${sourceSwitch.after.family} ${redactCredentialText(sourceSwitch.after.locator)}`,
+      text: `Source: ${sourceSwitch.before.family} ${publicLocator(sourceSwitch.before.locator)} to ${sourceSwitch.after.family} ${publicLocator(sourceSwitch.after.locator)}`,
     }),
     textFormat.paragraph({
       tone: "dim",
@@ -508,6 +517,63 @@ const sourceSwitchChildren = (artifact: JobStepArtifact | undefined): Lines => {
   ];
 };
 
+// A single sync step carries a structured identity. Its label is the
+// serialized transition, not the name to put in a ledger or a warning.
+const unitName = (unit: UnitResult<unknown>): string =>
+  unit.transitions?.length === 1 ? (unit.transitions[0]?.name ?? unit.label) : unit.label;
+
+const nameCell = (unit: UnitResult<unknown>) => {
+  const pack = unit.artifact?.packMembership?.pack;
+  const change = unit.transitions?.length === 1 ? unit.transitions[0] : undefined;
+  return pack === undefined && change !== undefined && isInstallableExtensionType(change.type)
+    ? [extensionLabel(change.type, change.name)]
+    : extensionName(pack ?? unitName(unit), "auto");
+};
+
+const transitionReasons: Readonly<Record<string, string>> = {
+  "missing-resolution": "No saved resolution",
+  missing: "Package files missing",
+  corrupt: "Package files damaged",
+  incomplete: "Package files incomplete",
+  "wrong-origin": "Source changed",
+  "constraint-mismatch": "Version outside the requested range",
+  "materialization-mismatch": "Package files differ from the saved copy",
+  "stale-projection": "Agent files out of date",
+};
+
+const transitionDoc = (
+  change: MaterializationTransition,
+  unit: { readonly state?: UnitState; readonly artifact?: JobStepArtifact },
+  detailed: boolean,
+): Lines => {
+  const { previous, proposed, downgrade } = change;
+  const source = (endpoint: MaterializationTransition["proposed"]) => {
+    const { kind, identity, locator } = endpoint.source;
+    const showLocation =
+      detailed || (previous !== null && previous.source.locator !== proposed.source.locator);
+    const location = showLocation && locator !== identity ? ` (${publicLocator(locator)})` : "";
+    return `${kind} ${publicLocator(identity)}${location}`;
+  };
+  const from = previous === null ? undefined : source(previous);
+  const to = source(proposed);
+  const different =
+    previous !== null &&
+    (previous.source.identity !== proposed.source.identity ||
+      previous.source.kind !== proposed.source.kind ||
+      previous.source.locator !== proposed.source.locator ||
+      previous.version !== proposed.version);
+  const applied = unit.state === "committed";
+  const facts = [
+    different && previous !== null
+      ? `Previously ${from} ${previous.version ?? "(version unknown)"}`
+      : undefined,
+    `${applied ? "From" : "Requested"} ${to}${applied && unit.artifact?.version === proposed.version ? "" : ` ${proposed.version ?? "(version unknown)"}`}`,
+    downgrade === true ? "Downgrade" : downgrade === null ? "Versions not comparable" : undefined,
+    detailed ? transitionReasons[change.observedReason] : undefined,
+  ];
+  return [textFormat.paragraph({ tone: downgrade === true ? "warn" : "dim", text: joined(facts) })];
+};
+
 /**
  * Per-agent output statuses and pack membership beneath the row they belong to. A
  * pack's members are the substance of its change, so they always show;
@@ -516,6 +582,8 @@ const sourceSwitchChildren = (artifact: JobStepArtifact | undefined): Lines => {
  */
 const rowChildren = (
   unit: {
+    readonly state?: UnitState;
+    readonly transitions?: ReadonlyArray<MaterializationTransition>;
     readonly artifact?: JobStepArtifact;
     readonly agentOutputStatuses?: UnitResult<unknown>["agentOutputStatuses"];
   },
@@ -533,6 +601,7 @@ const rowChildren = (
       outcome.outcome === "unsupported",
   );
   return [
+    ...(unit.transitions ?? []).flatMap((change) => transitionDoc(change, unit, detailed)),
     ...(unit.artifact?.executionChanges ?? []).flatMap((change): Lines => [
       textFormat.fields({
         fields: [
@@ -722,7 +791,7 @@ const reasonOf = (
         ? INTERRUPTED_IN_FLIGHT
         : selfReferenced(
             producerReason(unit) ?? UNREPORTED_REASON,
-            unit.label,
+            unitName(unit),
             presentation.subject.singular,
           );
   if (saidOnce || unit.disposition === undefined || reason.endsWith(disposition(unit.disposition)))
@@ -837,7 +906,7 @@ const resultRow = (
   dispositionSaidOnce: boolean,
   saidOnce: SaidOnce,
 ): LedgerRow => {
-  const name = extensionName(unit.artifact?.packMembership?.pack ?? unit.label, "auto");
+  const name = nameCell(unit);
   const version = versionCell(unit.artifact);
   const row = ((): LedgerRow => {
     switch (settlement._tag) {
@@ -938,7 +1007,7 @@ const planRows = (
     {
       mark,
       cells: [
-        extensionName(artifact?.packMembership?.pack ?? unit.label, "auto"),
+        nameCell(unit),
         versionCell(artifact),
         word,
         detailCell(
@@ -1055,10 +1124,7 @@ const headlineTone = (outcome: ReturnType<typeof deriveOperationOutcome>): Tone 
  * happen reads as a claim about work that did.
  */
 const groupedWarnings = (
-  units: ReadonlyArray<{
-    readonly label: string;
-    readonly warnings?: ReadonlyArray<OperationWarning> | undefined;
-  }>,
+  units: ReadonlyArray<UnitResult<unknown>>,
   workspace: WorkspaceScoping | undefined,
   quiet = false,
 ): ReadonlyArray<FormatLine> => {
@@ -1071,7 +1137,7 @@ const groupedWarnings = (
         continue;
       }
       const labels = groups.get(warning) ?? [];
-      labels.push(unit.label);
+      labels.push(unitName(unit));
       groups.set(warning, labels);
     }
   }
@@ -1140,22 +1206,46 @@ const untouchedPaths = (
   home?: string,
 ): ReadonlyArray<FormatLine> => {
   const references = units.flatMap(referenceOf);
-  if (references.length === 0) return [];
-  return [
-    textFormat.callout({
-      tone: references.every((reference) => reference.state === "retained") ? "info" : "warn",
-      title:
-        mode === "preview"
-          ? `AXM would leave ${count(references.length, "existing item")} unchanged`
-          : `${count(references.length, "existing item")} ${references.length === 1 ? "was" : "were"} left unchanged`,
-      children: references.map((reference) =>
-        textFormat.paragraph({
-          tone: "dim",
-          text: [pathSpan(reference.path, home), { text: `${PROSE_SEPARATOR}${reference.reason}` }],
-        }),
-      ),
-    }),
-  ];
+  return (["retained", "unknown"] as const).flatMap((state) => {
+    const items = references.filter((reference) => reference.state === state);
+    if (items.length === 0) return [];
+    const [first] = items;
+    const sharedReason =
+      items.length > 1 && items.every((item) => item.reason === first?.reason)
+        ? first?.reason
+        : undefined;
+    return [
+      textFormat.callout({
+        tone: state === "retained" ? "info" : "warn",
+        title:
+          state === "unknown"
+            ? "Unverified locations"
+            : mode === "preview"
+              ? `AXM would leave ${count(items.length, "existing item")} unchanged`
+              : `${count(items.length, "existing item")} ${items.length === 1 ? "was" : "were"} left unchanged`,
+        children:
+          sharedReason === undefined
+            ? items.map((reference) =>
+                textFormat.paragraph({
+                  tone: "dim",
+                  text: [
+                    pathSpan(reference.path, home),
+                    { text: `${PROSE_SEPARATOR}${reference.reason}` },
+                  ],
+                }),
+              )
+            : [
+                textFormat.paragraph({
+                  text: items.flatMap((item, index) => [
+                    ...(index === 0 ? [] : [{ text: PROSE_SEPARATOR }]),
+                    pathSpan(item.path, home),
+                  ]),
+                }),
+                textFormat.paragraph({ tone: "dim", text: sharedReason }),
+              ],
+      }),
+    ];
+  });
 };
 
 const agentCoverage = (units: ReadonlyArray<UnitResult<unknown>>): ReadonlyArray<string> => [
@@ -1612,9 +1702,28 @@ export const operationDoc = (
     presentation,
   );
   const columns = ledgerColumns(presentation, "Status");
-  const ledger = foldedLedger(columns, shared.rows, [
-    ...(untried.length === 0 ? [] : [untriedFold(presentation, untried.length)]),
-  ]);
+  const nameRemaining = outcome === "interrupted" && untried.length > 0 && untried.length <= 4;
+  // When all remaining names also identify unverified destinations, that
+  // callout can name them once alongside the reason.
+  const namedByLocation = untried.every((unit) =>
+    referenceOf(unit).some((ref) => ref.state === "unknown" && ref.path === unitName(unit)),
+  );
+  const ledger = [
+    ...foldedLedger(
+      columns,
+      shared.rows,
+      untried.length === 0 || nameRemaining ? [] : [untriedFold(presentation, untried.length)],
+    ),
+    ...(nameRemaining && !namedByLocation
+      ? [
+          textFormat.callout({
+            tone: "info",
+            title: "Not applied",
+            children: untried.map((unit) => textFormat.paragraph({ text: nameCell(unit) })),
+          }),
+        ]
+      : []),
+  ];
   const extraRows = detailed
     ? (["unchanged", "skipped"] as const).flatMap((state) => {
         const rows = active

@@ -33,13 +33,22 @@ import type { WaitActions, WaitView } from "./wait/wait.js";
 import type { Lines } from "./doc.js";
 import type { Palette } from "./identity.js";
 
+import * as Clock from "effect/Clock";
+import * as Fiber from "effect/Fiber";
+import * as Schedule from "effect/Schedule";
 import * as Duration from "effect/Duration";
 import { progressActivity, progressTransitionDoc } from "./progress-view.js";
 
 import { encodeMachineEvent, instructionEvent, logEvent, progressEvent } from "./machine-events.js";
 
 import type { Glyphs } from "./glyphs.js";
-import { initialProgress, reduceProgress } from "./progress.js";
+import {
+  initialProgress,
+  reduceProgress,
+  sampleActivity,
+  continuesMeasurement,
+  type ActivitySample,
+} from "./progress.js";
 import {
   Dimensions,
   acknowledgedStdio,
@@ -93,6 +102,7 @@ export interface ResultOptions extends SuggestionOptions {
 interface Destination extends Channels {
   readonly machine: boolean;
   readonly interactive: boolean;
+  readonly activity: boolean;
   readonly quiet: boolean;
   readonly colors: { readonly stdout: boolean; readonly stderr: boolean };
   readonly palette: Palette;
@@ -117,6 +127,7 @@ export class Output extends Context.Service<Output, Destination>()("axm.sh/scree
 export const outputState = (options: {
   readonly machine?: boolean;
   readonly interactive?: boolean;
+  readonly activity?: boolean;
   readonly quiet?: boolean;
   readonly colors?: Destination["colors"];
   readonly palette?: Palette;
@@ -137,6 +148,7 @@ export const outputState = (options: {
         stdio,
         machine,
         interactive: options.interactive ?? true,
+        activity: stderrIsTTY && (options.activity ?? true),
         quiet: options.quiet === true,
         colors,
         palette: options.palette ?? "ansi",
@@ -358,12 +370,59 @@ export const observeOperation = (
     const detailed =
       Option.isSome(verbosity) &&
       (verbosity.value.level === "verbose" || verbosity.value.level === "debug");
+    // Only the last visible observation is comparable. A lifecycle boundary
+    // invalidates it even if the same unit returns between two checks.
+    let last: ActivitySample | undefined;
+    const started = yield* Clock.monotonicTimeNanos;
+    const sample = (movement = false) =>
+      out.diagnostic.withPermitsIfAvailable(1)(
+        Effect.gen(function* () {
+          const elapsed = Duration.toMillis(
+            Duration.nanos((yield* Clock.monotonicTimeNanos) - started),
+          );
+          if (yield* lifecycle.settled) return;
+          const current = yield* Ref.get(state);
+          const next = sampleActivity(current, last, elapsed);
+          if (!next || (movement && next.change !== "resumed")) return;
+          last = next;
+          const doc = progressActivity(current, elapsed, presentation, next.change);
+          const text = yield* render(out, doc, "stderr");
+          yield* write(out, "stderr", text);
+        }).pipe(Effect.uninterruptible, Effect.ignore),
+      );
+    const timer =
+      out.activity && !out.quiet
+        ? yield* sample().pipe(
+            Effect.schedule(Schedule.exponential("1500 millis").pipe(Schedule.upTo({ times: 4 }))),
+            Effect.forkScoped,
+          )
+        : undefined;
     yield* subscribeLossless(lifecycle, (event) =>
       Effect.gen(function* () {
         const previous = yield* Ref.get(state);
         const next = reduceProgress(previous, event);
         yield* Ref.set(state, next);
-        if (event._tag === "UnitProgress" && event.attempt === undefined) return;
+        if (event._tag === "UnitProgress") {
+          const prior = previous.units.find((item) => item.id === event.unitId);
+          if (last?.unit?.id === event.unitId) {
+            if (!continuesMeasurement(prior, event)) last = undefined;
+            else if (
+              last.change === "unchanged" &&
+              event.done > (last.unit.measure?.done ?? event.done)
+            ) {
+              yield* sample(true);
+              // Don't replay a missed recovery when a prompt releases stderr.
+              if (last?.change === "unchanged") last = undefined;
+            }
+          }
+          if (!event.attempt || event.attempt.n <= 1 || prior?.attempt?.n === event.attempt.n)
+            return;
+        } else {
+          last = undefined;
+          // Drain an acknowledged sample before releasing the lossless latch,
+          // even if the observer's scope outlives the operation.
+          if (event._tag === "OperationSettled" && timer) yield* Fiber.interrupt(timer);
+        }
         const doc = progressTransitionDoc(previous, next, {
           detailed,
           quiet: out.quiet === true,
@@ -372,28 +431,6 @@ export const observeOperation = (
         if (doc.length > 0) yield* writeNote(out, doc).pipe(Effect.ignore);
       }),
     );
-    // Short commands leave only the result. Sample long work once and
-    // never overwrite scrollback or the answer to a concurrent prompt.
-    if (!detailed && !out.quiet && (yield* out.facts).stderrIsTTY) {
-      yield* Effect.sleep("1500 millis").pipe(
-        Effect.timed,
-        Effect.flatMap(([elapsed]) =>
-          out.diagnostic.withPermitsIfAvailable(1)(
-            Effect.gen(function* () {
-              const current = yield* Ref.get(state);
-              if (current.waiting.length > 0 || current.settled !== undefined) return;
-              const doc = progressActivity(current, Duration.toMillis(elapsed), presentation);
-              if (doc.length > 0)
-                yield* Effect.flatMap(render(out, doc, "stderr"), (text) =>
-                  write(out, "stderr", text),
-                );
-            }),
-          ),
-        ),
-        Effect.ignore,
-        Effect.forkScoped,
-      );
-    }
   });
 
 export const emitDocument = <S extends Schema.Top>(

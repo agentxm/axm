@@ -5,7 +5,10 @@ Interrupted  2 rolled back, 2 not tried, exit 130
      Restored after interruption
  ↶   @acme/skills/triage           2.0.1     rolled back
      interrupted while running
- .   2 extensions not tried  --verbose to list
+
+ ●   Not applied
+     @acme/subagents/reviewer
+     @acme/packs/review-kit
 
 Next
      axm install @acme/packs/review-kit   Retry the restored installation

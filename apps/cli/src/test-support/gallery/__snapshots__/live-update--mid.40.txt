@@ -1,2 +1,1 @@
-Update extensions, 4 of 12 finished,
-@acme/skills/research, 4.3s
+ ●   @acme/skills/research   96 / 192 KB

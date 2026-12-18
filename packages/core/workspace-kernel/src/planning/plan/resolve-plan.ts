@@ -395,7 +395,7 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
                       ref.refType === "registry"
                         ? `registry-extract:${ref.owner}/${ref.type}/${ref.name}`
                         : `source-acquire:${ref.type}/${ref.name}`,
-                    label: `acquiring ${ref.name}`,
+                    label: ref.name,
                   },
                   sources.acquire(ref),
                 );
@@ -569,6 +569,10 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
           }),
         }
       : undefined;
+  // Lifecycle labels name the work. Full source/version transitions belong to
+  // the candidate and the structured result, including interrupted results.
+  const unitLabel = (step: Pick<CompletedJobStep<Output>, "label" | "transitions">) =>
+    step.transitions?.length === 1 ? (step.transitions[0]?.name ?? step.label) : step.label;
   const startedUnits = yield* Ref.make(0);
   const completedUnitCount = yield* Ref.make(0);
   const additionalFreshness = options?.additionalFreshness;
@@ -663,7 +667,7 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
                   seq,
                   atMs,
                   unitId: unitIdOf(step),
-                  label: step.label,
+                  label: unitLabel(step),
                   index,
                   total: totalUnits,
                 })),
@@ -688,7 +692,7 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
                   seq,
                   atMs,
                   unitId: unitIdOf(step),
-                  label: step.label,
+                  label: unitLabel(step),
                   state: executedUnit(step).state,
                   proposal: step.proposal,
                   index,

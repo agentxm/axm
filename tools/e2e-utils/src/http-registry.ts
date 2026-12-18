@@ -85,6 +85,8 @@ export interface HttpRegistry {
   readonly resumeArchive: (pluralAndName: string) => void;
   /** Deny content while retaining public selection metadata. */
   readonly denyContent: (pluralAndName: string) => void;
+  /** Restore access for the next command against the same registry. */
+  readonly allowContent: (pluralAndName: string) => void;
   /** Make the next matching index read return a retryable response. */
   readonly failNextIndex: (pluralAndName: string) => void;
   /** Clone a stored version. A missing source or unusable archive or manifest throws. */
@@ -102,6 +104,11 @@ export interface HttpRegistry {
 }
 
 export interface HttpRegistryOptions {
+  /** Stream the original archive in equal pieces at these offsets in milliseconds. */
+  readonly archiveSchedule?: readonly number[];
+  readonly onArchiveWrite?: (bytesSent: number, total: number, elapsedMs: number) => void;
+  readonly onArchiveDisconnect?: () => void;
+  readonly onContentDenied?: (name: string) => void;
   /** Hold a selected index response to observe independent resolution requests. */
   readonly beforeIndexResponse?: ((pluralAndName: string) => Promise<void> | void) | undefined;
   /** Test-only delay used to make an unordered pack upload fail deterministically. */
@@ -1006,8 +1013,10 @@ export const startHttpRegistry = async (
           }
           const accepted = item["accepted"];
           if (body["purpose"] === "authorize-exact") {
-            if (deniedContent.has(`${plural}/${name}`))
+            if (deniedContent.has(`${plural}/${name}`)) {
+              options.onContentDenied?.(`${plural}/${name}`);
               return { key: item["key"], outcome: "unavailable" };
+            }
             if (!isRecord(accepted)) return { key: item["key"], outcome: "unavailable" };
             const exact = versions.find((entry) => entry.version === accepted["version"]);
             if (
@@ -1107,6 +1116,37 @@ export const startHttpRegistry = async (
           return;
         }
         response.writeHead(200, headers);
+        const schedule = options.archiveSchedule;
+        if (schedule && schedule.length > 0) {
+          const started = performance.now();
+          const disconnected = new AbortController();
+          response.once("close", () => {
+            if (!response.writableFinished) {
+              disconnected.abort();
+              options.onArchiveDisconnect?.();
+            }
+          });
+          const active = AbortSignal.any([signal, disconnected.signal]);
+          let sent = 0;
+          for (const [index, offset] of schedule.entries()) {
+            await delay(Math.max(0, offset - (performance.now() - started)), undefined, {
+              signal: active,
+            }).catch((cause: unknown) => {
+              if (!active.aborted) throw cause;
+            });
+            if (active.aborted || response.destroyed) return;
+            const end = Math.floor((stored.archive.length * (index + 1)) / schedule.length);
+            response.write(stored.archive.subarray(sent, end));
+            sent = end;
+            options.onArchiveWrite?.(
+              sent,
+              stored.archive.length,
+              Math.round(performance.now() - started),
+            );
+          }
+          response.end();
+          return;
+        }
         response.end(stored.archive);
         return;
       }
@@ -1252,6 +1292,9 @@ export const startHttpRegistry = async (
       new Promise<string>((resolve) => {
         archiveHangWaiters.push(resolve);
       }),
+    allowContent: (name) => {
+      deniedContent.delete(name);
+    },
     denyContent: (pluralAndName) => {
       deniedContent.add(pluralAndName);
     },

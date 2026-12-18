@@ -378,6 +378,9 @@ importers:
         specifier: 'catalog:'
         version: 4.2.1
     devDependencies:
+      '@agentxm/client-e2e-utils':
+        specifier: workspace:*
+        version: link:../../tools/e2e-utils
       '@agentxm/test-reporting':
         specifier: workspace:*
         version: link:../../tools/test-reporting

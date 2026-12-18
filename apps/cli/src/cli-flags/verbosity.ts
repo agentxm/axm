@@ -25,14 +25,15 @@ export const makeVerbosityLayer = (level: VerbosityLevel): Layer.Layer<Verbosity
     isAtLeast: (min) => LevelOrder[level] >= LevelOrder[min],
   });
 
-export const verbosityToLogLevel = (level: VerbosityLevel): LogLevel.LogLevel => {
+export const verbosityToLogLevel = (level: VerbosityLevel, machine: boolean): LogLevel.LogLevel => {
   switch (level) {
     case "quiet":
       return "Warn";
     case "normal":
       return "Info";
     case "verbose":
-      return "Debug";
+      // Human verbose detail comes from presenters. Machine logs retain their levels.
+      return machine ? "Debug" : "Info";
     case "debug":
       return "Trace";
   }

@@ -43,6 +43,9 @@
       "path": "../../packages/core/extension-kinds/tsconfig.lib.json"
     },
     {
+      "path": "../../packages/core/extension-content/tsconfig.lib.json"
+    },
+    {
       "path": "../../packages/supporting/cli-maintenance/tsconfig.lib.json"
     },
     {
@@ -52,7 +55,7 @@
       "path": "../../tools/test-reporting/tsconfig.lib.json"
     },
     {
-      "path": "../../packages/core/extension-content/tsconfig.lib.json"
+      "path": "../../tools/e2e-utils/tsconfig.lib.json"
     }
   ]
 }

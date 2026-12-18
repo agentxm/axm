@@ -26,7 +26,7 @@ const PtyActionSchema = Schema.Union([PtyAwaitSchema, PtySendSchema, PtyResizeSc
 
 const PtyActionOutcomeSchema = Schema.Struct({
   action: PtyActionSchema,
-  /** Always true for a write; false when a wait ran out of time. */
+  /** False when a wait failed or a timed script could no longer send input. */
   matched: Schema.Boolean,
   /** Transcript this action produced, with escape sequences removed. */
   emitted: Schema.String,
@@ -40,6 +40,8 @@ export type PtyActionOutcome = typeof PtyActionOutcomeSchema.Type;
 /** The wire contract between this module and the Bun driver. */
 const PtyDriverRequestSchema = Schema.Struct({
   firstInput: Schema.optional(Schema.Struct({ awaiting: Schema.String, send: Schema.String })),
+  captureTiming: Schema.optional(Schema.Boolean),
+  interruptOnFile: Schema.optional(Schema.String),
   subject: Schema.Struct({
     runtime: Schema.Literals(["binary", "bun-script"] as const),
     path: Schema.String,
@@ -55,6 +57,17 @@ const PtyDriverRequestSchema = Schema.Struct({
 });
 
 const PtyDriverResultSchema = Schema.Struct({
+  timeline: Schema.Array(
+    Schema.Struct({
+      atMs: Schema.Number,
+      // End of the decoded output at this instant, in JS string offsets.
+      offset: Schema.Number,
+      actionIndex: Schema.optional(Schema.Number),
+    }),
+  ),
+  exitMs: Schema.Number,
+  drainMs: Schema.Number,
+  interrupted: Schema.Boolean,
   firstByteMs: Schema.optional(Schema.Number),
   firstInputMs: Schema.optional(Schema.Number),
   /** Null when the subject had to be killed for overrunning its budget. */

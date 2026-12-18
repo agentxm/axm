@@ -42,10 +42,21 @@ the question a person asked even when they save stdout and read it later.
 ## Show work and decisions
 
 Short commands usually need only their result. On a terminal, a longer
-operation may print a verb, a progress measure, the current item and elapsed
-time. Report retries, blockers and the first actionable failure as they occur.
-Subsequent failures can refer to that cause until the standalone result.
-Verbose mode adds phase totals.
+operation can show a useful task name and a short supporting fact. Use the
+same headings, extension identities and status marks as the result. When
+several items run together, describe the group. Show a total only for a
+coherent population. A finished item may have failed or rolled back.
+
+Report scheduled retries, lock holders and the first actionable failure as
+they occur. Refer back to a repeated cause only when it matches. Describe
+a pause by the unchanged measurement and acknowledge renewed movement only
+after observing it. The [live-event decision](../decisions/cli-live-event-contract.md)
+owns sampling and settlement. Verbose mode adds phase totals.
+
+After interruption, distinguish retained and restored changes, work still
+to apply and any destinations AXM could not verify. Offer a rerun only from
+a safely renderable invocation. A retry can require a change in access or
+a check of existing files first.
 Quiet mode keeps decisions, required instructions and actionable failures.
 
 Print the candidate and material risks before requesting approval. Effect

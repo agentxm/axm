@@ -588,6 +588,20 @@ People and agents can understand invalid workspace state and recover it through 
 - Additional evidence: process via [`apps/cli-e2e/src/rejected-read-credential.e2e.test.ts`](../apps/cli-e2e/src/rejected-read-credential.e2e.test.ts) — A real invocation and HTTP journal show that an unreadable credential stops discovery before dispatch and a rejected read follows the same renewal as a rejected write.
 - Source: [`packages/supporting/registry-access/src/adapters/reads-carry-the-invocations-credential.spec.ts`](../packages/supporting/registry-access/src/adapters/reads-carry-the-invocations-credential.spec.ts)
 
+##### An automatic registry retry tells people what will happen next
+
+- Requirement: `cli/registry-retry-reports-the-scheduled-attempt`
+- Owner: `cli`
+- Statement: For each scheduled registry retry, AXM shall give people one notice naming the task, delay, next attempt and attempt limit, omit it in quiet mode, reserve raw request diagnostics for human debug output and preserve the corresponding machine wait and wait-end events when progress is enabled.
+- Class: functional
+- Role: experience
+- Product goals: `actionable-diagnostics`, `machine-automation`
+- Boundary: memory; selection: per-change
+- Boundary rationale: The production operation observer and logger write to in-memory streams from a supplied retry decision. The registry request policy owns scheduling and the in-flight attempt is a separate observation.
+- Methods: example
+- Derived from: `cli/retried-work-names-the-attempt-in-flight`, `packages/supporting/registry-client/src/request-policy.test.ts`
+- Source: [`apps/cli/src/registry-retry-reports-the-scheduled-attempt.spec.ts`](../apps/cli/src/registry-retry-reports-the-scheduled-attempt.spec.ts)
+
 ##### A captured result remains useful without the interactive transcript
 
 - Requirement: `cli/results-stand-alone-on-stdout`
@@ -689,7 +703,7 @@ People and agents can understand invalid workspace state and recover it through 
 
 - Requirement: `cli/unsettled-units-state-their-reason`
 - Owner: `cli`
-- Statement: For every unit of a settled operation that did not settle as planned, human output shall state that unit's reason in full beside its identity — the producer's sentence, naming its own unit as this unit because the row already identifies it, and without the category code the machine output carries as a field — and shall state whether the unit's prior state was kept, restored, or left incomplete, beneath its row or once for every unit that shares it, at every bounded terminal width AXM supports, on an unbounded stream, and at quiet, normal and verbose detail; a unit the operation never reached shall state what stopped it, except that where another unit's reason or the operation's interruption already states what stopped the operation, such units may be counted together at quiet and normal detail and shall be named with their reasons at verbose detail; and a unit whose producer supplied no reason shall state that rather than showing nothing.
+- Statement: At every supported width, including unbounded streams, and at quiet, normal and verbose detail, human output shall name each unsettled unit beside its full reason or an explicit statement that no reason was supplied, omit the machine category code, describe shared reasons and dispositions once where applicable, distinguish retained, restored, unverified and incomplete work, identify sync sources, versions and downgrade risk separately from extension names, and identify unattempted work by name with its reason except where another reason already explains the stop at quiet or normal detail, when AXM may group that work while naming small interrupted groups.
 - Class: functional
 - Role: experience
 - Product goals: `actionable-diagnostics`, `extension-adoption`
@@ -835,7 +849,7 @@ People and agents can understand invalid workspace state and recover it through 
 
 - Requirement: `cli/activity-reports-observed-work`
 - Owner: `cli`
-- Statement: AXM shall identify the current meaningful activity and known waits or retries, report counts only for a coherent observed population, distinguish finished work from durable changes, and summarize phases and exceptions at normal detail without accumulating continuous measurements at any detail level.
+- Statement: AXM shall describe observed work, waits, retries and exceptions promptly, count only coherent groups without implying durable changes, and limit timed activity to slow work on eligible human terminals with bounded samples, at most one elapsed reminder per unmeasured task, comparisons only within an uninterrupted measurement and attempt, priority for questions and waits, and completed delivery before the result.
 - Class: human-factors
 - Role: experience
 - Product goals: `actionable-diagnostics`
@@ -890,7 +904,7 @@ People and agents can understand invalid workspace state and recover it through 
 
 - Requirement: `cli/output-preserves-committed-history`
 - Owner: `cli`
-- Statement: AXM human output shall preserve committed context, phase dispositions, decisions and exceptions in emission order through later activity, interaction, resize and settlement; animation shall replace only current activity or controls, and a unit that fails shall append its reason when observed or identify an earlier unit with the same reported failure. Normal output shall defer reasonless failed units to the final operation error.
+- Statement: AXM human output shall preserve committed context, phase dispositions, decisions and exceptions in emission order through later activity, interaction, resize and settlement, replace only active controls or activity during animation, append each observed failure reason or identify an earlier unit with the same reported failure, and defer reasonless failures and reasonless acquisition stops to the final result at normal detail.
 - Class: human-factors
 - Role: experience
 - Product goals: `actionable-diagnostics`, `extension-adoption`
@@ -2762,7 +2776,7 @@ Machine consumers can drive AgentXM surfaces non-interactively with complete, sc
 
 - Requirement: `cli/interruption-recovery-preserves-invocation`
 - Owner: `cli`
-- Statement: When an interrupted operation offers continuation, AXM shall preserve the classified invocation's arguments and scope and omit the command when any argument cannot be safely rendered.
+- Statement: AXM shall offer the original command after an interruption during acquisition for an apply, advise checking the workspace before retrying when settlement is unknown, preserve the classified invocation's arguments and scope in every interruption recovery, and omit the command whenever any argument cannot be safely rendered.
 - Class: functional
 - Role: experience
 - Product goals: `machine-automation`, `actionable-diagnostics`
@@ -7400,7 +7414,7 @@ Machine consumers can drive AgentXM surfaces non-interactively with complete, sc
 
 - Requirement: `cli/retried-work-names-the-attempt-in-flight`
 - Owner: `cli`
-- Statement: When a producer retries a unit's work, the unit's progress events shall carry the attempt in flight and the attempt limit, a machine progress event shall carry both unchanged through the published lifecycle schema, and the active detail for that unit shall name the retry it is on in place of its measurement; a unit on its first attempt shall name no retry.
+- Statement: When a producer retries a unit's work, the unit's progress events shall carry the attempt in flight and the attempt limit, a machine progress event shall carry both unchanged through the published lifecycle schema, and human output shall announce each later attempt once, omit stale measurements and the initial zero marker, and show only amounts observed on the current attempt without calling the first attempt a retry.
 - Class: functional
 - Role: interface
 - Product goals: `machine-automation`, `actionable-diagnostics`
@@ -8569,6 +8583,63 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 ### Goal: dependable-change-process
 
 Changes and releases land through the governed repository process with required evidence and human approval.
+
+#### Functional
+
+##### Reviewers can judge two real transfers before learning their order
+
+- Requirement: `tooling/terminal-lab-blind-transfers`
+- Owner: `cli-e2e`
+- Statement: The lab shall run one steady and one paused transfer of the same archive in random order in fresh projects, revealing the order only after both commands succeed, the server confirms both schedules and the reviewer answers.
+- Class: functional
+- Role: supporting
+- Product goals: `dependable-change-process`
+- Boundary: process; selection: per-change
+- Boundary rationale: A PTY captures everything the reviewer can see before answering, including live CLI output, and the server supplies evidence independent of the CLI. One trial cannot establish the distribution of orders or whether a reviewer can distinguish them.
+- Methods: example
+- Derived from: `tooling/terminal-lab-live-scenarios`
+- Source: [`apps/cli-e2e/src/terminal-lab-comparison.spec.ts`](../apps/cli-e2e/src/terminal-lab-comparison.spec.ts)
+
+##### The terminal lab runs the source CLI in disposable projects through exit
+
+- Requirement: `tooling/terminal-lab-live-scenarios`
+- Owner: `cli-e2e`
+- Statement: Named live scenarios shall run the source CLI with isolated project and home state, preserve direct output channels and command outcomes, deliver scripted Ctrl+C as a signal during work or a key to a raw prompt, distinguish completed inspection from failed input or capture, and release temporary resources after success, failure or interruption. Recovery shall reuse the affected project only on explicit selection.
+- Class: functional
+- Role: supporting
+- Product goals: `dependable-change-process`
+- Boundary: process; selection: per-change
+- Boundary rationale: The lab itself runs from source. Child stream routing, real registry traffic, signals, terminal input and cleanup require separate processes and native files.
+- Methods: example
+- Derived from: `tooling/terminal-lab-observations`
+- Source: [`apps/cli-e2e/src/terminal-lab.spec.ts`](../apps/cli-e2e/src/terminal-lab.spec.ts)
+
+##### Terminal inspections distinguish fixture evidence, visible silence and protected changes
+
+- Requirement: `tooling/terminal-lab-observations`
+- Owner: `cli`
+- Statement: The lab shall distinguish a requested retry or transfer schedule from matching observed traffic, account for silence from launch through the first and last visible changes to exit, and report protected workspace differences by path and change kind without file contents.
+- Class: functional
+- Role: supporting
+- Product goals: `dependable-change-process`
+- Boundary: memory; selection: per-change
+- Boundary rationale: Recorded requests, elapsed times and snapshots isolate the evidence rules from scheduling and terminal rendering. Process runs establish how the observations are gathered.
+- Methods: example
+- Source: [`apps/cli/src/test-support/lab/observations.spec.ts`](../apps/cli/src/test-support/lab/observations.spec.ts)
+
+##### The terminal lab reproduces fast, slow, interrupted and overlapping work
+
+- Requirement: `tooling/terminal-progress-scenarios`
+- Owner: `cli`
+- Statement: The terminal lab shall provide replayable operation timelines for fast success, delayed startup, work without a known total, measured progress, a stall followed by recovery, a successful retry, workspace contention and concurrent work with partial failure.
+- Class: functional
+- Role: supporting
+- Product goals: `dependable-change-process`
+- Boundary: memory; selection: per-change
+- Boundary rationale: The screen folds synthetic lifecycle events at selected times. These examples establish the work available to the renderer, independent of terminal timing and network behavior.
+- Methods: example
+- Derived from: `cli/activity-reports-observed-work`
+- Source: [`apps/cli/src/test-support/gallery/samples/timed-operations.spec.ts`](../apps/cli/src/test-support/gallery/samples/timed-operations.spec.ts)
 
 #### Quality
 

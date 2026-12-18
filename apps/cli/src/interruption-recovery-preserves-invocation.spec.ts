@@ -15,7 +15,7 @@ export const specification = defineSpecification({
   requirement: "cli/interruption-recovery-preserves-invocation",
   title: "Interruption recovery preserves the classified invocation",
   statement:
-    "When an interrupted operation offers continuation, AXM shall preserve the classified invocation's arguments and scope and omit the command when any argument cannot be safely rendered.",
+    "AXM shall offer the original command after an interruption during acquisition for an apply, advise checking the workspace before retrying when settlement is unknown, preserve the classified invocation's arguments and scope in every interruption recovery, and omit the command whenever any argument cannot be safely rendered.",
   class: "functional",
   role: "experience",
   goals: ["machine-automation", "actionable-diagnostics"],
@@ -37,16 +37,32 @@ afterEach(() => {
 describe("Interruption recovery", () => {
   for (const row of [
     {
+      phase: "acquisition",
       source: "./packages/review notes",
       expected:
         "axm install --directory '/work/review space' --scope user --non-interactive --yes './packages/review notes'",
     },
-    { source: "https://example.test/archive.zip?token=private-value", expected: undefined },
-  ]) {
+    {
+      phase: "apply",
+      source: "./packages/review notes",
+      expected:
+        "axm install --directory '/work/review space' --scope user --non-interactive --yes './packages/review notes'",
+    },
+    {
+      phase: "acquisition",
+      source: "https://example.test/archive.zip?token=private-value",
+      expected: undefined,
+    },
+    {
+      phase: "apply",
+      source: "https://example.test/archive.zip?token=private-value",
+      expected: undefined,
+    },
+  ] as const) {
     it.effect(
       row.expected === undefined
-        ? "withholds a command containing a protected locator"
-        : "retains source selection, quoting, explicit approval, and user scope",
+        ? `withholds a command containing a protected locator during ${row.phase}`
+        : `retains source selection, quoting, explicit approval, and user scope during ${row.phase}`,
       () =>
         Effect.gen(function* () {
           const workspace = makeSpecWorkspace({ scope: "user", userSettings: {} });
@@ -62,8 +78,8 @@ describe("Interruption recovery", () => {
               mode: "apply",
               atomicity: { declared: "non-rollbackable", applied: "non-rollbackable" },
               plannedUnits: [{ id: "skill:review", label: "review", state: "ready" }],
-              phase: "apply",
-              startedUnitIds: ["skill:review"],
+              phase: row.phase,
+              startedUnitIds: row.phase === "apply" ? ["skill:review"] : [],
               completedSteps: [],
               restoresOnFailure: false,
             });
@@ -81,7 +97,11 @@ describe("Interruption recovery", () => {
           yield* Deferred.await(started);
           yield* Fiber.interrupt(fiber);
           const output = workspace.rendererState.docs.map((entry) => entry.doc).join("");
-          expect(output).toContain("Re-run the command to continue the remaining units");
+          expect(output).toContain(
+            row.phase === "apply"
+              ? "Check what changed before running the command again"
+              : "Run the command again when you're ready",
+          );
           if (row.expected !== undefined) expect(output).toContain(row.expected);
           else expect(output).not.toContain("axm install");
           expect(output).not.toContain("private-value");

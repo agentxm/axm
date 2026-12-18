@@ -71,6 +71,57 @@ export interface ProgressState {
 
 export const initialProgress: ProgressState = { units: [], waiting: [], lastSeq: 0 };
 
+/** A single measurement is meaningful only when the item is unambiguous. */
+export const activeUnit = (state: ProgressState): ProgressUnitState | undefined => {
+  const running = state.units.filter(
+    (item) => item.phase === state.phase && item.status === "running",
+  );
+  return running.length === 1 ? running[0] : undefined;
+};
+
+/** At most one prior sample survives, and only until the next lifecycle boundary. */
+export interface ActivitySample {
+  readonly unit: ProgressUnitState | undefined;
+  readonly change: "observed" | "unchanged" | "resumed" | "reminder";
+}
+
+export const sampleActivity = (
+  state: ProgressState,
+  last: ActivitySample | undefined,
+  elapsedMs: number,
+): ActivitySample | undefined => {
+  if (!state.operation || state.waiting.length > 0 || state.settled) return undefined;
+  const unit = activeUnit(state);
+  const measure = unit?.measure;
+  const previous = last?.unit?.measure;
+  // A zero marker on retry has its own immediate attempt notice.
+  if (unit?.attempt && unit.attempt.n > 1 && measure?.done === 0) return undefined;
+  if (last && !measure) {
+    if (elapsedMs < 10_000 || last.change === "reminder") return undefined;
+    return { unit, change: "reminder" };
+  }
+  if (measure && previous) {
+    if (measure.done === previous.done) {
+      if (last?.change === "unchanged" || measure.done === measure.total) return undefined;
+      return { unit, change: "unchanged" };
+    }
+    if (last?.change === "unchanged" && measure.done > previous.done)
+      return { unit, change: "resumed" };
+  }
+  return { unit, change: "observed" };
+};
+
+export const continuesMeasurement = (
+  prior: ProgressUnitState | undefined,
+  event: Extract<OperationEvent, { _tag: "UnitProgress" }>,
+): boolean =>
+  prior?.measure !== undefined &&
+  event.unit === prior.measure.unit &&
+  event.total === prior.measure.total &&
+  event.attempt?.n === prior.attempt?.n &&
+  event.attempt?.of === prior.attempt?.of &&
+  event.done >= prior.measure.done;
+
 const replaceUnit = (
   units: ReadonlyArray<ProgressUnitState>,
   id: string,

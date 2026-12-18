@@ -91,7 +91,7 @@ export const ScreenLoggerLive = (
         Logger.layer([logger], { mergeWithExisting: false }),
         Layer.succeed(ScreenLogDrain, { drain }),
         Layer.succeed(References.LogToStderr, true),
-        Layer.succeed(References.MinimumLogLevel, verbosityToLogLevel(verbosity)),
+        Layer.succeed(References.MinimumLogLevel, verbosityToLogLevel(verbosity, screen.machine)),
       );
     }),
   );

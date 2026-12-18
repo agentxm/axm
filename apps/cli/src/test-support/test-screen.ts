@@ -27,7 +27,9 @@ const decodeEnvelope = Schema.decodeUnknownSync(Schema.fromJsonString(JsonEnvelo
 const decodeProgress = Schema.decodeUnknownOption(Schema.fromJsonString(ProgressEventSchema));
 
 /** Run the production writers with in-memory Stdio and scripted Effect input. */
-export const makeTestScreen = (options: { machine?: boolean; interactive?: boolean } = {}) => {
+export const makeTestScreen = (
+  options: { machine?: boolean; interactive?: boolean; quiet?: boolean } = {},
+) => {
   const machine = options.machine === true;
   const state: TestScreenState = {
     docs: [],
@@ -82,7 +84,7 @@ export const makeTestScreen = (options: { machine?: boolean; interactive?: boole
           ),
       });
       return Layer.provide(
-        outputState({ machine }),
+        outputState({ machine, quiet: options.quiet === true }),
         Layer.mergeAll(
           stdio,
           Layer.succeed(Terminal.Terminal, input),

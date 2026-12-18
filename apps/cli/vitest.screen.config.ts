@@ -22,6 +22,7 @@ export default defineConfig({
       "src/screen/**/*.test.ts",
       "src/screen/**/*.spec.ts",
       "src/test-support/**/*.test.ts",
+      "src/test-support/**/*.spec.ts",
     ],
     reporters: ["default", failureSummaryReporter],
   },

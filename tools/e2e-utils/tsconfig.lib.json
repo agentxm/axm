@@ -1,0 +1,19 @@
+{
+  "extends": "../../tsconfig.lib-base.json",
+  "compilerOptions": {
+    "incremental": true,
+    "composite": true,
+    "outDir": "dist",
+    "rootDir": "."
+  },
+  "include": ["src/**/*"],
+  "exclude": ["src/**/*.test.ts", "src/**/*.spec.ts"],
+  "references": [
+    {
+      "path": "../test-support/tsconfig.lib.json"
+    },
+    {
+      "path": "../test-reporting/tsconfig.lib.json"
+    }
+  ]
+}

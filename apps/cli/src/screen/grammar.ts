@@ -18,11 +18,21 @@ const conjunction = new Intl.ListFormat("en", { style: "long", type: "conjunctio
 export const list = (items: ReadonlyArray<string>): string => conjunction.format(items);
 
 /** A size in decimal units, as progress and caches both state it. */
-export const bytes = (value: number): string => {
-  if (value < 1_000) return `${String(value)} B`;
-  if (value < 1_000_000) return `${String(Math.round(value / 100) / 10)} KB`;
-  if (value < 1_000_000_000) return `${String(Math.round(value / 100_000) / 10)} MB`;
-  return `${String(Math.round(value / 100_000_000) / 10)} GB`;
+const byteParts = (value: number): readonly [number, string] => {
+  if (value < 1_000) return [value, "B"];
+  if (value < 1_000_000) return [Math.round(value / 100) / 10, "KB"];
+  if (value < 1_000_000_000) return [Math.round(value / 100_000) / 10, "MB"];
+  return [Math.round(value / 100_000_000) / 10, "GB"];
+};
+
+export const bytes = (value: number, total?: number): string => {
+  const [amount, unit] = byteParts(value);
+  if (total === undefined) return `${String(amount)} ${unit}`;
+  const [limit, scale] = byteParts(total);
+  // Never round an unfinished transfer to the same amount as its total.
+  if (amount === limit && unit === scale && value !== total)
+    return `${String(value)} / ${String(total)} B`;
+  return `${String(amount)}${unit === scale ? "" : ` ${unit}`} / ${String(limit)} ${scale}`;
 };
 
 /** How long something took: milliseconds under a second, else tenths of seconds. */

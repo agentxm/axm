@@ -1,3 +1,2 @@
-Update extensions,
-@acme/skills/improve-whatever, 96 KB /
-192 KB, 700ms
+ ●   @acme/skills/improve-whatever
+                    96 / 192 KB

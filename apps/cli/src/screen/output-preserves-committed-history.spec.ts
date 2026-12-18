@@ -21,7 +21,7 @@ export const specification = defineSpecification({
   requirement: "cli/output-preserves-committed-history",
   title: "CLI output preserves the story already told",
   statement:
-    "AXM human output shall preserve committed context, phase dispositions, decisions and exceptions in emission order through later activity, interaction, resize and settlement; animation shall replace only current activity or controls, and a unit that fails shall append its reason when observed or identify an earlier unit with the same reported failure. Normal output shall defer reasonless failed units to the final operation error.",
+    "AXM human output shall preserve committed context, phase dispositions, decisions and exceptions in emission order through later activity, interaction, resize and settlement, replace only active controls or activity during animation, append each observed failure reason or identify an earlier unit with the same reported failure, and defer reasonless failures and reasonless acquisition stops to the final result at normal detail.",
   class: "human-factors",
   role: "experience",
   goals: ["actionable-diagnostics", "extension-adoption"],
@@ -152,6 +152,21 @@ describe("Committed CLI history", () => {
       state: "failed",
     });
     expect(progressTransitionDoc(previous, next)).toEqual([]);
+  });
+
+  it("leaves a reasonless acquisition interruption to the standalone result", () => {
+    const previous = { ...initialProgress, phase: "acquisition" as const };
+    const next = reduceProgress(previous, {
+      _tag: "UnitResolved",
+      seq: 3,
+      atMs: 3,
+      unitId: "download",
+      label: "review",
+      index: 0,
+      state: "interrupted",
+    });
+    expect(progressTransitionDoc(previous, next)).toEqual([]);
+    expect(progressTransitionDoc(previous, next, { detailed: true })).toHaveLength(1);
   });
 
   it("appends a failure reason immediately, including under quiet", () => {

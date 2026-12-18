@@ -4,5 +4,17 @@
   "projectType": "library",
   "root": "tools/e2e-utils",
   "sourceRoot": "tools/e2e-utils/src",
-  "tags": ["type:lib", "role:tooling", "scope:test"]
+  "tags": ["type:lib", "role:tooling", "scope:test"],
+  "targets": {
+    "build": {
+      "executor": "@nx/js:tsc",
+      "options": {
+        "main": "tools/e2e-utils/src/index.ts",
+        "outputPath": "tools/e2e-utils/dist",
+        "tsConfig": "tools/e2e-utils/tsconfig.lib.json",
+        "clean": true,
+        "generatePackageJson": false
+      }
+    }
+  }
 }

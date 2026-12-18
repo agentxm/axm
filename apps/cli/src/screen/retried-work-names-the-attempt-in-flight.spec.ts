@@ -14,7 +14,7 @@ export const specification = defineSpecification({
   requirement: "cli/retried-work-names-the-attempt-in-flight",
   title: "A retried unit reports which attempt is in flight, to machines and to people alike",
   statement:
-    "When a producer retries a unit's work, the unit's progress events shall carry the attempt in flight and the attempt limit, a machine progress event shall carry both unchanged through the published lifecycle schema, and the active detail for that unit shall name the retry it is on in place of its measurement; a unit on its first attempt shall name no retry.",
+    "When a producer retries a unit's work, the unit's progress events shall carry the attempt in flight and the attempt limit, a machine progress event shall carry both unchanged through the published lifecycle schema, and human output shall announce each later attempt once, omit stale measurements and the initial zero marker, and show only amounts observed on the current attempt without calling the first attempt a retry.",
   class: "functional",
   role: "interface",
   goals: ["machine-automation", "actionable-diagnostics"],
@@ -100,8 +100,11 @@ describe("A retried unit names the attempt in flight", () => {
   });
 
   it("names the retry in the active detail in place of the measurement", () => {
-    expect(detail(fold([...downloading, progressOn(4, 0, { n: 2, of: 3 })]))).toContain(
-      "retry 2 of 3",
+    const retry = fold([...downloading, progressOn(4, 0, { n: 2, of: 3 })]);
+    expect(detail(retry)).toContain("retry 2 of 3");
+    expect(detail(retry)).not.toContain("0 B");
+    expect(detail(reduceProgress(retry, progressOn(5, 100, { n: 2, of: 3 })))).toContain(
+      "100 B / 2 MB",
     );
   });
 
@@ -118,6 +121,7 @@ describe("A retried unit names the attempt in flight", () => {
       progressOn(4, 0, { n: 2, of: 3 }),
       progressOn(5, 1_000_000),
     ]);
-    expect(detail(state)).toContain("1 MB / 2 MB");
+    expect(detail(state)).toContain("1 / 2 MB");
+    expect(detail(state)).not.toContain("retry");
   });
 });

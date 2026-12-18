@@ -88,7 +88,8 @@ export const resizeTerminal = (terminal: Terminal, columns: number, rows: number
   Effect.sync(() => terminal.resize(columns, rows));
 
 /**
- * Logical lines that survive terminal-owned wrapping and scrollback, without trailing blank space.
+ * Retained text without trailing blank space. Join terminal-owned wraps for
+ * logical text comparisons, or preserve them to inspect a particular width.
  * Read a live terminal after any pending writes have completed.
  *
  * @example
@@ -102,14 +103,17 @@ export const resizeTerminal = (terminal: Terminal, columns: number, rows: number
  * }));
  * ```
  */
-export const terminalTranscript = (terminal: Terminal): string => {
+export const terminalTranscript = (
+  terminal: Terminal,
+  options?: { readonly preserveWraps: boolean },
+): string => {
   const buffer = terminal.buffer.active;
   const lines: Array<string> = [];
   for (let index = 0; index < buffer.length; index += 1) {
     const line = buffer.getLine(index);
     if (line === undefined) continue;
     const content = line.translateToString(true);
-    if (line.isWrapped && lines.length > 0) {
+    if (!options?.preserveWraps && line.isWrapped && lines.length > 0) {
       lines[lines.length - 1] += content;
     } else lines.push(content);
   }

@@ -53,6 +53,10 @@ import {
 export type { PtyAction } from "./pty-protocol.js";
 
 export interface PtyRunOptions {
+  /** Record bounded output and interaction times relative to subject launch. */
+  readonly captureTiming?: boolean;
+  /** Deliver SIGINT once an external fixture creates the marker. */
+  readonly interruptOnFile?: string;
   readonly firstInput?: PtyDriverRequest["firstInput"];
   readonly columns?: number | undefined;
   readonly rows?: number | undefined;
@@ -183,6 +187,8 @@ export const runUnderPtyEffect = Effect.fn("Pty.run")(function* (
     });
   const request: PtyDriverRequest = {
     subject,
+    ...(options.captureTiming ? { captureTiming: true } : {}),
+    ...(options.interruptOnFile ? { interruptOnFile: options.interruptOnFile } : {}),
     ...(options.firstInput ? { firstInput: options.firstInput } : {}),
     args,
     columns: options.columns ?? 100,

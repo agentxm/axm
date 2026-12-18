@@ -114,9 +114,7 @@ export const progressMeasure = (measure: {
 }): string => {
   switch (measure.unit) {
     case "bytes":
-      return measure.total === undefined
-        ? bytes(measure.done)
-        : `${bytes(measure.done)} / ${bytes(measure.total)}`;
+      return bytes(measure.done, measure.total);
     case "files":
     case "items":
       return measure.total === undefined
@@ -432,13 +430,13 @@ export const phaseLabel = (phase: OperationPhase, presentation?: OperationPresen
         ? "checking for updates"
         : "checking sources";
     case "planning":
-      return "planning";
+      return "planning changes";
     case "preview":
-      return "previewing";
+      return "preparing a preview";
     case "confirmation":
       return "awaiting confirmation";
     case "validation":
-      return "validating";
+      return "checking the workspace";
     case "acquisition":
       return "fetching content";
     case "apply":

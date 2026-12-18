@@ -54,6 +54,7 @@ export interface RegistryRequestPolicy {
 export interface RegistryRetryWait {
   readonly requestId: string;
   readonly operation: string;
+  readonly purpose: RegistryRequestPurpose;
   readonly nextAttempt: number;
   readonly maxAttempts: number;
   readonly delayMillis: number;
@@ -378,6 +379,7 @@ export const executeRegistryRequest = Effect.fnUntraced(function* <A, E>(
             ...retry,
             requestId: retrySession.requestId,
             operation: args.operation,
+            purpose: args.purpose ?? "other",
           });
           yield* Ref.set(waiting, true);
         }

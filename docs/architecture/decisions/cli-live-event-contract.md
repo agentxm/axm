@@ -65,7 +65,7 @@ The broadcast is unbounded. Three obligations make that safe:
    proportional to the planned units. Continuous measurements such as download
    bytes are throttled at the producer and never published per chunk.
 2. The human observer folds events in order. It prints selected transitions
-   and can sample current activity once for slow work on a terminal.
+   and samples current activity on a bounded schedule for slow terminal work.
    Frequent measurements update state without producing a line per tick.
 3. Every operation ends with a terminal event. Settled output waits for each
    lossless subscriber to observe that event and complete its drain latch.
@@ -83,6 +83,38 @@ specifications `cli/machine-progress-events-follow-the-lifecycle-schema`,
 `cli/long-running-operations-emit-lifecycle-events`, and
 `cli/non-tty-output-is-plain-and-unpadded` own the enforceable obligations;
 this record owns the choice and its rationale.
+
+## Amendment for waiting and recovery
+
+A single sample could make a transfer that paused early look further along
+than one advancing steadily. The observer now uses one scoped Effect schedule
+per eligible human operation. Its first delay lets fast commands finish
+quietly. Increasing delays and a finite number of checks keep scrollback
+bounded even when a producer reports thousands of measurements. Clock time
+starts at observer attachment. It says nothing about process launch time or
+the duration of a particular request.
+
+Only one running item can supply a measurement. Compare the last displayed
+amount within the same phase, unit, measure, total and attempt. A transition,
+a reset or a wait breaks that comparison. An unchanged amount warrants one
+notice. After that notice the first observed increase can announce renewed
+movement, even between checks. Neither observation establishes a cause or a
+durable change. Unmeasured work can receive a later elapsed reminder.
+Checks acquire the existing diagnostic permit opportunistically. A question
+or a wait takes precedence. Settlement stops the timer and joins any write
+in flight before acknowledging the terminal event.
+
+Unit labels identify the work. A materialization step uses its typed
+extension name and keeps the source, version, reason and downgrade evidence
+on the plan and result. The registry observer already knows the purpose,
+attempt limit and delay when it reports a scheduled retry. It supplies human
+wording or the machine detail at that boundary. An attempt in flight is a
+separate observation. Closing a wait establishes neither lock acquisition
+nor success, so only the lifecycle stream records the end of a wait.
+
+The executable specifications `cli/activity-reports-observed-work`,
+`cli/registry-retry-reports-the-scheduled-attempt` and
+`cli/output-preserves-committed-history` describe the visible behavior.
 
 ## Rationale
 
@@ -162,6 +194,8 @@ The decision holds only while these tests pass:
   and delays the result document until it has drained;
 - the event count of the largest end-to-end plan is proportional to its
   planned units, with continuous measurements throttled;
+- virtual time distinguishes advancing, unchanged and renewed work and an
+  acknowledged diagnostic holds the drain until delivery completes;
 - the projector fold over a recorded event log is deterministic and yields the
   same progress state at every terminal width;
 - an interruption mid-apply delivers `OperationSettled` to every subscriber and

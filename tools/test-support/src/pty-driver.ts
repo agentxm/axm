@@ -14,6 +14,7 @@
 
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as Clock from "effect/Clock";
+import { Keys } from "./key-steps.js";
 import * as Console from "effect/Console";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -30,6 +31,8 @@ import {
   type PtyDriverResult,
 } from "./pty-protocol.js";
 
+// termios c_lflag on the two POSIX hosts supported by this driver.
+const ISIG = process.platform === "linux" ? 0x1 : 0x80;
 const quietMs = 150;
 const pollMs = 25;
 
@@ -47,13 +50,29 @@ const run = Effect.fnUntraced(function* (request: PtyDriverRequest) {
   let firstByteMs: number | undefined;
   let firstInputMs: number | undefined;
   let started = 0;
+  const timeline: Array<PtyDriverResult["timeline"][number]> = [];
+  const mark = (actionIndex?: number) => {
+    if (!request.captureTiming) return;
+    if (timeline.length >= 16_384) {
+      Deferred.doneUnsafe(
+        overflow,
+        Effect.fail(new PtyDriverError({ message: "PTY timeline exceeded its limit." })),
+      );
+      return;
+    }
+    timeline.push({
+      atMs: monotonicMs() - started,
+      offset: output.length,
+      ...(actionIndex === undefined ? {} : { actionIndex }),
+    });
+  };
   const terminal = yield* Effect.acquireRelease(
     Effect.try({
       try: () =>
         new Bun.Terminal({
           cols: request.columns,
           rows: request.rows,
-          data: (terminal, bytes) => {
+          data: (_, bytes) => {
             if (received > maxTerminalBytes) return;
             received += bytes.byteLength;
             if (received > maxTerminalBytes) {
@@ -65,13 +84,14 @@ const run = Effect.fnUntraced(function* (request: PtyDriverRequest) {
             }
             if (bytes.length > 0) firstByteMs ??= monotonicMs() - started;
             output += decoder.decode(bytes, { stream: true });
+            mark();
             if (
               request.firstInput &&
               firstInputMs === undefined &&
               visibleText(output).includes(request.firstInput.awaiting)
             ) {
               firstInputMs = monotonicMs() - started;
-              terminal.write(request.firstInput.send);
+              send(request.firstInput.send);
             }
           },
         }),
@@ -96,6 +116,33 @@ const run = Effect.fnUntraced(function* (request: PtyDriverRequest) {
     stop,
   );
 
+  // A direct PTY child has no foreground process group to receive a
+  // terminal-generated signal. In raw mode the prompt owns the byte instead.
+  const send = (sequence: string): void => {
+    if (sequence === Keys.interrupt.sequence && (terminal.localFlags & ISIG) !== 0) {
+      if (subject.exitCode === null && subject.signalCode === null) subject.kill("SIGINT");
+    } else terminal.write(sequence);
+  };
+
+  const exited = subject.exited.then((code) => ({ code, atMs: monotonicMs() - started }));
+  let interrupted = false;
+  const marker = request.interruptOnFile;
+  if (marker) {
+    yield* Effect.forkScoped(
+      Effect.gen(function* () {
+        while (subject.exitCode === null && subject.signalCode === null) {
+          if (yield* Effect.promise(() => Bun.file(marker).exists())) {
+            if (subject.exitCode === null && subject.signalCode === null) {
+              subject.kill("SIGINT");
+              interrupted = true;
+            }
+            return;
+          }
+          yield* Effect.sleep(pollMs);
+        }
+      }),
+    );
+  }
   let reported = 0;
   let awaitedThrough = 0;
   const takeEmitted = () => {
@@ -135,6 +182,7 @@ const run = Effect.fnUntraced(function* (request: PtyDriverRequest) {
     for (const action of request.actions) {
       if ("awaiting" in action) {
         const matched = yield* awaitText(action.awaiting);
+        mark(actions.length);
         if (matched) {
           awaitedThrough = output.length;
           // The awaited text may precede the rest of the repaint.
@@ -144,16 +192,21 @@ const run = Effect.fnUntraced(function* (request: PtyDriverRequest) {
         if (!matched) break;
         continue;
       }
+      mark(actions.length);
+      if (request.captureTiming && (subject.exitCode !== null || subject.signalCode !== null)) {
+        actions.push({ action, matched: false, ...takeEmitted() });
+        break;
+      }
       if ("resize" in action) {
         terminal.resize(action.resize.columns, action.resize.rows);
         // No shell establishes a foreground process group for this direct child.
         if (subject.exitCode === null && subject.signalCode === null) subject.kill("SIGWINCH");
-      } else terminal.write(action.send);
+      } else send(action.send);
       yield* settle;
       actions.push({ action, matched: true, ...takeEmitted() });
     }
-    const exit = yield* Effect.promise(() => subject.exited).pipe(
-      Effect.timeoutOption(request.exitTimeoutMs),
+    const exit = yield* Effect.promise(() => exited).pipe(
+      Effect.timeoutOption(actions.some((a) => !a.matched) ? 100 : request.exitTimeoutMs),
     );
     if (Option.isNone(exit)) yield* stop(subject);
     // Observe terminal flags after the subject has let go and its last bytes arrived.
@@ -162,7 +215,11 @@ const run = Effect.fnUntraced(function* (request: PtyDriverRequest) {
     return {
       ...(firstByteMs === undefined ? {} : { firstByteMs }),
       ...(firstInputMs === undefined ? {} : { firstInputMs }),
-      exitCode: Option.getOrNull(exit),
+      exitCode: Option.isSome(exit) ? exit.value.code : null,
+      exitMs: (yield* Effect.promise(() => exited)).atMs,
+      drainMs: monotonicMs() - started,
+      timeline,
+      interrupted,
       signal: subject.signalCode,
       timedOut: Option.isNone(exit),
       output,

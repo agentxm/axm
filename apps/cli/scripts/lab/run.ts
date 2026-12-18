@@ -28,11 +28,16 @@ import type { TerminalSize } from "@agentxm/test-support/key-steps";
 
 import { userError } from "./shared.js";
 
-/** The source CLI launcher the repository's own `pnpm axm` runs. */
+/** Launch Bun directly so resize, signals and exit status belong to AXM. */
 export const sourceCli = {
-  runtime: "bun-script",
-  path: fileURLToPath(new URL("../../../../scripts/axm-local.ts", import.meta.url)),
+  runtime: "binary",
+  path: process.execPath,
 } as const;
+export const sourceArgs = (args: readonly string[]) => [
+  "--conditions=axm-source",
+  fileURLToPath(new URL("../../src/main.ts", import.meta.url)),
+  ...args,
+];
 
 /** Run the source CLI under a pseudo-terminal and print what it showed. */
 export const runUnderTerminal = (options: {
@@ -64,7 +69,7 @@ export const runUnderTerminal = (options: {
       parentEnv["NO_COLOR"] = "1";
     }
     if (options.ascii) parentEnv["AXM_ASCII"] = "1";
-    const result = yield* runUnderPtyEffect(sourceCli, options.cliArguments, {
+    const result = yield* runUnderPtyEffect(sourceCli, sourceArgs(options.cliArguments), {
       columns: options.size.columns,
       rows: options.size.rows,
       cwd: path.resolve(workspace),
@@ -97,6 +102,7 @@ export const runUnderTerminal = (options: {
         result.timedOut ? (frames.afterActions.at(-1) ?? frames.final) : frames.final,
       );
     }
+    if (result.timedOut) yield* Console.error("Partial capture — stopped before command exit.");
     const unmatched = result.actions.findIndex((step) => !step.matched);
     const neverShown = options.steps[unmatched];
     if (neverShown !== undefined)

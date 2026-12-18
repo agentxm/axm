@@ -55,9 +55,14 @@ workspace change.
 
 Long operations publish the [lifecycle stream](../decisions/cli-live-event-contract.md).
 The human observer selects meaningful transitions for stderr. Routine work
-can finish without progress output. A slow operation may print its current
-activity once. The authoritative result follows the lossless subscribers'
-drain and stands alone on stdout.
+can finish without progress output. Normal, verbose and debug output can
+show a bounded series of observations on a capable stderr terminal.
+Redirecting stdout alone leaves that feedback available. Quiet mode, CI,
+dumb terminals and redirected stderr suppress timed activity. Human verbose
+adds phase detail. Raw request debug logs require human debug mode.
+Machine log thresholds and lifecycle delivery remain independent of human
+sampling. The authoritative result follows the lossless subscribers' drain
+and stands alone on stdout.
 
 ## Channel boundaries
 

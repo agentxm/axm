@@ -2,8 +2,8 @@
  * Catalog-derived prose blocks and the managed-region rewriter that installs
  * them into hand-written Markdown.
  *
- * Extension types are enumerated in README files, help topics, and the bundled
- * skill. Those lists went stale one type at a time, so the enumerations now
+ * Extension types are enumerated in the README and help topics.
+ * Those lists went stale one type at a time, so the enumerations now
  * live inside marked regions that this module regenerates from the extension
  * type table. Everything here is pure — the entry point
  * (`generate-type-enumerations.ts`) owns reading, formatting, and writing — so
@@ -16,7 +16,6 @@ import { scanFences, type FenceLine } from "@agentxm/workspace-kernel/agent-adap
 
 /** One extension type, flattened to just what the prose blocks need. */
 export interface TypeEnumerationRow {
-  readonly plural: string;
   readonly pluralLabel: string;
   readonly pluralSentenceLabel: string;
   /** Catalog summary, or `null` for a type the catalog does not describe. */
@@ -31,11 +30,7 @@ export interface TypeEnumerationRow {
  * AXM writes into a workspace. Generators strip these fences before publishing
  * rendered help or bundled workspace artifacts.
  */
-export const BUILD_TIME_REGION_NAMES = [
-  "extension-types-table",
-  "extension-type-namespaces",
-  "extension-type-list",
-] as const;
+export const BUILD_TIME_REGION_NAMES = ["extension-types-table", "extension-type-list"] as const;
 
 export type BuildTimeRegionName = (typeof BUILD_TIME_REGION_NAMES)[number];
 
@@ -75,15 +70,6 @@ const extensionTypesTableBlock = (rows: ReadonlyArray<TypeEnumerationRow>): stri
   return ["| Type | What it is | Governing standard |", "| --- | --- | --- |", ...body].join("\n");
 };
 
-const extensionTypeNamespacesBlock = (rows: ReadonlyArray<TypeEnumerationRow>): string => {
-  const namespaces = rows.map((row) => `\`axm ${row.plural}\``);
-  return (
-    `Every type has its own subcommand namespace (${namespaces.join(", ")}) ` +
-    "sharing a common shape: `install`, `uninstall`, `list`, `update`, `new`, " +
-    "`publish`, plus `enable`/`disable` where it applies."
-  );
-};
-
 const extensionTypeListBlock = (rows: ReadonlyArray<TypeEnumerationRow>): string =>
   `AXM manages ${joinPhrase(rows.map((row) => row.pluralSentenceLabel))}.`;
 
@@ -91,7 +77,6 @@ export const buildRegionBlocks = (
   rows: ReadonlyArray<TypeEnumerationRow>,
 ): Record<BuildTimeRegionName, string> => ({
   "extension-types-table": extensionTypesTableBlock(rows),
-  "extension-type-namespaces": extensionTypeNamespacesBlock(rows),
   "extension-type-list": extensionTypeListBlock(rows),
 });
 

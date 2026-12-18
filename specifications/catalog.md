@@ -9148,6 +9148,19 @@ Publishing and acquiring extensions preserves integrity, provenance, and immutab
 
 #### Process
 
+##### The npm package ships the repository README for its source revision
+
+- Requirement: `system/distribution/cli-readme-matches-source`
+- Owner: `axm`
+- Statement: Every stable and preview axm.sh tarball shall contain exactly one regular package/README.md file byte-for-byte identical to the root README.md of its source commit.
+- Class: process
+- Role: supporting
+- Product goals: `trustworthy-distribution`
+- Boundary: packed-artifact; selection: per-change
+- Boundary rationale: The release validator checks real tarballs against an isolated Git history. The artifact gate checks the assembled package without publishing it.
+- Methods: example
+- Source: [`scripts/cli-readme-matches-source.spec.ts`](../scripts/cli-readme-matches-source.spec.ts)
+
 ##### Release cohort includes public site content
 
 - Requirement: `system/process/release-cohort-includes-site-content`

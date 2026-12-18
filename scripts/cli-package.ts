@@ -169,6 +169,10 @@ export const packCliPackage = (options: {
         });
       const cliTarball = yield* packWorkspace("axm.sh", "apps/cli");
       yield* unpack(cliTarball, packageRoot);
+      yield* fs.copyFile(
+        path.join(options.repository, "README.md"),
+        path.join(packageRoot, "README.md"),
+      );
       const cli = yield* readManifest(path.join(packageRoot, "package.json"));
       // Pack sequentially: pnpm owns shared workspace metadata and each pack consumes built output.
       const internal = yield* Effect.forEach(options.internalPackages, (pkg) =>

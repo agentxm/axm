@@ -172,7 +172,6 @@
         "{workspaceRoot}/packages/core/extension-model/src/unstable/extension-types/standards.ts",
         "{workspaceRoot}/.prettierrc.json",
         "{workspaceRoot}/README.md",
-        "{projectRoot}/README.md",
         "{projectRoot}/help/topics/getting-started.md",
         "{projectRoot}/help/topics/basic-usage.md",
         "toolchain",
@@ -194,7 +193,6 @@
       ],
       "outputs": [
         "{workspaceRoot}/README.md",
-        "{projectRoot}/README.md",
         "{projectRoot}/help/topics/getting-started.md",
         "{projectRoot}/help/topics/basic-usage.md"
       ],

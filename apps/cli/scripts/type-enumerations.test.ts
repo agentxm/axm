@@ -20,7 +20,6 @@ describe("build-time region names", () => {
 it("replaces only the region body and reports what it touched", () => {
   const blocks = buildRegionBlocks([
     {
-      plural: "skills",
       pluralLabel: "Skills",
       pluralSentenceLabel: "skills",
       summary: "Package reusable agent skills.",

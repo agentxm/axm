@@ -31,7 +31,6 @@ import {
 
 const TARGET_FILES = [
   "README.md",
-  "apps/cli/README.md",
   "apps/cli/help/topics/getting-started.md",
   "apps/cli/help/topics/basic-usage.md",
 ];
@@ -46,7 +45,6 @@ const rows: ReadonlyArray<TypeEnumerationRow> = extensionTypes.map((type) => {
   const row = EXTENSION_TYPE_TABLE[type];
   const definition = isCatalogType(type) ? EXTENSION_TYPES_BY_ID[type] : undefined;
   return {
-    plural: row.plural,
     pluralLabel: row.pluralLabel,
     pluralSentenceLabel: row.pluralSentenceLabel,
     summary: definition?.summary ?? null,

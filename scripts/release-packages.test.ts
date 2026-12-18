@@ -207,6 +207,19 @@ describe("packed package contracts", () => {
     }).pipe(Effect.provideService(ReleaseSnapshot, snapshot), Effect.provide(NodeServices.layer)),
   );
 
+  it.effect("rejects the CLI tarball when its root README is missing", () =>
+    Effect.gen(function* () {
+      const failure = yield* Effect.flip(
+        validatePack(
+          packedFixture({ name: "axm.sh", bin: { axm: "./dist/src/npm-launcher.js" } }),
+          "axm.sh",
+          version,
+        ),
+      );
+      expect(failure.message).toContain("Expected exactly one package/README.md");
+    }).pipe(Effect.provideService(ReleaseSnapshot, snapshot), Effect.provide(NodeServices.layer)),
+  );
+
   it.effect("still rejects nonportable dependency references", () =>
     Effect.gen(function* () {
       const failure = yield* Effect.flip(

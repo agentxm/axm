@@ -44,6 +44,11 @@ exception.
 | Need                                                 | Command                               |
 | ---------------------------------------------------- | ------------------------------------- |
 | Check one project or task                            | `pnpm exec nx run <project>:<target>` |
+| Build affected projects                              | `pnpm run build:affected`             |
+| Run tests for affected projects                      | `pnpm run test:affected`              |
+| Lint affected projects                               | `pnpm run lint:affected`              |
+| Lint the workspace                                   | `pnpm run lint`                       |
+| Type-check the workspace                             | `pnpm run typecheck`                  |
 | Verify changed source before merge                   | `pnpm run verify:affected`            |
 | Reproduce the complete pull-request boundary         | `pnpm run verify:pr`                  |
 | Run full-workspace automation diagnostics            | `pnpm run ci`                         |

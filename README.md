@@ -2,110 +2,96 @@
   ▄▀█ ▀▄▀ █▀▄▀█
   █▀█ █ █ █ ▀ █
   Agent Extension Manager by AgentXM
-
-  https://axm.sh | https://agentxm.ai
 ```
 
 ![Status: Alpha](https://img.shields.io/badge/status-alpha-orange)
 [![npm version](https://img.shields.io/npm/v/axm.sh.svg)](https://www.npmjs.com/package/axm.sh)
 [![CI](https://img.shields.io/github/actions/workflow/status/agentxm/axm/ci.yml?branch=main&label=CI)](https://github.com/agentxm/axm/actions/workflows/ci.yml)
-[![License: FSL-1.1-MIT](https://img.shields.io/badge/license-FSL--1.1--MIT-blue.svg)](./LICENSE)
+[![License: FSL-1.1-MIT](https://img.shields.io/badge/license-FSL--1.1--MIT-blue.svg)](https://github.com/agentxm/axm/blob/main/LICENSE)
 
-# Extension manager for coding agents and AI assistants
+# Install a skill once. Use it across coding agents.
 
-- Manage agent skills, subagents, MCP servers, rules, hooks, knowledge, and packs.
-- Bundle extensions with packs to share workflows across projects, teams, and others.
-- Switch effortlessly between coding agents, bringing your workflow with you. Avoid lock-in.
+You use Claude Code. Your teammate uses Codex. With [**AXM**](https://axm.sh), you can turn
+your team's code review checklist into one skill and use it in both.
 
-> [!WARNING]
-> AXM is in **early alpha** testing. Capabilities and APIs may change. To report
-> a problem or request a feature,
-> [open an issue](https://github.com/agentxm/axm/issues/new/choose).
+Ask your agent to find skills for your libraries, connect tools, or share
+your setup. You can also use AXM directly from the terminal.
+**No account required** to discover or install public extensions.
 
-- **Multi-tool** — a unified context-engineering toolkit for managing skills,
-  subagents, MCP servers, rules, hooks, knowledge, and packs
-- **Multi-agent** — share workflows across Claude Code, Codex, Cursor,
-  Gemini CLI, GitHub Copilot, OpenCode, and
-  [nearly 40 others](#supported-agents)
-- **Cross-platform** — discover and distribute agent skills and extensions
-  across package ecosystems including JavaScript, Python, Java, .NET, Go,
-  Rust, Ruby, and more
+[Getting started](https://axm.sh/docs/getting-started) ·
+[Supported agents](https://axm.sh/docs/reference/coding-agents) ·
+[Browse extensions](https://agentxm.ai) ·
+[CLI reference](https://axm.sh/docs/cli-reference)
 
-## Set up AXM
+## Try it on your next change
 
-Give your coding agent this prompt.
+Open a project in your coding agent and paste this prompt. You can also
+[set up AXM manually](#install-from-the-terminal).
 
 ```text
 Set up AXM for this project using https://axm.sh/setup.md
 ```
 
-The agent can reuse a working CLI, help install or upgrade it when needed,
-and check the project. If the workspace is ready, skip to discovery below.
+Review the proposed setup, then ask for [the testing skill](https://github.com/agentxm/axm/tree/main/skills/testing).
 
-### Install manually
+> Use AXM to install `@agentxm/skills/testing`. Show me which agents will
+> get the skill and wait for my approval.
 
-If AXM is missing, choose one method. The standalone installers and Homebrew
-work without Node.js. npm requires Node.js ≥24.21.0 and optional dependencies
-enabled. The CLI runs on macOS and glibc Linux (arm64 or x64) and Windows
-(x64). See the [setup guide](https://axm.sh/setup.md) for existing pins and
-installation recovery.
+Or preview the install with `axm install @agentxm/skills/testing --preview`.
+If the plan looks right, run these commands in the project root.
 
-**macOS / Linux:**
-
-```bash
-curl -fsSL https://axm.sh/install.sh | sh
+```sh
+axm install @agentxm/skills/testing
+axm show testing
 ```
 
-**Windows (PowerShell):**
+`axm show testing` tells you where each configured agent can find the skill.
+Now open a change and ask your agent to review it.
 
-```powershell
-irm https://axm.sh/install.ps1 | iex
-```
+> Use the testing skill to review this diff. What's the most important bug
+> our current tests would miss? Show me a test that would catch it.
 
-**Windows (CMD):**
+**Trying Cursor next?** Run `axm agents add cursor --preview` to see which
+extensions will carry over. Drop `--preview` to add Cursor.
 
-```cmd
-curl -fsSL -o install.cmd https://axm.sh/install.cmd && install.cmd
-```
+## Install from the terminal
 
-**Homebrew:**
+Choose one method from the [installation guide](https://axm.sh/docs/installation).
+Only npm requires Node.js.
 
-```bash
-brew install agentxm/tap/axm
-```
+| Method                    | Command                                      |
+| ------------------------- | -------------------------------------------- |
+| macOS or Linux            | `curl -fsSL https://axm.sh/install.sh \| sh` |
+| Windows PowerShell        | `irm https://axm.sh/install.ps1 \| iex`      |
+| Homebrew                  | `brew install agentxm/tap/axm`               |
+| npm with Node.js ≥24.21.0 | `npm install -g axm.sh`                      |
 
-**npm:**
+AXM runs on macOS and glibc Linux (arm64 or x64) and Windows (x64).
+Keep npm optional dependencies enabled. If the platform package is missing,
+[reinstall the same version](https://axm.sh/setup.md) with them enabled.
+The npm launcher starts the installed executable offline.
 
-```bash
-npm install -g axm.sh
-```
+AXM collects command usage, public skill installs, and errors by default.
+Set `AXM_TELEMETRY=0` before your first command to
+[turn off telemetry](https://github.com/agentxm/axm/blob/main/apps/cli/help/topics/environment.md#telemetry).
 
-## Getting started
+- **New project** — Run `axm init` and choose the agents you use.
+- **Project with `axm.json`** — Review `axm sync --preview` before running `axm sync`.
+- **Personal setup** — Run `axm init --scope user` and keep using `--scope user` for that workspace.
 
-In a new project, run `axm init` and review the proposed agents and files.
-Use `axm init --scope user` for your personal workspace. If your team has
-already committed `axm.json`, run `axm sync --preview` and review the plan
-before `axm sync`. Existing projects keep their settings.
+## Find extensions for your project
 
-Commit the project's `axm.json`, `axm.lock` and acquired `agent_extensions/`
-packages. Exclude acquired content from tools that rewrite files. AXM creates
-local `.axm/` runtime state as needed.
+Run `axm discover` to see public recommendations based on your project's
+dependencies, or ask your agent for help choosing.
 
-### Discover extensions
+> Find extensions for the libraries we use. Which would help with the
+> upgrade we're planning? Explain your picks before installing anything.
 
-See what's recommended for your project.
+You can also [install from Git, a local folder, or a URL](https://axm.sh/docs/reference/extension-sources).
+Run `axm agents list --available` to see the agent catalog for your version.
+Support varies by agent and extension type.
 
-```bash
-axm discover
-```
-
-Install a selected extension for supported agents in your workspace.
-
-```bash
-axm install @acme/skills/code-review
-```
-
-## Extension types
+## What you can manage
 
 <!-- axm:extension-types-table -->
 
@@ -120,184 +106,55 @@ axm install @acme/skills/code-review
 
 <!-- /axm:extension-types-table -->
 
-**Packs** are the container type: a pack curates any of the above into one
-bundle teams install and keep in sync, such as
-`@acme/packs/frontend-tools` — the frontend guild's standard skills and
-commands.
+**Packs** let you install several extensions together.
+[Agent Extension Engineering](https://github.com/agentxm/axm/tree/main/packs/agent-extension-engineering)
+pairs a skill with a knowledge bundle to help you design and improve your own extensions.
 
-<!-- axm:extension-type-namespaces -->
-
-Every type has its own subcommand namespace (`axm skills`, `axm mcps`, `axm subagents`, `axm rules`, `axm hooks`, `axm knowledge`, `axm packs`) sharing a common shape: `install`, `uninstall`, `list`, `update`, `new`, `publish`, plus `enable`/`disable` where it applies.
-
-<!-- /axm:extension-type-namespaces -->
-
-## Subcommands
-
-Examples below use `skills`; the same shape applies to every type.
-
-```bash
-axm skills new my-skill                       # Scaffold a new skill
-axm skills install @acme/skills/code-review
-axm skills list
-axm skills disable my-skill                   # Turn off without uninstalling
-axm skills enable my-skill
-axm skills import ./external-skill @acme/skills/my-skill
-axm fork @acme/skills/code-review @me/skills/code-review-custom
-axm skills publish                            # Publish authored skills
+```sh
+axm install @agentxm/packs/agent-extension-engineering
+axm list --by-pack
 ```
 
-Installed and enabled skills are always materialized in `.agents/skills/` for
-the agentskills.io format, plus any declared agent-native skill directories.
+## Share your setup
 
-`axm packs` adds bundling commands:
+AXM records your choices in `axm.json` and locks the versions in `axm.lock`.
+Commit both files and the downloaded packages in `agent_extensions/`. Exclude
+that directory from formatters and keep `.axm/` local. After cloning, teammates
+can review `axm sync --preview` and run `axm sync` to get the same setup.
 
-```bash
-axm packs add my-pack @acme/skills/code-review
-axm packs add my-pack "effect-*"              # Add all matching extensions
+To reuse your team's checklist across projects, ask your agent to make a skill.
+
+> Turn our pull request checklist into a skill called review-changes.
+> Try it on this diff and show me which items it flagged.
+
+Or [create a skill](https://axm.sh/docs/create-a-skill) in the terminal.
+Replace `@example` with your handle.
+
+```sh
+axm skills new review-changes --owner @example
+# Write your checklist in skills/review-changes/src/SKILL.md
+axm lint
 ```
 
-Run `axm --help` for the top-level command list, or `axm <command> --help`
-for options on any subcommand.
+Sign in with `axm login` to publish extensions or install private ones.
+Run `axm skills publish review-changes --preview` to check what you'd
+[publish](https://axm.sh/docs/publishing), or [build a pack](https://axm.sh/docs/build-an-extension-pack)
+to share related skills, rules, and tools.
 
-## Workspace
+## Learn more
 
-Top-level commands work across every extension type and infer the target from
-your input:
+- [Manage extensions](https://axm.sh/docs/manage-agent-extensions) · [Workspace files](https://axm.sh/docs/reference/workspaces) · [Synchronization](https://axm.sh/docs/reference/synchronization)
+- [Sign in](https://axm.sh/docs/cli-reference/login) · [Credentials and macOS Keychain](https://github.com/agentxm/axm/blob/main/apps/cli/help/topics/environment.md#registry-credentials) · [Publish from GitHub Actions](https://github.com/agentxm/axm/blob/main/apps/cli/help/topics/environment.md#publishing-from-github-actions)
+- [Contribute](https://github.com/agentxm/axm/blob/main/CONTRIBUTING.md) · [Release notes](https://github.com/agentxm/axm/releases) · [Report an issue](https://github.com/agentxm/axm/issues/new/choose)
 
-```bash
-axm sync                             # Realize extensions declared by axm.json
-axm install @acme/skills/code-review # Install a single extension
-axm update                           # Advance within configured constraints
-axm list                             # Inventory extensions across all types
-axm list --outdated                  # Show extensions with available updates
-axm list --deprecated                # Show deprecated installed extensions
-axm uninstall @acme/skills/code-review
-axm adopt @acme/skills/retained-package       # Make a canonical package authoritative
-axm demote @acme/skills/review ./upstream     # Explicitly return to external source management
-axm lint                             # Report intrinsic workspace facts
-axm sync --preview                   # Preview reconciliation without writing
-axm sync                             # Reconcile desired, accepted, and observed state
-axm upgrade                          # Update axm itself
-```
+AXM is in early alpha. Commands and formats may change. Run `axm help` or
+`axm <command> --help` for your installed version.
 
-## Publishing
-
-Extensions publish to the registry in four steps.
-
-```bash
-axm skills new my-skill              # 1. Scaffold
-# 2. Author content in the scaffolded directory
-axm lint                             # 3. Check the publish gate locally
-axm publish                          # 4. Publish new authored versions; skip published ones
-```
-
-Authorship is derived from the exact intrinsic `workspace` settings source,
-the project `owner`, the settings map key, the extension type, and the matching
-manifest in that type's authored root. Bare, filtered, and explicit selections
-publish only workspace-authored packages. Adopt a retained canonical package
-when this workspace should own it, or fork an installed package to publish it
-under a new identity.
-
-AXM builds a deterministic archive from each selected authored package whose
-version the Registry does not have yet. A version the Registry already has,
-yanked included, is skipped as already published without being rebuilt or
-validated, so bump the version (`axm version <fqn> patch`) to ship local edits.
-Installed external packages represent the source identity recorded
-in `axm.lock`. `axm lint` checks their current contents against that accepted
-identity. Publication reads workspace-authored packages.
-
-`axm lint` checks the same rules the registry enforces — see
-[Lint](#lint) for details.
-
-## Lint
-
-`axm lint` evaluates workspace and per-extension invariants against a shared
-rule catalog — the same one that drives the registry publish gate.
-
-```bash
-axm lint                    # Report findings against the current project
-axm lint --fix              # Apply every autofixable finding non-interactively
-axm lint --scope user       # Lint the user-scope workspace
-axm lint --strict           # Exit non-zero on warnings as well as errors
-axm lint --json             # Machine-readable findings envelope
-```
-
-Project scope is the default. Local `lint.rules` overrides in
-`axm.json` affect `axm lint` only — the registry publish gate
-remains authoritative.
-
-## Authentication
-
-Sign in to a registry to publish, install private extensions, or attribute
-usage to your account:
-
-```bash
-axm login                   # Sign in to the default registry
-axm login --device-code     # Sign in from SSH or a headless machine
-axm whoami                  # Show the current identity
-axm logout
-axm token --output token    # Write only the current token to stdout
-```
-
-`axm login` starts a local loopback PKCE flow, prints a manual authorization
-URL, and then tries to open your browser. SSH without a display, CI,
-Codespaces, and Linux with none of `DISPLAY`, `WAYLAND_DISPLAY`, or `BROWSER`
-set (WSL excepted) automatically sign in with a code and say why; pass
-`--device-code` to select that flow explicitly. Signing in from your terminal
-asks you to open a link that already carries the code and check that the page
-shows the same code; it also offers the plain page for typing the code by hand
-and counts down until the code expires. It never touches your clipboard on its
-own: press `c` while it waits to copy the link — over SSH, through the terminal
-(OSC 52) to the clipboard of the machine you are typing on. Retrying the
-command, or running `axm login` after you stop waiting, picks up the same
-unexpired request; use `--restart` only when you intentionally want to replace
-it. `axm login --device-code --wait-for-human 300` starts or reuses the
-request and waits up to 300 seconds in the same command; a bounded wait always
-uses device-code sign-in.
-
-Create access tokens for automation in
-[web settings](https://agentxm.ai/u/settings/tokens); `axm help environment`
-shows how to hand one to AXM.
-
-A GitHub Actions job granted `permissions: id-token: write` needs no stored
-secret: register its repository and workflow as a trusted publisher in
-[AgentXM settings](https://agentxm.ai/u/settings/trusted-publishers), and AXM
-exchanges the job's ID token for a short-lived workload token scoped to that
-trusted publisher. `AXM_TOKEN` and `AXM_TOKEN_FILE` still take precedence, and
-`AXM_TRUSTED_PUBLISHING=0` turns the exchange off. See
-[Publishing from GitHub Actions](apps/cli/site-content/docs/quickstart.md#publishing-from-github-actions)
-for a workflow, and `axm help environment` for the full credential order.
-
-## Supported agents
-
-AXM supports nearly 40 agents — Claude Code, Codex, Cursor,
-Gemini CLI, GitHub Copilot, OpenCode, Windsurf, Cline, Continue, Roo, Goose,
-and more. If your agent isn't there,
-[open an issue](https://github.com/agentxm/axm/issues/new/choose) and we'll add it.
-
-## Development
-
-This is an Nx monorepo.
-
-```bash
-pnpm install    # Install dependencies
-pnpm build      # Build all packages
-pnpm test       # Run tests
-pnpm typecheck  # Type check
-pnpm lint       # Lint
-```
-
-Use `pnpm build:affected`, `pnpm test:affected`, or `pnpm lint:affected` to
-only operate on packages changed since `main`.
-
-See [CONTRIBUTING.md](./CONTRIBUTING.md) for the full development workflow.
-
----
-
-**Open Agents, Open Standards, Open Source.**
+For JavaScript and TypeScript, the experimental `axm.sh/runtime` export provides
+the [machine output](https://github.com/agentxm/axm/blob/main/apps/cli/help/topics/machine-output.md)
+schema and a function to identify the document kind.
 
 ## License
 
-AXM is licensed under the [Functional Source License](https://fsl.software/) (FSL), a [Fair Source](https://fair.io) license that converts to a MIT license after two years.
-
-FSL-1.1-MIT © 2025-2026 AgentXM, Inc. — see [LICENSE](./LICENSE).
+[FSL-1.1-MIT](https://github.com/agentxm/axm/blob/main/LICENSE) © 2025–2026 AgentXM, Inc.
+Each version converts to the MIT license after two years.

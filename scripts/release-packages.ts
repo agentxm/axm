@@ -83,13 +83,51 @@ export const stampBootstrapSkillDocument = (original: string, version: string): 
   return replaceOnce(replaceOnce(original, "axm.sh/cli-version"), "axm.sh/cli-version-range");
 };
 
+// The publisher can run at a different revision from the one it is publishing.
+// Compare Git blob IDs so neither checkout filters nor trimmed command output
+// can hide a change to the README bytes.
+export const validateCliReadme = Effect.fnUntraced(function* (
+  tarball: string,
+  root: string,
+  commit: string | undefined,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const entry = "package/README.md";
+  const stage = yield* fs.makeTempDirectoryScoped({ prefix: "axm-readme-" });
+  const listing = yield* captureReleaseCommand("tar", ["-tzf", tarball]);
+  if (listing.split(/\r?\n/u).filter((file) => file === entry).length !== 1)
+    return yield* new ReleaseValidationFailed({
+      operation: "Validate axm.sh README",
+      cause: `Expected exactly one ${entry} in ${tarball}.`,
+    });
+  yield* runReleaseCommand("tar", ["-xzf", tarball, "-C", stage, entry]);
+  const file = path.join(stage, entry);
+  if ((yield* fs.lstat(file)).type !== "File")
+    return yield* new ReleaseValidationFailed({
+      operation: "Validate axm.sh README",
+      cause: `${entry} must be a regular file.`,
+    });
+  const blob = (file: string) =>
+    captureReleaseCommand("git", ["hash-object", "--no-filters", "--", file], { cwd: root });
+  const expected = yield* commit === undefined
+    ? blob("README.md")
+    : captureReleaseCommand("git", ["rev-parse", "--verify", `${commit}:README.md`], { cwd: root });
+  if ((yield* blob(file)) !== expected)
+    return yield* new ReleaseValidationFailed({
+      operation: "Validate axm.sh README",
+      cause: `${entry} differs from the root README.md at ${commit ?? "the working tree"}.`,
+    });
+}, Effect.scoped);
+
 export const validatePack = Effect.fnUntraced(function* (
   tarball: string,
   name: string,
   version: string,
   digests?: ReadonlyMap<string, string>,
+  commit?: string,
 ) {
-  const { packages: cohort } = yield* ReleaseSnapshot;
+  const { packages: cohort, root } = yield* ReleaseSnapshot;
   const fs = yield* FileSystem.FileSystem;
   const content = yield* captureReleaseCommand("tar", ["-xOf", tarball, "package/package.json"]);
   const manifest = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(packedManifest))(
@@ -106,6 +144,7 @@ export const validatePack = Effect.fnUntraced(function* (
       throw new Error("Packed CLI must expose its compiled bin.");
   });
   if (name === "axm.sh") {
+    yield* validateCliReadme(tarball, root, commit);
     yield* releaseValidation("Validate CLI native dependencies", () => {
       for (const { packageName } of platforms) {
         if (
@@ -188,8 +227,7 @@ export const packReleaseCohort = Effect.fnUntraced(function* (
   binaries: {
     readonly directory: string;
     readonly digests: ReadonlyMap<string, string>;
-    readonly scope: "release" | "host";
-  },
+  } & ({ readonly scope: "release"; readonly commit: string } | { readonly scope: "host" }),
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -220,7 +258,7 @@ export const packReleaseCohort = Effect.fnUntraced(function* (
           path.join(root, "LICENSE"),
           destination,
         );
-      } else if (pkg.name === "axm.sh" && internalPackages.length > 0) {
+      } else if (pkg.name === "axm.sh") {
         yield* packCliPackage({ repository: root, destination, internalPackages });
       } else {
         yield* runReleaseCommand(
@@ -231,7 +269,13 @@ export const packReleaseCohort = Effect.fnUntraced(function* (
       }
     }
     const tarball = path.join(first, filename);
-    yield* validatePack(tarball, pkg.name, version, binaries.digests);
+    yield* validatePack(
+      tarball,
+      pkg.name,
+      version,
+      binaries.digests,
+      binaries.scope === "release" ? binaries.commit : undefined,
+    );
     const firstBytes = yield* fs.readFile(tarball);
     const secondBytes = yield* fs.readFile(path.join(second, filename));
     yield* releaseValidation("Validate deterministic release pack", () => {
@@ -279,6 +323,7 @@ export const produceReleaseCohort = Effect.fnUntraced(function* (
     directory,
     digests,
     scope: "release",
+    commit,
   });
   const { packages: cohort } = yield* ReleaseSnapshot;
   const packages = yield* Effect.forEach(cohort, (pkg) =>
@@ -330,7 +375,7 @@ export const validateReleaseCohort = Effect.fnUntraced(function* (
       if (contentIntegrity(bytes) !== entry.integrity)
         throw new Error(`Release cohort integrity mismatch: ${pkg.name}@${version}.`);
     });
-    yield* validatePack(tarball, pkg.name, version, digests);
+    yield* validatePack(tarball, pkg.name, version, digests, commit);
   }
   return manifest;
 });

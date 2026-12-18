@@ -234,7 +234,7 @@ export const planInstructionContributorInstall = <
                 }),
               ),
             ));
-        const { nativeLocations, agentOutcomes } = plannedInstructionContributorObservation({
+        const { nativeLocations, agentOutputStatuses } = plannedInstructionContributorObservation({
           type: ref.type,
           name,
           contributor: formatFqn({ owner: ref.owner, type: ref.type, name: ref.name }),
@@ -253,7 +253,7 @@ export const planInstructionContributorInstall = <
             scope: location.scope,
             change: satisfied ? "unchanged" : forecastInstallChange({ installedBefore }),
             nativeLocations,
-            agentOutcomes,
+            agentOutputStatuses,
           },
           toStepFailure: kernelFailureToStepFailure,
           ref,

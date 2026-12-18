@@ -18,7 +18,7 @@ import { publicRecoveryValue, recoveryPositional } from "@agentxm/workspace-kern
 
 import { makeAppError } from "../../app-error/index.js";
 import { toAppError } from "../../app-error/conversions.js";
-import { emitNoOpOutcome, emitOperationResolution } from "../../operation-output.js";
+import { emitNoOpOutcome, emitOperationResult } from "../../operation-output.js";
 import { inspectExtension } from "../extension-type-presentation.js";
 import { makeConfirmationRecovery, makePlanInvocation } from "../shared/confirmation-recovery.js";
 import { withOperationLifecycle } from "../../operation-lifecycle.js";
@@ -80,10 +80,10 @@ const body = (args: PackMembershipCommandArgs) =>
         recoveryPositional(publicRecoveryValue(selector)),
       ]),
     );
-    const resolution = yield* ChangePackMembership.previewOrApply(candidate, execution).pipe(
+    const operationResult = yield* ChangePackMembership.previewOrApply(candidate, execution).pipe(
       Effect.mapError(toAppError),
     );
-    yield* emitOperationResolution(resolution, {
+    yield* emitOperationResult(operationResult, {
       recovery,
       suggestions: [inspectExtension("pack", candidate.pack)],
     });

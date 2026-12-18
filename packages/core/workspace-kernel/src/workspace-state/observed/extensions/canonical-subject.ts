@@ -1,10 +1,10 @@
 /**
- * One observed subject for every extension type whose declared, resolved and
- * actual layers follow the canonical rules: rules, hooks, knowledge and
+ * One observed subject for every extension type whose declared, locked and
+ * observed layers follow the canonical rules: rules, hooks, knowledge and
  * subagents.
  *
- * Declared rows come from the type's settings map and resolved rows from its
- * lockfile map, both read through the type-indexed entry accessors. Actual
+ * Declared rows come from the type's settings map and locked rows from its
+ * lockfile map, both read through the type-indexed entry accessors. Observed
  * rows come from the canonical-extensions scanner, plus any extra
  * occurrences the subject module composes in (subagents add agent-dir
  * renderings). The projection policy is the same for every such type, so it
@@ -31,16 +31,16 @@ import {
 import type { CanonicalExtensionOccurrence } from "../scanners/types.js";
 import type {
   ActivationState,
-  ExtensionKey,
-  InstallationOrigin,
-  InstalledPackRef,
+  WorkspaceExtensionKey,
+  MembershipOrigin,
+  PackMembershipRef,
   Scope,
 } from "../types.js";
-import { filterMapOccurrences } from "./actual-helpers.js";
+import { filterMapOccurrences } from "./observed-helpers.js";
 import { canonicalAxmPackageRoot } from "./package-root.js";
 import {
   makeProjectedSubjectCells,
-  projectInstalledExtensions,
+  buildWorkspaceRecords,
   projectPackMemberRows,
   type PackMemberBinding,
   type SubjectPolicy,
@@ -57,7 +57,7 @@ interface DeclaredExtension<T extends CanonicalSubjectType> {
   readonly entry: SettingsEntryByType[T];
 }
 
-interface ResolvedExtension<T extends CanonicalSubjectType> {
+interface LockedExtension<T extends CanonicalSubjectType> {
   readonly name: ExtensionName;
   readonly lockEntry: LockEntryByType[T];
 }
@@ -67,11 +67,11 @@ export interface CanonicalOrigin<T extends CanonicalSubjectType> {
   readonly _tag: `canonical-axm-${T}`;
 }
 
-export interface ActualExtension<
+export interface ObservedExtension<
   T extends CanonicalSubjectType,
   TOrigin extends { readonly _tag: string } = CanonicalOrigin<T>,
 > {
-  readonly key: ExtensionKey<T>;
+  readonly key: WorkspaceExtensionKey<T>;
   readonly origin: TOrigin;
   readonly contentRoot: string;
   readonly packageRoot: string | null;
@@ -79,20 +79,20 @@ export interface ActualExtension<
 
 interface SubjectPackMember {
   readonly name: ExtensionName;
-  readonly providingPack: InstalledPackRef;
+  readonly providingPack: PackMembershipRef;
 }
 
-export interface InstalledExtension<T extends CanonicalSubjectType, TActual> {
-  readonly key: ExtensionKey<T>;
-  readonly installationOrigin: InstallationOrigin<DeclaredExtension<T>, SubjectPackMember>;
+export interface WorkspaceExtensionRecord<T extends CanonicalSubjectType, TObserved> {
+  readonly key: WorkspaceExtensionKey<T>;
+  readonly membershipOrigin: MembershipOrigin<DeclaredExtension<T>, SubjectPackMember>;
   readonly activation: ActivationState;
-  readonly resolved: Option.Option<ResolvedExtension<T>>;
-  readonly actual: ReadonlyArray<TActual>;
+  readonly locked: Option.Option<LockedExtension<T>>;
+  readonly observed: ReadonlyArray<TObserved>;
 }
 
-interface UnmanagedExtension<T extends CanonicalSubjectType, TActual> {
-  readonly key: ExtensionKey<T>;
-  readonly actual: TActual;
+interface UnmanagedExtension<T extends CanonicalSubjectType, TObserved> {
+  readonly key: WorkspaceExtensionKey<T>;
+  readonly observed: TObserved;
 }
 
 // ---------------------------------------------------------------------------
@@ -112,24 +112,24 @@ export interface CanonicalSubjectDeps {
   };
 }
 
-export interface CanonicalSubjectApi<T extends CanonicalSubjectType, TActual> {
+export interface CanonicalSubjectApi<T extends CanonicalSubjectType, TObserved> {
   readonly declared: Effect.Effect<
     Option.Option<ReadonlyArray<DeclaredExtension<T>>>,
     SettingsReadError
   >;
-  readonly resolved: Effect.Effect<
-    Option.Option<ReadonlyArray<ResolvedExtension<T>>>,
+  readonly locked: Effect.Effect<
+    Option.Option<ReadonlyArray<LockedExtension<T>>>,
     LockfileReadError
   >;
-  readonly actual: Effect.Effect<ReadonlyArray<TActual>>;
-  readonly installed: Effect.Effect<
-    ReadonlyArray<InstalledExtension<T, TActual>>,
+  readonly observed: Effect.Effect<ReadonlyArray<TObserved>>;
+  readonly records: Effect.Effect<
+    ReadonlyArray<WorkspaceExtensionRecord<T, TObserved>>,
     SettingsReadError | LockfileReadError
   >;
   readonly byName: (
     name: string,
   ) => Effect.Effect<
-    Option.Option<InstalledExtension<T, TActual>>,
+    Option.Option<WorkspaceExtensionRecord<T, TObserved>>,
     SettingsReadError | LockfileReadError
   >;
   readonly declaredByName: (
@@ -139,21 +139,21 @@ export interface CanonicalSubjectApi<T extends CanonicalSubjectType, TActual> {
   readonly packMemberRows: (
     bindings: ReadonlyArray<PackMemberBinding>,
   ) => Effect.Effect<
-    ReadonlyArray<InstalledExtension<T, TActual>>,
+    ReadonlyArray<WorkspaceExtensionRecord<T, TObserved>>,
     SettingsReadError | LockfileReadError
   >;
   readonly unmanaged: Effect.Effect<
-    ReadonlyArray<UnmanagedExtension<T, TActual>>,
+    ReadonlyArray<UnmanagedExtension<T, TObserved>>,
     SettingsReadError | LockfileReadError
   >;
 }
 
 /** The rows the canonical scanner observed for `type`. */
-export const canonicalActuals = <T extends CanonicalSubjectType>(
+export const canonicalObservations = <T extends CanonicalSubjectType>(
   type: T,
   scope: Scope,
   canonical: Effect.Effect<ReadonlyArray<CanonicalExtensionOccurrence>>,
-): Effect.Effect<ReadonlyArray<ActualExtension<T>>> =>
+): Effect.Effect<ReadonlyArray<ObservedExtension<T>>> =>
   canonical.pipe(
     Effect.map((occurrences) =>
       filterMapOccurrences(occurrences, type, (occurrence) => ({
@@ -167,61 +167,59 @@ export const canonicalActuals = <T extends CanonicalSubjectType>(
 
 const canonicalPolicy = <
   T extends CanonicalSubjectType,
-  TActual extends { readonly key: ExtensionKey<T> },
+  TObserved extends { readonly key: WorkspaceExtensionKey<T> },
 >(
   type: T,
   scope: Scope,
 ): SubjectPolicy<
   ReadonlyArray<DeclaredExtension<T>>,
-  ReadonlyArray<ResolvedExtension<T>>,
-  ReadonlyArray<TActual>,
+  ReadonlyArray<LockedExtension<T>>,
+  ReadonlyArray<TObserved>,
   SubjectPackMember,
-  InstalledExtension<T, TActual>,
-  UnmanagedExtension<T, TActual>
+  WorkspaceExtensionRecord<T, TObserved>,
+  UnmanagedExtension<T, TObserved>
 > => ({
   declaredEntries: (declared) => declared,
   declaredName: (entry) => entry.name,
   declaredActivation: (entry) => (entry.entry.enabled === false ? "disabled" : "enabled"),
   declaresAcquisition: (entry) => entry.entry.source !== undefined,
-  resolvedEntries: (resolved) => resolved,
-  resolvedName: (entry) => entry.name,
-  actualEntries: (actual) => actual,
-  actualName: (entry) => entry.key.name,
+  lockedEntries: (locked) => locked,
+  lockedName: (entry) => entry.name,
+  observedEntries: (observed) => observed,
+  observedName: (entry) => entry.key.name,
   packMember: ({ name, pack }) => ({ name, providingPack: pack }),
-  attachActualToInstalled: (name, actual) => actual.filter((entry) => entry.key.name === name),
+  observationsForRecord: (name, observed) => observed.filter((entry) => entry.key.name === name),
   notClaimedBySubjectPolicy: () => true,
-  buildInstalledRow: (input) => ({
+  buildWorkspaceRecord: (input) => ({
     key: { scope, type, name: input.name },
-    installationOrigin: input.installationOrigin,
+    membershipOrigin: input.membershipOrigin,
     activation: input.activation,
-    resolved: input.resolved,
-    actual: input.actual,
+    locked: input.locked,
+    observed: input.observed,
   }),
   buildUnmanagedRow: (entry) => ({
     key: { scope, type, name: entry.key.name },
-    actual: entry,
+    observed: entry,
   }),
 });
 
 /**
- * Build the observed subject for one canonical extension type over the actual
- * rows its module composes. Returns an `Effect` because the projection cell is
- * wrapped in `Effect.cached` so the derived cells share one in-flight
- * execution per scope.
+ * Combine one type's declarations, locks and observations. Derived reads
+ * share one in-flight execution per scope.
  */
 export const makeCanonicalSubjectApi = <
   T extends CanonicalSubjectType,
-  TActual extends { readonly key: ExtensionKey<T> },
+  TObserved extends { readonly key: WorkspaceExtensionKey<T> },
 >(
   type: T,
   deps: {
     readonly scope: Scope;
     readonly loaders: SubjectScopedLoaders;
-    readonly actual: Effect.Effect<ReadonlyArray<TActual>>;
+    readonly observed: Effect.Effect<ReadonlyArray<TObserved>>;
   },
-): Effect.Effect<CanonicalSubjectApi<T, TActual>> =>
+): Effect.Effect<CanonicalSubjectApi<T, TObserved>> =>
   Effect.gen(function* () {
-    const { scope, loaders, actual } = deps;
+    const { scope, loaders, observed } = deps;
     const declared = loaders.settings.pipe(
       Effect.map(
         Option.map((settings) =>
@@ -234,11 +232,11 @@ export const makeCanonicalSubjectApi = <
         ),
       ),
     );
-    const resolved = loaders.lockfile.pipe(
+    const locked = loaders.lockfile.pipe(
       Effect.map(
         Option.map((lockfile) =>
           Object.entries(lockEntries[type].entries(lockfile)).map(
-            ([name, lockEntry]): ResolvedExtension<T> => ({
+            ([name, lockEntry]): LockedExtension<T> => ({
               name: decodeExtensionNameSync(name),
               lockEntry,
             }),
@@ -247,14 +245,14 @@ export const makeCanonicalSubjectApi = <
       ),
     );
 
-    const policy = canonicalPolicy<T, TActual>(type, scope);
+    const policy = canonicalPolicy<T, TObserved>(type, scope);
     const project = yield* Effect.cached(
-      projectInstalledExtensions({ declared, resolved, actual, policy }),
+      buildWorkspaceRecords({ declared, locked, observed, policy }),
     );
 
     return {
-      ...makeProjectedSubjectCells({ declared, resolved, actual, project }),
+      ...makeProjectedSubjectCells({ declared, locked, observed, project }),
       packMemberRows: (bindings) =>
-        projectPackMemberRows({ bindings, declared, resolved, actual, policy }),
-    } satisfies CanonicalSubjectApi<T, TActual>;
+        projectPackMemberRows({ bindings, declared, locked, observed, policy }),
+    } satisfies CanonicalSubjectApi<T, TObserved>;
   });

@@ -15,7 +15,7 @@ import { DEFAULT_WORKSPACE_SCOPE } from "@agentxm/extension-model/unstable/works
 import { makeAppError } from "../../app-error/index.js";
 import { failureToAppError, toAppError } from "../../app-error/conversions.js";
 import { withArgvTracking } from "../../cli-runtime/index.js";
-import { emitOperationResolution } from "../../operation-output.js";
+import { emitOperationResult } from "../../operation-output.js";
 import { withRuntime, withWorkspace } from "../../runtime.js";
 import {
   previewCapabilityFlag,
@@ -71,10 +71,10 @@ const handleRootVersionBody = Effect.fn("Version.handleRoot")(function* (
     { preview: args.preview },
     { command: [], arguments: [] },
   );
-  const resolution = yield* ChangeAuthoredVersion.previewOrApply(candidate, execution).pipe(
+  const operationResult = yield* ChangeAuthoredVersion.previewOrApply(candidate, execution).pipe(
     Effect.mapError(failureToAppError),
   );
-  yield* emitOperationResolution(resolution, { recovery });
+  yield* emitOperationResult(operationResult, { recovery });
 });
 
 const supportedHandleHints = versionableTypes

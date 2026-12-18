@@ -19,7 +19,7 @@ import {
   type Lines,
   type Text,
 } from "../../screen/index.js";
-import { extensionTitle, inventoryAgentStatus } from "../inventory-view.js";
+import { extensionTitle, inventoryAgentOutputStatus } from "../inventory-view.js";
 
 /** A titled group of a detail page; the painter sets sibling groups apart. */
 const group = (title: Text, children: Lines): FormatLine => textFormat.section({ title, children });
@@ -233,9 +233,15 @@ const stateDetails = (item: Subject): Lines =>
     },
     { label: "Source type", value: (value) => value.identity.source.authority },
     {
-      label: "Configured",
-      value: ({ desired }) =>
-        desired.state === "reached" ? "yes" : desired.state === "not-reached" ? "no" : "unknown",
+      label: "Included in workspace",
+      value: ({ desired }) => {
+        if (desired.state !== "reached") return desired.state === "not-reached" ? "no" : "unknown";
+        const origins = [
+          ...(desired.direct ? ["directly"] : []),
+          ...desired.packOrigins.map((pack) => `via ${pack}`),
+        ];
+        return origins.length === 0 ? "yes" : list(origins);
+      },
     },
     {
       label: "Lockfile entry",
@@ -267,7 +273,7 @@ const stateDetails = (item: Subject): Lines =>
 
 /** Keep individual exceptions visible and state identical per-agent evidence once. */
 const agentResults = (item: Subject, detailed: boolean): Lines => {
-  const [first, ...rest] = item.agentOutcomes;
+  const [first, ...rest] = item.agentOutputStatuses;
   if (
     !detailed &&
     first !== undefined &&
@@ -276,20 +282,20 @@ const agentResults = (item: Subject, detailed: boolean): Lines => {
   ) {
     return fieldsDoc(first, [
       {
-        label: "Agent status",
+        label: "Agent output",
         value: (row) =>
-          `${list(item.agentOutcomes.map((agent) => agentDisplayName(agent.agentId)))}: ${inventoryAgentStatus[row.outcome]}`,
+          `${list(item.agentOutputStatuses.map((agent) => agentDisplayName(agent.agentId)))}: ${inventoryAgentOutputStatus[row.outcome]}`,
       },
       { label: "Reason", value: (row) => row.reason },
     ]);
   }
-  return tableDoc(item.agentOutcomes, [
+  return tableDoc(item.agentOutputStatuses, [
     { header: "Agent", role: "name", value: (row) => agentDisplayName(row.agentId) },
     {
-      header: "Status",
+      header: "Output",
       priority: "required",
       minWidth: 12,
-      value: (row) => inventoryAgentStatus[row.outcome],
+      value: (row) => inventoryAgentOutputStatus[row.outcome],
     },
     { header: "Reason", priority: "required", minWidth: 18, value: (row) => row.reason },
   ]);
@@ -432,12 +438,12 @@ const localInspectionGroups = (result: LocalInspectionDocument, detailed: boolea
             ),
           ]),
       ...agentResults(item, detailed),
-      ...item.agentOutcomes.flatMap((agent) =>
+      ...item.agentOutputStatuses.flatMap((agent) =>
         (agent.manualActions ?? []).map((text) =>
           textFormat.paragraph({ text: `${agentDisplayName(agent.agentId)}: ${text}` }),
         ),
       ),
-      ...item.agentOutcomes.flatMap((agent) => {
+      ...item.agentOutputStatuses.flatMap((agent) => {
         const hook = agent.hook;
         if (hook === undefined) return [];
         return [

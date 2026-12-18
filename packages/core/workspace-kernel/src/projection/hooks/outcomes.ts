@@ -5,7 +5,7 @@ import {
 import * as Result from "effect/Result";
 import type { Agent } from "@agentxm/extension-model/unstable/agent-capabilities";
 import { isConfigurableAgentId } from "@agentxm/extension-model/unstable/agent-capabilities/identity";
-import type { ConfiguredAgentOutcome, HookEvidenceStatus } from "../../operations/index.js";
+import type { AgentOutputStatus, HookEvidenceStatus } from "../../operations/index.js";
 import {
   resolveHookConfiguration,
   type HookConfigurationValues,
@@ -17,7 +17,7 @@ export interface HookOutcomeTarget {
 }
 
 /** Native settings are the only Hook activation mechanism. Runtime execution is separate evidence. */
-export const evaluateHookAgentOutcome = (args: {
+export const evaluateHookAgentOutputStatus = (args: {
   readonly agent: Agent;
   readonly manifest: HookManifest;
   readonly target: HookOutcomeTarget;
@@ -26,7 +26,7 @@ export const evaluateHookAgentOutcome = (args: {
   readonly configuration?: HookConfigurationValues;
   readonly fixtureEvidence?: HookEvidenceStatus;
   readonly host?: Omit<HookImplementationContext, "scope">;
-}): ConfiguredAgentOutcome => {
+}): AgentOutputStatus => {
   const base = { extensionType: "hook", name: args.manifest.name, agentId: args.agent.id } as const;
   if (args.target.nativePath === undefined || !isConfigurableAgentId(args.agent.id))
     return {

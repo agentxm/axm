@@ -6,13 +6,13 @@ import {
   deriveOperationOutcome,
   recoverySwitch,
   type FailureSuggestedAction,
-  makeOperationResolution,
+  makeOperationResult,
   operationPresentation,
   stepFailureRetryCanHelp,
   type JobStepArtifact,
   type ErrorCode,
-  type OperationResolution,
-  type ResolvedUnit,
+  type OperationResult,
+  type UnitResult,
 } from "@agentxm/workspace-kernel/operations";
 
 import {
@@ -76,7 +76,7 @@ const failedUnit = (
   id: string,
   category: ErrorCode,
   suggestions?: ReadonlyArray<FailureSuggestedAction>,
-): ResolvedUnit<unknown> => ({
+): UnitResult<unknown> => ({
   id,
   label: `skills/${id}`,
   state: "failed",
@@ -91,7 +91,7 @@ const failedUnit = (
 });
 
 /** A unit whose step settled with the kernel's rendering of a typed failure. */
-const unitFailedWith = (id: string, error: StepFailure): ResolvedUnit<unknown> => ({
+const unitFailedWith = (id: string, error: StepFailure): UnitResult<unknown> => ({
   id,
   label: `skills/${id}`,
   state: "failed",
@@ -101,15 +101,15 @@ const unitFailedWith = (id: string, error: StepFailure): ResolvedUnit<unknown> =
   artifact: artifact("1.0.0"),
 });
 
-const committedUnit = (id: string): ResolvedUnit<unknown> => ({
+const committedUnit = (id: string): UnitResult<unknown> => ({
   id,
   label: `skills/${id}`,
   state: "committed",
   artifact: { ...artifact("1.0.0"), version: "1.1.0" },
 });
 
-const resolutionOf = (units: ReadonlyArray<ResolvedUnit<unknown>>): OperationResolution<unknown> =>
-  makeOperationResolution({
+const resultOf = (units: ReadonlyArray<UnitResult<unknown>>): OperationResult<unknown> =>
+  makeOperationResult({
     name: "Update extensions",
     description: Option.none(),
     mode: "apply",
@@ -125,16 +125,16 @@ const scopedRoutes = scopedRoutesOf(rootCommand);
  * composed and scoped recovery list the emit boundary hands the view.
  */
 const nextLines = (
-  resolution: OperationResolution<unknown>,
+  operationResult: OperationResult<unknown>,
   offered: ReadonlyArray<FailureSuggestedAction>,
   scope: WorkspaceScope = "project",
 ): ReadonlyArray<string> => {
   const suggestions = suggestionsForScope(
-    settledNextActions(resolution, deriveOperationOutcome(resolution), () => offered),
+    settledNextActions(operationResult, deriveOperationOutcome(operationResult), () => offered),
     scope,
     scopedRoutes,
   );
-  const lines = paintText(operationDoc(resolution, { verbosity: "normal", suggestions }), {
+  const lines = paintText(operationDoc(operationResult, { verbosity: "normal", suggestions }), {
     width: 100,
     colors: false,
   });
@@ -147,12 +147,12 @@ const RETRY = { description: "Try the extensions that did not update again", cmd
 
 describe("A non-success result names a fitting recovery", () => {
   it("reports which units an adapter has to recover", () => {
-    const resolution = resolutionOf([
+    const operationResult = resultOf([
       committedUnit("spot-spew"),
       failedUnit("research", "network"),
       failedUnit("okf", "forbidden"),
     ]);
-    expect(unsettledUnits(resolution).map((unit) => unit.id)).toEqual(["research", "okf"]);
+    expect(unsettledUnits(operationResult).map((unit) => unit.id)).toEqual(["research", "okf"]);
   });
 
   // The external class of the shared vocabulary less quota, which a retry
@@ -160,12 +160,12 @@ describe("A non-success result names a fitting recovery", () => {
   it.each(["network", "rate_limit", "timeout", "unavailable"] as const)(
     "offers the emitting route again for a %s failure",
     (category) => {
-      const resolution = resolutionOf([
+      const operationResult = resultOf([
         committedUnit("spot-spew"),
         failedUnit("research", category),
       ]);
-      expect(retryCanHelp(unsettledUnits(resolution))).toBe(true);
-      const lines = nextLines(resolution, [RETRY]);
+      expect(retryCanHelp(unsettledUnits(operationResult))).toBe(true);
+      const lines = nextLines(operationResult, [RETRY]);
       expect(lines.join("\n")).toContain("axm update");
       expect(lines.join("\n")).not.toContain("axm list");
     },
@@ -174,8 +174,8 @@ describe("A non-success result names a fitting recovery", () => {
   it.each(["forbidden", "conflict", "validation", "not_found", "quota"] as const)(
     "offers no retry for a %s failure, which a rerun cannot change",
     (category) => {
-      const resolution = resolutionOf([failedUnit("research", category)]);
-      expect(retryCanHelp(unsettledUnits(resolution))).toBe(false);
+      const operationResult = resultOf([failedUnit("research", category)]);
+      expect(retryCanHelp(unsettledUnits(operationResult))).toBe(false);
     },
   );
 
@@ -188,32 +188,32 @@ describe("A non-success result names a fitting recovery", () => {
     );
     expect(error.category).toBe("unavailable");
     expect(stepFailureRetryCanHelp(error)).toBe(false);
-    const resolution = resolutionOf([unitFailedWith("research", error)]);
-    expect(retryCanHelp(unsettledUnits(resolution))).toBe(false);
+    const operationResult = resultOf([unitFailedWith("research", error)]);
+    expect(retryCanHelp(unsettledUnits(operationResult))).toBe(false);
   });
 
   it("offers a retry where the producer proved the failure worth one", () => {
-    const resolution = resolutionOf([
+    const operationResult = resultOf([
       unitFailedWith(
         "research",
         new StepFailure({ category: "auth", detail: "The session lapsed.", retryable: true }),
       ),
     ]);
-    expect(retryCanHelp(unsettledUnits(resolution))).toBe(true);
+    expect(retryCanHelp(unsettledUnits(operationResult))).toBe(true);
   });
 
   it("never settles non-success with only a generic inventory suggestion", () => {
-    const resolution = resolutionOf([
+    const operationResult = resultOf([
       committedUnit("spot-spew"),
       failedUnit("research", "network"),
     ]);
-    const lines = nextLines(resolution, [RETRY, INVENTORY]);
+    const lines = nextLines(operationResult, [RETRY, INVENTORY]);
     expect(lines.length).toBeGreaterThan(0);
     expect(lines.some((line) => line.includes("axm update"))).toBe(true);
   });
 
   it("names every failed unit's own recovery, not only the first", () => {
-    const resolution = resolutionOf([
+    const operationResult = resultOf([
       failedUnit("research", "conflict", [
         { description: "Resolve the source again", cmd: "axm update skills/research --reinstall" },
       ]),
@@ -221,13 +221,13 @@ describe("A non-success result names a fitting recovery", () => {
         { description: "Resolve the source again", cmd: "axm update skills/okf --reinstall" },
       ]),
     ]);
-    const painted = nextLines(resolution, []).join("\n");
+    const painted = nextLines(operationResult, []).join("\n");
     expect(painted).toContain("axm update skills/research --reinstall");
     expect(painted).toContain("axm update skills/okf --reinstall");
   });
 
   it("prints one scoped copy of a producer recovery in a user workspace, never a duplicate", () => {
-    const resolution = resolutionOf([
+    const operationResult = resultOf([
       failedUnit("research", "validation", [
         {
           description: "Inspect supported agent IDs.",
@@ -238,19 +238,19 @@ describe("A non-success result names a fitting recovery", () => {
         },
       ]),
     ]);
-    const painted = nextLines(resolution, [], "user").join("\n");
+    const painted = nextLines(operationResult, [], "user").join("\n");
     expect(painted.split("axm agents list --available --scope user")).toHaveLength(2);
     expect(painted).not.toMatch(/axm agents list --available(?!\s+--scope user)/u);
   });
 
   it("never appends --scope user to a command whose route has no scope flag", () => {
-    const resolution = resolutionOf([
+    const operationResult = resultOf([
       failedUnit("research", "auth", [
         { description: "Sign in, then retry.", cmd: "axm login" },
         { description: "Review registry settings.", cmd: "axm help settings" },
       ]),
     ]);
-    const painted = nextLines(resolution, [], "user").join("\n");
+    const painted = nextLines(operationResult, [], "user").join("\n");
     expect(painted).toContain("axm login");
     expect(painted).toContain("axm help settings");
     expect(painted).not.toContain("--scope user");
@@ -264,10 +264,10 @@ describe("A non-success result names a fitting recovery", () => {
         supportedVersion: 10,
       }),
     );
-    const resolution = resolutionOf([unitFailedWith("research", error)]);
+    const operationResult = resultOf([unitFailedWith("research", error)]);
     // A newer lockfile needs a newer AXM; rerunning this one cannot help.
-    expect(retryCanHelp(unsettledUnits(resolution))).toBe(false);
-    expect(nextLines(resolution, []).join("\n")).toContain("axm upgrade");
+    expect(retryCanHelp(unsettledUnits(operationResult))).toBe(false);
+    expect(nextLines(operationResult, []).join("\n")).toContain("axm upgrade");
     // The upgrade runs for the whole installation, never narrowed to a scope.
     expect(suggestionsForScope(error.suggestions ?? [], "user", scopedRoutes)).toEqual([
       { description: "Upgrade AXM before accessing this workspace.", cmd: "axm upgrade" },
@@ -275,8 +275,8 @@ describe("A non-success result names a fitting recovery", () => {
   });
 
   it("omits routine inventory advice when every unit settled as planned", () => {
-    const resolution = resolutionOf([committedUnit("spot-spew")]);
-    expect(unsettledUnits(resolution)).toEqual([]);
-    expect(nextLines(resolution, [INVENTORY]).join("\n")).not.toContain("axm list");
+    const operationResult = resultOf([committedUnit("spot-spew")]);
+    expect(unsettledUnits(operationResult)).toEqual([]);
+    expect(nextLines(operationResult, [INVENTORY]).join("\n")).not.toContain("axm list");
   });
 });

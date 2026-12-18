@@ -1,6 +1,5 @@
-// The artifact a unit planned settled reports, for each type it settles. It
-// is kind-neutral: the canonical package path, never a native target, and no
-// file count, so no tree is read to describe a unit that changes nothing.
+// A selection-only step reports the canonical package path for every type.
+// It omits agent targets and file counts to avoid reading the installed tree.
 import * as fs from "node:fs";
 import { Hash } from "node:crypto";
 import { vi } from "vitest";
@@ -66,7 +65,7 @@ it.effect(
           const candidate = yield* UpdateExtensions.prepare(configuredUpdateRequest({}));
           if (candidate.outcome !== "planned") throw new Error(candidate.outcome);
           const steps = candidate.execution.plan.jobs.flatMap((job) => job.steps);
-          expect(steps.every((step) => step.settled !== undefined)).toBe(true);
+          expect(steps.every((step) => step.selectionOnly !== undefined)).toBe(true);
           for (const type of TYPES) {
             expect(steps.find((step) => step.key === `${type}:steady`)?.artifact).toEqual({
               change: "unchanged",
@@ -145,13 +144,15 @@ it.effect(
           const good = yield* update;
           if (good._tag !== "Resolved")
             return expect.fail("Expected the reinstalled Hook to be selected");
-          expect(good.resolution.units).toEqual([expect.objectContaining({ state: "unchanged" })]);
-          expect(good.resolution.failure).toBeUndefined();
+          expect(good.operationResult.units).toEqual([
+            expect.objectContaining({ state: "unchanged" }),
+          ]);
+          expect(good.operationResult.failure).toBeUndefined();
           let linked = false;
           const tracer = Tracer.make({
             span(options) {
               const span = new Tracer.NativeSpan(options);
-              if (!linked && span.name === "axm.verify.configured-agent-outcomes") {
+              if (!linked && span.name === "axm.verify.agent-output-statuses") {
                 fs.renameSync(other, other + ".saved");
                 fs.symlinkSync(native, other);
                 linked = true;
@@ -166,7 +167,7 @@ it.effect(
           if (outcome._tag !== "Resolved")
             return expect.fail("Expected the reinstalled Hook to be verified");
           expect(linked).toBe(true);
-          expect(deriveOperationOutcome(outcome.resolution)).toBe("failed");
+          expect(deriveOperationOutcome(outcome.operationResult)).toBe("failed");
           expect(fs.readFileSync(native, "utf8")).toBe(before);
           expect(fs.readlinkSync(other)).toBe(native);
         }),
@@ -215,7 +216,7 @@ it.effect(
               const span = new Tracer.NativeSpan(options);
               if (
                 capturedBeforeOutcome === undefined &&
-                span.name === "axm.verify.configured-agent-outcomes"
+                span.name === "axm.verify.agent-output-statuses"
               ) {
                 capturedBeforeOutcome = count(original);
                 const previous = fs.statSync(script);
@@ -232,7 +233,7 @@ it.effect(
             return expect.fail("Expected the reinstalled Hook outcome");
           expect(capturedBeforeOutcome).toBeGreaterThan(0);
           expect(count(changed)).toBeGreaterThan(0);
-          expect(deriveOperationOutcome(resolved.resolution)).toBe("failed");
+          expect(deriveOperationOutcome(resolved.operationResult)).toBe("failed");
           expect(fs.readFileSync(script)).toEqual(changed);
         }),
       );

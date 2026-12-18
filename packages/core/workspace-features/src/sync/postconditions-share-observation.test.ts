@@ -800,7 +800,7 @@ describe("Post-write verification outcomes", () => {
           if (at._tag !== "Span") continue;
           owners.push(at.name);
           if (at.name === "test.select-placement") query = true;
-          if (at.name === "AcceptedResolutionWriter.projectionRows") readback = true;
+          if (at.name === "AcceptedResolutionWriter.managedOutputRows") readback = true;
           if (at.name === "axm.observation.phase") phase ??= at.spanId;
         }
         if (query && !readback) docs.push({ file: nodePath.basename(file), phase, owners });

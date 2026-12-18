@@ -17,7 +17,7 @@ import type { ProjectionContributorExclusion } from "./exclusions.js";
 // -----------------------------------------------------------------------------
 // Projection-region ownership identities
 //
-// The owner of a managed region is the projection unit from the desired graph,
+// The owner of a managed region is the ownership unit from the desired graph,
 // not text in the file and not a contributing extension, so it belongs to the
 // unit registry.
 // -----------------------------------------------------------------------------
@@ -97,12 +97,12 @@ const isAggregateOwnershipUnit = (
 export const aggregateOwnershipUnits: ReadonlyArray<AggregateOwnershipUnitDeclaration> =
   ownershipUnits.filter(isAggregateOwnershipUnit);
 
-/** Observation of one AXM-owned projection unit in agent-facing output. */
-export interface ProjectionUnitObservation {
+/** Observation of one independently managed output. */
+export interface ManagedOutputObservation {
   readonly nativeLocations?: ReadonlyArray<NativeLocationOutcome>;
   readonly unitId: OwnershipUnitId;
   readonly path: string;
-  /** Owning projection unit from the desired graph, for managed-region units. */
+  /** Owning output from the desired graph, for managed-region units. */
   readonly owner?: string;
   /** Whether the AXM-owned unit itself is present, not merely its surrounding file. */
   readonly present: boolean;

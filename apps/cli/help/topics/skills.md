@@ -109,7 +109,7 @@ skill, the body might say
 Read `references/policy.md`, then run `scripts/validate.sh`.
 ```
 
-Do not use absolute machine paths or agent-specific projections such as
+Do not use absolute machine paths or agent output paths such as
 `.agents/skills` or `.claude/skills`. A skill never references another
 extension's files by path in any form. Name the required sibling by its
 extension identity and let the agent resolve it through its own discovery.

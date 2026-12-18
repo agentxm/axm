@@ -1,6 +1,6 @@
 /**
- * Pure `indexByName` / `findByName` helpers for projection rows carrying an
- * `ExtensionKey`. Exported once from this shared utility; per-subject modules
+ * Pure `indexByName` / `findByName` helpers for projection rows carrying a
+ * `WorkspaceExtensionKey`. Exported once from this shared utility; per-subject modules
  * re-use the same shape so command handlers can lookup a row by name without
  * each subject re-implementing the operation.
  *
@@ -11,14 +11,14 @@
  */
 
 import * as Option from "effect/Option";
-import type { ExtensionKey } from "../types.js";
+import type { WorkspaceExtensionKey } from "../types.js";
 
 /**
  * Minimal row shape the helpers operate on. Subjects whose row carries
- * `key: ExtensionKey<TType>` for any `TType` satisfies this constraint.
+ * `key: WorkspaceExtensionKey<TType>` for any `TType` satisfies this constraint.
  */
 export interface RowWithKey {
-  readonly key: ExtensionKey;
+  readonly key: WorkspaceExtensionKey;
 }
 
 /**

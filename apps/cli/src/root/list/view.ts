@@ -88,8 +88,8 @@ const attention = (value: string, flagged: boolean): Text =>
   flagged ? [{ text: value, tone: "warn" }] : value;
 
 const managementLabels: Readonly<Record<ListItem["management"], string>> = {
-  configured: "direct",
-  implicit: "via pack",
+  direct: "direct",
+  pack: "via pack",
   leftover: "leftover",
   undeclared: "not added",
   unmanaged: "unmanaged",
@@ -128,7 +128,7 @@ const managementText = (
   if (packs.length === 0) return label;
   const visible = verbose ? packs : packs.slice(0, 1);
   const names = visible.map((ref) => labels.get(ref) ?? ref);
-  const via = item.management === "implicit" ? "via" : `${label} +`;
+  const via = item.management === "pack" ? "via" : `${label} +`;
   const more = visible.length < packs.length ? ` +${String(packs.length - 1)}` : "";
   return `${via} ${names.join(PROSE_SEPARATOR)}${more}`;
 };
@@ -476,7 +476,7 @@ const packGroups = (rows: ReadonlyArray<ListTableRow>) => {
   for (const row of rows) {
     if (row.type === "pack") continue;
     if (row.packs.length === 0) {
-      if (row.management === "configured") direct.push(row);
+      if (row.management === "direct") direct.push(row);
       else other.push(row);
       continue;
     }
@@ -484,7 +484,7 @@ const packGroups = (rows: ReadonlyArray<ListTableRow>) => {
       const members = groups.get(ref) ?? [];
       members.push({
         ...row,
-        managedBy: row.management === "configured" ? "direct + member" : "member",
+        managedBy: row.management === "direct" ? "direct + member" : "member",
       });
       groups.set(ref, members);
     }

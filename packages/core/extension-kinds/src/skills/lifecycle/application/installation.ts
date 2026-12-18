@@ -110,7 +110,7 @@ export const prepareSkillInstallation = <E, Preparation, Execution, NativeLocati
           outcome: "unsupported",
         }) as const,
     );
-    const delivery = unsupported.length === 0 ? {} : { agentOutcomes: unsupported };
+    const delivery = unsupported.length === 0 ? {} : { agentOutputStatuses: unsupported };
     const version = ref.refType === "registry" ? ref.version : undefined;
     return {
       warnings,

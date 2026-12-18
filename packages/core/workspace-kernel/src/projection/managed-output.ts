@@ -1,7 +1,7 @@
 /**
- * Observation of recorded projection units against what AXM last wrote.
+ * Comparison of recorded managed outputs against what AXM last wrote.
  *
- * Each lockfile projection row records the digest of the bytes AXM last
+ * Each lockfile row records the digest of the bytes AXM last
  * wrote for one unit. Observing a unit hashes the bytes on disk the same way
  * the writer did: a whole file directly, and a region through its body. The
  * comparison establishes neither currency nor ownership; it tells a person
@@ -18,33 +18,33 @@ import * as Path from "effect/Path";
 import type { RegionName } from "../agent-adapters/index.js";
 import {
   PROJECTION_KINDS,
-  recordedProjectionRows,
+  recordedManagedOutputRows,
   type ProjectionDigest,
   type ProjectionKind,
   type Projections,
-  type ProjectionUnitPath,
+  type ManagedOutputPath,
 } from "../workspace-state/index.js";
 import { ManagedRegionViolation, ProjectionIoFailed } from "./errors.js";
-import { projectionOutputDigest } from "./generation.js";
+import { managedOutputDigest } from "./generation.js";
 import { observedNativeManagedRegionBody } from "./native-managed-region.js";
 import { readFileStringIfPresent } from "@agentxm/host-primitives";
 
 /** How a recorded unit's bytes are read back for comparison. */
-export type ProjectionOutputRead =
+export type ManagedOutputRead =
   { readonly _tag: "file" } | { readonly _tag: "region"; readonly region: RegionName };
 
 /** One recorded unit whose bytes can be compared with AXM's last write. */
-export interface ProjectionOutputUnit {
+export interface ManagedOutput {
   readonly kind: ProjectionKind;
-  readonly path: ProjectionUnitPath;
+  readonly path: ManagedOutputPath;
   readonly recorded: ProjectionDigest;
-  readonly read: ProjectionOutputRead;
+  readonly read: ManagedOutputRead;
 }
 
 /** A recorded unit and the digest of its bytes as found. */
-export interface ProjectionOutputObservation {
+export interface ManagedOutputDigestObservation {
   readonly kind: ProjectionKind;
-  readonly path: ProjectionUnitPath;
+  readonly path: ManagedOutputPath;
   readonly recorded: ProjectionDigest;
   readonly observed: ProjectionDigest;
 }
@@ -53,9 +53,9 @@ const GITIGNORE_UNIT = ".gitignore";
 
 const readFor = (
   kind: ProjectionKind,
-  path: ProjectionUnitPath,
+  path: ManagedOutputPath,
   instructionTarget: Option.Option<string>,
-): Option.Option<ProjectionOutputRead> => {
+): Option.Option<ManagedOutputRead> => {
   switch (kind) {
     case "rules":
     case "knowledge":
@@ -78,12 +78,12 @@ const readFor = (
  * Every recorded unit the workspace can compare, in kind order. `rules` and
  * `knowledge` rows count only when keyed at the planned instruction target.
  */
-export const projectionOutputUnits = (args: {
+export const recordedManagedOutputs = (args: {
   readonly projections: Projections | undefined;
   readonly instructionTarget: Option.Option<string>;
-}): ReadonlyArray<ProjectionOutputUnit> =>
+}): ReadonlyArray<ManagedOutput> =>
   PROJECTION_KINDS.flatMap((kind) =>
-    Array.from(recordedProjectionRows(args.projections, kind)).flatMap(([path, { row }]) =>
+    Array.from(recordedManagedOutputRows(args.projections, kind)).flatMap(([path, { row }]) =>
       Option.match(readFor(kind, path, args.instructionTarget), {
         onNone: () => [],
         onSome: (read) => [{ kind, path, recorded: row.output, read }],
@@ -96,11 +96,11 @@ export const projectionOutputUnits = (args: {
  * the region is absent: there is nothing to compare. Every other read
  * failure and a malformed region stay in the error channel.
  */
-export const observeProjectionOutput = (args: {
+export const observeManagedOutputDigest = (args: {
   readonly workspaceRoot: string;
-  readonly unit: ProjectionOutputUnit;
+  readonly unit: ManagedOutput;
 }): Effect.Effect<
-  Option.Option<ProjectionOutputObservation>,
+  Option.Option<ManagedOutputDigestObservation>,
   ProjectionIoFailed | ManagedRegionViolation,
   FileSystem.FileSystem | Path.Path
 > =>
@@ -113,8 +113,10 @@ export const observeProjectionOutput = (args: {
       Effect.mapError((cause) => new ProjectionIoFailed({ path: unit.path, step: "read", cause })),
     );
     if (Option.isNone(content)) return Option.none();
-    const observed = (bytes: string): Effect.Effect<Option.Option<ProjectionOutputObservation>> =>
-      Effect.map(projectionOutputDigest(bytes), (digest) =>
+    const observed = (
+      bytes: string,
+    ): Effect.Effect<Option.Option<ManagedOutputDigestObservation>> =>
+      Effect.map(managedOutputDigest(bytes), (digest) =>
         Option.some({
           kind: unit.kind,
           path: unit.path,

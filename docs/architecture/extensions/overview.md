@@ -47,10 +47,9 @@ publication. Changing either layer does not silently change extension intent
 or activation.
 
 Leaf extensions retain canonical content and may produce agent or workspace
-outputs. Packs are containers: they contribute a dependency graph rather than
-content projections. Enabling or disabling a Pack activates or suspends that
-dependency route; it does not activate a Pack runtime or erase members that
-remain reachable elsewhere. Inline MCP definitions are an explicit exception
+outputs. Packs supply dependencies. Enabling or disabling a pack activates or
+suspends that route to its members. Members included through another route
+remain in the workspace. Inline MCP definitions are an explicit exception
 to the sourced-extension path: settings are authoritative and no extension
 archive, canonical extension content, or resolved extension version is
 fabricated, and no artificial lock row is created.
@@ -61,7 +60,7 @@ capabilities, but do not redefine lifecycle policy.
 
 An extension manifest describes portable package identity and canonical
 meaning. It does not record whether a workspace wants the extension active,
-which coding agents are configured, or where projections currently exist.
+which coding agents are configured, or where managed outputs currently exist.
 Those are workspace choices.
 
 Authoring commands may populate manifest values that are safely determined
@@ -90,7 +89,7 @@ help remain authoritative for exact manifest fields and command inputs.
 | Pack       | Container | Pack manifest                                      | Activated route into the desired dependency graph |
 
 Placement defines where realized state belongs, not where authors edit it.
-Canonical content remains authoritative over projections. Existing native or
+Canonical content remains authoritative over managed outputs. Existing native or
 workspace output targets remain unowned by AXM unless it can establish its
 authority over the specific output it needs to change.
 
@@ -142,10 +141,10 @@ invoked type-specific import contract is outside this recovery boundary.
 ## Invariants
 
 - Type identity does not change across configuration, resolution, canonical
-  content, or projections.
+  content, or managed outputs.
 - Inline configuration does not acquire a fictitious extension identity or
   canonical extension content merely to participate in managed output.
-- A projection never becomes canonical merely because an agent can use it.
+- A managed output never becomes canonical merely because an agent can use it.
 - Activation changes realized outputs without changing extension identity or
   authorship.
 - Type-specific capabilities do not bypass shared ownership, accepted-lock,

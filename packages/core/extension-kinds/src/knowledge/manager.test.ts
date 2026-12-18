@@ -22,8 +22,8 @@ import {
   WorkspaceLocation,
   WorkspaceRecords,
   type AcceptedResolutionWriterService,
-  type ProjectionUnitPath,
-  type RecordedProjectionRow,
+  type ManagedOutputPath,
+  type RecordedManagedOutputRow,
 } from "@agentxm/workspace-kernel/workspace-state";
 import { tmpdir } from "node:os";
 import * as nodePath from "node:path";
@@ -218,8 +218,8 @@ const managerLayer = (
           setAccepted: () => Effect.void,
           removeAccepted: () => Effect.void,
           withBatch: (effect) => effect,
-          projectionRows: () =>
-            Effect.succeed(new Map<ProjectionUnitPath, RecordedProjectionRow>()),
+          managedOutputRows: () =>
+            Effect.succeed(new Map<ManagedOutputPath, RecordedManagedOutputRow>()),
           stageProjections: () => Effect.void,
           ...options.acceptedResolutionWriter,
         }),

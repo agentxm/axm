@@ -186,13 +186,13 @@ describe("Acquisition reuse of accepted Registry content", () => {
   );
 });
 
-describe("Instruction readiness of planned and settled steps", () => {
+describe("Instruction readiness of writers and selection-only steps", () => {
   const cleanups: Array<() => void> = [];
   afterEach(() => {
     for (const cleanup of cleanups.splice(0)) cleanup();
   });
 
-  it.effect("refuses a planned instruction writer but not a step planned settled", () =>
+  it.effect("blocks only the instruction writer when a selection-only step shares the plan", () =>
     Effect.gen(function* () {
       const world = makeInstallWorld({
         settings: { agents: ["claude-code", "codex"], instructionFiles: { fileName: "AGENTS.md" } },
@@ -213,7 +213,7 @@ describe("Instruction readiness of planned and settled steps", () => {
       fs.writeFileSync(alias, "Foreign instructions.\n");
       const ruleStep = (
         name: string,
-        fields: { readonly settled?: true },
+        fields: { readonly selectionOnly?: true },
       ): Plan["jobs"][number]["steps"][number] => ({
         key: `unit:${name}`,
         subjects: [{ type: "rule", name }],
@@ -227,7 +227,7 @@ describe("Instruction readiness of planned and settled steps", () => {
       const plan = yield* world.workspace.provide(
         prepareWorkspaceRead(
           prepareAcquisitionPlan(
-            planOf([ruleStep("style", { settled: true }), ruleStep("naming", {})]),
+            planOf([ruleStep("style", { selectionOnly: true }), ruleStep("naming", {})]),
             false,
           ),
           "documents",

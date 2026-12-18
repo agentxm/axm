@@ -4,15 +4,15 @@ import {
   isNativeMutation,
   type NativeLocationOutcome,
 } from "../locations/index.js";
-import type { OperationResolution, ResolvedUnit } from "./operation-resolution.js";
+import type { OperationResult, UnitResult } from "./operation-result.js";
 
 /**
  * Keep planned or committed native effects and downgrade claims for blocked, unchanged or
  * unverified work.
  */
 export const settledUnitNativeLocations = (
-  unit: ResolvedUnit<unknown>,
-  mode: OperationResolution<unknown>["mode"],
+  unit: UnitResult<unknown>,
+  mode: OperationResult<unknown>["mode"],
 ): ReadonlyArray<NativeLocationOutcome> =>
   (unit.artifact?.nativeLocations ?? []).map((location) => {
     if (
@@ -37,8 +37,8 @@ export const settledUnitNativeLocations = (
 
 /** Merge native location outcomes after accounting for each unit's settlement. */
 export const operationNativeLocations = (
-  resolution: OperationResolution<unknown>,
+  operationResult: OperationResult<unknown>,
 ): ReadonlyArray<NativeLocationOutcome> =>
   combineNativeLocationOutcomes(
-    resolution.units.flatMap((unit) => settledUnitNativeLocations(unit, resolution.mode)),
+    operationResult.units.flatMap((unit) => settledUnitNativeLocations(unit, operationResult.mode)),
   );

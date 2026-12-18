@@ -1892,11 +1892,11 @@ if (process.env["AXM_WORKSPACE_DEMAND_CHALLENGE"] === "1") {
       import.meta.url,
     ).href;
     const projection: Record<string, unknown> = await import(generation);
-    const output = projection["projectionOutputDigest"];
-    if (typeof output !== "function") throw new Error("Missing projection output digest");
+    const output = projection["managedOutputDigest"];
+    if (typeof output !== "function") throw new Error("Missing managed output digest");
     mock.module(generation, () => ({
       ...projection,
-      projectionOutputDigest: new Proxy(output, {
+      managedOutputDigest: new Proxy(output, {
         apply(fn, receiver, args) {
           const effect: unknown = Reflect.apply(fn, receiver, args);
           const source: unknown = args[1];

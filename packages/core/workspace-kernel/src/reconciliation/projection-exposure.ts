@@ -6,7 +6,7 @@ import {
   type ExtensionRef,
 } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 import { StepFailure } from "../operations/index.js";
-import { observeObservedPlans, type ProjectionUnitObservation } from "../projection/index.js";
+import { observeObservedPlans, type ManagedOutputObservation } from "../projection/index.js";
 import { KnowledgeManager, RuleManager } from "../materialization/index.js";
 import {
   acceptedLockedResolutionRef,
@@ -16,7 +16,7 @@ import {
 
 /** Exact sources contributing to a rewritten native unit, including retained packages. */
 export const projectionExposureRefs = Effect.fn("projectionExposureRefs")(function* (args: {
-  readonly observations: ReadonlyArray<ProjectionUnitObservation>;
+  readonly observations: ReadonlyArray<ManagedOutputObservation>;
   readonly graph: DesiredStateGraph;
   readonly proposedRefs: ReadonlyArray<ExtensionRef>;
 }) {

@@ -18,9 +18,9 @@ type _CellR<T> = T extends Effect.Effect<infer _A, infer _E, infer R> ? R : neve
 
 const _probe = Effect.gen(function* () {
   const readModel = yield* makeWorkspaceReadModel("project");
-  yield* readModel.skills.installed;
+  yield* readModel.skills.records;
   yield* readModel.skills.declared;
-  yield* readModel.skills.resolved;
+  yield* readModel.skills.locked;
   yield* readModel.state.settings;
   yield* readModel.sourceHosts.declared;
 });

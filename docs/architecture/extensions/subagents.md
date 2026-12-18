@@ -86,7 +86,7 @@ consumer; incompatible claims fail before mutation.
 - No universal native model, tool, permission, or security defaults are inferred.
 - Import preserves native source bytes and fills only an empty authored runtime slot.
 - Unowned native profiles are preserved; collisions block the affected mutation.
-- Disabling removes owned projections while retaining desired and canonical state.
+- Disabling removes owned outputs while retaining desired and canonical state.
 
 ## Testing strategy
 

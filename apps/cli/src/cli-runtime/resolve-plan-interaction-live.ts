@@ -8,7 +8,7 @@ import {
   type AskFailureWording,
 } from "../screen/index.js";
 /**
- * CLI implementation of the plan-resolution interaction port.
+ * CLI implementation of the plan review and confirmation port.
  *
  * Owns the apply confirmation and the plan display gate for
  * `resolveExecutionCandidate`. Progress is not an interaction: the kernel publishes

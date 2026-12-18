@@ -41,7 +41,7 @@ describe("terminal diagnostics", () => {
         plannedUnits: [],
         phase: "apply",
         startedUnitIds: [],
-        resolved: [],
+        completedSteps: [],
         restoresOnFailure: false,
       });
       yield* TestClock.setTime(0);

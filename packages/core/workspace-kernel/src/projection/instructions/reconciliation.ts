@@ -21,11 +21,11 @@ import {
 import {
   publicRecoveryValue,
   recoveryOption,
-  type ConfiguredAgentOutcome,
+  type AgentOutputStatus,
 } from "../../operations/index.js";
-import type { ProjectionUnitObservation } from "../units.js";
+import type { ManagedOutputObservation } from "../units.js";
 import {
-  configuredAgentLifecycleOutcomes,
+  deriveAgentOutputStatuses,
   type NativeWriteAuthority,
 } from "../../agent-adapters/index.js";
 import type * as FileSystem from "effect/FileSystem";
@@ -44,14 +44,14 @@ import {
 import {
   AcceptedResolutionWriter,
   LockfileReader,
-  recordedProjectionRows,
+  recordedManagedOutputRows,
   SettingsReader,
   SettingsWriter,
   WorkspaceLocation,
   WorkspaceOperations,
   verifyWorkspaceRead,
   workspaceQuery,
-  type ProjectionRowChange,
+  type ManagedOutputRowChange,
   type WorkspaceLockfileMutationFailure,
   type WorkspaceLockfileReadFailure,
   type WorkspaceSettingsMutationFailure,
@@ -59,7 +59,7 @@ import {
 } from "../../workspace-state/index.js";
 
 import { InstructionMaintenanceFailed, type InstructionMaintenanceFailure } from "./errors.js";
-import { ProjectionOutputPosture } from "../output-posture.js";
+import { ManagedOutputOverrides } from "../managed-output-overrides.js";
 import {
   applyInstructionProjection,
   replaceableUnrecorded,
@@ -74,7 +74,7 @@ import {
   resolveInstructionsConfig,
   syncResult,
   withInstructionRowChanges,
-  type InstructionProjectionRows,
+  type InstructionManagedOutputRows,
   type InstructionProjectionSnapshot,
   type InstructionsSyncResult,
   type ObserveInstructionProjectionArgs,
@@ -87,12 +87,12 @@ import {
  * CLI cannot read refuses before any native write.
  */
 export const readInstructionRows: Effect.Effect<
-  InstructionProjectionRows,
+  InstructionManagedOutputRows,
   WorkspaceLockfileReadFailure,
   LockfileReader
 > = Effect.flatMap(LockfileReader, (reader) =>
   Effect.map(reader.lockfile, (lockfile) =>
-    recordedProjectionRows(lockfile.projections, "instructions"),
+    recordedManagedOutputRows(lockfile.projections, "instructions"),
   ),
 );
 
@@ -102,7 +102,7 @@ export const readInstructionRows: Effect.Effect<
  * can never write rows and the rows always commit with the native writes.
  */
 export const stageInstructionRows = (
-  changes: ReadonlyArray<ProjectionRowChange>,
+  changes: ReadonlyArray<ManagedOutputRowChange>,
 ): Effect.Effect<
   void,
   WorkspaceLockfileReadFailure | WorkspaceLockfileMutationFailure,
@@ -112,7 +112,7 @@ export const stageInstructionRows = (
     ? Effect.void
     : Effect.flatMap(AcceptedResolutionWriter, (accepted) => accepted.stageProjections(changes));
 
-/** Explicit overrides for whole-file copies; an omitted one is the invocation's `ProjectionOutputPosture`. */
+/** Explicit overrides for whole-file copies; an omitted one is the invocation's `ManagedOutputOverrides`. */
 export interface InstructionOutputOverrides {
   /** Overwrite a differing file at a planned copy path that AXM has no record of writing. */
   readonly replaceUnrecorded?: boolean;
@@ -142,7 +142,7 @@ export const observeInstructions = Effect.fn("Instructions.observe")(function* (
   const rows = yield* readInstructionRows;
   const agents = yield* settings.configuredAgents;
   // An override the caller does not state is the invocation's own.
-  const posture = yield* ProjectionOutputPosture;
+  const posture = yield* ManagedOutputOverrides;
   return yield* observeInstructionProjection({
     workspaceRoot: location.baseDir,
     scope: location.scope,
@@ -394,7 +394,7 @@ export function reconcileInstructions<A, E, R>(
         snapshot: after,
         before: snapshot,
         ...applied,
-        posture: yield* ProjectionOutputPosture,
+        posture: yield* ManagedOutputOverrides,
       }),
       transition,
     };
@@ -504,7 +504,7 @@ export const observeObservedInstructionSurfacePlans = Effect.fnUntraced(function
   observed: ObservedProjectionPlans<E, R>,
   options?: InstructionSurfaceObservationOptions,
 ): Effect.fn.Return<
-  ReadonlyArray<ProjectionUnitObservation>,
+  ReadonlyArray<ManagedOutputObservation>,
   E | WorkspaceSettingsReadFailure | WorkspaceLockfileReadFailure | InstructionMaintenanceFailure,
   | R
   | FileSystem.FileSystem
@@ -576,7 +576,7 @@ export const observeObservedInstructionSurfacePlans = Effect.fnUntraced(function
     config: config.value,
     prospectiveRoots,
     rows: yield* readInstructionRows,
-    replaceUnrecorded: (yield* ProjectionOutputPosture).replaceUnrecorded === true,
+    replaceUnrecorded: (yield* ManagedOutputOverrides).replaceUnrecorded === true,
   });
   const requiredRoutes = snapshot.status.items.filter(
     (item) =>
@@ -585,7 +585,7 @@ export const observeObservedInstructionSurfacePlans = Effect.fnUntraced(function
       ) &&
       (item.mechanism === "native" || item.mechanism === "symlink" || item.mechanism === "copy"),
   );
-  const withCurrentRoutes = (observation: ProjectionUnitObservation): ProjectionUnitObservation => {
+  const withCurrentRoutes = (observation: ManagedOutputObservation): ManagedOutputObservation => {
     const targets = new Set(
       requiredRoutes
         .filter((route) =>
@@ -663,7 +663,7 @@ export const observeObservedInstructionSurfacePlans = Effect.fnUntraced(function
       (unit) => route.sourceFile === unit.address.path || unit.aliases.includes(route.sourceFile),
     ),
   );
-  return observations.map((observation): ProjectionUnitObservation => {
+  return observations.map((observation): ManagedOutputObservation => {
     if (observation.current) return withCurrentRoutes(observation);
     const nativeLocations = (observation.nativeLocations ?? []).flatMap(
       (unit): ReadonlyArray<NativeLocationOutcome> => {
@@ -760,7 +760,7 @@ export const plannedInstructionContributorObservation = (args: {
   readonly type: "rule" | "knowledge";
   readonly name: string;
   readonly contributor: string;
-  readonly observations: ReadonlyArray<ProjectionUnitObservation>;
+  readonly observations: ReadonlyArray<ManagedOutputObservation>;
   readonly agentIds: ReadonlyArray<string>;
   readonly scope: "project" | "user";
 }) => {
@@ -769,7 +769,7 @@ export const plannedInstructionContributorObservation = (args: {
       .filter((observation) => observation.expectedContributors.includes(args.contributor))
       .flatMap((observation) => observation.nativeLocations ?? []),
   );
-  const agentOutcomes = configuredAgentLifecycleOutcomes({
+  const agentOutputStatuses = deriveAgentOutputStatuses({
     type: args.type,
     name: args.name,
     agentIds: args.agentIds,
@@ -777,7 +777,7 @@ export const plannedInstructionContributorObservation = (args: {
     state: "projected",
     targetState: "enabled",
     installed: true,
-  }).map((outcome): ConfiguredAgentOutcome => {
+  }).map((outcome): AgentOutputStatus => {
     const units = nativeLocations.filter((unit) =>
       unit.configuredConsumers.includes(outcome.agentId),
     );
@@ -800,7 +800,7 @@ export const plannedInstructionContributorObservation = (args: {
       nativeUnits: units.map(nativeUnitReference),
     };
   });
-  return { nativeLocations, agentOutcomes };
+  return { nativeLocations, agentOutputStatuses };
 };
 
 /**
@@ -837,7 +837,7 @@ export const applyObservedInstructionSurfacePlans = Effect.fnUntraced(function* 
       // A native-only projection does not introduce instruction routing intent.
       // Repairing a previously missing alias belongs to explicit instruction sync.
       if (reconcilesAliases && aliases === "reconcile") {
-        const posture = yield* ProjectionOutputPosture;
+        const posture = yield* ManagedOutputOverrides;
         yield* reconcileInstructionAliases({
           withdrawnSources: instructionChanges.flatMap((observation) =>
             (observation.nativeLocations ?? []).flatMap((unit) =>
@@ -905,7 +905,7 @@ export const disableInstructionManagement = Effect.fn("Instructions.disableManag
       removed: [...removals.removed, ...Option.toArray(gitignore.path)],
       written: [],
       retained: removals.retained,
-      posture: yield* ProjectionOutputPosture,
+      posture: yield* ManagedOutputOverrides,
     }).nativeLocations,
     gitignore: Option.getOrUndefined(gitignore.path),
   };

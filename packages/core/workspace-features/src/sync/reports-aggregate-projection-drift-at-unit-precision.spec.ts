@@ -4,7 +4,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import { afterEach } from "vitest";
 
-import type { ResolvedUnit } from "@agentxm/workspace-kernel/operations";
+import type { UnitResult } from "@agentxm/workspace-kernel/operations";
 import { defineSpecification } from "@agentxm/specification-metadata";
 
 import {
@@ -36,17 +36,14 @@ export const specification = defineSpecification({
   openQuestions: [],
 });
 
-const requireUnit = (
-  units: ReadonlyArray<ResolvedUnit<void>>,
-  unitId: string,
-): ResolvedUnit<void> => {
+const requireUnit = (units: ReadonlyArray<UnitResult<void>>, unitId: string): UnitResult<void> => {
   const unit = units.find(({ id }) => id === unitId);
   if (unit === undefined) throw new Error(`Expected sync unit ${unitId}`);
   return unit;
 };
 
 const expectNoContributorAttribution = (
-  unit: ResolvedUnit<void>,
+  unit: UnitResult<void>,
   contributors: ReadonlyArray<string>,
 ): void => {
   const diagnostic = `${unit.label}\n${unit.message ?? ""}`;

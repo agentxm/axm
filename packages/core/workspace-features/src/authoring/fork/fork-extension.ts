@@ -87,7 +87,7 @@ import {
   type DesiredStateWriter,
   prepareWorkspaceRead,
   SettingsWriter,
-  type ConfiguredAgentOutcomesProvider,
+  type AgentOutputStatusProvider,
   computePackageContentHash,
   observePackageContentHash,
   observeWorkspaceExtensionManifest,
@@ -223,7 +223,7 @@ type PrepareForkExtensionRequirements =
   | PackManager
   | SourceHostProviders
   | WorkspaceCatalog
-  | ConfiguredAgentOutcomesProvider;
+  | AgentOutputStatusProvider;
 
 // -----------------------------------------------------------------------------
 // Source selection

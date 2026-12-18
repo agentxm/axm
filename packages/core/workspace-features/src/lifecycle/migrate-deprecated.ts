@@ -238,7 +238,7 @@ const preparePlan = Effect.fn("MigrateDeprecated.preparePlan")(function* (
   );
   return yield* prepareExecutionCandidate(combined, {
     childMaterials: children.map((child) => child.materials),
-    configuredAgentOperations: children.flatMap((child) => child.configuredAgentOperations),
+    agentOutputOperations: children.flatMap((child) => child.agentOutputOperations),
   });
 });
 

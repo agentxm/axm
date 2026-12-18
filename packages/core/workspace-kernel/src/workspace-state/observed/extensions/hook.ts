@@ -12,17 +12,17 @@
 
 import type * as Effect from "effect/Effect";
 import {
-  canonicalActuals,
+  canonicalObservations,
   makeCanonicalSubjectApi,
-  type ActualExtension,
+  type ObservedExtension,
   type CanonicalSubjectApi,
   type CanonicalSubjectDeps,
-  type InstalledExtension,
+  type WorkspaceExtensionRecord,
 } from "./canonical-subject.js";
 
-export type ActualHook = ActualExtension<"hook">;
-export type InstalledHook = InstalledExtension<"hook", ActualHook>;
-export type HookExtensionsApi = CanonicalSubjectApi<"hook", ActualHook>;
+export type ObservedHook = ObservedExtension<"hook">;
+export type WorkspaceHookRecord = WorkspaceExtensionRecord<"hook", ObservedHook>;
+export type HookExtensionsApi = CanonicalSubjectApi<"hook", ObservedHook>;
 
 export const makeHookExtensionsApi = ({
   scope,
@@ -32,5 +32,5 @@ export const makeHookExtensionsApi = ({
   makeCanonicalSubjectApi("hook", {
     scope,
     loaders,
-    actual: canonicalActuals("hook", scope, scanners.canonical),
+    observed: canonicalObservations("hook", scope, scanners.canonical),
   });

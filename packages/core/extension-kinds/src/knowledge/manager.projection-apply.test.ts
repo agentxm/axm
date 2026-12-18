@@ -22,8 +22,8 @@ import {
   DesiredStateWriter,
   SettingsWriter,
   type KnowledgeLockEntry,
-  type ProjectionUnitPath,
-  type RecordedProjectionRow,
+  type ManagedOutputPath,
+  type RecordedManagedOutputRow,
 } from "@agentxm/workspace-kernel/workspace-state";
 import {
   MockWorkspaceTransactionScope,
@@ -129,7 +129,7 @@ const runManager = <A, E, R>(
       writeFileSync(instructionsPath, "# Project\n");
       prepare(workspaceRoot);
       const axmDir = nodePath.join(workspaceRoot, ".axm");
-      const rows = new Map<ProjectionUnitPath, RecordedProjectionRow>();
+      const rows = new Map<ManagedOutputPath, RecordedManagedOutputRow>();
       const layer = KnowledgeManagerLive.pipe(
         Layer.provideMerge(WorkspaceCatalogLive),
         Layer.provideMerge(CodingAgentRepositoryLive),
@@ -150,7 +150,7 @@ const runManager = <A, E, R>(
               setAccepted: () => Effect.void,
               removeAccepted: () => Effect.void,
               withBatch: (effect) => effect,
-              projectionRows: (kind) =>
+              managedOutputRows: (kind) =>
                 Effect.sync(() => (kind === "knowledge" ? new Map(rows) : new Map())),
               stageProjections: (changes) =>
                 Effect.sync(() => {
@@ -203,7 +203,7 @@ const runManager = <A, E, R>(
 const generationAfterRefresh = (manager: KnowledgeManagerService) =>
   Effect.gen(function* () {
     yield* manager.refreshCatalog();
-    const rows = yield* (yield* AcceptedResolutionWriter).projectionRows("knowledge");
+    const rows = yield* (yield* AcceptedResolutionWriter).managedOutputRows("knowledge");
     const generation = yield* manager.regionGeneration;
     return {
       generation,

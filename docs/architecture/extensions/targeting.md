@@ -62,7 +62,7 @@ offer that target as persistent behavior.
 Canonical extension content remains authoritative. For extension types that own a renderer, AXM renders a projection
 for each configured agent at install and reconciliation time because the
 workspace knows the target, layout, writer, and accepted capability input.
-Rendered projections are disposable and may be reformatted by workspace tools;
+Generated outputs are disposable and may be reformatted by workspace tools;
 byte identity is not their ownership test. Disposable describes their role
 relative to canonical content. Effective MCP declarations authorize complete
 named-entry replacement; Hook declarations select parsed command registrations
@@ -89,7 +89,7 @@ instructions remain opaque content passed through unchanged.
 
 ## Testing strategy
 
-Golden writer tests prove deterministic baseline and enhanced projections
+Golden writer tests prove deterministic baseline and enhanced outputs
 across capability grades and unsupported targets. Property and adversarial
 tests cover malformed directives, unknown capabilities, unrendered-content
 legibility, formatter changes, and the invariant that the empty-capability

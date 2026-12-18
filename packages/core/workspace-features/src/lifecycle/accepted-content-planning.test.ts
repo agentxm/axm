@@ -112,7 +112,7 @@ describe("Hook install planning of an accepted Registry Hook", () => {
             });
             if (release?.type !== "hook") return yield* Effect.die("The release was not found");
             const manager = yield* HookManager;
-            const forRef = manager.configuredAgentOutcomesForRef;
+            const forRef = manager.agentOutputStatusesForRef;
             if (!forRef) return yield* Effect.die("Missing live Hook outcome evaluator");
             const archive = nodePath.join(
               installed.registry.root,
@@ -145,7 +145,7 @@ describe("Hook install planning of an accepted Registry Hook", () => {
                       (outcome) => outcome.hook?.bindings.map(({ event }) => event) ?? [],
                     ),
                   ).toEqual(["PostToolUse"]);
-                  return { agentOutcomes: observed.agentOutcomes, options };
+                  return { agentOutputStatuses: observed.agentOutputStatuses, options };
                 }),
               ),
             );
@@ -163,7 +163,7 @@ describe("Hook install planning of an accepted Registry Hook", () => {
         ),
       );
       expect(
-        prepared.agentOutcomes.flatMap(
+        prepared.agentOutputStatuses.flatMap(
           (outcome) => outcome.hook?.bindings.map(({ id, event }) => ({ id, event })) ?? [],
         ),
       ).toEqual([{ id: "release", event: "PostToolUse" }]);

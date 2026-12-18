@@ -171,20 +171,25 @@ layer(CurrentWorkspaceLive, { excludeTestServices: true, timeout: "2 minutes" })
 
               const restore = apply(world);
               const changed = workspace.snapshot();
-              const { resolution, after } = yield* UpdateExtensions.previewOrApply(
+              const { operationResult, after } = yield* UpdateExtensions.previewOrApply(
                 candidate,
                 preapprovedPlanExecution,
               ).pipe(
-                Effect.map(({ resolution }) => ({ resolution, after: workspace.snapshot() })),
+                Effect.map(({ operationResult }) => ({
+                  operationResult,
+                  after: workspace.snapshot(),
+                })),
                 Effect.ensuring(Effect.sync(restore)),
               );
 
               if (stale) {
-                expect(resolution.blocking?.class).toBe("stale-candidate");
-                expect(resolution.units.filter((unit) => unit.state === "unchanged")).toEqual([]);
+                expect(operationResult.blocking?.class).toBe("stale-candidate");
+                expect(operationResult.units.filter((unit) => unit.state === "unchanged")).toEqual(
+                  [],
+                );
               } else {
-                expect(deriveOperationOutcome(resolution)).toBe("no-op");
-                expect(resolution.units.find((unit) => unit.id === entry)?.message).toBe(
+                expect(deriveOperationOutcome(operationResult)).toBe("no-op");
+                expect(operationResult.units.find((unit) => unit.id === entry)?.message).toBe(
                   "Resolution unchanged",
                 );
               }

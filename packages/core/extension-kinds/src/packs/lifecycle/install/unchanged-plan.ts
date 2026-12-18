@@ -32,19 +32,19 @@ import { packTransitionGraphProblems } from "../graph-transition.js";
 import { packMemberWithdrawals } from "./dropped-members.js";
 import { type PackInstallIntent } from "./plan.js";
 
-export interface SettledPackPlan {
+export interface UnchangedPackPlan {
   readonly keep: () => Plan<InstallStepRequirements>;
   readonly entries: ReadonlyArray<UnchangedResolution>;
 }
 
-export const planSettledPack = (args: {
+export const planUnchangedPack = (args: {
   readonly intent: PackInstallIntent;
   readonly selection: PackGraphSelection;
 }) =>
   Effect.gen(function* () {
     const { intent, selection } = args;
     if (intent.forceCanonical === true || selection.kind !== "selected")
-      return Option.none<SettledPackPlan>();
+      return Option.none<UnchangedPackPlan>();
     const entries: Array<UnchangedResolution> = [];
     for (const ref of selection.refs) {
       const entry = yield* unchangedResolution(
@@ -52,7 +52,7 @@ export const planSettledPack = (args: {
           ? { ref, declaration: { name: ref.pack.name, versionRange: intent.versionRange } }
           : { ref },
       );
-      if (Option.isNone(entry)) return Option.none<SettledPackPlan>();
+      if (Option.isNone(entry)) return Option.none<UnchangedPackPlan>();
       entries.push(entry.value);
     }
     const withdrawals = yield* packMemberWithdrawals({
@@ -61,7 +61,7 @@ export const planSettledPack = (args: {
       refs: selection.refs,
     }).pipe(Effect.option);
     if (Option.isNone(withdrawals) || withdrawals.value.dropped.length > 0)
-      return Option.none<SettledPackPlan>();
+      return Option.none<UnchangedPackPlan>();
     const pack = intent.packToInstall;
     const packIdentity = `${pack.owner}/packs/${pack.name}`;
     // The transition would refuse a graph that still carries one of these.
@@ -71,7 +71,7 @@ export const planSettledPack = (args: {
         members: selection.refs.flatMap((ref) => (ref.type === "pack" ? [] : [targetFromRef(ref)])),
       }).length > 0
     )
-      return Option.none<SettledPackPlan>();
+      return Option.none<UnchangedPackPlan>();
     const conversion = yield* StepFailureConversion;
     const location = yield* WorkspaceLocation;
     const keep = (): Plan<InstallStepRequirements> => {
@@ -100,7 +100,7 @@ export const planSettledPack = (args: {
         label: packIdentity,
         subjects: [{ type: "pack" as const, name: pack.pack.name }],
         artifact,
-        settled: true as const,
+        selectionOnly: true as const,
         materialPaths: children.flatMap((step) => step.materialPaths ?? []),
         // The transition this unit stands for refuses when workspace source
         // authority moved since the graph was selected; so does this unit.
@@ -125,5 +125,5 @@ export const planSettledPack = (args: {
         },
       };
     };
-    return Option.some<SettledPackPlan>({ entries, keep });
+    return Option.some<UnchangedPackPlan>({ entries, keep });
   });

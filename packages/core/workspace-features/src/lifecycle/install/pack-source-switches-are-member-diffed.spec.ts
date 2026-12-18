@@ -97,10 +97,10 @@ const resolveInstall = (request: InstallExtensionsRequest) =>
   Effect.gen(function* () {
     const candidate = yield* InstallExtensions.prepare(request);
     const result = yield* InstallExtensions.previewOrApply(candidate, execution);
-    if (result.resolution.units.every((unit) => unit.state !== "committed")) {
+    if (result.operationResult.units.every((unit) => unit.state !== "committed")) {
       expect(result.installedSkills).toEqual([]);
     }
-    return result.resolution;
+    return result.operationResult;
   });
 
 const sourceRequest = (source: string): InstallExtensionsRequest =>

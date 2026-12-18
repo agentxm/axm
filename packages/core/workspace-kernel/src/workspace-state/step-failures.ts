@@ -47,7 +47,7 @@ import {
   WorkspaceNotInitialized,
   WorkspaceSourceInvalid,
 } from "./workspace/errors.js";
-import { ConfiguredAgentOutcomesUnavailable } from "./workspace/configured-agent-outcomes-provider.js";
+import { AgentOutputStatusUnavailable } from "./workspace/agent-output-status-provider.js";
 import type { WorkspaceStateReadFailure } from "./workspace/contracts.js";
 import { MaterializedTreeInvalid } from "./workspace/materialized-tree.js";
 import {
@@ -249,7 +249,7 @@ type WorkspaceStateFailure =
   | SubagentScanFailed
   | MaterializedTreeInvalid
   | PathTraversalDetected
-  | ConfiguredAgentOutcomesUnavailable;
+  | AgentOutputStatusUnavailable;
 
 const settingsWriteDetail = (error: SettingsWriteError): string => {
   switch (error.step) {
@@ -497,7 +497,7 @@ const workspaceStateFailureToStepFailure = (error: WorkspaceStateFailure): StepF
         category: "internal",
         detail: `Path traversal detected: ${error.path}`,
       });
-    case "ConfiguredAgentOutcomesUnavailable":
+    case "AgentOutputStatusUnavailable":
       return renderCarriedFailure(error);
   }
 };
@@ -530,7 +530,7 @@ export const workspaceStateFailures = defineFailureFamily({
       SubagentScanFailed,
       MaterializedTreeInvalid,
       PathTraversalDetected,
-      ConfiguredAgentOutcomesUnavailable,
+      AgentOutputStatusUnavailable,
     ] as const,
   render: workspaceStateFailureToStepFailure,
 });

@@ -33,7 +33,7 @@ export const ProjectionDigestSchema = Schema.String.check(
 export type ProjectionDigest = typeof ProjectionDigestSchema.Type;
 
 /** Scope-relative POSIX path, preserving the projection path grammar. */
-export const ProjectionUnitPathSchema = Schema.String.check(
+export const ManagedOutputPathSchema = Schema.String.check(
   Schema.isPattern(
     /^(?![A-Za-z]:)(?!\.{1,2}(?:\/|(?![\s\S])))[^/\\]+(?:\/(?!\.{1,2}(?:\/|(?![\s\S])))[^/\\]+)*(?![\s\S])/u,
     {
@@ -41,22 +41,22 @@ export const ProjectionUnitPathSchema = Schema.String.check(
         "Expected a relative projection unit path without empty, '.', '..', or backslash segments",
     },
   ),
-).pipe(Schema.brand("ProjectionUnitPath"));
-export type ProjectionUnitPath = typeof ProjectionUnitPathSchema.Type;
+).pipe(Schema.brand("ManagedOutputPath"));
+export type ManagedOutputPath = typeof ManagedOutputPathSchema.Type;
 
 /**
  * One recorded projection unit. `output` is always known when a row is
  * written; a row without `gen` records bytes whose currency is unknown.
  */
-const ProjectionRowSchema = Schema.Struct({
+const ManagedOutputRowSchema = Schema.Struct({
   gen: Schema.optional(ProjectionDigestSchema),
   output: ProjectionDigestSchema,
 });
-export type ProjectionRow = typeof ProjectionRowSchema.Type;
+export type ManagedOutputRow = typeof ManagedOutputRowSchema.Type;
 
 const ProjectionKindStateSchema = Schema.Struct({
   contract: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
-  units: Schema.Record(ProjectionUnitPathSchema, ProjectionRowSchema),
+  units: Schema.Record(ManagedOutputPathSchema, ManagedOutputRowSchema),
 });
 export type ProjectionKindState = typeof ProjectionKindStateSchema.Type;
 
@@ -71,15 +71,15 @@ export type Projections = typeof ProjectionsSchema.Type;
 type MutableProjections = { -readonly [K in ProjectionKind]?: ProjectionKindState | undefined };
 
 /** One staged row edit. `row: undefined` withdraws the unit. */
-export interface ProjectionRowChange {
+export interface ManagedOutputRowChange {
   readonly kind: ProjectionKind;
-  readonly path: ProjectionUnitPath;
-  readonly row: ProjectionRow | undefined;
+  readonly path: ManagedOutputPath;
+  readonly row: ManagedOutputRow | undefined;
 }
 
 const sortedUnits = (
-  units: Readonly<Record<ProjectionUnitPath, ProjectionRow>>,
-): Record<ProjectionUnitPath, ProjectionRow> => {
+  units: Readonly<Record<ManagedOutputPath, ManagedOutputRow>>,
+): Record<ManagedOutputPath, ManagedOutputRow> => {
   return Object.fromEntries(
     Object.entries(units).sort(([left], [right]) => compareCodePoints(left, right)),
   );
@@ -98,14 +98,14 @@ export const applyKindChanges = (
   state: ProjectionKindState | undefined,
   contract: number,
   changes: ReadonlyArray<{
-    readonly path: ProjectionUnitPath;
-    readonly row: ProjectionRow | undefined;
+    readonly path: ManagedOutputPath;
+    readonly row: ManagedOutputRow | undefined;
   }>,
 ): ProjectionKindState | undefined => {
-  const units = new Map<ProjectionUnitPath, ProjectionRow>();
+  const units = new Map<ManagedOutputPath, ManagedOutputRow>();
   const contractChanged = state !== undefined && state.contract !== contract;
   for (const [key, row] of Object.entries(state?.units ?? {})) {
-    const path = ProjectionUnitPathSchema.make(key);
+    const path = ManagedOutputPathSchema.make(key);
     units.set(path, contractChanged ? { output: row.output } : row);
   }
   for (const change of changes) {
@@ -132,7 +132,7 @@ export const normalizeProjections = (
 /** Stage row changes against the current contract of each kind. */
 export const stageProjectionChanges = (
   projections: Projections | undefined,
-  changes: ReadonlyArray<ProjectionRowChange>,
+  changes: ReadonlyArray<ManagedOutputRowChange>,
 ): Projections | undefined => {
   const next: MutableProjections = { ...projections };
   for (const kind of PROJECTION_KINDS) {
@@ -158,13 +158,13 @@ export const patchProjections = (
   for (const kind of PROJECTION_KINDS) {
     const before = base?.[kind];
     const after = next?.[kind];
-    const changes: Array<{ path: ProjectionUnitPath; row: ProjectionRow | undefined }> = [];
+    const changes: Array<{ path: ManagedOutputPath; row: ManagedOutputRow | undefined }> = [];
     for (const key of Object.keys(before?.units ?? {})) {
-      const path = ProjectionUnitPathSchema.make(key);
+      const path = ManagedOutputPathSchema.make(key);
       if (!Object.hasOwn(after?.units ?? {}, path)) changes.push({ path, row: undefined });
     }
     for (const [key, row] of Object.entries(after?.units ?? {})) {
-      const path = ProjectionUnitPathSchema.make(key);
+      const path = ManagedOutputPathSchema.make(key);
       if (
         !Equal.equals(
           Object.hasOwn(before?.units ?? {}, path) ? before?.units[path] : undefined,
@@ -184,23 +184,23 @@ export const patchProjections = (
 };
 
 /** A recorded row with its currency standing under the current contract. */
-export interface RecordedProjectionRow {
-  readonly row: ProjectionRow;
+export interface RecordedManagedOutputRow {
+  readonly row: ManagedOutputRow;
   /** Recorded contract differs from the current one, or no `gen`: never current, still evidence. */
   readonly stale: boolean;
 }
 
 /** Rows of one kind keyed by scope-relative unit path. */
-export const recordedProjectionRows = (
+export const recordedManagedOutputRows = (
   projections: Projections | undefined,
   kind: ProjectionKind,
-): ReadonlyMap<ProjectionUnitPath, RecordedProjectionRow> => {
+): ReadonlyMap<ManagedOutputPath, RecordedManagedOutputRow> => {
   const state = projections?.[kind];
-  const rows = new Map<ProjectionUnitPath, RecordedProjectionRow>();
+  const rows = new Map<ManagedOutputPath, RecordedManagedOutputRow>();
   if (state === undefined) return rows;
   const contractStale = state.contract !== PROJECTION_CONTRACTS[kind];
   for (const [key, row] of Object.entries(state.units))
-    rows.set(ProjectionUnitPathSchema.make(key), {
+    rows.set(ManagedOutputPathSchema.make(key), {
       row,
       stale: contractStale || row.gen === undefined,
     });

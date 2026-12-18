@@ -94,9 +94,9 @@ export const repositoryWorkspaceRules: ReadonlyArray<
   mcpServerNoSecretLiteralRule,
   // Lockfile aligned (configured).
   skillsLockfileAlignedRule,
-  // Integrity intact (configured + implicit).
+  // Integrity intact (direct and pack members).
   skillsIntegrityValidRule,
-  // Artifacts correct (configured + implicit).
+  // Artifacts correct (direct and pack members).
   // Managed — unmanaged class must be empty.
   // Pack dependencies resolved (configured packs).
   packsDependenciesResolvedRule,

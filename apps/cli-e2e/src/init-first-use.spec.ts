@@ -103,7 +103,7 @@ describe("First initialization plan and migration", () => {
       const human = await fixture.run([...args, "--preview"]);
       expect(human.exitCode, human.stdout + human.stderr).toBe(0);
       for (const target of planned) expect(human.stdout + human.stderr).toContain(target);
-      expect(human.stdout + human.stderr).toContain("replace seeded source with alias");
+      expect(human.stdout + human.stderr).toContain("link to the new instruction source");
       expect(fs.existsSync(path.join(fixture.invoking, "AGENTS.md"))).toBe(false);
       const applied = await fixture.run([...args, "--yes", "--json"]);
       expect(applied.exitCode, applied.stdout + applied.stderr).toBe(0);

@@ -4,7 +4,7 @@ import { ConfigureHook } from "@agentxm/workspace-features/configuration";
 import { withRuntime, withWorkspace } from "../../runtime.js";
 import { withArgvTracking } from "../../cli-runtime/index.js";
 import { failureToAppError } from "../../app-error/conversions.js";
-import { emitOperationResolution } from "../../operation-output.js";
+import { emitOperationResult } from "../../operation-output.js";
 import { scopeFlag } from "../../cli-flags/scope-flag.js";
 import {
   previewCapabilityFlag,
@@ -34,10 +34,10 @@ const handleHookConfigure = (args: {
         { preview: args.preview },
         { command: [], arguments: [] },
       );
-      const resolution = yield* ConfigureHook.previewOrApply(candidate, execution).pipe(
+      const operationResult = yield* ConfigureHook.previewOrApply(candidate, execution).pipe(
         Effect.mapError(failureToAppError),
       );
-      yield* emitOperationResolution(resolution, { recovery });
+      yield* emitOperationResult(operationResult, { recovery });
     }),
   );
 const config = {

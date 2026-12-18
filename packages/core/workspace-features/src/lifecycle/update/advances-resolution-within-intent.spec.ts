@@ -349,8 +349,10 @@ it.effect(
             { version: "1.1.0", body: "Compatible reviewer." },
             { version: "2.0.0", body: "Different reviewer." },
           ]);
-          const resolution = expectResolved(yield* typeGroupSubagentUpdate(name));
-          expect(deriveOperationOutcome(resolution), JSON.stringify(resolution)).toBe("applied");
+          const operationResult = expectResolved(yield* typeGroupSubagentUpdate(name));
+          expect(deriveOperationOutcome(operationResult), JSON.stringify(operationResult)).toBe(
+            "applied",
+          );
           expect(workspace.readFile("axm.lock")).toContain('version = "1.1.0"');
           expect(workspace.readFile(`.claude/agents/${name}.md`)).toContain("Compatible reviewer.");
           expect(workspace.readFile("axm.json")).toBe(before);
@@ -470,13 +472,13 @@ describe("type-group subagent update of a member a direct pin and Packs share", 
           "alias-qualified",
         );
 
-        const resolution = expectResolved(
+        const operationResult = expectResolved(
           yield* workspace.provide(typeGroupSubagentUpdate(SHARED_SUBAGENT.name)),
         );
 
-        expect(deriveOperationOutcome(resolution)).toBe("applied");
+        expect(deriveOperationOutcome(operationResult)).toBe("applied");
         expect(lockedVersion(workspace)).toMatchObject({ version: SHARED_MEMBER_PIN.inside });
-        const message = resolution.units.map((unit) => unit.message ?? "").join("\n");
+        const message = operationResult.units.map((unit) => unit.message ?? "").join("\n");
         for (const pack of SHARED_SUBAGENT_PACKS) {
           expect(message).toContain(
             `${SHARED_SUBAGENT.fqn} held at ${SHARED_MEMBER_PIN.inside} by pack "${pack.fqn}" (${pack.range}), latest is 2.0.0`,
@@ -492,14 +494,14 @@ describe("type-group subagent update of a member a direct pin and Packs share", 
         const workspace = yield* acceptedThenRedeclared(SHARED_MEMBER_PIN.outside);
         const lockBefore = workspace.readFile("axm.lock");
 
-        const resolution = expectResolved(
+        const operationResult = expectResolved(
           yield* workspace.provide(typeGroupSubagentUpdate(SHARED_SUBAGENT.name)),
         );
 
-        expect(countUnitStates(resolution.units).committed).toBe(0);
+        expect(countUnitStates(operationResult.units).committed).toBe(0);
         const refusal = [
-          resolution.blocking?.detail ?? "",
-          ...resolution.units.map((unit) => unit.message ?? ""),
+          operationResult.blocking?.detail ?? "",
+          ...operationResult.units.map((unit) => unit.message ?? ""),
         ].join(" ");
         expect(refusal).toContain(`settings range=${SHARED_MEMBER_PIN.outside}`);
         for (const pack of SHARED_SUBAGENT_PACKS) {
@@ -515,11 +517,11 @@ describe("type-group subagent update of a member a direct pin and Packs share", 
       Effect.gen(function* () {
         const workspace = yield* acceptedThenRedeclared(undefined);
 
-        const resolution = expectResolved(
+        const operationResult = expectResolved(
           yield* workspace.provide(typeGroupSubagentUpdate(SHARED_SUBAGENT.name)),
         );
 
-        expect(deriveOperationOutcome(resolution)).toBe("applied");
+        expect(deriveOperationOutcome(operationResult)).toBe("applied");
         expect(lockedVersion(workspace)).toMatchObject({ version: "1.2.0" });
       }).pipe(Effect.provide(NodeServices.layer)),
   );
@@ -560,11 +562,11 @@ it.effect.each(omittedActivationRows)(
           publish(registry, [firstVersion, { version: "2.0.0", body: "Second guidance." }]);
 
           // An omitted `enabled` is an enabled declaration, not a disabled one.
-          const resolution = expectResolved(
+          const operationResult = expectResolved(
             yield* applyUpdate(configuredUpdateRequest({ type, nameFilters: [name] })),
           );
 
-          expect(deriveOperationOutcome(resolution)).toBe("applied");
+          expect(deriveOperationOutcome(operationResult)).toBe("applied");
           expect(workspace.readFile("axm.lock")).toContain('version = "2.0.0"');
         }),
       )
@@ -635,14 +637,14 @@ describe.each(["targeted", "type-group"] as const)(
                 yield* acceptedThenPublished(registry, workspace);
                 expect(workspace.readFile("axm.lock")).toContain('version = "1.0.0"');
 
-                const resolution = expectResolved(yield* update());
+                const operationResult = expectResolved(yield* update());
 
                 expect(workspace.readFile("axm.lock")).toContain('version = "2.0.0"');
                 expect(workspace.readFile(`.claude/skills/${REVIEW}/SKILL.md`)).toContain(
                   "Second guidance.",
                 );
-                expect(deriveOperationOutcome(resolution)).toBe("applied");
-                expect(countUnitStates(resolution.units)).toMatchObject({
+                expect(deriveOperationOutcome(operationResult)).toBe("applied");
+                expect(countUnitStates(operationResult.units)).toMatchObject({
                   committed: 1,
                   failed: 0,
                   blocked: 0,
@@ -668,14 +670,14 @@ describe.each(["targeted", "type-group"] as const)(
                 ],
               });
 
-              const resolution = expectResolved(yield* update());
+              const operationResult = expectResolved(yield* update());
 
               expect(workspace.readFile("axm.lock")).toContain('version = "1.1.0"');
               expect(workspace.readFile(`.claude/skills/${REVIEW}/SKILL.md`)).toContain(
                 "Compatible guidance.",
               );
-              expect(deriveOperationOutcome(resolution)).toBe("applied");
-              expect(countUnitStates(resolution.units)).toMatchObject({
+              expect(deriveOperationOutcome(operationResult)).toBe("applied");
+              expect(countUnitStates(operationResult.units)).toMatchObject({
                 committed: 1,
                 failed: 0,
                 blocked: 0,
@@ -703,9 +705,9 @@ describe.each(["targeted", "type-group"] as const)(
                 ],
               });
 
-              const resolution = expectResolved(yield* update());
+              const operationResult = expectResolved(yield* update());
 
-              expect(deriveOperationOutcome(resolution)).toBe("applied");
+              expect(deriveOperationOutcome(operationResult)).toBe("applied");
               expect(workspace.readFile("axm.lock")).toContain('version = "1.5.0"');
               expect(workspace.readFile(`.claude/skills/${REVIEW}/SKILL.md`)).toContain(
                 "Fifth guidance.",
@@ -767,10 +769,10 @@ describe.each(["targeted", "type-group"] as const)(
             workspace.writeFile(canonicalSkillDocument(registry), "# code-review\n\nTampered.\n");
 
             const before = workspace.snapshot();
-            const resolution = expectResolved(yield* update());
+            const operationResult = expectResolved(yield* update());
 
-            expect(deriveOperationOutcome(resolution)).toBe("no-op");
-            expect(resolution.units).toMatchObject([
+            expect(deriveOperationOutcome(operationResult)).toBe("no-op");
+            expect(operationResult.units).toMatchObject([
               { state: "unchanged", message: "Resolution unchanged" },
             ]);
             expect(workspace.snapshot()).toEqual(before);
@@ -832,9 +834,9 @@ describe.each(["targeted", "type-group"] as const)(
               yield* update();
               const lockfileAfterFirst = workspace.readFile("axm.lock");
 
-              const resolution = expectResolved(yield* update());
+              const operationResult = expectResolved(yield* update());
 
-              expect(deriveOperationOutcome(resolution)).toBe("no-op");
+              expect(deriveOperationOutcome(operationResult)).toBe("no-op");
               expect(workspace.readFile("axm.lock")).toBe(lockfileAfterFirst);
             }),
           )
@@ -874,12 +876,12 @@ describe("type-group update of a skill pinned to a Git tag", () => {
       remote.tag("v2.0.0");
 
       const preview = expectResolved(yield* workspace.provide(previewUpdate(request)));
-      const resolution = expectResolved(yield* workspace.provide(applyUpdate(request)));
+      const operationResult = expectResolved(yield* workspace.provide(applyUpdate(request)));
 
-      expect(deriveOperationOutcome(resolution)).toBe("no-op");
+      expect(deriveOperationOutcome(operationResult)).toBe("no-op");
       const message = `${REVIEW} is pinned to Git tag v1.0.0; newer tag v2.0.0 is available`;
       expect(preview.units).toMatchObject([{ proposal: "unchanged", message }]);
-      expect(resolution.units).toMatchObject([{ state: "unchanged", message }]);
+      expect(operationResult.units).toMatchObject([{ state: "unchanged", message }]);
       expect(workspace.readFile("axm.lock")).toBe(lockBefore);
       expect(workspace.readFile(`.claude/skills/${REVIEW}/SKILL.md`)).not.toContain(
         "New guidance.",
@@ -901,7 +903,7 @@ describe("update of a skill that follows a Git branch", () => {
       const providers = yield* SourceHostProviders;
       const acquired: Array<string> = [];
       let discoveries = 0;
-      const resolution = expectResolved(
+      const operationResult = expectResolved(
         yield* applyUpdate(configuredUpdateRequest({})).pipe(
           Effect.provideService(SourceHostProviders, {
             ...providers,
@@ -921,7 +923,7 @@ describe("update of a skill that follows a Git branch", () => {
           }),
         ),
       );
-      return { resolution, acquired, discoveries };
+      return { operationResult, acquired, discoveries };
     });
 
   const installedFromBranch = (selector = "") =>
@@ -950,9 +952,10 @@ describe("update of a skill that follows a Git branch", () => {
         const lockBefore = workspace.readFile("axm.lock");
         const projection = workspace.readFile(`.claude/skills/${REVIEW}/SKILL.md`);
 
-        const { resolution, acquired, discoveries } = yield* workspace.provide(acquiringUpdate());
+        const { operationResult, acquired, discoveries } =
+          yield* workspace.provide(acquiringUpdate());
 
-        expect(deriveOperationOutcome(resolution)).toBe("no-op");
+        expect(deriveOperationOutcome(operationResult)).toBe("no-op");
         expect(discoveries).toBe(0);
         expect(acquired).toEqual([]);
         expect(workspace.readFile("axm.lock")).toBe(lockBefore);
@@ -974,8 +977,9 @@ describe("update of a skill that follows a Git branch", () => {
           },
         }),
       );
-      const { resolution, discoveries, acquired } = yield* workspace.provide(acquiringUpdate());
-      expect(deriveOperationOutcome(resolution)).toBe("failed");
+      const { operationResult, discoveries, acquired } =
+        yield* workspace.provide(acquiringUpdate());
+      expect(deriveOperationOutcome(operationResult)).toBe("failed");
       expect(discoveries).toBe(1);
       expect(acquired).toEqual([]);
       expect(workspace.readFile("axm.lock")).toBe(lock);
@@ -987,9 +991,10 @@ describe("update of a skill that follows a Git branch", () => {
       const { remote, workspace } = yield* installedFromBranch();
       remote.advance();
 
-      const { resolution, acquired, discoveries } = yield* workspace.provide(acquiringUpdate());
+      const { operationResult, acquired, discoveries } =
+        yield* workspace.provide(acquiringUpdate());
 
-      expect(deriveOperationOutcome(resolution)).toBe("applied");
+      expect(deriveOperationOutcome(operationResult)).toBe("applied");
       expect(discoveries).toBe(1);
       expect(acquired).toEqual([REVIEW]);
       expect(workspace.readFile("axm.lock")).not.toContain(remote.acceptedCommit);
@@ -1066,9 +1071,9 @@ describe.each(["configured", "targeted", "type-group"] as const)(
           const workspace = yield* acceptedThenRepinned(SHARED_MEMBER_PIN.inside, spelling);
           const settingsBefore = workspace.readFile("axm.json");
 
-          const resolution = expectResolved(yield* workspace.provide(update()));
+          const operationResult = expectResolved(yield* workspace.provide(update()));
 
-          expect(deriveOperationOutcome(resolution)).toBe("applied");
+          expect(deriveOperationOutcome(operationResult)).toBe("applied");
           expect(lockSkill(workspace.readFile("axm.lock"), SHARED_MEMBER.name)).toMatchObject({
             resolved: { version: SHARED_MEMBER_PIN.inside },
           });
@@ -1106,7 +1111,7 @@ describe.each(["configured", "targeted", "type-group"] as const)(
             writeSettings(pinned);
             const lockBefore = workspace.readFile("axm.lock");
 
-            const resolution = yield* workspace.provide(
+            const operationResult = yield* workspace.provide(
               Effect.gen(function* () {
                 const candidate = yield* UpdateExtensions.prepare(
                   targetedUpdateRequest({ source: SHARED_MEMBER.fqn }),
@@ -1119,12 +1124,12 @@ describe.each(["configured", "targeted", "type-group"] as const)(
                 return yield* UpdateExtensions.previewOrApply(
                   candidate,
                   preapprovedPlanExecution,
-                ).pipe(Effect.map((result) => result.resolution));
+                ).pipe(Effect.map((result) => result.operationResult));
               }),
             );
 
-            expect(countUnitStates(resolution.units).committed).toBe(0);
-            expect(resolution.blocking?.class).toBe("stale-candidate");
+            expect(countUnitStates(operationResult.units).committed).toBe(0);
+            expect(operationResult.blocking?.class).toBe("stale-candidate");
             expect(workspace.readFile("axm.lock")).toBe(lockBefore);
           }).pipe(Effect.provide(NodeServices.layer)),
       );
@@ -1144,7 +1149,7 @@ describe.each(["configured", "targeted", "type-group"] as const)(
             const settings = readSettings(workspace);
             const lockBefore = workspace.readFile("axm.lock");
 
-            const resolution = yield* workspace.provide(
+            const operationResult = yield* workspace.provide(
               Effect.gen(function* () {
                 const candidate = yield* UpdateExtensions.prepare(
                   targetedUpdateRequest({ source: SHARED_MEMBER.fqn }),
@@ -1175,12 +1180,12 @@ describe.each(["configured", "targeted", "type-group"] as const)(
                 return yield* UpdateExtensions.previewOrApply(
                   candidate,
                   preapprovedPlanExecution,
-                ).pipe(Effect.map((result) => result.resolution));
+                ).pipe(Effect.map((result) => result.operationResult));
               }),
             );
 
-            expect(countUnitStates(resolution.units).committed).toBe(0);
-            expect(resolution.blocking?.class).toBe("stale-candidate");
+            expect(countUnitStates(operationResult.units).committed).toBe(0);
+            expect(operationResult.blocking?.class).toBe("stale-candidate");
             expect(workspace.readFile("axm.lock")).toBe(lockBefore);
           }).pipe(Effect.provide(NodeServices.layer)),
       );
@@ -1198,11 +1203,11 @@ describe.each(["configured", "targeted", "type-group"] as const)(
             const refusal = yield* workspace.provide(
               update().pipe(
                 Effect.map((outcome) => {
-                  const resolution = expectResolved(outcome);
-                  expect(countUnitStates(resolution.units).committed).toBe(0);
+                  const operationResult = expectResolved(outcome);
+                  expect(countUnitStates(operationResult.units).committed).toBe(0);
                   return [
-                    resolution.blocking?.detail ?? "",
-                    ...resolution.units.map((unit) => unit.message ?? ""),
+                    operationResult.blocking?.detail ?? "",
+                    ...operationResult.units.map((unit) => unit.message ?? ""),
                   ].join(" ");
                 }),
                 Effect.catchTag("OperationRefused", (failure) =>

@@ -15,7 +15,7 @@ import {
 import { VisibilityEvaluationSchema } from "@agentxm/registry-protocol/unstable/publish";
 import { ExtensionInventoryDocumentSchema } from "@agentxm/workspace-features/inspection";
 import { PublishPayloadSchema } from "./root/publish/result.js";
-import { PlanResolutionPayloadSchema } from "./operation-output.js";
+import { PlanPayloadSchema } from "./operation-output.js";
 import { AgentCapabilitiesOutputSchema } from "./root/agents/capabilities.js";
 import { AgentsListOutputSchema } from "./root/agents/list.js";
 import { LoginNoOpResultSchema } from "./root/auth/login.js";
@@ -60,7 +60,7 @@ const payloads = <Id extends string>(schemas: Readonly<Record<Id, Schema.Top>>) 
 /** Each family uses the same payload schemas its renderers encode. The
  * command tree imports only the family IDs, keeping discovery out of startup. */
 export const resultPayloadSchemas = payloads({
-  "plan-resolution": PlanResolutionPayloadSchema,
+  "plan-result": PlanPayloadSchema,
   publish: PublishPayloadSchema,
   "diagnostic-review": DiagnosticReviewDocumentSchema,
   "diagnostic-export": DiagnosticExportDocumentSchema,

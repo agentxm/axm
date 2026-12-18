@@ -14,8 +14,8 @@
 
 export {
   makeSkillExtensionsApi,
-  type ActualSkill,
-  type InstalledSkill,
+  type ObservedSkill,
+  type WorkspaceSkillRecord,
   type SkillExtensionsApi,
 } from "./skill.js";
 
@@ -25,8 +25,8 @@ export {
 
 export {
   makeMcpServerExtensionsApi,
-  type ActualMcpServer,
-  type InstalledMcpServer,
+  type ObservedMcpServer,
+  type WorkspaceMcpServerRecord,
   type McpServerExtensionsApi,
 } from "./mcp-server.js";
 
@@ -36,8 +36,8 @@ export {
 
 export {
   makeSubagentExtensionsApi,
-  type ActualSubagent,
-  type InstalledSubagent,
+  type ObservedSubagent,
+  type WorkspaceSubagentRecord,
   type SubagentExtensionsApi,
 } from "./subagent.js";
 
@@ -45,7 +45,7 @@ export {
 // Hook subject
 // ---------------------------------------------------------------------------
 
-export { makeHookExtensionsApi, type HookExtensionsApi, type InstalledHook } from "./hook.js";
+export { makeHookExtensionsApi, type HookExtensionsApi, type WorkspaceHookRecord } from "./hook.js";
 
 // ---------------------------------------------------------------------------
 // Knowledge subject
@@ -53,7 +53,7 @@ export { makeHookExtensionsApi, type HookExtensionsApi, type InstalledHook } fro
 
 export {
   makeKnowledgeExtensionsApi,
-  type InstalledKnowledgeBundle,
+  type WorkspaceKnowledgeBundleRecord,
   type KnowledgeExtensionsApi,
 } from "./knowledge.js";
 
@@ -61,7 +61,7 @@ export {
 // Rule subject
 // ---------------------------------------------------------------------------
 
-export { makeRuleExtensionsApi, type InstalledRule, type RuleExtensionsApi } from "./rule.js";
+export { makeRuleExtensionsApi, type WorkspaceRuleRecord, type RuleExtensionsApi } from "./rule.js";
 
 // ---------------------------------------------------------------------------
 // Pack subject
@@ -69,8 +69,8 @@ export { makeRuleExtensionsApi, type InstalledRule, type RuleExtensionsApi } fro
 
 export {
   makePackExtensionsApi,
-  type ActualPack,
-  type InstalledPack,
+  type ObservedPack,
+  type WorkspacePackRecord,
   type PackExtensionsApi,
 } from "./pack.js";
 

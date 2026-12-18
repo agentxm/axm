@@ -5,16 +5,12 @@ import * as Schema from "effect/Schema";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import {
   executedUnits,
-  makeOperationResolution,
+  makeOperationResult,
   plannedUnits,
   type Plan,
 } from "@agentxm/workspace-kernel/operations";
 import { applyPlan } from "@agentxm/workspace-kernel/planning";
-import {
-  operationResolutionSummary,
-  PlanResolutionResultSchema,
-  toPlanResolutionResult,
-} from "./operation-output.js";
+import { operationResultSummary, PlanResultSchema, toPlanResult } from "./operation-output.js";
 
 export const specification = defineSpecification({
   requirement: "cli/operation-proposals-survive-settlement",
@@ -34,8 +30,8 @@ export const specification = defineSpecification({
   openQuestions: [],
 });
 
-const resolution = (mode: "preview" | "apply", units: ReturnType<typeof plannedUnits>) =>
-  makeOperationResolution({
+const operationResult = (mode: "preview" | "apply", units: ReturnType<typeof plannedUnits>) =>
+  makeOperationResult({
     name: "Reconcile",
     description: Option.none(),
     mode,
@@ -109,9 +105,9 @@ describe("Proposal and settlement", () => {
           },
         ],
       };
-      const preview = resolution("preview", plannedUnits(plan.jobs));
-      const before = toPlanResolutionResult(preview);
-      expect(Schema.is(PlanResolutionResultSchema)(before)).toBe(true);
+      const preview = operationResult("preview", plannedUnits(plan.jobs));
+      const before = toPlanResult(preview);
+      expect(Schema.is(PlanResultSchema)(before)).toBe(true);
       expect(before.counts).toMatchObject({ total: 5, ready: 5, committed: 0 });
       expect(before.proposalCounts).toEqual({
         created: 1,
@@ -123,9 +119,9 @@ describe("Proposal and settlement", () => {
         unknown: 1,
         changing: 2,
       });
-      expect(operationResolutionSummary(preview)).toEqual({ outcome: "previewed" });
-      const mixed = toPlanResolutionResult(
-        resolution("preview", [
+      expect(operationResultSummary(preview)).toEqual({ outcome: "previewed" });
+      const mixed = toPlanResult(
+        operationResult("preview", [
           ...preview.units,
           { id: "a", label: "a", state: "failed", proposal: "updated" },
           { id: "b", label: "b", state: "blocked", proposal: "created" },
@@ -135,9 +131,9 @@ describe("Proposal and settlement", () => {
       expect(mixed.proposalCounts).toEqual(before.proposalCounts);
       expect(writes).toBe(0);
       const executed = yield* applyPlan(plan);
-      const applied = resolution("apply", executedUnits(executed));
-      const after = toPlanResolutionResult(applied);
-      expect(Schema.is(PlanResolutionResultSchema)(after)).toBe(true);
+      const applied = operationResult("apply", executedUnits(executed));
+      const after = toPlanResult(applied);
+      expect(Schema.is(PlanResultSchema)(after)).toBe(true);
       expect(writes).toBe(1);
       expect(after.units.map(({ id, proposal }) => [id, proposal])).toEqual(
         before.units.map(({ id, proposal }) => [id, proposal]),
@@ -154,15 +150,15 @@ describe("Proposal and settlement", () => {
         unchanged: 3,
         skipped: 1,
       });
-      expect(operationResolutionSummary(applied)).toEqual({ outcome: "applied", appliedCount: 1 });
-      const restored = resolution("apply", executedUnits(executed, { restored: true }));
-      expect(toPlanResolutionResult(restored).counts).toMatchObject({
+      expect(operationResultSummary(applied)).toEqual({ outcome: "applied", appliedCount: 1 });
+      const restored = operationResult("apply", executedUnits(executed, { restored: true }));
+      expect(toPlanResult(restored).counts).toMatchObject({
         committed: 0,
         rolledBack: 1,
         unchanged: 3,
         skipped: 1,
       });
-      expect(operationResolutionSummary(restored)).toEqual({ outcome: "failed" });
+      expect(operationResultSummary(restored)).toEqual({ outcome: "failed" });
     }),
   );
 });

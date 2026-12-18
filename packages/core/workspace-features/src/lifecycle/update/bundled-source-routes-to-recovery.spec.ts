@@ -85,17 +85,18 @@ describe("Targeted update of a bundled official skill", () => {
             expect(candidate.targetedContext?.blocker, mode).toBe("bundled-source");
             expect(candidate.detail, mode).toContain("bundled with this version of AXM");
 
-            const resolution = yield* UpdateExtensions.previewOrApply(candidate, execution).pipe(
-              Effect.map((result) => result.resolution),
-            );
+            const operationResult = yield* UpdateExtensions.previewOrApply(
+              candidate,
+              execution,
+            ).pipe(Effect.map((result) => result.operationResult));
 
-            expect(deriveOperationOutcome(resolution), mode).toBe("blocked");
-            expect(resolution.blocking, mode).toMatchObject({
+            expect(deriveOperationOutcome(operationResult), mode).toBe("blocked");
+            expect(operationResult.blocking, mode).toMatchObject({
               class: "policy-excluded",
               reference: "bundled-source",
               subject: AXM_SKILL,
             });
-            expect(resolution.units, mode).toEqual([]);
+            expect(operationResult.units, mode).toEqual([]);
             // The unchanged-state ledger, after each mode: settings, the
             // lockfile, canonical content and the agent projection all stand.
             expect(workspace.snapshot(), mode).toEqual(before);

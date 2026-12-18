@@ -70,7 +70,7 @@ describe("authored native preflight documents", () => {
         try {
           const [first, initialOutput] = yield* evaluate;
           expect(first.version).toBe("1.0.0");
-          expect(initialOutput.agentOutcomes?.map((outcome) => outcome.agentId)).toEqual([
+          expect(initialOutput.agentOutputStatuses?.map((outcome) => outcome.agentId)).toEqual([
             "claude-code",
           ]);
           expect(recorder.contentReads(payload)).toBe(1);
@@ -82,7 +82,7 @@ describe("authored native preflight documents", () => {
           const [second, currentOutput] = yield* evaluate;
           expect(second.sourceHash).not.toBe(first.sourceHash);
           expect(second.version).toBe("2.0.0");
-          expect(currentOutput.agentOutcomes?.map((outcome) => outcome.agentId)).toEqual([
+          expect(currentOutput.agentOutputStatuses?.map((outcome) => outcome.agentId)).toEqual([
             "claude-code",
           ]);
           expect(recorder.contentReads(payload)).toBe(2);
@@ -226,10 +226,12 @@ describe("authored native preflight documents", () => {
       const before = yield* preflight;
       workspace.writeSettings({ owner: "@acme", agents: ["codex"], instructionFiles: {} });
       const after = yield* preflight;
-      expect((before.agentOutcomes ?? []).map((outcome) => outcome.agentId)).toEqual([
+      expect((before.agentOutputStatuses ?? []).map((outcome) => outcome.agentId)).toEqual([
         "claude-code",
       ]);
-      expect((after.agentOutcomes ?? []).map((outcome) => outcome.agentId)).toEqual(["codex"]);
+      expect((after.agentOutputStatuses ?? []).map((outcome) => outcome.agentId)).toEqual([
+        "codex",
+      ]);
     }).pipe(Effect.provide(recordingAuthoringWorkspaceLayer(workspace)));
   });
 });

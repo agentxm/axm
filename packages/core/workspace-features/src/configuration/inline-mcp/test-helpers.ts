@@ -18,13 +18,13 @@ export const runInlineMcpAdd = (request: AddInlineMcpServerRequest, mode: "apply
   Effect.gen(function* () {
     const candidate = yield* AddInlineMcpServer.prepare(request);
     if (candidate._tag === "Unchanged") return candidate;
-    const resolution = yield* AddInlineMcpServer.previewOrApply(candidate, execution(mode));
-    return { candidate, resolution, outcome: deriveOperationOutcome(resolution) };
+    const operationResult = yield* AddInlineMcpServer.previewOrApply(candidate, execution(mode));
+    return { candidate, operationResult, outcome: deriveOperationOutcome(operationResult) };
   });
 
 export const runMcpAdoption = (mode: "apply" | "preview") =>
   Effect.gen(function* () {
     const candidate = yield* AdoptMcpServers.prepare();
-    const resolution = yield* AdoptMcpServers.previewOrApply(candidate, execution(mode));
-    return { candidate, resolution, outcome: deriveOperationOutcome(resolution) };
+    const operationResult = yield* AdoptMcpServers.previewOrApply(candidate, execution(mode));
+    return { candidate, operationResult, outcome: deriveOperationOutcome(operationResult) };
   });

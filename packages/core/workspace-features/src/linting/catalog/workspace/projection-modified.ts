@@ -14,7 +14,7 @@ import type { ExtensionType } from "@agentxm/extension-model/unstable/extensions
 import {
   extensionNameFromFilename,
   resolveInstructionsConfig,
-  type ProjectionOutputObservation,
+  type ManagedOutputDigestObservation,
 } from "@agentxm/workspace-kernel/projection";
 import type {
   CanonicalObservation,
@@ -87,7 +87,7 @@ const regionRecovery = (
 const recoveryFor = (
   root: string,
   sources: ProjectionSources,
-  observation: ProjectionOutputObservation,
+  observation: ManagedOutputDigestObservation,
 ): string => {
   switch (observation.kind) {
     case "rules":

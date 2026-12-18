@@ -908,7 +908,7 @@ const previewOrApply = Effect.fn("PublishExtensions.previewOrApply")(function* (
           jobs: buildPublishJobs(uploadCandidates, candidateStep),
         };
         const preparedCandidate = yield* prepareExecutionCandidate(plan);
-        const resolution = resolveExecutionCandidate(preparedCandidate, execution, {
+        const runPlan = resolveExecutionCandidate(preparedCandidate, execution, {
           beforeApply: () =>
             requireSignedIn.pipe(
               Effect.andThen(prepareWorkspaceRead(revalidatePublishSources, "live-source")),
@@ -916,7 +916,7 @@ const previewOrApply = Effect.fn("PublishExtensions.previewOrApply")(function* (
             ),
         });
         if (request.from === undefined || execution.request.mode === "preview")
-          return yield* resolution;
+          return yield* runPlan;
         // This publication mutates only the Registry. Its temporary admission
         // state must not become part of the upstream directory being published.
         const fs = yield* FileSystem.FileSystem;
@@ -937,11 +937,11 @@ const previewOrApply = Effect.fn("PublishExtensions.previewOrApply")(function* (
           settingsPath: path.join(root, SETTINGS_FILENAME),
           lockPath: path.join(root, LOCKFILE_NAME),
         });
-        return yield* resolution.pipe(Effect.provideService(WorkspaceTransactionScope, scope));
+        return yield* runPlan.pipe(Effect.provideService(WorkspaceTransactionScope, scope));
       }),
     ),
   ).pipe(
-    Effect.map((resolution) => ({ interrupted: false as const, resolution })),
+    Effect.map((operationResult) => ({ interrupted: false as const, operationResult })),
     Effect.catchCause((cause) =>
       Cause.hasInterruptsOnly(cause)
         ? Effect.gen(function* () {
@@ -981,15 +981,16 @@ const previewOrApply = Effect.fn("PublishExtensions.previewOrApply")(function* (
   );
 
   if (resolved.interrupted) return resolved.outcome;
-  const resolution = resolved.resolution;
+  const operationResult = resolved.operationResult;
 
-  const planBlocking = resolution.blocking;
-  const planFailed = planBlocking !== undefined || resolution.failure !== undefined;
+  const planBlocking = operationResult.blocking;
+  const planFailed = planBlocking !== undefined || operationResult.failure !== undefined;
   const staleCandidate = planBlocking?.class === "stale-candidate";
   const sourceStateChanged =
-    resolution.failure?.detail.startsWith("Publish source state changed after planning") === true;
+    operationResult.failure?.detail.startsWith("Publish source state changed after planning") ===
+    true;
   const planFailureCategory =
-    resolution.failure?.category ??
+    operationResult.failure?.category ??
     (planBlocking === undefined
       ? "internal"
       : planBlocking.class === "approval-required" || planBlocking.class === "override-required"
@@ -997,11 +998,11 @@ const previewOrApply = Effect.fn("PublishExtensions.previewOrApply")(function* (
         : (planBlocking.causeCode ?? "conflict"));
   const planFailureReason = planBlocking?.class ?? "execution-failed";
   const applyExecuted =
-    resolution.mode === "apply" &&
-    resolution.declined !== true &&
+    operationResult.mode === "apply" &&
+    operationResult.declined !== true &&
     (!planFailed ||
-      resolution.units.some((unit) => unit.state === "committed" || unit.state === "failed"));
-  const executionOutputs = resolution.units.flatMap((unit) =>
+      operationResult.units.some((unit) => unit.state === "committed" || unit.state === "failed"));
+  const executionOutputs = operationResult.units.flatMap((unit) =>
     unit.output === undefined ? [] : [unit.output],
   );
   const publishedOutputs = new Map(
@@ -1009,7 +1010,7 @@ const previewOrApply = Effect.fn("PublishExtensions.previewOrApply")(function* (
       output._tag === "PublishedCandidateOutput" ? [[output.targetKey, output] as const] : [],
     ),
   );
-  const failedStepFailures = resolution.units.flatMap((unit) =>
+  const failedStepFailures = operationResult.units.flatMap((unit) =>
     unit.state === "failed" && unit.error !== undefined
       ? [publishStepFailureCause(unit.error)]
       : [],
@@ -1017,7 +1018,7 @@ const previewOrApply = Effect.fn("PublishExtensions.previewOrApply")(function* (
   const baseResults = candidateSet.preflightResults;
   let results: ReadonlyArray<PublishResultItem>;
   if (applyExecuted) {
-    const unitsById = new Map(resolution.units.map((unit) => [unit.id, unit] as const));
+    const unitsById = new Map(operationResult.units.map((unit) => [unit.id, unit] as const));
     results = baseResults.map((result) => {
       if (result.action !== "publish") return result;
       const fqn = formatFqn({ owner: result.owner, type: result.type, name: result.name });
@@ -1137,7 +1138,7 @@ const previewOrApply = Effect.fn("PublishExtensions.previewOrApply")(function* (
   const recoverySelection = publishRecoverySelection(results);
   const finalPublicationSetOutput = candidateSet.publicationSetOutput;
   // Live-to-settled handoff: observers collapse before the result document.
-  yield* settleOperation(deriveOperationOutcome(resolution));
+  yield* settleOperation(deriveOperationOutcome(operationResult));
   yield* awaitDrained;
 
   const failed = results.filter((result) => result.status === "failed");
@@ -1150,10 +1151,10 @@ const previewOrApply = Effect.fn("PublishExtensions.previewOrApply")(function* (
             category: planFailureCategory,
             detail: staleCandidate
               ? "The workspace changed after planning. AXM didn't start the upload."
-              : (resolution.failure?.detail ??
+              : (operationResult.failure?.detail ??
                 planBlocking?.detail ??
                 `Publish execution did not start: ${planFailureReason}.`),
-            suggestions: resolution.suggestions ?? [],
+            suggestions: operationResult.suggestions ?? [],
           }),
           ...(planBlocking === undefined ? {} : { blocking: planBlocking }),
         }
@@ -1179,9 +1180,9 @@ const previewOrApply = Effect.fn("PublishExtensions.previewOrApply")(function* (
     ...(candidateSet.preconditions.length === 0
       ? {}
       : { preconditions: candidateSet.preconditions }),
-    ...(resolution.riskConditions === undefined
+    ...(operationResult.riskConditions === undefined
       ? {}
-      : { riskConditions: resolution.riskConditions }),
+      : { riskConditions: operationResult.riskConditions }),
     selection: candidateSet.selection,
     publicationSet: finalPublicationSetOutput,
     results,
@@ -1197,7 +1198,7 @@ const previewOrApply = Effect.fn("PublishExtensions.previewOrApply")(function* (
     ...(planFailed && !request.preview
       ? {
           failure: publishCause(
-            staleCandidate || resolution.failure === undefined
+            staleCandidate || operationResult.failure === undefined
               ? publishRefused({
                   category: planFailureCategory,
                   detail: staleCandidate
@@ -1205,11 +1206,11 @@ const previewOrApply = Effect.fn("PublishExtensions.previewOrApply")(function* (
                     : (planBlocking?.detail ??
                       `Publish execution did not start: ${planFailureReason}.`),
                 })
-              : publishStepFailureCause(resolution.failure),
+              : publishStepFailureCause(operationResult.failure),
           ),
         }
       : {}),
-    suggestions: planFailed ? (resolution.suggestions ?? []) : [],
+    suggestions: planFailed ? (operationResult.suggestions ?? []) : [],
     disposition,
   };
   return outcome;

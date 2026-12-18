@@ -44,7 +44,7 @@ export const skillLimitations = (plan: Plan<unknown, unknown>) => {
   const unavailable = new Set(
     plan.jobs.flatMap((job) =>
       job.steps.flatMap((step) =>
-        (step.agentOutcomes ?? step.artifact?.agentOutcomes ?? [])
+        (step.agentOutputStatuses ?? step.artifact?.agentOutputStatuses ?? [])
           .filter((agent) => agent.extensionType === "skill" && agent.outcome === "unsupported")
           .map((agent) => agentDisplayName(agent.agentId)),
       ),

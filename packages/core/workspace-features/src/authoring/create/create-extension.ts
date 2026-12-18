@@ -94,7 +94,7 @@ import {
   prepareWorkspaceRead,
   computeExtensionPathsForLayout,
   computePackPathsForLayout,
-  type ConfiguredAgentOutcomesProvider,
+  type AgentOutputStatusProvider,
   type DesiredStateReader,
   type LockfileReader,
   SettingsReader,
@@ -252,7 +252,7 @@ type PrepareCreateExtensionRequirements =
   | LockfileReader
   | DesiredStateReader
   | CodingAgentRepository
-  | ConfiguredAgentOutcomesProvider
+  | AgentOutputStatusProvider
   | SkillManager
   | SubagentManager
   | RuleManager

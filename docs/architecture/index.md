@@ -24,7 +24,7 @@ Navigation for the accepted product and system architecture of AXM.
   package APIs, and the Nx conventions that enforce them
 - [Glossary](glossary.md) — recurring AXM terms for extension authority,
   manifests, sources, authoritative lock state, workspaces, scopes, canonical
-  extension content, ownership units, contributor sets, projections, and
+  extension content, ownership units, contributor sets, managed outputs, and
   unowned content
 - [Principles](principles.md) — command ownership, recovery, content authority,
   change scope, overrides, and verification

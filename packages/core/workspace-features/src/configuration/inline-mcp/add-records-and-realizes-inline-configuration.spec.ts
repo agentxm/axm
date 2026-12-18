@@ -119,11 +119,11 @@ describe("Add an inline MCP server", () => {
             });
             expect(outcome).toMatchObject({
               outcome: "applied",
-              resolution: { name: "Add MCP server" },
+              operationResult: { name: "Add MCP server" },
             });
             expect(
-              "resolution" in outcome
-                ? outcome.resolution.units.filter((unit) => unit.state === "committed").length
+              "operationResult" in outcome
+                ? outcome.operationResult.units.filter((unit) => unit.state === "committed").length
                 : 0,
             ).toBe(1);
             // Inline configuration is authoritative — `cli/mcps/inline-entries-are-

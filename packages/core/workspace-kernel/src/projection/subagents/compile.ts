@@ -13,7 +13,7 @@ import {
   type SubagentRenderOutput,
 } from "../../agent-adapters/index.js";
 
-import type { ConfiguredAgentReasonCode } from "../../operations/index.js";
+import type { AgentOutputReasonCode } from "../../operations/index.js";
 import type { PackageResourceInvalid } from "../../locations/index.js";
 import { computeSourceHash } from "../../workspace-state/index.js";
 
@@ -32,7 +32,7 @@ export type CompiledSubagentImplementation =
   | {
       readonly _tag: "Unsupported";
       readonly mode?: SubagentImplementationMode;
-      readonly reasonCode: ConfiguredAgentReasonCode;
+      readonly reasonCode: AgentOutputReasonCode;
       readonly reason: string;
       readonly sourceDependencies: ReadonlyArray<string>;
       /** Invalid bound resources prevent package mutation. */
@@ -111,7 +111,7 @@ export const compileSubagentImplementation = (args: {
       };
     const mode = selected.kind === "core" ? "portable" : selected.kind;
     const unsupported = (
-      reasonCode: ConfiguredAgentReasonCode,
+      reasonCode: AgentOutputReasonCode,
       reason: string,
     ): CompiledSubagentImplementation => ({
       _tag: "Unsupported",

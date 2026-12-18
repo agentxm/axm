@@ -28,7 +28,7 @@ import {
   syncPluginMcpServerToAgents,
   type McpServerSyncOutcome,
 } from "@agentxm/workspace-kernel/agent-adapters";
-import { CodingAgentRepository, currentMcpProjection } from "@agentxm/workspace-kernel/projection";
+import { CodingAgentRepository, currentMcpOutput } from "@agentxm/workspace-kernel/projection";
 import {
   desiredReachability,
   prepareWorkspaceRead,
@@ -222,7 +222,7 @@ const syncConfiguredAgentsOnInstall = (args: {
       ...summarizeAgentSync(outcomes, warnings),
       current: outcomes.flatMap(({ agentId, outcome }) =>
         args.enabled && outcome._tag === "success"
-          ? [currentMcpProjection(args.serverName, agentId, args.entry.auth)]
+          ? [currentMcpOutput(args.serverName, agentId, args.entry.auth)]
           : [],
       ),
     };
@@ -505,7 +505,7 @@ export const installMcpServer: (
         .slice(footprintBefore)
         .filter(isWorkspaceFootprint(path, location.baseDir)),
     });
-    const agentOutcomes = agentSync.outcomes.map(({ agentId, outcome }) => ({
+    const agentOutputStatuses = agentSync.outcomes.map(({ agentId, outcome }) => ({
       agentId,
       ...(outcome.targets === undefined ? {} : { targets: outcome.targets }),
     }));
@@ -520,9 +520,9 @@ export const installMcpServer: (
         lockEntry,
         scope: location.scope,
         change,
-        agents: agentOutcomes.map(({ agentId }) => agentId),
-        agentOutcomes: agentSyncSummaries.flatMap((summary) => summary.current),
-        nativeLocations: agentOutcomes.flatMap(({ targets }) =>
+        agents: agentOutputStatuses.map(({ agentId }) => agentId),
+        agentOutputStatuses: agentSyncSummaries.flatMap((summary) => summary.current),
+        nativeLocations: agentOutputStatuses.flatMap(({ targets }) =>
           (targets ?? []).flatMap((target) =>
             target.nativeLocation === undefined ? [] : [target.nativeLocation],
           ),
@@ -530,7 +530,7 @@ export const installMcpServer: (
         targets: [
           ...(lockEntry === undefined ? [] : [mcpSourceTarget(location.scope, lockEntry, change)]),
           mcpSettingsTarget(location.scope, change),
-          ...agentConfigTargets(agentOutcomes),
+          ...agentConfigTargets(agentOutputStatuses),
         ],
       }),
     } satisfies JobStepResult;

@@ -6,7 +6,7 @@ AXM separates three state families:
   what the workspace wants.
 - **Accepted resolution** — project `axm.lock` records the exact immutable
   identity and source accepted for each desired external extension, plus
-  the generation currency of the projections AXM writes.
+  the digests AXM uses to check its managed outputs.
 - **Observed** — canonical packages, managed agent artifacts and instruction
   regions, and native config say what actually exists.
 
@@ -110,7 +110,7 @@ declarations: see `axm help mcps` and `axm help hooks`. These entries require no
 ownership properties or fences; absence from desired state retains their native
 configuration.
 
-The lockfile's `projections` section records, per projected file, a generation
+The lockfile's `projections` section records, per managed file, a generation
 digest of the inputs (`gen`) and a digest of the bytes AXM last wrote
 (`output`). Sync compares only `gen`: a formatter or editor rewriting a current
 region or file is not drift, and sync does not rewrite it. When an input
@@ -257,7 +257,7 @@ identifies the package and component. The parent URL alone cannot distinguish
 siblings. Restore and reinstall verify the accepted archive digest. Use an
 explicit update to accept changed upstream bytes.
 Workspace-authored, bundled, inline, and command-history state do not belong in
-the lockfile; for projections it holds only the digests described above, in the
+the lockfile; for managed outputs it holds only the digests described above, in the
 `[projections.<kind>]` tables after the bindings.
 
 Acquired Pack records also carry their manifest version, content identity, and
@@ -282,7 +282,7 @@ large integers, negative-zero floats, and timestamp precision and offsets. It
 does not use them for installation. Unreadable tool data prevents replacement.
 
 Simple bindings remain inline; bindings with components use a binding table and
-a component subtable. Each projection unit has its own table, with optional
+a component subtable. Each recorded output has its own table, with optional
 `gen` and required `output` on separate lines.
 
 The schema header supports editor checks for field shapes, names, and immutable
@@ -520,29 +520,27 @@ Pack and its authoritative dependency declaration. A lock-only Pack or member
 is not reachable.
 
 A direct `enabled: false` declaration wins over pack activation. Retained
-canonical content and accepted resolution may remain while active projections
+canonical content and accepted resolution may remain while agent outputs
 and Knowledge discovery are absent.
 
-## Configured-agent outcomes
+## Agent output status
 
-Lifecycle previews, applied results, and local inspection use the same
-configured-agent outcome vocabulary:
+Previews, applied changes, and inspections use `agentOutputStatuses` to
+describe the files and settings AXM manages for each agent. The status
+alone cannot confirm whether the agent loaded or ran the extension.
 
-- `projected` — preview expects a supported agent projection.
-- `current` — inspection confirms the expected projection.
-- `not-applicable` — the extension is disabled or workspace/container-owned and
-  therefore intentionally has no projection for that agent.
-- `unsupported` — the configured agent or selected scope has no supported AXM
-  integration.
-- `blocked` — a required behavior cannot be preserved, so AXM performs no
-  writes for the affected operation.
-- `failed` — a projection was expected but is missing, drifted, or could not be
-  written.
+- `projected` — AXM plans output for this agent.
+- `current` — the output matches what AXM expects.
+- `not-applicable` — AXM expects no output for this agent, for example
+  when an extension is disabled or a pack's members supply the output.
+- `unsupported` — AXM lacks support for this agent or scope.
+- `blocked` — an obstacle prevents AXM from preparing or verifying the output.
+- `failed` — expected output is missing, differs from the configuration,
+  or could not be written.
 
-Each machine-readable row includes the extension type and name, agent ID,
-outcome, stable `reasonCode`, and explanatory reason. Feature-specific fields
-such as hook mechanism and projection path remain additional evidence rather
-than replacing the common outcome.
+Each row includes the agent ID, outcome, stable `reasonCode`, and an
+explanation. The row or its enclosing item identifies the extension.
+Additional details can include the output path or hook implementation.
 
 Ordinary inventory reports `agents.configured` and `agents.observed` separately
 from native outcomes. Its `inspection.state` is `not-requested`. Use

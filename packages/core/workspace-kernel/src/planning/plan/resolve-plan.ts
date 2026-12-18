@@ -1,11 +1,11 @@
 /**
- * Candidate resolution.
+ * Preview and execution of a prepared candidate.
  *
  * `resolveExecutionCandidate` presents a prepared candidate, fails closed on
  * blockers and missing policies, previews or acquires verified content before
  * confirmation, then acquires the workspace transition, revalidates the same
  * candidate under it, applies it closure by closure, and produces one
- * `OperationResolution` at every termination path. Presentation and
+ * `OperationResult` at every termination path. Presentation and
  * prompting live behind the `ResolvePlanInteraction` port.
  *
  *
@@ -41,16 +41,16 @@ import {
   declaredAtomicity,
   executedUnit,
   executedUnits,
-  makeOperationResolution,
+  makeOperationResult,
   plannedUnits,
   acquisitionRefsForStep,
   unitIdOf,
   type OperationBlock,
   type OperationFootprintEntry,
-  type OperationResolution,
-  type ResolvedUnit,
+  type OperationResult,
+  type UnitResult,
   OperationJournal,
-  appendResolvedUnit,
+  appendCompletedStep,
   appendStartedUnit,
   recordOperationJournal,
   CurrentOperationUnit,
@@ -65,7 +65,7 @@ import {
   namedPolicyRecoverySuggestions,
   type PlanExecution,
 } from "../../operations/index.js";
-import { ProjectionOutputPosture, REPLACE_UNRECORDED_FLAG } from "../../projection/index.js";
+import { ManagedOutputOverrides, REPLACE_UNRECORDED_FLAG } from "../../projection/index.js";
 import {
   registryExposureRefsForStep,
   validateRegistryExposure,
@@ -73,7 +73,7 @@ import {
 } from "./registry-exposure.js";
 import { PlanSources } from "./plan-sources.js";
 import { applyPlan, errorStepMessage } from "./apply-plan.js";
-import { verifyConfiguredAgentOutcomes } from "./configured-agent-outcomes.js";
+import { verifyAgentOutputStatuses } from "./agent-output-statuses.js";
 import { isExecutionCandidateFresh, type ExecutionCandidate } from "./execution-candidate.js";
 import { enterPhase, withPhaseSpan } from "./operation-phase.js";
 import type { prepareExecutionCandidate } from "./prepare-candidate.js";
@@ -150,7 +150,7 @@ export interface ResolveExecutionCandidateOptions<Requirements, Output> {
  * 4. Acquire the workspace transition, revalidate the same candidate under
  *    it, and apply it closure by closure.
  *
- * Every termination path resolves to one `OperationResolution`.
+ * Every termination path resolves to one `OperationResult`.
  */
 const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(function* <
   Requirements,
@@ -207,11 +207,11 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
     }),
   }));
   const forecastUnits = plannedUnits(forecast);
-  const operations = candidate.configuredAgentOperations;
+  const operations = candidate.agentOutputOperations;
   const riskConditions = candidatePlan.riskConditions ?? [];
 
   const atomicity = declaredAtomicity(candidatePlan);
-  const resolutionBase = {
+  const resultBase = {
     name: candidatePlan.name,
     description: candidatePlan.description,
     mode,
@@ -239,7 +239,7 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
     plannedUnits: forecastUnits,
     phase: "planning",
     startedUnitIds: [],
-    resolved: [],
+    completedSteps: [],
     restoresOnFailure: candidatePlan.executionCapabilities?.rollback !== "non-rollbackable",
   });
 
@@ -247,10 +247,10 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
     readonly blocking?: OperationBlock;
     readonly declined?: boolean;
     readonly failure?: StepFailure;
-    readonly units?: ReadonlyArray<ResolvedUnit<Output>>;
-  }): OperationResolution<Output> =>
-    makeOperationResolution<Output>({
-      ...resolutionBase,
+    readonly units?: ReadonlyArray<UnitResult<Output>>;
+  }): OperationResult<Output> =>
+    makeOperationResult<Output>({
+      ...resultBase,
       atomicity: { declared: atomicity, applied: "closure-atomic" },
       units: over.units ?? forecastUnits,
       blocking: over.blocking,
@@ -316,8 +316,8 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
       applyExecution.approvalRecovery,
       refusedOverrides.map((condition) => condition.requiredFlag),
     );
-    return makeOperationResolution<Output>({
-      ...resolutionBase,
+    return makeOperationResult<Output>({
+      ...resultBase,
       atomicity: { declared: atomicity, applied: "closure-atomic" },
       units: forecastUnits,
       blocking: {
@@ -511,8 +511,8 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
           applyExecution.approvalRecovery,
           requiresPrompt ? "interactive" : "preapprovable",
         );
-        return makeOperationResolution<Output>({
-          ...resolutionBase,
+        return makeOperationResult<Output>({
+          ...resultBase,
           atomicity: { declared: atomicity, applied: "closure-atomic" },
           units: forecastUnits,
           blocking: {
@@ -570,7 +570,7 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
         }
       : undefined;
   const startedUnits = yield* Ref.make(0);
-  const resolvedUnits = yield* Ref.make(0);
+  const completedUnitCount = yield* Ref.make(0);
   const additionalFreshness = options?.additionalFreshness;
   // The candidate's independently sealed materials use the live filesystem. Only
   // declared overlaps may share their bytes with the domain check in this phase.
@@ -674,14 +674,14 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
           // a settled closure's commits stand, a failed closure restores only
           // itself, and later ready closures continue.
           onStepCompleted: (step) =>
-            appendResolvedUnit(step).pipe(
+            appendCompletedStep(step).pipe(
               Effect.provideService(OperationJournal, journal),
               Effect.andThen(
                 step.result.result === "error"
                   ? rollbackWorkspaceClosure(unitIdOf(step))
                   : settleWorkspaceClosure(unitIdOf(step)),
               ),
-              Effect.andThen(Ref.getAndUpdate(resolvedUnits, (index) => index + 1)),
+              Effect.andThen(Ref.getAndUpdate(completedUnitCount, (index) => index + 1)),
               Effect.flatMap((index) =>
                 publishOperationEvent((seq, atMs) => ({
                   _tag: "UnitResolved",
@@ -757,7 +757,7 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
     if (operations.length === 0) {
       return { ...result, candidateId: candidate.id } satisfies ExecutedPlan<Output>;
     }
-    return yield* verifyConfiguredAgentOutcomes(
+    return yield* verifyAgentOutputStatuses(
       result,
       failedStep,
       operations,
@@ -793,7 +793,7 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
     Effect.mapError((failure): PlanApplyFailure<Output> => {
       if (failure instanceof WorkspaceRestorationIncomplete) {
         // The transition's own failure travels inside the typed value; the
-        // resolution derives units and failure from it, and the recovery
+        // result derives units and failure from it, and the recovery
         // requirement from the restoration fact — never from disk.
         const transitionFailure = Cause.findErrorOption(failure.transitionCause);
         const inner = Option.getOrUndefined(transitionFailure);
@@ -888,8 +888,8 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
       onSome: (holder) => `${holder.command} (pid ${holder.pid})`,
     });
     const escape = { description: "Wait for the holding operation to finish, then rerun." };
-    return makeOperationResolution<Output>({
-      ...resolutionBase,
+    return makeOperationResult<Output>({
+      ...resultBase,
       atomicity: { declared: atomicity, applied: "closure-atomic" },
       units: forecastUnits,
       blocking: {
@@ -940,7 +940,7 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
     const failure = applyResult.error.error;
     const attempted = applyResult.error.attemptedExecution;
     // Restoration failure is a typed fact on the transaction's error channel;
-    // the resolution derives the retained set, disposition, and exit from
+    // the result derives the retained set, disposition, and exit from
     // that value alone — never from re-reading disk. Nothing persists in the
     // workspace: the next mutation plans from the current workspace state.
     const restoration = applyResult.error.restoration;
@@ -993,8 +993,8 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
     });
     const staleUnit = units.find((unit) => unit.blocking?.class === "stale-candidate");
     if (failure._tag === "StaleExecutionCandidate" || staleUnit !== undefined) {
-      return makeOperationResolution<Output>({
-        ...resolutionBase,
+      return makeOperationResult<Output>({
+        ...resultBase,
         atomicity: { declared: atomicity, applied: "closure-atomic" },
         units,
         blocking: {
@@ -1007,8 +1007,8 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
         suggestions: [{ description: "Rerun the command to resolve a fresh candidate." }],
       });
     }
-    return makeOperationResolution<Output>({
-      ...resolutionBase,
+    return makeOperationResult<Output>({
+      ...resultBase,
       atomicity: {
         declared: atomicity,
         applied: rollbackFailed ? "non-rollbackable" : atomicity,
@@ -1033,7 +1033,7 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
   // Mixed commits and failures are a first-class partial outcome: settled
   // closures stand, and each failed closure of a restoring plan rolled back
   // only itself — its disposition says so.
-  const executedResolved = executedUnits(executed).map((unit) =>
+  const executedResults = executedUnits(executed).map((unit) =>
     unit.state === "failed" && restoringPlan ? { ...unit, disposition: "restored" as const } : unit,
   );
   // A restoring plan's first failed closure supplies the operation-level
@@ -1043,12 +1043,12 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
   // failures, and an operation-level failure still means the plan itself
   // could not execute.
   const firstFailed = restoringPlan
-    ? executedResolved.find((unit) => unit.state === "failed")
+    ? executedResults.find((unit) => unit.state === "failed")
     : undefined;
   // An unrecorded file at a planned projection path is refused unless the
   // operator replaces it; the recovery replays this invocation with the
   // override, and only on a command that offers it.
-  const outputPosture = yield* ProjectionOutputPosture;
+  const outputPosture = yield* ManagedOutputOverrides;
   const failureSuggestions =
     firstFailed?.error === undefined
       ? undefined
@@ -1079,10 +1079,10 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
           suggestions: failureSuggestions,
           cause: firstFailed.error,
         });
-  return makeOperationResolution<Output>({
-    ...resolutionBase,
+  return makeOperationResult<Output>({
+    ...resultBase,
     atomicity: { declared: atomicity, applied: atomicity },
-    units: executedResolved,
+    units: executedResults,
     ...(failure === undefined ? {} : { failure }),
     footprint,
     ...(firstFailed === undefined
@@ -1095,7 +1095,7 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
 
 /**
  * Preview or apply a sealed candidate. Interaction and admission failures propagate. Step
- * failures are carried by the resolution.
+ * failures are carried by the result.
  */
 export const resolveExecutionCandidate = <Requirements, Output>(
   candidate: ExecutionCandidate<Requirements, Output>,
@@ -1107,7 +1107,7 @@ export const resolveExecutionCandidate = <Requirements, Output>(
  * Every failure preparing and then resolving an execution candidate can
  * surface: the workspace reads the candidate is planned and revalidated
  * against, the approval and interaction refusals, and the transition an apply
- * could not acquire. Step failures travel inside the resolution rather than
+ * could not acquire. Step failures travel inside the result rather than
  * being raised. Derived from both phases, so it follows them exactly.
  */
 export type PlanResolutionFailure =

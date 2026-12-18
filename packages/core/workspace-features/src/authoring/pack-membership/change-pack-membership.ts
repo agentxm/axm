@@ -53,7 +53,7 @@ import {
   WorkspaceRecords,
   computePackPathsForLayout,
   decodeAuthoredPackManifest,
-  configuredRowsByName,
+  directRowsByName,
   resolveWorkspaceExtensionRef,
   usableAcceptedCanonical,
   desiredPackageKey,
@@ -200,7 +200,7 @@ const preparePackMembership = Effect.fn("ChangePackMembership.prepare")(function
 
   const configuredPacks = yield* (yield* WorkspaceRecords)
     .rows("pack")
-    .pipe(Effect.map((rows) => Object.values(configuredRowsByName(rows))));
+    .pipe(Effect.map((rows) => Object.values(directRowsByName(rows))));
   const configuredOwner = yield* (yield* SettingsReader).owner;
   const selection = yield* resolveConfiguredPackSelector({
     configured: configuredPacks,

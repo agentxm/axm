@@ -87,16 +87,16 @@ import {
   OperationJournal,
   operationPresentation,
   ResolvePlanInteraction,
-  type ConfiguredAgentOperation,
+  type AgentOutputOperation,
   type JobStepArtifact,
   type JobStepArtifactReference,
   type JobStepArtifactTarget,
   type JobStepResult,
-  type OperationResolution,
+  type OperationResult,
   type Plan,
   type PlanExecution,
   type PlannedJobStep,
-  type ConfiguredAgentOutcome,
+  type AgentOutputStatus,
   OperationRefused,
   installRefused,
 } from "@agentxm/workspace-kernel/operations";
@@ -124,7 +124,7 @@ import {
   LockfileReader,
   SettingsReader,
   SettingsWriter,
-  ConfiguredAgentOutcomesProvider,
+  AgentOutputStatusProvider,
   WorkspaceLocation,
   WorkspaceRecords,
   type DesiredExtensionNode,
@@ -187,8 +187,8 @@ interface SettledActivation {
   readonly refusal: Option.Option<OperationRefused>;
   /** A holdback or lifecycle warning the operator sees before approving. */
   readonly warning: Option.Option<string>;
-  /** Per-agent outcomes this change projects, where the type reports them. */
-  readonly agentOutcomes: ReadonlyArray<ConfiguredAgentOutcome>;
+  /** Per-agent output statuses this change projects, where the type reports them. */
+  readonly agentOutputStatuses: ReadonlyArray<AgentOutputStatus>;
 }
 
 /** Every failure settling an activation request can surface. */
@@ -204,7 +204,7 @@ export type ActivationFailure =
 /** Everything settling and resolving an activation needs. */
 export type ActivationRequirements =
   | CodingAgentRepository
-  | ConfiguredAgentOutcomesProvider
+  | AgentOutputStatusProvider
   | HookManager
   | SkillManager
   | RuleManager
@@ -401,13 +401,13 @@ const activationArtifact = (
   scope: WorkspaceScope,
   realization: ActivationRealization,
   references: ReadonlyArray<JobStepArtifactReference>,
-  agentOutcomes: ReadonlyArray<ConfiguredAgentOutcome>,
+  agentOutputStatuses: ReadonlyArray<AgentOutputStatus>,
 ): JobStepArtifact => {
   const materialized = Option.match(realization.materialization, {
     onNone: (): ReadonlyArray<JobStepArtifactTarget> => [],
     onSome: (collected) => collected.steps.flatMap((step) => step.artifact?.targets ?? []),
   });
-  const projected = agentOutcomes.flatMap((outcome): ReadonlyArray<JobStepArtifactTarget> =>
+  const projected = agentOutputStatuses.flatMap((outcome): ReadonlyArray<JobStepArtifactTarget> =>
     outcome.outcome === "projected" && outcome.path !== undefined
       ? [{ path: outcome.path, change: "updated", agentIds: [outcome.agentId] }]
       : [],
@@ -535,8 +535,7 @@ const settleLeaf = <R>(
     // drift. Activation never authorizes replacement of acquired bytes.
     const capture =
       request.enabled && current.authority !== "inline"
-        ? yield* request.type === "hook" &&
-          (yield* HookManager).configuredAgentOutcomes !== undefined
+        ? yield* request.type === "hook" && (yield* HookManager).agentOutputStatuses !== undefined
             ? observeDesiredCanonicalCapturing(current).pipe(
                 workspaceContentQuery("capture"),
                 Effect.withSpan("SetActivation.captureHookContributor"),
@@ -581,7 +580,7 @@ const settleLeaf = <R>(
     const rejudged =
       request.type === "rule" ||
       request.type === "knowledge" ||
-      (request.type === "hook" && (yield* HookManager).configuredAgentOutcomes !== undefined);
+      (request.type === "hook" && (yield* HookManager).agentOutputStatuses !== undefined);
     const settledSubject =
       canonical?.observation.status === "usable" && rejudged ? canonical : undefined;
     const realization: ActivationRealization =
@@ -609,23 +608,25 @@ const settleLeaf = <R>(
             retireUnreachable: false,
             ...(settledSubject === undefined ? {} : { settledSubject }),
           }).pipe(Effect.mapError(conflictFrom(`Cannot prepare ${request.type} activation`)));
-    const agentOutcomes = yield* Effect.gen(function* () {
+    const agentOutputStatuses = yield* Effect.gen(function* () {
       if (
         request.type === "subagent" &&
         request.enabled &&
         Option.isSome(realization.materialization)
       ) {
-        return realization.materialization.value.steps.flatMap((step) => step.agentOutcomes ?? []);
+        return realization.materialization.value.steps.flatMap(
+          (step) => step.agentOutputStatuses ?? [],
+        );
       }
       if (request.type === "mcp-server" && request.enabled) {
         const mcp = yield* McpServerManager;
-        return yield* mcp.configuredAgentOutcomes("projected", proposal.after, { names: [name] });
+        return yield* mcp.agentOutputStatuses("projected", proposal.after, { names: [name] });
       }
       if (request.type === "hook" && request.enabled) {
         const hook = yield* HookManager;
-        if (hook.configuredAgentOutcomes !== undefined) {
+        if (hook.agentOutputStatuses !== undefined) {
           // Executable contributors must still match the accepted tree at projection.
-          const projected = yield* hook.configuredAgentOutcomes("projected", proposal.after).pipe(
+          const projected = yield* hook.agentOutputStatuses("projected", proposal.after).pipe(
             workspaceContentQuery("revalidate"),
             Effect.withSpan("SetActivation.confirmHookContributors", {
               attributes:
@@ -677,7 +678,7 @@ const settleLeaf = <R>(
                 ? []
                 : [`Inputs: ${[...new Set(connectionReview.references)].join(", ")}`]),
               `Clients: ${
-                agentOutcomes
+                agentOutputStatuses
                   .filter((o) => o.outcome === "projected")
                   .map((o) => o.agentId)
                   .join(", ") || "none"
@@ -688,12 +689,12 @@ const settleLeaf = <R>(
       name,
       enabled: request.enabled,
       scope,
-      artifact: activationArtifact(scope, realization, [], agentOutcomes),
+      artifact: activationArtifact(scope, realization, [], agentOutputStatuses),
       realization,
       blocked: Option.orElse(gate, () => blockedMaterialization(realization)),
       refusal,
       warning: Option.none(),
-      agentOutcomes,
+      agentOutputStatuses,
     } satisfies SettledActivation;
   }).pipe(Effect.withSpan("SetActivation.settleLeaf"));
 
@@ -867,7 +868,7 @@ const settlePack = <R>(
       blocked,
       refusal: Option.none(),
       warning: Option.none(),
-      agentOutcomes: [],
+      agentOutputStatuses: [],
     } satisfies SettledActivation;
   });
 
@@ -955,7 +956,9 @@ const activationStep = (candidate: SettledActivation): PlannedJobStep<Activation
     label: candidate.name,
     readiness: "ready",
     artifact,
-    ...(candidate.agentOutcomes.length === 0 ? {} : { agentOutcomes: candidate.agentOutcomes }),
+    ...(candidate.agentOutputStatuses.length === 0
+      ? {}
+      : { agentOutputStatuses: candidate.agentOutputStatuses }),
     exposureRefs: [
       ...realization.projectionExposureRefs,
       ...Option.match(realization.materialization, {
@@ -1025,9 +1028,9 @@ const prepareActivationExecution = (candidate: SettledActivation) =>
       }),
     };
     // Every activation moves exactly one extension to one desired state, so
-    // the resolution projects that operation's configured-agent outcomes
+    // the resolution projects that operation's agent output statuses
     // before the change and verifies them after it.
-    const configuredAgentOperations: ReadonlyArray<ConfiguredAgentOperation> = [
+    const agentOutputOperations: ReadonlyArray<AgentOutputOperation> = [
       {
         extensionType: candidate.type,
         name: candidate.name,
@@ -1035,7 +1038,7 @@ const prepareActivationExecution = (candidate: SettledActivation) =>
       },
     ];
     const prepared = yield* prepareExecutionCandidate(plan, {
-      configuredAgentOperations,
+      agentOutputOperations,
       executionWithdrawals: candidate.enabled ? [] : candidate.realization.subjects,
     });
     return { ...candidate, execution: prepared };
@@ -1063,7 +1066,7 @@ const previewOrApplyActivation = (
   candidate: ActivationCandidate,
   execution: PlanExecution,
 ): Effect.Effect<
-  OperationResolution<void>,
+  OperationResult<void>,
   PlanResolutionFailure,
   ActivationRequirements | PlanSources
 > => resolveExecutionCandidate(candidate.execution, execution);

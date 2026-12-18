@@ -3,14 +3,14 @@
  *
  * Subject modules under `extensions/` and `agents/` own their payload types;
  * this file holds only subject-agnostic declarations referenced from multiple
- * places (Scope, ExtensionKey, ActivationState, InstallationOrigin, the
+ * places (Scope, WorkspaceExtensionKey, ActivationState, MembershipOrigin, the
  * empty-shape ExtensionStateReader contract, and the public surface contracts
  * for WorkspaceReadModel / ScopedStateApi / ScopedSourceHostsApi /
  * ScopedOwnerApi / ScopedAgentsApi).
  *
  * Source-backed cell failure channels carry per-source tagged error unions
  * imported from `errors.ts`: `SettingsReadError` for `declared` and
- * `LockfileReadError` for `resolved`.
+ * `LockfileReadError` for `locked`.
  */
 
 import type * as Effect from "effect/Effect";
@@ -30,14 +30,14 @@ import type { SettingsReadError } from "../desired/settings/errors.js";
 export type Scope = "project" | "user";
 
 // -----------------------------------------------------------------------------
-// ExtensionKey
+// WorkspaceExtensionKey
 // -----------------------------------------------------------------------------
 
 /**
- * Stable identity for an extension row across declared, resolved, actual, and
+ * Stable identity for an extension row across declared, locked, observed, and
  * projection cells. Subject modules reuse this shape for their projection rows.
  */
-export interface ExtensionKey<TType extends ExtensionType = ExtensionType> {
+export interface WorkspaceExtensionKey<TType extends ExtensionType = ExtensionType> {
   readonly scope: Scope;
   readonly type: TType;
   readonly name: string;
@@ -48,36 +48,31 @@ export interface ExtensionKey<TType extends ExtensionType = ExtensionType> {
 // -----------------------------------------------------------------------------
 
 /**
- * Activation state on installed rows for subjects that support it.
+ * Activation state on workspace records for subjects that support it.
  *
  * Subjects without a configurable activation flag use `enabled` by policy.
  */
 export type ActivationState = "enabled" | "disabled";
 
 // -----------------------------------------------------------------------------
-// Installation origin
+// Membership origin
 // -----------------------------------------------------------------------------
 
 /**
- * Why an installed row exists. Direct rows carry the declared entry; pack
- * member rows carry the installed pack reference and the resolved member.
+ * A direct record carries its settings entry. A pack member carries the
+ * contributing pack and member even when it has no lockfile entry or files.
  */
-export type InstallationOrigin<TDeclared, TPackMember> =
+export type MembershipOrigin<TDeclared, TPackMember> =
   | { readonly _tag: "direct"; readonly declared: TDeclared }
   | {
       readonly _tag: "pack-member";
       readonly member: TPackMember;
-      readonly pack: InstalledPackRef;
+      readonly pack: PackMembershipRef;
     };
 
-/**
- * Reference to an installed pack carried on pack-member installation origins.
- *
- * Subject modules that need pack-member rows narrow this further; phase 7
- * defines the concrete shape on the pack subject module.
- */
-export interface InstalledPackRef {
-  readonly key: ExtensionKey<"pack">;
+/** The local pack contributing a workspace record. */
+export interface PackMembershipRef {
+  readonly key: WorkspaceExtensionKey<"pack">;
 }
 
 // -----------------------------------------------------------------------------
@@ -89,15 +84,15 @@ export interface InstalledPackRef {
  * subject module instantiates this with its own payload types.
  *
  * The failure channels are intentionally narrow: `declared` only fails with
- * `SettingsReadError` (3 tags), `resolved` only fails with
- * `LockfileReadError` (4 tags), and `actual` never fails — workspace-root
+ * `SettingsReadError` (3 tags), `locked` only fails with
+ * `LockfileReadError` (4 tags), and `observed` never fails — workspace-root
  * path-escape is validated once at provider construction (Layer-level), not
  * per cell.
  */
-export interface ExtensionStateReader<TDeclared, TResolved, TActual> {
+export interface ExtensionStateReader<TDeclared, TLocked, TObserved> {
   readonly declared: Effect.Effect<Option.Option<TDeclared>, SettingsReadError>;
-  readonly resolved: Effect.Effect<Option.Option<TResolved>, LockfileReadError>;
-  readonly actual: Effect.Effect<TActual>;
+  readonly locked: Effect.Effect<Option.Option<TLocked>, LockfileReadError>;
+  readonly observed: Effect.Effect<TObserved>;
 }
 
 // -----------------------------------------------------------------------------

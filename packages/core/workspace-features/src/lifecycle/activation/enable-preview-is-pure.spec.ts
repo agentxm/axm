@@ -138,7 +138,9 @@ describe("Enable preview purity", () => {
           expect(previewed._tag).toBe("Resolved");
           if (previewed._tag !== "Resolved") return;
           expect(previewed.outcome).toBe("previewed");
-          const planned = previewed.resolution.units.flatMap((unit) => unit.agentOutcomes ?? []);
+          const planned = previewed.operationResult.units.flatMap(
+            (unit) => unit.agentOutputStatuses ?? [],
+          );
           expect(planned).toMatchObject([{ outcome: "projected", reasonCode: "supported" }]);
           expect(planned[0]?.nativeUnits?.length).toBeGreaterThan(0);
           expect(fixture.snapshot()).toEqual(before);
@@ -146,14 +148,16 @@ describe("Enable preview purity", () => {
           expect(applied._tag).toBe("Resolved");
           if (applied._tag !== "Resolved") return;
           expect(applied.outcome).toBe("applied");
-          const observed = applied.resolution.units.flatMap((unit) => unit.agentOutcomes ?? []);
+          const observed = applied.operationResult.units.flatMap(
+            (unit) => unit.agentOutputStatuses ?? [],
+          );
           expect(observed).toMatchObject([
             { outcome: "current", reasonCode: "verified-native-unit" },
           ]);
           expect(observed[0]?.nativeUnits).toEqual(planned[0]?.nativeUnits);
-          expect(previewed.resolution.units[0]?.artifact?.nativeLocations?.length).toBeGreaterThan(
-            0,
-          );
+          expect(
+            previewed.operationResult.units[0]?.artifact?.nativeLocations?.length,
+          ).toBeGreaterThan(0);
         }),
       )
       .pipe(Effect.provide(NodeServices.layer));
@@ -174,7 +178,9 @@ describe("Enable preview purity", () => {
           expect(previewed._tag).toBe("Resolved");
           if (previewed._tag !== "Resolved") return;
           expect(previewed.outcome).toBe("blocked");
-          const outcomes = previewed.resolution.units.flatMap((unit) => unit.agentOutcomes ?? []);
+          const outcomes = previewed.operationResult.units.flatMap(
+            (unit) => unit.agentOutputStatuses ?? [],
+          );
           expect(outcomes).toMatchObject([
             { outcome: "blocked", reasonCode: "native-content-conflict" },
           ]);
@@ -211,7 +217,9 @@ describe("Enable preview purity", () => {
             expect(previewed._tag).toBe("Resolved");
             if (previewed._tag !== "Resolved") return;
             expect(previewed.outcome).toBe("previewed");
-            const planned = previewed.resolution.units.flatMap((unit) => unit.agentOutcomes ?? []);
+            const planned = previewed.operationResult.units.flatMap(
+              (unit) => unit.agentOutputStatuses ?? [],
+            );
             expect(planned).toMatchObject([{ agentId: "cursor", outcome: "projected" }]);
             expect(planned[0]?.nativeUnits?.length).toBeGreaterThan(0);
             expect(fixture.snapshot()).toEqual(before);
@@ -224,7 +232,9 @@ describe("Enable preview purity", () => {
             expect(applied._tag).toBe("Resolved");
             if (applied._tag !== "Resolved") return;
             expect(applied.outcome).toBe("applied");
-            const observed = applied.resolution.units.flatMap((unit) => unit.agentOutcomes ?? []);
+            const observed = applied.operationResult.units.flatMap(
+              (unit) => unit.agentOutputStatuses ?? [],
+            );
             expect(observed).toMatchObject([{ agentId: "cursor", outcome: "current" }]);
             expect(observed[0]?.nativeUnits).toEqual(
               expect.arrayContaining([...(planned[0]?.nativeUnits ?? [])]),
@@ -287,7 +297,7 @@ describe("Enable preview purity", () => {
             agentIds: ["cursor"],
             rows: [{ name: "review", targetState: "enabled", installed: true }],
           });
-          expect(facts.get("review")?.agentOutcomes).toMatchObject([
+          expect(facts.get("review")?.agentOutputStatuses).toMatchObject([
             { agentId: "cursor", outcome: "blocked", reasonCode: "native-content-conflict" },
           ]);
           expect(facts.get("review")?.nativeLocations).toEqual(
@@ -318,11 +328,11 @@ describe("Enable preview purity", () => {
           yield* EnableExtension.previewOrApply(candidate, previewPlanExecution);
           fixture.writeFile("axm.json", `${fixture.readFile("axm.json")}\n`);
           const before = fixture.snapshot();
-          const resolution = yield* EnableExtension.previewOrApply(
+          const operationResult = yield* EnableExtension.previewOrApply(
             candidate,
             preapprovedPlanExecution,
           );
-          expect(deriveOperationOutcome(resolution)).toBe("blocked");
+          expect(deriveOperationOutcome(operationResult)).toBe("blocked");
           expect(fixture.snapshot()).toEqual(before);
         }),
       )
@@ -343,8 +353,12 @@ describe("Enable preview purity", () => {
             expect(settled._tag).toBe("Resolved");
             if (settled._tag === "Resolved") {
               expect(settled.outcome).toBe("previewed");
-              expect(settled.resolution.units).toMatchObject([{ label: name, state: "ready" }]);
-              const outcomes = settled.resolution.units.flatMap((unit) => unit.agentOutcomes ?? []);
+              expect(settled.operationResult.units).toMatchObject([
+                { label: name, state: "ready" },
+              ]);
+              const outcomes = settled.operationResult.units.flatMap(
+                (unit) => unit.agentOutputStatuses ?? [],
+              );
               expect(outcomes).toMatchObject([
                 { outcome: type === "pack" ? "not-applicable" : "projected" },
               ]);

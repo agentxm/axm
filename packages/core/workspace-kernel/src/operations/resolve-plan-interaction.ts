@@ -1,5 +1,5 @@
 /**
- * Plan-resolution interaction port.
+ * Plan review and confirmation port.
  *
  * `resolveExecutionCandidate` presents candidates and obtains the apply confirmation
  * exclusively through this service. The CLI runtime provides the renderer- and
@@ -15,12 +15,12 @@ import type * as Effect from "effect/Effect";
 import * as Context from "effect/Context";
 import type { PlanInteractionFailed } from "./errors.js";
 import type { CommandInvocation } from "./command-invocation.js";
-import type { OperationResolution } from "./operation-resolution.js";
+import type { OperationResult } from "./operation-result.js";
 
 /**
  * Outcome of the apply confirmation. `cancelled` is the typed successor of a
  * caught prompt cancellation at the CLI implementation; the kernel treats it
- * as declined today, but the distinction is preserved for resolutions.
+ * as declined today, but the distinction is preserved in results.
  */
 export type ApplyConfirmation = "approved" | "declined" | "cancelled";
 
@@ -29,7 +29,7 @@ export interface ResolvePlanInteractionService {
   readonly isConfirmationAvailable: Effect.Effect<boolean, PlanInteractionFailed>;
   readonly confirmApplyChanges: (
     recovery: CommandInvocation,
-    review: OperationResolution<unknown>,
+    review: OperationResult<unknown>,
   ) => Effect.Effect<ApplyConfirmation, PlanInteractionFailed>;
   /**
    * Present the immutable candidate. The implementation owns the
@@ -37,7 +37,7 @@ export interface ResolvePlanInteractionService {
    * unconditionally.
    */
   readonly presentPlan: (
-    review: OperationResolution<unknown>,
+    review: OperationResult<unknown>,
   ) => Effect.Effect<void, PlanInteractionFailed>;
 }
 

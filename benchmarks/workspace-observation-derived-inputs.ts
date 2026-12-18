@@ -254,7 +254,7 @@ export const publishedPackageVerification = (
         row.scope?.id === b.scope &&
         row.outcome === "present" &&
         /readdir(?:Sync)?$/u.test(row.operation) &&
-        row.materialGate?.name === "axm.verify.configured-agent-outcomes" &&
+        row.materialGate?.name === "axm.verify.agent-output-statuses" &&
         hash("sha256", row.materialGate.candidate, "hex").slice(0, 24) === b.candidate,
     );
     const gate = listing?.materialGate;
@@ -397,10 +397,7 @@ export const treeFollowingProjection = (
   const gate = after.find(
     (r) => r !== undefined && r.scope?.id === b.scope && r.materialGate,
   )?.materialGate;
-  if (
-    !gate ||
-    !["axm.verify.transaction", "axm.verify.configured-agent-outcomes"].includes(gate.name)
-  )
+  if (!gate || !["axm.verify.transaction", "axm.verify.agent-output-statuses"].includes(gate.name))
     return false;
   let fresh = false;
   for (const [i, r] of after.entries()) {
@@ -715,7 +712,7 @@ export const matchedDerivedInput = (
     row.context.holder &&
     prior.context.scope !== row.context.scope &&
     admission?.name === "axm.candidate.admission" &&
-    verification?.name === "axm.verify.configured-agent-outcomes" &&
+    verification?.name === "axm.verify.agent-output-statuses" &&
     admission.id !== verification.id &&
     admission.candidate === verification.candidate &&
     after.some((r) => r.target.endsWith("/hook.json")) &&

@@ -10,24 +10,24 @@
 import * as Effect from "effect/Effect";
 import type { ConfigurableAgentId } from "@agentxm/extension-model/unstable/agent-capabilities/identity";
 import type { AgentDirOccurrence } from "../scanners/types.js";
-import { filterMapOccurrences } from "./actual-helpers.js";
+import { filterMapOccurrences } from "./observed-helpers.js";
 import {
-  canonicalActuals,
+  canonicalObservations,
   makeCanonicalSubjectApi,
-  type ActualExtension,
+  type ObservedExtension,
   type CanonicalOrigin,
   type CanonicalSubjectApi,
   type CanonicalSubjectDeps,
-  type InstalledExtension,
+  type WorkspaceExtensionRecord,
 } from "./canonical-subject.js";
 
-export type ActualSubagent = ActualExtension<
+export type ObservedSubagent = ObservedExtension<
   "subagent",
   | CanonicalOrigin<"subagent">
   | { readonly _tag: "agent-subagent-dir"; readonly agentId: ConfigurableAgentId }
 >;
-export type InstalledSubagent = InstalledExtension<"subagent", ActualSubagent>;
-export type SubagentExtensionsApi = CanonicalSubjectApi<"subagent", ActualSubagent>;
+export type WorkspaceSubagentRecord = WorkspaceExtensionRecord<"subagent", ObservedSubagent>;
+export type SubagentExtensionsApi = CanonicalSubjectApi<"subagent", ObservedSubagent>;
 
 export interface SubagentExtensionsApiDeps extends CanonicalSubjectDeps {
   readonly scanners: CanonicalSubjectDeps["scanners"] & {
@@ -43,13 +43,13 @@ export const makeSubagentExtensionsApi = ({
   makeCanonicalSubjectApi("subagent", {
     scope,
     loaders,
-    actual: Effect.zipWith(
-      canonicalActuals("subagent", scope, scanners.canonical),
+    observed: Effect.zipWith(
+      canonicalObservations("subagent", scope, scanners.canonical),
       scanners.agentDir,
-      (canonical, agentDir): ReadonlyArray<ActualSubagent> => [
+      (canonical, agentDir): ReadonlyArray<ObservedSubagent> => [
         ...canonical,
         // A native file carries no provenance: it belongs to the package of its name.
-        ...filterMapOccurrences(agentDir, "subagent", (occurrence): ActualSubagent => ({
+        ...filterMapOccurrences(agentDir, "subagent", (occurrence): ObservedSubagent => ({
           key: { scope, type: "subagent", name: occurrence.name },
           origin: { _tag: "agent-subagent-dir", agentId: occurrence.agentId },
           contentRoot: occurrence.contentLocation,

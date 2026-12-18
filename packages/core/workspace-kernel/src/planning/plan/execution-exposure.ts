@@ -35,7 +35,7 @@ import {
 } from "../../operations/index.js";
 import { SourceHostProviders } from "../../sources/index.js";
 import {
-  ConfiguredAgentOutcomesProvider,
+  AgentOutputStatusProvider,
   DesiredStateReader,
   resolveConfiguredExtensionObservations,
   acceptedLockedCanonicalPath,
@@ -125,7 +125,7 @@ export const executionExposureRisks = Effect.fn("executionExposureRisks")(functi
 const reviewExposure = Effect.fnUntraced(function* (plan: Plan<unknown, unknown>) {
   const changes: ExecutionChange[] = [];
   const seenChanges = new Set<string>();
-  const observer = yield* Effect.serviceOption(ConfiguredAgentOutcomesProvider);
+  const observer = yield* Effect.serviceOption(AgentOutputStatusProvider);
   const desired = yield* Effect.serviceOption(DesiredStateReader);
   const priorGraph = Option.isSome(desired) ? yield* desired.value.graph() : undefined;
   const settings = yield* SettingsReader;
@@ -167,7 +167,7 @@ const reviewExposure = Effect.fnUntraced(function* (plan: Plan<unknown, unknown>
             continue;
           reviewedRefs.add(refKey);
           const name = ref.type === "hook" ? ref.hook.name : ref.server.name;
-          const outcomes = (step.agentOutcomes ?? step.artifact?.agentOutcomes)?.filter(
+          const outcomes = (step.agentOutputStatuses ?? step.artifact?.agentOutputStatuses)?.filter(
             (outcome) => outcome.name === name && outcome.extensionType === ref.type,
           );
           const targets = [
@@ -236,7 +236,7 @@ const reviewExposure = Effect.fnUntraced(function* (plan: Plan<unknown, unknown>
                 return (
                   current.value
                     .get(name)
-                    ?.agentOutcomes.filter((outcome) => outcome.outcome === "current")
+                    ?.agentOutputStatuses.filter((outcome) => outcome.outcome === "current")
                     .map((outcome) => outcome.agentId) ?? []
                 );
               });

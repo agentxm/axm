@@ -52,7 +52,7 @@ export {
 export { ScreenLoggerLive } from "./logger.js";
 export { interruptionFallback } from "./interruption-fallback.js";
 export {
-  agentOutcome,
+  agentOutputStatusLabel,
   artifactChange,
   artifactChangeMark,
   blockingClass,

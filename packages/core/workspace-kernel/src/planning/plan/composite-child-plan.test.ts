@@ -21,12 +21,12 @@ import { OfflineHttpClient, RegistryClientFactoryTest } from "@agentxm/registry-
 
 import type { NativeLocationOutcome } from "../../locations/index.js";
 import { NativePlatformTest } from "../../locations/testing.js";
-import type { ConfiguredAgentOperation, Plan, ReadyJobStep } from "../../operations/index.js";
+import type { AgentOutputOperation, Plan, ReadyJobStep } from "../../operations/index.js";
 import { WorkspaceFileWriteLocksLive } from "../../settlement/live.js";
 import { SourceHostProvidersTest } from "../../sources/testing.js";
-import { ConfiguredAgentOutcomesProvider, workspaceQuery } from "../../workspace-state/index.js";
+import { AgentOutputStatusProvider, workspaceQuery } from "../../workspace-state/index.js";
 import { WorkspaceStateLive } from "../../workspace-state/live.js";
-import { ConfiguredAgentOutcomesProviderTest } from "../../workspace-state/testing.js";
+import { AgentOutputStatusProviderTest } from "../../workspace-state/testing.js";
 import { prepareCompositeChildPlan, prepareExecutionCandidate } from "../index.js";
 import { isExecutionCandidateFresh } from "./execution-candidate.js";
 
@@ -78,11 +78,10 @@ const run = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
 /** Prepare one plan as a sealed candidate and as a composite child. */
 const prepareBoth = <Requirements, Output>(
   plan: Plan<Requirements, Output>,
-  configuredAgentOperations?: ReadonlyArray<ConfiguredAgentOperation>,
+  agentOutputOperations?: ReadonlyArray<AgentOutputOperation>,
 ) =>
   Effect.gen(function* () {
-    const options =
-      configuredAgentOperations === undefined ? undefined : { configuredAgentOperations };
+    const options = agentOutputOperations === undefined ? undefined : { agentOutputOperations };
     const sealed = yield* prepareExecutionCandidate(plan, options).pipe(Effect.result);
     const composite = yield* prepareCompositeChildPlan(plan, options).pipe(Effect.result);
     return { sealed, composite };
@@ -150,7 +149,7 @@ describe("composite child plans", () => {
             Effect.provide(
               Layer.mergeAll(
                 workspaceState(root, io),
-                ConfiguredAgentOutcomesProviderTest,
+                AgentOutputStatusProviderTest,
                 SourceHostProvidersTest({}),
               ),
             ),
@@ -191,7 +190,7 @@ describe("composite child plans", () => {
           { extensionType: "skill", name: "review", plannedState: "enabled" },
         ]).pipe(
           Effect.provide(workspaceState(root)),
-          Effect.provideService(ConfiguredAgentOutcomesProvider, {
+          Effect.provideService(AgentOutputStatusProvider, {
             byExtensionType: {
               skill: (request) =>
                 Effect.succeed(
@@ -199,7 +198,7 @@ describe("composite child plans", () => {
                     request.rows.map((row) => [
                       row.name,
                       {
-                        agentOutcomes: [
+                        agentOutputStatuses: [
                           {
                             extensionType: "skill",
                             name: row.name,
@@ -305,7 +304,7 @@ describe("composite child plans", () => {
           );
           const services = Layer.mergeAll(
             workspaceState(root, filesystem),
-            ConfiguredAgentOutcomesProviderTest,
+            AgentOutputStatusProviderTest,
             SourceHostProvidersTest({}),
           );
           const prepared = yield* prepareCompositeChildPlan(plan).pipe(

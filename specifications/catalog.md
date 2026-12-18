@@ -2194,7 +2194,7 @@ People and agents can find, install, update, and remove reusable extensions acro
 
 - Requirement: `cli/view/reports-published-native-hook-facts`
 - Owner: `workspace-features`
-- Statement: Viewing a published Hook shall validate the selected version's immutable archive and report its native implementations and prospective workspace-agent outcomes through the shared resolver. It shall distinguish published static facts from native invocation evidence, refuse invalid manifests or integrity mismatches, and never execute package code.
+- Statement: Viewing a published Hook shall validate the selected version's immutable archive and report its native implementations and prospective agent output statuses through the shared resolver. It shall distinguish published static facts from native invocation evidence, refuse invalid manifests or integrity mismatches, and never execute package code.
 - Class: functional
 - Role: experience
 - Product goals: `extension-adoption`, `trustworthy-distribution`
@@ -4054,7 +4054,7 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 - Derived from: `cli/uninstall/is-idempotent`, `cli/hooks/uninstall/preview-is-pure`, `cli/knowledge/uninstall/preview-is-pure`, `cli/mcps/uninstall/preview-is-pure`, `cli/packs/uninstall/preview-is-pure`, `cli/rules/uninstall/preview-is-pure`, `cli/skills/uninstall/preview-is-pure`, `cli/subagents/uninstall/preview-is-pure`
 - Supersedes: `cli/hooks/uninstall/preview-is-pure`, `cli/knowledge/uninstall/preview-is-pure`, `cli/mcps/uninstall/preview-is-pure`, `cli/packs/uninstall/preview-is-pure`, `cli/rules/uninstall/preview-is-pure`, `cli/skills/uninstall/preview-is-pure`, `cli/subagents/uninstall/preview-is-pure`
 - Open questions: Whether previewing the removal of a target the workspace does not desire should settle as a no-op for every type, rather than as a previewed unit for an MCP server, is undecided; the example table records the split as it stands.
-- Limitation: The MCP-server row witnesses only that previewing the removal of a server the workspace does not desire writes nothing and declares no removal. It cannot witness that the preview reports the target as absent: the settled candidate carries no absent-versus-desired distinction into the resolution, and the per-agent outcomes that would carry it are attached by the surface that renders the plan, not by this package. Retires when: The settled uninstall candidate carries the absent-versus-desired distinction into the resolution for every type, so the row can assert the report as well as the purity.
+- Limitation: The MCP-server row witnesses only that previewing the removal of a server the workspace does not desire writes nothing and declares no removal. It cannot witness that the preview reports the target as absent: the settled candidate carries no absent-versus-desired distinction into the resolution, and the agent output statuses that would carry it are attached by the surface that renders the plan, not by this package. Retires when: The settled uninstall candidate carries the absent-versus-desired distinction into the resolution for every type, so the row can assert the report as well as the purity.
 - Source: [`packages/core/workspace-features/src/lifecycle/uninstall/preview-is-pure.spec.ts`](../packages/core/workspace-features/src/lifecycle/uninstall/preview-is-pure.spec.ts)
 
 ##### Unyank restores only the explicitly identified version
@@ -5331,7 +5331,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 
 - Requirement: `cli/list/reports-the-cross-type-inventory`
 - Owner: `workspace-features`
-- Statement: When listing extensions, AXM shall report the current local inventory across all extension types or the union of explicitly selected types without duplicates, including configured extensions that are disabled or missing. List items with active pack contributors shall name each distinct fully qualified pack, including for directly configured members. Pack items shall report the active member count across the full workspace independently of list filters, zero for dormant packs and null for unavailable membership.
+- Statement: When listing extensions, AXM shall report the current local inventory across all extension types or the union of explicitly selected types without duplicates, including configured extensions that are disabled or missing. List items shall report management as direct for a direct declaration or pack for a member supplied only by packs, identify each distinct active pack that supplies the extension in either case, and count each item once under its management category. Pack items shall report the active member count across the full workspace independently of list filters, zero for dormant packs and null for unavailable membership.
 - Class: functional
 - Role: experience
 - Product goals: `workspace-intent-fidelity`, `machine-automation`, `actionable-diagnostics`
@@ -5607,7 +5607,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Methods: contract, decision-table, static, example
 - Derived from: `cli/force-bypasses-only-named-policies`, `workspace/subagents/native-locations-respect-shape-and-proof`
 - Assumptions: Commands that reach projection writers only through a confirmation they do not own (authoring, forking, demotion, pack membership edits, migration) keep both policies and offer neither flag; their refusals name no flag.
-- Limitation: The overrides are exercised through `axm sync`; the other registered routes reach the same posture through `withProjectionOutputPosture`, which the static checks below cover for every call site. Retires when: The specification harness exports a driver for every projecting command path, letting the decision table run per path.
+- Limitation: The overrides are exercised through `axm sync`; the other registered routes reach the same posture through `withManagedOutputOverrides`, which the static checks below cover for every call site. Retires when: The specification harness exports a driver for every projecting command path, letting the decision table run per path.
 - Source: [`apps/cli/src/cli-flags/projection-overrides-reach-every-projecting-command.spec.ts`](../apps/cli/src/cli-flags/projection-overrides-reach-every-projecting-command.spec.ts)
 
 ##### Publication selectors and filters narrow the workspace-authored set
@@ -5905,7 +5905,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 
 - Requirement: `cli/type-shows-filter-agent-outcomes`
 - Owner: `workspace-features`
-- Statement: Every typed show route shall filter agent outcomes to the selected agents and report each requested unconfigured agent as not configured, without changing workspace membership or durable state.
+- Statement: Every typed show route shall filter agent output statuses to the selected agents and report each requested unconfigured agent as not configured, without changing workspace membership or durable state.
 - Class: functional
 - Role: experience
 - Product goals: `workspace-intent-fidelity`, `machine-automation`, `actionable-diagnostics`
@@ -8119,7 +8119,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 
 - Requirement: `cli/mcps/inspection-does-not-execute-or-claim-runtime-health`
 - Owner: `workspace-features`
-- Statement: AXM MCP inspection shall report configuration, projection and readiness separately from runtime, leave runtime not checked, and describe host actions without launching a process, contacting the server, resolving credential values or mutating configuration.
+- Statement: AXM MCP inspection shall report configuration, managed output and readiness separately from runtime, leave runtime not checked, and describe host actions without launching a process, contacting the server, resolving credential values or mutating configuration.
 - Class: functional
 - Role: interface
 - Product goals: `workspace-intent-fidelity`, `actionable-diagnostics`
@@ -8227,7 +8227,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 
 - Requirement: `cli/show/preserves-request-outcomes`
 - Owner: `workspace-features`
-- Statement: AXM shall resolve exact local inspection requests only in the selected scope and types, retain successful answers and each unresolved request in input order, and inspect repeated matching subjects once. An identifiable local declaration whose source authority is unresolved shall remain inspectable with unknown editing authority and no invented edit address. Per-agent facts inherit the enclosing subject's type and local name without repeating them; configuration, projection, readiness and runtime evidence remain explicit.
+- Statement: AXM shall resolve exact local inspection requests only in the selected scope and types, retain successful answers and each unresolved request in input order, and inspect repeated matching subjects once. An identifiable local declaration whose source authority is unresolved shall remain inspectable with unknown editing authority and no invented edit address. Per-agent facts inherit the enclosing subject's type and local name without repeating them; configuration, managed output, readiness and runtime evidence remain explicit.
 - Class: functional
 - Role: interface
 - Product goals: `workspace-intent-fidelity`, `machine-automation`, `actionable-diagnostics`
@@ -8293,11 +8293,11 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Derived from: `apps/cli/src/root/shared/extension-show.test.ts`, `packages/core/workspace-features/src/inspection/show/local-inspection.ts`
 - Source: [`packages/core/workspace-features/src/inspection/type-shows-report-source-and-version.spec.ts`](../packages/core/workspace-features/src/inspection/type-shows-report-source-and-version.spec.ts)
 
-##### Typed inspection reports the shared per-agent outcome contract
+##### Typed inspection reports the shared agent output status contract
 
 - Requirement: `cli/typed-shows/use-shared-agent-outcomes`
 - Owner: `workspace-features`
-- Statement: Every typed show result shall report each subject's per-agent outcomes under the shared agent-outcomes collection, supplying extension type and name once through the enclosing subject identity while retaining agent identity, lifecycle outcome, bounded reason code, and optional inspection detail. Native evidence and reader declarations shall resolve through the document's result-local tables. Per-agent rows shall omit repeated extension identity and the superseded agent and status representation.
+- Statement: Every typed show result shall report each subject's agent output statuses in a common collection, supplying extension type and name once through the enclosing subject identity while retaining agent identity, lifecycle outcome, bounded reason code, and optional inspection detail. Native evidence and reader declarations shall resolve through the document's result-local tables. Per-agent rows shall omit repeated extension identity and the superseded agent and status representation.
 - Class: functional
 - Role: interface
 - Product goals: `workspace-intent-fidelity`, `machine-automation`
@@ -8435,11 +8435,11 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Methods: decision-table, example
 - Source: [`packages/core/workspace-kernel/src/workspace-state/observed/workspace-inventory-reports-unreadable-paths.spec.ts`](../packages/core/workspace-kernel/src/workspace-state/observed/workspace-inventory-reports-unreadable-paths.spec.ts)
 
-##### Agent outcomes reference native units by scope and structured address
+##### Agent output statuses reference native units by scope and structured address
 
 - Requirement: `workspace/agent-outcomes/reference-native-units-by-address`
 - Owner: `workspace-kernel`
-- Statement: A configured-agent outcome that refers to native ownership units shall identify each unit through a collection of references containing its project or user scope and structured entry, file, key-path, or region address, preserving selector boundaries without requiring a second JSON parse.
+- Statement: An agent output status that refers to native ownership units shall identify each unit through a collection of references containing its project or user scope and structured entry, file, key-path, or region address, preserving selector boundaries without requiring a second JSON parse.
 - Class: functional
 - Role: interface
 - Product goals: `workspace-intent-fidelity`, `machine-automation`
@@ -8447,11 +8447,11 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Methods: decision-table
 - Source: [`packages/core/workspace-kernel/src/operations/agent-outcomes-reference-native-units-by-address.spec.ts`](../packages/core/workspace-kernel/src/operations/agent-outcomes-reference-native-units-by-address.spec.ts)
 
-##### Agent outcomes use one bounded published vocabulary
+##### Agent output statuses use one bounded published vocabulary
 
 - Requirement: `workspace/agent-outcomes/use-published-vocabulary`
 - Owner: `workspace-kernel`
-- Statement: Every configured-agent outcome shall identify its extension and agent, use one of the six published lifecycle outcomes and a reason from the shared published reason-code enum, and reject unknown outcomes or reasons.
+- Statement: Every agent output status shall identify its extension and agent, use one of the six published lifecycle outcomes and a reason from the shared published reason-code enum, and reject unknown outcomes or reasons.
 - Class: functional
 - Role: interface
 - Product goals: `workspace-intent-fidelity`, `machine-automation`

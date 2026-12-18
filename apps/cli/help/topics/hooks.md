@@ -180,15 +180,16 @@ Hook extensions activate only through native settings. Unsupported required targ
 before writing; AXM does not generate instruction fallbacks. Disabling a hook extension
 withdraws selected configured-agent native registrations and retains its package and preferences.
 
-Install and sync report per-agent outcomes and reasons. `projected` means a
-preview has a supported native representation; `current` describes configuration
-currency. Neither means the host executed the hook. `axm hooks show <name>`
-reports the effective configured-agent outcomes, selected implementation and
-bindings, configuration provenance with secrets redacted, and local fixture
+Install and sync report each agent's output status and the reason.
+`projected` means AXM plans a supported hook configuration. `current` means
+the configuration matches what AXM expects. A host can have the expected
+configuration without ever running the hook. `axm hooks show <name>` reports
+agent output statuses, selected implementations and bindings, where configuration
+values came from (with secrets redacted), and local fixture
 evidence. Missing, invalid, historical, and stale evidence remain distinct.
 `axm hooks list` summarizes implementation selection and fixture/native evidence.
 `axm view @owner/hooks/<name>` verifies the published archive's integrity and
-reports static package facts and prospective configured-agent outcomes. Published
+reports what each workspace agent would receive. Published
 inspection does not inherit local fixture receipts or claim native invocation.
 
 A hook extension declaration selects direct `bash`, `node`, `bun` or `python3` invocations
@@ -249,7 +250,7 @@ AXM does not discover dependencies by executing or parsing scripts.
 - `axm hooks install <source>` — acquire and project a hook extension; use `--configuration`
   for one selected hook extension's consumer values.
 - `axm hooks configure <name> --configuration '<JSON object>'` — replace consumer values.
-- `axm hooks list` — list local hook extensions, source, lock state, and agent outcomes.
+- `axm hooks list` — list local hook extensions, source, lock state, and agent output statuses.
 - `axm hooks show <name>` — inspect installed state and per-agent reasons.
 - `axm hooks enable <name>` / `axm hooks disable <name>` — reconcile activation.
 - `axm hooks update <name>` — update the accepted package version.

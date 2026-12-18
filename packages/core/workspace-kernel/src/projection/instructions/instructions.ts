@@ -30,12 +30,12 @@ import {
   makeScannerFileSystem,
   makeWorkspaceObservationPrerequisite,
   freezeWorkspaceValue,
-  ProjectionUnitPathSchema,
+  ManagedOutputPathSchema,
   type InstructionsConfig,
   type ProjectionDigest,
-  type ProjectionRowChange,
-  type ProjectionUnitPath,
-  type RecordedProjectionRow,
+  type ManagedOutputRowChange,
+  type ManagedOutputPath,
+  type RecordedManagedOutputRow,
 } from "../../workspace-state/index.js";
 import {
   ACQUIRED_EXTENSIONS_DIR,
@@ -70,11 +70,7 @@ import {
 } from "../../locations/index.js";
 import { recordFilePublication } from "../../settlement/index.js";
 import { writeFilePreservingIdentity } from "@agentxm/host-primitives";
-import {
-  projectionGeneration,
-  projectionIsCurrent,
-  projectionOutputDigest,
-} from "../generation.js";
+import { projectionGeneration, projectionIsCurrent, managedOutputDigest } from "../generation.js";
 import {
   decideWholeFileWrite,
   recordedOutputComparison,
@@ -83,10 +79,10 @@ import {
 import { decideOutputDeletion, retainedOutputDetail } from "../deletion-guard.js";
 import { scopeUnitPath, scopeUnitPathOfEntry } from "../unit-path.js";
 import {
-  ProjectionOutputPosture,
+  ManagedOutputOverrides,
   REPLACE_UNRECORDED_FLAG,
-  type ProjectionOutputPostureValue,
-} from "../output-posture.js";
+  type ManagedOutputOverrideFlags,
+} from "../managed-output-overrides.js";
 import {
   NativeWriteAuthority,
   prepareNativeParentDirectories,
@@ -192,9 +188,9 @@ export interface InstructionProjectionSnapshot {
     readonly regionState: ManagedRegionState["state"];
   };
   /** Recorded `instructions` projection rows the observation decided against. */
-  readonly rows: InstructionProjectionRows;
+  readonly rows: InstructionManagedOutputRows;
   /** Recorded rows no planned or stale copy accounts for; reconciliation withdraws them. */
-  readonly orphanRows: ReadonlyArray<ProjectionUnitPath>;
+  readonly orphanRows: ReadonlyArray<ManagedOutputPath>;
   /** Overwrite a differing file at a planned copy path that AXM has no record of writing. */
   readonly replaceUnrecorded: boolean;
   /** Delete recorded copies even when they were modified since AXM last wrote them. */
@@ -202,7 +198,7 @@ export interface InstructionProjectionSnapshot {
 }
 
 /** Recorded `instructions` projection rows, keyed by scope-relative path. */
-export type InstructionProjectionRows = ReadonlyMap<ProjectionUnitPath, RecordedProjectionRow>;
+export type InstructionManagedOutputRows = ReadonlyMap<ManagedOutputPath, RecordedManagedOutputRow>;
 
 /** A projected file a removal kept because AXM cannot show the bytes are its own. */
 export interface RetainedInstructionTarget {
@@ -222,19 +218,19 @@ export interface InstructionsSyncResult {
   readonly retained: ReadonlyArray<RetainedInstructionTarget>;
   readonly skipped: ReadonlyArray<string>;
   /** Row edits the caller stages inside its accepted-resolution batch. */
-  readonly rowChanges: ReadonlyArray<ProjectionRowChange>;
+  readonly rowChanges: ReadonlyArray<ManagedOutputRowChange>;
 }
 
 const DEFAULT_SOURCE_FILE = "AGENTS.md";
 const DEFAULT_GITIGNORE = true;
 const INSTRUCTIONS_KIND = "instructions";
-const GITIGNORE_UNIT = ProjectionUnitPathSchema.make(".gitignore");
+const GITIGNORE_UNIT = ManagedOutputPathSchema.make(".gitignore");
 
 /** Apply staged row edits to a row map, for reading back after a write. */
 export const withInstructionRowChanges = (
-  rows: InstructionProjectionRows,
-  changes: ReadonlyArray<ProjectionRowChange>,
-): InstructionProjectionRows => {
+  rows: InstructionManagedOutputRows,
+  changes: ReadonlyArray<ManagedOutputRowChange>,
+): InstructionManagedOutputRows => {
   const next = new Map(rows);
   for (const change of changes) {
     if (change.kind !== INSTRUCTIONS_KIND) continue;
@@ -245,12 +241,12 @@ export const withInstructionRowChanges = (
 };
 
 const recordedRow = (
-  rows: InstructionProjectionRows,
-  unit: Option.Option<ProjectionUnitPath>,
-): Option.Option<RecordedProjectionRow> =>
+  rows: InstructionManagedOutputRows,
+  unit: Option.Option<ManagedOutputPath>,
+): Option.Option<RecordedManagedOutputRow> =>
   Option.flatMap(unit, (key) => Option.fromNullishOr(rows.get(key)));
 
-const withdrawRow = (path: ProjectionUnitPath): ProjectionRowChange => ({
+const withdrawRow = (path: ManagedOutputPath): ManagedOutputRowChange => ({
   kind: INSTRUCTIONS_KIND,
   path,
   row: undefined,
@@ -258,7 +254,7 @@ const withdrawRow = (path: ProjectionUnitPath): ProjectionRowChange => ({
 
 /** Generation of one instruction copy: its path, its canonical source, and that source's bytes. */
 const copyGeneration = (
-  unit: ProjectionUnitPath,
+  unit: ManagedOutputPath,
   sourceFileName: string,
   sourceContent: string,
   target: string,
@@ -1326,7 +1322,7 @@ const linkClassificationEntry = (target: string): InstructionAdmission =>
 const observedUnitPath = (
   workspaceRoot: string,
   targetPath: string,
-): Effect.Effect<Option.Option<ProjectionUnitPath>, never, FileSystem.FileSystem | Path.Path> =>
+): Effect.Effect<Option.Option<ManagedOutputPath>, never, FileSystem.FileSystem | Path.Path> =>
   scopeUnitPath(workspaceRoot, targetPath).pipe(Effect.catch(() => Effect.succeedNone));
 
 interface ObservedTargetPath {
@@ -1351,14 +1347,14 @@ interface TargetPathObservationArgs {
     FileSystem.FileSystem | Path.Path
   >;
   readonly sourceFileName: string;
-  readonly rows: InstructionProjectionRows;
+  readonly rows: InstructionManagedOutputRows;
 }
 
 /** A target's classification and the row key classification computed for it. */
 interface KeyedTargetObservation {
   readonly target: ObservedTargetPath;
   /** Undefined when classification never keyed the path; `None` when the path has no key. */
-  readonly rowKey: Option.Option<ProjectionUnitPath> | undefined;
+  readonly rowKey: Option.Option<ManagedOutputPath> | undefined;
 }
 
 const unkeyed = (target: ObservedTargetPath): KeyedTargetObservation => ({
@@ -1446,7 +1442,7 @@ const classifyTargetPath = (
 /** Judge readable bytes at a target against its recorded row and the source. */
 const judgeTargetFile = (
   args: TargetPathObservationArgs,
-  unit: Option.Option<ProjectionUnitPath>,
+  unit: Option.Option<ManagedOutputPath>,
   targetContent: string,
   sourceContent: Option.Option<string>,
 ): Effect.Effect<ObservedTargetPath> =>
@@ -1459,7 +1455,7 @@ const judgeTargetFile = (
         ? {
             ...observed("owned-drift", "copy"),
             lastWrite:
-              (yield* projectionOutputDigest(targetContent)) === recorded.value.row.output
+              (yield* managedOutputDigest(targetContent)) === recorded.value.row.output
                 ? "matches"
                 : "modified",
           }
@@ -1514,7 +1510,7 @@ interface ObservedPlannedItem {
   /** An empty source would create or adopt an empty alias: kept only at a prospective root. */
   readonly emptyAlias: boolean;
   /** The target's row key when classifying it computed one; undefined otherwise. */
-  readonly rowKey: Option.Option<ProjectionUnitPath> | undefined;
+  readonly rowKey: Option.Option<ManagedOutputPath> | undefined;
 }
 
 const observePlannedItems = (args: {
@@ -1523,7 +1519,7 @@ const observePlannedItems = (args: {
   readonly plan: InstructionProjectionPlan;
   readonly config: ResolvedInstructionsConfig;
   readonly symlinkSupported: boolean;
-  readonly rows: InstructionProjectionRows;
+  readonly rows: InstructionManagedOutputRows;
   readonly prospectiveRoots: ReadonlyArray<string>;
 }): Effect.Effect<ReadonlyArray<ObservedPlannedItem>, never, FileSystem.FileSystem | Path.Path> =>
   Effect.forEach(
@@ -1533,7 +1529,7 @@ const observePlannedItems = (args: {
         const observedItem = (
           status: Option.Option<InstructionStatusItem>,
           emptyAlias: boolean,
-          rowKey?: Option.Option<ProjectionUnitPath>,
+          rowKey?: Option.Option<ManagedOutputPath>,
         ): ObservedPlannedItem => ({
           root: item.root,
           agentId: item.agentId,
@@ -1638,7 +1634,7 @@ const observePlannedItems = (args: {
 /** A stale target and the row key its classification computed, if any. */
 interface KeyedStaleTarget {
   readonly item: InstructionStatusItem;
-  readonly rowKey: Option.Option<ProjectionUnitPath> | undefined;
+  readonly rowKey: Option.Option<ManagedOutputPath> | undefined;
 }
 
 /**
@@ -1659,7 +1655,7 @@ const observeStaleCandidate = (
   sourceFileName: string,
   workspaceRoot: string,
   nativeRoots: ReadonlyArray<string>,
-  rows: InstructionProjectionRows,
+  rows: InstructionManagedOutputRows,
 ): Effect.Effect<Option.Option<KeyedStaleTarget>, never, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -1755,7 +1751,7 @@ const managedGitignoreRegionState = (content: string): ManagedRegionState["state
 const gitignoreLastWrite = (args: {
   readonly content: string;
   readonly patterns: ReadonlyArray<string>;
-  readonly recorded: Option.Option<RecordedProjectionRow>;
+  readonly recorded: Option.Option<RecordedManagedOutputRow>;
 }): Effect.Effect<Option.Option<"matches" | "modified" | "unrecorded">> =>
   Effect.gen(function* () {
     const reconciled = reconcilePatternList({ content: args.content, patterns: args.patterns });
@@ -1764,7 +1760,7 @@ const gitignoreLastWrite = (args: {
     if (Option.isNone(args.recorded)) return Option.some("unrecorded");
     const { state, writtenBody } = reconciled.value;
     return Option.some(
-      (yield* projectionOutputDigest(state.body)) === args.recorded.value.row.output ||
+      (yield* managedOutputDigest(state.body)) === args.recorded.value.row.output ||
         writtenBody === state.body
         ? "matches"
         : "modified",
@@ -1780,8 +1776,8 @@ const gitignoreRowChange = (args: {
   readonly raw: string;
   readonly file: string;
   readonly patterns: ReadonlyArray<string>;
-  readonly recorded: Option.Option<RecordedProjectionRow>;
-}): Effect.Effect<Option.Option<ProjectionRowChange>> =>
+  readonly recorded: Option.Option<RecordedManagedOutputRow>;
+}): Effect.Effect<Option.Option<ManagedOutputRowChange>> =>
   Effect.gen(function* () {
     const region = gitignoreRegion(args.raw);
     if (Option.isSome(region) && region.value.state === "complete")
@@ -1790,7 +1786,7 @@ const gitignoreRowChange = (args: {
         path: GITIGNORE_UNIT,
         row: {
           gen: yield* gitignoreGeneration(args.patterns, args.file),
-          output: yield* projectionOutputDigest(region.value.body),
+          output: yield* managedOutputDigest(region.value.body),
         },
       });
     return Option.isSome(args.recorded) ? Option.some(withdrawRow(GITIGNORE_UNIT)) : Option.none();
@@ -1911,7 +1907,7 @@ const observeInstructionsGitignore = (args: {
   readonly config: ResolvedInstructionsConfig;
   /** True only when the supplied filesystem is a snapshot of the Git index. */
   readonly gitIndexView: boolean;
-  readonly rows: InstructionProjectionRows;
+  readonly rows: InstructionManagedOutputRows;
 }): Effect.Effect<ObservedInstructionsGitignore, never, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -2245,7 +2241,7 @@ export interface ObserveInstructionProjectionArgs {
    * Recorded `instructions` projection rows. Callers read them before
    * observing, so a lockfile this CLI cannot read fails before any write.
    */
-  readonly rows: InstructionProjectionRows;
+  readonly rows: InstructionManagedOutputRows;
   /** Overwrite a differing file at a planned copy path that AXM has no record of writing. */
   readonly replaceUnrecorded?: boolean;
   /** Delete recorded copies even when they were modified since AXM last wrote them. */
@@ -2635,7 +2631,7 @@ const unownedTargetsFailure = (
   blockers: ReadonlyArray<InstructionStatusItem>,
   action: "overwrite" | "remove",
 ): Effect.Effect<never, InstructionMaintenanceFailed> =>
-  Effect.flatMap(ProjectionOutputPosture, (posture) => {
+  Effect.flatMap(ManagedOutputOverrides, (posture) => {
     const files = blockers.filter((item) => item.observedForm === "file");
     const replaceable = action === "overwrite" && files.length === blockers.length;
     const remedy =
@@ -2786,7 +2782,7 @@ interface PreparedInstructionTarget extends InstructionStatusItem {
   /** The planned (lexical) source paths; `sourceFile` is their physical referent. */
   readonly sourcePaths: ReadonlyArray<string>;
   /** The row key of the planned (lexical) target. */
-  readonly unit: Option.Option<ProjectionUnitPath>;
+  readonly unit: Option.Option<ManagedOutputPath>;
 }
 
 /**
@@ -2877,8 +2873,8 @@ const preparePhysicalInstructionTargets = (
 /** The withdrawal of a target's row, when one is recorded. */
 const rowWithdrawal = (
   snapshot: InstructionProjectionSnapshot,
-  unit: Option.Option<ProjectionUnitPath>,
-): Option.Option<ProjectionRowChange> =>
+  unit: Option.Option<ManagedOutputPath>,
+): Option.Option<ManagedOutputRowChange> =>
   Option.map(
     Option.filter(unit, (key) => snapshot.rows.has(key)),
     withdrawRow,
@@ -2925,7 +2921,7 @@ const decideTargetRemoval = (
 interface TargetRemovals {
   readonly removed: ReadonlyArray<string>;
   readonly retained: ReadonlyArray<RetainedInstructionTarget>;
-  readonly rowChanges: ReadonlyArray<ProjectionRowChange>;
+  readonly rowChanges: ReadonlyArray<ManagedOutputRowChange>;
 }
 
 /** Remove owned targets through the deletion guard; every target's row is withdrawn. */
@@ -2937,7 +2933,7 @@ const removeGuardedTargets = (
   Effect.gen(function* () {
     const removed: Array<string> = [];
     const retained: Array<RetainedInstructionTarget> = [];
-    const rowChanges: Array<ProjectionRowChange> = [];
+    const rowChanges: Array<ManagedOutputRowChange> = [];
     for (const item of targets) {
       if (!dryRun) yield* assertInstructionWitnesses(snapshot, new Set(item.observedPaths));
       const decision = yield* decideTargetRemoval(snapshot, item);
@@ -3002,7 +2998,7 @@ const writeOneTarget = (args: {
     if (item.observedForm === "symlink" || item.observedForm === "broken-link")
       yield* removeTargetFile(item.targetFile, false);
     yield* writeFile(item.targetFile, args.sourceContent);
-    return Option.some<ProjectionRowChange>({
+    return Option.some<ManagedOutputRowChange>({
       kind: INSTRUCTIONS_KIND,
       path: item.unit.value,
       row: {
@@ -3012,7 +3008,7 @@ const writeOneTarget = (args: {
           args.sourceContent,
           item.targetFile,
         ),
-        output: yield* projectionOutputDigest(args.sourceContent),
+        output: yield* managedOutputDigest(args.sourceContent),
       },
     });
   });
@@ -3195,7 +3191,7 @@ const observedCompleteGitignoreRegion = (
  */
 export const removeInstructionsGitignore = (args: {
   readonly workspaceRoot: string;
-  readonly rows: InstructionProjectionRows;
+  readonly rows: InstructionManagedOutputRows;
   readonly dryRun: boolean;
   /**
    * The observation this removal directly follows with no write between,
@@ -3207,7 +3203,7 @@ export const removeInstructionsGitignore = (args: {
 }): Effect.Effect<
   {
     readonly path: Option.Option<string>;
-    readonly rowChange: Option.Option<ProjectionRowChange>;
+    readonly rowChange: Option.Option<ManagedOutputRowChange>;
   },
   InstructionMaintenanceFailure,
   FileSystem.FileSystem | Path.Path | NativeWriteAuthority
@@ -3218,7 +3214,7 @@ export const removeInstructionsGitignore = (args: {
       path: Option.none<string>(),
       rowChange: Option.isSome(recorded)
         ? Option.some(withdrawRow(GITIGNORE_UNIT))
-        : Option.none<ProjectionRowChange>(),
+        : Option.none<ManagedOutputRowChange>(),
     };
     if (args.dryRun || !observedCompleteGitignoreRegion(args.observed, args.workspaceRoot)) {
       if (!(yield* isGitManaged(args.workspaceRoot))) return unchanged;
@@ -3315,9 +3311,9 @@ const recordPreparedCopies = (
               sourceContent.value,
               item.targetFile,
             ),
-            output: yield* projectionOutputDigest(sourceContent.value),
+            output: yield* managedOutputDigest(sourceContent.value),
           },
-        } satisfies ProjectionRowChange;
+        } satisfies ManagedOutputRowChange;
       }),
     { concurrency: 1 },
   );
@@ -3344,7 +3340,7 @@ export interface AppliedInstructionProjection {
   readonly written: ReadonlyArray<string>;
   readonly removed: ReadonlyArray<string>;
   readonly retained: ReadonlyArray<RetainedInstructionTarget>;
-  readonly rowChanges: ReadonlyArray<ProjectionRowChange>;
+  readonly rowChanges: ReadonlyArray<ManagedOutputRowChange>;
 }
 
 /**
@@ -3482,7 +3478,7 @@ export const applyInstructionProjection = (args: {
       { concurrency: 1 },
     );
     const recordRows = yield* recordPreparedCopies(snapshot, records);
-    let gitignoreRow = Option.none<ProjectionRowChange>();
+    let gitignoreRow = Option.none<ManagedOutputRowChange>();
     if (gitignore?.kind === "gitignore") {
       yield* assertInstructionWitnesses(snapshot, new Set([gitignore.path]));
       const writtenIgnore = yield* writeGitignoreRegion({
@@ -3517,7 +3513,7 @@ export const applyInstructionProjection = (args: {
 const retainedLocations = (
   snapshot: InstructionProjectionSnapshot,
   retained: ReadonlyArray<RetainedInstructionTarget>,
-  posture: ProjectionOutputPostureValue,
+  posture: ManagedOutputOverrideFlags,
 ): ReadonlyArray<NativeLocationOutcome> =>
   retained.flatMap(({ path, reason }) =>
     snapshot.nativeLocations
@@ -3539,9 +3535,9 @@ export const syncResult = (args: {
   readonly written: ReadonlyArray<string>;
   readonly removed: ReadonlyArray<string>;
   readonly retained?: ReadonlyArray<RetainedInstructionTarget>;
-  readonly rowChanges?: ReadonlyArray<ProjectionRowChange>;
+  readonly rowChanges?: ReadonlyArray<ManagedOutputRowChange>;
   /** The invocation's overrides, so a retention warning names only an offered flag. */
-  readonly posture: ProjectionOutputPostureValue;
+  readonly posture: ManagedOutputOverrideFlags;
 }): InstructionsSyncResult => ({
   nativeLocations: combineNativeLocationOutcomes([
     ...instructionChangeLocations(args),
@@ -3594,6 +3590,6 @@ export const syncInstructions = (
       snapshot: observed,
       before: snapshot,
       ...applied,
-      posture: yield* ProjectionOutputPosture,
+      posture: yield* ManagedOutputOverrides,
     });
   });

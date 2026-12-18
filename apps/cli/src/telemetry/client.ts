@@ -1,6 +1,6 @@
 import { NetworkDisabled } from "@agentxm/host-primitives";
 import { TerminalDiagnostics } from "../cli-runtime/terminal-diagnostics.js";
-import type { InstalledSkill } from "@agentxm/workspace-features/lifecycle";
+import type { SkillInstallationResult } from "@agentxm/workspace-features/lifecycle";
 import { type CallerAgent } from "./caller-agent.js";
 import { makeSkillInstallEligibility } from "./skill-install.js";
 import * as DateTime from "effect/DateTime";
@@ -40,7 +40,7 @@ export interface TelemetryClientService {
   readonly invocationId: string;
   readonly trackEvent: (event: string, properties?: TelemetryProperties) => Effect.Effect<void>;
   readonly trackSkillInstalls: (
-    skills: ReadonlyArray<InstalledSkill>,
+    skills: ReadonlyArray<SkillInstallationResult>,
     activityId?: string,
   ) => Effect.Effect<void>;
   /** Report the invocation's terminal failure; an invocation reports at most one. */

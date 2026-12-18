@@ -12,7 +12,7 @@ import {
   buildInstallOperation,
   kernelFailureToStepFailure,
 } from "@agentxm/workspace-kernel/reconciliation";
-import { ConfiguredAgentOutcomesProviderLive } from "@agentxm/workspace-kernel/reconciliation/live";
+import { AgentOutputStatusProviderLive } from "@agentxm/workspace-kernel/reconciliation/live";
 import { StepFailureConversionTest } from "@agentxm/workspace-kernel/reconciliation/testing";
 import {
   makeConfiguredReleaseAgePolicy,
@@ -56,12 +56,12 @@ describe("Type-specific inventory", () => {
             const inventory = yield* listByType({ type });
             expect(inventory).toMatchObject({
               count: 1,
-              managementCounts: { configured: 1 },
+              managementCounts: { direct: 1 },
               items: [
                 {
                   name: "example",
                   type,
-                  management: "configured",
+                  management: "direct",
                   installed: true,
                   enabled: true,
                 },
@@ -83,7 +83,7 @@ describe("Type-specific inventory", () => {
           const inventory = yield* listByType({ type: "skill" });
           expect(inventory).toMatchObject({
             count: 1,
-            managementCounts: { configured: 1 },
+            managementCounts: { direct: 1 },
             items: [{ name: "absent", enabled: false, installed: false }],
           });
         }),
@@ -122,7 +122,7 @@ describe("Type-specific inventory", () => {
             selection: { kind: "all" },
             types: ["subagent"],
           });
-          expect(listed.items[0]?.agentOutcomes).toMatchObject([
+          expect(listed.items[0]?.agentOutputStatuses).toMatchObject([
             { agentId: "cline", outcome: "unsupported" },
           ]);
           expect(listed.nativeLocations).toEqual([]);
@@ -131,7 +131,7 @@ describe("Type-specific inventory", () => {
           );
         }).pipe(
           Effect.provide(
-            Layer.provideMerge(ConfiguredAgentOutcomesProviderLive, StepFailureConversionTest),
+            Layer.provideMerge(AgentOutputStatusProviderLive, StepFailureConversionTest),
           ),
         ),
       )

@@ -8,15 +8,15 @@ import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 
 import {
-  ProjectionUnitPathSchema,
+  ManagedOutputPathSchema,
   type InstallRootInventory,
   type InstalledPackageEntry,
 } from "@agentxm/workspace-kernel/workspace-state";
 import {
-  projectionOutputDigest,
+  managedOutputDigest,
   type AgentOutputInventory,
   type AgentOutputObservation,
-  type ProjectionInvariantFact,
+  type ManagedOutputFact,
 } from "@agentxm/workspace-kernel/projection";
 import type { AgentContentEntry } from "../../../../run/agent-scopes.js";
 import type { WorkspaceRuleContext } from "../../../../workspace-context.js";
@@ -84,7 +84,7 @@ const detectedAgentContext = (present: boolean) =>
                         status: "unmanaged-present",
                         present: true,
                         declared: Option.none(),
-                        actual: Option.none(),
+                        observed: Option.none(),
                       },
                     ]
                   : [],
@@ -197,10 +197,10 @@ const projectionContext = (ownershipValid: boolean) =>
       (context) =>
         ({
           ...context,
-          projections: {
+          managedOutputs: {
             facts: Effect.succeed([
               {
-                predicate: "workspace/projection-current",
+                predicate: "workspace/managed-output-current",
                 subject: {
                   unitId: "rule:instructions-region",
                   path: "AGENTS.md#rules",
@@ -224,7 +224,7 @@ const projectionContext = (ownershipValid: boolean) =>
                   status: "current",
                   contributors: ["@acme/rules/alpha", "@acme/rules/beta"],
                 },
-              } satisfies ProjectionInvariantFact,
+              } satisfies ManagedOutputFact,
             ]),
           },
         }) satisfies WorkspaceRuleContext,
@@ -259,11 +259,9 @@ const projectionOutputsContext = (modified: boolean) =>
           projectionOutputs: Effect.succeed([
             Result.succeed({
               kind: "instructions",
-              path: ProjectionUnitPathSchema.make("CLAUDE.md"),
-              recorded: yield* projectionOutputDigest("# Shared\n"),
-              observed: yield* projectionOutputDigest(
-                modified ? "# Shared, edited\n" : "# Shared\n",
-              ),
+              path: ManagedOutputPathSchema.make("CLAUDE.md"),
+              recorded: yield* managedOutputDigest("# Shared\n"),
+              observed: yield* managedOutputDigest(modified ? "# Shared, edited\n" : "# Shared\n"),
             }),
           ]),
         } satisfies WorkspaceRuleContext;
@@ -327,10 +325,10 @@ const exclusionContext = (excluded: boolean) =>
       (context) =>
         ({
           ...context,
-          projections: {
+          managedOutputs: {
             facts: Effect.succeed([
               {
-                predicate: "workspace/projection-current",
+                predicate: "workspace/managed-output-current",
                 subject: {
                   unitId: "knowledge:discovery-region",
                   path: "AGENTS.md#knowledge",
@@ -356,7 +354,7 @@ const exclusionContext = (excluded: boolean) =>
                     : {}),
                 },
                 expectation: { status: "current", contributors: ["@acme/knowledge/alpha"] },
-              } satisfies ProjectionInvariantFact,
+              } satisfies ManagedOutputFact,
             ]),
           },
         }) satisfies WorkspaceRuleContext,

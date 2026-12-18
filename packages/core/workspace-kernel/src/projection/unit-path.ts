@@ -19,17 +19,17 @@ import {
   resolveNativeReferent,
   type NativeLocationError,
 } from "../locations/index.js";
-import { ProjectionUnitPathSchema, type ProjectionUnitPath } from "../workspace-state/index.js";
+import { ManagedOutputPathSchema, type ManagedOutputPath } from "../workspace-state/index.js";
 import { ProjectionTargetUnsupported } from "./errors.js";
 
-const decodeUnitPath = Schema.decodeUnknownOption(ProjectionUnitPathSchema);
+const decodeUnitPath = Schema.decodeUnknownOption(ManagedOutputPathSchema);
 
 /** The key of a resolved entry beneath an already resolved physical scope root. */
 const keyBeneathPhysicalRoot = (
   root: string,
   entry: Effect.Effect<string, NativeLocationError, FileSystem.FileSystem | Path.Path>,
 ): Effect.Effect<
-  Option.Option<ProjectionUnitPath>,
+  Option.Option<ManagedOutputPath>,
   NativeLocationError,
   FileSystem.FileSystem | Path.Path
 > =>
@@ -45,7 +45,7 @@ const keyBeneathScopeRoot = (
   scopeRoot: string,
   entry: Effect.Effect<string, NativeLocationError, FileSystem.FileSystem | Path.Path>,
 ): Effect.Effect<
-  Option.Option<ProjectionUnitPath>,
+  Option.Option<ManagedOutputPath>,
   NativeLocationError,
   FileSystem.FileSystem | Path.Path
 > =>
@@ -63,7 +63,7 @@ export const scopeUnitPath = (
   scopeRoot: string,
   target: string,
 ): Effect.Effect<
-  Option.Option<ProjectionUnitPath>,
+  Option.Option<ManagedOutputPath>,
   NativeLocationError,
   FileSystem.FileSystem | Path.Path
 > => keyBeneathScopeRoot(scopeRoot, targetEntry(target));
@@ -77,7 +77,7 @@ export const scopeUnitPathBeneath = (
   physicalRoot: string,
   target: string,
 ): Effect.Effect<
-  Option.Option<ProjectionUnitPath>,
+  Option.Option<ManagedOutputPath>,
   NativeLocationError,
   FileSystem.FileSystem | Path.Path
 > => keyBeneathPhysicalRoot(physicalRoot, targetEntry(target));
@@ -90,7 +90,7 @@ export const scopeUnitPathOfEntry = (
   scopeRoot: string,
   entryPath: string,
 ): Effect.Effect<
-  Option.Option<ProjectionUnitPath>,
+  Option.Option<ManagedOutputPath>,
   NativeLocationError,
   FileSystem.FileSystem | Path.Path
 > => keyBeneathScopeRoot(scopeRoot, Effect.succeed(entryPath));
@@ -98,12 +98,12 @@ export const scopeUnitPathOfEntry = (
 const plannedTargetKey = (
   target: string,
   key: Effect.Effect<
-    Option.Option<ProjectionUnitPath>,
+    Option.Option<ManagedOutputPath>,
     NativeLocationError,
     FileSystem.FileSystem | Path.Path
   >,
 ): Effect.Effect<
-  ProjectionUnitPath,
+  ManagedOutputPath,
   ProjectionTargetUnsupported,
   FileSystem.FileSystem | Path.Path
 > =>
@@ -128,42 +128,42 @@ const plannedTargetKey = (
   );
 
 /** A planned target's row key; refuses a target that cannot be keyed inside its scope root. */
-export const projectionUnitPath = (
+export const managedOutputPath = (
   scopeRoot: string,
   target: string,
 ): Effect.Effect<
-  ProjectionUnitPath,
+  ManagedOutputPath,
   ProjectionTargetUnsupported,
   FileSystem.FileSystem | Path.Path
 > => plannedTargetKey(target, scopeUnitPath(scopeRoot, target));
 
 /**
- * {@link projectionUnitPath} beneath a scope root the caller's own read-only
+ * {@link managedOutputPath} beneath a scope root the caller's own read-only
  * work resolved with `resolveNativeReferent`, with nothing written since; the
  * target's entry is still resolved live, and refusals name `target` alike.
  */
-export const projectionUnitPathBeneath = (
+export const managedOutputPathBeneath = (
   physicalRoot: string,
   target: string,
 ): Effect.Effect<
-  ProjectionUnitPath,
+  ManagedOutputPath,
   ProjectionTargetUnsupported,
   FileSystem.FileSystem | Path.Path
 > => plannedTargetKey(target, scopeUnitPathBeneath(physicalRoot, target));
 
 /**
- * {@link projectionUnitPath} for a planned target whose entry the caller has
+ * {@link managedOutputPath} for a planned target whose entry the caller has
  * just resolved, as its route admission does, with nothing written since: the
  * scope root is still resolved live, and refusals name `target` alike.
  *
  * @experimental This API is unstable and may change without notice.
  */
-export const projectionUnitPathOfEntry = (
+export const managedOutputPathOfEntry = (
   scopeRoot: string,
   target: string,
   entryPath: string,
 ): Effect.Effect<
-  ProjectionUnitPath,
+  ManagedOutputPath,
   ProjectionTargetUnsupported,
   FileSystem.FileSystem | Path.Path
 > => plannedTargetKey(target, keyBeneathScopeRoot(scopeRoot, Effect.succeed(entryPath)));

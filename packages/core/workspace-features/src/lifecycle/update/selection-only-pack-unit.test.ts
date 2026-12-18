@@ -29,12 +29,12 @@ const packUnit = (mode: "preview" | "apply") =>
   Effect.gen(function* () {
     const candidate = yield* UpdateExtensions.prepare(configuredUpdateRequest({}));
     if (candidate.outcome !== "planned") throw new Error(candidate.outcome);
-    const { resolution } = yield* UpdateExtensions.previewOrApply(
+    const { operationResult } = yield* UpdateExtensions.previewOrApply(
       candidate,
       mode === "preview" ? previewPlanExecution : preapprovedPlanExecution,
     );
-    expect(resolution.units).toHaveLength(1);
-    const [unit] = resolution.units;
+    expect(operationResult.units).toHaveLength(1);
+    const [unit] = operationResult.units;
     if (unit === undefined) throw new Error("Expected the Pack unit");
     return unit;
   });
@@ -74,7 +74,7 @@ const installToolkit = applyInstallAcceptingExecutionChanges(
 );
 
 /**
- * The label of each step a sweep plans, in order, and whether it is settled,
+ * The label of each step a sweep plans, in order, and whether it is selection-only,
  * with the release-age records of the plan.
  */
 const swept = () =>
@@ -89,7 +89,7 @@ const swept = () =>
       result._tag === "WorkspaceUpdatePlan"
         ? {
             steps: result.plan.jobs.flatMap((job) =>
-              job.steps.map((step) => [step.label, step.settled !== undefined] as const),
+              job.steps.map((step) => [step.label, step.selectionOnly !== undefined] as const),
             ),
             errors: result.plan.jobs.flatMap((job) =>
               job.steps.flatMap((step) => (step.readiness === "error" ? [step.errorMessage] : [])),
@@ -139,7 +139,7 @@ it.effect(
           for (const member of applied.artifact?.members ?? []) {
             expect(member.changed).toBe(false);
             expect(member.artifact.nativeLocations).toBeUndefined();
-            expect(member.artifact.agentOutcomes).toBeUndefined();
+            expect(member.artifact.agentOutputStatuses).toBeUndefined();
           }
         }),
       )

@@ -30,7 +30,7 @@ import type {
   ResolvePlanInteraction,
 } from "@agentxm/workspace-kernel/operations";
 import type {
-  ConfiguredAgentOutcomesProvider,
+  AgentOutputStatusProvider,
   WorkspaceRecords,
   WorkspaceStateReadFailure,
 } from "@agentxm/workspace-kernel/workspace-state";
@@ -51,7 +51,7 @@ export type InstallExecutionFailure = PlanResolutionFailure | WorkspaceStateRead
 /**
  * Everything settling an install reads, and everything resolving the settled
  * candidate writes through: the sources it resolves against, the workspace
- * state ports and agent outcomes it reads, the journal and footprint the operation
+ * state ports and agent output statuses it reads, the journal and footprint the operation
  * records into, and the interaction that presents and confirms it.
  */
 export type PrepareInstallRequirements =
@@ -65,7 +65,7 @@ export type PrepareInstallRequirements =
   | ReleaseAgePosture
   | InstallStepRequirements
   | ResolveInstallRequirements
-  | ConfiguredAgentOutcomesProvider
+  | AgentOutputStatusProvider
   | FootprintRecorder
   | OperationJournal
   | ResolvePlanInteraction

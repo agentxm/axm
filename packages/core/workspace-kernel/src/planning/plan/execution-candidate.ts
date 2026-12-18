@@ -11,7 +11,7 @@ import {
   CandidateFingerprintFailed,
   StaleExecutionCandidate,
   type Plan,
-  type ConfiguredAgentOperation,
+  type AgentOutputOperation,
 } from "../../operations/index.js";
 
 /** The exact physical inputs observed under one workspace root. */
@@ -42,13 +42,13 @@ export interface ExecutionCandidate<
    * Configured-agent operations whose outcomes the candidate projected into
    * its steps and verifies after apply.
    */
-  readonly configuredAgentOperations: ReadonlyArray<ConfiguredAgentOperation>;
+  readonly agentOutputOperations: ReadonlyArray<AgentOutputOperation>;
 }
 
 const collectArtifactPaths = (plan: MaterialSelection): ReadonlyArray<string> =>
   (plan.jobs ?? []).flatMap((job) =>
     job.steps.flatMap((step) => {
-      if (step.settled || step.artifact === undefined) return step.materialPaths ?? [];
+      if (step.selectionOnly || step.artifact === undefined) return step.materialPaths ?? [];
       return [
         ...(step.materialPaths ?? []),
         step.artifact.path,
@@ -231,7 +231,7 @@ const planIdentity = (plan: Plan<unknown, unknown>, baseDir: string, path: Path.
           label: step.label,
           readiness: step.readiness,
           proposal: step.proposal,
-          settled: step.settled,
+          selectionOnly: step.selectionOnly,
           artifact: step.artifact,
           registryLifecycle: step.registryLifecycle,
         })),
@@ -303,7 +303,7 @@ export const captureExecutionMaterials = (
 export const makeExecutionCandidate = <Requirements, Output>(
   plan: Plan<Requirements, Output>,
   paths: WorkspacePaths & { readonly observedInputFingerprint?: string },
-  configuredAgentOperations: ReadonlyArray<ConfiguredAgentOperation> = [],
+  agentOutputOperations: ReadonlyArray<AgentOutputOperation> = [],
   children: ReadonlyArray<ChildPlanMaterials> = [],
   reviewedFingerprint?: string,
 ): Effect.Effect<
@@ -347,7 +347,7 @@ export const makeExecutionCandidate = <Requirements, Output>(
       ...(paths.observedInputFingerprint === undefined
         ? {}
         : { observedInputFingerprint: paths.observedInputFingerprint }),
-      configuredAgentOperations,
+      agentOutputOperations,
     };
   });
 

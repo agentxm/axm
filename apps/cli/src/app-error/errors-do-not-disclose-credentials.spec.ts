@@ -14,13 +14,13 @@ import {
 } from "@agentxm/registry-client";
 import { SettingsDecodeError, selectRegistry } from "@agentxm/workspace-kernel/workspace-state";
 import { publishCause, publishRefused } from "@agentxm/workspace-features/publishing";
-import { StepFailure, makeOperationResolution } from "@agentxm/workspace-kernel/operations";
+import { StepFailure, makeOperationResult } from "@agentxm/workspace-kernel/operations";
 import { GitOperationFailed } from "@agentxm/workspace-kernel/sources";
 
 import { initialProgress, reduceProgress } from "../screen/progress.js";
 import { AppError } from "./app-error.js";
 import { classifyError } from "../cli-runtime/index.js";
-import { toPlanResolutionResult } from "../operation-output.js";
+import { toPlanResult } from "../operation-output.js";
 import { defineSpecification } from "@agentxm/specification-metadata";
 
 export const specification = defineSpecification({
@@ -103,7 +103,7 @@ describe("Credential-safe error reports", () => {
       metadata: { response: echoedResponse },
       cause: new Error(`Registry said: ${echoed}`),
     });
-    const resolution = makeOperationResolution({
+    const resolution = makeOperationResult({
       name: "Install extensions",
       description: Option.none(),
       mode: "apply",
@@ -120,7 +120,7 @@ describe("Credential-safe error reports", () => {
       failure,
     });
     for (const level of levels) {
-      const document = JSON.stringify(toPlanResolutionResult(resolution, level));
+      const document = JSON.stringify(toPlanResult(resolution, level));
       expect(document).not.toContain(echoed);
       expect(document).toContain(REDACTED_SECRET);
     }

@@ -10,6 +10,6 @@
      Agent paths                   no paths confirmed
      Editing                       unavailable
 
-          Agent         Status            Reason
+          Agent         Output            Reason
           Claude Code   current           The skill files match the source.
           Codex         needs attention   A required skill file is missing.

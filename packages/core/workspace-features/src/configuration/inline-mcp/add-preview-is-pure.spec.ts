@@ -81,12 +81,12 @@ describe("Inline MCP server add preview purity", () => {
             );
             expect(outcome).toMatchObject({
               outcome: "previewed",
-              resolution: {
+              operationResult: {
                 description: { value: expect.stringContaining("Clients: claude-code") },
               },
             });
-            if ("resolution" in outcome) {
-              const review = JSON.stringify(outcome.resolution.description);
+            if ("operationResult" in outcome) {
+              const review = JSON.stringify(outcome.operationResult.description);
               expect(review).toContain("Authorization from SERVICE_AUTHORIZATION");
               expect(review).toContain("Inputs: SERVICE_AUTHORIZATION");
               expect(review).not.toContain("sentinel-private");
@@ -112,7 +112,7 @@ describe("Inline MCP server add preview purity", () => {
 
           expect(outcome).toMatchObject({
             outcome: "previewed",
-            resolution: {
+            operationResult: {
               name: "Add MCP server",
               units: [
                 expect.objectContaining({

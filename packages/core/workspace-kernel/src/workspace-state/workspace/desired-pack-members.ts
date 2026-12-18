@@ -15,13 +15,13 @@ import type { InstallableExtensionType } from "@agentxm/extension-model/unstable
 import type { DesiredExtensionNode, DesiredStateGraph } from "./desired-state-graph.js";
 import { desiredPackageKey } from "./desired-identity.js";
 import type { PackMemberBinding } from "../observed/extensions/projection.js";
-import type { InstalledPackRef, Scope } from "../observed/types.js";
+import type { PackMembershipRef, Scope } from "../observed/types.js";
 
 const supplyingPack = (
   graph: DesiredStateGraph,
   node: DesiredExtensionNode,
   scope: Scope,
-): InstalledPackRef | undefined => {
+): PackMembershipRef | undefined => {
   const origin = node.origins.find((candidate) => candidate.type === "pack");
   if (origin === undefined || origin.type !== "pack") return undefined;
   const pack = graph.nodes.find(

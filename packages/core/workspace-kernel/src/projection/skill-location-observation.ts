@@ -16,19 +16,19 @@ import {
   SettingsReader,
   readSkillDirectoryName,
   WorkspaceLocation,
-  type ConfiguredAgentOutcomesRequest,
+  type AgentOutputStatusRequest,
   type ConfiguredExtensionObservation,
 } from "../workspace-state/index.js";
-import type { ConfiguredAgentOutcome } from "../operations/index.js";
+import type { AgentOutputStatus } from "../operations/index.js";
 import { CodingAgentRepository } from "./agents/coding-agent-repository.js";
 import { deriveSkillOutputSources } from "./output-authority.js";
 import { nativeArtifactLocationOutcomes } from "./native-artifact-locations.js";
 
 /**
- * Observe configured skill locations and report per-extension agent outcomes for the requested
+ * Observe configured skill locations and report per-extension agent output statuses for the requested
  * state.
  */
-export const observeConfiguredSkillLocations = (request: ConfiguredAgentOutcomesRequest) =>
+export const observeConfiguredSkillLocations = (request: AgentOutputStatusRequest) =>
   Effect.gen(function* () {
     const location = yield* WorkspaceLocation;
     const path = yield* Path.Path;
@@ -177,7 +177,7 @@ export const observeConfiguredSkillLocations = (request: ConfiguredAgentOutcomes
         locationSet: locations,
         targets: observedTargets,
       });
-      const agentOutcomes = request.agentIds.map((agentId): ConfiguredAgentOutcome => {
+      const agentOutputStatuses = request.agentIds.map((agentId): AgentOutputStatus => {
         const units = nativeLocations.filter((unit) => unit.configuredConsumers.includes(agentId));
         const required = readers
           .filter((reader) => reader.agentId === agentId && reader.declaration.role === "primary")
@@ -218,7 +218,7 @@ export const observeConfiguredSkillLocations = (request: ConfiguredAgentOutcomes
           nativeUnits: units.map(nativeUnitReference),
         };
       });
-      results.set(row.name, { agentOutcomes, nativeLocations });
+      results.set(row.name, { agentOutputStatuses, nativeLocations });
     }
     return results;
   });

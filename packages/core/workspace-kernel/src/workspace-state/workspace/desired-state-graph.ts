@@ -89,10 +89,10 @@ interface DesiredExtensionNodeCommon {
 }
 
 /**
- * A node before its effective constraint is settled: what the evaluator
- * merges candidates into, and what `effectiveDesiredConstraint` reads.
+ * The evaluator merges candidates into this node before
+ * `effectiveDesiredConstraint` computes its constraint.
  */
-export type SettledExtensionNode = DesiredExtensionNodeCommon &
+export type MergedExtensionNode = DesiredExtensionNodeCommon &
   (
     | { readonly authority?: "sourced"; readonly source: string }
     | {
@@ -108,7 +108,7 @@ export type SettledExtensionNode = DesiredExtensionNodeCommon &
  * name); the range it is selected within is `constraint`, the effective
  * constraint the graph owns, or the conflict that names every contributor.
  */
-export type DesiredExtensionNode = SettledExtensionNode & {
+export type DesiredExtensionNode = MergedExtensionNode & {
   readonly constraint: Result.Result<DesiredEffectiveConstraint, DesiredConstraintConflict>;
 };
 
@@ -119,10 +119,10 @@ export const UNCONSTRAINED_DESIRED_NODE: DesiredExtensionNode["constraint"] = Re
 });
 
 /**
- * Narrow a settled node to one whose source can be resolved independently of inline
+ * Narrow a merged node to one whose source can be resolved independently of inline
  * configuration.
  */
-export const isSourcedDesiredExtension = <N extends SettledExtensionNode>(
+export const isSourcedDesiredExtension = <N extends MergedExtensionNode>(
   node: N,
 ): node is N & { readonly source: string } => node.authority !== "inline";
 
@@ -369,7 +369,7 @@ export const settleDesiredConstraint = (
  * closure only inside a graph).
  */
 export const settleDesiredNodeConstraint = (
-  node: Pick<SettledExtensionNode, "type" | "name" | "origins">,
+  node: Pick<MergedExtensionNode, "type" | "name" | "origins">,
 ): Result.Result<DesiredEffectiveConstraint, DesiredConstraintConflict> =>
   settleDesiredConstraint(
     { extensionType: node.type, name: node.name },
@@ -396,7 +396,7 @@ export const settleDesiredNodeConstraint = (
  */
 export const effectiveDesiredConstraint = (
   graph: {
-    readonly nodes: ReadonlyArray<SettledExtensionNode>;
+    readonly nodes: ReadonlyArray<MergedExtensionNode>;
     readonly mcpSourceClosures: ReadonlyArray<DesiredMcpSourceClosure>;
   },
   target: {

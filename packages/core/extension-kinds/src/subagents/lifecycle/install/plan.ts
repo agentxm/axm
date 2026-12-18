@@ -66,7 +66,7 @@ export const planSubagentInstall: (
           (node) => node.type === "subagent" && node.name === entry.ref.subagent.name,
         )?.enabled !== false;
       const outcomes = yield* subagentManager
-        .configuredAgentOutcomesForRef(entry.ref, "projected", { validateDestinations: enabled })
+        .agentOutputStatusesForRef(entry.ref, "projected", { validateDestinations: enabled })
         .pipe(
           Effect.mapError((cause) => {
             const failure = kernelFailureToStepFailure(cause);
@@ -94,7 +94,7 @@ export const planSubagentInstall: (
             path: entry.ref.subagent.name,
             scope: location.scope,
             change: installed ? "updated" : "created",
-            agentOutcomes: outcomes,
+            agentOutputStatuses: outcomes,
           },
           buildArtifact: ({ change, materialization }) =>
             Effect.succeed(
@@ -119,10 +119,10 @@ export const planSubagentInstall: (
           ...step,
           readiness: "error",
           errorMessage: `No configured runtime can realize subagent ${entry.ref.subagent.name}: ${outcomes.map((outcome) => `${outcome.agentId}: ${outcome.reason}`).join("; ")}`,
-          agentOutcomes: outcomes,
+          agentOutputStatuses: outcomes,
         } satisfies PlannedJobStep<InstallStepRequirements>;
       }
-      return { ...step, agentOutcomes: outcomes };
+      return { ...step, agentOutputStatuses: outcomes };
     }),
   );
 

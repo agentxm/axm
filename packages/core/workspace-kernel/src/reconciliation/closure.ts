@@ -163,8 +163,8 @@ export const buildReconciliationClosure = <E, R>(
       ...(args.artifact.nativeLocations ?? []),
       ...args.children.flatMap(({ step }) => step.artifact?.nativeLocations ?? []),
     ]);
-    const agentOutcomes = args.children.flatMap(
-      ({ step }) => step.agentOutcomes ?? step.artifact?.agentOutcomes ?? [],
+    const agentOutputStatuses = args.children.flatMap(
+      ({ step }) => step.agentOutputStatuses ?? step.artifact?.agentOutputStatuses ?? [],
     );
     const proposals = args.children.map(({ step }) => stepProposal(step));
     const changing = proposals.some(proposesChange);
@@ -186,7 +186,7 @@ export const buildReconciliationClosure = <E, R>(
       ...args.artifact,
       change: changing ? change : "unchanged",
       ...(members.length === 0 ? {} : { members }),
-      ...(agentOutcomes.length === 0 ? {} : { agentOutcomes }),
+      ...(agentOutputStatuses.length === 0 ? {} : { agentOutputStatuses }),
       ...(plannedNativeLocations.length === 0 ? {} : { nativeLocations: plannedNativeLocations }),
     };
     const materialPaths = args.children.flatMap(({ step }) => step.materialPaths ?? []);

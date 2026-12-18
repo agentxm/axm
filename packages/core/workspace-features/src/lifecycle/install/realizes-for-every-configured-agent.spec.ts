@@ -18,7 +18,7 @@ import { defineSpecification } from "@agentxm/specification-metadata";
 import { writeLocalSkillPackage } from "../../testing/local-packages.js";
 import { localLifecycleRows } from "./test-helpers.js";
 import { WorkspaceRecords } from "@agentxm/workspace-kernel/workspace-state";
-import { ProjectionOutputPosture } from "@agentxm/workspace-kernel/projection";
+import { ManagedOutputOverrides } from "@agentxm/workspace-kernel/projection";
 import {
   deriveOperationOutcome,
   operationNativeLocations,
@@ -184,7 +184,7 @@ describe("Install realizes the extension for configured agents", () => {
                   );
                 }
                 const outcome = preview.units
-                  .flatMap((unit) => unit.artifact?.agentOutcomes ?? [])
+                  .flatMap((unit) => unit.artifact?.agentOutputStatuses ?? [])
                   .find(
                     (item) =>
                       item.extensionType === row.type &&
@@ -243,7 +243,7 @@ describe("Install realizes the extension for configured agents", () => {
               details: true,
             });
             const observed = inventory.items.find((item) => item.name === name);
-            expect(observed?.agentOutcomes).toContainEqual(
+            expect(observed?.agentOutputStatuses).toContainEqual(
               expect.objectContaining({
                 agentId: "claude-code",
                 outcome: "blocked",
@@ -280,7 +280,7 @@ describe("Install realizes the extension for configured agents", () => {
             } else {
               expect(deriveOperationOutcome(preview.success)).toBe("previewed");
               const planned = preview.success.units
-                .flatMap((unit) => unit.artifact?.agentOutcomes ?? [])
+                .flatMap((unit) => unit.artifact?.agentOutputStatuses ?? [])
                 .find(
                   (outcome) =>
                     outcome.extensionType === row.type &&
@@ -340,7 +340,7 @@ describe("Install realizes the extension for configured agents", () => {
               expect(workspace.snapshot()).toEqual(before);
               // `axm install` offers the override without setting it.
               const apply = yield* applyInstallAcceptingExecutionChanges(request).pipe(
-                Effect.provideService(ProjectionOutputPosture, { replaceUnrecorded: false }),
+                Effect.provideService(ManagedOutputOverrides, { replaceUnrecorded: false }),
                 Effect.result,
               );
               expect(apply._tag).toBe("Failure");
@@ -372,7 +372,7 @@ describe("Install realizes the extension for configured agents", () => {
               subject: { kind: "source", source },
             });
             const applied = yield* applyInstallAcceptingExecutionChanges(request).pipe(
-              Effect.provideService(ProjectionOutputPosture, { replaceUnrecorded: true }),
+              Effect.provideService(ManagedOutputOverrides, { replaceUnrecorded: true }),
             );
             expect(deriveOperationOutcome(applied)).toBe("applied");
             expect(workspace.readFile("CLAUDE.md")).not.toContain("Foreign instructions");

@@ -72,7 +72,7 @@ import {
 import {
   AcceptedResolutionMissing,
   CanonicalPathRemovalError,
-  ConfiguredAgentOutcomesUnavailable,
+  AgentOutputStatusUnavailable,
   DesiredPackGraphIncomplete,
   InlineExtensionSourceMissing,
   InvalidAgentId,
@@ -228,7 +228,7 @@ import {
 } from "./app-error/failure-catalog.js";
 import { JsonErrorEnvelopeSchema, classifyError } from "./cli-runtime/index.js";
 import { withOperationLifecycle } from "./operation-lifecycle.js";
-import { emitOperationResolution } from "./operation-output.js";
+import { emitOperationResult } from "./operation-output.js";
 import { failureForWorkspaceScope, scopedRoutesOf } from "./root/shared/scoped-command.js";
 import { rootCommand } from "./app.js";
 import { makeSpecWorkspace } from "./test-support/install-harness.js";
@@ -435,10 +435,10 @@ const representatives: Representatives = {
     new MaterializedTreeInvalid({ root: "/w/pkg", reason: "symlink is not allowed: src/link" }),
   ],
   PathTraversalDetected: [new PathTraversalDetected({ path: "/outside" })],
-  ConfiguredAgentOutcomesUnavailable: [
-    new ConfiguredAgentOutcomesUnavailable({
+  AgentOutputStatusUnavailable: [
+    new AgentOutputStatusUnavailable({
       category: "unavailable",
-      detail: "Agent outcomes could not be read.",
+      detail: "Agent output statuses could not be read.",
       suggestions: [{ description: "Retry." }],
     }),
   ],
@@ -1055,15 +1055,18 @@ const planView = (failure: WorkspaceFailure, scope: WorkspaceScope) =>
     const workspace = planWorkspaces[scope];
     const log = workspace.streams?.log ?? [];
     const written = log.length;
-    const { resolution, emitted } = yield* withOperationLifecycle(
+    const { operationResult, emitted } = yield* withOperationLifecycle(
       { mode: "apply", planName: "Render a failure" },
       Effect.gen(function* () {
         const candidate = yield* prepareExecutionCandidate(
           failingPlan(workspaceFailureToStepFailure(failure)),
         );
-        const resolution = yield* resolveExecutionCandidate(candidate, preapprovedPlanExecution);
-        const emitted = yield* emitOperationResolution(resolution);
-        return { resolution, emitted };
+        const operationResult = yield* resolveExecutionCandidate(
+          candidate,
+          preapprovedPlanExecution,
+        );
+        const emitted = yield* emitOperationResult(operationResult);
+        return { operationResult, emitted };
       }),
     ).pipe(workspace.provide);
     const stdout = log
@@ -1081,7 +1084,7 @@ const planView = (failure: WorkspaceFailure, scope: WorkspaceScope) =>
       problemCode: operation?.problem?.code,
       metadata: operation?.metadata,
       retryable: operation?.retryable,
-      inputs: resolution.failure?.inputs,
+      inputs: operationResult.failure?.inputs,
       suggestions: document.suggestions ?? [],
     } satisfies OperatorView;
   });

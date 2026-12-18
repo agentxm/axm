@@ -18,6 +18,45 @@ This corpus does not use **namespace** as a synonym for a handle, an FQN's
 owner scope, or a command group. Formal external meanings, such as the Package
 URL namespace component or a repository namespace, remain unchanged.
 
+## Workspace state
+
+A **workspace extension key** combines scope, extension type and local name.
+It identifies a record in one workspace. Two local MCP connections can share
+a source and a locked version while keeping different keys.
+
+| Term      | What it tells you                                                                      |
+| --------- | -------------------------------------------------------------------------------------- |
+| Declared  | A workspace setting or pack manifest explicitly names the extension.                   |
+| Desired   | A direct declaration or a pack route includes the extension in the workspace.          |
+| Enabled   | The effective activation choice calls for the extension to be active.                  |
+| Locked    | The lockfile records an entry for this extension.                                      |
+| Observed  | Inspection found a particular occurrence at a particular location.                     |
+| Installed | Extension content is present locally. Presence alone says nothing about its integrity. |
+| Managed   | AXM has authority over the specific content or output in question.                     |
+| Current   | The observed state matches the expected state for the check performed.                 |
+
+These properties can vary independently. For example, a disabled skill
+can still be desired through a pack and have a lockfile entry even after
+someone removes its local files. If inspection cannot read the directory,
+presence is unknown.
+
+**Direct membership** comes from a workspace declaration that includes an
+extension. **Pack membership** comes from a pack that supplies it. An extension
+can have both, and more than one pack can supply it. A preference that disables
+a pack member does not add a direct route. See
+[workspace inventory](workspace/overview.md#local-inventory).
+
+## Operation result
+
+**Resolution** selects a concrete version or immutable content identity from
+a source. An **operation result** records what AXM proposed or did, including
+the result for each unit of work. The **outcome** is the verdict derived from
+that result, for example `applied`, `partial` or `blocked`.
+
+An update that keeps the same selection can finish without inspecting local
+files. Its result says whether an update was needed. [Sync](commands/sync.md)
+checks which managed outputs need to change.
+
 ## Diagnostic ID
 
 The UUID a failed invocation prints to identify its retained local diagnostic
@@ -59,9 +98,9 @@ accepted resolution alone does not create a desired root.
 The generated, committed `axm.lock` project state (or user-scope
 `axm.lock`) that records accepted external resolutions, package-tree
 integrity, provenance, complete acquired-Pack dependency declarations, and the
-generation currency and last-written digests of projections. Configured Packs
+generation currency and last-written digests of managed outputs. Configured Packs
 use matching accepted declarations to derive member routes; settings still
-establish roots and activation. A lock row alone never establishes projection
+establish roots and activation. A lock row alone never establishes output
 ownership or physical cleanup authority.
 
 ## Authoring inventory
@@ -80,10 +119,11 @@ configured external source.
 
 ## Canonical extension content
 
-The local extension content from which AXM derives agent projections. It may be
-workspace-authored, installed from an external source, or supplied with AXM. A
-projection is not an additional canonical copy, and the content need not remain
-byte-identical to the extension archive from which it was installed.
+The local extension content from which AXM derives agent outputs. It may be
+workspace-authored, installed from an external source, or supplied with AXM. The
+canonical copy may differ from the extension archive it came from. A managed
+output can link to canonical content or contain a generated copy. The output
+path alone grants no editing authority.
 
 Inline MCP definitions and workspace capability configuration are
 authoritative settings, not canonical extension content. AXM does not create a
@@ -95,6 +135,11 @@ A coding agent selected in workspace settings to receive AXM-managed outputs.
 An agent may be supported by AXM or detected on the machine without being
 configured for the workspace. Detection and support do not create configuration
 or grant authority over the agent's native files.
+
+**Agent output status** describes the output AXM plans or observes for an
+extension and agent. **Runtime readiness** describes whether the agent can
+use the extension. A matching MCP entry can still require sign-in. See
+[agent capabilities and evidence](workspace/agents.md#evidence-and-product-identity).
 
 ## Contributor set
 
@@ -145,13 +190,15 @@ authoritative.
 
 ## Projection
 
-An output unit derived from desired workspace state, whether from canonical
-extension content or, as with inline MCP entries and instruction aliases,
-directly from workspace configuration. Native MCP and Hook projections follow
+The process of deriving managed outputs from desired workspace state.
+For example, AXM projects enabled rules into a managed region of an
+instruction file. A projection plan describes how to update that region.
+
+MCP and hook outputs follow
 [declaration authority](workspace/managed-file-ownership.md#native-declaration-authority).
-Other projections are authorized by the desired graph and their planned native
-location; occupying an expected path does not establish ownership. Projection facts establish currency
-independently of the authority to change a unit.
+Other outputs require the desired graph and planned native location to
+authorize the change. Finding a file at that location proves neither
+ownership nor permission to change it. AXM checks currency separately.
 
 ## Source
 

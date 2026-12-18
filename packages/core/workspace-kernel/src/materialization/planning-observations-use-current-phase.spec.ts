@@ -128,7 +128,7 @@ it.effect(
             yield* fs.writeFileString(marker, "external edit");
             yield* fs.writeFileString(`${root}/axm.json`, settingsWithSource("edited"));
             expect(yield* sourceNames(phaseSettings)).toContain("original");
-            expect(yield* facts.projectionFacts).toEqual([]);
+            expect(yield* facts.managedOutputFacts).toEqual([]);
             expect(yield* manager.isInstalled({ target: { type: "hook", name: "missing" } })).toBe(
               false,
             );
@@ -144,7 +144,7 @@ it.effect(
         yield* workspaceQuery(
           Effect.gen(function* () {
             expect(yield* sourceNames(yield* SettingsReader)).toContain("edited");
-            yield* facts.projectionFacts;
+            yield* facts.managedOutputFacts;
           }),
         );
         expect(seen).toEqual(["original", "original", "external edit", "external edit"]);
@@ -154,7 +154,7 @@ it.effect(
         yield* workspaceQuery(
           Effect.gen(function* () {
             const proposed = yield* DesiredStateReader.graph;
-            yield* facts.projectionFactsForGraph(proposed);
+            yield* facts.managedOutputFactsForGraph(proposed);
             expect(suppliedGraphs.slice(-2)).toEqual([
               { desiredGraph: proposed },
               { desiredGraph: proposed },

@@ -51,7 +51,7 @@ expected state effects, and blocker facts in human and structured output.
 Apply revalidates those authority facts inside the workspace transaction. A
 changed settings entry, owning pack, manifest identity, accepted pack evidence,
 or constraint aborts the stale plan before the member step runs. The member
-resolution, canonical content, and projections then commit together or roll
+resolution, canonical content, and managed outputs then commit together or roll
 back together, while owner pack roots and manifests remain unchanged.
 
 ## Selected changes

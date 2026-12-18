@@ -23,12 +23,12 @@ import {
   type CommandInvocationArgument,
   type PlanExecution,
   type RequestedPlanIntent,
-  type ResolvedUnit,
+  type UnitResult,
   type PlanPolicyId,
   namedPolicyRecoverySuggestions,
 } from "@agentxm/workspace-kernel/operations";
 import {
-  ProjectionOutputPosture,
+  ManagedOutputOverrides,
   REPLACE_UNRECORDED_FLAG,
 } from "@agentxm/workspace-kernel/projection";
 import { AppError, makeAppError } from "../../app-error/index.js";
@@ -186,7 +186,7 @@ export const retrySuggestion = (
 };
 
 /** The extension a ledger unit is about, read from its planned step key. */
-const typedUnit = (unit: ResolvedUnit<unknown>) => extensionFromStepKey(unit.id);
+const typedUnit = (unit: UnitResult<unknown>) => extensionFromStepKey(unit.id);
 
 const INSTALL_SELECTION_FLAGS = new Set([
   "--all",
@@ -207,7 +207,7 @@ const isInstallSelection = (argument: CommandInvocationArgument): boolean =>
  */
 export const narrowInstallSelection = (
   recovery: CommandInvocation,
-  unsettled: ReadonlyArray<ResolvedUnit<unknown>>,
+  unsettled: ReadonlyArray<UnitResult<unknown>>,
 ): CommandInvocation => {
   const units = unsettled.map(typedUnit);
   if (
@@ -242,7 +242,7 @@ export const narrowInstallSelection = (
  */
 export const narrowUpdateNames = (
   recovery: CommandInvocation,
-  unsettled: ReadonlyArray<ResolvedUnit<unknown>>,
+  unsettled: ReadonlyArray<UnitResult<unknown>>,
 ): CommandInvocation => {
   const units = unsettled.map(typedUnit);
   if (unsettled.length === 0 || !units.every((unit) => unit !== undefined)) return recovery;
@@ -270,7 +270,7 @@ export const withUnrecordedOutputRecovery =
         failure instanceof AppError && failure.problem?.code === "projection-output-unrecorded",
       (failure) =>
         Effect.gen(function* () {
-          const posture = yield* ProjectionOutputPosture;
+          const posture = yield* ManagedOutputOverrides;
           if (!(failure instanceof AppError) || posture.replaceUnrecorded !== false)
             return yield* Effect.fail(failure);
           const existing = failure.suggestions ?? [];

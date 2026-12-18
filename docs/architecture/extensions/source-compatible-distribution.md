@@ -145,7 +145,7 @@ Source links are evaluated within the package root. A link that escapes that
 root cannot be materialized as part of the selected package. Projection links
 have a separate ownership purpose and remain governed by native placement rules.
 
-Native activation uses existing supported component projections and bounded
+Native activation uses existing supported component outputs and bounded
 major-host integration. Preserved unknown extensions are not advertised as
 active capabilities. Repository-maintenance instruction files are fetched only
 as content; their presence does not promote them into consumer instructions.

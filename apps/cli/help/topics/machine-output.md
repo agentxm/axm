@@ -148,9 +148,14 @@ the workspace already accepts.
 
 For `axm update`, `unchanged` means the selected resolution and intent need
 no change. Neither that result nor the absence of
-`agentOutcomes` certifies package integrity or agent health. Use
+`agentOutputStatuses` certifies package integrity or agent health. Use
 `axm check` for diagnostics and `axm sync --preview --fail-on-change --json`
 for a convergence assertion.
+
+In targeted update results, `effects.managedOutputs` describes the expected
+effect on agent files and configuration. Source switches report their
+`managedOutputs` separately from changes to the selected source.
+`axm check` returns the inspection evidence in `managedOutputs`.
 
 For a replacement, `ready` means the planning checks passed. A Registry
 release digest cannot establish the permissions of the files inside the
@@ -184,7 +189,7 @@ authorization, not historical ownership. Hook addresses identify the settings ke
 and selected canonical script roots. `retained` does not mean execution stopped.
 A Rules or Knowledge region uses `proof: "planned-instruction-target"`: the
 region sits in the instruction file the selected scope's settings plan.
-Instruction copies use `recorded-instruction-copy` (a recorded projection row)
+Instruction copies use `recorded-instruction-copy` (a recorded managed output)
 or `identical-instruction-copy` (an unrecorded copy whose bytes equal the
 render), and Subagent files use `declared-native-path`. When AXM keeps a
 whole-file output instead of deleting it, the step warning says why: it was
@@ -206,13 +211,19 @@ selected items; `totalCount` precedes the lifecycle filter.
 
 Inventory items carry identity, scope, management, installed/enabled state,
 source, and separate configured/observed agent sets. Ordinary listing does not
-perform detailed native inspection. `management` is `configured`, `implicit`,
-`leftover`, `undeclared`, or `unmanaged`; the counts use these same keys.
+perform detailed native inspection. `management` is `direct`, `pack`,
+`leftover`, `undeclared`, or `unmanaged`. Counts use these same keys.
+An extension declared directly and supplied by a pack counts once as
+`direct`. Its `packOrigins` still identify the packs that include it.
 Discriminated source objects preserve acquisition authority and locator
 separately from local names. Explicit remote filters retain assessment coverage.
 
 In list and show, `agents.configured` and `agents.observed` each contain
 distinct agent IDs. Use native location records for physical evidence.
+For MCP connections, `show` separates configuration validity, the
+`outputCheck` against the agent's settings, and runtime readiness.
+A match can still require the user to sign in. The `runtime` value
+`not-checked` means AXM did not run the server.
 In list, `installed: null` means presence is unknown. An inspection with
 `state: "not-requested"` makes no claim about native health.
 
@@ -235,13 +246,15 @@ retention, native placement, and runtime coverage directly. Multiple requests
 retain their input order and individual resolution/code; a missing or ambiguous
 selection never discards resolved siblings. Unknown facts remain explicit.
 
-When available, per-agent `agentOutcomes` in inspection and mutation results carry
-`extensionType`, `name`, `agentId`, `outcome`, `reasonCode`, and `reason`.
+`agentOutputStatuses` describes the output AXM plans or observes for each agent.
+Each entry includes `agentId`, `outcome`, `reasonCode`, and `reason`. Standalone
+entries include `extensionType` and `name`. In `axm show`, the enclosing item
+supplies the extension identity.
 Outcomes are `projected`, `current`, `not-applicable`, `unsupported`, `blocked`,
-or `failed`. `reasonCode` uses `ConfiguredAgentReasonCodeSchema`, exported by
-`axm.sh/runtime` with `ConfiguredAgentOutcomeSchema`. Feature-specific hook and
+or `failed`. `reasonCode` uses `AgentOutputReasonCodeSchema`, exported by
+`axm.sh/runtime` with `AgentOutputStatusSchema`. Feature-specific hook and
 runtime evidence remains alongside those common facts. Native-unit addresses
-are structured objects; consumers never parse internal encoded map keys.
+are structured objects. Consumers never parse internal encoded map keys.
 
 Native file readback establishes what was written. An agent's runtime may
 select a different configuration, so its availability remains `unverified`
@@ -530,7 +543,7 @@ Envelope documents use `type`; kernel lifecycle unions and diagnostic
 `OperationStarted` (`operationId`, `name`, `mode`), `PhaseStarted` (`phase`:
 `resolution`, `planning`, `preview`, `confirmation`, `validation`,
 `acquisition`, `apply`, `verification`, or `restoration`), `UnitStarted` and `UnitResolved` (`unitId`, `label`, `index`,
-optional `total`). A resolved plan step carries its `proposal` and `state`.
+optional `total`). Each unit result carries its `proposal` and `state`.
 A successful observation reports `completed`. A resolved event can carry a
 `failure` with the `category` and `detail` its producer settled with when that
 state is `failed` or `blocked`. Other events include `UnitProgress`

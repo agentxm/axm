@@ -2,8 +2,8 @@
  * Operation journal — the invocation-scoped record of a plan-family
  * operation's progress.
  *
- * The resolution boundary writes the frozen candidate's facts at planning,
- * records each phase transition, and records per-unit started and resolved
+ * The executor writes the frozen candidate's facts at planning,
+ * records each phase transition, and records per-unit start and completion
  * facts as execution reaches them — settlement is recorded before the next
  * interruptible boundary. When an external termination request interrupts the
  * invocation, the lifecycle wrapper reads this journal to resolve the
@@ -24,7 +24,7 @@ import * as Context from "effect/Context";
 import type { CompletedJobStep, OperationPresentation, PlanRiskCondition } from "./plan.js";
 import type { ReleaseAgeOperationEvidence } from "./evidence.js";
 import type { OperationPrecondition } from "./plan.js";
-import type { OperationAtomicity, OperationPhase, ResolvedUnit } from "./operation-resolution.js";
+import type { OperationAtomicity, OperationPhase, UnitResult } from "./operation-result.js";
 
 export interface OperationJournalState {
   /** Bounded timing facts only; no unit names or descriptions leave the journal. */
@@ -43,18 +43,18 @@ export interface OperationJournalState {
   readonly preconditions?: ReadonlyArray<OperationPrecondition>;
   readonly riskConditions?: ReadonlyArray<PlanRiskCondition>;
   /** Units of the frozen candidate, in planned states. */
-  readonly plannedUnits: ReadonlyArray<ResolvedUnit<unknown>>;
+  readonly plannedUnits: ReadonlyArray<UnitResult<unknown>>;
   /** The lifecycle phase the invocation had reached when last recorded. */
   readonly phase: OperationPhase;
   /** Ids of units whose run began, in start order. */
   readonly startedUnitIds: ReadonlyArray<string>;
   /**
-   * Settlement facts, recorded the moment each unit resolved — before any
+   * Completed steps, recorded the moment each unit finished — before any
    * interruptible boundary — in execution order. A started unit missing here
    * is in flight: its durable effects are restored by the closure's rollback
    * or unknown, never "not attempted".
    */
-  readonly resolved: ReadonlyArray<CompletedJobStep<unknown>>;
+  readonly completedSteps: ReadonlyArray<CompletedJobStep<unknown>>;
   /** True while the apply runs inside a restoring (closure-atomic) guard. */
   readonly restoresOnFailure: boolean;
 }
@@ -116,10 +116,13 @@ export const appendStartedUnit = (unitId: string): Effect.Effect<void, never, Op
   }));
 
 /** Record one unit's settlement fact. */
-export const appendResolvedUnit = (
+export const appendCompletedStep = (
   step: CompletedJobStep<unknown>,
 ): Effect.Effect<void, never, OperationJournal> =>
-  updateOperationJournal((state) => ({ ...state, resolved: [...state.resolved, step] }));
+  updateOperationJournal((state) => ({
+    ...state,
+    completedSteps: [...state.completedSteps, step],
+  }));
 
 /** Read the current journal state, or None before the operation has recorded its first state. */
 export const getOperationJournal: Effect.Effect<

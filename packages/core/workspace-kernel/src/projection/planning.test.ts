@@ -14,7 +14,7 @@ import {
   unobservedProjectionPlans,
   withObservedProjectionPlans,
 } from "./planning.js";
-import type { ProjectionUnitObservation } from "./units.js";
+import type { ManagedOutputObservation } from "./units.js";
 
 const incompleteGraph: DesiredStateGraph = {
   nodes: [],
@@ -127,7 +127,7 @@ describe("observed projection plans", () => {
             counts.observed++;
             return options.failing === true
               ? Effect.fail(`${targetFile} cannot be realized`)
-              : Effect.succeed<ProjectionUnitObservation>({
+              : Effect.succeed<ManagedOutputObservation>({
                   unitId: "skill:agent-skill-directory",
                   path: targetFile,
                   present: true,

@@ -134,7 +134,7 @@ describe("Update reacquisition", () => {
             candidate,
             preapprovedPlanExecution,
           );
-          expect(result.resolution.blocking?.class).toBe("stale-candidate");
+          expect(result.operationResult.blocking?.class).toBe("stale-candidate");
           expect(result.installedSkills).toEqual([]);
           expect(workspace.snapshot()).toEqual(intervening);
         }),
@@ -213,7 +213,7 @@ describe("Update reacquisition", () => {
               expect(
                 ordinary.units.map((unit) => [
                   unit.state,
-                  unit.agentOutcomes,
+                  unit.agentOutputStatuses,
                   unit.artifact?.nativeLocations,
                   unit.message,
                 ]),

@@ -13,7 +13,7 @@ import {
 import { KnowledgeManager, RuleManager } from "@agentxm/workspace-kernel/materialization";
 import {
   captureAgentOutputAuthority,
-  projectionUnitPath,
+  managedOutputPath,
   reconcileNativeManagedRegion,
   resolveInstructionsConfig,
 } from "@agentxm/workspace-kernel/projection";
@@ -54,7 +54,7 @@ export const prepareAdoptInstructionRegion = Effect.fn("Instructions.prepareAdop
       Option.isSome(config) && config.value !== false ? config.value : undefined,
     ).fileName;
     const file = path.resolve(location.baseDir, fileName);
-    const displayPath = yield* projectionUnitPath(location.baseDir, file).pipe(
+    const displayPath = yield* managedOutputPath(location.baseDir, file).pipe(
       Effect.mapError((cause) =>
         fail("The planned instruction target is not inside the workspace", cause),
       ),
@@ -73,7 +73,7 @@ export const prepareAdoptInstructionRegion = Effect.fn("Instructions.prepareAdop
     if (state.state !== "complete")
       return yield* fail("Instruction region adoption requires one complete, well-formed region");
     // Reading the rows decodes the lockfile, so a newer lockfile refuses here.
-    yield* accepted.projectionRows(request.region);
+    yield* accepted.managedOutputRows(request.region);
     const authority = yield* captureAgentOutputAuthority();
     const owners =
       request.region === "rules"

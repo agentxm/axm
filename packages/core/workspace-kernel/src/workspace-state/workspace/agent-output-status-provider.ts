@@ -1,8 +1,8 @@
-import type { ProjectionRowChange } from "../desired/lockfile/projections.js";
+import type { ManagedOutputRowChange } from "../desired/lockfile/projections.js";
 import type { WorkspaceReadViewReaders } from "./read-contracts.js";
 export type { WorkspaceReadViewReaders } from "./read-contracts.js";
 /**
- * Configured-agent-outcomes provider port.
+ * Agent output status provider port.
  *
  * Current native observations refine the generic lifecycle derivation. Missing
  * evidence for an enabled target fails closed; disabled/absent targets retain
@@ -18,7 +18,7 @@ import type * as Option from "effect/Option";
 import type { ExtensionType } from "@agentxm/extension-model/unstable/extensions/common";
 import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
 import type { SuggestedAction } from "@agentxm/registry-protocol/unstable/suggested-action";
-import type { ConfiguredAgentOutcome, ErrorCode } from "../../operations/index.js";
+import type { AgentOutputStatus, ErrorCode } from "../../operations/index.js";
 import type { NativeLocationOutcome } from "../../locations/index.js";
 import type { DesiredExtensionNode, DesiredStateGraph } from "./desired-state-graph.js";
 import type { AcceptedCanonicalObservation } from "./accepted-canonical-ref.js";
@@ -26,16 +26,14 @@ import type { CanonicalObservation, CapturedManifest } from "./canonical-observa
 import type { LockEntry } from "./lock-entry.js";
 import type { WorkspaceLayout } from "./layout.js";
 import type { WorkspaceReadPhase } from "./read-phase.js";
-import { configuredAgentLifecycleOutcomes } from "../../agent-adapters/index.js";
+import { deriveAgentOutputStatuses } from "../../agent-adapters/index.js";
 
 /**
  * A provider could not produce its outcomes. The implementation owns the
  * category and wording at construction; consumers transport the failure into
  * their own reporting envelope without re-rendering it.
  */
-export class ConfiguredAgentOutcomesUnavailable extends Data.TaggedError(
-  "ConfiguredAgentOutcomesUnavailable",
-)<{
+export class AgentOutputStatusUnavailable extends Data.TaggedError("AgentOutputStatusUnavailable")<{
   readonly category: ErrorCode;
   readonly detail: string;
   readonly suggestions?: ReadonlyArray<SuggestedAction>;
@@ -44,32 +42,32 @@ export class ConfiguredAgentOutcomesUnavailable extends Data.TaggedError(
 
 export interface ConfiguredExtensionObservation {
   /** Current shared files whose generation would change solely with membership. */
-  readonly retainedRows?: ReadonlyArray<ProjectionRowChange>;
-  readonly agentOutcomes: ReadonlyArray<ConfiguredAgentOutcome>;
+  readonly retainedRows?: ReadonlyArray<ManagedOutputRowChange>;
+  readonly agentOutputStatuses: ReadonlyArray<AgentOutputStatus>;
   readonly nativeLocations: ReadonlyArray<NativeLocationOutcome>;
 }
 
 type ConfiguredExtensionObservationsForRequest = (
-  request: ConfiguredAgentOutcomesRequest,
+  request: AgentOutputStatusRequest,
 ) => Effect.Effect<
   ReadonlyMap<string, ConfiguredExtensionObservation>,
-  ConfiguredAgentOutcomesUnavailable
+  AgentOutputStatusUnavailable
 >;
 
-export interface ConfiguredAgentOutcomesProviderService {
+export interface AgentOutputStatusProviderService {
   readonly byExtensionType: Partial<
     Record<ExtensionType, ConfiguredExtensionObservationsForRequest>
   >;
 }
 
-export class ConfiguredAgentOutcomesProvider extends Context.Service<
-  ConfiguredAgentOutcomesProvider,
-  ConfiguredAgentOutcomesProviderService
+export class AgentOutputStatusProvider extends Context.Service<
+  AgentOutputStatusProvider,
+  AgentOutputStatusProviderService
 >()(
-  "@agentxm/workspace-kernel/workspace-state/workspace/configured-agent-outcomes-provider/ConfiguredAgentOutcomesProvider",
+  "@agentxm/workspace-kernel/workspace-state/workspace/agent-output-status-provider/AgentOutputStatusProvider",
 ) {}
 
-export interface ConfiguredAgentOutcomesRequest {
+export interface AgentOutputStatusRequest {
   /** Complete prepared graph when observing a closure before independent closures settle. */
   readonly desiredGraph?: DesiredStateGraph;
   /** Stable phase readers, supplied before the native observer composes its owners. */
@@ -109,15 +107,15 @@ export interface ConfiguredAgentOutcomesRequest {
 }
 
 /** Generic outcomes for all rows in one requested extension family. */
-export const genericConfiguredAgentOutcomes = (
-  request: ConfiguredAgentOutcomesRequest,
-): ReadonlyMap<string, ReadonlyArray<ConfiguredAgentOutcome>> =>
+export const genericAgentOutputStatuses = (
+  request: AgentOutputStatusRequest,
+): ReadonlyMap<string, ReadonlyArray<AgentOutputStatus>> =>
   new Map(
     request.rows.map(
       (row) =>
         [
           row.name,
-          configuredAgentLifecycleOutcomes({
+          deriveAgentOutputStatuses({
             type: request.type,
             name: row.name,
             agentIds: request.agentIds,
@@ -135,20 +133,20 @@ export const genericConfiguredAgentOutcomes = (
 
 /** Resolve a type's rows with at most one manager read. Provider failures stay typed. */
 export const resolveConfiguredExtensionObservations = (
-  provider: ConfiguredAgentOutcomesProviderService,
-  request: ConfiguredAgentOutcomesRequest,
+  provider: AgentOutputStatusProviderService,
+  request: AgentOutputStatusRequest,
 ): Effect.Effect<
   ReadonlyMap<string, ConfiguredExtensionObservation>,
-  ConfiguredAgentOutcomesUnavailable
+  AgentOutputStatusUnavailable
 > =>
   Effect.gen(function* () {
     if (request.rows.length === 0) return new Map<string, ConfiguredExtensionObservation>();
     const generic = new Map<string, ConfiguredExtensionObservation>(
-      [...genericConfiguredAgentOutcomes(request)].map(
-        ([name, agentOutcomes]) =>
+      [...genericAgentOutputStatuses(request)].map(
+        ([name, agentOutputStatuses]) =>
           [
             name,
-            { agentOutcomes, nativeLocations: [] } satisfies ConfiguredExtensionObservation,
+            { agentOutputStatuses, nativeLocations: [] } satisfies ConfiguredExtensionObservation,
           ] as const,
       ),
     );
@@ -162,7 +160,7 @@ export const resolveConfiguredExtensionObservations = (
           if (baseline !== undefined)
             generic.set(row.name, {
               nativeLocations: [],
-              agentOutcomes: baseline.agentOutcomes.map((outcome) => ({
+              agentOutputStatuses: baseline.agentOutputStatuses.map((outcome) => ({
                 ...outcome,
                 outcome: "blocked",
                 reasonCode: "native-observation-unavailable",
@@ -173,10 +171,10 @@ export const resolveConfiguredExtensionObservations = (
         if (facts !== undefined)
           generic.set(row.name, {
             ...facts,
-            agentOutcomes:
+            agentOutputStatuses:
               row.targetState === "enabled"
-                ? facts.agentOutcomes
-                : (generic.get(row.name)?.agentOutcomes ?? []),
+                ? facts.agentOutputStatuses
+                : (generic.get(row.name)?.agentOutputStatuses ?? []),
           });
       }
       return generic;
@@ -185,7 +183,7 @@ export const resolveConfiguredExtensionObservations = (
       for (const [name, baseline] of generic)
         generic.set(name, {
           ...baseline,
-          agentOutcomes: baseline.agentOutcomes.map((outcome) =>
+          agentOutputStatuses: baseline.agentOutputStatuses.map((outcome) =>
             outcome.outcome === "current" || outcome.outcome === "projected"
               ? {
                   ...outcome,

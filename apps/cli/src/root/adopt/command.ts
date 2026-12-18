@@ -5,7 +5,7 @@ import { AdoptExtension, adoptExtensionPlanName } from "@agentxm/workspace-featu
 
 import { withArgvTracking } from "../../cli-runtime/index.js";
 import { failureToAppError } from "../../app-error/conversions.js";
-import { emitOperationResolution } from "../../operation-output.js";
+import { emitOperationResult } from "../../operation-output.js";
 import { withRuntime, withWorkspace } from "../../runtime.js";
 import {
   previewCapabilityFlag,
@@ -37,10 +37,10 @@ const handleAdoptBody = Effect.fn("Adopt.handle")(function* (args: AdoptHandlerA
     { preview: args.preview },
     [args.fqn],
   );
-  const resolution = yield* AdoptExtension.previewOrApply(candidate, execution).pipe(
+  const operationResult = yield* AdoptExtension.previewOrApply(candidate, execution).pipe(
     Effect.mapError(failureToAppError),
   );
-  yield* emitOperationResolution(resolution, { recovery });
+  yield* emitOperationResult(operationResult, { recovery });
 });
 
 const config = {

@@ -149,7 +149,7 @@ export type SyncFixture = ReturnType<typeof makeSyncFixture>;
 export type SyncOutcome =
   | {
       readonly _tag: "Resolved";
-      readonly resolution: Effect.Success<ReturnType<typeof SyncWorkspace.previewOrApply>>;
+      readonly operationResult: Effect.Success<ReturnType<typeof SyncWorkspace.previewOrApply>>;
     }
   | { readonly _tag: "AlreadyReconciled"; readonly message: string };
 
@@ -162,7 +162,7 @@ const resolveSync = (request: SyncWorkspaceRequest, execution: PlanExecution) =>
     const settled: SyncWorkspaceCandidate = candidate;
     return {
       _tag: "Resolved",
-      resolution: yield* SyncWorkspace.previewOrApply(settled, execution),
+      operationResult: yield* SyncWorkspace.previewOrApply(settled, execution),
     } satisfies SyncOutcome;
   });
 
@@ -195,7 +195,7 @@ export const withdrawMcpServer = (name: string) =>
     return yield* UninstallExtensions.previewOrApply(candidate, preapprovedPlanExecution);
   });
 
-/** The resolution an example expected a reconciliation to produce. */
+/** The operation result an example expects from sync. */
 export const expectResolved = (
   outcome: SyncOutcome,
 ): Effect.Success<ReturnType<typeof SyncWorkspace.previewOrApply>> => {
@@ -204,7 +204,7 @@ export const expectResolved = (
       `Expected the reconciliation to resolve an operation, but the workspace was already reconciled: ${outcome.message}`,
     );
   }
-  return outcome.resolution;
+  return outcome.operationResult;
 };
 
 // -----------------------------------------------------------------------------

@@ -39,7 +39,7 @@ import {
   type CodingAgentRepositoryService,
 } from "./agents/coding-agent-repository.js";
 import type { NativeLocationOutcome } from "../locations/index.js";
-import type { ConfiguredAgentOutcome, JobStepArtifactTarget } from "../operations/index.js";
+import type { AgentOutputStatus, JobStepArtifactTarget } from "../operations/index.js";
 import { observeConfiguredSkillLocations } from "./skill-location-observation.js";
 import { inspectDesiredMcpServer } from "./mcps/inspection.js";
 import type {
@@ -90,7 +90,7 @@ type MaterializationObservation<E> = Effect.Effect<
   {
     readonly current: boolean;
     readonly nativeLocations: ReadonlyArray<NativeLocationOutcome>;
-    readonly agentOutcomes?: ReadonlyArray<ConfiguredAgentOutcome>;
+    readonly agentOutputStatuses?: ReadonlyArray<AgentOutputStatus>;
     /** Planned whole-file writes, with how each replaced file compares with AXM's last write. */
     readonly targets?: ReadonlyArray<JobStepArtifactTarget>;
   },
@@ -157,9 +157,9 @@ export const observeMaterializationCurrency = <E>({
         .pipe(
           Effect.map((observation) => ({
             current: false,
-            ...(observation.agentOutcomes === undefined
+            ...(observation.agentOutputStatuses === undefined
               ? {}
-              : { agentOutcomes: observation.agentOutcomes }),
+              : { agentOutputStatuses: observation.agentOutputStatuses }),
             ...(observation.targets === undefined ? {} : { targets: observation.targets }),
             nativeLocations: (observation.nativeLocations ?? []).map(
               (unit): NativeLocationOutcome => {
@@ -197,9 +197,9 @@ export const observeMaterializationCurrency = <E>({
               ...(subagentSourceRoot === undefined ? {} : { sourceRoot: subagentSourceRoot }),
             })
             .pipe(
-              Effect.map(({ current, nativeLocations, agentOutcomes, targets }) => ({
+              Effect.map(({ current, nativeLocations, agentOutputStatuses, targets }) => ({
                 current,
-                ...(agentOutcomes === undefined ? {} : { agentOutcomes }),
+                ...(agentOutputStatuses === undefined ? {} : { agentOutputStatuses }),
                 ...(targets === undefined ? {} : { targets }),
                 nativeLocations: nativeLocations ?? [],
               })),

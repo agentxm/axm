@@ -27,7 +27,7 @@ The workspace model owns:
 - authority and ownership for canonical extension content, inline
   configuration, and managed outputs;
 - reachability and retention across direct and Pack-derived routes;
-- the relationship between authoritative lock state, content, and projections;
+- the relationship between authoritative lock state, content, and managed outputs;
   and
 - safety boundaries for changes within one workspace scope.
 
@@ -88,7 +88,7 @@ content.
 | Workspace configuration     | Records the user's explicit, durable choices in [settings](settings.md).                     |
 | Desired state               | Describes desired extensions, activation, agents, and workspace capabilities.                |
 | Authoritative lock state    | Records accepted immutable external resolutions and provenance; see [Lockfile](lockfile.md). |
-| Canonical extension content | Holds authored, acquired, or bundled content from which projections are produced.            |
+| Canonical extension content | Holds authored, acquired, or bundled content from which managed outputs are produced.        |
 | Inline configuration        | Authoritatively defines a managed capability directly in settings.                           |
 | Managed outputs             | Present desired capabilities in agent or workspace-native surfaces.                          |
 | Observed content            | Records what exists without implying desired state or authority.                             |
@@ -104,8 +104,11 @@ lock-state obligation).
 
 ### Local inventory
 
-Workspace records combine observations by scope, extension type and local
-name. The desired graph distinguishes direct and Pack ownership. An accepted
+A [workspace extension key](../glossary.md#workspace-state) groups observations by
+scope, extension type and local name. The desired graph retains every direct
+and pack route. Inventory counts a record with both routes once under `direct`
+and lists the packs that also supply it. A record supplied only by packs
+counts once under `pack`. An accepted
 resolution contributes source and version evidence. Neither a lock row nor a
 configured agent proves that a file exists or that an agent can use it.
 
@@ -121,7 +124,7 @@ filters. Ordinary inventory stays local. A failed observation can leave
 presence unknown. Only a positive absence observation supports a missing
 content finding. Show and check retain subject-level evidence and coverage,
 including unresolved requests and competing claims that an inventory row
-cannot settle. Sync inspects the material and projections required to prove
+cannot settle. Sync inspects the material and managed outputs required to prove
 convergence.
 
 ## Authority across workspace surfaces
@@ -170,7 +173,7 @@ User scope mirrors the project workspace contract under `~/.axm/workspace/`:
 `axm.json`, `axm.lock`, `agent_extensions/`, and `.axm/` runtime state.
 It has no authored type roots; user-authored `workspace` sources and authoring
 commands are project-only. The bundled AXM skill uses an internal static
-package, not a user-authored root. Agent-native user projections remain under
+package, not a user-authored root. User-scope agent outputs remain under
 each agent's native user root.
 
 The containing `~/.axm/` directory is AXM application state, not itself a
@@ -280,9 +283,9 @@ authority. Every agent adapter and workspace-surface writer follows the same
 rules for file artifacts. Native MCP and Hook configuration instead follows
 [native declaration authority](managed-file-ownership.md#native-declaration-authority).
 
-- Create a missing AXM-owned projection.
-- Restore an AXM-owned projection whose authoritative-input generation is stale.
-- Remove an obsolete AXM-owned projection.
+- Create a missing AXM-owned output.
+- Restore an AXM-owned output whose authoritative-input generation is stale.
+- Remove an obsolete AXM-owned output.
 - Preserve independently coexisting unowned content.
 - Block on an unowned collision or ambiguous ownership and never overwrite it.
 

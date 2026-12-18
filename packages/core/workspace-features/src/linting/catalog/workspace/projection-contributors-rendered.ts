@@ -1,7 +1,7 @@
 import * as Effect from "effect/Effect";
 import {
   formatProjectionExclusion,
-  type ProjectionInvariantFact,
+  type ManagedOutputFact,
 } from "@agentxm/workspace-kernel/projection";
 import type { WorkspaceRuleContext } from "../../workspace-context.js";
 import type { AdvisoryRule, LintFinding } from "@agentxm/extension-content/lint";
@@ -21,13 +21,13 @@ export const projectionContributorsRenderedRule: AdvisoryRule<WorkspaceRuleConte
   severity: "warning",
   check: (context) =>
     Effect.gen(function* () {
-      if (context.projections === undefined) return EMPTY_LINT_FINDINGS;
-      return findingsForProjectionExclusions(yield* context.projections.facts);
+      if (context.managedOutputs === undefined) return EMPTY_LINT_FINDINGS;
+      return findingsForProjectionExclusions(yield* context.managedOutputs.facts);
     }),
 };
 
 const findingsForProjectionExclusions = (
-  facts: ReadonlyArray<ProjectionInvariantFact>,
+  facts: ReadonlyArray<ManagedOutputFact>,
 ): ReadonlyArray<LintFinding> =>
   facts.flatMap((fact) =>
     (fact.observation.exclusions ?? []).map((exclusion) => ({

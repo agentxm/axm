@@ -365,12 +365,12 @@ export const McpServerManagerLive = Layer.effect(
     const materializeDeactivate = makeMaterializeRemoval(true);
 
     /**
-     * Every desired MCP connection's per-agent outcome, judged from the
+     * Every desired MCP connection's agent output status, judged from the
      * desired-state graph: a Pack-supplied member is judged exactly as a
      * settings-declared one, and the presence of a raw settings entry decides
      * nothing.
      */
-    const configuredAgentOutcomes: McpServerManagerService["configuredAgentOutcomes"] = (
+    const agentOutputStatuses: McpServerManagerService["agentOutputStatuses"] = (
       state,
       proposedGraph,
       selection,
@@ -457,7 +457,7 @@ export const McpServerManagerLive = Layer.effect(
         }),
       materializeUninstall,
       materializeDeactivate,
-      configuredAgentOutcomes,
+      agentOutputStatuses,
 
       acceptedResolution: Effect.fn("McpServerManager.acceptedResolution")(function* ({
         ref,

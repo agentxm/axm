@@ -5,8 +5,8 @@ import { planMcpServerTargets } from "@agentxm/workspace-kernel/agent-adapters";
 import { diffAgentEntry } from "@agentxm/workspace-kernel/projection";
 import type {
   McpServerEntry,
-  ActualMcpServer,
-  InstalledMcpServer,
+  ObservedMcpServer,
+  WorkspaceMcpServerRecord,
 } from "@agentxm/workspace-kernel/workspace-state";
 import type { WorkspaceRuleContext } from "../../workspace-context.js";
 import type { AdvisoryFinding, AdvisoryRule, LintFinding } from "@agentxm/extension-content/lint";
@@ -21,17 +21,17 @@ const relativeToRoot = (root: string, file: string): string => {
 
 const isInlineEntry = (entry: McpServerEntry): boolean => entry.kind === "inline";
 
-const configuredEntry = (row: InstalledMcpServer): McpServerEntry | undefined =>
-  row.installationOrigin._tag === "direct" ? row.installationOrigin.declared.entry : undefined;
+const configuredEntry = (row: WorkspaceMcpServerRecord): McpServerEntry | undefined =>
+  row.membershipOrigin._tag === "direct" ? row.membershipOrigin.declared.entry : undefined;
 
-const managedConfigActuals = (
-  actuals: ReadonlyArray<ActualMcpServer>,
-): ReadonlyArray<ActualMcpServer> =>
-  actuals.filter(
-    (actual) =>
-      (actual.origin._tag === "agent-mcp-config" ||
-        actual.origin._tag === "workspace-mcp-config") &&
-      actual.config !== null,
+const managedConfigObservations = (
+  observations: ReadonlyArray<ObservedMcpServer>,
+): ReadonlyArray<ObservedMcpServer> =>
+  observations.filter(
+    (observed) =>
+      (observed.origin._tag === "agent-mcp-config" ||
+        observed.origin._tag === "workspace-mcp-config") &&
+      observed.config !== null,
   );
 
 const configuredAgentIds = (context: WorkspaceRuleContext): Effect.Effect<ReadonlySet<string>> =>
@@ -45,7 +45,7 @@ const configuredAgentIds = (context: WorkspaceRuleContext): Effect.Effect<Readon
 
 const findingFor = (args: {
   readonly name: string;
-  readonly actual: ActualMcpServer;
+  readonly observed: ObservedMcpServer;
   readonly fields: ReadonlyArray<string>;
   readonly consumers: ReadonlyArray<string>;
   readonly root: string;
@@ -55,17 +55,17 @@ const findingFor = (args: {
     ruleId: RULE_ID,
     severity: "warning",
     message:
-      `MCP server '${args.name}' has drifted ${args.actual.origin._tag === "agent-mcp-config" ? `agent config for ${args.actual.origin.agentId}` : `shared config for ${args.consumers.join(", ")}`} ` +
+      `MCP server '${args.name}' has drifted ${args.observed.origin._tag === "agent-mcp-config" ? `agent config for ${args.observed.origin.agentId}` : `shared config for ${args.consumers.join(", ")}`} ` +
       `(${args.fields.join(", ")}).`,
   } satisfies Omit<AdvisoryFinding, "location">;
-  return args.actual.configFile === null
+  return args.observed.configFile === null
     ? finding
-    : { ...finding, location: { file: relativeToRoot(args.root, args.actual.configFile) } };
+    : { ...finding, location: { file: relativeToRoot(args.root, args.observed.configFile) } };
 };
 
 interface DriftedAgentConfig {
-  readonly row: InstalledMcpServer;
-  readonly actual: ActualMcpServer;
+  readonly row: WorkspaceMcpServerRecord;
+  readonly observed: ObservedMcpServer;
   readonly fields: ReadonlyArray<string>;
   readonly consumers: ReadonlyArray<string>;
 }
@@ -76,17 +76,17 @@ const configFileMatchesTarget = (configFile: string, targetPath: string): boolea
   (targetPath.startsWith("~/") && configFile.endsWith(`/${targetPath.slice(2)}`));
 
 /**
- * The entry the target plan renders for the file this actual entry lives in,
+ * The entry the target plan renders for the file this observed entry lives in,
  * compared by decoded value: the same plan the writer and the inspector use.
  */
-const checkActual = (args: {
-  readonly row: InstalledMcpServer;
+const checkObservation = (args: {
+  readonly row: WorkspaceMcpServerRecord;
   readonly entry: McpServerEntry;
-  readonly actual: ActualMcpServer;
+  readonly observed: ObservedMcpServer;
   readonly configuredAgents: ReadonlySet<string>;
 }): DriftedAgentConfig | undefined => {
-  if (args.actual.config === null || args.actual.configFile === null) return undefined;
-  const configFile = args.actual.configFile;
+  if (args.observed.config === null || args.observed.configFile === null) return undefined;
+  const configFile = args.observed.configFile;
   const plan = planMcpServerTargets({
     agentIds: [...args.configuredAgents],
     scope: args.row.key.scope,
@@ -96,7 +96,7 @@ const checkActual = (args: {
   });
   if (plan._tag === "invalid") return undefined;
   const agentId =
-    args.actual.origin._tag === "agent-mcp-config" ? args.actual.origin.agentId : undefined;
+    args.observed.origin._tag === "agent-mcp-config" ? args.observed.origin.agentId : undefined;
   const write = plan.writes.find(
     (candidate) =>
       configFileMatchesTarget(configFile, candidate.target.path) &&
@@ -107,41 +107,41 @@ const checkActual = (args: {
   if (write === undefined) return undefined;
   const drift = diffAgentEntry(
     { _tag: "projected", entry: write.entry, warnings: [] },
-    args.actual.config,
+    args.observed.config,
   );
   return drift._tag === "drift"
-    ? { row: args.row, actual: args.actual, fields: drift.fields, consumers: write.agentIds }
+    ? { row: args.row, observed: args.observed, fields: drift.fields, consumers: write.agentIds }
     : undefined;
 };
 
 const driftedAgentConfigs = (
-  rows: ReadonlyArray<InstalledMcpServer>,
+  rows: ReadonlyArray<WorkspaceMcpServerRecord>,
   configuredAgents: ReadonlySet<string>,
 ): ReadonlyArray<DriftedAgentConfig> =>
   rows.flatMap((row) => {
     const entry = configuredEntry(row);
     if (entry === undefined || !isInlineEntry(entry)) return [];
-    return managedConfigActuals(row.actual).flatMap((actual) => {
+    return managedConfigObservations(row.observed).flatMap((observed) => {
       if (
-        actual.origin._tag === "agent-mcp-config" &&
-        !configuredAgents.has(actual.origin.agentId)
+        observed.origin._tag === "agent-mcp-config" &&
+        !configuredAgents.has(observed.origin.agentId)
       ) {
         return [];
       }
-      const drift = checkActual({ row, entry, actual, configuredAgents });
+      const drift = checkObservation({ row, entry, observed, configuredAgents });
       return drift === undefined ? [] : [drift];
     });
   });
 
 const findingsForRows = (
-  rows: ReadonlyArray<InstalledMcpServer>,
+  rows: ReadonlyArray<WorkspaceMcpServerRecord>,
   configuredAgents: ReadonlySet<string>,
   root: string,
 ): ReadonlyArray<LintFinding> =>
   driftedAgentConfigs(rows, configuredAgents).map((drift) =>
     findingFor({
       name: drift.row.key.name,
-      actual: drift.actual,
+      observed: drift.observed,
       fields: drift.fields,
       consumers: drift.consumers,
       root,
@@ -160,6 +160,6 @@ export const mcpServerAgentDriftRule: AdvisoryRule<WorkspaceRuleContext> = {
       const rows = yield* Effect.result(context.workspace.mcpServers.connections(undefined));
       if (Result.isFailure(rows)) return [];
       const agents = yield* configuredAgentIds(context);
-      return findingsForRows(rows.success.installed, agents, context.subject.root);
+      return findingsForRows(rows.success.records, agents, context.subject.root);
     }),
 };

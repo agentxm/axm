@@ -113,7 +113,7 @@ describe("Current access to retained shared-output contributors", () => {
               }),
             );
             return (yield* InstallExtensions.previewOrApply(candidate, acceptedExecution))
-              .resolution;
+              .operationResult;
           });
         return workspace
           .provide(

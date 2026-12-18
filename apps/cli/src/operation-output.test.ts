@@ -7,33 +7,29 @@ import {
   publicRecoveryValue,
   protectedRecoveryValue,
   recoveryPositional,
-  makeOperationResolution,
+  makeOperationResult,
   type JobStepArtifact,
-  type OperationResolution,
-  type ResolvedUnit,
+  type OperationResult,
+  type UnitResult,
 } from "@agentxm/workspace-kernel/operations";
 import type { NativeLocationOutcome } from "@agentxm/workspace-kernel/locations";
 
-import { PlanResolutionResultSchema, toPlanResolutionResult } from "./operation-output.js";
+import { PlanResultSchema, toPlanResult } from "./operation-output.js";
 
-const unit = (
-  id: string,
-  state: ResolvedUnit["state"],
-  over?: Partial<ResolvedUnit>,
-): ResolvedUnit =>
+const unit = (id: string, state: UnitResult["state"], over?: Partial<UnitResult>): UnitResult =>
   ({
     id,
     label: id,
     state,
     ...over,
-  }) satisfies ResolvedUnit;
+  }) satisfies UnitResult;
 
-const resolution = (
-  over: Partial<Parameters<typeof makeOperationResolution>[0]> & {
-    readonly units?: ReadonlyArray<ResolvedUnit>;
+const operationResult = (
+  over: Partial<Parameters<typeof makeOperationResult>[0]> & {
+    readonly units?: ReadonlyArray<UnitResult>;
   },
-): OperationResolution =>
-  makeOperationResolution({
+): OperationResult =>
+  makeOperationResult({
     name: "Update skills",
     description: Option.none(),
     mode: "apply",
@@ -42,7 +38,7 @@ const resolution = (
     ...over,
   });
 
-describe("toPlanResolutionResult", () => {
+describe("toPlanResult", () => {
   const nativeLocation = {
     scope: "project",
     address: {
@@ -70,9 +66,9 @@ describe("toPlanResolutionResult", () => {
       change: "updated",
       nativeLocations: locations,
     });
-    const result = Schema.decodeUnknownSync(PlanResolutionResultSchema)(
-      toPlanResolutionResult(
-        resolution({
+    const result = Schema.decodeUnknownSync(PlanResultSchema)(
+      toPlanResult(
+        operationResult({
           units: [
             unit("first", "committed", { artifact: artifact([{ ...nativeLocation, state }]) }),
             unit("second", "committed", {
@@ -115,8 +111,8 @@ describe("toPlanResolutionResult", () => {
   });
 
   it("does not claim planned native changes after a failed unit", () => {
-    const result = toPlanResolutionResult(
-      resolution({
+    const result = toPlanResult(
+      operationResult({
         units: [
           unit("native", "failed", {
             artifact: {
@@ -150,8 +146,8 @@ describe("toPlanResolutionResult", () => {
       detail: "Approve the selected package",
       escape: protectedAction,
     } as const;
-    const result = toPlanResolutionResult(
-      resolution({
+    const result = toPlanResult(
+      operationResult({
         blocking,
         units: [unit("review", "blocked", { blocking })],
         recovery: {
@@ -170,7 +166,7 @@ describe("toPlanResolutionResult", () => {
       description: "Retry with protected input",
     });
     expect(JSON.stringify(result)).not.toContain('"invocation"');
-    expect(() => Schema.decodeUnknownSync(PlanResolutionResultSchema)(result)).not.toThrow();
+    expect(() => Schema.decodeUnknownSync(PlanResultSchema)(result)).not.toThrow();
   });
 
   it("addresses every nested escape and recovery to the same selected workspace", () => {
@@ -182,8 +178,8 @@ describe("toPlanResolutionResult", () => {
       detail: "Review the selected package",
       escape,
     } as const;
-    const result = toPlanResolutionResult(
-      resolution({
+    const result = toPlanResult(
+      operationResult({
         blocking,
         units: [unit("review", "blocked", { blocking })],
         recovery: { retained: [], entries: [], actions: [escape] },
@@ -204,8 +200,8 @@ describe("toPlanResolutionResult", () => {
         kind: "retired-entry",
       },
     ] as const;
-    const result = Schema.decodeUnknownSync(PlanResolutionResultSchema)(
-      toPlanResolutionResult(resolution({ recovery: { retained: [], entries, actions: [] } })),
+    const result = Schema.decodeUnknownSync(PlanResultSchema)(
+      toPlanResult(operationResult({ recovery: { retained: [], entries, actions: [] } })),
     );
     expect(result.recovery?.entries).toEqual(entries);
   });
@@ -231,7 +227,7 @@ describe("toPlanResolutionResult", () => {
         removed: [],
         changed: [],
       },
-      projections: { effect: "reconcile" as const, detail: "Reconcile projections" },
+      managedOutputs: { effect: "reconcile" as const, detail: "Reconcile managed outputs" },
       guarantees: { gained: ["publisher epoch", "yank filtering"], lost: [] },
       packMembers: [
         {
@@ -250,7 +246,7 @@ describe("toPlanResolutionResult", () => {
         },
       ],
     };
-    const value = resolution({
+    const value = operationResult({
       mode: "preview",
       units: [
         unit("review", "ready", {
@@ -264,8 +260,8 @@ describe("toPlanResolutionResult", () => {
       ],
     });
 
-    const encoded = JSON.parse(JSON.stringify(toPlanResolutionResult(value)));
-    const result = Schema.decodeUnknownSync(PlanResolutionResultSchema)(encoded);
+    const encoded = JSON.parse(JSON.stringify(toPlanResult(value)));
+    const result = Schema.decodeUnknownSync(PlanResultSchema)(encoded);
     expect(result.units[0]?.artifact?.sourceSwitch).toMatchObject({
       before: { family: "git", locator: "https://person:[REDACTED]@example.com/review.git" },
       after: {
@@ -282,7 +278,7 @@ describe("toPlanResolutionResult", () => {
   });
 
   it("preserves structured transition facts and redacts their locators without parsing labels", () => {
-    const value = resolution({
+    const value = operationResult({
       units: [
         unit("review", "committed", {
           label: "A display label without transition facts",
@@ -323,9 +319,7 @@ describe("toPlanResolutionResult", () => {
         }),
       ],
     });
-    const result = Schema.decodeUnknownSync(PlanResolutionResultSchema)(
-      toPlanResolutionResult(value),
-    );
+    const result = Schema.decodeUnknownSync(PlanResultSchema)(toPlanResult(value));
     expect(result.units[0]?.transitions?.[0]).toMatchObject({
       previous: { version: "2.0.0" },
       proposed: { version: "1.0.0" },
@@ -337,13 +331,13 @@ describe("toPlanResolutionResult", () => {
   });
 
   it("C-06: atomicity carries declared and applied classes and unit dispositions appear", () => {
-    const value = resolution({
+    const value = operationResult({
       atomicity: { declared: "closure-atomic", applied: "non-rollbackable" },
       units: [unit("a", "committed"), unit("b", "failed", { disposition: "retained" })],
       failure: new StepFailure({ category: "internal", detail: "restoration failed" }),
     });
 
-    const result = toPlanResolutionResult(value);
+    const result = toPlanResult(value);
 
     expect(result.atomicity).toEqual({
       declared: "closure-atomic",
@@ -365,7 +359,7 @@ describe("toPlanResolutionResult", () => {
         { path: "https://mirror.example/skills/quality?token=abc12345", change: "created" },
       ],
     };
-    const value = resolution({
+    const value = operationResult({
       units: [
         unit("quality", "committed", {
           warnings: ["authorized via Bearer abc12345"],
@@ -374,7 +368,7 @@ describe("toPlanResolutionResult", () => {
       ],
     });
 
-    const [projected] = toPlanResolutionResult(value).units;
+    const [projected] = toPlanResult(value).units;
 
     expect(projected?.warnings).toEqual(["authorized via Bearer [REDACTED]"]);
     expect(projected?.artifact?.path).toBe("https://cdn.example/skills/quality?token=[REDACTED]");
@@ -384,7 +378,7 @@ describe("toPlanResolutionResult", () => {
   });
 
   it("redacts credential material in blocking detail", () => {
-    const blocked = resolution({
+    const blocked = operationResult({
       blocking: {
         class: "external-blocked",
         subject: "registry",
@@ -393,8 +387,6 @@ describe("toPlanResolutionResult", () => {
       },
     });
 
-    expect(toPlanResolutionResult(blocked).blocking?.detail).toBe(
-      "registry refused Bearer [REDACTED]",
-    );
+    expect(toPlanResult(blocked).blocking?.detail).toBe("registry refused Bearer [REDACTED]");
   });
 });

@@ -1,7 +1,7 @@
 /**
- * Shared projection helper test: `projectInstalledExtensions(...)` lets a
- * disabled direct declaration claim its actual occurrences, so they are never
- * reported as unmanaged. Placeholder declared / resolved / actual / pack-member
+ * Shared projection helper test: `buildWorkspaceRecords(...)` lets a
+ * disabled direct declaration claim its observed occurrences, so they are never
+ * reported as unmanaged. Placeholder declared / locked / observed / pack-member
  * shapes mirror what real subjects supply.
  */
 
@@ -10,11 +10,11 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import type { LockfileReadError } from "../../desired/lockfile/errors.js";
 import type { SettingsReadError } from "../../desired/settings/errors.js";
-import { projectInstalledExtensions, type SubjectPolicy } from "../extensions/projection.js";
-import type { InstalledPackRef } from "../types.js";
+import { buildWorkspaceRecords, type SubjectPolicy } from "../extensions/projection.js";
+import type { PackMembershipRef } from "../types.js";
 
 // ---------------------------------------------------------------------------
-// Test domain — placeholder declared/resolved/actual/pack-member shapes
+// Test domain — placeholder declared/locked/observed/pack-member shapes
 // ---------------------------------------------------------------------------
 
 interface TestDeclaredEntry {
@@ -24,95 +24,95 @@ interface TestDeclaredEntry {
 }
 type TestDeclared = ReadonlyArray<TestDeclaredEntry>;
 
-interface TestResolvedEntry {
+interface TestLockedEntry {
   readonly name: string;
   readonly source: string;
 }
-type TestResolved = ReadonlyArray<TestResolvedEntry>;
+type TestLocked = ReadonlyArray<TestLockedEntry>;
 
-interface TestActualEntry {
+interface TestObservedEntry {
   readonly name: string;
   readonly origin: string;
   readonly path: string;
 }
-type TestActual = ReadonlyArray<TestActualEntry>;
+type TestObserved = ReadonlyArray<TestObservedEntry>;
 
 interface TestPackMember {
   readonly name: string;
-  readonly pack: InstalledPackRef;
+  readonly pack: PackMembershipRef;
 }
 
-interface TestInstalledRow {
+interface TestWorkspaceRecord {
   readonly name: string;
-  readonly installationOrigin:
+  readonly membershipOrigin:
     | { readonly _tag: "direct"; readonly declared: TestDeclaredEntry }
     | {
         readonly _tag: "pack-member";
         readonly member: TestPackMember;
-        readonly pack: InstalledPackRef;
+        readonly pack: PackMembershipRef;
       };
   readonly activation: "enabled" | "disabled";
-  readonly resolved: Option.Option<TestResolvedEntry>;
-  readonly actual: ReadonlyArray<TestActualEntry>;
+  readonly locked: Option.Option<TestLockedEntry>;
+  readonly observed: ReadonlyArray<TestObservedEntry>;
 }
 
 interface TestUnmanagedRow {
   readonly name: string;
-  readonly actual: TestActualEntry;
+  readonly observed: TestObservedEntry;
 }
 
 const policy: SubjectPolicy<
   TestDeclared,
-  TestResolved,
-  TestActual,
+  TestLocked,
+  TestObserved,
   TestPackMember,
-  TestInstalledRow,
+  TestWorkspaceRecord,
   TestUnmanagedRow
 > = {
   declaredEntries: (declared) => declared,
   declaredName: (entry) => entry.name,
   declaredActivation: (entry) => (entry.enabled ? "enabled" : "disabled"),
   declaresAcquisition: () => true,
-  resolvedEntries: (resolved) => resolved,
-  resolvedName: (entry) => entry.name,
-  actualEntries: (actual) => actual,
-  actualName: (entry) => entry.name,
+  lockedEntries: (locked) => locked,
+  lockedName: (entry) => entry.name,
+  observedEntries: (observed) => observed,
+  observedName: (entry) => entry.name,
   packMember: ({ name, pack }) => ({ name, pack }),
-  attachActualToInstalled: (name, actual) => actual.filter((a) => a.name === name),
+  observationsForRecord: (name, observed) => observed.filter((a) => a.name === name),
   notClaimedBySubjectPolicy: () => true,
-  buildInstalledRow: (input) => ({
+  buildWorkspaceRecord: (input) => ({
     name: input.name,
-    installationOrigin: input.installationOrigin,
+    membershipOrigin: input.membershipOrigin,
     activation: input.activation,
-    resolved: input.resolved,
-    actual: input.actual,
+    locked: input.locked,
+    observed: input.observed,
   }),
-  buildUnmanagedRow: (entry) => ({ name: entry.name, actual: entry }),
+  buildUnmanagedRow: (entry) => ({ name: entry.name, observed: entry }),
 };
 
 interface HarnessInput {
   readonly declared: Effect.Effect<Option.Option<TestDeclared>, SettingsReadError>;
-  readonly resolved: Effect.Effect<Option.Option<TestResolved>, LockfileReadError>;
-  readonly actual: Effect.Effect<TestActual>;
+  readonly locked: Effect.Effect<Option.Option<TestLocked>, LockfileReadError>;
+  readonly observed: Effect.Effect<TestObserved>;
 }
 
-const harness = (params: HarnessInput) => projectInstalledExtensions({ ...params, policy });
+const harness = (params: HarnessInput) => buildWorkspaceRecords({ ...params, policy });
 
-describe("projectInstalledExtensions", () => {
-  it.effect("disabled-direct-still-claims-actual: actual entry attached, not unmanaged", () =>
+describe("buildWorkspaceRecords", () => {
+  it.effect("disabled-direct-still-claims-observed: observed entry attached, not unmanaged", () =>
     Effect.gen(function* () {
       const out = yield* harness({
         declared: Effect.succeed(
           Option.some([{ name: "alpha", source: "github:owner/alpha", enabled: false }]),
         ),
-        resolved: Effect.succeed(Option.none()),
-        actual: Effect.succeed([
+        locked: Effect.succeed(Option.none()),
+        observed: Effect.succeed([
           { name: "alpha", origin: "claude-code", path: "/ws/.claude/alpha" },
         ]),
       });
-      expect(out.installed).toHaveLength(1);
-      expect(out.installed[0]?.activation).toBe("disabled");
-      expect(out.installed[0]?.actual).toHaveLength(1);
+      expect(out.records).toHaveLength(1);
+      expect(out.records[0]?.activation).toBe("disabled");
+      expect(out.records[0]?.observed).toHaveLength(1);
       expect(out.unmanaged).toHaveLength(0);
     }),
   );

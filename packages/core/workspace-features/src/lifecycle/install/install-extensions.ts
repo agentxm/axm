@@ -3,7 +3,7 @@ import type { PlanSources } from "@agentxm/workspace-kernel/planning";
 import {
   collectSkillAcquisitions,
   settledSkillAcquisitions,
-  type InstalledSkill,
+  type SkillInstallationResult,
   type SkillAcquisitionCandidate,
 } from "../skill-acquisitions.js";
 /**
@@ -37,7 +37,7 @@ import {
 import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 import {
   operationPresentation,
-  type OperationResolution,
+  type OperationResult,
   type Plan,
   type PlanExecution,
   type PlannedJobStep,
@@ -1058,8 +1058,8 @@ type ResolveInstallExtensionsRequirements =
   PrepareInstallRequirements | BundledAxmSkillAsset | PlanSources;
 
 interface InstallSettlement {
-  readonly resolution: OperationResolution;
-  readonly installedSkills: ReadonlyArray<InstalledSkill>;
+  readonly operationResult: OperationResult;
+  readonly installedSkills: ReadonlyArray<SkillInstallationResult>;
 }
 
 interface InstallExtensionsResult extends InstallSettlement {
@@ -1114,14 +1114,14 @@ function previewOrApplyInstallExtensions(
   details = { instructionStatus: true },
 ): InstallResult<InstallSettlement & { readonly instructionFilesPending?: boolean }> {
   return Effect.gen(function* () {
-    const resolution = yield* resolveExecutionCandidate(candidate.execution, execution);
+    const operationResult = yield* resolveExecutionCandidate(candidate.execution, execution);
     const installedSkills = yield* settledSkillAcquisitions(
       candidate.skillCandidates,
-      resolution,
+      operationResult,
       "install",
     );
     return {
-      resolution,
+      operationResult,
       installedSkills,
       ...(details.instructionStatus
         ? { instructionFilesPending: yield* instructionFilesPendingFor(candidate.types) }

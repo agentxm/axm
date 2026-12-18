@@ -68,9 +68,9 @@ export { userScopeRefusal } from "./scope-refusal.js";
 // Capability scope support
 export { setupScopeSupport } from "./setup-scope-support.js";
 export {
-  configuredAgentLifecycleOutcomes,
-  EXTENSION_CONFIGURED_AGENT_POLICY,
-} from "./configured-agent-outcomes.js";
+  deriveAgentOutputStatuses,
+  EXTENSION_AGENT_OUTPUT_POLICY,
+} from "./agent-output-statuses.js";
 
 // Coding-agent adapters
 export {

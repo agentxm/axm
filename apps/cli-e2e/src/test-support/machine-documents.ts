@@ -58,11 +58,11 @@ export const InstructionsStatusDocument = Schema.Struct({
 });
 
 /**
- * The plan-resolution result document every preview or apply writes. Only the
+ * The plan result document every preview or apply writes. Only the
  * fields these examples read are declared, so the decode stays independent of
  * the producer's own schema.
  */
-export const PlanResolutionDocument = Schema.Struct({
+export const PlanResultDocument = Schema.Struct({
   /** `false` when the resolution stopped; the outcome says why. */
   ok: Schema.Boolean,
   outcome: Schema.String,

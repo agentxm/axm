@@ -1,5 +1,5 @@
 /**
- * Exit-code projection for operation resolutions. Exit codes are application
+ * Exit-code projection for operation results. Exit codes are application
  * vocabulary: the kernel derives outcomes, and this boundary owns the
  * outcome-to-exit mapping the published exit-code reference pins.
  */
@@ -10,7 +10,7 @@ import {
   type BlockingClass,
   type ErrorCode,
   type SettledOutcome,
-  type OperationResolution,
+  type OperationResult,
 } from "@agentxm/workspace-kernel/operations";
 
 const BLOCKED_CONFLICT_CLASSES: ReadonlySet<BlockingClass> = new Set([
@@ -22,7 +22,7 @@ const BLOCKED_CONFLICT_CLASSES: ReadonlySet<BlockingClass> = new Set([
 
 /**
  * What the outcome-to-exit mapping reads from a settled operation: an
- * `OperationResolution` supplies every field, and a feature that settles into
+ * `OperationResult` supplies every field, and a feature that settles into
  * its own outcome vocabulary supplies the same fields so its exit is decided
  * here and nowhere else.
  */
@@ -75,6 +75,6 @@ export const operationExitCode = (verdict: OperationVerdict, outcome: SettledOut
   }
 };
 
-/** The exit code of a resolution, from its derived outcome. */
-export const resolutionExitCode = (resolution: OperationResolution<unknown>): number =>
-  operationExitCode(resolution, deriveOperationOutcome(resolution));
+/** The exit code of a result, from its derived outcome. */
+export const operationResultExitCode = (operationResult: OperationResult<unknown>): number =>
+  operationExitCode(operationResult, deriveOperationOutcome(operationResult));

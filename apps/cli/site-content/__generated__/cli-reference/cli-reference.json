@@ -760,7 +760,7 @@
                 "aliases": [],
                 "type": "choice",
                 "required": false,
-                "description": "Filter agent status and still show who manages each extension and what requires it",
+                "description": "Filter agent output details while keeping ownership and dependency information",
                 "variadic": { "min": 0 },
                 "choices": [
                   { "value": "adal" },
@@ -895,7 +895,7 @@
                 "aliases": [],
                 "type": "choice",
                 "required": false,
-                "description": "Filter agent status and still show who manages each extension and what requires it",
+                "description": "Filter agent output details while keeping ownership and dependency information",
                 "variadic": { "min": 0 },
                 "choices": [
                   { "value": "adal" },
@@ -1925,7 +1925,7 @@
                 "aliases": [],
                 "type": "choice",
                 "required": false,
-                "description": "Filter agent status and still show who manages each extension and what requires it",
+                "description": "Filter agent output details while keeping ownership and dependency information",
                 "variadic": { "min": 0 },
                 "choices": [
                   { "value": "adal" },
@@ -2060,7 +2060,7 @@
                 "aliases": [],
                 "type": "choice",
                 "required": false,
-                "description": "Filter agent status and still show who manages each extension and what requires it",
+                "description": "Filter agent output details while keeping ownership and dependency information",
                 "variadic": { "min": 0 },
                 "choices": [
                   { "value": "adal" },
@@ -3105,7 +3105,7 @@
                 "aliases": [],
                 "type": "choice",
                 "required": false,
-                "description": "Filter agent status and still show who manages each extension and what requires it",
+                "description": "Filter agent output details while keeping ownership and dependency information",
                 "variadic": { "min": 0 },
                 "choices": [
                   { "value": "adal" },
@@ -3316,7 +3316,7 @@
                 "aliases": [],
                 "type": "choice",
                 "required": false,
-                "description": "Filter agent status and still show who manages each extension and what requires it",
+                "description": "Filter agent output details while keeping ownership and dependency information",
                 "variadic": { "min": 0 },
                 "choices": [
                   { "value": "adal" },
@@ -4248,7 +4248,7 @@
                 "aliases": [],
                 "type": "choice",
                 "required": false,
-                "description": "Filter agent status and still show who manages each extension and what requires it",
+                "description": "Filter agent output details while keeping ownership and dependency information",
                 "variadic": { "min": 0 },
                 "choices": [
                   { "value": "adal" },
@@ -4383,7 +4383,7 @@
                 "aliases": [],
                 "type": "choice",
                 "required": false,
-                "description": "Filter agent status and still show who manages each extension and what requires it",
+                "description": "Filter agent output details while keeping ownership and dependency information",
                 "variadic": { "min": 0 },
                 "choices": [
                   { "value": "adal" },
@@ -5208,7 +5208,7 @@
                 "aliases": [],
                 "type": "choice",
                 "required": false,
-                "description": "Filter agent status and still show who manages each extension and what requires it",
+                "description": "Filter agent output details while keeping ownership and dependency information",
                 "variadic": { "min": 0 },
                 "choices": [
                   { "value": "adal" },
@@ -5343,7 +5343,7 @@
                 "aliases": [],
                 "type": "choice",
                 "required": false,
-                "description": "Filter agent status and still show who manages each extension and what requires it",
+                "description": "Filter agent output details while keeping ownership and dependency information",
                 "variadic": { "min": 0 },
                 "choices": [
                   { "value": "adal" },
@@ -6437,7 +6437,7 @@
                 "aliases": [],
                 "type": "choice",
                 "required": false,
-                "description": "Filter agent status and still show who manages each extension and what requires it",
+                "description": "Filter agent output details while keeping ownership and dependency information",
                 "variadic": { "min": 0 },
                 "choices": [
                   { "value": "adal" },
@@ -6572,7 +6572,7 @@
                 "aliases": [],
                 "type": "choice",
                 "required": false,
-                "description": "Filter agent status and still show who manages each extension and what requires it",
+                "description": "Filter agent output details while keeping ownership and dependency information",
                 "variadic": { "min": 0 },
                 "choices": [
                   { "value": "adal" },
@@ -7762,7 +7762,7 @@
                 "aliases": [],
                 "type": "choice",
                 "required": false,
-                "description": "Filter agent status and still show who manages each extension and what requires it",
+                "description": "Filter agent output details while keeping ownership and dependency information",
                 "variadic": { "min": 0 },
                 "choices": [
                   { "value": "adal" },
@@ -7897,7 +7897,7 @@
                 "aliases": [],
                 "type": "choice",
                 "required": false,
-                "description": "Filter agent status and still show who manages each extension and what requires it",
+                "description": "Filter agent output details while keeping ownership and dependency information",
                 "variadic": { "min": 0 },
                 "choices": [
                   { "value": "adal" },
@@ -9056,7 +9056,7 @@
             "aliases": [],
             "type": "choice",
             "required": false,
-            "description": "Filter agent status and still show who manages each extension and what requires it",
+            "description": "Filter agent output details while keeping ownership and dependency information",
             "variadic": { "min": 0 },
             "choices": [
               { "value": "adal" },
@@ -9205,7 +9205,7 @@
             "aliases": [],
             "type": "choice",
             "required": false,
-            "description": "Filter agent status and still show who manages each extension and what requires it",
+            "description": "Filter agent output details while keeping ownership and dependency information",
             "variadic": { "min": 0 },
             "choices": [
               { "value": "adal" },

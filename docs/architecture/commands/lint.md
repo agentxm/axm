@@ -75,7 +75,7 @@ Lint does not guess user intent, choose workspace configuration, install or
 remove extensions, or change authoritative lock state. Those responsibilities
 belong to the user or to lifecycle commands.
 
-Reconciling agent projections belongs to sync. Lint reaches it only through
+Reconciling agent outputs belongs to sync. Lint reaches it only through
 `--fix`, only for findings whose desired state is already determined, and only
 by delegating to the same reconciliation — never by owning a second definition
 of the desired state. Without `--fix`, lint remains read-only.

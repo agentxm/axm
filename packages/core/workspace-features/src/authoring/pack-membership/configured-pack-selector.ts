@@ -15,7 +15,7 @@ import {
   parseSourceQualifiedRegistrySourcePatternParts,
 } from "@agentxm/extension-model/unstable/extensions";
 import { isWorkspaceSourceLocator } from "@agentxm/extension-model/unstable/sources/workspace";
-import type { ConfiguredRecordRow } from "@agentxm/workspace-kernel/workspace-state";
+import type { DirectRecordRow } from "@agentxm/workspace-kernel/workspace-state";
 
 import {
   PackNotConfigured,
@@ -25,18 +25,18 @@ import {
 
 export interface ConfiguredPackSelection {
   readonly configuredName: string;
-  readonly entry: ConfiguredRecordRow;
+  readonly entry: DirectRecordRow;
   readonly match: "local-name" | "fqn";
 }
 
 export interface ResolveConfiguredPackSelectorArgs {
-  readonly configured: ReadonlyArray<ConfiguredRecordRow>;
+  readonly configured: ReadonlyArray<DirectRecordRow>;
   readonly configuredOwner?: string;
   readonly selector: string;
 }
 
 const configuredPackFqn = (
-  entry: ConfiguredRecordRow,
+  entry: DirectRecordRow,
   configuredOwner?: string,
 ): string | undefined => {
   if (entry.source === undefined) return undefined;

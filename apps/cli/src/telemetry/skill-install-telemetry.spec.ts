@@ -18,7 +18,7 @@ import type {
   GitHostedSkillRef,
   RegistrySkillRef,
 } from "@agentxm/extension-model/unstable/extensions/refs/skill";
-import type { InstalledSkill } from "@agentxm/workspace-features/lifecycle";
+import type { SkillInstallationResult } from "@agentxm/workspace-features/lifecycle";
 import {
   telemetryIngestResponse,
   telemetryReporterLayer,
@@ -78,14 +78,14 @@ const registry = (): RegistrySkillRef => ({
     owner: Option.none(),
   },
 });
-const installed = (ref: InstalledSkill["ref"]): InstalledSkill => ({
+const installed = (ref: SkillInstallationResult["ref"]): SkillInstallationResult => ({
   ref,
   scope: "project",
   installKind: "install",
   targetAgents: ["claude-code", "claude-code", "unrecognized"],
 });
 const run = (
-  skills: ReadonlyArray<InstalledSkill>,
+  skills: ReadonlyArray<SkillInstallationResult>,
   options: Partial<TelemetryClientOptions> = {},
   metadata: unknown = { private: false, visibility: "public", full_name: "Acme/Tools" },
   status = 200,

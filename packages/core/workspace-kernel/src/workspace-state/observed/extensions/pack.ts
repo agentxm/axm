@@ -1,19 +1,5 @@
 /**
- * Pack subject module: declared/resolved/actual payloads, scanner composition,
- * and **direct-only** installed projections via the shared helper.
- *
- * Per Decision 9 of the workspace read-model design: packs cannot be members of
- * other packs. The pack subject's own `installed` projection therefore passes
- * an empty installed-pack set into the projection helper, so no pack-member
- * row is ever produced for a pack. Direct pack declarations remain the only
- * way a pack appears in `installed`.
- *
- * Other subjects derive Pack membership from the authored `pack.json`
- * manifest. The lock entry carries only accepted external resolution.
- *
- * Pack activation follows its declared settings entry. Disabled packs retain
- * their declaration, lock data, and canonical content while leaving the
- * active projection.
+ * Packs can only be declared directly. Other packs cannot contribute them.
  */
 
 import * as Effect from "effect/Effect";
@@ -30,16 +16,16 @@ import type { SettingsReadError } from "../../desired/settings/errors.js";
 import type { CanonicalExtensionOccurrence } from "../scanners/types.js";
 import type {
   ActivationState,
-  ExtensionKey,
-  InstallationOrigin,
-  InstalledPackRef,
+  WorkspaceExtensionKey,
+  MembershipOrigin,
+  PackMembershipRef,
   Scope,
 } from "../types.js";
-import { filterMapOccurrences } from "./actual-helpers.js";
+import { filterMapOccurrences } from "./observed-helpers.js";
 import { canonicalAxmPackageRoot } from "./package-root.js";
 import {
   makeProjectedSubjectCells,
-  projectInstalledExtensions,
+  buildWorkspaceRecords,
   type SubjectPolicy,
 } from "./projection.js";
 
@@ -59,21 +45,21 @@ interface DeclaredPack {
 }
 type DeclaredPacks = ReadonlyArray<DeclaredPack>;
 
-/** Resolved Pack carrying the accepted external-resolution row verbatim. */
-interface ResolvedPack {
+/** Locked Pack carrying the accepted external-resolution row verbatim. */
+interface LockedPack {
   readonly keyName: string;
   readonly name: ExtensionName;
   readonly lockEntry: PackLockEntry;
 }
-type ResolvedPacks = ReadonlyArray<ResolvedPack>;
+type LockedPacks = ReadonlyArray<LockedPack>;
 
-export interface ActualPack {
-  readonly key: ExtensionKey<"pack">;
+export interface ObservedPack {
+  readonly key: WorkspaceExtensionKey<"pack">;
   readonly origin: PackDetectionOrigin;
   readonly contentRoot: string;
   readonly packageRoot: string | null;
 }
-type ActualPacks = ReadonlyArray<ActualPack>;
+type ObservedPacks = ReadonlyArray<ObservedPack>;
 
 /**
  * The member shape the shared projection helper type-parameters. Packs are
@@ -81,25 +67,23 @@ type ActualPacks = ReadonlyArray<ActualPack>;
  */
 interface PackPackMember {
   readonly name: ExtensionName;
-  readonly providingPack: InstalledPackRef;
+  readonly providingPack: PackMembershipRef;
 }
 
 /**
- * Installed pack row. The installation origin union is widened only to
- * `direct` because packs cannot be pack members. Generic consumers reading
- * `installationOrigin._tag` always observe `"direct"` on a pack row.
+ * The shared builder emits only direct records for packs.
  */
-export interface InstalledPack {
-  readonly key: ExtensionKey<"pack">;
-  readonly installationOrigin: InstallationOrigin<DeclaredPack, PackPackMember>;
+export interface WorkspacePackRecord {
+  readonly key: WorkspaceExtensionKey<"pack">;
+  readonly membershipOrigin: MembershipOrigin<DeclaredPack, PackPackMember>;
   readonly activation: ActivationState;
-  readonly resolved: Option.Option<ResolvedPack>;
-  readonly actual: ReadonlyArray<ActualPack>;
+  readonly locked: Option.Option<LockedPack>;
+  readonly observed: ReadonlyArray<ObservedPack>;
 }
 
 interface UnmanagedPack {
-  readonly key: ExtensionKey<"pack">;
-  readonly actual: ActualPack;
+  readonly key: WorkspaceExtensionKey<"pack">;
+  readonly observed: ObservedPack;
 }
 
 // ---------------------------------------------------------------------------
@@ -114,7 +98,7 @@ const declaredFromSettings = (settings: Settings): DeclaredPacks => {
   }));
 };
 
-const resolvedFromLockfile = (lockfile: Lockfile): ResolvedPacks => {
+const lockedFromLockfile = (lockfile: Lockfile): LockedPacks => {
   if (lockfile.packs === undefined) return [];
   return Object.entries(lockfile.packs).map(([keyName, lockEntry]) => {
     const parsed = parseExtensionFqnParts(keyName);
@@ -126,7 +110,7 @@ const resolvedFromLockfile = (lockfile: Lockfile): ResolvedPacks => {
   });
 };
 
-const canonicalToActual = (occ: CanonicalExtensionOccurrence, scope: Scope): ActualPack => {
+const canonicalToObserved = (occ: CanonicalExtensionOccurrence, scope: Scope): ObservedPack => {
   const packageRoot = canonicalAxmPackageRoot(occ);
   return {
     key: { scope, type: "pack", name: occ.name },
@@ -157,15 +141,15 @@ export interface PackExtensionsApiDeps {
 
 export interface PackExtensionsApi {
   readonly declared: Effect.Effect<Option.Option<DeclaredPacks>, SettingsReadError>;
-  readonly resolved: Effect.Effect<Option.Option<ResolvedPacks>, LockfileReadError>;
-  readonly actual: Effect.Effect<ActualPacks>;
-  readonly installed: Effect.Effect<
-    ReadonlyArray<InstalledPack>,
+  readonly locked: Effect.Effect<Option.Option<LockedPacks>, LockfileReadError>;
+  readonly observed: Effect.Effect<ObservedPacks>;
+  readonly records: Effect.Effect<
+    ReadonlyArray<WorkspacePackRecord>,
     SettingsReadError | LockfileReadError
   >;
   readonly byName: (
     name: string,
-  ) => Effect.Effect<Option.Option<InstalledPack>, SettingsReadError | LockfileReadError>;
+  ) => Effect.Effect<Option.Option<WorkspacePackRecord>, SettingsReadError | LockfileReadError>;
   readonly declaredByName: (
     name: string,
   ) => Effect.Effect<Option.Option<DeclaredPack>, SettingsReadError>;
@@ -179,10 +163,10 @@ const packPolicy = (
   scope: Scope,
 ): SubjectPolicy<
   DeclaredPacks,
-  ResolvedPacks,
-  ActualPacks,
+  LockedPacks,
+  ObservedPacks,
   PackPackMember,
-  InstalledPack,
+  WorkspacePackRecord,
   UnmanagedPack
 > => ({
   declaredEntries: (d) => d,
@@ -190,24 +174,24 @@ const packPolicy = (
   declaredActivation: (entry) => (entry.entry.enabled === false ? "disabled" : "enabled"),
   // A Pack is always declared; it is never supplied by another Pack.
   declaresAcquisition: () => true,
-  resolvedEntries: (r) => r,
-  resolvedName: (e) => e.name,
-  actualEntries: (a) => a,
-  actualName: (e) => e.key.name,
+  lockedEntries: (r) => r,
+  lockedName: (e) => e.name,
+  observedEntries: (a) => a,
+  observedName: (e) => e.key.name,
   // A Pack is never another Pack's member, so no binding ever reaches this.
   packMember: ({ name, pack }) => ({ name, providingPack: pack }),
-  attachActualToInstalled: (name, actual) => actual.filter((a) => a.key.name === name),
+  observationsForRecord: (name, observed) => observed.filter((a) => a.key.name === name),
   notClaimedBySubjectPolicy: () => true,
-  buildInstalledRow: (input) => ({
+  buildWorkspaceRecord: (input) => ({
     key: { scope, type: "pack", name: input.name },
-    installationOrigin: input.installationOrigin,
+    membershipOrigin: input.membershipOrigin,
     activation: input.activation,
-    resolved: input.resolved,
-    actual: input.actual,
+    locked: input.locked,
+    observed: input.observed,
   }),
   buildUnmanagedRow: (entry) => ({
     key: { scope, type: "pack", name: entry.key.name },
-    actual: entry,
+    observed: entry,
   }),
 });
 
@@ -225,27 +209,27 @@ export const makePackExtensionsApi = (
     const declared: PackExtensionsApi["declared"] = loaders.settings.pipe(
       Effect.map((opt) => Option.map(opt, declaredFromSettings)),
     );
-    const resolved: PackExtensionsApi["resolved"] = loaders.lockfile.pipe(
-      Effect.map((opt) => Option.map(opt, resolvedFromLockfile)),
+    const locked: PackExtensionsApi["locked"] = loaders.lockfile.pipe(
+      Effect.map((opt) => Option.map(opt, lockedFromLockfile)),
     );
-    const actual: PackExtensionsApi["actual"] = Effect.gen(function* () {
+    const observed: PackExtensionsApi["observed"] = Effect.gen(function* () {
       const canonical = yield* scanners.canonical;
-      return filterMapOccurrences(canonical, "pack", (occ) => canonicalToActual(occ, scope));
+      return filterMapOccurrences(canonical, "pack", (occ) => canonicalToObserved(occ, scope));
     });
 
     const project = yield* Effect.cached(
-      projectInstalledExtensions({
+      buildWorkspaceRecords({
         declared,
-        resolved,
-        actual,
+        locked,
+        observed,
         policy: packPolicy(scope),
       }),
     );
 
     return makeProjectedSubjectCells({
       declared,
-      resolved,
-      actual,
+      locked,
+      observed,
       project,
     }) satisfies PackExtensionsApi;
   });

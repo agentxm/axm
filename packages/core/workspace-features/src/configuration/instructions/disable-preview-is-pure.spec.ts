@@ -66,7 +66,7 @@ describe("Instruction management disable preview purity", () => {
 
           expect(outcome).toMatchObject({
             outcome: "previewed",
-            resolution: {
+            operationResult: {
               units: [
                 expect.objectContaining({
                   state: "ready",

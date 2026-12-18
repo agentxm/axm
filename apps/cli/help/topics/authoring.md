@@ -24,7 +24,7 @@ authority. Edit the canonical workspace-authored source. For skill conventions,
 see `axm help skills`. For exact manifest fields, see `axm help skill-schema`.
 
 Use `axm lint --json` to check structure, `axm sync --preview --json` to see
-proposed projection changes, or a representative request in the intended host
+proposed changes to managed outputs, or a representative request in the intended host
 to see how the agent applies the guidance. Choose the check that answers the
 question at hand.
 
@@ -58,7 +58,7 @@ states:
 
 The fork and native-import commands above create target version `0.1.0` and start a fresh target disabled
 unless `--enable` is supplied. Disabled `fork`, `skills import`, and `subagents
-import` operations leave their source projections untouched. MCP package import is the
+import` operations leave the original agent files untouched. MCP package import is the
 explicit adoption case: after the managed package validates, it replaces the
 selected native config entry and leaves the managed target disabled unless
 `--enable` is supplied. Use
@@ -160,7 +160,7 @@ An optional `CHANGELOG.md` at the extension root records what changed between
 published versions — one entry per version, newest first, naming the behavior,
 requirement, or authority changes a consumer must act on. It ships in the
 archive when selected for publication. Sitting outside `src/` keeps it out of
-the skill projection, but agents may still read it. AXM assigns it no special behavior.
+the generated skill directory, but agents may still read it. AXM assigns it no special behavior.
 
 ## Where to go next
 

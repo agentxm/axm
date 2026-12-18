@@ -4,8 +4,8 @@ import * as Option from "effect/Option";
 import type { ConfigurableAgentId } from "@agentxm/extension-model/unstable/agent-capabilities/identity";
 import { decodeExtensionNameSync } from "@agentxm/extension-model/unstable/extensions/common";
 import type {
-  ActualMcpServer,
-  InstalledMcpServer,
+  ObservedMcpServer,
+  WorkspaceMcpServerRecord,
   McpServerEntry,
 } from "@agentxm/workspace-kernel/workspace-state";
 import type { WorkspaceRuleContext } from "../../../../workspace-context.js";
@@ -31,26 +31,26 @@ const managedDemoConfig = (command: string): Readonly<Record<string, unknown>> =
   args: ["server.js"],
 });
 
-const installedDemo = (args: {
+const demoRecord = (args: {
   readonly activation?: "enabled" | "disabled";
-  readonly actual: ActualMcpServer;
-}): InstalledMcpServer => ({
+  readonly observed: ObservedMcpServer;
+}): WorkspaceMcpServerRecord => ({
   key: demoKey,
-  installationOrigin: {
+  membershipOrigin: {
     _tag: "direct",
     declared: { name: demoName, entry: inlineDemo },
   },
   activation: args.activation ?? "enabled",
-  resolved: Option.none(),
-  actual: [args.actual],
+  locked: Option.none(),
+  observed: [args.observed],
 });
 
 const mcpAgentDriftContext = (
   args: {
     readonly activation?: "enabled" | "disabled";
     readonly agentIds?: ReadonlyArray<ConfigurableAgentId>;
-    readonly actualAgentId?: ConfigurableAgentId;
-    readonly actualConfig?: Readonly<Record<string, unknown>>;
+    readonly observedAgentId?: ConfigurableAgentId;
+    readonly observedConfig?: Readonly<Record<string, unknown>>;
     readonly shared?: boolean;
   } = {},
 ): Effect.Effect<WorkspaceRuleContext> =>
@@ -74,21 +74,21 @@ const mcpAgentDriftContext = (
               connections: () =>
                 Effect.succeed({
                   unmanaged: [],
-                  installed: [
-                    installedDemo({
+                  records: [
+                    demoRecord({
                       ...(args.activation === undefined ? {} : { activation: args.activation }),
-                      actual: {
+                      observed: {
                         key: demoKey,
                         origin: args.shared
                           ? { _tag: "workspace-mcp-config" }
                           : {
                               _tag: "agent-mcp-config",
-                              agentId: args.actualAgentId ?? "cursor",
+                              agentId: args.observedAgentId ?? "cursor",
                             },
                         contentRoot: null,
                         packageRoot: null,
                         configFile: args.shared ? ".mcp.json" : "/workspace/.cursor/mcp.json",
-                        config: args.actualConfig ?? managedDemoConfig("python"),
+                        config: args.observedConfig ?? managedDemoConfig("python"),
                       },
                     }),
                   ],
@@ -101,7 +101,7 @@ const mcpAgentDriftContext = (
 
 export const mcpAgentDriftConformance: WorkspaceRuleConformanceCase = {
   rule: mcpServerAgentDriftRule,
-  satisfied: () => mcpAgentDriftContext({ actualConfig: managedDemoConfig("node") }),
+  satisfied: () => mcpAgentDriftContext({ observedConfig: managedDemoConfig("node") }),
   violated: () => mcpAgentDriftContext(),
   expectedFindings: [
     {

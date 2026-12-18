@@ -104,7 +104,7 @@ that a host activates a preserved field.
 ## Ownership remains exact
 
 Workspace-authored content is editable canonical content. Acquired content is
-AXM-managed; native skill directories are projections, whether linked or copied.
+AXM-managed; native skill directories are managed outputs, whether linked or copied.
 One native directory is the ownership unit. A required name occupied by content
 AXM cannot prove it owns is a collision, including when two different packages
 declare the same skill name. Matching names or bytes alone do not establish

@@ -6,7 +6,7 @@ import {
   observeInstructionProjection,
   withInstructionProjectionCapability,
   applyInstructionProjection,
-  ProjectionOutputPosture,
+  ManagedOutputOverrides,
   type InstructionMechanism,
 } from "@agentxm/workspace-kernel/projection";
 /**
@@ -58,7 +58,7 @@ import {
   readLockfileAtPath,
   workspaceQuery,
   persistedWorkspaceLockfile,
-  recordedProjectionRows,
+  recordedManagedOutputRows,
   stageProjectionChanges,
   commitLockfileSnapshotUpdateAtPath,
   type Projections,
@@ -261,7 +261,7 @@ const instructionPlanAction = (mechanism: InstructionMechanism): SetupPlanAction
 type RecordedInstructions = Projections["instructions"];
 
 const instructionRowsOf = (recorded: RecordedInstructions) =>
-  recordedProjectionRows(
+  recordedManagedOutputRows(
     recorded === undefined ? undefined : { instructions: recorded },
     "instructions",
   );
@@ -532,7 +532,7 @@ const applyProjectSetup = (args: {
     const lockfilePath = path.join(args.workspaceRoot, LOCK_FILENAME);
     // Rows are read before any write, so a newer lockfile refuses here.
     const rows = !args.syncInstructions
-      ? recordedProjectionRows(undefined, "instructions")
+      ? recordedManagedOutputRows(undefined, "instructions")
       : Option.isSome(args.preparedInstructionRows)
         ? args.preparedInstructionRows.value
         : instructionRowsOf((yield* readRecordedInstructions).instructions);
@@ -719,7 +719,7 @@ const configureProjectWorkspace = (args: {
     const agentIds = configuredAgentIds(selectedAgents);
     // `--yes` approves the plan; only the operator's own override replaces an
     // instruction alias AXM has no record of writing.
-    const replaceUnrecorded = (yield* ProjectionOutputPosture).replaceUnrecorded === true;
+    const replaceUnrecorded = (yield* ManagedOutputOverrides).replaceUnrecorded === true;
     const gitManaged = yield* isGitManaged(workspaceRoot);
     const { instructionSetup, sourceContent, sourceSeed, instructionPlan } =
       yield* resolveInstructionSetup(

@@ -13,7 +13,7 @@ import {
   list,
   type ViewColumn,
 } from "../screen/index.js";
-import type { ConfiguredAgentOutcome } from "@agentxm/workspace-kernel/operations";
+import type { AgentOutputStatus } from "@agentxm/workspace-kernel/operations";
 import type { ExtensionInventoryDocument } from "@agentxm/workspace-features/inspection";
 import { agentDisplayName } from "../operation-view.js";
 
@@ -30,8 +30,8 @@ export const inventoryAgentNames = (ids: ReadonlyArray<string>) =>
   list(ids.map(agentDisplayName)) || ABSENT;
 
 /** Inspection reports the current files, without implying an update or a runtime check. */
-export const inventoryAgentStatus: Readonly<Record<ConfiguredAgentOutcome["outcome"], string>> = {
-  projected: "configured",
+export const inventoryAgentOutputStatus: Readonly<Record<AgentOutputStatus["outcome"], string>> = {
+  projected: "planned",
   current: "current",
   "not-applicable": "not applicable",
   unsupported: "unsupported",
@@ -44,7 +44,7 @@ interface Row {
 }
 
 const outcomes = ({ item }: Row) =>
-  "agentOutcomes" in item.inspection ? item.inspection.agentOutcomes : [];
+  "agentOutputStatuses" in item.inspection ? item.inspection.agentOutputStatuses : [];
 
 /** Supplement shared facts with the details that distinguish each type. */
 export const inventoryDetails = (
@@ -81,18 +81,18 @@ export const inventoryDetails = (
       whenUniform: ({ item }) => (item.locked ? "All locked" : "None locked"),
     });
   if (items.some((item) => outcomes({ item }).length > 0)) {
-    const agentOutcomes = (row: Row) =>
+    const agentOutputStatuses = (row: Row) =>
       outcomes(row)
         .map(
           ({ agentId, outcome }) =>
-            `${agentDisplayName(agentId)}: ${inventoryAgentStatus[outcome]}`,
+            `${agentDisplayName(agentId)}: ${inventoryAgentOutputStatus[outcome]}`,
         )
         .join(", ") || ABSENT;
     columns.push({
-      header: "Agent status",
+      header: "Agent output",
       priority: "required",
-      value: agentOutcomes,
-      whenUniform: agentOutcomes,
+      value: agentOutputStatuses,
+      whenUniform: agentOutputStatuses,
     });
     if (type === "hook") {
       columns.push(

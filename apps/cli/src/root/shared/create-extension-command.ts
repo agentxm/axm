@@ -22,7 +22,7 @@ import type { SuggestedAction } from "@agentxm/registry-protocol/unstable/sugges
 import { DEFAULT_WORKSPACE_SCOPE } from "@agentxm/extension-model/unstable/workspace-scope";
 
 import { failureToAppError } from "../../app-error/conversions.js";
-import { emitOperationResolution } from "../../operation-output.js";
+import { emitOperationResult } from "../../operation-output.js";
 import { makePlanInvocation } from "./confirmation-recovery.js";
 import { withOperationLifecycle } from "../../operation-lifecycle.js";
 import { descriptionFlag } from "../../cli-flags/index.js";
@@ -53,10 +53,10 @@ const body = (args: CreateExtensionCommandArgs) =>
       { preview: args.preview },
       { command: [], arguments: [] },
     );
-    const resolution = yield* CreateExtension.previewOrApply(candidate, execution).pipe(
+    const operationResult = yield* CreateExtension.previewOrApply(candidate, execution).pipe(
       Effect.mapError(failureToAppError),
     );
-    yield* emitOperationResolution(resolution, {
+    yield* emitOperationResult(operationResult, {
       recovery,
       suggestions: args.suggestions(candidate),
     });

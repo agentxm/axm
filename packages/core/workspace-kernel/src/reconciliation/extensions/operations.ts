@@ -533,7 +533,9 @@ const runInstallOperation = Effect.fnUntraced(
                       ...(presentation.agents === undefined
                         ? {}
                         : {
-                            agents: satisfied.value.agentOutcomes.map(({ agentId }) => agentId),
+                            agents: satisfied.value.agentOutputStatuses.map(
+                              ({ agentId }) => agentId,
+                            ),
                           }),
                     }),
                 ...(registryLifecycle === undefined ? {} : { registryLifecycle }),
@@ -809,7 +811,7 @@ export const buildUnchangedUpdateStep = (
       target.type === "mcp-server" ? target.name : toLabelWithCompanions(target, companionPkgs),
     materialPaths: sourceMaterialPaths(ref),
     artifact,
-    settled: true as const,
+    selectionOnly: true as const,
     run: Effect.succeed({
       result: "success",
       message: "Resolution unchanged",

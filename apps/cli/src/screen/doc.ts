@@ -102,7 +102,7 @@ export interface LedgerRow {
    * anything the row carries for a reader who asked for more.
    */
   readonly reason?: Text;
-  /** Per-agent outcomes and details, shown at verbose level. */
+  /** Per-agent output statuses and details, shown at verbose level. */
   readonly children?: Lines;
 }
 

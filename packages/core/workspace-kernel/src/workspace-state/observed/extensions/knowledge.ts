@@ -13,17 +13,20 @@
 
 import type * as Effect from "effect/Effect";
 import {
-  canonicalActuals,
+  canonicalObservations,
   makeCanonicalSubjectApi,
-  type ActualExtension,
+  type ObservedExtension,
   type CanonicalSubjectApi,
   type CanonicalSubjectDeps,
-  type InstalledExtension,
+  type WorkspaceExtensionRecord,
 } from "./canonical-subject.js";
 
-export type ActualKnowledgeBundle = ActualExtension<"knowledge">;
-export type InstalledKnowledgeBundle = InstalledExtension<"knowledge", ActualKnowledgeBundle>;
-export type KnowledgeExtensionsApi = CanonicalSubjectApi<"knowledge", ActualKnowledgeBundle>;
+export type ObservedKnowledgeBundle = ObservedExtension<"knowledge">;
+export type WorkspaceKnowledgeBundleRecord = WorkspaceExtensionRecord<
+  "knowledge",
+  ObservedKnowledgeBundle
+>;
+export type KnowledgeExtensionsApi = CanonicalSubjectApi<"knowledge", ObservedKnowledgeBundle>;
 
 export const makeKnowledgeExtensionsApi = ({
   scope,
@@ -33,5 +36,5 @@ export const makeKnowledgeExtensionsApi = ({
   makeCanonicalSubjectApi("knowledge", {
     scope,
     loaders,
-    actual: canonicalActuals("knowledge", scope, scanners.canonical),
+    observed: canonicalObservations("knowledge", scope, scanners.canonical),
   });

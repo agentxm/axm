@@ -22,12 +22,12 @@ import {
 } from "./documents.js";
 import type { Lockfile } from "../desired/lockfile/schema.js";
 import {
-  recordedProjectionRows,
+  recordedManagedOutputRows,
   stageProjectionChanges,
   type ProjectionKind,
-  type ProjectionRowChange,
-  type ProjectionUnitPath,
-  type RecordedProjectionRow,
+  type ManagedOutputRowChange,
+  type ManagedOutputPath,
+  type RecordedManagedOutputRow,
 } from "../desired/lockfile/projections.js";
 import { lockEntries, type LockEntryByType } from "./entry-accessors.js";
 import type {
@@ -65,10 +65,10 @@ export interface AcceptedResolutionWriterService {
    * a batch, otherwise the persisted lockfile. Reading decodes the lockfile,
    * so a newer lockfile version fails here, before any projection write.
    */
-  readonly projectionRows: (
+  readonly managedOutputRows: (
     kind: ProjectionKind,
   ) => Effect.Effect<
-    ReadonlyMap<ProjectionUnitPath, RecordedProjectionRow>,
+    ReadonlyMap<ManagedOutputPath, RecordedManagedOutputRow>,
     WorkspaceLockfileReadFailure
   >;
   /**
@@ -76,7 +76,7 @@ export interface AcceptedResolutionWriterService {
    * each kind's current contract. Staging outside a batch is a defect, so a
    * preview or observation can never record rows.
    */
-  readonly stageProjections: (changes: ReadonlyArray<ProjectionRowChange>) => Write;
+  readonly stageProjections: (changes: ReadonlyArray<ManagedOutputRowChange>) => Write;
 }
 
 export class AcceptedResolutionWriter extends Context.Service<
@@ -167,10 +167,10 @@ export const makeAcceptedResolutionWriter = (
       ).pipe(Effect.withSpan("AcceptedResolutionWriter.setAccepted")),
     removeAccepted: (type, key) => removeAcceptedEntries([{ type, key }]),
     removeAcceptedEntries,
-    projectionRows: (kind) =>
+    managedOutputRows: (kind) =>
       current.pipe(
-        Effect.map((lockfile) => recordedProjectionRows(lockfile.projections, kind)),
-        Effect.withSpan("AcceptedResolutionWriter.projectionRows"),
+        Effect.map((lockfile) => recordedManagedOutputRows(lockfile.projections, kind)),
+        Effect.withSpan("AcceptedResolutionWriter.managedOutputRows"),
       ),
     stageProjections: (changes) =>
       serialized(

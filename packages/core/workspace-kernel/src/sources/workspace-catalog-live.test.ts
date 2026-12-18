@@ -75,7 +75,7 @@ it.effect(
                 catalog.configuredSources,
                 DesiredStateReader.graph,
                 catalog.desiredExtensionGraph,
-                recorded.projectionRows("knowledge"),
+                recorded.managedOutputRows("knowledge"),
                 catalog.registrySourceHosts,
               ],
               { concurrency: 5 },

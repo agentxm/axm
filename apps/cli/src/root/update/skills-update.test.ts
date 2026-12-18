@@ -150,7 +150,7 @@ describe("configured update routes", () => {
               message: "Resolution unchanged",
             },
           ]);
-          expect(result.units[0]?.agentOutcomes).toBeUndefined();
+          expect(result.units[0]?.agentOutputStatuses).toBeUndefined();
           expect(result.agentCoverage).toBeUndefined();
           expect(result.nativeLocations).toEqual([]);
         }

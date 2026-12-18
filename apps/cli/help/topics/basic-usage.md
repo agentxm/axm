@@ -52,7 +52,7 @@ activation, versioning, and removal. Creating or editing an extension can also
 require a semantic authoring workflow; use AXM to resolve the canonical package,
 then edit it only when the workspace owns that authored source. Registry, Git,
 and local-source packages are immutable accepted state; use `axm fork` to create
-an authored copy before customizing one. Never edit a generated agent projection.
+an authored copy before customizing one. Edit the source of a generated agent file.
 
 For MCP, AXM owns connection configuration and packaging: commands, URLs,
 arguments, environment-variable references, headers, installation, and
@@ -96,7 +96,7 @@ its corresponding `*Config.dir` setting. `.axm/` is ignored project runtime
 state. Agent-specific paths and render state are observed or derived; they are
 not authority. User scope mirrors the same installed-state contract beneath
 `~/.axm/workspace/`: `axm.json`, `axm.lock`, `agent_extensions/`, and an
-inner `.axm/` runtime directory. Agent-native user projections remain in each
+inner `.axm/` runtime directory. User-scope agent outputs remain in each
 agent's native user root.
 
 ### Authoring and editing extensions

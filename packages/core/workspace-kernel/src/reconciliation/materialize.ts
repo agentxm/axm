@@ -1000,20 +1000,20 @@ export const collectMaterializeSteps = (
             fs,
             path,
           });
-          const agentOutcomes = materializationObservation.agentOutcomes;
+          const agentOutputStatuses = materializationObservation.agentOutputStatuses;
           if (
             args.requireSubagentSupport === true &&
             node.type === "subagent" &&
             node.enabled &&
-            agentOutcomes !== undefined &&
-            agentOutcomes.length > 0 &&
-            !agentOutcomes.some(
+            agentOutputStatuses !== undefined &&
+            agentOutputStatuses.length > 0 &&
+            !agentOutputStatuses.some(
               (outcome) => outcome.outcome === "projected" || outcome.outcome === "current",
             )
           ) {
             return yield* syncRefused({
               category: "validation",
-              detail: `No configured runtime can realize subagent ${node.name}: ${agentOutcomes.map((outcome) => `${outcome.agentId}: ${outcome.reason}`).join("; ")}`,
+              detail: `No configured runtime can realize subagent ${node.name}: ${agentOutputStatuses.map((outcome) => `${outcome.agentId}: ${outcome.reason}`).join("; ")}`,
             });
           }
           const materialize =
@@ -1068,7 +1068,7 @@ export const collectMaterializeSteps = (
             ...(materializationObservation.targets === undefined
               ? {}
               : { targets: materializationObservation.targets }),
-            agentOutcomes: agentOutcomes?.map((outcome) =>
+            agentOutputStatuses: agentOutputStatuses?.map((outcome) =>
               materialize && node.enabled && outcome.outcome === "current"
                 ? { ...outcome, outcome: "projected" as const }
                 : outcome,
@@ -1394,7 +1394,7 @@ export const collectMaterializeSteps = (
       force,
       transitionLabel,
       nativeLocations,
-      agentOutcomes,
+      agentOutputStatuses,
       targets,
     }: Reconciled<SubagentExtensionRef>) => {
       const plannedTargets = desiredActivation(ref) ? (targets ?? []) : [];
@@ -1416,9 +1416,9 @@ export const collectMaterializeSteps = (
           subagentSyncArtifact({ ref, location }).pipe(
             Effect.map((artifact) => ({
               ...artifact,
-              ...(materialization.observation.agentOutcomes === undefined
+              ...(materialization.observation.agentOutputStatuses === undefined
                 ? {}
-                : { agentOutcomes: materialization.observation.agentOutcomes }),
+                : { agentOutputStatuses: materialization.observation.agentOutputStatuses }),
               ...(materialization.observation.nativeLocations === undefined
                 ? {}
                 : {
@@ -1428,7 +1428,7 @@ export const collectMaterializeSteps = (
           ),
       });
       return {
-        ...(agentOutcomes === undefined ? {} : { agentOutcomes }),
+        ...(agentOutputStatuses === undefined ? {} : { agentOutputStatuses }),
         ...operation,
         artifact: {
           path:
@@ -1436,7 +1436,7 @@ export const collectMaterializeSteps = (
             ref.subagent.name,
           scope: location.scope,
           change: "updated",
-          ...(agentOutcomes === undefined ? {} : { agentOutcomes }),
+          ...(agentOutputStatuses === undefined ? {} : { agentOutputStatuses }),
           ...(plannedTargets.length === 0 ? {} : { targets: plannedTargets }),
           nativeLocations: desiredActivation(ref) ? nativeLocations : [],
           ...(desiredActivation(ref) && nativeLocations.length === 0 && ref.refType === "registry"

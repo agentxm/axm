@@ -45,7 +45,7 @@ import {
 } from "../../cli-runtime/index.js";
 import { Verbosity } from "../../cli-flags/index.js";
 import { failureToAppError } from "../../app-error/conversions.js";
-import { emitOperationResolution, retryCanHelp } from "../../operation-output.js";
+import { emitOperationResult, retryCanHelp } from "../../operation-output.js";
 
 import {
   makeInstallPlanInvocation,
@@ -140,7 +140,7 @@ const complete = <R, E, PrepareR>(
     }
 
     const noOpMessage = args.noOpMessage;
-    const { resolution, installedSkills, instructionFilesPending } =
+    const { operationResult, installedSkills, instructionFilesPending } =
       yield* InstallExtensions.previewOrApply(candidate, execution, {
         instructionStatus: !args.preview,
       }).pipe(Effect.mapError(failureToAppError));
@@ -169,16 +169,16 @@ const complete = <R, E, PrepareR>(
               ? "unknown"
               : source;
     const context = { subjectType, sourceKind };
-    const outcome = deriveOperationOutcome(resolution);
-    if (noOpMessage !== undefined && outcome === "no-op" && resolution.units.length === 0) {
-      yield* emitOperationResolution(resolution, { context, recovery, message: noOpMessage });
+    const outcome = deriveOperationOutcome(operationResult);
+    if (noOpMessage !== undefined && outcome === "no-op" && operationResult.units.length === 0) {
+      yield* emitOperationResult(operationResult, { context, recovery, message: noOpMessage });
       return outcome;
     }
 
     // An applied install whose extensions wait on instruction files nobody set
     // up says what settles them rather than look finished.
-    const limited = resolution.units.some((unit) =>
-      (unit.agentOutcomes ?? unit.artifact?.agentOutcomes ?? []).some(
+    const limited = operationResult.units.some((unit) =>
+      (unit.agentOutputStatuses ?? unit.artifact?.agentOutputStatuses ?? []).some(
         (agent) => agent.outcome === "unsupported",
       ),
     );
@@ -205,7 +205,7 @@ const complete = <R, E, PrepareR>(
       }
     }
 
-    yield* emitOperationResolution(resolution, {
+    yield* emitOperationResult(operationResult, {
       context,
       recovery,
       // An install that did not finish is repeated through the invocation the

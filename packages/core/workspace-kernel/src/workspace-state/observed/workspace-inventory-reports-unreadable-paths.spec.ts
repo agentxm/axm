@@ -71,7 +71,7 @@ describe("partial workspace inventory", () => {
       return Effect.gen(function* () {
         const model = yield* makeWorkspaceReadModel("project");
         const [skills, subagents] = yield* Effect.all(
-          [model.skills.actual, model.subagents.actual],
+          [model.skills.observed, model.subagents.observed],
           { concurrency: "unbounded" },
         );
         expect(skills.some((entry) => entry.key.name === "healthy-skill")).toBe(true);

@@ -39,7 +39,7 @@ encodes that data directly through its schema. A human view composes text
 and width-aware lines. Effect CLI formats command help and runs questions.
 
 Plan-family commands use the [workspace execution](../workspace/execution.md)
-resolution for review, completion, exit status and telemetry. Readiness and
+result for review, completion, exit status and telemetry. Readiness and
 proposed changes answer different questions. A preview can have many ready
 units and no proposed changes. Counts partition top-level units once.
 Additional changed extension members are counted separately by identity,

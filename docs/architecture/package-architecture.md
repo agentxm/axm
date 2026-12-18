@@ -198,7 +198,7 @@ other capability registers writes with `protectWorkspacePath` and runs
 transactions with `runWorkspaceTransaction`.
 
 `workspace-kernel/operations` is the contract every layer above it speaks: the
-plan, operation resolution and events, the operation journal, interruption,
+plan, operation results and events, the operation journal, interruption,
 recovery values, the `StepFailure` vocabulary, failure families, the
 `ResolvePlanInteraction` and install-selection interaction ports, and the
 operation refusal. It imports only `effect`, the extension model, Registry
@@ -239,7 +239,7 @@ content, and native outputs into a coherent transition. The
 explains why that policy has its own module boundary. It also owns the install
 closure shared by instruction-region contributors (Rules and Knowledge). Its
 `live` entry registers the kind managers as projection participants and provides the
-configured-agent-outcomes provider over them. It also lists the kernel slices'
+agent output status provider over them. It also lists the kernel slices'
 failure families, whose failures form the closed `KernelFailure` union, renders
 a failure through the family that recognizes it with
 `kernelFailureToStepFailure`, and declares the `StepFailureConversion` port
@@ -421,7 +421,7 @@ Shared feature test support lives in `workspace-features/src/testing/`, which is
 not exported and is importable only from feature test files.
 
 Each exposes an application API of the shape `prepare(request) → Candidate` and
-`previewOrApply(candidate, execution) → OperationResolution`, with typed
+`previewOrApply(candidate, execution) → OperationResult`, with typed
 failures in `E` and service requirements in `R`. Preview, confirmation,
 structured output, and application all refer to the same prepared candidate.
 Features take no CLI-supplied callbacks; the legitimate interaction ports they

@@ -37,7 +37,7 @@ import {
   sanitizeName,
   readSkillDirectoryName,
   skillDirectoryNameFromRead,
-  configuredRowsByName,
+  directRowsByName,
   acceptedCanonicalOwnership,
 } from "@agentxm/workspace-kernel/workspace-state";
 
@@ -553,7 +553,7 @@ export const SkillManagerLive = Layer.effect(
         const configured = yield* currentRecords
           .rows("skill")
 
-          .pipe(Effect.map(configuredRowsByName));
+          .pipe(Effect.map(directRowsByName));
         const configuredEntries = yield* (phase?.readers.settings ?? settings).entries("skill");
         const configuredWithoutBundled = Object.fromEntries(
           Object.entries(configured).filter(

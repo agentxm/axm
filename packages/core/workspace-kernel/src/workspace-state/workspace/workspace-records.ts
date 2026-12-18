@@ -34,9 +34,9 @@ import { projectWorkspaceRecords } from "../observed/record-projection.js";
 import type { WorkspaceRecordRow } from "../observed/records.js";
 import { inspectExtensionInventory } from "./inventory-inspection.js";
 import {
-  ConfiguredAgentOutcomesProvider,
+  AgentOutputStatusProvider,
   type WorkspaceReadViewReaders,
-} from "./configured-agent-outcomes-provider.js";
+} from "./agent-output-status-provider.js";
 import { readModelFor } from "./state-cells.js";
 
 export class WorkspaceRecords extends Context.Service<WorkspaceRecords, WorkspaceRecordsService>()(
@@ -201,10 +201,9 @@ export const makeWorkspaceRecords = (
             options.details === true
               ? yield* inspectExtensionInventory(
                   base,
-                  Option.getOrElse(
-                    yield* Effect.serviceOption(ConfiguredAgentOutcomesProvider),
-                    () => ({ byExtensionType: {} }),
-                  ),
+                  Option.getOrElse(yield* Effect.serviceOption(AgentOutputStatusProvider), () => ({
+                    byExtensionType: {},
+                  })),
                   {
                     scope: location.scope,
                     agentIds: configuredAgents,

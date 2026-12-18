@@ -1,25 +1,6 @@
 /**
- * Skill subject module: declared/resolved/actual payload types, scanner
- * composition, and projections via the shared `projectInstalledExtensions`
- * helper.
- *
- * Per Decision 4 (single service + per-subject modules) and Decision 9
- * (read-model rows) of the workspace read-model design, this module owns:
- *
- * - the subject-specific declared/resolved/actual payload types
- *   (`DeclaredSkills`, `ResolvedSkills`, `ActualSkills`);
- * - the subject-specific origin union (`SkillDetectionOrigin`) and
- *   skill-specific facts (`contentRoot`, `sourcePath`, `packageRoot`,
- *   `hasSkillMd`);
- * - scanner composition (canonical-extensions + agent-dir × skill-rendering
- *   agents);
- * - the `installed` / `active` / `unmanaged` projections, wired
- *   through the helper with a skill-specific `SubjectPolicy`.
- *
- * The factory `makeSkillExtensionsApi(deps)` returns a `SkillExtensionsApi`
- * with cells whose public types are dependency-closed. Phase 9 composes the
- * factory inputs (`loaders`, `scanners`, `installedPacks`, `diagnostics`)
- * inside `WorkspaceReadModelLive`.
+ * A skill record combines its membership and activation with an optional lock
+ * and any occurrences in package roots and agent skill directories.
  */
 
 import * as Effect from "effect/Effect";
@@ -36,16 +17,16 @@ import type { SettingsReadError } from "../../desired/settings/errors.js";
 import type { AgentDirOccurrence, CanonicalExtensionOccurrence } from "../scanners/types.js";
 import type {
   ActivationState,
-  ExtensionKey,
-  InstallationOrigin,
-  InstalledPackRef,
+  WorkspaceExtensionKey,
+  MembershipOrigin,
+  PackMembershipRef,
   Scope,
 } from "../types.js";
-import { filterMapOccurrences } from "./actual-helpers.js";
+import { filterMapOccurrences } from "./observed-helpers.js";
 import { canonicalAxmPackageRoot } from "./package-root.js";
 import {
   makeProjectedSubjectCells,
-  projectInstalledExtensions,
+  buildWorkspaceRecords,
   projectPackMemberRows,
   type PackMemberBinding,
   type SubjectPolicy,
@@ -56,7 +37,7 @@ import {
 // ---------------------------------------------------------------------------
 
 /**
- * Subject-specific origin discriminator for an `ActualSkill`. Mirrors the spec
+ * Subject-specific origin discriminator for an `ObservedSkill`. Mirrors the spec
  * scenarios that distinguish canonical AXM, external AXM, and agent-rendered
  * skill directories.
  */
@@ -81,14 +62,14 @@ interface DeclaredSkill {
 /** Decoded skills declared in `axm.json`. */
 type DeclaredSkills = ReadonlyArray<DeclaredSkill>;
 
-/** One resolved skill entry from the lockfile, wrapping the raw lock entry. */
-interface ResolvedSkill {
+/** One locked skill entry from the lockfile, wrapping the raw lock entry. */
+interface LockedSkill {
   readonly name: ExtensionName;
   readonly lockEntry: SkillLockEntry;
 }
 
-/** Decoded skills resolved in the lockfile. */
-type ResolvedSkills = ReadonlyArray<ResolvedSkill>;
+/** Decoded skills locked in the lockfile. */
+type LockedSkills = ReadonlyArray<LockedSkill>;
 
 /**
  * One observable skill materialization. Carries the subject-specific origin
@@ -102,8 +83,8 @@ type ResolvedSkills = ReadonlyArray<ResolvedSkill>;
  *   root (parent of `src/<name>/`); `null` for agent-rendered skills;
  * - `hasSkillMd` — convenience boolean derived from `sourcePath`.
  */
-export interface ActualSkill {
-  readonly key: ExtensionKey<"skill">;
+export interface ObservedSkill {
+  readonly key: WorkspaceExtensionKey<"skill">;
   readonly origin: SkillDetectionOrigin;
   readonly contentRoot: string;
   readonly sourcePath: string | null;
@@ -111,36 +92,36 @@ export interface ActualSkill {
   readonly hasSkillMd: boolean;
 }
 
-/** Actual skills payload — array of observed materialization occurrences. */
-type ActualSkills = ReadonlyArray<ActualSkill>;
+/** Observed skills payload — array of observed materialization occurrences. */
+type ObservedSkills = ReadonlyArray<ObservedSkill>;
 
 // ---------------------------------------------------------------------------
 // Read-model rows
 // ---------------------------------------------------------------------------
 
-/** Pack-member entry for a skill: per Decision 9 it is the resolved member. */
+/** A skill included through a pack. */
 interface SkillPackMember {
   readonly name: ExtensionName;
-  readonly providingPack: InstalledPackRef;
+  readonly providingPack: PackMembershipRef;
 }
 
-/** Installed skill row. */
-export interface InstalledSkill {
-  readonly key: ExtensionKey<"skill">;
-  readonly installationOrigin: InstallationOrigin<DeclaredSkill, SkillPackMember>;
+/** A workspace skill can be missing from disk or absent from the lockfile. */
+export interface WorkspaceSkillRecord {
+  readonly key: WorkspaceExtensionKey<"skill">;
+  readonly membershipOrigin: MembershipOrigin<DeclaredSkill, SkillPackMember>;
   readonly activation: ActivationState;
-  readonly resolved: Option.Option<ResolvedSkill>;
-  readonly actual: ReadonlyArray<ActualSkill>;
+  readonly locked: Option.Option<LockedSkill>;
+  readonly observed: ReadonlyArray<ObservedSkill>;
 }
 
-/** Unmanaged skill row — one actual occurrence not attached to an installed row. */
+/** Unmanaged skill row — one observed occurrence not attached to a workspace record. */
 interface UnmanagedSkill {
-  readonly key: ExtensionKey<"skill">;
-  readonly actual: ActualSkill;
+  readonly key: WorkspaceExtensionKey<"skill">;
+  readonly observed: ObservedSkill;
 }
 
 // ---------------------------------------------------------------------------
-// Helpers — declared / resolved / actual normalization
+// Helpers — declared / locked / observed normalization
 // ---------------------------------------------------------------------------
 
 const declaredFromSettings = (settings: Settings): DeclaredSkills => {
@@ -151,7 +132,7 @@ const declaredFromSettings = (settings: Settings): DeclaredSkills => {
   }));
 };
 
-const resolvedFromLockfile = (lockfile: Lockfile): ResolvedSkills => {
+const lockedFromLockfile = (lockfile: Lockfile): LockedSkills => {
   if (lockfile.skills === undefined) return [];
   return Object.entries(lockfile.skills).map(([name, lockEntry]) => ({
     name: decodeExtensionNameSync(name),
@@ -159,7 +140,10 @@ const resolvedFromLockfile = (lockfile: Lockfile): ResolvedSkills => {
   }));
 };
 
-const canonicalToActualSkill = (occ: CanonicalExtensionOccurrence, scope: Scope): ActualSkill => {
+const canonicalToObservedSkill = (
+  occ: CanonicalExtensionOccurrence,
+  scope: Scope,
+): ObservedSkill => {
   const isExternal = occ.origin === "external-axm";
   // canonical-axm contentLocation ends in `<package>/src` for authored and
   // owner-qualified packages; external-axm contentLocation is the standalone
@@ -175,7 +159,7 @@ const canonicalToActualSkill = (occ: CanonicalExtensionOccurrence, scope: Scope)
   };
 };
 
-const agentDirToActualSkill = (occ: AgentDirOccurrence, scope: Scope): ActualSkill => ({
+const agentDirToObservedSkill = (occ: AgentDirOccurrence, scope: Scope): ObservedSkill => ({
   key: { scope, type: "skill", name: occ.name },
   origin: { _tag: "agent-skill-dir", agentId: occ.agentId },
   contentRoot: occ.contentLocation,
@@ -200,7 +184,7 @@ interface SkillScopedLoaders {
 
 /**
  * Cached scanner outputs the factory captures. The factory composes
- * canonical-extensions + agent-dir occurrences into the actual skill array.
+ * canonical-extensions + agent-dir occurrences into the observed skill array.
  */
 interface SkillScanners {
   readonly canonical: Effect.Effect<ReadonlyArray<CanonicalExtensionOccurrence>>;
@@ -222,22 +206,22 @@ export interface SkillExtensionsApiDeps {
  */
 export interface SkillExtensionsApi {
   readonly declared: Effect.Effect<Option.Option<DeclaredSkills>, SettingsReadError>;
-  readonly resolved: Effect.Effect<Option.Option<ResolvedSkills>, LockfileReadError>;
-  readonly actual: Effect.Effect<ActualSkills>;
-  readonly installed: Effect.Effect<
-    ReadonlyArray<InstalledSkill>,
+  readonly locked: Effect.Effect<Option.Option<LockedSkills>, LockfileReadError>;
+  readonly observed: Effect.Effect<ObservedSkills>;
+  readonly records: Effect.Effect<
+    ReadonlyArray<WorkspaceSkillRecord>,
     SettingsReadError | LockfileReadError
   >;
   readonly byName: (
     name: string,
-  ) => Effect.Effect<Option.Option<InstalledSkill>, SettingsReadError | LockfileReadError>;
+  ) => Effect.Effect<Option.Option<WorkspaceSkillRecord>, SettingsReadError | LockfileReadError>;
   readonly declaredByName: (
     name: string,
   ) => Effect.Effect<Option.Option<DeclaredSkill>, SettingsReadError>;
   /** Rows for the Pack-supplied members the desired-state graph bound to this subject. */
   readonly packMemberRows: (
     bindings: ReadonlyArray<PackMemberBinding>,
-  ) => Effect.Effect<ReadonlyArray<InstalledSkill>, SettingsReadError | LockfileReadError>;
+  ) => Effect.Effect<ReadonlyArray<WorkspaceSkillRecord>, SettingsReadError | LockfileReadError>;
   readonly unmanaged: Effect.Effect<
     ReadonlyArray<UnmanagedSkill>,
     SettingsReadError | LockfileReadError
@@ -250,46 +234,37 @@ const skillPolicy = (
   scope: Scope,
 ): SubjectPolicy<
   DeclaredSkills,
-  ResolvedSkills,
-  ActualSkills,
+  LockedSkills,
+  ObservedSkills,
   SkillPackMember,
-  InstalledSkill,
+  WorkspaceSkillRecord,
   UnmanagedSkill
 > => ({
   declaredEntries: (declared) => declared,
   declaredName: (entry) => entry.name,
   declaredActivation: (entry) => (entry.entry.enabled === false ? "disabled" : "enabled"),
   declaresAcquisition: (entry) => entry.entry.source !== undefined,
-  resolvedEntries: (resolved) => resolved,
-  resolvedName: (entry) => simpleName(entry.name),
-  actualEntries: (actual) => actual,
-  actualName: (entry) => entry.key.name,
+  lockedEntries: (locked) => locked,
+  lockedName: (entry) => simpleName(entry.name),
+  observedEntries: (observed) => observed,
+  observedName: (entry) => entry.key.name,
   packMember: ({ name, pack }) => ({ name, providingPack: pack }),
-  attachActualToInstalled: (name, actual) => actual.filter((a) => a.key.name === name),
+  observationsForRecord: (name, observed) => observed.filter((a) => a.key.name === name),
   notClaimedBySubjectPolicy: () => true,
-  buildInstalledRow: (input) => ({
+  buildWorkspaceRecord: (input) => ({
     key: { scope, type: "skill", name: input.name },
-    installationOrigin: input.installationOrigin,
+    membershipOrigin: input.membershipOrigin,
     activation: input.activation,
-    resolved: input.resolved,
-    actual: input.actual,
+    locked: input.locked,
+    observed: input.observed,
   }),
   buildUnmanagedRow: (entry) => ({
     key: { scope, type: "skill", name: entry.key.name },
-    actual: entry,
+    observed: entry,
   }),
 });
 
-/**
- * Build the skill subject API over the captured loaders, scanners, and pack
- * set.
- *
- * Returns an `Effect` because the projection cell is wrapped in
- * `Effect.cached` so all four derived cells (`installed` / `active` /
- * `unmanaged`) share a single in-flight execution and the
- * projection — including its diagnostic side effects — runs at most once per
- * scope, mirroring the `state.ts` loader pattern.
- */
+/** Records, name lookups and unmanaged rows share one read per scope. */
 export const makeSkillExtensionsApi = (
   deps: SkillExtensionsApiDeps,
 ): Effect.Effect<SkillExtensionsApi> =>
@@ -300,28 +275,28 @@ export const makeSkillExtensionsApi = (
       Effect.map((opt) => Option.map(opt, (settings) => declaredFromSettings(settings))),
     );
 
-    const resolved: SkillExtensionsApi["resolved"] = loaders.lockfile.pipe(
-      Effect.map((opt) => Option.map(opt, (lockfile) => resolvedFromLockfile(lockfile))),
+    const locked: SkillExtensionsApi["locked"] = loaders.lockfile.pipe(
+      Effect.map((opt) => Option.map(opt, (lockfile) => lockedFromLockfile(lockfile))),
     );
 
-    const actual: SkillExtensionsApi["actual"] = Effect.gen(function* () {
+    const observed: SkillExtensionsApi["observed"] = Effect.gen(function* () {
       const canonical = yield* scanners.canonical;
       const agentDir = yield* scanners.agentDir;
       const fromCanonical = filterMapOccurrences(canonical, "skill", (occ) =>
-        canonicalToActualSkill(occ, scope),
+        canonicalToObservedSkill(occ, scope),
       );
       const fromAgentDir = filterMapOccurrences(agentDir, "skill", (occ) =>
-        agentDirToActualSkill(occ, scope),
+        agentDirToObservedSkill(occ, scope),
       );
       return [...fromCanonical, ...fromAgentDir];
     });
 
     const policy = skillPolicy(scope);
     const project = yield* Effect.cached(
-      projectInstalledExtensions({
+      buildWorkspaceRecords({
         declared,
-        resolved,
-        actual,
+        locked,
+        observed,
         policy,
       }),
     );
@@ -329,11 +304,11 @@ export const makeSkillExtensionsApi = (
     return {
       ...makeProjectedSubjectCells({
         declared,
-        resolved,
-        actual,
+        locked,
+        observed,
         project,
       }),
       packMemberRows: (bindings) =>
-        projectPackMemberRows({ bindings, declared, resolved, actual, policy }),
+        projectPackMemberRows({ bindings, declared, locked, observed, policy }),
     } satisfies SkillExtensionsApi;
   });

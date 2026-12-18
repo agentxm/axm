@@ -39,7 +39,7 @@ import * as Ref from "effect/Ref";
 import {
   DesiredStateReader,
   observeDesiredCanonical,
-  ConfiguredAgentOutcomesProvider,
+  AgentOutputStatusProvider,
   WorkspaceLocation,
   desiredPackageKey,
   desiredIdentityFqn,
@@ -72,7 +72,7 @@ import {
   WorkspaceInvariantFacts,
   expectedProjectionNames,
   captureAgentOutputAuthority,
-  freezeProjectionFacts,
+  freezeManagedOutputFacts,
 } from "@agentxm/workspace-kernel/projection";
 import {
   parseExtensionFqnParts,
@@ -328,7 +328,7 @@ export const finalizePackUninstallIntent: (
 
 /** Everything the pack removal reads and writes through. */
 export type PackUninstallRequirements =
-  | ConfiguredAgentOutcomesProvider
+  | AgentOutputStatusProvider
   | InstallStepRequirements
   | Path.Path
   | FileSystem.FileSystem
@@ -513,15 +513,15 @@ export const planPackUninstall: (
     // observation. The transition observes packages and projections again
     // under its lock.
     const invariantFacts = yield* WorkspaceInvariantFacts;
-    const projectionFacts = yield* Effect.cached(
-      invariantFacts.projectionFacts.pipe(Effect.map(freezeProjectionFacts)),
+    const managedOutputFacts = yield* Effect.cached(
+      invariantFacts.managedOutputFacts.pipe(Effect.map(freezeManagedOutputFacts)),
     );
     const artifacts = yield* Effect.forEach(orderedTargets, (target) => {
       const observedPack = target.type === "pack" ? observedPacks.get(target.name) : undefined;
       return prepareUninstallArtifact(target, proposal, {
         nativeCleanup: "retain",
         ...(observedPack === undefined ? {} : { canonical: Option.some({ ...observedPack }) }),
-        projectionFacts,
+        managedOutputFacts,
       });
     }).pipe(
       Effect.mapError((cause) =>

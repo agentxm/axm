@@ -16,7 +16,7 @@ import { withArgvTracking } from "../../cli-runtime/index.js";
 import { parseHookConfiguration } from "../hooks/configuration-input.js";
 import { LearnMore, formatLearnMore } from "../../formatter.js";
 import {
-  withProjectionOutputPosture,
+  withManagedOutputOverrides,
   withReleaseAgePosture,
   withRuntime,
   withWorkspace,
@@ -199,7 +199,7 @@ const executeInstall = (
       }),
     ),
     // First use runs setup before the install, so both read the override.
-    withProjectionOutputPosture({ replaceUnrecorded: overrides.replaceUnrecorded }),
+    withManagedOutputOverrides({ replaceUnrecorded: overrides.replaceUnrecorded }),
     withRuntime(),
   );
 

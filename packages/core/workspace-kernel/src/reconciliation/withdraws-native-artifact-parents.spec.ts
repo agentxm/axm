@@ -18,12 +18,12 @@ import { WorkspaceFileWriteLocksLive } from "../settlement/live.js";
 import { decodeAbsolutePathSync } from "@agentxm/extension-model/unstable/path-types";
 import * as ConfigProvider from "effect/ConfigProvider";
 import { WorkspaceStateTest } from "../workspace-state/testing.js";
-import { projectionOutputDigest } from "../projection/index.js";
+import { managedOutputDigest } from "../projection/index.js";
 import {
   LOCKFILE_VERSION,
   LockfileSchema,
   emitLockfileToml,
-  ProjectionUnitPathSchema,
+  ManagedOutputPathSchema,
   type Lockfile,
 } from "../workspace-state/index.js";
 
@@ -153,8 +153,8 @@ describe("native artifact parent withdrawal", () => {
             subagents: {
               contract: 1,
               units: {
-                [ProjectionUnitPathSchema.make(".claude/agents/review.md")]: {
-                  output: yield* projectionOutputDigest(SUBAGENT_BYTES),
+                [ManagedOutputPathSchema.make(".claude/agents/review.md")]: {
+                  output: yield* managedOutputDigest(SUBAGENT_BYTES),
                 },
               },
             },

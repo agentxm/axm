@@ -178,7 +178,7 @@ before publishing help or bundled content.
 
 ## Projection currency
 
-The lockfile's `projections` tables record one row per projected unit, keyed
+The lockfile's `projections` tables record one row per managed output, keyed
 by its scope-relative path under the kinds `rules`, `knowledge`,
 `instructions` (the alias region and instruction copies), and `subagents`. A row
 holds `gen`, a digest of the unit's canonical structured inputs, and `output`, a
@@ -196,7 +196,7 @@ currency: sync rewrites the unit once and records it. A changed `contract` strip
 `gen` from that kind's rows but keeps `output`.
 
 `output` is consulted only by the deletion guard, the preview's
-`lastWrite` comparison, and the lint advisory for edited projections. It never
+`lastWrite` comparison, and the lint advisory for edited outputs. It never
 decides currency, and rows never establish ownership.
 
 ## Whole files and deletion

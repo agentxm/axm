@@ -51,9 +51,9 @@ const CanonicalObservationSchema = Schema.Struct({
   observedVersion: Schema.optionalKey(Schema.String),
 });
 
-/** Owner-derived projection evidence, with typed failures reduced to their public code. */
-const ProjectionEvidenceSchema = Schema.Struct({
-  predicate: Schema.Literal("workspace/projection-current"),
+/** Managed output evidence, with typed failures reduced to their public code. */
+const ManagedOutputEvidenceSchema = Schema.Struct({
+  predicate: Schema.Literal("workspace/managed-output-current"),
   subject: Schema.Struct({
     unitId: Schema.String,
     path: Schema.String,
@@ -121,7 +121,7 @@ export const LocalCheckDocumentSchema = Schema.Struct({
       failure: Schema.optionalKey(Schema.String),
     }),
   ),
-  projections: Schema.Array(ProjectionEvidenceSchema),
+  managedOutputs: Schema.Array(ManagedOutputEvidenceSchema),
   reconciliation: Schema.Array(
     Schema.Struct({
       key: Schema.optional(Schema.String),
@@ -183,7 +183,7 @@ export const checkLocal = <LE, LR, CE, CR>(
           ? { observation: entry.observation.success }
           : { failure: entry.observation.failure._tag }),
       })),
-      projections: captured.projectionFacts.map(({ observation, ...fact }) => {
+      managedOutputs: captured.managedOutputFacts.map(({ observation, ...fact }) => {
         const { failure, ...observed } = observation;
         return {
           ...fact,

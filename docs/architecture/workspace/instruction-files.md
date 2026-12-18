@@ -103,7 +103,7 @@ and agent configuration directories named by a nested alias convention, such as
 
 An observed target is `absent`, `owned-current`, `owned-drift`, or `unowned`.
 At a planned target the proof is a symlink that resolves to the canonical
-source, or, for a copy, a recorded projection row or bytes identical to the
+source, or, for a copy, a recorded managed output row or bytes identical to the
 copy AXM would write, which AXM then records. Outside the plan only a symlink to
 the canonical file beside it, or a recorded copy whose bytes still match, counts.
 An unowned file at a planned target is a collision: status and lint name it as
@@ -161,7 +161,7 @@ contributors.
   one contributing extension removes only that extension's contribution; and
   disabling instruction management removes only AXM-owned regions and aliases.
 - Every write and removal decision rests on planned authority and facts read
-  from the workspace in the same command; a recorded projection row is
+  from the workspace in the same command; a recorded managed output row is
   deletion evidence only together with an exact byte match, never ownership.
 - Removing a source root or an agent, or changing the canonical filename,
   leaves no AXM-owned alias behind after the next reconciliation and never

@@ -22,7 +22,7 @@ import {
   OperationLifecycle,
   previewPlanExecution,
   type OperationLifecycleService,
-  type OperationResolution,
+  type OperationResult,
 } from "@agentxm/workspace-kernel/operations";
 import { PlanSources } from "@agentxm/workspace-kernel/planning";
 import { preapprovedPlanExecution } from "@agentxm/workspace-kernel/planning/testing";
@@ -217,8 +217,8 @@ const steps = (candidate: Effect.Success<ReturnType<typeof UpdateExtensions.prep
   candidate.outcome === "planned" ? candidate.execution.plan.jobs.flatMap((job) => job.steps) : [];
 
 /** What an operation reports for each unit, comparable across planning paths. */
-const reported = (resolution: OperationResolution) =>
-  resolution.units.map((unit) => ({
+const reported = (operationResult: OperationResult) =>
+  operationResult.units.map((unit) => ({
     id: unit.id,
     state: unit.state,
     change: unit.artifact?.change,
@@ -231,8 +231,11 @@ const preview = (request: UpdateRequest = configuredUpdateRequest({})) =>
   Effect.gen(function* () {
     const candidate = yield* UpdateExtensions.prepare(request);
     if (candidate.outcome === "nothing-configured") return { candidate, units: [] };
-    const { resolution } = yield* UpdateExtensions.previewOrApply(candidate, previewPlanExecution);
-    return { candidate, units: reported(resolution) };
+    const { operationResult } = yield* UpdateExtensions.previewOrApply(
+      candidate,
+      previewPlanExecution,
+    );
+    return { candidate, units: reported(operationResult) };
   }).pipe(
     Effect.mapError((error): unknown =>
       typeof error === "object" && error !== null && "detail" in error
@@ -254,8 +257,10 @@ const apply = (request: UpdateRequest = configuredUpdateRequest({})) =>
       if (candidate.outcome !== "planned") throw new Error(candidate.outcome);
       return {
         steps: steps(candidate),
-        resolution: (yield* UpdateExtensions.previewOrApply(candidate, preapprovedPlanExecution))
-          .resolution,
+        operationResult: (yield* UpdateExtensions.previewOrApply(
+          candidate,
+          preapprovedPlanExecution,
+        )).operationResult,
       };
     }),
   ).pipe(Effect.map(({ value, acquired }) => ({ ...value, acquired })));
@@ -279,21 +284,21 @@ it.effect.each([
           const previewed = yield* UpdateExtensions.prepare(request);
           if (previewed.outcome !== "planned") throw new Error(previewed.outcome);
           const forecast = (yield* UpdateExtensions.previewOrApply(previewed, previewPlanExecution))
-            .resolution;
+            .operationResult;
           expect(workspace.snapshot()).toEqual(before);
           const [step, ...others] = steps(previewed);
           expect(others).toEqual([]);
           expect({
             label: step?.label,
             subjects: step?.subjects,
-            settled: step?.settled,
+            selectionOnly: step?.selectionOnly,
             members: step?.artifact?.members?.map((member) => member.id),
             acquisitionRefs: step === undefined ? [] : acquisitionRefsForStep(step),
             exposureRefs: step?.exposureRefs ?? [],
           }).toEqual({
             label: PACK,
             subjects: [{ type: "pack", name: "toolkit" }],
-            settled: true,
+            selectionOnly: true,
             members: ["pack:@acme/toolkit", "skill:review", "rule:policy"],
             acquisitionRefs: [],
             exposureRefs: [],
@@ -307,10 +312,10 @@ it.effect.each([
             [PACK, "unchanged"],
           ]);
 
-          const { resolution: applied, acquired } = yield* apply(request);
+          const { operationResult: applied, acquired } = yield* apply(request);
           expect(deriveOperationOutcome(applied)).toBe("no-op");
           expect(applied.units.map((unit) => [unit.id, unit.state])).toEqual([[PACK, "unchanged"]]);
-          expect(applied.units[0]?.agentOutcomes).toBeUndefined();
+          expect(applied.units[0]?.agentOutputStatuses).toBeUndefined();
           expect(applied.units[0]?.artifact?.nativeLocations).toBeUndefined();
           expect(
             applied.units[0]?.artifact?.members?.map((member) => [member.id, member.changed]),
@@ -370,8 +375,8 @@ it.effect(
             expect.arrayContaining(["skill:review", "rule:policy", "knowledge:policy"]),
           );
           const previewExtractions = extractions;
-          const { resolution, acquired } = yield* apply(request).pipe(count);
-          expect(deriveOperationOutcome(resolution)).toBe("applied");
+          const { operationResult, acquired } = yield* apply(request).pipe(count);
+          expect(deriveOperationOutcome(operationResult)).toBe("applied");
           expect(acquired).toEqual(["toolkit"]);
           const after = storedLockfile(workspace.root);
           expect(
@@ -402,8 +407,10 @@ it.effect(
           const before = policy();
           registry.writeRule("policy", [{ version: "1.0.0", body: "Rewritten guidance." }]);
           advanceToolkit(registry);
-          const { resolution, acquired } = yield* apply(targetedUpdateRequest({ source: PACK }));
-          expect(deriveOperationOutcome(resolution)).toBe("applied");
+          const { operationResult, acquired } = yield* apply(
+            targetedUpdateRequest({ source: PACK }),
+          );
+          expect(deriveOperationOutcome(operationResult)).toBe("applied");
           expect(acquired).toEqual(["toolkit", "policy"]);
           const after = policy();
           if (!before || !after || !("archive" in before) || !("archive" in after))
@@ -496,10 +503,12 @@ it.effect.each(NOT_CURRENT)(
           const settling = yield* preview();
           expect(settling._tag).toBe("Success");
           if (settling._tag === "Success")
-            expect(steps(settling.success.candidate).filter((step) => step.settled)).toEqual([]);
+            expect(steps(settling.success.candidate).filter((step) => step.selectionOnly)).toEqual(
+              [],
+            );
 
-          const { resolution, acquired } = yield* apply();
-          expect(resolution.units.map((unit) => [unit.id, unit.state])).toEqual([
+          const { operationResult, acquired } = yield* apply();
+          expect(operationResult.units.map((unit) => [unit.id, unit.state])).toEqual([
             [PACK, applied.state],
           ]);
           expect([...acquired].sort()).toEqual([...applied.acquired].sort());
@@ -573,7 +582,9 @@ it.effect.each(GRAPH_PROBLEMS)(
 
       // Provided again, so the services read the settings as changed.
       const settling = yield* workspace.provide(apply());
-      expect(settling.steps.some((step) => step.label === PACK && step.settled)).toBe(current);
+      expect(settling.steps.some((step) => step.label === PACK && step.selectionOnly)).toBe(
+        current,
+      );
       expect(workspace.snapshot()).toEqual(before);
     }).pipe(
       Effect.scoped,
@@ -638,14 +649,14 @@ it.effect.each(CURRENT)(
           const before = workspace.snapshot();
 
           const settled = yield* apply();
-          expect(settled.steps.map((step) => [step.label, step.settled !== undefined])).toEqual([
-            [PACK, true],
-          ]);
+          expect(
+            settled.steps.map((step) => [step.label, step.selectionOnly !== undefined]),
+          ).toEqual([[PACK, true]]);
           expect(settled.acquired).toEqual([]);
-          expect(settled.resolution.units.map((unit) => [unit.id, unit.state])).toEqual([
+          expect(settled.operationResult.units.map((unit) => [unit.id, unit.state])).toEqual([
             [PACK, "unchanged"],
           ]);
-          expect(settled.resolution.releaseAge).toBeDefined();
+          expect(settled.operationResult.releaseAge).toBeDefined();
           expect(workspace.snapshot()).toEqual(before);
         }),
       )
@@ -668,16 +679,16 @@ it.effect(
           yield* installPack(PACK);
 
           const unchanged = yield* apply();
-          expect(unchanged.steps.map((step) => step.settled)).toEqual([true]);
+          expect(unchanged.steps.map((step) => step.selectionOnly)).toEqual([true]);
           expect(unchanged.acquired).toEqual([]);
           expect(
-            unchanged.resolution.units[0]?.artifact?.members?.map((member) => member.id),
+            unchanged.operationResult.units[0]?.artifact?.members?.map((member) => member.id),
           ).toContain("mcp-server:context");
           registry.writeMcp("context", [{ version: "1.0.0" }, { version: "1.1.0" }]);
           const advance = yield* apply();
-          expect(advance.steps.map((step) => step.settled)).toEqual([undefined]);
+          expect(advance.steps.map((step) => step.selectionOnly)).toEqual([undefined]);
           expect(advance.acquired).toEqual([]);
-          expect(advance.resolution.blocking?.class).toBe("override-required");
+          expect(advance.operationResult.blocking?.class).toBe("override-required");
           const approved = yield* recordingAcquisitions(
             applyUpdateAcceptingExecutionChanges(configuredUpdateRequest({})),
           );
@@ -739,7 +750,7 @@ it.effect(
           );
 
           const unchanged = yield* apply();
-          expect(unchanged.steps.map((step) => step.settled)).toEqual([true]);
+          expect(unchanged.steps.map((step) => step.selectionOnly)).toEqual([true]);
           expect(unchanged.acquired).toEqual([]);
         }),
       );
@@ -763,7 +774,7 @@ it.effect(
           // Nothing is written for current Packs, so each is its own unit
           // rather than the one closure the Pack planner writes them in.
           const settled = yield* apply();
-          expect(settled.resolution.units.map((unit) => [unit.id, unit.state])).toEqual([
+          expect(settled.operationResult.units.map((unit) => [unit.id, unit.state])).toEqual([
             [PACK, "unchanged"],
             ["@acme/packs/reviewing", "unchanged"],
           ]);
@@ -775,7 +786,9 @@ it.effect(
             expect.objectContaining({ id: `${PACK}, @acme/packs/reviewing` }),
           ]);
           if (settling._tag === "Success")
-            expect(steps(settling.success.candidate).filter((step) => step.settled)).toEqual([]);
+            expect(steps(settling.success.candidate).filter((step) => step.selectionOnly)).toEqual(
+              [],
+            );
         }),
       )
       .pipe(Effect.provide(NodeServices.layer), Effect.ensuring(Effect.sync(cleanup)));
@@ -829,10 +842,12 @@ it.effect.each(PARTNER_MANIFESTS)(
           const settling = yield* preview();
           expect(settling._tag).toBe("Success");
           if (settling._tag === "Success")
-            expect(steps(settling.success.candidate).filter((step) => step.settled)).toEqual([]);
+            expect(steps(settling.success.candidate).filter((step) => step.selectionOnly)).toEqual(
+              [],
+            );
 
-          const { resolution } = yield* apply();
-          expect(resolution.units.map((unit) => [unit.id, unit.state])).toEqual(applied);
+          const { operationResult } = yield* apply();
+          expect(operationResult.units.map((unit) => [unit.id, unit.state])).toEqual(applied);
         }),
       )
       .pipe(Effect.provide(NodeServices.layer), Effect.ensuring(Effect.sync(cleanup)));
@@ -853,7 +868,7 @@ it.effect(
           // Nothing is written for a current Pack, so the member keeps its
           // own unit rather than the closure the Pack planner writes it in.
           const settled = yield* apply();
-          expect(settled.resolution.units.map((unit) => [unit.id, unit.state])).toEqual([
+          expect(settled.operationResult.units.map((unit) => [unit.id, unit.state])).toEqual([
             ["skill:review", "unchanged"],
             [PACK, "unchanged"],
           ]);
@@ -867,7 +882,9 @@ it.effect(
             expect.objectContaining({ id: `skills/review, ${PACK}` }),
           ]);
           if (settling._tag === "Success")
-            expect(steps(settling.success.candidate).filter((step) => step.settled)).toEqual([]);
+            expect(steps(settling.success.candidate).filter((step) => step.selectionOnly)).toEqual(
+              [],
+            );
         }),
       )
       .pipe(Effect.provide(NodeServices.layer), Effect.ensuring(Effect.sync(cleanup)));
@@ -886,7 +903,9 @@ it.effect.each([true, false])(
           if (!unchanged) registry.writeSkill("review", ADVANCED);
           const candidate = yield* UpdateExtensions.prepare(configuredUpdateRequest({}));
           if (candidate.outcome !== "planned") throw new Error(candidate.outcome);
-          expect(steps(candidate).map((step) => step.settled !== undefined)).toEqual([unchanged]);
+          expect(steps(candidate).map((step) => step.selectionOnly !== undefined)).toEqual([
+            unchanged,
+          ]);
           const lifecycle = yield* makeOperationLifecycle({
             name: "Update extensions",
             mode: "apply",
@@ -914,12 +933,12 @@ it.effect.each([true, false])(
               return lifecycle.publish(make);
             },
           };
-          const { resolution } = yield* UpdateExtensions.previewOrApply(
+          const { operationResult } = yield* UpdateExtensions.previewOrApply(
             candidate,
             preapprovedPlanExecution,
           ).pipe(Effect.provideService(OperationLifecycle, authoringWhenApplyStarts));
 
-          expect(resolution.units).toMatchObject([
+          expect(operationResult.units).toMatchObject([
             {
               id: PACK,
               state: "failed",
@@ -954,12 +973,12 @@ it.effect("advances a local Pack companion without a version or manifest change"
         expect(workspace.readFile(companion)).toBe("Initial notes.");
         const request = configuredUpdateRequest({ type: "pack" });
         const unchanged = yield* apply(request);
-        expect(unchanged.steps.map((step) => step.settled)).toEqual([true]);
+        expect(unchanged.steps.map((step) => step.selectionOnly)).toEqual([true]);
         fs.writeFileSync(nodePath.join(source, "notes.md"), "Revised notes.");
         const advanced = yield* apply(request);
-        expect(advanced.steps.map((step) => step.settled)).toEqual([undefined]);
+        expect(advanced.steps.map((step) => step.selectionOnly)).toEqual([undefined]);
         expect(workspace.readFile(companion)).toBe("Revised notes.");
-        expect(deriveOperationOutcome(advanced.resolution)).toBe("applied");
+        expect(deriveOperationOutcome(advanced.operationResult)).toBe("applied");
       }),
     )
     .pipe(Effect.provide(NodeServices.layer), Effect.ensuring(Effect.sync(cleanup)));

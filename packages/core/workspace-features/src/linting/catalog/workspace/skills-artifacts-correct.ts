@@ -27,9 +27,9 @@ export const skillsArtifactsCorrectRule: AdvisoryRule<WorkspaceRuleContext> = {
       if (Result.isFailure(observed))
         return [finding("AXM could not check the skill directories for this workspace.")];
       const deferred = yield* deferringNodes(context);
-      return observed.success.flatMap(({ name, enabled, implicit, observation }) => {
+      return observed.success.flatMap(({ name, enabled, packOnly, observation }) => {
         if (deferred.has(`skill:${name}`)) return [];
-        const subject = `${implicit ? "Pack-provided skill" : "Skill"} '${name}'`;
+        const subject = `${packOnly ? "Pack-provided skill" : "Skill"} '${name}'`;
         if (!enabled)
           return observation.nativeLocations.some((unit) => unit.ownership === "owned")
             ? [
@@ -42,7 +42,7 @@ export const skillsArtifactsCorrectRule: AdvisoryRule<WorkspaceRuleContext> = {
           (unit) =>
             unit.state === "absent" && unit.policyReasons.includes("workspace-shared-skills"),
         );
-        const missingAgents = observation.agentOutcomes
+        const missingAgents = observation.agentOutputStatuses
           .filter((outcome) => outcome.reasonCode === "projection-missing")
           .map((outcome) => outcome.agentId);
         if (missingPolicy || missingAgents.length > 0) {

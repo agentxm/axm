@@ -4,7 +4,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as PlatformError from "effect/PlatformError";
 import {
-  ConfiguredAgentOutcomesProvider,
+  AgentOutputStatusProvider,
   workspaceQuery,
   WorkspaceRecords,
   isObservedInstalled,
@@ -152,11 +152,11 @@ describe("Lightweight inventory", () => {
                 inspection: { state: "not-requested" },
                 agents: { configured: ["claude-code"] },
               });
-              expect(document.items[0]).not.toHaveProperty("agentOutcomes");
+              expect(document.items[0]).not.toHaveProperty("agentOutputStatuses");
               expect(document.items[0]).not.toHaveProperty("nativeLocations");
             }
           }).pipe(
-            Effect.provideService(ConfiguredAgentOutcomesProvider, {
+            Effect.provideService(AgentOutputStatusProvider, {
               byExtensionType: {
                 [type]: () => Effect.die("Ordinary inventory invoked native inspection"),
               },
@@ -175,10 +175,10 @@ describe("Lightweight inventory", () => {
           const result = yield* LocalInspection.query({ selection: { kind: "all" } });
           expect(result.items[0]).toMatchObject({
             nativeCoverage: { state: "complete" },
-            agentOutcomes: [{ outcome: "failed", reasonCode: "projection-missing" }],
+            agentOutputStatuses: [{ outcome: "failed", reasonCode: "projection-missing" }],
           });
         }).pipe(
-          Effect.provideService(ConfiguredAgentOutcomesProvider, {
+          Effect.provideService(AgentOutputStatusProvider, {
             byExtensionType: {
               skill: () =>
                 Effect.succeed(
@@ -187,7 +187,7 @@ describe("Lightweight inventory", () => {
                       "example",
                       {
                         nativeLocations: [],
-                        agentOutcomes: [
+                        agentOutputStatuses: [
                           {
                             extensionType: "skill",
                             name: "example",
@@ -308,7 +308,7 @@ describe("Lightweight inventory", () => {
             expect(detailed.items.find((item) => item.name === "unreadable")).toMatchObject({
               installed: null,
               inspectionState: "partial",
-              agentOutcomes: [
+              agentOutputStatuses: [
                 {
                   agentId: "claude-code",
                   outcome: "blocked",

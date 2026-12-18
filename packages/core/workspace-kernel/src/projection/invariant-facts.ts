@@ -1,6 +1,6 @@
 import { NativeEntryRemoval } from "../locations/index.js";
 /**
- * Shared invariant-fact evaluation for AXM-owned projection units.
+ * Shared invariant-fact evaluation for managed outputs.
  *
  * Owners register with {@link ProjectionParticipants}, read their native
  * output, and report a normalized observation here. Lint and sync consume the
@@ -47,27 +47,27 @@ import {
 } from "../workspace-state/index.js";
 import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
 import type { ExtensionType } from "@agentxm/extension-model/unstable/extensions";
-import type { OwnershipUnitId, ProjectionUnitObservation } from "./units.js";
+import type { OwnershipUnitId, ManagedOutputObservation } from "./units.js";
 import type { ProjectionContributorExclusion } from "./exclusions.js";
 import type { NativeLocationOutcome } from "../locations/index.js";
 import { formatDesiredIdentity } from "../workspace-state/index.js";
 
-const PROJECTION_INVARIANT_PREDICATE = "workspace/projection-current" as const;
+const MANAGED_OUTPUT_PREDICATE = "workspace/managed-output-current" as const;
 
-type ProjectionObservationStatus =
+type ManagedOutputState =
   "current" | "missing" | "incomplete" | "stale" | "obsolete" | "unavailable";
 
 /** Why an owned unit could not be observed at all. */
-type ProjectionUnavailableReasonCode = "invalid-ownership" | "unavailable";
+type ManagedOutputUnavailableReason = "invalid-ownership" | "unavailable";
 
 /** Adapter readback from one independently owned output unit. */
-export interface ProjectionInvariantFact {
-  readonly predicate: typeof PROJECTION_INVARIANT_PREDICATE;
+export interface ManagedOutputFact {
+  readonly predicate: typeof MANAGED_OUTPUT_PREDICATE;
   readonly subject: {
     readonly unitId: OwnershipUnitId;
     readonly path: string;
     readonly scope: WorkspaceScope;
-    /** Owning projection unit from the desired graph, for managed-region units. */
+    /** Owning output from the desired graph, for managed-region units. */
     readonly owner?: string;
     /** How the bytes a planned rewrite replaces compare with AXM's last write. */
     readonly lastWrite?: "matches" | "modified" | "unrecorded";
@@ -78,10 +78,10 @@ export interface ProjectionInvariantFact {
   };
   readonly observation: {
     readonly nativeLocations?: ReadonlyArray<NativeLocationOutcome>;
-    readonly status: ProjectionObservationStatus;
+    readonly status: ManagedOutputState;
     /** Exact structure-level evidence when the adapter can establish it. */
     readonly contributors?: ReadonlyArray<string>;
-    readonly reasonCode?: ProjectionUnavailableReasonCode;
+    readonly reasonCode?: ManagedOutputUnavailableReason;
     /**
      * The producing capability's own sentence for an unavailable unit. It is
      * a domain fact, not an application error rendering.
@@ -108,7 +108,7 @@ export interface ProjectionInvariantFact {
  */
 const projectionUnavailabilityReason = (
   failure: ProjectionParticipantFailure,
-): ProjectionUnavailableReasonCode =>
+): ManagedOutputUnavailableReason =>
   failure._tag !== "ManagedRegionViolation" ? "unavailable" : "invalid-ownership";
 
 /**
@@ -117,26 +117,26 @@ const projectionUnavailabilityReason = (
  * the failure reads at a command boundary; a participant's stated failure
  * keeps the participant's own sentence, which projection never renders.
  */
-const projectionUnavailabilityMessage = (failure: ProjectionParticipantFailure): string =>
+const managedOutputUnavailabilityMessage = (failure: ProjectionParticipantFailure): string =>
   isProjectionError(failure) ? projectionErrorToStepFailure(failure).detail : failure.detail;
 
 const uniqueSorted = (values: ReadonlyArray<string>): ReadonlyArray<string> =>
   Array.from(new Set(values)).sort((left, right) => left.localeCompare(right));
 
 /** The fact for a unit its owner could not plan or observe. */
-const makeUnavailableProjectionFact = (args: {
+const makeUnavailableManagedOutputFact = (args: {
   readonly unitId: OwnershipUnitId;
   readonly path: string;
   readonly scope: WorkspaceScope;
   readonly expectedContributors: ReadonlyArray<string>;
   readonly owner?: string;
   readonly failure: ProjectionParticipantFailure;
-}): ProjectionInvariantFact => {
+}): ManagedOutputFact => {
   const contributors = uniqueSorted(args.expectedContributors);
   const reasonCode = projectionUnavailabilityReason(args.failure);
-  const message = projectionUnavailabilityMessage(args.failure);
+  const message = managedOutputUnavailabilityMessage(args.failure);
   return {
-    predicate: PROJECTION_INVARIANT_PREDICATE,
+    predicate: MANAGED_OUTPUT_PREDICATE,
     subject: {
       unitId: args.unitId,
       path: args.path,
@@ -149,7 +149,7 @@ const makeUnavailableProjectionFact = (args: {
   };
 };
 
-const observationStatus = (observation: ProjectionUnitObservation): ProjectionObservationStatus => {
+const observationStatus = (observation: ManagedOutputObservation): ManagedOutputState => {
   if (observation.current) return "current";
   if (observation.expectedContributors.length === 0) return "obsolete";
   if (!observation.present) return "missing";
@@ -166,11 +166,11 @@ const observationStatus = (observation: ProjectionUnitObservation): ProjectionOb
   return "stale";
 };
 
-/** Interpret one projection unit in the requested scope for invariant checking. */
-export const makeProjectionInvariantFact = (
-  unit: ProjectionUnitObservation,
+/** Interpret one managed output in the requested scope for invariant checking. */
+export const makeManagedOutputFact = (
+  unit: ManagedOutputObservation,
   scope: WorkspaceScope,
-): ProjectionInvariantFact => {
+): ManagedOutputFact => {
   const expectedContributors = uniqueSorted(unit.expectedContributors);
   const observedContributors =
     unit.observedContributors === undefined ? undefined : uniqueSorted(unit.observedContributors);
@@ -180,7 +180,7 @@ export const makeProjectionInvariantFact = (
     ...(observedContributors === undefined ? {} : { observedContributors }),
   });
   return {
-    predicate: PROJECTION_INVARIANT_PREDICATE,
+    predicate: MANAGED_OUTPUT_PREDICATE,
     subject: {
       unitId: unit.unitId,
       path: unit.path,
@@ -204,25 +204,25 @@ export const makeProjectionInvariantFact = (
   };
 };
 
-const projectionFactIsViolation = (fact: ProjectionInvariantFact): boolean =>
+const managedOutputFactIsViolation = (fact: ManagedOutputFact): boolean =>
   fact.observation.status !== "current" && fact.observation.status !== "unavailable";
 
 /** Whether reconciliation is blocked by malformed region fences. */
-export const projectionFactHasInvalidOwnership = (fact: ProjectionInvariantFact): boolean =>
+export const managedOutputFactHasInvalidOwnership = (fact: ManagedOutputFact): boolean =>
   fact.observation.status === "unavailable" && fact.observation.reasonCode === "invalid-ownership";
 
 /** Sync work implied by an intrinsic violation or an unready required unit. */
-export const projectionFactRequiresReconciliation = (fact: ProjectionInvariantFact): boolean =>
-  projectionFactIsViolation(fact) ||
+export const managedOutputFactRequiresReconciliation = (fact: ManagedOutputFact): boolean =>
+  managedOutputFactIsViolation(fact) ||
   (fact.observation.status === "unavailable" && fact.expectation.contributors.length > 0);
 
 export interface WorkspaceInvariantFactsService {
-  readonly projectionFacts: Effect.Effect<ReadonlyArray<ProjectionInvariantFact>>;
+  readonly managedOutputFacts: Effect.Effect<ReadonlyArray<ManagedOutputFact>>;
   /** Reuse the caller's current graph throughout one projection-observation phase. */
-  readonly projectionFactsForGraph: (
+  readonly managedOutputFactsForGraph: (
     graph: DesiredStateGraph,
     subjects?: ProjectionSubjects,
-  ) => Effect.Effect<ReadonlyArray<ProjectionInvariantFact>>;
+  ) => Effect.Effect<ReadonlyArray<ManagedOutputFact>>;
 }
 
 type ProjectionSubjects = ReadonlyArray<{ readonly type: ExtensionType; readonly name: string }>;
@@ -255,9 +255,9 @@ const freezeDeep = (value: unknown, visited: WeakSet<object>): void => {
 };
 
 /** Freeze evaluated facts so every consumer of a handoff observes the same values. */
-export const freezeProjectionFacts = (
-  facts: ReadonlyArray<ProjectionInvariantFact>,
-): ReadonlyArray<ProjectionInvariantFact> => {
+export const freezeManagedOutputFacts = (
+  facts: ReadonlyArray<ManagedOutputFact>,
+): ReadonlyArray<ManagedOutputFact> => {
   freezeDeep(facts, new WeakSet());
   return facts;
 };
@@ -267,19 +267,19 @@ export class WorkspaceInvariantFacts extends Context.Service<
   WorkspaceInvariantFactsService
 >()("@agentxm/workspace-kernel/projection/invariant-facts/WorkspaceInvariantFacts") {
   /**
-   * Read the current workspace's projection facts, including unavailable observations.
+   * Read the current workspace's managed output facts, including unavailable observations.
    *
    * @example
    * ```ts
    * import { WorkspaceInvariantFacts } from "@agentxm/workspace-kernel/projection"
-   * const facts = WorkspaceInvariantFacts.projectionFacts
+   * const facts = WorkspaceInvariantFacts.managedOutputFacts
    * ```
    */
-  static readonly projectionFacts: Effect.Effect<
-    ReadonlyArray<ProjectionInvariantFact>,
+  static readonly managedOutputFacts: Effect.Effect<
+    ReadonlyArray<ManagedOutputFact>,
     never,
     WorkspaceInvariantFacts
-  > = WorkspaceInvariantFacts.use((facts) => facts.projectionFacts);
+  > = WorkspaceInvariantFacts.use((facts) => facts.managedOutputFacts);
 
   /**
    * Reuse the current observation phase's graph, optionally limiting the subjects.
@@ -289,14 +289,16 @@ export class WorkspaceInvariantFacts extends Context.Service<
    * import { WorkspaceInvariantFacts } from "@agentxm/workspace-kernel/projection"
    * import type { DesiredStateGraph } from "@agentxm/workspace-kernel/workspace-state"
    * const ruleFacts = (graph: DesiredStateGraph) =>
-   *   WorkspaceInvariantFacts.projectionFactsForGraph(graph, [{ type: "rule", name: "review" }])
+   *   WorkspaceInvariantFacts.managedOutputFactsForGraph(graph, [{ type: "rule", name: "review" }])
    * ```
    */
-  static projectionFactsForGraph(
+  static managedOutputFactsForGraph(
     graph: DesiredStateGraph,
     subjects?: ProjectionSubjects,
-  ): Effect.Effect<ReadonlyArray<ProjectionInvariantFact>, never, WorkspaceInvariantFacts> {
-    return WorkspaceInvariantFacts.use((facts) => facts.projectionFactsForGraph(graph, subjects));
+  ): Effect.Effect<ReadonlyArray<ManagedOutputFact>, never, WorkspaceInvariantFacts> {
+    return WorkspaceInvariantFacts.use((facts) =>
+      facts.managedOutputFactsForGraph(graph, subjects),
+    );
   }
 }
 
@@ -373,10 +375,10 @@ export const WorkspaceInvariantFactsLive = Layer.effect(
         const observed = yield* Effect.forEach(aggregates, observeParticipant, {
           concurrency: 16,
         });
-        const facts: Array<ProjectionInvariantFact> = observed.flatMap((result) =>
+        const facts: Array<ManagedOutputFact> = observed.flatMap((result) =>
           Result.isSuccess(result)
             ? result.success.map((observation) =>
-                makeProjectionInvariantFact(observation, location.scope),
+                makeManagedOutputFact(observation, location.scope),
               )
             : [],
         );
@@ -421,15 +423,15 @@ export const WorkspaceInvariantFactsLive = Layer.effect(
                   Effect.provide(readLayer),
                   Effect.flatMap(
                     Option.match({
-                      onNone: () => Effect.succeed(Option.none<ProjectionInvariantFact>()),
+                      onNone: () => Effect.succeed(Option.none<ManagedOutputFact>()),
                       onSome: (ref) =>
                         ref.type !== "subagent"
-                          ? Effect.succeed(Option.none<ProjectionInvariantFact>())
+                          ? Effect.succeed(Option.none<ManagedOutputFact>())
                           : observer.projectionObservation(ref).pipe(
                               Effect.provide(participantLayer),
                               Effect.map((observation) =>
                                 Option.some(
-                                  makeProjectionInvariantFact(
+                                  makeManagedOutputFact(
                                     {
                                       unitId: "subagent:native-profile",
                                       path: `subagent:${node.name}`,
@@ -472,7 +474,7 @@ export const WorkspaceInvariantFactsLive = Layer.effect(
           for (const unitId of participant.units) {
             const subject = aggregateUnitSubject(unitId);
             facts.push(
-              makeUnavailableProjectionFact({
+              makeUnavailableManagedOutputFact({
                 unitId,
                 path: subject.path,
                 scope: location.scope,
@@ -485,7 +487,7 @@ export const WorkspaceInvariantFactsLive = Layer.effect(
         }
         return facts;
       });
-    const readFacts = makeWorkspaceObservation<ReadonlyArray<ProjectionInvariantFact>, never>();
+    const readFacts = makeWorkspaceObservation<ReadonlyArray<ManagedOutputFact>, never>();
     const factsFor = (graph?: DesiredStateGraph, subjects?: ProjectionSubjects) =>
       Effect.gen(function* () {
         if (!(yield* workspaceReadPhaseFor(location))?.observations)
@@ -500,12 +502,12 @@ export const WorkspaceInvariantFactsLive = Layer.effect(
         ]);
         return yield* readFacts(
           key,
-          evaluate(graph, subjects).pipe(Effect.map(freezeProjectionFacts)),
+          evaluate(graph, subjects).pipe(Effect.map(freezeManagedOutputFacts)),
         );
       });
     return {
-      projectionFacts: factsFor(),
-      projectionFactsForGraph: factsFor,
+      managedOutputFacts: factsFor(),
+      managedOutputFactsForGraph: factsFor,
     };
   }),
 );

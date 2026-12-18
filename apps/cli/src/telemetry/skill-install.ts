@@ -1,4 +1,4 @@
-import type { InstalledSkill } from "@agentxm/workspace-features/lifecycle";
+import type { SkillInstallationResult } from "@agentxm/workspace-features/lifecycle";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Cache from "effect/Cache";
@@ -78,7 +78,7 @@ export const makeSkillInstallEligibility = Effect.gen(function* () {
   });
 
   return (
-    installed: InstalledSkill,
+    installed: SkillInstallationResult,
     preview: boolean,
   ): Effect.Effect<Option.Option<InstallProperties>> =>
     Effect.gen(function* () {

@@ -5,7 +5,7 @@ import type {
   ExtensionTargetFor,
   LockfileReader,
   McpSourceKey,
-  ProjectionRowChange,
+  ManagedOutputRowChange,
   SettingsWriter,
   WorkspaceLocation,
 } from "../workspace-state/index.js";
@@ -42,7 +42,7 @@ import type {
 } from "../projection/index.js";
 import type {
   AcceptedContentObservation,
-  ConfiguredAgentOutcome,
+  AgentOutputStatus,
   JobStepArtifactTarget,
   JobStepResult,
   Operation,
@@ -244,16 +244,16 @@ export interface McpServerManagerService
     readonly target: ExtensionTargetFor<McpServerExtensionRef>;
   }) => Effect.Effect<McpServerMaterializationFacts, ExtensionManagerFailure, ManagerRequirements>;
   /**
-   * Every desired MCP connection's per-agent outcome, judged from the
+   * Every desired MCP connection's agent output status, judged from the
    * desired-state graph (or a proposed one) rather than from raw settings.
    */
-  readonly configuredAgentOutcomes: (
+  readonly agentOutputStatuses: (
     state: "projected" | "current",
     proposedGraph?: DesiredStateGraph,
     /** Only these connections, when a change concerns some rather than all. */
     selection?: { readonly names: ReadonlyArray<string> },
   ) => Effect.Effect<
-    ReadonlyArray<ConfiguredAgentOutcome>,
+    ReadonlyArray<AgentOutputStatus>,
     ExtensionManagerFailure,
     ManagerRequirements
   >;
@@ -302,7 +302,7 @@ export interface SubagentManagerService
     readonly target: ExtensionTargetFor<SubagentExtensionRef>;
   }) => Effect.Effect<HashedMaterializationFacts, ExtensionManagerFailure, ManagerRequirements>;
   /** Package-specific coverage, distinct from the catalog's generic host capability. */
-  readonly configuredAgentOutcomesForRef: (
+  readonly agentOutputStatusesForRef: (
     ref: SubagentExtensionRef,
     state: "projected" | "current",
     options?: {
@@ -311,7 +311,7 @@ export interface SubagentManagerService
       readonly validateDestinations?: boolean;
     },
   ) => Effect.Effect<
-    ReadonlyArray<ConfiguredAgentOutcome>,
+    ReadonlyArray<AgentOutputStatus>,
     ExtensionManagerFailure,
     ManagerRequirements
   >;
@@ -333,9 +333,9 @@ export interface SubagentManagerService
     {
       readonly present: boolean;
       readonly current: boolean;
-      readonly agentOutcomes: ReadonlyArray<ConfiguredAgentOutcome>;
+      readonly agentOutputStatuses: ReadonlyArray<AgentOutputStatus>;
       readonly nativeLocations?: ReadonlyArray<NativeLocationOutcome>;
-      readonly retainedRows?: ReadonlyArray<ProjectionRowChange>;
+      readonly retainedRows?: ReadonlyArray<ManagedOutputRowChange>;
       /** Planned file writes with how each replaced file compares with AXM's last write. */
       readonly targets?: ReadonlyArray<JobStepArtifactTarget>;
     },
@@ -440,7 +440,7 @@ export class RuleManager extends Context.Service<RuleManager, RuleManagerService
 /** Hook contributors verified during preparation, before they enter the lockfile. */
 export interface PreparedHookProjection {
   readonly plans: ReadonlyArray<ProjectionPlan<void, ExtensionManagerFailure, ManagerRequirements>>;
-  readonly agentOutcomes: ReadonlyArray<ConfiguredAgentOutcome>;
+  readonly agentOutputStatuses: ReadonlyArray<AgentOutputStatus>;
   readonly acquisitions: ReadonlyArray<{
     readonly name: string;
     readonly treeIntegrity: TreeIntegrity;
@@ -523,15 +523,15 @@ export interface HookManagerService
     ExtensionManagerFailure,
     ManagerRequirements
   >;
-  readonly configuredAgentOutcomes?: (
+  readonly agentOutputStatuses?: (
     state: "projected" | "current",
     proposedGraph?: DesiredStateGraph,
   ) => Effect.Effect<
-    ReadonlyArray<ConfiguredAgentOutcome>,
+    ReadonlyArray<AgentOutputStatus>,
     ExtensionManagerFailure,
     ManagerRequirements
   >;
-  readonly configuredAgentOutcomesForRef?: (
+  readonly agentOutputStatusesForRef?: (
     ref: HookExtensionRef,
     state: "projected" | "current",
     options?: {
@@ -549,7 +549,7 @@ export interface HookManagerService
       readonly preparedManifests?: ReadonlyArray<PreparedHookManifest>;
     },
   ) => Effect.Effect<
-    ReadonlyArray<ConfiguredAgentOutcome>,
+    ReadonlyArray<AgentOutputStatus>,
     ExtensionManagerFailure,
     ManagerRequirements
   >;

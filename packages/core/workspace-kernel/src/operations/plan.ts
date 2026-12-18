@@ -27,7 +27,7 @@ import {
 } from "@agentxm/extension-model/unstable/extensions/common";
 import type { ArtifactChange, ProposedChange } from "./artifact-change.js";
 import type { MaterializationTransition } from "./materialization-transition.js";
-import type { ConfiguredAgentOutcome } from "./configured-agent-outcome.js";
+import type { AgentOutputStatus } from "./agent-output-status.js";
 import type { DeprecationView } from "@agentxm/extension-model/unstable/extensions/deprecation";
 import type { ArchivalView } from "@agentxm/extension-model/unstable/extensions/archival";
 import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
@@ -206,7 +206,7 @@ export interface JobStepArtifact {
   readonly targets?: ReadonlyArray<JobStepArtifactTarget>;
   /** Observed retained, absent, or unresolved state; these are not write targets. */
   readonly references?: ReadonlyArray<JobStepArtifactReference>;
-  readonly agentOutcomes?: ReadonlyArray<ConfiguredAgentOutcome>;
+  readonly agentOutputStatuses?: ReadonlyArray<AgentOutputStatus>;
   readonly source?: JobStepArtifactSource;
   readonly managedRegions?: ReadonlyArray<JobStepManagedRegion>;
   readonly packMembership?: PackMembershipDelta;
@@ -229,7 +229,7 @@ export type JobStepLastWrite = "matches" | "modified" | "unrecorded";
 export interface JobStepManagedRegion {
   readonly unitId: string;
   readonly path: string;
-  /** Owning projection unit from the desired graph. */
+  /** Owning output from the desired graph. */
   readonly owner: string;
   readonly lastWrite?: JobStepLastWrite;
 }
@@ -305,7 +305,7 @@ export interface SourceSwitchEvidence {
     readonly removed: ReadonlyArray<string>;
     readonly changed: ReadonlyArray<string>;
   };
-  readonly projections: {
+  readonly managedOutputs: {
     readonly effect: "reconcile";
     readonly detail: string;
   };
@@ -375,7 +375,7 @@ interface PlannedStepCommon {
   /** Read-only inputs fingerprinted with this step, distinct from its write footprint. */
   readonly materialPaths?: ReadonlyArray<string>;
   readonly label: string;
-  readonly agentOutcomes?: ReadonlyArray<ConfiguredAgentOutcome>;
+  readonly agentOutputStatuses?: ReadonlyArray<AgentOutputStatus>;
   readonly registryLifecycle?: RegistryLifecycleEvidence;
   /** The sources this unit selects, including retained members of a shared package. */
   readonly packageSources?: ReadonlyArray<PlannedPackageSource>;
@@ -394,7 +394,7 @@ interface PlannedStepCommon {
    * artifact identifies the selection, not an observed installation. Only
    * declared material inputs and the workspace documents authorize it.
    */
-  readonly settled?: true;
+  readonly selectionOnly?: true;
 }
 
 /** Only runnable sources requiring bytes participate in acquisition. */
@@ -487,7 +487,7 @@ export interface CompletedJobStep<Output = never> {
   readonly label: string;
   readonly blockedBy?: ReadonlyArray<string>;
   readonly registryLifecycle?: RegistryLifecycleEvidence;
-  readonly agentOutcomes?: ReadonlyArray<ConfiguredAgentOutcome>;
+  readonly agentOutputStatuses?: ReadonlyArray<AgentOutputStatus>;
   readonly result: JobStepResult<Output>;
 }
 

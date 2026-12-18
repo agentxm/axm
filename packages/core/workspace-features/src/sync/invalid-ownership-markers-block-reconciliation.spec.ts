@@ -85,9 +85,9 @@ describe("Malformed region fences", () => {
             workspace.writeFile("AGENTS.md", invalid);
             const before = workspace.snapshot();
 
-            const resolution = expectResolved(yield* applySync());
+            const operationResult = expectResolved(yield* applySync());
 
-            expect(deriveOperationOutcome(resolution)).toBe("blocked");
+            expect(deriveOperationOutcome(operationResult)).toBe("blocked");
             expect(workspace.readFile("AGENTS.md")).toBe(invalid);
             expect(workspace.snapshot()).toEqual(before);
           }),
@@ -108,7 +108,7 @@ describe("Malformed region fences", () => {
           const outcome = yield* applySync();
 
           if (outcome._tag === "Resolved")
-            expect(deriveOperationOutcome(outcome.resolution)).not.toBe("blocked");
+            expect(deriveOperationOutcome(outcome.operationResult)).not.toBe("blocked");
           expect(workspace.readFile("AGENTS.md")).toBe(withUnknown);
         }),
       )

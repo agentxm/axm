@@ -60,7 +60,7 @@ import {
   prepareWorkspaceRead,
   SettingsWriter,
   acceptedCanonicalObservationCapturing,
-  type ConfiguredAgentOutcomesProvider,
+  type AgentOutputStatusProvider,
   type DesiredStateReader,
   type LockfileReader,
   type LockfileValidationError,
@@ -147,7 +147,7 @@ type PrepareChangeAuthoredVersionRequirements =
   | SettingsReader
   | SettingsWriter
   | WorkspaceLocation
-  | ConfiguredAgentOutcomesProvider
+  | AgentOutputStatusProvider
   | LockfileReader
   | WorkspaceRecords;
 

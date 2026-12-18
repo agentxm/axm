@@ -13,7 +13,7 @@
 import * as fs from "node:fs";
 import {
   snapshotTree,
-  ConfiguredAgentOutcomesProviderTest,
+  AgentOutputStatusProviderTest,
   makeRegistryPackLockEntry,
   makeRegistrySkillLockEntry,
   withTestRegistryDefault,
@@ -207,7 +207,7 @@ export const makeInspectionFixture = (options: InspectionFixtureOptions = {}) =>
     Layer.provideMerge(
       Layer.mergeAll(
         CodingAgentRepositoryLive,
-        ConfiguredAgentOutcomesProviderTest,
+        AgentOutputStatusProviderTest,
         transport,
         sourceProviders,
       ),

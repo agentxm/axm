@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   aggregateWorkspaceRecords,
-  configuredRowsByName,
+  directRowsByName,
   desiredRowsByName,
   type WorkspaceRecordRow,
 } from "./records.js";
@@ -15,7 +15,7 @@ const row = (
   type: "skill",
   name,
   management: lifecycle,
-  enabled: lifecycle === "configured" || lifecycle === "implicit" ? true : null,
+  enabled: lifecycle === "direct" || lifecycle === "pack" ? true : null,
   installed: true,
   configuredAgents: [],
   observedAgents: [],
@@ -27,26 +27,26 @@ const row = (
 describe("aggregateWorkspaceRecords", () => {
   it("keeps direct configuration and installed evidence from duplicate observations", () => {
     const records = aggregateWorkspaceRecords([
-      row("review", "implicit", { installed: true, origins: ["agent-skill-dir"] }),
-      row("review", "configured", { source: "workspace", enabled: false, installed: false }),
+      row("review", "pack", { installed: true, origins: ["agent-skill-dir"] }),
+      row("review", "direct", { source: "workspace", enabled: false, installed: false }),
     ]);
     expect(records).toEqual([
       expect.objectContaining({
-        management: "configured",
+        management: "direct",
         source: "workspace",
         enabled: false,
         installed: true,
       }),
     ]);
-    expect(configuredRowsByName(records)["review"]?.source).toBe("workspace");
+    expect(directRowsByName(records)["review"]?.source).toBe("workspace");
     expect(desiredRowsByName(records)["review"]?.installed).toBe(true);
   });
 
   it("keeps scope and extension type as parts of the record identity", () => {
     const records = aggregateWorkspaceRecords([
-      row("shared", "configured"),
-      row("shared", "configured", { scope: "user" }),
-      row("shared", "configured", { type: "hook" }),
+      row("shared", "direct"),
+      row("shared", "direct", { scope: "user" }),
+      row("shared", "direct", { type: "hook" }),
     ]);
     expect(records).toHaveLength(3);
   });
@@ -57,13 +57,13 @@ describe("Agent observations by logical subject", () => {
     const agents = Array.from({ length: 34 }, (_, i) => "agent-" + String(i).padStart(2, "0"));
     const observedAgents = [...agents, ...agents.slice(0, 10)];
     const paths = observedAgents.map((agent, index) => agent + "/" + String(index));
-    const one = row("review", "configured", {
+    const one = row("review", "direct", {
       observedAgents,
       configuredAgents: ["agent-02", "agent-02"],
       paths,
     });
     const split = observedAgents.map((agent, index) =>
-      row("review", index === 0 ? "configured" : "unmanaged", {
+      row("review", index === 0 ? "direct" : "unmanaged", {
         observedAgents: [agent],
         configuredAgents: index === 0 ? ["agent-02"] : [],
         paths: paths.slice(index, index + 1),
@@ -73,7 +73,7 @@ describe("Agent observations by logical subject", () => {
       const records = aggregateWorkspaceRecords(candidates);
       expect(records).toHaveLength(1);
       expect(records[0]).toMatchObject({
-        management: "configured",
+        management: "direct",
         observedAgents: agents,
         configuredAgents: ["agent-02"],
       });
@@ -83,8 +83,8 @@ describe("Agent observations by logical subject", () => {
   });
 
   it("keeps uncertainty when only negative and unreadable observations exist", () => {
-    const unreadable = row("review", "configured", { installed: null });
-    const missing = row("review", "implicit", { installed: false });
+    const unreadable = row("review", "direct", { installed: null });
+    const missing = row("review", "pack", { installed: false });
     for (const group of [
       [missing, unreadable],
       [unreadable, missing],

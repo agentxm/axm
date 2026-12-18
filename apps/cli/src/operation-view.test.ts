@@ -3,11 +3,11 @@ import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 
 import {
-  makeOperationResolution,
+  makeOperationResult,
   operationPresentation,
   type JobStepArtifact,
-  type OperationResolution,
-  type ResolvedUnit,
+  type OperationResult,
+  type UnitResult,
   type OperationWarning,
 } from "@agentxm/workspace-kernel/operations";
 
@@ -23,7 +23,7 @@ const compactText = (text: string): string => text.replace(/\s+/gu, "");
 it("reports preserved-original recovery addresses whole on a narrow terminal", () => {
   const text = paint(
     operationDoc(
-      makeOperationResolution({
+      makeOperationResult({
         name: "Remove agent",
         description: Option.none(),
         mode: "apply",
@@ -61,7 +61,7 @@ it("shows all creation targets without presenting the package file count as a to
       { path: "axm.json", change: "updated" },
     ],
   };
-  const review = makeOperationResolution({
+  const review = makeOperationResult({
     mode: "preview",
     atomicity: { declared: "closure-atomic", applied: "closure-atomic" },
     name: "Create MCP server",
@@ -93,7 +93,7 @@ describe("modified since last write", () => {
     };
     const text = paint(
       operationDoc(
-        makeOperationResolution({
+        makeOperationResult({
           name: "Sync workspace",
           description: Option.none(),
           mode: "apply",
@@ -113,7 +113,7 @@ describe("a preview with unchanged units", () => {
     name: string,
     change: JobStepArtifact["change"],
     warning?: OperationWarning,
-  ): ResolvedUnit<never> => {
+  ): UnitResult<never> => {
     const artifact: JobStepArtifact = {
       path: `agent_extensions/${name}`,
       scope: "project",
@@ -129,7 +129,7 @@ describe("a preview with unchanged units", () => {
       ...(warning === undefined ? {} : { warnings: [warning] }),
     };
   };
-  const review = makeOperationResolution({
+  const review = makeOperationResult({
     mode: "preview",
     atomicity: { declared: "closure-atomic", applied: "closure-atomic" },
     name: "Update extensions",
@@ -185,7 +185,7 @@ describe("a preview with unchanged units", () => {
   });
 
   it("keeps that row in the plan shown before a confirmation gate", () => {
-    const gated: OperationResolution = {
+    const gated: OperationResult = {
       ...review,
       mode: "apply",
       riskConditions: [{ level: "confirmable", id: "replaced-binding", detail: "Confirm." }],

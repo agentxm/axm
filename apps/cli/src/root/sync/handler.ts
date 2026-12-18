@@ -23,7 +23,7 @@ import { makeAppError } from "../../app-error/index.js";
 import { toAppError } from "../../app-error/conversions.js";
 import {
   emitNoOpOutcome,
-  emitOperationResolution,
+  emitOperationResult,
   retryCanHelp,
   type OperationSuggestions,
 } from "../../operation-output.js";
@@ -103,12 +103,12 @@ const handleSyncBody = Effect.fn("Sync.handle")(function* (args: HandleSyncArgs)
     return;
   }
 
-  const resolution = yield* SyncWorkspace.previewOrApply(candidate, execution);
-  const outcome = deriveOperationOutcome(resolution);
+  const operationResult = yield* SyncWorkspace.previewOrApply(candidate, execution);
+  const outcome = deriveOperationOutcome(operationResult);
   const diverged =
     args.failOnChange === true &&
     outcome === "previewed" &&
-    summarizeProposals(resolution.units).changing > 0;
+    summarizeProposals(operationResult.units).changing > 0;
   // A sync that did not finish is repeated through the invocation the person
   // typed: it converges from the state the workspace is now in, so the units
   // it settled are no-ops and the ones it did not are what it tries again.
@@ -116,8 +116,8 @@ const handleSyncBody = Effect.fn("Sync.handle")(function* (args: HandleSyncArgs)
     unsettled.length === 0 || !retryCanHelp(unsettled)
       ? []
       : [retrySuggestion("Retry sync", recovery)];
-  yield* emitOperationResolution(
-    diverged ? { ...resolution, divergence: true } : resolution,
+  yield* emitOperationResult(
+    diverged ? { ...operationResult, divergence: true } : operationResult,
     diverged
       ? {
           recovery,

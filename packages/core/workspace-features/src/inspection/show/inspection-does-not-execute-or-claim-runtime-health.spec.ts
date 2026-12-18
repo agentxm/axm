@@ -12,7 +12,7 @@ export const specification = defineSpecification({
   requirement: "cli/mcps/inspection-does-not-execute-or-claim-runtime-health",
   title: "MCP inspection is passive and distinguishes runtime evidence",
   statement:
-    "AXM MCP inspection shall report configuration, projection and readiness separately from runtime, leave runtime not checked, and describe host actions without launching a process, contacting the server, resolving credential values or mutating configuration.",
+    "AXM MCP inspection shall report configuration, managed output and readiness separately from runtime, leave runtime not checked, and describe host actions without launching a process, contacting the server, resolving credential values or mutating configuration.",
   class: "functional",
   role: "interface",
   goals: ["workspace-intent-fidelity", "actionable-diagnostics"],
@@ -61,11 +61,11 @@ describe("passive MCP inspection", () => {
                 authentication: "Host-managed OAuth",
                 runtime: "not-checked",
               });
-              const outcomes = item?.agentOutcomes ?? [];
+              const outcomes = item?.agentOutputStatuses ?? [];
               expect(outcomes).toHaveLength(3);
               for (const agent of outcomes) {
                 const matches = enabled || agent.agentId === "codex";
-                expect(agent.projection).toBe(matches ? "match" : "drift");
+                expect(agent.outputCheck).toBe(matches ? "match" : "drift");
                 expect(agent.outcome).toBe(matches ? "current" : "failed");
                 if (!enabled) {
                   if (matches) expect(agent.manualActions).toEqual([]);
@@ -157,13 +157,13 @@ describe("passive MCP inspection", () => {
             });
             const result = document.items[0];
             expect(result?.runtime.state).toBe("not-checked");
-            expect(result?.agentOutcomes).toHaveLength(1);
-            expect(result?.agentOutcomes[0]).toMatchObject({
+            expect(result?.agentOutputStatuses).toHaveLength(1);
+            expect(result?.agentOutputStatuses[0]).toMatchObject({
               agentId: "codex",
               runtime: "not-checked",
               readiness: "blocked",
             });
-            expect(result?.agentOutcomes[0]?.manualActions?.length).toBeGreaterThan(0);
+            expect(result?.agentOutputStatuses[0]?.manualActions?.length).toBeGreaterThan(0);
             expect(fixture.snapshot()).toEqual(before);
             expect(fixture.requests).toEqual([]);
             expect(fetch).not.toHaveBeenCalled();

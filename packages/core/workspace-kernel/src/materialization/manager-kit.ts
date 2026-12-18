@@ -22,7 +22,7 @@ import {
   WorkspaceRecords,
   workspaceReadPhaseFor,
   type WorkspaceLocationService,
-  configuredRowsByName,
+  directRowsByName,
   enabledConfiguredEntries,
   isObservedInstalled,
   publishedCanonicalIsInstalled,
@@ -248,7 +248,7 @@ export const listMaterializableFromDisk = <T extends InstallableExtensionType>(a
   FileSystem.FileSystem | Path.Path
 > =>
   Effect.gen(function* () {
-    const configured = args.configured ?? configuredRowsByName(yield* args.records.rows(args.type));
+    const configured = args.configured ?? directRowsByName(yield* args.records.rows(args.type));
     const refs = yield* Effect.forEach(
       enabledConfiguredEntries(configured),
       ([settingsName, entry]) =>

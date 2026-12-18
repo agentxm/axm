@@ -6,7 +6,7 @@
  * may simply make: excluding a version from fresh resolution leaves every
  * exact install working, so nothing here asks a person to prove themselves
  * again. Each form reports the honest remote outcome — never a workspace
- * operation resolution.
+ * operation result.
  *
  * @experimental This API is unstable and may change without notice.
  */

@@ -105,7 +105,7 @@ import {
   type DesiredStateWriter,
   prepareWorkspaceRead,
   SettingsWriter,
-  type ConfiguredAgentOutcomesProvider,
+  type AgentOutputStatusProvider,
   computePackageContentHash,
   observeWorkspaceExtensionManifest,
   type WorkspaceExtensionManifest,
@@ -300,7 +300,7 @@ type PrepareImportNativeExtensionRequirements =
   | HookManager
   | SourceHostProviders
   | WorkspaceCatalog
-  | ConfiguredAgentOutcomesProvider;
+  | AgentOutputStatusProvider;
 
 /** Build the import step with the requirements this use case keeps in `R`. */
 const importStep = <TRef extends ExtensionRef, TFacts>(
@@ -909,7 +909,8 @@ const prepareImportNativeExtension: (
               ...(Option.isNone(materialization)
                 ? {}
                 : {
-                    agentOutcomes: materialization.value.observation.agentOutcomes ?? [],
+                    agentOutputStatuses:
+                      materialization.value.observation.agentOutputStatuses ?? [],
                     nativeLocations: materialization.value.observation.nativeLocations ?? [],
                     agents: materialization.value.observation.agents,
                     targets: [

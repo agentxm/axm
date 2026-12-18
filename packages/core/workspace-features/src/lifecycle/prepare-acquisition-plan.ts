@@ -218,7 +218,7 @@ export const prepareAcquisitionPlan = <R>(input: Plan<R>, reinstall: boolean) =>
     // Standalone components have their own unit IDs. An unkeyed Pack
     // closure prepares its members together. A held selector writes nothing.
     const touchesInstructionSurface = (step: PlannedJobStep<R>) =>
-      step.settled === undefined &&
+      step.selectionOnly === undefined &&
       (step.requiresInstructionReadiness === true ||
         (step.key !== undefined &&
           step.subjects?.some(

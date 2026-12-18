@@ -10,12 +10,12 @@ import {
   type ManagedRegionFailure,
 } from "../errors.js";
 import { projectionGeneration } from "../generation.js";
-import { projectionUnitPath, projectionUnitPathBeneath } from "../unit-path.js";
+import { managedOutputPath, managedOutputPathBeneath } from "../unit-path.js";
 import {
   reconcileNativeManagedRegion,
   retargetedRegionRows,
   type NativeRegionSource,
-  type ProjectionLastWrite,
+  type ManagedOutputLastWrite,
 } from "../native-managed-region.js";
 import type { WorkspaceSnapshotError } from "../../settlement/index.js";
 import { NativeWriteAuthority, type NativeWriteRefused } from "../../agent-adapters/index.js";
@@ -29,9 +29,9 @@ import { AGENTS } from "@agentxm/extension-model/unstable/agent-capabilities";
 import {
   stableJson,
   type ProjectionDigest,
-  type ProjectionRowChange,
-  type ProjectionUnitPath,
-  type RecordedProjectionRow,
+  type ManagedOutputRowChange,
+  type ManagedOutputPath,
+  type RecordedManagedOutputRow,
   type ResolvedKnowledgeDiscoveryConfig,
 } from "../../workspace-state/index.js";
 
@@ -55,12 +55,12 @@ export interface KnowledgeDiscoveryResult {
   readonly artifacts: ReadonlyArray<KnowledgeDiscoveryArtifact>;
   /** The region was complete in the planned target before this reconciliation. */
   readonly present: boolean;
-  readonly lastWrite: Option.Option<ProjectionLastWrite>;
+  readonly lastWrite: Option.Option<ManagedOutputLastWrite>;
   /**
    * Rows to stage when applying: the planned target's row change and the
    * withdrawal of any row recorded for a previous target.
    */
-  readonly rowChanges: ReadonlyArray<ProjectionRowChange>;
+  readonly rowChanges: ReadonlyArray<ManagedOutputRowChange>;
   readonly nativeLocations: ReadonlyArray<NativeLocationOutcome>;
 }
 
@@ -228,7 +228,7 @@ export const reconcileKnowledgeDiscovery = (args: {
   readonly instructionsPath: string;
   readonly instructionsDeclaredPath: string;
   /** Recorded `knowledge` rows, keyed by planned target. */
-  readonly recorded: ReadonlyMap<ProjectionUnitPath, RecordedProjectionRow>;
+  readonly recorded: ReadonlyMap<ManagedOutputPath, RecordedManagedOutputRow>;
   readonly instructionManagementEnabled?: boolean;
   readonly dryRun?: boolean;
   readonly symlinkSupported?: boolean;
@@ -253,8 +253,8 @@ export const reconcileKnowledgeDiscovery = (args: {
     const tableDesired = manageInstructions && args.config.instructions && args.bundles.length > 0;
     const validatedScopeRoot = tableDesired ? yield* validateKnowledgeLinkBases(args) : undefined;
     const instructionRelative = yield* validatedScopeRoot === undefined
-      ? projectionUnitPath(args.scopeRoot, args.instructionsDeclaredPath)
-      : projectionUnitPathBeneath(validatedScopeRoot, args.instructionsDeclaredPath);
+      ? managedOutputPath(args.scopeRoot, args.instructionsDeclaredPath)
+      : managedOutputPathBeneath(validatedScopeRoot, args.instructionsDeclaredPath);
     const renderedRegion = tableDesired
       ? renderKnowledgeBaseTable({
           bundles: args.bundles,

@@ -6,7 +6,7 @@
   "anyOf": [
     { "$ref": "#/$defs/family.formatter-help" },
     { "$ref": "#/$defs/family.schema-document" },
-    { "$ref": "#/$defs/family.plan-resolution" },
+    { "$ref": "#/$defs/family.plan-result" },
     { "$ref": "#/$defs/family.hook-fixture-execution" },
     { "$ref": "#/$defs/family.registry-transition" },
     { "$ref": "#/$defs/family.publish" },
@@ -1222,7 +1222,7 @@
       "title": "Plan Step Artifact Target",
       "description": "One materialized target surface for a plan step artifact."
     },
-    "ConfiguredAgentReasonCode": {
+    "AgentOutputReasonCode": {
       "type": "string",
       "enum": [
         "supported",
@@ -1272,7 +1272,7 @@
         "subagent-native-implementation",
         "agent-not-configured"
       ],
-      "description": "Published reasons for a configured-agent lifecycle outcome."
+      "description": "Published reasons for an agent output status."
     },
     "OwnershipUnitAddress": {
       "anyOf": [
@@ -1347,7 +1347,7 @@
       "required": ["scope", "address"],
       "additionalProperties": false
     },
-    "ConfiguredAgentOutcome": {
+    "AgentOutputStatus": {
       "type": "object",
       "properties": {
         "extensionType": { "$ref": "#/$defs/ExtensionType" },
@@ -1357,7 +1357,7 @@
           "type": "string",
           "enum": ["projected", "current", "not-applicable", "unsupported", "blocked", "failed"]
         },
-        "reasonCode": { "$ref": "#/$defs/ConfiguredAgentReasonCode" },
+        "reasonCode": { "$ref": "#/$defs/AgentOutputReasonCode" },
         "reason": { "type": "string" },
         "manualActions": { "type": "array", "items": { "type": "string" } },
         "mechanism": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
@@ -1569,8 +1569,8 @@
       },
       "required": ["extensionType", "name", "agentId", "outcome", "reasonCode", "reason"],
       "additionalProperties": false,
-      "title": "Configured Agent Outcome",
-      "description": "Effective lifecycle result for one configured agent and extension."
+      "title": "Agent Output Status",
+      "description": "Planned or observed output for one extension and agent. Runtime availability requires separate evidence."
     },
     "StepArtifactSource": {
       "type": "object",
@@ -1597,7 +1597,7 @@
       "required": ["unitId", "path", "owner"],
       "additionalProperties": false,
       "title": "Plan Step Managed Region",
-      "description": "One managed-region ownership unit and its owning projection unit from the desired graph."
+      "description": "One managed-region ownership unit and its owner from the desired graph."
     },
     "IsoDateTimeString": {
       "type": "string",
@@ -1820,9 +1820,9 @@
             { "type": "null" }
           ]
         },
-        "agentOutcomes": {
+        "agentOutputStatuses": {
           "anyOf": [
-            { "type": "array", "items": { "$ref": "#/$defs/ConfiguredAgentOutcome" } },
+            { "type": "array", "items": { "$ref": "#/$defs/AgentOutputStatus" } },
             { "type": "null" }
           ]
         },
@@ -1962,7 +1962,7 @@
                   "required": ["effect", "added", "removed", "changed"],
                   "additionalProperties": false
                 },
-                "projections": {
+                "managedOutputs": {
                   "type": "object",
                   "properties": {
                     "effect": { "type": "string", "enum": ["reconcile"] },
@@ -2049,7 +2049,7 @@
                 "after",
                 "content",
                 "dependencies",
-                "projections",
+                "managedOutputs",
                 "guarantees"
               ],
               "additionalProperties": false
@@ -2119,9 +2119,9 @@
         "code": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
         "error": { "anyOf": [{ "$ref": "#/$defs/OperationFailure" }, { "type": "null" }] },
         "artifact": { "anyOf": [{ "$ref": "#/$defs/StepArtifact" }, { "type": "null" }] },
-        "agentOutcomes": {
+        "agentOutputStatuses": {
           "anyOf": [
-            { "type": "array", "items": { "$ref": "#/$defs/ConfiguredAgentOutcome" } },
+            { "type": "array", "items": { "$ref": "#/$defs/AgentOutputStatus" } },
             { "type": "null" }
           ]
         },
@@ -2155,7 +2155,7 @@
       "required": ["id", "label", "state"],
       "additionalProperties": false,
       "title": "Operation Unit",
-      "description": "One unit of work in a resolved operation, in its canonical state."
+      "description": "The result for one unit of work, including its final state."
     },
     "NativeAvailability": {
       "type": "object",
@@ -2524,7 +2524,7 @@
             "settings": { "type": "string", "enum": ["unchanged", "may-update"] },
             "acceptedResolution": { "type": "string", "enum": ["unchanged", "may-update"] },
             "canonical": { "type": "string", "enum": ["unchanged", "may-update"] },
-            "projection": { "type": "string", "enum": ["unchanged", "may-update"] },
+            "managedOutputs": { "type": "string", "enum": ["unchanged", "may-update"] },
             "packRoot": { "type": "string", "enum": ["unchanged", "may-update"] },
             "packManifest": { "type": "string", "enum": ["unchanged", "may-update"] }
           },
@@ -2532,7 +2532,7 @@
             "settings",
             "acceptedResolution",
             "canonical",
-            "projection",
+            "managedOutputs",
             "packRoot",
             "packManifest"
           ],
@@ -2572,7 +2572,7 @@
       "title": "Targeted Update Context",
       "description": "Sanitized ownership, authority, constraint, closure, and state-effect facts."
     },
-    "payload.plan-resolution": {
+    "payload.plan-result": {
       "type": "object",
       "properties": {
         "contract": { "type": "string", "enum": ["plan-result-v4"] },
@@ -2871,8 +2871,8 @@
         "nativeLocationCounts"
       ],
       "additionalProperties": false,
-      "title": "Plan Resolution Result",
-      "description": "Resolved plan-family operation: canonical outcome, typed blocking, atomicity, reconciling counts, and identity-ordered units."
+      "title": "Plan Result",
+      "description": "Plan outcome, blocking conditions, atomicity, counts and units ordered by identity."
     },
     "payload.hook-fixture-execution": {
       "type": "object",
@@ -5651,13 +5651,13 @@
         "managementCounts": {
           "type": "object",
           "properties": {
-            "configured": {
+            "direct": {
               "anyOf": [
                 { "type": "number" },
                 { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
               ]
             },
-            "implicit": {
+            "pack": {
               "anyOf": [
                 { "type": "number" },
                 { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
@@ -5682,7 +5682,7 @@
               ]
             }
           },
-          "required": ["configured", "implicit", "leftover", "undeclared", "unmanaged"],
+          "required": ["direct", "pack", "leftover", "undeclared", "unmanaged"],
           "additionalProperties": false
         },
         "nativeLocationCounts": {
@@ -5733,7 +5733,7 @@
                   "fqn": { "type": "string" },
                   "management": {
                     "type": "string",
-                    "enum": ["configured", "implicit", "leftover", "undeclared", "unmanaged"]
+                    "enum": ["direct", "pack", "leftover", "undeclared", "unmanaged"]
                   },
                   "packOrigins": { "type": "array", "items": { "type": "string" } },
                   "activeMemberCount": {
@@ -5833,9 +5833,9 @@
                         "type": "object",
                         "properties": {
                           "state": { "type": "string", "enum": ["complete", "partial"] },
-                          "agentOutcomes": {
+                          "agentOutputStatuses": {
                             "type": "array",
-                            "items": { "$ref": "#/$defs/ConfiguredAgentOutcome" }
+                            "items": { "$ref": "#/$defs/AgentOutputStatus" }
                           },
                           "nativeLocationRefs": {
                             "type": "array",
@@ -5877,7 +5877,7 @@
                             "additionalProperties": false
                           }
                         },
-                        "required": ["state", "agentOutcomes", "diagnostics"],
+                        "required": ["state", "agentOutputStatuses", "diagnostics"],
                         "additionalProperties": false
                       }
                     ]
@@ -5944,7 +5944,7 @@
                   "fqn": { "type": "string" },
                   "management": {
                     "type": "string",
-                    "enum": ["configured", "implicit", "leftover", "undeclared", "unmanaged"]
+                    "enum": ["direct", "pack", "leftover", "undeclared", "unmanaged"]
                   },
                   "packOrigins": { "type": "array", "items": { "type": "string" } },
                   "activeMemberCount": {
@@ -6044,9 +6044,9 @@
                         "type": "object",
                         "properties": {
                           "state": { "type": "string", "enum": ["complete", "partial"] },
-                          "agentOutcomes": {
+                          "agentOutputStatuses": {
                             "type": "array",
-                            "items": { "$ref": "#/$defs/ConfiguredAgentOutcome" }
+                            "items": { "$ref": "#/$defs/AgentOutputStatus" }
                           },
                           "nativeLocationRefs": {
                             "type": "array",
@@ -6088,7 +6088,7 @@
                             "additionalProperties": false
                           }
                         },
-                        "required": ["state", "agentOutcomes", "diagnostics"],
+                        "required": ["state", "agentOutputStatuses", "diagnostics"],
                         "additionalProperties": false
                       }
                     ]
@@ -6523,7 +6523,7 @@
                 "required": ["configured", "observed"],
                 "additionalProperties": false
               },
-              "agentOutcomes": {
+              "agentOutputStatuses": {
                 "type": "array",
                 "items": {
                   "type": "object",
@@ -6540,7 +6540,7 @@
                         "failed"
                       ]
                     },
-                    "reasonCode": { "$ref": "#/$defs/ConfiguredAgentReasonCode" },
+                    "reasonCode": { "$ref": "#/$defs/AgentOutputReasonCode" },
                     "reason": { "type": "string" },
                     "manualActions": { "type": "array", "items": { "type": "string" } },
                     "mechanism": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
@@ -6791,7 +6791,18 @@
                       "type": "string",
                       "enum": ["valid", "blocked", "unverified"]
                     },
-                    "projection": { "type": "string" },
+                    "outputCheck": {
+                      "type": "string",
+                      "enum": [
+                        "match",
+                        "drift",
+                        "absent",
+                        "unsupported",
+                        "unverified",
+                        "blocked",
+                        "not-configured"
+                      ]
+                    },
                     "readiness": { "type": "string", "enum": ["blocked", "unverified"] },
                     "runtime": { "type": "string", "enum": ["not-checked"] }
                   },
@@ -7016,7 +7027,7 @@
               "duplicateDiscoveries",
               "nativeCoverage",
               "agents",
-              "agentOutcomes",
+              "agentOutputStatuses",
               "runtime"
             ],
             "additionalProperties": false
@@ -7462,7 +7473,7 @@
                     "required": ["configured", "observed"],
                     "additionalProperties": false
                   },
-                  "agentOutcomes": {
+                  "agentOutputStatuses": {
                     "type": "array",
                     "items": {
                       "type": "object",
@@ -7479,7 +7490,7 @@
                             "failed"
                           ]
                         },
-                        "reasonCode": { "$ref": "#/$defs/ConfiguredAgentReasonCode" },
+                        "reasonCode": { "$ref": "#/$defs/AgentOutputReasonCode" },
                         "reason": { "type": "string" },
                         "manualActions": { "type": "array", "items": { "type": "string" } },
                         "mechanism": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
@@ -7745,7 +7756,18 @@
                           "type": "string",
                           "enum": ["valid", "blocked", "unverified"]
                         },
-                        "projection": { "type": "string" },
+                        "outputCheck": {
+                          "type": "string",
+                          "enum": [
+                            "match",
+                            "drift",
+                            "absent",
+                            "unsupported",
+                            "unverified",
+                            "blocked",
+                            "not-configured"
+                          ]
+                        },
                         "readiness": { "type": "string", "enum": ["blocked", "unverified"] },
                         "runtime": { "type": "string", "enum": ["not-checked"] }
                       },
@@ -7982,7 +8004,7 @@
                   "duplicateDiscoveries",
                   "nativeCoverage",
                   "agents",
-                  "agentOutcomes",
+                  "agentOutputStatuses",
                   "runtime"
                 ],
                 "additionalProperties": false
@@ -8096,7 +8118,7 @@
             "status": { "type": "string", "enum": ["rendered", "unsupported"] },
             "mode": { "type": "string", "enum": ["portable", "customized", "native"] },
             "nativeName": { "type": "string" },
-            "reasonCode": { "$ref": "#/$defs/ConfiguredAgentReasonCode" },
+            "reasonCode": { "$ref": "#/$defs/AgentOutputReasonCode" },
             "reason": { "type": "string" },
             "sourceDependencies": { "type": "array", "items": { "type": "string" } },
             "artifacts": {
@@ -8634,7 +8656,7 @@
                     "required": ["configured", "observed"],
                     "additionalProperties": false
                   },
-                  "agentOutcomes": {
+                  "agentOutputStatuses": {
                     "type": "array",
                     "items": {
                       "type": "object",
@@ -8651,7 +8673,7 @@
                             "failed"
                           ]
                         },
-                        "reasonCode": { "$ref": "#/$defs/ConfiguredAgentReasonCode" },
+                        "reasonCode": { "$ref": "#/$defs/AgentOutputReasonCode" },
                         "reason": { "type": "string" },
                         "manualActions": { "type": "array", "items": { "type": "string" } },
                         "mechanism": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
@@ -8917,7 +8939,18 @@
                           "type": "string",
                           "enum": ["valid", "blocked", "unverified"]
                         },
-                        "projection": { "type": "string" },
+                        "outputCheck": {
+                          "type": "string",
+                          "enum": [
+                            "match",
+                            "drift",
+                            "absent",
+                            "unsupported",
+                            "unverified",
+                            "blocked",
+                            "not-configured"
+                          ]
+                        },
                         "readiness": { "type": "string", "enum": ["blocked", "unverified"] },
                         "runtime": { "type": "string", "enum": ["not-checked"] }
                       },
@@ -9154,7 +9187,7 @@
                   "duplicateDiscoveries",
                   "nativeCoverage",
                   "agents",
-                  "agentOutcomes",
+                  "agentOutputStatuses",
                   "runtime"
                 ],
                 "additionalProperties": false
@@ -9599,12 +9632,12 @@
             "additionalProperties": false
           }
         },
-        "projections": {
+        "managedOutputs": {
           "type": "array",
           "items": {
             "type": "object",
             "properties": {
-              "predicate": { "type": "string", "enum": ["workspace/projection-current"] },
+              "predicate": { "type": "string", "enum": ["workspace/managed-output-current"] },
               "subject": {
                 "type": "object",
                 "properties": {
@@ -9709,7 +9742,7 @@
         "findings",
         "verdict",
         "compatibility",
-        "projections",
+        "managedOutputs",
         "reconciliation",
         "failedOwners"
       ],
@@ -10940,13 +10973,13 @@
         "managementCounts": {
           "type": "object",
           "properties": {
-            "configured": {
+            "direct": {
               "anyOf": [
                 { "type": "number" },
                 { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
               ]
             },
-            "implicit": {
+            "pack": {
               "anyOf": [
                 { "type": "number" },
                 { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
@@ -10971,7 +11004,7 @@
               ]
             }
           },
-          "required": ["configured", "implicit", "leftover", "undeclared", "unmanaged"],
+          "required": ["direct", "pack", "leftover", "undeclared", "unmanaged"],
           "additionalProperties": false
         },
         "nativeLocationCounts": {
@@ -11022,7 +11055,7 @@
                   "fqn": { "type": "string" },
                   "management": {
                     "type": "string",
-                    "enum": ["configured", "implicit", "leftover", "undeclared", "unmanaged"]
+                    "enum": ["direct", "pack", "leftover", "undeclared", "unmanaged"]
                   },
                   "packOrigins": { "type": "array", "items": { "type": "string" } },
                   "activeMemberCount": {
@@ -11122,9 +11155,9 @@
                         "type": "object",
                         "properties": {
                           "state": { "type": "string", "enum": ["complete", "partial"] },
-                          "agentOutcomes": {
+                          "agentOutputStatuses": {
                             "type": "array",
-                            "items": { "$ref": "#/$defs/ConfiguredAgentOutcome" }
+                            "items": { "$ref": "#/$defs/AgentOutputStatus" }
                           },
                           "nativeLocationRefs": {
                             "type": "array",
@@ -11166,7 +11199,7 @@
                             "additionalProperties": false
                           }
                         },
-                        "required": ["state", "agentOutcomes", "diagnostics"],
+                        "required": ["state", "agentOutputStatuses", "diagnostics"],
                         "additionalProperties": false
                       }
                     ]
@@ -11383,7 +11416,7 @@
                   "fqn": { "type": "string" },
                   "management": {
                     "type": "string",
-                    "enum": ["configured", "implicit", "leftover", "undeclared", "unmanaged"]
+                    "enum": ["direct", "pack", "leftover", "undeclared", "unmanaged"]
                   },
                   "packOrigins": { "type": "array", "items": { "type": "string" } },
                   "activeMemberCount": {
@@ -11483,9 +11516,9 @@
                         "type": "object",
                         "properties": {
                           "state": { "type": "string", "enum": ["complete", "partial"] },
-                          "agentOutcomes": {
+                          "agentOutputStatuses": {
                             "type": "array",
-                            "items": { "$ref": "#/$defs/ConfiguredAgentOutcome" }
+                            "items": { "$ref": "#/$defs/AgentOutputStatus" }
                           },
                           "nativeLocationRefs": {
                             "type": "array",
@@ -11527,7 +11560,7 @@
                             "additionalProperties": false
                           }
                         },
-                        "required": ["state", "agentOutcomes", "diagnostics"],
+                        "required": ["state", "agentOutputStatuses", "diagnostics"],
                         "additionalProperties": false
                       }
                     ]
@@ -13569,12 +13602,12 @@
               "properties": {
                 "manifest": { "$ref": "#/$defs/HookManifest" },
                 "evidence": { "type": "string", "enum": ["published-static-only"] },
-                "agentOutcomes": {
+                "agentOutputStatuses": {
                   "type": "array",
-                  "items": { "$ref": "#/$defs/ConfiguredAgentOutcome" }
+                  "items": { "$ref": "#/$defs/AgentOutputStatus" }
                 }
               },
-              "required": ["manifest", "evidence", "agentOutcomes"],
+              "required": ["manifest", "evidence", "agentOutputStatuses"],
               "additionalProperties": false
             }
           },
@@ -13883,7 +13916,7 @@
         { "$ref": "#/$defs/JsonVersionDocSchema" }
       ]
     },
-    "family.plan-resolution": {
+    "family.plan-result": {
       "anyOf": [
         {
           "type": "object",
@@ -13891,7 +13924,7 @@
             "ok": { "type": "boolean", "enum": [true] },
             "mode": { "type": "string", "enum": ["preview", "apply"] },
             "outcome": { "$ref": "#/$defs/SettledOutcome" },
-            "result": { "$ref": "#/$defs/payload.plan-resolution" },
+            "result": { "$ref": "#/$defs/payload.plan-result" },
             "summary": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
             "suggestions": {
               "anyOf": [
@@ -13912,7 +13945,7 @@
             "mode": { "type": "string", "enum": ["preview", "apply"] },
             "outcome": { "$ref": "#/$defs/SettledOutcome" },
             "diagnosticId": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
-            "result": { "$ref": "#/$defs/payload.plan-resolution" },
+            "result": { "$ref": "#/$defs/payload.plan-result" },
             "summary": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
             "suggestions": {
               "anyOf": [
@@ -16786,76 +16819,76 @@
     "axm schema": { "$ref": "#/$defs/family.schema-document" },
     "axm visibility": { "$ref": "#/$defs/family.formatter-help" },
     "axm knowledge concepts": { "$ref": "#/$defs/family.formatter-help" },
-    "axm skills install": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm skills update": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm skills uninstall": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm skills enable": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm skills disable": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm skills new": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm mcps install": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm mcps update": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm mcps uninstall": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm mcps enable": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm mcps disable": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm mcps new": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm subagents install": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm subagents update": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm subagents uninstall": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm subagents enable": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm subagents disable": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm subagents new": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm rules install": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm rules update": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm rules uninstall": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm rules enable": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm rules disable": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm rules new": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm hooks install": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm hooks update": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm hooks uninstall": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm hooks enable": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm hooks disable": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm hooks new": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm knowledge install": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm knowledge update": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm knowledge uninstall": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm knowledge enable": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm knowledge disable": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm knowledge new": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm packs install": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm packs update": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm packs uninstall": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm packs enable": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm packs disable": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm packs new": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm enable": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm disable": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm adopt": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm agents add": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm agents remove": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm demote": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm fork": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm hooks configure": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm hooks import": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm hooks export": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm install": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm mcps add": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm mcps adopt": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm mcps import": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm migrate": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm packs add": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm packs remove": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm packs unpack": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm instructions adopt": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm instructions disable": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm instructions enable": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm skills handoff": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm skills import": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm subagents import": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm sync": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm uninstall": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm update": { "$ref": "#/$defs/family.plan-resolution" },
-    "axm version": { "$ref": "#/$defs/family.plan-resolution" },
+    "axm skills install": { "$ref": "#/$defs/family.plan-result" },
+    "axm skills update": { "$ref": "#/$defs/family.plan-result" },
+    "axm skills uninstall": { "$ref": "#/$defs/family.plan-result" },
+    "axm skills enable": { "$ref": "#/$defs/family.plan-result" },
+    "axm skills disable": { "$ref": "#/$defs/family.plan-result" },
+    "axm skills new": { "$ref": "#/$defs/family.plan-result" },
+    "axm mcps install": { "$ref": "#/$defs/family.plan-result" },
+    "axm mcps update": { "$ref": "#/$defs/family.plan-result" },
+    "axm mcps uninstall": { "$ref": "#/$defs/family.plan-result" },
+    "axm mcps enable": { "$ref": "#/$defs/family.plan-result" },
+    "axm mcps disable": { "$ref": "#/$defs/family.plan-result" },
+    "axm mcps new": { "$ref": "#/$defs/family.plan-result" },
+    "axm subagents install": { "$ref": "#/$defs/family.plan-result" },
+    "axm subagents update": { "$ref": "#/$defs/family.plan-result" },
+    "axm subagents uninstall": { "$ref": "#/$defs/family.plan-result" },
+    "axm subagents enable": { "$ref": "#/$defs/family.plan-result" },
+    "axm subagents disable": { "$ref": "#/$defs/family.plan-result" },
+    "axm subagents new": { "$ref": "#/$defs/family.plan-result" },
+    "axm rules install": { "$ref": "#/$defs/family.plan-result" },
+    "axm rules update": { "$ref": "#/$defs/family.plan-result" },
+    "axm rules uninstall": { "$ref": "#/$defs/family.plan-result" },
+    "axm rules enable": { "$ref": "#/$defs/family.plan-result" },
+    "axm rules disable": { "$ref": "#/$defs/family.plan-result" },
+    "axm rules new": { "$ref": "#/$defs/family.plan-result" },
+    "axm hooks install": { "$ref": "#/$defs/family.plan-result" },
+    "axm hooks update": { "$ref": "#/$defs/family.plan-result" },
+    "axm hooks uninstall": { "$ref": "#/$defs/family.plan-result" },
+    "axm hooks enable": { "$ref": "#/$defs/family.plan-result" },
+    "axm hooks disable": { "$ref": "#/$defs/family.plan-result" },
+    "axm hooks new": { "$ref": "#/$defs/family.plan-result" },
+    "axm knowledge install": { "$ref": "#/$defs/family.plan-result" },
+    "axm knowledge update": { "$ref": "#/$defs/family.plan-result" },
+    "axm knowledge uninstall": { "$ref": "#/$defs/family.plan-result" },
+    "axm knowledge enable": { "$ref": "#/$defs/family.plan-result" },
+    "axm knowledge disable": { "$ref": "#/$defs/family.plan-result" },
+    "axm knowledge new": { "$ref": "#/$defs/family.plan-result" },
+    "axm packs install": { "$ref": "#/$defs/family.plan-result" },
+    "axm packs update": { "$ref": "#/$defs/family.plan-result" },
+    "axm packs uninstall": { "$ref": "#/$defs/family.plan-result" },
+    "axm packs enable": { "$ref": "#/$defs/family.plan-result" },
+    "axm packs disable": { "$ref": "#/$defs/family.plan-result" },
+    "axm packs new": { "$ref": "#/$defs/family.plan-result" },
+    "axm enable": { "$ref": "#/$defs/family.plan-result" },
+    "axm disable": { "$ref": "#/$defs/family.plan-result" },
+    "axm adopt": { "$ref": "#/$defs/family.plan-result" },
+    "axm agents add": { "$ref": "#/$defs/family.plan-result" },
+    "axm agents remove": { "$ref": "#/$defs/family.plan-result" },
+    "axm demote": { "$ref": "#/$defs/family.plan-result" },
+    "axm fork": { "$ref": "#/$defs/family.plan-result" },
+    "axm hooks configure": { "$ref": "#/$defs/family.plan-result" },
+    "axm hooks import": { "$ref": "#/$defs/family.plan-result" },
+    "axm hooks export": { "$ref": "#/$defs/family.plan-result" },
+    "axm install": { "$ref": "#/$defs/family.plan-result" },
+    "axm mcps add": { "$ref": "#/$defs/family.plan-result" },
+    "axm mcps adopt": { "$ref": "#/$defs/family.plan-result" },
+    "axm mcps import": { "$ref": "#/$defs/family.plan-result" },
+    "axm migrate": { "$ref": "#/$defs/family.plan-result" },
+    "axm packs add": { "$ref": "#/$defs/family.plan-result" },
+    "axm packs remove": { "$ref": "#/$defs/family.plan-result" },
+    "axm packs unpack": { "$ref": "#/$defs/family.plan-result" },
+    "axm instructions adopt": { "$ref": "#/$defs/family.plan-result" },
+    "axm instructions disable": { "$ref": "#/$defs/family.plan-result" },
+    "axm instructions enable": { "$ref": "#/$defs/family.plan-result" },
+    "axm skills handoff": { "$ref": "#/$defs/family.plan-result" },
+    "axm skills import": { "$ref": "#/$defs/family.plan-result" },
+    "axm subagents import": { "$ref": "#/$defs/family.plan-result" },
+    "axm sync": { "$ref": "#/$defs/family.plan-result" },
+    "axm uninstall": { "$ref": "#/$defs/family.plan-result" },
+    "axm update": { "$ref": "#/$defs/family.plan-result" },
+    "axm version": { "$ref": "#/$defs/family.plan-result" },
     "axm hooks test": { "$ref": "#/$defs/family.hook-fixture-execution" },
     "axm yank": { "$ref": "#/$defs/family.registry-transition" },
     "axm unyank": { "$ref": "#/$defs/family.registry-transition" },

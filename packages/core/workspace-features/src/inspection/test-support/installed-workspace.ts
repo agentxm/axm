@@ -68,7 +68,7 @@ import {
   CodingAgentRepositoryLive,
   NativeWriteAuthorityLive,
 } from "@agentxm/workspace-kernel/projection/live";
-import { ConfiguredAgentOutcomesProviderTest } from "@agentxm/workspace-kernel/workspace-state/testing";
+import { AgentOutputStatusProviderTest } from "@agentxm/workspace-kernel/workspace-state/testing";
 import { FootprintRecorderTest } from "@agentxm/workspace-kernel/planning/testing";
 import { layer as workspaceStateLayer } from "@agentxm/workspace-kernel/workspace-state/live";
 
@@ -140,7 +140,7 @@ export const makeInstalledWorkspace = (options: InstalledWorkspaceOptions = {}) 
   const sources = Layer.provideMerge(SourceHostProvidersLive, policy);
   const managers = withKindManagers(sources);
   const composed = Layer.provideMerge(
-    Layer.mergeAll(ConfiguredAgentOutcomesProviderTest, FootprintRecorderTest),
+    Layer.mergeAll(AgentOutputStatusProviderTest, FootprintRecorderTest),
     managers,
   );
 

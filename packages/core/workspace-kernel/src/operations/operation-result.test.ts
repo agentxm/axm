@@ -4,29 +4,25 @@ import * as Option from "effect/Option";
 import { StepFailure } from "./errors.js";
 import {
   deriveOperationOutcome,
-  makeOperationResolution,
-  type OperationResolution,
-  type ResolvedUnit,
-} from "./operation-resolution.js";
+  makeOperationResult,
+  type OperationResult,
+  type UnitResult,
+} from "./operation-result.js";
 
-const unit = (
-  id: string,
-  state: ResolvedUnit["state"],
-  over?: Partial<ResolvedUnit>,
-): ResolvedUnit =>
+const unit = (id: string, state: UnitResult["state"], over?: Partial<UnitResult>): UnitResult =>
   ({
     id,
     label: id,
     state,
     ...over,
-  }) satisfies ResolvedUnit;
+  }) satisfies UnitResult;
 
-const resolution = (
-  over: Partial<Parameters<typeof makeOperationResolution>[0]> & {
-    readonly units?: ReadonlyArray<ResolvedUnit>;
+const operationResult = (
+  over: Partial<Parameters<typeof makeOperationResult>[0]> & {
+    readonly units?: ReadonlyArray<UnitResult>;
   },
-): OperationResolution =>
-  makeOperationResolution({
+): OperationResult =>
+  makeOperationResult({
     name: "Update skills",
     description: Option.none(),
     mode: "apply",
@@ -37,7 +33,7 @@ const resolution = (
 
 describe("deriveOperationOutcome", () => {
   it("an operation-level failure with no terminal units derives failed, not no-op", () => {
-    const value = resolution({
+    const value = operationResult({
       units: [unit("a", "ready")],
       failure: new StepFailure({ category: "internal", detail: "restoration failed" }),
     });

@@ -14,7 +14,7 @@ import {
 } from "@agentxm/workspace-kernel/operations";
 import { withArgvTracking } from "../../cli-runtime/index.js";
 import { failureToAppError } from "../../app-error/conversions.js";
-import { emitOperationResolution } from "../../operation-output.js";
+import { emitOperationResult } from "../../operation-output.js";
 import { withOperationLifecycle } from "../../operation-lifecycle.js";
 import { withRuntime, withWorkspace } from "../../runtime.js";
 import {
@@ -59,10 +59,11 @@ const handleHookImport = (args: {
           ),
         ]),
       );
-      const resolution = yield* ImportNativeExtension.previewOrApply(candidate, execution).pipe(
-        Effect.mapError(failureToAppError),
-      );
-      yield* emitOperationResolution(resolution, { recovery });
+      const operationResult = yield* ImportNativeExtension.previewOrApply(
+        candidate,
+        execution,
+      ).pipe(Effect.mapError(failureToAppError));
+      yield* emitOperationResult(operationResult, { recovery });
     }),
   );
 

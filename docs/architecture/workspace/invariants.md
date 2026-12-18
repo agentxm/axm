@@ -115,12 +115,12 @@ aggregate input set, a mismatch establishes divergence only for the ownership
 unit; it does not identify which contributor changed. Contributor point markers
 may aid humans and diagnostics but are neither currency nor causal evidence.
 
-Structured execution-bearing projections derive currency from decoded native
+For managed outputs that can trigger execution, AXM checks decoded native
 values and can retain contributor-level observations when their decoded
 structure establishes them exactly. Missing units, stale generation, differing
 structured values, obsolete owned units, collisions, and ambiguous ownership
 remain distinct planning facts. Canonical source content establishes expected
-generation, not proof that a projection exists on disk.
+generation, not proof that a managed output exists on disk.
 
 ## Evaluation and isolation
 

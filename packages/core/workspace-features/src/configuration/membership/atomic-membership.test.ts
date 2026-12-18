@@ -11,7 +11,7 @@ import {
   type PlannedJobStep,
   StepFailure,
 } from "@agentxm/workspace-kernel/operations";
-import { ConfiguredAgentOutcomesProviderTest } from "@agentxm/workspace-kernel/workspace-state/testing";
+import { AgentOutputStatusProviderTest } from "@agentxm/workspace-kernel/workspace-state/testing";
 import { SettingsWriter } from "@agentxm/workspace-kernel/workspace-state";
 import {
   protectCreatedAncestors,
@@ -143,7 +143,7 @@ describe("makeAtomicMembershipSteps", () => {
           });
           preparing = true;
           return yield* applyPlan(plan(atomic));
-        }).pipe(Effect.provide(Layer.merge(workspace, ConfiguredAgentOutcomesProviderTest)));
+        }).pipe(Effect.provide(Layer.merge(workspace, AgentOutputStatusProviderTest)));
         // The durable rollback snapshot and the admitted membership/graph/native decision each
         // observe the unchanged settings once before the step touches them.
         expect(admitted).toEqual([before, before]);
@@ -223,7 +223,7 @@ describe("makeAtomicMembershipSteps", () => {
       expect(readAgents(root)).toEqual([]);
       expect(fs.existsSync(target)).toBe(false);
     }).pipe(
-      Effect.provide(Layer.mergeAll(platform, workspace, ConfiguredAgentOutcomesProviderTest)),
+      Effect.provide(Layer.mergeAll(platform, workspace, AgentOutputStatusProviderTest)),
       Effect.ensuring(Effect.sync(() => fs.rmSync(root, { recursive: true, force: true }))),
     );
   });

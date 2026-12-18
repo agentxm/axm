@@ -35,23 +35,23 @@ import {
   type DesiredStateGraph,
   type LockfileReadError,
   type SettingsReadError,
-  type ActualMcpServer,
-  type ActualPack,
-  type ActualSkill,
-  type ActualSubagent,
-  type InstalledHook,
-  type InstalledKnowledgeBundle,
-  type InstalledMcpServer,
-  type InstalledPack,
-  type InstalledRule,
-  type InstalledSkill,
-  type InstalledSubagent,
+  type ObservedMcpServer,
+  type ObservedPack,
+  type ObservedSkill,
+  type ObservedSubagent,
+  type WorkspaceHookRecord,
+  type WorkspaceKnowledgeBundleRecord,
+  type WorkspaceMcpServerRecord,
+  type WorkspacePackRecord,
+  type WorkspaceRuleRecord,
+  type WorkspaceSkillRecord,
+  type WorkspaceSubagentRecord,
   type PackMemberBinding,
   acquiredExtensionDisplayPathFromLockEntry,
   type LockEntry,
   type SkillLockEntry,
   acquiredRootDisplayPath,
-  recordedProjectionRows,
+  recordedManagedOutputRows,
 } from "@agentxm/workspace-kernel/workspace-state";
 import { AXM_DIR_NAME, isRelativeWithin } from "@agentxm/host-primitives";
 import {
@@ -69,7 +69,7 @@ import type {
   InstalledExtensionManifest,
   WorkspaceInstructionAccessor,
   WorkspaceHealthFailure,
-  WorkspaceProjectionsAccessor,
+  WorkspaceManagedOutputsAccessor,
   WorkspaceRuleContext,
   UnknownAxmFence,
 } from "../../workspace-context.js";
@@ -80,11 +80,11 @@ import {
 } from "@agentxm/extension-content/knowledge";
 import {
   observeInstructionProjection,
-  observeProjectionOutput,
-  projectionOutputUnits,
+  observeManagedOutputDigest,
+  recordedManagedOutputs,
   ProjectionIoFailed,
   resolveInstructionsConfig,
-  type ProjectionOutputObservation,
+  type ManagedOutputDigestObservation,
 } from "@agentxm/workspace-kernel/projection";
 import { fenceSyntaxForTarget, scanUnknownFences } from "@agentxm/workspace-kernel/agent-adapters";
 
@@ -172,7 +172,7 @@ export interface BuildLintWorkspaceArgs {
   /** Caller-bound effective workspace owner accessor. */
   readonly owner?: Effect.Effect<Option.Option<Handle>>;
   /** Caller-bound read-back currency for aggregate managed output units. */
-  readonly projections?: WorkspaceProjectionsAccessor;
+  readonly managedOutputs?: WorkspaceManagedOutputsAccessor;
   /** Test seam for proving one package inspection per selected bundle. */
   readonly inspectKnowledge?: KnowledgePackageInspector;
   /**
@@ -266,7 +266,7 @@ export const buildLintWorkspace = (
       // values to workspace rules rather than re-reading them per rule.
       installedExtensions: { manifests: Effect.succeed(projection.installedManifests) },
       ...(args.owner === undefined ? {} : { owner: args.owner }),
-      ...(args.projections === undefined ? {} : { projections: args.projections }),
+      ...(args.managedOutputs === undefined ? {} : { managedOutputs: args.managedOutputs }),
       ...(args.officialAxmSkill === undefined ? {} : { officialAxmSkill: args.officialAxmSkill }),
       displayRoot: args.displayRoot ?? "",
     };
@@ -310,7 +310,7 @@ const makeInstructionAccessor = (args: {
         );
         return Option.some(
           yield* observeInstructionProjection({
-            rows: recordedProjectionRows(
+            rows: recordedManagedOutputRows(
               Option.getOrUndefined(lockfile)?.projections,
               "instructions",
             ),
@@ -342,7 +342,7 @@ const makeProjectionOutputAccessors = (args: {
   readonly readModel: WorkspaceReadModel;
 }): Effect.Effect<{
   readonly projectionOutputs: Effect.Effect<
-    ReadonlyArray<Result.Result<ProjectionOutputObservation, ProjectionIoFailed>>
+    ReadonlyArray<Result.Result<ManagedOutputDigestObservation, ProjectionIoFailed>>
   >;
   readonly unknownFences: Effect.Effect<
     ReadonlyArray<Result.Result<UnknownAxmFence, ProjectionIoFailed>>
@@ -372,14 +372,14 @@ const makeProjectionOutputAccessors = (args: {
         const lockfile = yield* args.readModel.state.lockfile.pipe(
           Effect.catch(() => Effect.succeed(Option.none())),
         );
-        const units = projectionOutputUnits({
+        const units = recordedManagedOutputs({
           projections: Option.getOrUndefined(lockfile)?.projections,
           instructionTarget: yield* instructionTarget,
         });
         const observed = yield* Effect.forEach(
           units,
           (unit) =>
-            observeProjectionOutput({ workspaceRoot: args.workspaceRoot, unit }).pipe(
+            observeManagedOutputDigest({ workspaceRoot: args.workspaceRoot, unit }).pipe(
               // Malformed fences are reported by `workspace/projection-ownership-valid`.
               Effect.catchTag("ManagedRegionViolation", () => Effect.succeedNone),
               // One unreadable unit must not hide the others.
@@ -388,7 +388,9 @@ const makeProjectionOutputAccessors = (args: {
           { concurrency: 1 },
         );
         return observed.flatMap(
-          (entry): ReadonlyArray<Result.Result<ProjectionOutputObservation, ProjectionIoFailed>> =>
+          (
+            entry,
+          ): ReadonlyArray<Result.Result<ManagedOutputDigestObservation, ProjectionIoFailed>> =>
             Result.isFailure(entry)
               ? [Result.fail(entry.failure)]
               : Option.isSome(entry.success)
@@ -473,7 +475,7 @@ interface NamedSkill {
 }
 
 interface NamedPack {
-  readonly installed: InstalledPack;
+  readonly record: WorkspacePackRecord;
   readonly info: InstalledPackInfo;
 }
 
@@ -496,23 +498,23 @@ const buildLintWorkspaceView = (
 > =>
   Effect.gen(function* () {
     const withMembers = <Row>(
-      installed: Effect.Effect<ReadonlyArray<Row>, SettingsReadError | LockfileReadError>,
+      records: Effect.Effect<ReadonlyArray<Row>, SettingsReadError | LockfileReadError>,
       members: Effect.Effect<ReadonlyArray<Row>, SettingsReadError | LockfileReadError>,
-    ) => Effect.all([installed, members]).pipe(Effect.map((rows) => rows.flat()));
+    ) => Effect.all([records, members]).pipe(Effect.map((rows) => rows.flat()));
     const model = args.readModel;
     const [skills, packs, subagents, mcpServers, hooks, rules, knowledge] = yield* Effect.all(
       [
-        withMembers(model.skills.installed, model.skills.packMemberRows(args.members("skill"))),
-        model.packs.installed,
+        withMembers(model.skills.records, model.skills.packMemberRows(args.members("skill"))),
+        model.packs.records,
         withMembers(
-          model.subagents.installed,
+          model.subagents.records,
           model.subagents.packMemberRows(args.members("subagent")),
         ),
-        model.mcpServers.connections(args.desiredState).pipe(Effect.map((rows) => rows.installed)),
-        withMembers(model.hooks.installed, model.hooks.packMemberRows(args.members("hook"))),
-        withMembers(model.rules.installed, model.rules.packMemberRows(args.members("rule"))),
+        model.mcpServers.connections(args.desiredState).pipe(Effect.map((rows) => rows.records)),
+        withMembers(model.hooks.records, model.hooks.packMemberRows(args.members("hook"))),
+        withMembers(model.rules.records, model.rules.packMemberRows(args.members("rule"))),
         withMembers(
-          model.knowledge.installed,
+          model.knowledge.records,
           model.knowledge.packMemberRows(args.members("knowledge")),
         ),
       ],
@@ -538,7 +540,7 @@ const buildLintWorkspaceView = (
     const installedPacks = packs.flatMap((pack): ReadonlyArray<NamedPack> => {
       if (!args.selectsPackage("pack", pack.key.name)) return [];
       const info = installedPackToInfo(args, pack);
-      return info === undefined ? [] : [{ installed: pack, info }];
+      return info === undefined ? [] : [{ record: pack, info }];
     });
     const namedSubagents = subagents.flatMap((subagent) => {
       if (!args.selectsPackage("subagent", subagent.key.name)) return [];
@@ -637,7 +639,7 @@ const buildLintWorkspaceView = (
       view: {
         installedSkills: skillsWithJson.filter(inspected("skill")).map((entry) => entry.info),
         installedPacks: installedPacksWithJson
-          .filter((entry) => !args.defersExtensionRules("pack", entry.installed.key.name))
+          .filter((entry) => !args.defersExtensionRules("pack", entry.record.key.name))
           .map((entry) => entry.info),
         subagentContexts: subagentsWithJson
           .filter(inspected("subagent"))
@@ -666,8 +668,8 @@ const buildLintWorkspaceView = (
               : entry.manifestJson !== undefined,
         })),
         ...installedPacksWithJson.map((entry) => ({
-          type: entry.installed.key.type,
-          name: entry.installed.key.name,
+          type: entry.record.key.type,
+          name: entry.record.key.name,
           manifestPath: joinManifestPath(entry.info.displayRoot, manifestFilenameForType("pack")),
           observed: entry.info.packJson !== undefined,
         })),
@@ -860,17 +862,17 @@ interface BuiltSkillInfo {
 
 const installedSkillToInfo = (
   args: BuildLintWorkspaceViewArgs,
-  skill: InstalledSkill,
+  skill: WorkspaceSkillRecord,
 ): BuiltSkillInfo | undefined => {
-  const actual = chooseSkillActual(skill.actual);
-  if (actual !== undefined) {
-    const files = makePlatformFileAccessor(args.platform, actual.contentRoot);
-    const packageRoot = actual.packageRoot ?? actual.contentRoot;
+  const observed = chooseObservedSkill(skill.observed);
+  if (observed !== undefined) {
+    const files = makePlatformFileAccessor(args.platform, observed.contentRoot);
+    const packageRoot = observed.packageRoot ?? observed.contentRoot;
     return {
       info: {
-        isNative: isNativeSkill(skill, actual),
+        isNative: isNativeSkill(skill, observed),
         skillJson: undefined,
-        displayRoot: relativeDisplayRoot(args, actual.contentRoot),
+        displayRoot: relativeDisplayRoot(args, observed.contentRoot),
         files,
         packageFiles: makePlatformFileAccessor(args.platform, packageRoot),
       },
@@ -878,20 +880,20 @@ const installedSkillToInfo = (
     };
   }
 
-  const resolved = skill.resolved;
-  if (Option.isSome(resolved)) {
+  const locked = skill.locked;
+  if (Option.isSome(locked)) {
     const info = buildAcquiredInstalledSkillInfo({
       platform: args.platform,
       workspaceRoot: args.workspaceRoot,
       scope: args.scope,
-      lockEntry: resolved.value.lockEntry,
+      lockEntry: locked.value.lockEntry,
       name: skill.key.name,
     });
     return {
       info,
       packageDisplayRoot: acquiredPackageDisplayRoot(
         args.scope,
-        resolved.value.lockEntry,
+        locked.value.lockEntry,
         "skills",
         skill.key.name,
       ),
@@ -903,22 +905,22 @@ const installedSkillToInfo = (
 
 const installedPackToInfo = (
   args: BuildLintWorkspaceViewArgs,
-  pack: InstalledPack,
+  pack: WorkspacePackRecord,
 ): InstalledPackInfo | undefined => {
-  const actual = choosePackActual(pack.actual);
-  if (actual !== undefined) {
+  const observed = chooseObservedPack(pack.observed);
+  if (observed !== undefined) {
     return {
       packJson: undefined,
-      displayRoot: relativeDisplayRoot(args, actual.contentRoot),
-      files: makePlatformFileAccessor(args.platform, actual.contentRoot),
+      displayRoot: relativeDisplayRoot(args, observed.contentRoot),
+      files: makePlatformFileAccessor(args.platform, observed.contentRoot),
     };
   }
 
-  const resolved = pack.resolved;
-  if (Option.isSome(resolved)) {
+  const locked = pack.locked;
+  if (Option.isSome(locked)) {
     const displayRoot = acquiredPackageDisplayRoot(
       args.scope,
-      resolved.value.lockEntry,
+      locked.value.lockEntry,
       "packs",
       pack.key.name,
     );
@@ -937,7 +939,7 @@ const installedPackToInfo = (
 
 const installedSubagentToContext = (
   args: BuildLintWorkspaceViewArgs,
-  subagent: InstalledSubagent,
+  subagent: WorkspaceSubagentRecord,
 ): ManifestRuleContext<SubagentContent> | undefined => {
   const root = subagentPackageRoot(args, subagent);
   if (root === undefined) {
@@ -952,7 +954,7 @@ const installedSubagentToContext = (
 
 const installedMcpServerToContext = (
   args: BuildLintWorkspaceViewArgs,
-  mcpServer: InstalledMcpServer,
+  mcpServer: WorkspaceMcpServerRecord,
 ): ManifestRuleContext<McpServerContent> | undefined => {
   const root = mcpServerPackageRoot(args, mcpServer);
   if (root === undefined) {
@@ -967,14 +969,14 @@ const installedMcpServerToContext = (
 
 const installedHookToContext = (
   args: BuildLintWorkspaceViewArgs,
-  hook: InstalledHook,
+  hook: WorkspaceHookRecord,
 ): ManifestRuleContext<HookContent> | undefined => {
   const root = canonicalPackageRoot(args, {
     name: hook.key.name,
     plural: "hooks",
-    actual: hook.actual,
-    resolved: hook.resolved,
-    installationOrigin: hook.installationOrigin,
+    observed: hook.observed,
+    locked: hook.locked,
+    membershipOrigin: hook.membershipOrigin,
   });
   if (root === undefined) {
     return undefined;
@@ -988,14 +990,14 @@ const installedHookToContext = (
 
 const installedRuleToContext = (
   args: BuildLintWorkspaceViewArgs,
-  rule: InstalledRule,
+  rule: WorkspaceRuleRecord,
 ): ManifestRuleContext<RuleContent> | undefined => {
   const root = canonicalPackageRoot(args, {
     name: rule.key.name,
     plural: "rules",
-    actual: rule.actual,
-    resolved: rule.resolved,
-    installationOrigin: rule.installationOrigin,
+    observed: rule.observed,
+    locked: rule.locked,
+    membershipOrigin: rule.membershipOrigin,
   });
   if (root === undefined) {
     return undefined;
@@ -1009,14 +1011,14 @@ const installedRuleToContext = (
 
 const installedKnowledgeToContext = (
   args: BuildLintWorkspaceViewArgs,
-  bundle: InstalledKnowledgeBundle,
+  bundle: WorkspaceKnowledgeBundleRecord,
 ): KnowledgeRuleContext | undefined => {
   const root = canonicalPackageRoot(args, {
     name: bundle.key.name,
     plural: "knowledge",
-    actual: bundle.actual,
-    resolved: bundle.resolved,
-    installationOrigin: bundle.installationOrigin,
+    observed: bundle.observed,
+    locked: bundle.locked,
+    membershipOrigin: bundle.membershipOrigin,
   });
   if (root === undefined) {
     return undefined;
@@ -1044,60 +1046,57 @@ const canonicalPackageRoot = (
   subject: {
     readonly name: string;
     readonly plural: ExtensionTypePlural;
-    readonly actual: ReadonlyArray<{ readonly packageRoot: string | null }>;
-    readonly resolved: Option.Option<{ readonly lockEntry: LockEntry }>;
-    readonly installationOrigin: { readonly _tag: string };
+    readonly observed: ReadonlyArray<{ readonly packageRoot: string | null }>;
+    readonly locked: Option.Option<{ readonly lockEntry: LockEntry }>;
+    readonly membershipOrigin: { readonly _tag: string };
   },
 ): string | undefined => {
-  const scanned = subject.actual.find((entry) => entry.packageRoot !== null);
+  const scanned = subject.observed.find((entry) => entry.packageRoot !== null);
   if (scanned?.packageRoot !== undefined && scanned.packageRoot !== null) {
     return scanned.packageRoot;
   }
 
-  const resolved = subject.resolved;
-  if (Option.isSome(resolved)) {
+  const locked = subject.locked;
+  if (Option.isSome(locked)) {
     return args.platform.path.resolve(
       args.workspaceRoot,
-      acquiredPackageDisplayRoot(
-        args.scope,
-        resolved.value.lockEntry,
-        subject.plural,
-        subject.name,
-      ),
+      acquiredPackageDisplayRoot(args.scope, locked.value.lockEntry, subject.plural, subject.name),
     );
   }
 
   return undefined;
 };
 
-const chooseSkillActual = (actual: ReadonlyArray<ActualSkill>): ActualSkill | undefined =>
-  actual.find((entry) => entry.origin._tag !== "agent-skill-dir") ?? actual[0];
+const chooseObservedSkill = (observed: ReadonlyArray<ObservedSkill>): ObservedSkill | undefined =>
+  observed.find((entry) => entry.origin._tag !== "agent-skill-dir") ?? observed[0];
 
-const choosePackActual = (actual: ReadonlyArray<ActualPack>): ActualPack | undefined => actual[0];
+const chooseObservedPack = (observed: ReadonlyArray<ObservedPack>): ObservedPack | undefined =>
+  observed[0];
 
-const chooseSubagentActual = (actual: ReadonlyArray<ActualSubagent>): ActualSubagent | undefined =>
-  actual.find((entry) => entry.packageRoot !== null);
+const chooseObservedSubagent = (
+  observed: ReadonlyArray<ObservedSubagent>,
+): ObservedSubagent | undefined => observed.find((entry) => entry.packageRoot !== null);
 
-const chooseMcpServerActual = (
-  actual: ReadonlyArray<ActualMcpServer>,
-): ActualMcpServer | undefined => actual.find((entry) => entry.contentRoot !== null);
+const chooseObservedMcpServer = (
+  observed: ReadonlyArray<ObservedMcpServer>,
+): ObservedMcpServer | undefined => observed.find((entry) => entry.contentRoot !== null);
 
 const subagentPackageRoot = (
   args: BuildLintWorkspaceViewArgs,
-  subagent: InstalledSubagent,
+  subagent: WorkspaceSubagentRecord,
 ): string | undefined => {
-  const actual = chooseSubagentActual(subagent.actual);
-  if (actual?.packageRoot !== undefined && actual.packageRoot !== null) {
-    return actual.packageRoot;
+  const observed = chooseObservedSubagent(subagent.observed);
+  if (observed?.packageRoot !== undefined && observed.packageRoot !== null) {
+    return observed.packageRoot;
   }
 
-  const resolved = subagent.resolved;
-  if (Option.isSome(resolved)) {
+  const locked = subagent.locked;
+  if (Option.isSome(locked)) {
     return args.platform.path.resolve(
       args.workspaceRoot,
       acquiredPackageDisplayRoot(
         args.scope,
-        resolved.value.lockEntry,
+        locked.value.lockEntry,
         "subagents",
         subagent.key.name,
       ),
@@ -1109,22 +1108,22 @@ const subagentPackageRoot = (
 
 const mcpServerPackageRoot = (
   args: BuildLintWorkspaceViewArgs,
-  mcpServer: InstalledMcpServer,
+  mcpServer: WorkspaceMcpServerRecord,
 ): string | undefined => {
-  const actual = chooseMcpServerActual(mcpServer.actual);
-  if (actual?.contentRoot !== undefined && actual.contentRoot !== null) {
-    return actual.contentRoot;
+  const observed = chooseObservedMcpServer(mcpServer.observed);
+  if (observed?.contentRoot !== undefined && observed.contentRoot !== null) {
+    return observed.contentRoot;
   }
 
-  const resolved = mcpServer.resolved;
-  if (Option.isSome(resolved)) {
+  const locked = mcpServer.locked;
+  if (Option.isSome(locked)) {
     return args.platform.path.resolve(
       args.workspaceRoot,
       acquiredPackageDisplayRoot(
         args.scope,
-        resolved.value.lockEntry,
+        locked.value.lockEntry,
         "mcps",
-        resolved.value.lockEntry.identity.name,
+        locked.value.lockEntry.identity.name,
       ),
     );
   }
@@ -1132,18 +1131,18 @@ const mcpServerPackageRoot = (
   return undefined;
 };
 
-const isNativeSkill = (skill: InstalledSkill, actual: ActualSkill): boolean => {
-  const resolved = skill.resolved;
-  if (Option.isSome(resolved)) {
-    return resolved.value.lockEntry.identity.owner !== undefined;
+const isNativeSkill = (skill: WorkspaceSkillRecord, observed: ObservedSkill): boolean => {
+  const locked = skill.locked;
+  if (Option.isSome(locked)) {
+    return locked.value.lockEntry.identity.owner !== undefined;
   }
-  if (actual.origin._tag === "canonical-axm-skill") {
+  if (observed.origin._tag === "canonical-axm-skill") {
     return true;
   }
-  if (skill.installationOrigin._tag !== "direct") {
+  if (skill.membershipOrigin._tag !== "direct") {
     return false;
   }
-  const parsed = parseRegistrySourceRef(skill.installationOrigin.declared.entry.source ?? "");
+  const parsed = parseRegistrySourceRef(skill.membershipOrigin.declared.entry.source ?? "");
   return parsed !== undefined && parsed.type === "skills";
 };
 

@@ -50,7 +50,7 @@ it.effect(
     // real rule contributor plus a problem confined to another extension type.
     const program = Effect.gen(function* () {
       const graph = yield* DesiredStateReader.graph;
-      const facts = yield* WorkspaceInvariantFacts.projectionFactsForGraph(
+      const facts = yield* WorkspaceInvariantFacts.managedOutputFactsForGraph(
         {
           ...graph,
           problems: [
@@ -126,7 +126,7 @@ it.effect(
           Effect.gen(function* () {
             const graph = yield* DesiredStateReader.graph;
             const query = (name: string) =>
-              WorkspaceInvariantFacts.projectionFactsForGraph(graph, [{ type: "rule", name }]);
+              WorkspaceInvariantFacts.managedOutputFactsForGraph(graph, [{ type: "rule", name }]);
             const pair = yield* Effect.all([query("a"), query("b")], { concurrency: 2 }).pipe(
               Effect.forkChild,
             );
@@ -137,10 +137,10 @@ it.effect(
             expect(Object.isFrozen(first)).toBe(true);
             expect(reads).toEqual(["first"]);
 
-            yield* WorkspaceInvariantFacts.projectionFactsForGraph({ ...graph }, [
+            yield* WorkspaceInvariantFacts.managedOutputFactsForGraph({ ...graph }, [
               { type: "rule", name: "a" },
             ]);
-            yield* WorkspaceInvariantFacts.projectionFactsForGraph(graph);
+            yield* WorkspaceInvariantFacts.managedOutputFactsForGraph(graph);
             expect(reads).toHaveLength(3);
 
             const location = yield* WorkspaceLocation;

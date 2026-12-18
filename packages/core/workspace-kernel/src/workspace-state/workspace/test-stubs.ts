@@ -49,7 +49,7 @@ export const desiredConstraintOf = (
     { extensionType: "skill", name: "test" },
     ranges.map((range) => ({ source: "settings", range, location: "axm.json" })),
   );
-import type { ConfiguredRecordRow, WorkspaceRecordRow } from "../observed/records.js";
+import type { DirectRecordRow, WorkspaceRecordRow } from "../observed/records.js";
 import type {
   WorkspaceLockfileReadFailure,
   WorkspaceSettingsReadFailure,
@@ -102,7 +102,7 @@ export const configuredRow = (args: {
   readonly name: string;
   readonly source: string;
   readonly enabled?: boolean;
-}): ConfiguredRecordRow => ({
+}): DirectRecordRow => ({
   scope: "project",
   type: args.type,
   name: args.name,
@@ -113,7 +113,7 @@ export const configuredRow = (args: {
   observedAgents: [],
   origins: [],
   paths: [],
-  management: "configured",
+  management: "direct",
 });
 
 /** No-op stubs for read-model record getters. */
@@ -388,7 +388,7 @@ export const AcceptedResolutionWriterTest = (
  * reads. Merge it after `WorkspaceReadTest` only when the test needs no other
  * lockfile facts.
  */
-export const ProjectionRowsTest = (
+export const ManagedOutputRowsTest = (
   lockfile?: Lockfile,
 ): Layer.Layer<AcceptedResolutionWriter | LockfileReader> =>
   Layer.unwrap(
@@ -410,7 +410,7 @@ export const ProjectionRowsTest = (
         packMembership: [],
       };
       const desired: DesiredStateReaderService = {
-        evaluate: () => Effect.die(new Error("ProjectionRowsTest evaluates no desired state")),
+        evaluate: () => Effect.die(new Error("ManagedOutputRowsTest evaluates no desired state")),
         graph: () => Effect.succeed(emptyGraph),
         propose: (base) => Effect.succeed(base),
         isRequiredByInstalledPack: () => Effect.succeed(false),

@@ -4,20 +4,30 @@ import type {
 } from "@agentxm/workspace-kernel/projection";
 import * as Schema from "effect/Schema";
 import type { ExtensionType } from "@agentxm/extension-model/unstable/extensions/common";
-import { ConfiguredAgentOutcomeSchema } from "@agentxm/workspace-kernel/operations";
+import { AgentOutputStatusSchema } from "@agentxm/workspace-kernel/operations";
 
-/** Show details extend the same per-agent outcome reported by plans and lists. */
-export const ShowAgentOutcomeSchema = Schema.Struct({
-  ...ConfiguredAgentOutcomeSchema.fields,
+/** Show details extend the same agent output status reported by plans and lists. */
+export const ShowAgentOutputStatusSchema = Schema.Struct({
+  ...AgentOutputStatusSchema.fields,
   fields: Schema.optionalKey(Schema.Array(Schema.String)),
   warnings: Schema.optionalKey(Schema.Array(Schema.String)),
   configuration: Schema.optionalKey(Schema.Literals(["valid", "blocked", "unverified"])),
-  projection: Schema.optionalKey(Schema.String),
+  outputCheck: Schema.optionalKey(
+    Schema.Literals([
+      "match",
+      "drift",
+      "absent",
+      "unsupported",
+      "unverified",
+      "blocked",
+      "not-configured",
+    ]),
+  ),
   readiness: Schema.optionalKey(Schema.Literals(["blocked", "unverified"])),
   runtime: Schema.optionalKey(Schema.Literal("not-checked")),
 });
 
-export type ShowAgentOutcome = typeof ShowAgentOutcomeSchema.Type;
+export type ShowAgentOutputStatus = typeof ShowAgentOutputStatusSchema.Type;
 
 const mcpNextSteps = (
   status: AgentMcpServerInspection["status"],
@@ -38,11 +48,11 @@ const mcpNextSteps = (
   }
 };
 
-export const showMcpAgentOutcomes = (
+export const showMcpAgentOutputStatuses = (
   inspected: DesiredMcpServerInspection,
   enabled: boolean,
   sync: string,
-): ReadonlyArray<ShowAgentOutcome> =>
+): ReadonlyArray<ShowAgentOutputStatus> =>
   inspected.outcomes.map((outcome, index) => {
     const inspection = inspected.inspections[index];
     const status = inspection?.status ?? "unverified";
@@ -56,20 +66,20 @@ export const showMcpAgentOutcomes = (
           : status === "unverified"
             ? "unverified"
             : "valid",
-      projection: status,
+      outputCheck: status,
       readiness: status === "match" ? "unverified" : "blocked",
       runtime: "not-checked",
       manualActions: outcome.manualActions ?? mcpNextSteps(status, enabled, sync),
     };
   });
 
-export const filterShowAgentOutcomes = (args: {
-  readonly outcomes: ReadonlyArray<ShowAgentOutcome>;
+export const filterShowAgentOutputStatuses = (args: {
+  readonly outcomes: ReadonlyArray<ShowAgentOutputStatus>;
   readonly requested: ReadonlyArray<string>;
   readonly configured: ReadonlyArray<string>;
   readonly type: ExtensionType;
   readonly name: string;
-}): ReadonlyArray<ShowAgentOutcome> => {
+}): ReadonlyArray<ShowAgentOutputStatus> => {
   if (args.requested.length === 0) return args.outcomes;
   return [
     ...args.outcomes.filter((outcome) => args.requested.includes(outcome.agentId)),
@@ -79,7 +89,7 @@ export const filterShowAgentOutcomes = (args: {
           !args.configured.includes(agentId) &&
           !args.outcomes.some((outcome) => outcome.agentId === agentId),
       )
-      .map((agentId): ShowAgentOutcome => ({
+      .map((agentId): ShowAgentOutputStatus => ({
         extensionType: args.type,
         name: args.name,
         agentId,
@@ -87,7 +97,7 @@ export const filterShowAgentOutcomes = (args: {
         reasonCode: "agent-not-configured",
         reason: "This agent is not configured in the selected scope.",
         configuration: "unverified",
-        projection: "not-configured",
+        outputCheck: "not-configured",
         readiness: "blocked",
         runtime: "not-checked",
         manualActions: ["Configure the agent in this scope before projecting the extension."],

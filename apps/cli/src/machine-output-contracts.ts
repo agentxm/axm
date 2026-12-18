@@ -95,7 +95,7 @@ const lockExportFamily = {
 } satisfies MachineOutputFamily;
 
 const planFamily = {
-  id: "plan-resolution",
+  id: "plan-result",
   assessment: {
     kind: "operation",
     preflight:
@@ -103,11 +103,11 @@ const planFamily = {
     postcondition:
       "Verify affected targets and retain independent commits on failure. Unchanged updates assess the selected resolution and intent only.",
     evidence:
-      "OperationResolution preconditions, riskConditions, units, agentOutcomes, footprint and failure.",
+      "OperationResult preconditions, riskConditions, units, agentOutputStatuses, footprint and failure.",
     modes:
       "Preview exposes a candidate without applying; apply validates and settles each declared semantic closure. Authoring steps verify authored effects without requiring unrelated convergence.",
   },
-  completionOwner: "operation-resolution",
+  completionOwner: "operation-result",
   outputClass: "structured-result",
   humanOutputKind: "mutation",
   liveness: "progress",
@@ -469,7 +469,7 @@ const initFamily = defineResultFamily({
       "The workspace owner validates absent-scope initialization or the remaining explicit instruction choice.",
     postcondition:
       "Verify declared settings and initial owned output; existing agent membership is not rewritten.",
-    evidence: "Initialization result and nested operation resolution.",
+    evidence: "Initialization result and nested operation result.",
     modes: "Preview is read-only; apply uses the initialization transaction, never general repair.",
   },
   liveness: "progress",

@@ -59,4 +59,4 @@ export { DemoteToExternalSource } from "./demote/demote-to-external-source.js";
 
 export { HandoffSkills, type HandoffRequest } from "./handoff.js";
 
-export type { InstalledSkill } from "./skill-acquisitions.js";
+export type { SkillInstallationResult } from "./skill-acquisitions.js";

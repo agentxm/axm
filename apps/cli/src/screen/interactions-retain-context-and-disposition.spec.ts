@@ -16,7 +16,7 @@ import { defineSpecification } from "@agentxm/specification-metadata";
 import {
   InstallSelectionInteraction,
   ResolvePlanInteraction,
-  makeOperationResolution,
+  makeOperationResult,
   releaseAgeAdmissions,
 } from "@agentxm/workspace-kernel/operations";
 import { InstallSelectionLive } from "../cli-runtime/extension-selection-interaction-live.js";
@@ -219,7 +219,7 @@ describe("durable interactions", () => {
       yield* Effect.gen(function* () {
         const screen = yield* Output;
         const interaction = yield* ResolvePlanInteraction;
-        const review = makeOperationResolution({
+        const review = makeOperationResult({
           name: "Replace source",
           description: Option.none(),
           mode: "apply",

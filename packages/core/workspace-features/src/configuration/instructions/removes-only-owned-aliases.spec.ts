@@ -7,7 +7,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 
 import { defineSpecification } from "@agentxm/specification-metadata";
-import { ProjectionOutputPosture } from "@agentxm/workspace-kernel/projection";
+import { ManagedOutputOverrides } from "@agentxm/workspace-kernel/projection";
 
 import { makeConfigurationFixture, type ConfigurationFixture } from "../testing.js";
 import { applyInstructionsRequest, makeSymlinkRefusingPlatform } from "./test-helpers.js";
@@ -123,7 +123,7 @@ describe("Disabling instruction-file management", () => {
               fixture.writeFile("CLAUDE.md", "Authored instructions.\n\nLocal note.\n");
 
               const outcome = yield* applyInstructionsRequest({ action: "disable" }).pipe(
-                Effect.provideService(ProjectionOutputPosture, { discardModified }),
+                Effect.provideService(ManagedOutputOverrides, { discardModified }),
               );
 
               expect(outcome).toMatchObject({ outcome: "applied" });

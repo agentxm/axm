@@ -158,11 +158,11 @@ const buildAndEvaluate = (spec: FixtureSpec) =>
       Effect.provide(WorkspaceReadModelTest(spec)),
     );
     const connections = yield* readModel.mcpServers.connections(desiredState);
-    expect(connections.installed).toMatchObject([
+    expect(connections.records).toMatchObject([
       {
         key: { name: "bad-mcp" },
-        resolved: { _tag: "Some" },
-        actual: [{ origin: { _tag: "canonical-axm-mcp-server" } }],
+        locked: { _tag: "Some" },
+        observed: [{ origin: { _tag: "canonical-axm-mcp-server" } }],
       },
     ]);
     const lintWorkspace = yield* buildLintWorkspace({

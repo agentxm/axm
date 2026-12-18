@@ -11,7 +11,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { NativeWriteAuthorityLive } from "../live.js";
 import { WorkspaceReadTest } from "../../workspace-state/testing.js";
-import type { ProjectionUnitPath, RecordedProjectionRow } from "../../workspace-state/index.js";
+import type { ManagedOutputPath, RecordedManagedOutputRow } from "../../workspace-state/index.js";
 import { WorkspaceFileWriteLocksLive } from "../../settlement/live.js";
 import { reconcileKnowledgeDiscovery, type KnowledgeDiscoveryBundle } from "./discovery.js";
 
@@ -28,9 +28,9 @@ const makeBundle = (
 };
 
 /** Rows each workspace has recorded, as the lockfile would carry them between runs. */
-const rowsByRoot = new Map<string, Map<ProjectionUnitPath, RecordedProjectionRow>>();
+const rowsByRoot = new Map<string, Map<ManagedOutputPath, RecordedManagedOutputRow>>();
 const rowsOf = (root: string) => {
-  const rows = rowsByRoot.get(root) ?? new Map<ProjectionUnitPath, RecordedProjectionRow>();
+  const rows = rowsByRoot.get(root) ?? new Map<ManagedOutputPath, RecordedManagedOutputRow>();
   rowsByRoot.set(root, rows);
   return rows;
 };
@@ -194,7 +194,7 @@ describe("Knowledge link-base validation", () => {
           ],
           instructionsPath: path.join(alias, "AGENTS.md"),
           instructionsDeclaredPath: path.join(alias, "AGENTS.md"),
-          recorded: new Map<ProjectionUnitPath, RecordedProjectionRow>(),
+          recorded: new Map<ManagedOutputPath, RecordedManagedOutputRow>(),
           instructionManagementEnabled: true,
           dryRun: true,
         });

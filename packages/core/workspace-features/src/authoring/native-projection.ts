@@ -40,7 +40,7 @@ import { authoringRefused } from "./errors.js";
 
 export type AuthoredNativeProjection = Pick<
   JobStepArtifact,
-  "agentOutcomes" | "nativeLocations" | "targets"
+  "agentOutputStatuses" | "nativeLocations" | "targets"
 >;
 
 /**
@@ -138,7 +138,7 @@ const subagentProjection = (args: AuthoredPreflightArgs) =>
       validateDestinations: true,
       ...(parsedSource === undefined ? {} : { parsedManifest: parsedSource }),
     });
-    const outcomes = (observation.agentOutcomes ?? []).map((outcome) =>
+    const outcomes = (observation.agentOutputStatuses ?? []).map((outcome) =>
       outcome.outcome === "current" ? { ...outcome, outcome: "projected" as const } : outcome,
     );
     if (
@@ -152,7 +152,7 @@ const subagentProjection = (args: AuthoredPreflightArgs) =>
     }
     const path = yield* Path.Path;
     return {
-      agentOutcomes: outcomes,
+      agentOutputStatuses: outcomes,
       nativeLocations: observation.nativeLocations ?? [],
       targets: (observation.nativeLocations ?? []).map(
         (unit) =>
@@ -328,9 +328,9 @@ export const authoredNativeArtifact = (args: {
     });
     return {
       ...args.artifact,
-      ...(observation.agentOutcomes === undefined
+      ...(observation.agentOutputStatuses === undefined
         ? {}
-        : { agentOutcomes: observation.agentOutcomes }),
+        : { agentOutputStatuses: observation.agentOutputStatuses }),
       ...(observation.agents.length === 0 ? {} : { agents: observation.agents }),
       ...(observation.nativeLocations === undefined
         ? {}

@@ -19,7 +19,7 @@ import {
   operationPresentation,
   type JobStepArtifact,
   type JobStepResult,
-  type OperationResolution,
+  type OperationResult,
   type Plan,
   type PlanExecution,
   type PlannedJobStep,
@@ -32,7 +32,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import { agentConfigTargets } from "@agentxm/extension-kinds/mcp-connections";
-import { currentMcpProjection } from "@agentxm/workspace-kernel/projection";
+import { currentMcpOutput } from "@agentxm/workspace-kernel/projection";
 import { combineNativeLocationOutcomes } from "@agentxm/workspace-kernel/locations";
 
 import {
@@ -55,7 +55,7 @@ import {
 import {
   type WorkspaceOperations,
   prepareWorkspaceRead,
-  ConfiguredAgentOutcomesProvider,
+  AgentOutputStatusProvider,
   LockfileReader,
   SettingsReader,
   DesiredStateReader,
@@ -240,8 +240,8 @@ const additionResult = (
           ),
         ),
       ),
-      agentOutcomes: projections.map(({ agentId }) =>
-        currentMcpProjection(candidate.name, agentId, candidate.auth),
+      agentOutputStatuses: projections.map(({ agentId }) =>
+        currentMcpOutput(candidate.name, agentId, candidate.auth),
       ),
     },
   };
@@ -250,7 +250,7 @@ const additionResult = (
 /** Every service an inline MCP change and its plan resolution need. */
 type AddInlineMcpServerRequirements =
   | DesiredStateReader
-  | ConfiguredAgentOutcomesProvider
+  | AgentOutputStatusProvider
   | FileSystem.FileSystem
   | FootprintRecorder
   | NativeWriteAuthority
@@ -360,7 +360,7 @@ const previewOrApplyAddInlineMcpServer = (
   candidate: AddInlineMcpServerCandidate,
   execution: PlanExecution,
 ): Effect.Effect<
-  OperationResolution<void>,
+  OperationResult<void>,
   PlanResolutionFailure,
   AddInlineMcpServerRequirements | PlanSources
 > =>

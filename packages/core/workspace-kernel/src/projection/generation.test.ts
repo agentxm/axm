@@ -21,7 +21,7 @@ import { decideOutputDeletion } from "./deletion-guard.js";
 vi.mock("node:crypto", { spy: true });
 import { describe, expect, it } from "@effect/vitest";
 import { ProjectionDigestSchema, verifyWorkspaceRead } from "../workspace-state/index.js";
-import { projectionIsCurrent, projectionOutputDigest } from "./generation.js";
+import { projectionIsCurrent, managedOutputDigest } from "./generation.js";
 
 describe("projection currency", () => {
   it("treats a recorded current generation as stale once its output is absent", () => {
@@ -49,7 +49,7 @@ it.effect("the projection row uses the published SHA only for the same file, byt
     const actual = (name: string, fileSystem = fs) =>
       Effect.gen(function* () {
         const bytes = yield* fileSystem.readFileString(name);
-        return yield* projectionOutputDigest(bytes, { fileSystem, path: name });
+        return yield* managedOutputDigest(bytes, { fileSystem, path: name });
       });
     const before = calls();
     yield* withTransactionObservations(
@@ -114,7 +114,7 @@ it.effect(
           const initial = calls();
           const inspect = Effect.gen(function* () {
             const port = yield* FileSystem.FileSystem;
-            return yield* projectionOutputDigest(yield* port.readFileString(file), {
+            return yield* managedOutputDigest(yield* port.readFileString(file), {
               fileSystem: port,
               path: file,
             });

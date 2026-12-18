@@ -88,7 +88,7 @@ export interface TargetedUpdatePublicContext {
     readonly settings: TargetedUpdateEffect;
     readonly acceptedResolution: TargetedUpdateEffect;
     readonly canonical: TargetedUpdateEffect;
-    readonly projection: TargetedUpdateEffect;
+    readonly managedOutputs: TargetedUpdateEffect;
     readonly packRoot: TargetedUpdateEffect;
     readonly packManifest: TargetedUpdateEffect;
   };
@@ -120,7 +120,7 @@ const blockedEffects = {
   settings: "unchanged",
   acceptedResolution: "unchanged",
   canonical: "unchanged",
-  projection: "unchanged",
+  managedOutputs: "unchanged",
   packRoot: "unchanged",
   packManifest: "unchanged",
 } as const satisfies TargetedUpdatePublicContext["effects"];
@@ -132,7 +132,7 @@ const plannedEffects = (
   settings: authority === "direct" && explicitRange !== undefined ? "may-update" : "unchanged",
   acceptedResolution: "may-update",
   canonical: "may-update",
-  projection: "may-update",
+  managedOutputs: "may-update",
   packRoot: "unchanged",
   packManifest: "unchanged",
 });

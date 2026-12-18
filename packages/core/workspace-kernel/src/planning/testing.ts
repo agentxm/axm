@@ -12,8 +12,8 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { PlanSources, type PlanSourcesService } from "./plan/plan-sources.js";
 
-import { ConfiguredAgentOutcomesProvider } from "../workspace-state/index.js";
-import { ConfiguredAgentOutcomesProviderTest } from "../workspace-state/testing.js";
+import { AgentOutputStatusProvider } from "../workspace-state/index.js";
+import { AgentOutputStatusProviderTest } from "../workspace-state/testing.js";
 import { FootprintRecorder, makeFootprintRecorder } from "../settlement/index.js";
 import {
   OperationJournal,
@@ -21,7 +21,7 @@ import {
   makeOperationJournal,
   type ApplyConfirmation,
   type CommandInvocation,
-  type OperationResolution,
+  type OperationResult,
   type PlanInteractionFailed,
   type ResolvePlanInteractionService,
 } from "../operations/index.js";
@@ -55,18 +55,18 @@ export const PlanSourcesTest = (overrides: Partial<PlanSourcesService> = {}) =>
 /**
  * Every per-invocation service `resolveExecutionCandidate` acquires that the CLI's
  * operation lifecycle opens around a command: the journal, the footprint
- * recorder, and a configured-agent outcome provider with no per-type
+ * recorder, and an agent output status provider with no per-type
  * refinement. External-content access is explicitly refused until a test
  * supplies its source capability. Live workspace fixtures replace that port
  * at their composition boundary.
  */
 export const PlanInvocationTest: Layer.Layer<
-  OperationJournal | FootprintRecorder | ConfiguredAgentOutcomesProvider | PlanSources
+  OperationJournal | FootprintRecorder | AgentOutputStatusProvider | PlanSources
 > = Layer.mergeAll(
   OperationJournalTest,
   FootprintRecorderTest,
   PlanSourcesTest(),
-  ConfiguredAgentOutcomesProviderTest,
+  AgentOutputStatusProviderTest,
 );
 
 export interface ResolvePlanInteractionTestState {
@@ -88,7 +88,7 @@ export const ResolvePlanInteractionTest = (overrides?: {
     recovery: CommandInvocation,
   ) => Effect.Effect<ApplyConfirmation, PlanInteractionFailed>;
   readonly presentPlan?: (
-    review: OperationResolution<unknown>,
+    review: OperationResult<unknown>,
   ) => Effect.Effect<void, PlanInteractionFailed>;
 }) => {
   const state: ResolvePlanInteractionTestState = {

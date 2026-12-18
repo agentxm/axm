@@ -14,7 +14,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 
 import {
-  ConfiguredAgentOutcomesProvider,
+  AgentOutputStatusProvider,
   DesiredStateReader,
   LockfileReader,
   SettingsReader,
@@ -41,7 +41,7 @@ const ownAnswer = (type: "subagent" | "rule", name: string, installed: boolean) 
     Effect.gen(function* () {
       const desired = yield* DesiredStateReader;
       const observations = yield* resolveConfiguredExtensionObservations(
-        yield* ConfiguredAgentOutcomesProvider,
+        yield* AgentOutputStatusProvider,
         {
           readers: { settings: yield* SettingsReader, locks: yield* LockfileReader, desired },
           desiredGraph: yield* desired.graph(),
@@ -76,7 +76,7 @@ describe("After-apply verification of a Subagent observes its canonical package"
               verifyWorkspaceRead(
                 observeConfiguredTargets([{ type: "subagent", name: "reviewer" }], AGENTS),
               );
-            expect((yield* check()).get("subagent:reviewer")?.agentOutcomes[0]?.outcome).toBe(
+            expect((yield* check()).get("subagent:reviewer")?.agentOutputStatuses[0]?.outcome).toBe(
               "current",
             );
             yield* (yield* SettingsWriter).setEntry("subagent", "reviewer", {
@@ -84,7 +84,7 @@ describe("After-apply verification of a Subagent observes its canonical package"
               enabled: false,
             });
             expect((yield* check()).get("subagent:reviewer")).toMatchObject({
-              agentOutcomes: [{ outcome: "failed", reasonCode: "extension-disabled" }],
+              agentOutputStatuses: [{ outcome: "failed", reasonCode: "extension-disabled" }],
             });
           }),
         )
@@ -126,7 +126,7 @@ describe("After-apply verification of a Subagent observes its canonical package"
             expect(
               answer !== undefined &&
                 answer.nativeLocations.length > 0 &&
-                answer.agentOutcomes.every((outcome) => outcome.outcome === "current"),
+                answer.agentOutputStatuses.every((outcome) => outcome.outcome === "current"),
             ).toBe(false);
           }),
         )
@@ -175,7 +175,7 @@ describe("After-apply verification of an aggregate contributor observes its cano
               readback._tag === "Failure" ||
                 readback.value
                   .get("rule:subject")
-                  ?.agentOutcomes.some((outcome) => outcome.outcome !== "current"),
+                  ?.agentOutputStatuses.some((outcome) => outcome.outcome !== "current"),
             ).toBe(true);
             const own = yield* Effect.exit(ownAnswer("rule", "subject", false));
             expect(

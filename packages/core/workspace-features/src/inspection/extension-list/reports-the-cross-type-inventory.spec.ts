@@ -10,7 +10,7 @@ export const specification = defineSpecification({
   requirement: "cli/list/reports-the-cross-type-inventory",
   title: "List reports the current inventory across extension types",
   statement:
-    "When listing extensions, AXM shall report the current local inventory across all extension types or the union of explicitly selected types without duplicates, including configured extensions that are disabled or missing. List items with active pack contributors shall name each distinct fully qualified pack, including for directly configured members. Pack items shall report the active member count across the full workspace independently of list filters, zero for dormant packs and null for unavailable membership.",
+    "When listing extensions, AXM shall report the current local inventory across all extension types or the union of explicitly selected types without duplicates, including configured extensions that are disabled or missing. List items shall report management as direct for a direct declaration or pack for a member supplied only by packs, identify each distinct active pack that supplies the extension in either case, and count each item once under its management category. Pack items shall report the active member count across the full workspace independently of list filters, zero for dormant packs and null for unavailable membership.",
   class: "functional",
   role: "experience",
   goals: ["workspace-intent-fidelity", "machine-automation", "actionable-diagnostics"],
@@ -64,9 +64,10 @@ describe("Cross-type local inventory", () => {
               types: ["skill", "rule"],
             });
             const packOrigins = ["@acme/packs/audit", "@acme/packs/team"];
+            expect(members.managementCounts).toMatchObject({ direct: 1, pack: 1 });
             expect(members.items).toMatchObject([
-              { name: "style", management: "implicit", packOrigins },
-              { name: "review", management: "configured", packOrigins },
+              { name: "style", management: "pack", packOrigins },
+              { name: "review", management: "direct", packOrigins },
             ]);
             const packs = yield* ListExtensions.query({ filter: "all", types: ["pack"] });
             expect(packs.items).toMatchObject([
@@ -126,7 +127,7 @@ describe("Cross-type local inventory", () => {
             expect(all.items.find((item) => item.type === row.type)).toMatchObject({
               ...row,
               name: "example",
-              management: "configured",
+              management: "direct",
               installed: false,
             });
             const selected = yield* ListExtensions.query({ types: [row.type], filter: "all" });
@@ -135,7 +136,7 @@ describe("Cross-type local inventory", () => {
               expect.objectContaining({
                 ...row,
                 name: "example",
-                management: "configured",
+                management: "direct",
                 installed: false,
               }),
             ]);

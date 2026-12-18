@@ -111,7 +111,7 @@ describe("Published route result schemas", () => {
       type: "skill",
       name: "review",
       scope: "project",
-      management: "configured",
+      management: "direct",
       installed: false,
       enabled: true,
       source: { kind: "registry", locator: "@acme/skills/review", identity: "@acme/skills/review" },
@@ -123,7 +123,7 @@ describe("Published route result schemas", () => {
       items: [item],
       count: 1,
       totalCount: 1,
-      managementCounts: { configured: 1, implicit: 0, leftover: 0, undeclared: 0, unmanaged: 0 },
+      managementCounts: { direct: 1, pack: 0, leftover: 0, undeclared: 0, unmanaged: 0 },
     };
     expect(decode(envelope(result))).toEqual(envelope(result));
     expect(() =>
@@ -168,7 +168,7 @@ describe("Published route result schemas", () => {
     };
     const stdout = { ok: false, mode: "query", outcome: "completed", result };
     expect(decode(stdout)).toEqual(stdout);
-    expect(() => decode({ ...stdout, result: { item: {}, agentOutcomes: [] } })).toThrow();
+    expect(() => decode({ ...stdout, result: { item: {}, agentOutputStatuses: [] } })).toThrow();
     expect(() =>
       decode({ ...stdout, result: { ...result, coverage: { state: "guessed", reasons: [] } } }),
     ).toThrow();

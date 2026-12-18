@@ -1,6 +1,6 @@
 /**
  * Extension-manager-backed implementation of the workspace-state
- * `ConfiguredAgentOutcomesProvider` port.
+ * `AgentOutputStatusProvider` port.
  *
  * Extension managers own current per-agent observations; proposed lifecycle
  * outcomes belong to the prepared plan. Application
@@ -28,9 +28,9 @@ import {
 } from "../projection/index.js";
 import { NativeWriteAuthority } from "../agent-adapters/index.js";
 import {
-  ConfiguredAgentOutcomesProvider,
+  AgentOutputStatusProvider,
   workspaceReadPhaseFor,
-  ConfiguredAgentOutcomesUnavailable,
+  AgentOutputStatusUnavailable,
   DesiredStateReader,
   usableAcceptedCanonicalFrom,
   usableAcceptedCanonicalRef,
@@ -38,7 +38,7 @@ import {
   extensionPathSourceFromLockEntry,
   LockfileReader,
   SettingsReader,
-  type ConfiguredAgentOutcomesRequest,
+  type AgentOutputStatusRequest,
   type ConfiguredExtensionObservation,
   WorkspaceLocation,
 } from "../workspace-state/index.js";
@@ -54,15 +54,15 @@ import {
   combineNativeLocationOutcomes,
   type NativeLocationOutcome,
 } from "../locations/index.js";
-import type { ConfiguredAgentOutcome } from "../operations/index.js";
+import type { AgentOutputStatus } from "../operations/index.js";
 import { StepFailureConversion } from "./step-failure-conversion.js";
 
 /** A kind's reason followed by the observation's, as separate sentences. */
 const joinedReason = (kind: string, observed: string): string =>
   `${kind}${/[.!?]$/u.test(kind) ? "" : "."} ${observed}`;
 
-export const ConfiguredAgentOutcomesProviderLive = Layer.effect(
-  ConfiguredAgentOutcomesProvider,
+export const AgentOutputStatusProviderLive = Layer.effect(
+  AgentOutputStatusProvider,
   Effect.gen(function* () {
     const adapter = yield* StepFailureConversion;
     const hookManager = yield* HookManager;
@@ -81,7 +81,7 @@ export const ConfiguredAgentOutcomesProviderLive = Layer.effect(
       Layer.succeed(NativeWriteAuthority, yield* NativeWriteAuthority),
       Layer.succeed(WorkspaceLocation, location),
     );
-    const managerLayerFor = (request: ConfiguredAgentOutcomesRequest) =>
+    const managerLayerFor = (request: AgentOutputStatusRequest) =>
       Layer.unwrap(
         Effect.gen(function* () {
           const phase = yield* workspaceReadPhaseFor(location);
@@ -97,7 +97,7 @@ export const ConfiguredAgentOutcomesProviderLive = Layer.effect(
       );
     const mapFailure = (failure: Parameters<typeof adapter.toStepFailure>[0]) => {
       const step = adapter.toStepFailure(failure);
-      return new ConfiguredAgentOutcomesUnavailable({
+      return new AgentOutputStatusUnavailable({
         category: step.category,
         detail: step.detail,
         ...(step.suggestions === undefined ? {} : { suggestions: step.suggestions }),
@@ -109,7 +109,7 @@ export const ConfiguredAgentOutcomesProviderLive = Layer.effect(
      * observation its caller made of the same desired node and accepted row
      * derives the ref from it; any other row observes the package itself.
      */
-    const acceptedSubagentRef = (row: ConfiguredAgentOutcomesRequest["rows"][number]) =>
+    const acceptedSubagentRef = (row: AgentOutputStatusRequest["rows"][number]) =>
       Effect.gen(function* () {
         const observe = usableAcceptedCanonicalRef({ type: "subagent", name: row.name });
         const prepared = row.acceptedCanonical;
@@ -126,12 +126,12 @@ export const ConfiguredAgentOutcomesProviderLive = Layer.effect(
     const rules = yield* RuleManager;
     const knowledge = yield* KnowledgeManager;
     const fromNative = (
-      request: ConfiguredAgentOutcomesRequest,
+      request: AgentOutputStatusRequest,
       name: string,
       nativeLocations: ReadonlyArray<NativeLocationOutcome>,
     ): ConfiguredExtensionObservation => ({
       nativeLocations,
-      agentOutcomes: request.agentIds.map((agentId): ConfiguredAgentOutcome => {
+      agentOutputStatuses: request.agentIds.map((agentId): AgentOutputStatus => {
         const units = nativeLocations.filter((unit) => unit.configuredConsumers.includes(agentId));
         const current =
           units.length > 0 &&
@@ -165,7 +165,7 @@ export const ConfiguredAgentOutcomesProviderLive = Layer.effect(
      * this call runs in; without any, the selection observes for itself.
      */
     const withRowObservations =
-      (request: ConfiguredAgentOutcomesRequest) =>
+      (request: AgentOutputStatusRequest) =>
       <A, E, R>(effect: Effect.Effect<A, E, R>) =>
         Effect.gen(function* () {
           const phase = yield* workspaceReadPhaseFor(location);
@@ -191,7 +191,7 @@ export const ConfiguredAgentOutcomesProviderLive = Layer.effect(
         });
     const aggregate =
       (manager: Pick<typeof hookManager, "observedProjectionPlans">) =>
-      (request: ConfiguredAgentOutcomesRequest) =>
+      (request: AgentOutputStatusRequest) =>
         Effect.gen(function* () {
           const observed = yield* manager
             .observedProjectionPlans(
@@ -267,21 +267,21 @@ export const ConfiguredAgentOutcomesProviderLive = Layer.effect(
       byExtensionType: {
         rule: aggregate(rules),
         knowledge: aggregate(knowledge),
-        hook: (request: ConfiguredAgentOutcomesRequest) =>
+        hook: (request: AgentOutputStatusRequest) =>
           Effect.gen(function* () {
             const observations = yield* aggregate(hookManager)(request);
             const capabilityOutcomes =
-              hookManager.configuredAgentOutcomes === undefined
+              hookManager.agentOutputStatuses === undefined
                 ? []
                 : yield* hookManager
-                    .configuredAgentOutcomes(request.state)
+                    .agentOutputStatuses(request.state)
                     .pipe(Effect.provide(managerLayerFor(request)), Effect.mapError(mapFailure));
             return new Map(
               [...observations].map(([name, observed]) => [
                 name,
                 {
                   ...observed,
-                  agentOutcomes: observed.agentOutcomes.map((verified) => {
+                  agentOutputStatuses: observed.agentOutputStatuses.map((verified) => {
                     const capability = capabilityOutcomes.find(
                       (outcome) => outcome.name === name && outcome.agentId === verified.agentId,
                     );
@@ -303,7 +303,7 @@ export const ConfiguredAgentOutcomesProviderLive = Layer.effect(
               ]),
             );
           }),
-        subagent: (request: ConfiguredAgentOutcomesRequest) =>
+        subagent: (request: AgentOutputStatusRequest) =>
           Effect.gen(function* () {
             const manager = subagents;
             const refs = yield* manager.listMaterializable();
@@ -342,8 +342,8 @@ export const ConfiguredAgentOutcomesProviderLive = Layer.effect(
                     ...(observed?.retainedRows === undefined
                       ? {}
                       : { retainedRows: observed.retainedRows }),
-                    agentOutcomes: verified.agentOutcomes.map((current) => {
-                      const selected = observed?.agentOutcomes.find(
+                    agentOutputStatuses: verified.agentOutputStatuses.map((current) => {
+                      const selected = observed?.agentOutputStatuses.find(
                         (outcome) => outcome.agentId === current.agentId,
                       );
                       if (selected === undefined) return current;
@@ -366,7 +366,7 @@ export const ConfiguredAgentOutcomesProviderLive = Layer.effect(
             );
             return new Map<string, ConfiguredExtensionObservation>(rows);
           }).pipe(Effect.provide(managerLayerFor(request)), Effect.mapError(mapFailure)),
-        "mcp-server": (request: ConfiguredAgentOutcomesRequest) =>
+        "mcp-server": (request: AgentOutputStatusRequest) =>
           Effect.gen(function* () {
             const location = yield* WorkspaceLocation;
             const settings = yield* SettingsReader;
@@ -378,7 +378,7 @@ export const ConfiguredAgentOutcomesProviderLive = Layer.effect(
                   (node) => node.type === "mcp-server" && node.name === row.name,
                 );
                 if (node === undefined)
-                  return [row.name, { agentOutcomes: [], nativeLocations: [] }] as const;
+                  return [row.name, { agentOutputStatuses: [], nativeLocations: [] }] as const;
                 const path = yield* Path.Path;
                 const layout = yield* Ref.get(location.layout);
                 const accepted = yield* LockfileReader.acceptedEntry("mcp-server", row.name);
@@ -409,7 +409,7 @@ export const ConfiguredAgentOutcomesProviderLive = Layer.effect(
                 return [
                   row.name,
                   {
-                    agentOutcomes: inspection.outcomes.map((outcome) => ({
+                    agentOutputStatuses: inspection.outcomes.map((outcome) => ({
                       ...outcome,
                       nativeUnits: inspection.nativeLocations
                         .filter((unit) => unit.configuredConsumers.includes(outcome.agentId))
@@ -425,19 +425,19 @@ export const ConfiguredAgentOutcomesProviderLive = Layer.effect(
             Effect.provide(managerLayerFor(request)),
             Effect.mapError(
               (cause) =>
-                new ConfiguredAgentOutcomesUnavailable({
+                new AgentOutputStatusUnavailable({
                   category: "validation",
                   detail: "Native MCP locations could not be verified",
                   cause,
                 }),
             ),
           ),
-        skill: (request: ConfiguredAgentOutcomesRequest) =>
+        skill: (request: AgentOutputStatusRequest) =>
           observeConfiguredSkillLocations(request).pipe(
             Effect.provide(managerLayerFor(request)),
             Effect.mapError(
               (cause) =>
-                new ConfiguredAgentOutcomesUnavailable({
+                new AgentOutputStatusUnavailable({
                   category: "validation",
                   detail: "Native Skill locations could not be verified",
                   cause,

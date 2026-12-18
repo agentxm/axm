@@ -10,7 +10,7 @@ import { CATALOG_EXTENSION_TYPES } from "@agentxm/extension-model/unstable/exten
 import { SyncWorkspace } from "@agentxm/workspace-features/sync";
 import { scopeFlag } from "../../cli-flags/scope-flag.js";
 import {
-  withProjectionOutputPosture,
+  withManagedOutputOverrides,
   withReleaseAgePosture,
   withRuntime,
   withWorkspace,
@@ -60,7 +60,7 @@ export const syncCommand = Command.make(
   }) =>
     handleSync({ target, types: type, preview, failOnChange }).pipe(
       withReleaseAgePosture(ignoreReleaseAge),
-      withProjectionOutputPosture({ replaceUnrecorded, discardModified }),
+      withManagedOutputOverrides({ replaceUnrecorded, discardModified }),
       withWorkspace(
         scope,
         failOnChange && !preview ? undefined : SyncWorkspace.targetFailure(target),

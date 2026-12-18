@@ -354,36 +354,32 @@ setInterval(() => {}, 1000);
     }).pipe(Effect.provide(recordingAuthoringWorkspaceLayer(workspace)));
   });
 
-  it.live(
-    "includes historical and stale fixture evidence in shared configured-agent outcomes",
-    () => {
-      const workspace = arrange('console.log("expected");');
-      workspace.writeSettings({
-        owner: "@acme",
-        agents: ["claude-code"],
-        hooks: { audit: { source: "workspace", enabled: true } },
-      });
-      return Effect.gen(function* () {
-        yield* TestHook.run({ directory: "hooks/audit" });
-        const manager = yield* HookManager;
-        const outcomes = manager.configuredAgentOutcomes;
-        if (outcomes === undefined)
-          throw new Error("Hook manager must expose configured-agent outcomes");
-        const historical = yield* outcomes("current");
-        expect(historical).toMatchObject([
-          {
-            hook: {
-              fixtureEvidence: {
-                state: "historical",
-                receipt: { passed: true, nativeInvocation: "not-observed" },
-              },
+  it.live("includes historical and stale fixture evidence in shared agent output statuses", () => {
+    const workspace = arrange('console.log("expected");');
+    workspace.writeSettings({
+      owner: "@acme",
+      agents: ["claude-code"],
+      hooks: { audit: { source: "workspace", enabled: true } },
+    });
+    return Effect.gen(function* () {
+      yield* TestHook.run({ directory: "hooks/audit" });
+      const manager = yield* HookManager;
+      const outcomes = manager.agentOutputStatuses;
+      if (outcomes === undefined) throw new Error("Hook manager must expose agent output statuses");
+      const historical = yield* outcomes("current");
+      expect(historical).toMatchObject([
+        {
+          hook: {
+            fixtureEvidence: {
+              state: "historical",
+              receipt: { passed: true, nativeInvocation: "not-observed" },
             },
           },
-        ]);
-        workspace.write("hooks/audit/src/hook.cjs", 'console.log("changed");');
-        const stale = yield* outcomes("current");
-        expect(stale).toMatchObject([{ hook: { fixtureEvidence: { state: "stale" } } }]);
-      }).pipe(Effect.provide(authoringWorkspaceLayer(workspace)));
-    },
-  );
+        },
+      ]);
+      workspace.write("hooks/audit/src/hook.cjs", 'console.log("changed");');
+      const stale = yield* outcomes("current");
+      expect(stale).toMatchObject([{ hook: { fixtureEvidence: { state: "stale" } } }]);
+    }).pipe(Effect.provide(authoringWorkspaceLayer(workspace)));
+  });
 });

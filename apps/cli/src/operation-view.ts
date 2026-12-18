@@ -9,7 +9,7 @@ import {
   UNREPORTED_REASON,
   VERBOSE_DETAILS_HINT,
   VERBOSE_LIST_HINT,
-  agentOutcome,
+  agentOutputStatusLabel,
   artifactChange,
   artifactChangeMark,
   blockingClass,
@@ -81,8 +81,8 @@ import {
   type JobStepArtifactReference,
   type OperationPresentation,
   type OperationWarning,
-  type OperationResolution,
-  type ResolvedUnit,
+  type OperationResult,
+  type UnitResult,
   type UnitState,
 } from "@agentxm/workspace-kernel/operations";
 
@@ -359,7 +359,7 @@ const MEMBER_COLUMNS: ReadonlyArray<LedgerColumn> = [
 // Count the requested subjects once, even when two packs share an extension.
 const packClaim = (
   presentation: OperationPresentation,
-  units: ReadonlyArray<ResolvedUnit<unknown>>,
+  units: ReadonlyArray<UnitResult<unknown>>,
   phase: "preview" | "apply" | "settled",
   changes: { readonly direct: number; readonly members: number },
 ): string | undefined => {
@@ -498,7 +498,7 @@ const sourceSwitchChildren = (artifact: JobStepArtifact | undefined): Lines => {
     }),
     textFormat.paragraph({
       tone: "dim",
-      text: `Agent files: ${sourceSwitch.projections.detail}`,
+      text: `Agent files: ${sourceSwitch.managedOutputs.detail}`,
     }),
     textFormat.paragraph({
       tone: "dim",
@@ -509,7 +509,7 @@ const sourceSwitchChildren = (artifact: JobStepArtifact | undefined): Lines => {
 };
 
 /**
- * Per-agent outcomes and pack membership beneath the row they belong to. A
+ * Per-agent output statuses and pack membership beneath the row they belong to. A
  * pack's members are the substance of its change, so they always show;
  * verbose level adds every agent to the agents that did not take the change,
  * because those are the ones a reader has to act on either way.
@@ -517,14 +517,14 @@ const sourceSwitchChildren = (artifact: JobStepArtifact | undefined): Lines => {
 const rowChildren = (
   unit: {
     readonly artifact?: JobStepArtifact;
-    readonly agentOutcomes?: ResolvedUnit<unknown>["agentOutcomes"];
+    readonly agentOutputStatuses?: UnitResult<unknown>["agentOutputStatuses"];
   },
   detailed: boolean,
 ): Lines => {
   // An explicit user projection can succeed even when setup does not support it.
   const personalSubagent = (outcome: { readonly reasonCode?: string }) =>
     unit.artifact?.scope === "user" && outcome.reasonCode === "subagent-native-implementation";
-  const outcomes = (unit.agentOutcomes ?? unit.artifact?.agentOutcomes ?? []).filter(
+  const outcomes = (unit.agentOutputStatuses ?? unit.artifact?.agentOutputStatuses ?? []).filter(
     (outcome) =>
       detailed ||
       personalSubagent(outcome) ||
@@ -568,7 +568,7 @@ const rowChildren = (
           outcome.outcome === "unsupported"
             ? "warn"
             : "dim",
-        text: `${agentDisplayName(outcome.agentId)}: ${agentOutcome(outcome.outcome)}${outcome.path === undefined ? "" : ` at ${outcome.path}`}${outcome.reason === undefined || (!personalSubagent(outcome) && (outcome.outcome === "projected" || outcome.outcome === "current")) ? "" : ` (${cellReason(outcome.reason)})`}`,
+        text: `${agentDisplayName(outcome.agentId)}: ${agentOutputStatusLabel(outcome.outcome)}${outcome.path === undefined ? "" : ` at ${outcome.path}`}${outcome.reason === undefined || (!personalSubagent(outcome) && (outcome.outcome === "projected" || outcome.outcome === "current")) ? "" : ` (${cellReason(outcome.reason)})`}`,
       }),
     ),
   ];
@@ -611,7 +611,7 @@ const SENTENCE_END = /[.!?)]$/u;
  * it. The code belongs to the machine envelope, which carries it as a field;
  * in prose it reads as a fragment of the sentence before it.
  */
-const producerReason = (unit: ResolvedUnit<unknown>): string | undefined => {
+const producerReason = (unit: UnitResult<unknown>): string | undefined => {
   if (unit.message === undefined || unit.error === undefined) return unit.message;
   const code = ` (${unit.error.category})`;
   return unit.message.endsWith(code) ? unit.message.slice(0, -code.length) : unit.message;
@@ -709,7 +709,7 @@ const sharedReasons = (
 };
 
 const reasonOf = (
-  unit: ResolvedUnit<unknown>,
+  unit: UnitResult<unknown>,
   settlement: Settlement,
   presentation: OperationPresentation,
   saidOnce: boolean,
@@ -740,8 +740,8 @@ const reasonOf = (
  * says so once beneath its verdict rather than on every row.
  */
 const sharedDisposition = (
-  units: ReadonlyArray<ResolvedUnit<unknown>>,
-  mode: OperationResolution<unknown>["mode"],
+  units: ReadonlyArray<UnitResult<unknown>>,
+  mode: OperationResult<unknown>["mode"],
   presentation: OperationPresentation,
 ): string | undefined => {
   const unsettled = units.filter((unit) => owesReason(settlementOf(unit, mode)));
@@ -754,8 +754,8 @@ const sharedDisposition = (
 };
 
 const settlementOf = (
-  unit: ResolvedUnit<unknown>,
-  mode: OperationResolution<unknown>["mode"],
+  unit: UnitResult<unknown>,
+  mode: OperationResult<unknown>["mode"],
 ): Settlement => {
   if (unit.state === "committed" && unit.artifact !== undefined) {
     return { _tag: "changed", artifact: unit.artifact };
@@ -782,7 +782,7 @@ const DETAIL_COLUMN = 3;
 /** Present the same closure beneath its parent in review and in the receipt. */
 const withMemberRows = (
   row: LedgerRow,
-  unit: ResolvedUnit<unknown>,
+  unit: UnitResult<unknown>,
   detailed: boolean,
   phase: "plan" | "result",
   saidOnce: SaidOnce,
@@ -813,8 +813,8 @@ const withMemberRows = (
  * row does not list them all again.
  */
 const resultRows = (
-  unit: ResolvedUnit<unknown>,
-  mode: OperationResolution<unknown>["mode"],
+  unit: UnitResult<unknown>,
+  mode: OperationResult<unknown>["mode"],
   detailed: boolean,
   presentation: OperationPresentation,
   dispositionSaidOnce: boolean,
@@ -830,7 +830,7 @@ const resultRows = (
 };
 
 const resultRow = (
-  unit: ResolvedUnit<unknown>,
+  unit: UnitResult<unknown>,
   settlement: Settlement,
   detailed: boolean,
   presentation: OperationPresentation,
@@ -894,7 +894,7 @@ const resultRow = (
 };
 
 const planStatus = (
-  unit: ResolvedUnit<unknown>,
+  unit: UnitResult<unknown>,
   presentation: OperationPresentation,
 ): { readonly mark: LedgerRow["mark"]; readonly word: string } => {
   if (unit.state === "blocked" || unit.state === "failed")
@@ -919,7 +919,7 @@ const planStatus = (
 };
 
 const planRows = (
-  unit: ResolvedUnit<unknown>,
+  unit: UnitResult<unknown>,
   presentation: OperationPresentation,
   detailed: boolean,
 ): ReadonlyArray<LedgerRow> => {
@@ -970,7 +970,7 @@ const DETAIL_HINT = VERBOSE_DETAILS_HINT;
 const detailAwaitsVerbose = (
   units: ReadonlyArray<{
     readonly artifact?: JobStepArtifact;
-    readonly agentOutcomes?: ResolvedUnit<unknown>["agentOutcomes"];
+    readonly agentOutputStatuses?: UnitResult<unknown>["agentOutputStatuses"];
   }>,
 ): boolean =>
   units.some(
@@ -1126,7 +1126,7 @@ const groupedWarnings = (
   return warnings;
 };
 
-const referenceOf = (unit: ResolvedUnit<unknown>): ReadonlyArray<JobStepArtifactReference> =>
+const referenceOf = (unit: UnitResult<unknown>): ReadonlyArray<JobStepArtifactReference> =>
   (unit.artifact?.references ?? []).filter((reference) => reference.state !== "absent");
 
 /**
@@ -1135,7 +1135,7 @@ const referenceOf = (unit: ResolvedUnit<unknown>): ReadonlyArray<JobStepArtifact
  * context, not its units, so they follow the ledger as a callout.
  */
 const untouchedPaths = (
-  units: ReadonlyArray<ResolvedUnit<unknown>>,
+  units: ReadonlyArray<UnitResult<unknown>>,
   mode: "preview" | "apply",
   home?: string,
 ): ReadonlyArray<FormatLine> => {
@@ -1158,7 +1158,7 @@ const untouchedPaths = (
   ];
 };
 
-const agentCoverage = (units: ReadonlyArray<ResolvedUnit<unknown>>): ReadonlyArray<string> => [
+const agentCoverage = (units: ReadonlyArray<UnitResult<unknown>>): ReadonlyArray<string> => [
   ...new Set(
     units.flatMap((unit) =>
       unit.state === "committed" || unit.state === "unchanged" ? (unit.artifact?.agents ?? []) : [],
@@ -1171,11 +1171,11 @@ export interface AgentCoverageSummary {
   readonly scope: "project" | "user";
 }
 
-export const resolutionAgentCoverage = (
-  resolution: OperationResolution<unknown>,
+export const operationAgentCoverage = (
+  operationResult: OperationResult<unknown>,
 ): AgentCoverageSummary | undefined => {
-  const agents = agentCoverage(resolution.units);
-  const scope = resolution.units.find(
+  const agents = agentCoverage(operationResult.units);
+  const scope = operationResult.units.find(
     (unit) =>
       (unit.state === "committed" || unit.state === "unchanged") &&
       unit.artifact?.agents !== undefined,
@@ -1226,7 +1226,7 @@ export const installDestinations = (
 /** Compact receipts for new skills with the same observed delivery. Retain the
  * full ledger for version changes, mixed outcomes and other row details. */
 const skillInstallReceipt = (
-  units: ReadonlyArray<ResolvedUnit<unknown>>,
+  units: ReadonlyArray<UnitResult<unknown>>,
   rows: ReadonlyArray<LedgerRow>,
   locations: ReadonlyArray<NativeLocationOutcome>,
   limited: ReadonlyArray<string>,
@@ -1254,7 +1254,7 @@ const skillInstallReceipt = (
   for (const [index, unit] of units.entries()) {
     const row = rows[index];
     const artifact = unit.artifact;
-    const unsupported = (unit.agentOutcomes ?? artifact?.agentOutcomes ?? []).filter(
+    const unsupported = (unit.agentOutputStatuses ?? artifact?.agentOutputStatuses ?? []).filter(
       (agent) => agent.outcome === "unsupported",
     );
     if (
@@ -1347,7 +1347,7 @@ const TALLIED: ReadonlyArray<string> = [
  * adds the exit code a script will see.
  */
 const verdictAside = (
-  units: ReadonlyArray<ResolvedUnit<unknown>>,
+  units: ReadonlyArray<UnitResult<unknown>>,
   mode: "preview" | "apply",
   outcome: ReturnType<typeof deriveOperationOutcome>,
   exitCode: number,
@@ -1375,9 +1375,9 @@ const verdictAside = (
  * happened, rather than the same suggestion whatever the outcome.
  */
 export const unsettledUnits = (
-  resolution: OperationResolution<unknown>,
-): ReadonlyArray<ResolvedUnit<unknown>> =>
-  resolution.units.filter((unit) => owesReason(settlementOf(unit, resolution.mode)));
+  operationResult: OperationResult<unknown>,
+): ReadonlyArray<UnitResult<unknown>> =>
+  operationResult.units.filter((unit) => owesReason(settlementOf(unit, operationResult.mode)));
 
 /**
  * What the operation left the units it reached without settling in, where
@@ -1385,8 +1385,8 @@ export const unsettledUnits = (
  * any was rolled back, `untouched` when none had changed anything.
  */
 const leftAsItWas = (
-  units: ReadonlyArray<ResolvedUnit<unknown>>,
-  mode: OperationResolution<unknown>["mode"],
+  units: ReadonlyArray<UnitResult<unknown>>,
+  mode: OperationResult<unknown>["mode"],
 ): "restored" | "untouched" | undefined => {
   const reached = units.filter((unit) => {
     const settlement = settlementOf(unit, mode);
@@ -1407,8 +1407,8 @@ const leftAsItWas = (
  * verdict then says nothing changed, so it counts no units it did not change.
  */
 const unchangedByFailure = (
-  units: ReadonlyArray<ResolvedUnit<unknown>>,
-  mode: OperationResolution<unknown>["mode"],
+  units: ReadonlyArray<UnitResult<unknown>>,
+  mode: OperationResult<unknown>["mode"],
   outcome: ReturnType<typeof deriveOperationOutcome>,
 ): "restored" | "untouched" | undefined =>
   outcome !== "failed" || units.some((unit) => unit.state === "committed")
@@ -1455,16 +1455,18 @@ export interface OperationDocOptions {
 }
 
 export const operationDoc = (
-  resolution: OperationResolution<unknown>,
+  operationResult: OperationResult<unknown>,
   options: OperationDocOptions,
 ): Lines => {
-  const outcome = deriveOperationOutcome(resolution);
+  const outcome = deriveOperationOutcome(operationResult);
   // The candidate ledger was presented before approval. Here only report
   // additional evidence and the outcome of any requested drift check.
   if (outcome === "previewed") {
-    const retained = resolution.units.some((unit) => unit.artifact?.retainedByPacks !== undefined);
-    const diverged = resolution.divergence === true;
-    const obstructed = resolution.units.some(
+    const retained = operationResult.units.some(
+      (unit) => unit.artifact?.retainedByPacks !== undefined,
+    );
+    const diverged = operationResult.divergence === true;
+    const obstructed = operationResult.units.some(
       (unit) => unit.state === "blocked" || unit.state === "failed",
     );
     return [
@@ -1473,7 +1475,7 @@ export const operationDoc = (
             ledger: false,
             tone: "warn",
             verdict: fragment(options.message ?? "Preview found changes"),
-            aside: [exitPhrase(operationExitCode(resolution, outcome))],
+            aside: [exitPhrase(operationExitCode(operationResult, outcome))],
           })
         : []),
       ...(options.callouts ?? []),
@@ -1483,13 +1485,16 @@ export const operationDoc = (
       ...(retained || diverged || obstructed ? suggestionsDoc(options.suggestions) : []),
     ];
   }
-  const counts = countUnitStates(resolution.units);
-  const presentation = resolution.presentation ?? defaultOperationPresentation;
-  const unchanged = unchangedByFailure(resolution.units, resolution.mode, outcome);
-  const members = changedMemberCount(resolution.units, "committed");
+  const counts = countUnitStates(operationResult.units);
+  const presentation = operationResult.presentation ?? defaultOperationPresentation;
+  const unchanged = unchangedByFailure(operationResult.units, operationResult.mode, outcome);
+  const members = changedMemberCount(operationResult.units, "committed");
   const specificClaim =
     outcome === "applied" || outcome === "no-op"
-      ? packClaim(presentation, resolution.units, "settled", { direct: counts.committed, members })
+      ? packClaim(presentation, operationResult.units, "settled", {
+          direct: counts.committed,
+          members,
+        })
       : undefined;
   const verdict: VerdictPhrase =
     options.message !== undefined
@@ -1500,24 +1505,24 @@ export const operationDoc = (
           ? rolledBackVerdict(presentation)
           : unchanged === "untouched"
             ? { claim: nothingChangedVerdict(presentation) }
-            : outcome === "interrupted" && resolution.interruption !== undefined
+            : outcome === "interrupted" && operationResult.interruption !== undefined
               ? interruptionPhrase(
-                  resolution.interruption.signal,
-                  resolution.interruption.disposition,
+                  operationResult.interruption.signal,
+                  operationResult.interruption.disposition,
                 )
               : outcomeHeadline(presentation, outcome, counts);
   const { detailed, quiet } = ledgerViewPolicy(options.verbosity);
   const compact =
     !detailed &&
     (presentation.verb.imperative === "update" || presentation.verb.imperative === "install");
-  const exceptions = (unit: ResolvedUnit<unknown>) =>
-    (unit.agentOutcomes ?? unit.artifact?.agentOutcomes ?? []).filter(
+  const exceptions = (unit: UnitResult<unknown>) =>
+    (unit.agentOutputStatuses ?? unit.artifact?.agentOutputStatuses ?? []).filter(
       ({ outcome }) => outcome === "failed" || outcome === "blocked" || outcome === "unsupported",
     );
-  const nativeLocations = operationNativeLocations(resolution);
+  const nativeLocations = operationNativeLocations(operationResult);
   const limitedAgents = [
     ...new Set([
-      ...resolution.units.flatMap((unit) => exceptions(unit).map((item) => item.agentId)),
+      ...operationResult.units.flatMap((unit) => exceptions(unit).map((item) => item.agentId)),
       ...nativeLocations
         .filter((location) => location.state !== "removed")
         .flatMap((location) =>
@@ -1527,13 +1532,13 @@ export const operationDoc = (
         ),
     ]),
   ];
-  const needsAttention = (unit: ResolvedUnit<unknown>) =>
+  const needsAttention = (unit: UnitResult<unknown>) =>
     unit.artifact?.retainedByPacks !== undefined ||
     (unit.state === "skipped" && unit.proposal === "not-applicable") ||
     exceptions(unit).length > 0;
-  const secondary = (unit: ResolvedUnit<unknown>) =>
+  const secondary = (unit: UnitResult<unknown>) =>
     (unit.state === "unchanged" || unit.state === "skipped") && !needsAttention(unit);
-  const visible = resolution.units.filter(
+  const visible = operationResult.units.filter(
     (unit) =>
       detailed ||
       needsAttention(unit) ||
@@ -1541,18 +1546,18 @@ export const operationDoc = (
         unit.state !== "skipped" &&
         (!quiet || unit.state !== "committed")),
   );
-  const coverage = resolutionAgentCoverage(resolution);
+  const coverage = operationAgentCoverage(operationResult);
   // Where every unsettled unit was left in the same state, the verdict says so
   // once; where they differ, each row says it for itself.
-  const settledAlike = sharedDisposition(resolution.units, resolution.mode, presentation);
+  const settledAlike = sharedDisposition(operationResult.units, operationResult.mode, presentation);
   // The operation-level failure is the first failed unit's own sentence, so
   // where a row already states it the verdict does not say it again.
-  const failureReason = resolution.blocking?.detail ?? resolution.failure?.detail;
+  const failureReason = operationResult.blocking?.detail ?? operationResult.failure?.detail;
   const failureRepeatsARow =
     failureReason !== undefined &&
     visible.some(
       (unit) =>
-        owesReason(settlementOf(unit, resolution.mode)) &&
+        owesReason(settlementOf(unit, operationResult.mode)) &&
         (unit.message === failureReason || producerReason(unit) === failureReason),
     );
   const verdictReason = failureRepeatsARow ? undefined : failureReason;
@@ -1562,12 +1567,12 @@ export const operationDoc = (
   const verdictSaysRestored =
     unchanged !== undefined ||
     (outcome === "interrupted" &&
-      resolution.interruption?.disposition === "restored" &&
-      leftAsItWas(resolution.units, resolution.mode) === "restored");
+      operationResult.interruption?.disposition === "restored" &&
+      leftAsItWas(operationResult.units, operationResult.mode) === "restored");
   const dispositionSaidOnce =
     verdictSaysRestored ||
     (settledAlike !== undefined &&
-      resolution.blocking === undefined &&
+      operationResult.blocking === undefined &&
       verdictReason === undefined);
   // A reader who asked for detail gets every location with its state on a
   // line of its own, so only the plain view gathers destinations off the rows.
@@ -1576,26 +1581,33 @@ export const operationDoc = (
   // Where a row already says what stopped the operation, or the operation was
   // interrupted, the units it never reached are counted rather than listed.
   const stopExplained =
-    resolution.interruption !== undefined ||
+    operationResult.interruption !== undefined ||
     visible.some((unit) => {
-      const settlement = settlementOf(unit, resolution.mode);
+      const settlement = settlementOf(unit, operationResult.mode);
       return settlement._tag !== "not-tried" && owesReason(settlement);
     });
   const untried =
     detailed || !stopExplained
       ? []
-      : visible.filter((unit) => settlementOf(unit, resolution.mode)._tag === "not-tried");
+      : visible.filter((unit) => settlementOf(unit, operationResult.mode)._tag === "not-tried");
   const active = visible.filter((unit) => !untried.includes(unit));
   const shared = sharedReasons(
     active
       .filter((unit) => !secondary(unit))
       .sort(
         (a, b) =>
-          Number(owesReason(settlementOf(b, resolution.mode))) -
-          Number(owesReason(settlementOf(a, resolution.mode))),
+          Number(owesReason(settlementOf(b, operationResult.mode))) -
+          Number(owesReason(settlementOf(a, operationResult.mode))),
       )
       .flatMap((unit) =>
-        resultRows(unit, resolution.mode, detailed, presentation, dispositionSaidOnce, saidOnce),
+        resultRows(
+          unit,
+          operationResult.mode,
+          detailed,
+          presentation,
+          dispositionSaidOnce,
+          saidOnce,
+        ),
       ),
     presentation,
   );
@@ -1610,7 +1622,7 @@ export const operationDoc = (
           .flatMap((unit) =>
             resultRows(
               unit,
-              resolution.mode,
+              operationResult.mode,
               detailed,
               presentation,
               dispositionSaidOnce,
@@ -1626,13 +1638,13 @@ export const operationDoc = (
       })
     : [];
   const aside = verdictAside(
-    resolution.units,
-    resolution.mode,
+    operationResult.units,
+    operationResult.mode,
     outcome,
-    operationExitCode(resolution, outcome),
+    operationExitCode(operationResult, outcome),
   );
 
-  const where = titleCoverage(resolution.units);
+  const where = titleCoverage(operationResult.units);
   const context =
     quiet || ledger.length === 0
       ? []
@@ -1658,7 +1670,7 @@ export const operationDoc = (
       : [
           ...new Set(
             visible.flatMap((unit) => {
-              const settlement = settlementOf(unit, resolution.mode);
+              const settlement = settlementOf(unit, operationResult.mode);
               return settlement._tag === "changed"
                 ? artifactTargetPaths(settlement.artifact).filter(atDestination)
                 : [];
@@ -1667,7 +1679,7 @@ export const operationDoc = (
         ];
   const manualActions =
     quiet ||
-    resolution.mode !== "apply" ||
+    operationResult.mode !== "apply" ||
     !["install", "enable", "configure"].includes(presentation.verb.imperative)
       ? []
       : [
@@ -1675,13 +1687,13 @@ export const operationDoc = (
             visible.flatMap((unit) =>
               unit.state !== "committed"
                 ? []
-                : (unit.agentOutcomes ?? unit.artifact?.agentOutcomes ?? []).flatMap((agent) =>
-                    agent.outcome === "current" ? (agent.manualActions ?? []) : [],
+                : (unit.agentOutputStatuses ?? unit.artifact?.agentOutputStatuses ?? []).flatMap(
+                    (agent) => (agent.outcome === "current" ? (agent.manualActions ?? []) : []),
                   ),
             ),
           ),
         ];
-  const recoveries = resolution.recovery?.entries ?? [];
+  const recoveries = operationResult.recovery?.entries ?? [];
   const details = {
     body: [
       ...shared.conditions,
@@ -1689,19 +1701,21 @@ export const operationDoc = (
       ...nativeLocationsDoc(
         nativeLocations,
         detailed,
-        resolution.mode === "preview",
+        operationResult.mode === "preview",
         destinations,
-        resolution.units.every(explainsRetention),
+        operationResult.units.every(explainsRetention),
       ),
       ...manualActions.map((text) => textFormat.paragraph({ text })),
     ],
     conditions: [
       ...groupedWarnings(
-        resolution.units.filter((unit) => !owesReason(settlementOf(unit, resolution.mode))),
+        operationResult.units.filter(
+          (unit) => !owesReason(settlementOf(unit, operationResult.mode)),
+        ),
         options.workspace,
         quiet,
       ),
-      ...untouchedPaths(resolution.units, resolution.mode, options.home),
+      ...untouchedPaths(operationResult.units, operationResult.mode, options.home),
       ...(options.callouts ?? []),
       ...(recoveries.length === 0
         ? []
@@ -1725,7 +1739,7 @@ export const operationDoc = (
             conditionDoc({
               tone: "warn",
               title:
-                resolution.mode === "preview"
+                operationResult.mode === "preview"
                   ? "No coding agents would receive this change"
                   : "No coding agents received this change",
               body: [
@@ -1787,7 +1801,7 @@ export const operationDoc = (
       // A blocked operation stopped on a condition a person must resolve, so
       // its reason stands with its verdict; a failure's reason follows it, and
       // where neither says anything the state the unsettled units share does.
-      ...(resolution.blocking === undefined
+      ...(operationResult.blocking === undefined
         ? verdictReason === undefined
           ? !verdictSaysRestored && dispositionSaidOnce && settledAlike !== undefined
             ? { reason: settledAlike }
@@ -1798,9 +1812,9 @@ export const operationDoc = (
               ? {}
               : {
                   reason:
-                    resolution.blocking.detail.length > 0
-                      ? resolution.blocking.detail
-                      : `${capitalized(blockingClass(resolution.blocking.class))}.`,
+                    operationResult.blocking.detail.length > 0
+                      ? operationResult.blocking.detail
+                      : `${capitalized(blockingClass(operationResult.blocking.class))}.`,
                 }),
             blocked: true,
           }),
@@ -1853,7 +1867,7 @@ export const verdictDoc = (verdict: {
 };
 
 export const planDoc = (
-  review: OperationResolution<unknown>,
+  review: OperationResult<unknown>,
   options: {
     readonly verbosity: VerbosityLevel;
     readonly workspace?: WorkspaceScoping;
@@ -1875,7 +1889,7 @@ export const planDoc = (
   const summary = summarizeProposals(units);
   const states = countUnitStates(units);
   const errors = states.blocked + states.failed;
-  // The terminal resolution explains a fully blocked preview. Keep any
+  // The terminal result explains a fully blocked preview. Keep any
   // independent risks that the blocked rows do not already describe.
   const conditions = risks.filter(
     (risk) =>
@@ -1988,7 +2002,7 @@ export const planDoc = (
 };
 
 /** Paint the planning-time orientation through the application-owned screen. */
-export const presentPlan = (review: OperationResolution<unknown>) =>
+export const presentPlan = (review: OperationResult<unknown>) =>
   Effect.gen(function* () {
     const screen = yield* Output;
     if (screen.machine) return;

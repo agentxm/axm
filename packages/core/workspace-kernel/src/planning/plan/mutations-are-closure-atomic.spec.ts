@@ -17,10 +17,7 @@ import {
   recordFootprint,
 } from "../../settlement/index.js";
 import { injectWriteFaults } from "../../settlement/testing.js";
-import {
-  ConfiguredAgentOutcomesProviderTest,
-  WorkspaceReadTest,
-} from "../../workspace-state/testing.js";
+import { AgentOutputStatusProviderTest, WorkspaceReadTest } from "../../workspace-state/testing.js";
 
 import {
   StepFailure,
@@ -122,7 +119,7 @@ const context = (
       WorkspaceRecordsEmpty,
       interaction.layer,
       PlanSourcesTest(),
-      ConfiguredAgentOutcomesProviderTest,
+      AgentOutputStatusProviderTest,
       Layer.effect(OperationJournal, makeOperationJournal),
       Layer.effect(FootprintRecorder, makeFootprintRecorder),
       Layer.unwrap(

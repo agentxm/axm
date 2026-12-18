@@ -62,7 +62,7 @@ resolves their contents into the projected Markdown body that OpenCode reads.
 Native paths resolve relative to the definition file; customized paths resolve
 relative to the package root. Missing files and package escapes refuse package
 projection before changing existing native output. Selected resource changes
-invalidate its projection. Other
+make the generated output stale. Other
 recognized runtime references whose base cannot be preserved remain unsupported;
 external prerequisites remain the author's responsibility.
 

@@ -41,9 +41,9 @@ import {
   acceptedCanonicalObservationCapturing,
   removableAcceptedCanonicalPath,
   type AcceptedCanonicalObservation,
-  type ProjectionRowChange,
-  type ProjectionUnitPath,
-  type RecordedProjectionRow,
+  type ManagedOutputRowChange,
+  type ManagedOutputPath,
+  type RecordedManagedOutputRow,
 } from "@agentxm/workspace-kernel/workspace-state";
 import {
   SubagentManager,
@@ -60,9 +60,9 @@ import {
   captureSubagentOutputNames,
   prepareSubagentImplementation,
   decideOutputDeletion,
-  ProjectionOutputPosture,
+  ManagedOutputOverrides,
   REPLACE_UNRECORDED_FLAG,
-  type ProjectionOutputPostureValue,
+  type ManagedOutputOverrideFlags,
   decideWholeFileWrite,
   wholeFileAction,
   extensionNameFromFilename,
@@ -70,7 +70,7 @@ import {
   captureNativeArtifactLocations,
   nativeArtifactLocationOutcomes,
   projectionIsCurrent,
-  projectionOutputDigest,
+  managedOutputDigest,
   retainedOutputDetail,
   retiredNativeArtifactLocationOutcomes,
   subagentProjectionGeneration,
@@ -94,7 +94,7 @@ import {
 } from "@agentxm/workspace-kernel/acquisition";
 import { SourceHostProviders } from "@agentxm/workspace-kernel/sources";
 import type {
-  ConfiguredAgentOutcome,
+  AgentOutputStatus,
   JobStepArtifactTarget,
 } from "@agentxm/workspace-kernel/operations";
 import { SubagentDefinitionInvalid, SubagentNativeConflict } from "./errors.js";
@@ -159,7 +159,7 @@ export const SubagentManagerLive = Layer.effect(
       );
     // Reading the rows decodes the lockfile, so a lockfile this CLI cannot
     // read refuses before any Subagent file is written or removed.
-    const subagentRows = accepted.projectionRows("subagents");
+    const subagentRows = accepted.managedOutputRows("subagents");
     const preparedTargets = (
       ref: SubagentExtensionRef,
       pkg: PreparedPackage,
@@ -200,7 +200,7 @@ export const SubagentManagerLive = Layer.effect(
       ref: SubagentExtensionRef,
       target: PreparedTargets[number],
       state: "projected" | "current",
-    ): ConfiguredAgentOutcome => {
+    ): AgentOutputStatus => {
       const common = {
         extensionType: "subagent" as const,
         name: ref.subagent.name,
@@ -262,7 +262,7 @@ export const SubagentManagerLive = Layer.effect(
         const files = new Map<
           string,
           {
-            readonly unit: ProjectionUnitPath;
+            readonly unit: ManagedOutputPath;
             readonly content: string;
             readonly agentIds: string[];
             readonly bindings: Array<{ readonly path: string; readonly directory: string }>;
@@ -345,10 +345,10 @@ export const SubagentManagerLive = Layer.effect(
     type PlannedFiles = Effect.Success<ReturnType<typeof plannedFiles>>;
     const decideAt = (args: {
       readonly planned: PlannedFiles;
-      readonly rows?: ReadonlyMap<ProjectionUnitPath, RecordedProjectionRow>;
+      readonly rows?: ReadonlyMap<ManagedOutputPath, RecordedManagedOutputRow>;
       readonly destination: string;
       readonly bytes: Option.Option<string>;
-      readonly posture: ProjectionOutputPostureValue;
+      readonly posture: ManagedOutputOverrideFlags;
     }): SubagentWriteDecision => {
       const file = args.planned.get(args.destination);
       if (file === undefined)
@@ -404,7 +404,7 @@ export const SubagentManagerLive = Layer.effect(
             : cause,
         ),
       );
-    const configuredAgentOutcomesForRef: SubagentManagerService["configuredAgentOutcomesForRef"] = (
+    const agentOutputStatusesForRef: SubagentManagerService["agentOutputStatusesForRef"] = (
       ref,
       state,
       options,
@@ -505,7 +505,7 @@ export const SubagentManagerLive = Layer.effect(
      */
     const orphanStems = (
       declaredNames: ReadonlySet<string>,
-      rows: ReadonlyMap<ProjectionUnitPath, RecordedProjectionRow>,
+      rows: ReadonlyMap<ManagedOutputPath, RecordedManagedOutputRow>,
     ) =>
       Effect.gen(function* () {
         // A declared name always claims its own stem; packages are read only
@@ -536,13 +536,13 @@ export const SubagentManagerLive = Layer.effect(
       readonly names: ReadonlySet<string>;
       readonly declaredNames: ReadonlySet<string>;
       readonly keep: ReadonlySet<string>;
-      readonly rows: ReadonlyMap<ProjectionUnitPath, RecordedProjectionRow>;
+      readonly rows: ReadonlyMap<ManagedOutputPath, RecordedManagedOutputRow>;
       readonly reportUnrecorded: boolean;
     }) =>
       Effect.gen(function* () {
         if (args.rows.size === 0 && !args.reportUnrecorded)
           return { outputs: [], nativeLocations: [], rowChanges: [] };
-        const posture = yield* ProjectionOutputPosture;
+        const posture = yield* ManagedOutputOverrides;
         const configuredAgentIds = new Set(yield* settings.configuredAgents);
         const orphans = yield* orphanStems(args.declaredNames, args.rows);
         const outputs = (yield* observeNamed(new Set([...args.names, ...orphans]))).filter(
@@ -550,8 +550,8 @@ export const SubagentManagerLive = Layer.effect(
         );
         const recordedOutputs: Array<{
           readonly output: AgentOutputObservation;
-          readonly unit: ProjectionUnitPath;
-          readonly recorded: RecordedProjectionRow;
+          readonly unit: ManagedOutputPath;
+          readonly recorded: RecordedManagedOutputRow;
         }> = [];
         const unrecorded: Array<AgentOutputObservation> = [];
         for (const output of outputs) {
@@ -589,7 +589,7 @@ export const SubagentManagerLive = Layer.effect(
             retainedOutputDetail(output.path, "unrecorded", posture),
           ]),
         );
-        const rowChanges: Array<ProjectionRowChange> = [];
+        const rowChanges: Array<ManagedOutputRowChange> = [];
         for (const { output, unit, recorded } of recordedOutputs) {
           const result = yield* removeSubagentFiles({
             nativeRoots,
@@ -635,7 +635,7 @@ export const SubagentManagerLive = Layer.effect(
             new SubagentIoFailed({ detail: "Cannot retire obsolete Subagent outputs", cause }),
         ),
       );
-    const stageRows = (changes: ReadonlyArray<ProjectionRowChange>) =>
+    const stageRows = (changes: ReadonlyArray<ManagedOutputRowChange>) =>
       changes.length === 0 ? Effect.void : accepted.withBatch(accepted.stageProjections(changes));
     /** Only a missing destination can be planned as a new file. */
     const readPlannedFile = (reader: FileSystem.FileSystem, destination: string) =>
@@ -672,7 +672,7 @@ export const SubagentManagerLive = Layer.effect(
             return yield* new SubagentDefinitionInvalid({ detail: target.directory.reason });
         const planned = yield* plannedFiles(ref, targets);
         if (unrecorded === "report") return { targets, planned };
-        const posture = yield* ProjectionOutputPosture;
+        const posture = yield* ManagedOutputOverrides;
         let rows: Effect.Success<typeof subagentRows> | undefined;
         for (const [destination, file] of planned) {
           // A preflight only refuses an unrecorded conflict. Read ownership
@@ -811,7 +811,7 @@ export const SubagentManagerLive = Layer.effect(
       preparedSourceHash,
     }) {
       const { canonicalPath } = getCanonicalPaths(ref);
-      const posture = yield* ProjectionOutputPosture;
+      const posture = yield* ManagedOutputOverrides;
       const declaredNames = yield* captureSubagentOutputNames();
       const materialized = yield* materializeCanonical(
         ref,
@@ -875,7 +875,7 @@ export const SubagentManagerLive = Layer.effect(
                   const output =
                     outcome.decision === "current"
                       ? undefined
-                      : yield* projectionOutputDigest(file.content, {
+                      : yield* managedOutputDigest(file.content, {
                           fileSystem: yield* FileSystem.FileSystem,
                           path: destination,
                         });
@@ -886,7 +886,7 @@ export const SubagentManagerLive = Layer.effect(
         ),
       );
       const keep = new Set(results.map(({ destination }) => destination));
-      const written = results.flatMap(({ file, output }): ReadonlyArray<ProjectionRowChange> =>
+      const written = results.flatMap(({ file, output }): ReadonlyArray<ManagedOutputRowChange> =>
         output === undefined
           ? []
           : [{ kind: "subagents", path: file.unit, row: { gen: file.gen, output } }],
@@ -944,7 +944,7 @@ export const SubagentManagerLive = Layer.effect(
             ...retired.nativeLocations,
           ]),
           agents: [...new Set(results.flatMap(({ file }) => file.agentIds))],
-          agentOutcomes: targets.map((target) => outcomeForTarget(ref, target, "projected")),
+          agentOutputStatuses: targets.map((target) => outcomeForTarget(ref, target, "projected")),
           targets: results
             .map(({ file }) => ({ path: file.unit, agentIds: file.agentIds }))
             .sort((a, b) => a.path.localeCompare(b.path)),
@@ -1010,7 +1010,7 @@ export const SubagentManagerLive = Layer.effect(
           options?.parsedManifest,
         );
         // A caller about to write refuses an unrecorded file first, from the
-        // package this call just loaded, as `configuredAgentOutcomesForRef`'s
+        // package this call just loaded, as `agentOutputStatusesForRef`'s
         // destination validation does; that preflight's preparation and plan
         // are the ones a reporting preflight would compute from the same
         // inputs. Otherwise observation reports an unrecorded file as not
@@ -1153,7 +1153,7 @@ export const SubagentManagerLive = Layer.effect(
         // What a reconciliation would write, judged by the same decision the
         // install applies, so the preview flags a replaced hand edit. A current
         // row decides without reading the file's bytes.
-        const { replaceUnrecorded } = yield* ProjectionOutputPosture;
+        const { replaceUnrecorded } = yield* ManagedOutputOverrides;
         const writes: Array<JobStepArtifactTarget> = [];
         for (const [destination, file] of planned) {
           const recorded = Option.fromUndefinedOr(rows.get(file.unit));
@@ -1202,7 +1202,7 @@ export const SubagentManagerLive = Layer.effect(
         // A departure changes the inputs of a shared file even though all
         // claimants already agreed on its bytes. Rebind only a current row,
         // preserving the digest of the last write, including after local edits.
-        const retainedRows: ProjectionRowChange[] = [];
+        const retainedRows: ManagedOutputRowChange[] = [];
         const remaining = options?.remainingAgents;
         if (remaining !== undefined && configuredAgents.some((id) => !remaining.includes(id))) {
           for (const [destination, file] of planned) {
@@ -1232,7 +1232,7 @@ export const SubagentManagerLive = Layer.effect(
           nativeLocations: combineNativeLocationOutcomes(
             observations.flatMap((item) => item.nativeLocations),
           ),
-          agentOutcomes: targets.map((target) => outcomeForTarget(ref, target, "current")),
+          agentOutputStatuses: targets.map((target) => outcomeForTarget(ref, target, "current")),
           ...(writes.length === 0
             ? {}
             : { targets: writes.sort((left, right) => left.path.localeCompare(right.path)) }),
@@ -1249,7 +1249,7 @@ export const SubagentManagerLive = Layer.effect(
       );
     return {
       projectionObservation,
-      configuredAgentOutcomesForRef,
+      agentOutputStatusesForRef,
       ...makeBaseManagerMembers({
         location,
         type: "subagent",

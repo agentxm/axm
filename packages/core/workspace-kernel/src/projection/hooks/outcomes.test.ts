@@ -6,7 +6,7 @@ import {
 } from "@agentxm/extension-model/unstable/extensions";
 import { decodeVersionSync } from "@agentxm/extension-model/unstable/version-constraints";
 import type { HookManifest } from "@agentxm/extension-model/unstable/hooks/manifest-schema";
-import { evaluateHookAgentOutcome } from "./outcomes.js";
+import { evaluateHookAgentOutputStatus } from "./outcomes.js";
 
 const agentById = (id: string): Agent => {
   const agent = AGENTS.find((candidate) => candidate.id === id);
@@ -35,7 +35,7 @@ const manifest = (): HookManifest => ({
 });
 const target = { nativePath: ".claude/settings.json" };
 
-describe("evaluateHookAgentOutcome", () => {
+describe("evaluateHookAgentOutputStatus", () => {
   it("never exposes secret configuration references or values", () => {
     const configuredManifest: HookManifest = {
       ...manifest(),
@@ -51,7 +51,7 @@ describe("evaluateHookAgentOutcome", () => {
       scope: "project",
       state: "current",
     } as const;
-    const outcome = evaluateHookAgentOutcome({
+    const outcome = evaluateHookAgentOutputStatus({
       ...base,
       configuration: { token: { env: "PRIVATE_TOKEN_REFERENCE" } },
     });
@@ -62,7 +62,7 @@ describe("evaluateHookAgentOutcome", () => {
       redacted: true,
     });
     expect(JSON.stringify(outcome)).not.toContain("PRIVATE_TOKEN_REFERENCE");
-    const literal = evaluateHookAgentOutcome({
+    const literal = evaluateHookAgentOutputStatus({
       ...base,
       configuration: { label: "", token: "secret-value" },
     });
@@ -71,7 +71,7 @@ describe("evaluateHookAgentOutcome", () => {
 
   it("blocks missing native implementations even when a host writer exists", () => {
     expect(
-      evaluateHookAgentOutcome({
+      evaluateHookAgentOutputStatus({
         agent: agentById("codex"),
         manifest: manifest(),
         target,

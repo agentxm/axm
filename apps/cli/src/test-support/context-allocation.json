@@ -77,29 +77,29 @@
       "symbol": "ExtensionInventoryRowSchema",
       "projection": "installed: boolean | null"
     },
-    "configured-agent-outcome": {
-      "path": "packages/core/workspace-kernel/src/operations/configured-agent-outcome.ts",
-      "symbol": "ConfiguredAgentOutcomeSchema",
+    "agent-output-status": {
+      "path": "packages/core/workspace-kernel/src/operations/agent-output-status.ts",
+      "symbol": "AgentOutputStatusSchema",
       "projection": "outcome"
     },
     "unit-state": {
-      "path": "packages/core/workspace-kernel/src/operations/operation-resolution.ts",
+      "path": "packages/core/workspace-kernel/src/operations/operation-result.ts",
       "symbol": "UnitStateSchema"
     },
     "operation-outcome": {
-      "path": "packages/core/workspace-kernel/src/operations/operation-resolution.ts",
+      "path": "packages/core/workspace-kernel/src/operations/operation-result.ts",
       "symbol": "OperationOutcomeSchema"
     },
     "unit-disposition": {
-      "path": "packages/core/workspace-kernel/src/operations/operation-resolution.ts",
+      "path": "packages/core/workspace-kernel/src/operations/operation-result.ts",
       "symbol": "UnitDispositionSchema"
     },
     "operation-phase": {
-      "path": "packages/core/workspace-kernel/src/operations/operation-resolution.ts",
+      "path": "packages/core/workspace-kernel/src/operations/operation-result.ts",
       "symbol": "OperationPhaseSchema"
     },
     "atomicity-class": {
-      "path": "packages/core/workspace-kernel/src/operations/operation-resolution.ts",
+      "path": "packages/core/workspace-kernel/src/operations/operation-result.ts",
       "symbol": "AtomicityClassSchema"
     },
     "blocking-class": {
@@ -162,13 +162,13 @@
     },
     "inventory-nonconfigured": {
       "nearestRequirement": "cli/list/reports-the-cross-type-inventory",
-      "question": "Which exact implicit/unmanaged classifications, precedence and aggregate counts are promised on each inventory surface? Retain producer/read-model evidence until that scope is established."
+      "question": "Which inventory surfaces besides list report the same membership precedence and aggregate counts? Retain producer/read-model evidence until that scope is established."
     },
     "inventory-null-activation": {
       "nearestRequirement": "cli/type-lists-report-local-state",
       "question": "What public interpretation of enabled:null is required for unmanaged or other non-desired entries? Nullability alone does not settle the policy."
     },
-    "configured-agent-outcome-causes": {
+    "agent-output-status-causes": {
       "nearestRequirement": "cli/install/realizes-for-every-configured-agent",
       "question": "Which unsupported/not-applicable/blocked/failed causes and resulting persistence are accepted for each type/adapter? Do not infer causes from the outcome enum."
     },
@@ -346,7 +346,7 @@
         "cli/list/reports-the-cross-type-inventory",
         "cli/type-lists-report-local-state"
       ],
-      "when": "Configured, missing and disabled rows; implicit/unmanaged distinctions require evidence on the consuming read surface.",
+      "when": "Direct and pack membership, including mixed origins, missing content and disabled extensions.",
       "interface": "inventory-lifecycle",
       "openTopics": ["inventory-nonconfigured"]
     },
@@ -422,14 +422,14 @@
       ],
       "when": "Declared repository intent and observed Registry evaluation/revision; preserve established visibility absent explicit change."
     },
-    "agent-outcome": {
+    "agent-output-status": {
       "requirements": [
         "cli/install/realizes-for-every-configured-agent",
         "cli/projection-currency-follows-state-authority"
       ],
-      "when": "Report real configured-agent realization consequences under supported surfaces; catalog support is not proof of projection.",
-      "interface": "configured-agent-outcome",
-      "openTopics": ["configured-agent-outcome-causes"]
+      "when": "Report agent output status separately from catalog support and runtime readiness.",
+      "interface": "agent-output-status",
+      "openTopics": ["agent-output-status-causes"]
     },
     "plan-shape": {
       "requirements": [
@@ -795,7 +795,7 @@
       "groups": [
         {
           "members": ["modeled-writer-present", "modeled-writer-absent"],
-          "bindings": ["capability-report", "agent-outcome"]
+          "bindings": ["capability-report", "agent-output-status"]
         }
       ],
       "populationKind": "reviewed-context-partition; not a closed schema enumeration",
@@ -829,15 +829,15 @@
       "family": "lifecycle-states",
       "groups": [
         {
-          "members": ["configured"],
+          "members": ["direct"],
           "bindings": ["inventory"]
         },
         {
-          "members": ["implicit", "unmanaged"],
+          "members": ["pack"],
           "bindings": ["inventory"]
         },
         {
-          "members": ["leftover", "undeclared"],
+          "members": ["leftover", "undeclared", "unmanaged"],
           "bindings": ["inventory-unexplained"]
         }
       ],
@@ -958,15 +958,15 @@
       "populationKind": "reviewed-context-partition; not a closed schema enumeration",
       "note": "Eligibility causes may overlap; this is a reviewed decision-context list, not a replacement policy enum."
     },
-    "configured-agent-outcome": {
+    "agent-output-status": {
       "family": "outcome-variants",
       "groups": [
         {
           "members": ["projected", "current", "not-applicable", "unsupported", "blocked", "failed"],
-          "bindings": ["agent-outcome"]
+          "bindings": ["agent-output-status"]
         }
       ],
-      "population": "configured-agent-outcome"
+      "population": "agent-output-status"
     },
     "operation-outcome": {
       "family": "outcome-variants",

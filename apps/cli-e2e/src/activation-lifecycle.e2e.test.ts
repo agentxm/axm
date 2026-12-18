@@ -58,7 +58,9 @@ const planFrom = (stdout: string): Readonly<Record<string, unknown>> => {
   };
 };
 
-const planAgentOutcomes = (stdout: string): ReadonlyArray<Readonly<Record<string, unknown>>> => {
+const planAgentOutputStatuses = (
+  stdout: string,
+): ReadonlyArray<Readonly<Record<string, unknown>>> => {
   const document: unknown = JSON.parse(stdout);
   if (!isRecord(document) || !isRecord(document["result"])) return [];
   const units = document["result"]["units"];
@@ -67,8 +69,8 @@ const planAgentOutcomes = (stdout: string): ReadonlyArray<Readonly<Record<string
     artifact: unknown,
   ): ReadonlyArray<Readonly<Record<string, unknown>>> => {
     if (!isRecord(artifact)) return [];
-    const own = Array.isArray(artifact["agentOutcomes"])
-      ? artifact["agentOutcomes"].filter(isRecord)
+    const own = Array.isArray(artifact["agentOutputStatuses"])
+      ? artifact["agentOutputStatuses"].filter(isRecord)
       : [];
     const members = Array.isArray(artifact["members"])
       ? artifact["members"].flatMap((member) =>
@@ -80,7 +82,9 @@ const planAgentOutcomes = (stdout: string): ReadonlyArray<Readonly<Record<string
   const outcomes = units.flatMap((unit) =>
     isRecord(unit)
       ? [
-          ...(Array.isArray(unit["agentOutcomes"]) ? unit["agentOutcomes"].filter(isRecord) : []),
+          ...(Array.isArray(unit["agentOutputStatuses"])
+            ? unit["agentOutputStatuses"].filter(isRecord)
+            : []),
           ...artifactOutcomes(unit["artifact"]),
         ]
       : [],
@@ -139,7 +143,7 @@ const expectInspectionOutcome = async (
   expect(item).toMatchObject({
     identity: { type: EXTENSION_TYPE_MATRIX.find((type) => type.plural === plural)?.type, name },
   });
-  const outcomes = item?.["agentOutcomes"];
+  const outcomes = item?.["agentOutputStatuses"];
   expect(
     Array.isArray(outcomes)
       ? outcomes.find((outcome) => isRecord(outcome) && outcome["agentId"] === "claude-code")
@@ -174,8 +178,8 @@ const runLifecycleMutation = async (
   expect(planFrom(applied.stdout), `preview/apply plan for ${command.join(" ")}`).toEqual(
     planFrom(preview.stdout),
   );
-  const previewOutcomes = planAgentOutcomes(preview.stdout);
-  const appliedOutcomes = planAgentOutcomes(applied.stdout);
+  const previewOutcomes = planAgentOutputStatuses(preview.stdout);
+  const appliedOutcomes = planAgentOutputStatuses(applied.stdout);
   expect(previewOutcomes, `preview outcomes for ${command.join(" ")}`).not.toHaveLength(0);
   expect(appliedOutcomes, `apply outcomes for ${command.join(" ")}`).not.toHaveLength(0);
   expect(outcomeIdentities(appliedOutcomes)).toEqual(outcomeIdentities(previewOutcomes));
@@ -262,7 +266,7 @@ describe("extension activation lifecycle", () => {
           temp.path,
           row.plural,
           name,
-          row.configuredAgentPolicy === "not-applicable" ? "not-applicable" : "current",
+          row.agentOutputPolicy === "not-applicable" ? "not-applicable" : "current",
         );
         if (row.workspaceCapability === "instructions") {
           const instructions = fs.readFileSync(path.join(temp.path, "AGENTS.md"), "utf8");
@@ -309,15 +313,17 @@ describe("extension activation lifecycle", () => {
 
       const enabled = await runJson(["mcps", "enable", "context"]);
       expect(enabled.exitCode, enabled.stdout + enabled.stderr).toBe(0);
-      expect(planAgentOutcomes(enabled.stdout)).toHaveLength(agents.length);
-      expect(planAgentOutcomes(enabled.stdout).every(({ outcome }) => outcome === "current")).toBe(
-        true,
-      );
+      expect(planAgentOutputStatuses(enabled.stdout)).toHaveLength(agents.length);
+      expect(
+        planAgentOutputStatuses(enabled.stdout).every(({ outcome }) => outcome === "current"),
+      ).toBe(true);
 
       const disabled = await runJson(["mcps", "disable", "context"]);
       expect(disabled.exitCode, disabled.stdout + disabled.stderr).toBe(0);
       expect(
-        planAgentOutcomes(disabled.stdout).every(({ outcome }) => outcome === "not-applicable"),
+        planAgentOutputStatuses(disabled.stdout).every(
+          ({ outcome }) => outcome === "not-applicable",
+        ),
       ).toBe(true);
       const disabledCodex = fs.readFileSync(path.join(temp.path, ".codex/config.toml"), "utf8");
       expect(disabledCodex).toContain("[mcp_servers.context]");
@@ -328,7 +334,7 @@ describe("extension activation lifecycle", () => {
       }
       const shownDisabled = await runJson(["mcps", "show", "context"]);
       expect(shownDisabled.exitCode, shownDisabled.stdout + shownDisabled.stderr).toBe(0);
-      const outcomes = inspectedItem(shownDisabled.stdout, "context")?.["agentOutcomes"];
+      const outcomes = inspectedItem(shownDisabled.stdout, "context")?.["agentOutputStatuses"];
       expect(outcomes).toHaveLength(agents.length);
       expect(outcomes).toEqual(
         expect.arrayContaining(
@@ -362,7 +368,7 @@ describe("extension activation lifecycle", () => {
               name: "context",
               localName: "context",
               enabled: true,
-              management: "configured",
+              management: "direct",
               source: { kind: "inline" },
               resolution: null,
             },

@@ -3,9 +3,9 @@ import * as Option from "effect/Option";
 import { describe, expect, it } from "@effect/vitest";
 import { afterEach } from "vitest";
 
-import { makeOperationResolution } from "@agentxm/workspace-kernel/operations";
+import { makeOperationResult } from "@agentxm/workspace-kernel/operations";
 import { releaseAgeDoc } from "./release-age-output.js";
-import { toPlanResolutionResult } from "./operation-output.js";
+import { toPlanResult } from "./operation-output.js";
 import { paintText } from "./screen/paint-text.js";
 import { getAppError, withCommandRoute } from "./test-support/test-helpers.js";
 import { handleInstall } from "./root/install/handler.js";
@@ -259,8 +259,8 @@ describe("A release withheld by the minimum release age", () => {
   it.each(["failed", "rolled-back", "unchanged", "skipped", "interrupted"] as const)(
     "preserves exemption evidence without claiming admission for a %s Pack unit",
     (state) => {
-      const result = toPlanResolutionResult(
-        makeOperationResolution({
+      const result = toPlanResult(
+        makeOperationResult({
           name: "Update",
           description: Option.none(),
           mode: "apply",

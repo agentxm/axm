@@ -20,11 +20,11 @@ const run = (request: ManageInstructionsRequest, mode: "apply" | "preview") =>
   Effect.gen(function* () {
     const candidate = yield* ManageInstructions.prepare(request);
     if (candidate._tag === "Unchanged") return candidate;
-    const resolution = yield* ManageInstructions.previewOrApply(
+    const operationResult = yield* ManageInstructions.previewOrApply(
       candidate,
       mode === "apply" ? preapprovedPlanExecution : previewPlanExecution,
     );
-    return { candidate, resolution, outcome: deriveOperationOutcome(resolution) };
+    return { candidate, operationResult, outcome: deriveOperationOutcome(operationResult) };
   });
 
 export const applyInstructionsRequest = (request: ManageInstructionsRequest) =>

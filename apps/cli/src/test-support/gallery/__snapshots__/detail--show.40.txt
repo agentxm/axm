@@ -17,11 +17,11 @@
      Editing        unavailable
 
           Claude Code
-          Status  current
+          Output  current
           Reason  The skill files match
                   the source.
 
           Codex
-          Status  needs attention
+          Output  needs attention
           Reason  A required skill file
                   is missing.

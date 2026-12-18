@@ -382,11 +382,11 @@ describe("MCP servers project to every configured agent", () => {
 
             const row = yield* inspectedMcpServer("context");
             expect(
-              row?.agentOutcomes.find((outcome) => outcome.agentId === "claude-code"),
+              row?.agentOutputStatuses.find((outcome) => outcome.agentId === "claude-code"),
             ).toMatchObject({ outcome: "failed", reasonCode: "stale-projection" });
             const shown = yield* shownMcpServer("context");
             expect(
-              shown.agentOutcomes.find((agent) => agent.agentId === "claude-code"),
+              shown.agentOutputStatuses.find((agent) => agent.agentId === "claude-code"),
             ).toMatchObject({
               outcome: "failed",
               reasonCode: "stale-projection",
@@ -426,7 +426,7 @@ describe("MCP servers project to every configured agent", () => {
             const inventory = yield* records.getExtensionInventory("mcp-server", { details: true });
             const item = inventory.items.find((entry) => entry.name === "demo");
             expect(item).toBeDefined();
-            const outcomes = item?.agentOutcomes ?? [];
+            const outcomes = item?.agentOutputStatuses ?? [];
 
             // Nothing is omitted: every configured agent is accounted for.
             expect([...outcomes.map((outcome) => outcome.agentId)].sort()).toEqual(

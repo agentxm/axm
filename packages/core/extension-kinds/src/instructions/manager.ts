@@ -54,13 +54,13 @@ import {
   withHandedProjectionObservations,
   type NativeRegionSource,
   projectionGeneration,
-  projectionUnitPath,
-  projectionUnitPathOfEntry,
+  managedOutputPath,
+  managedOutputPathOfEntry,
   retargetedRegionRows,
   activeInstructionsConfig,
   observeInstructions,
   resolveInstructionsConfig,
-  type ProjectionUnitObservation,
+  type ManagedOutputObservation,
   RULES_REGION_OWNER,
 } from "@agentxm/workspace-kernel/projection";
 import { decodeExtensionNameSync, formatFqn } from "@agentxm/extension-model/unstable/extensions";
@@ -404,10 +404,10 @@ export const RuleManagerLive = Layer.effect(
         const single = contributors.length === 1 ? contributors[0] : undefined;
         const planned = path.resolve(baseDir, target.relative);
         const displayPath = yield* Option.match(admitted, {
-          onNone: () => projectionUnitPath(baseDir, planned),
-          onSome: (entryPath) => projectionUnitPathOfEntry(baseDir, planned, entryPath),
+          onNone: () => managedOutputPath(baseDir, planned),
+          onSome: (entryPath) => managedOutputPathOfEntry(baseDir, planned, entryPath),
         });
-        const rows = yield* accepted.projectionRows(RULES_REGION);
+        const rows = yield* accepted.managedOutputRows(RULES_REGION);
         const reconciliation = yield* reconcileNativeManagedRegion({
           workspaceRoot: baseDir,
           nativeDirectoryInputs: location.nativeDirectoryInputs,
@@ -446,7 +446,7 @@ export const RuleManagerLive = Layer.effect(
             onNone: () => ({}),
             onSome: (lastWrite) => ({ lastWrite }),
           }),
-        } satisfies ProjectionUnitObservation;
+        } satisfies ManagedOutputObservation;
         if (args.dryRun === true) return projectionUnitObservation;
         yield* accepted.withBatch(
           accepted.stageProjections([
@@ -551,7 +551,7 @@ export const RuleManagerLive = Layer.effect(
         });
         // Only reads separate the target's admission from its key.
         return yield* rulesRegionGeneration(
-          yield* projectionUnitPathOfEntry(
+          yield* managedOutputPathOfEntry(
             baseDir,
             path.resolve(baseDir, target.relative),
             entryPath,

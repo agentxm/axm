@@ -7,7 +7,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Layer from "effect/Layer";
 import {
-  projectionOutputDigest,
+  managedOutputDigest,
   reconcileNativeManagedRegion,
   retargetedRegionRows,
   type NativeManagedRegionArgs,
@@ -18,9 +18,9 @@ import { NativeWriteAuthority, NativeWriteRefused } from "../agent-adapters/inde
 import { makeRecordingNativeWriteAuthority } from "../agent-adapters/testing.js";
 import {
   ProjectionDigestSchema,
-  ProjectionUnitPathSchema,
-  type ProjectionRowChange,
-  type RecordedProjectionRow,
+  ManagedOutputPathSchema,
+  type ManagedOutputRowChange,
+  type RecordedManagedOutputRow,
 } from "../workspace-state/index.js";
 import { WorkspaceReadTest } from "../workspace-state/testing.js";
 import { WorkspaceFileWriteLocksLive } from "../settlement/live.js";
@@ -43,16 +43,16 @@ export const specification = defineSpecification({
   openQuestions: [],
 });
 
-const AGENTS_MD = ProjectionUnitPathSchema.make("AGENTS.md");
+const AGENTS_MD = ManagedOutputPathSchema.make("AGENTS.md");
 const GEN_A = ProjectionDigestSchema.make(`sha256:${"a".repeat(64)}`);
 const GEN_B = ProjectionDigestSchema.make(`sha256:${"b".repeat(64)}`);
 
 /** The row a change records, as the next reconciliation reads it back. */
-const recordedAfter = (change: Option.Option<ProjectionRowChange>) =>
+const recordedAfter = (change: Option.Option<ManagedOutputRowChange>) =>
   Option.flatMap(change, ({ row }) =>
     row === undefined
-      ? Option.none<RecordedProjectionRow>()
-      : Option.some<RecordedProjectionRow>({ row, stale: false }),
+      ? Option.none<RecordedManagedOutputRow>()
+      : Option.some<RecordedManagedOutputRow>({ row, stale: false }),
   );
 
 for (const kind of ["rules", "knowledge"] as const) {
@@ -170,7 +170,7 @@ for (const kind of ["rules", "knowledge"] as const) {
         expect(Option.getOrUndefined(applied.rowChange)).toEqual({
           kind,
           path: AGENTS_MD,
-          row: { gen: GEN_A, output: yield* projectionOutputDigest("Managed body\n") },
+          row: { gen: GEN_A, output: yield* managedOutputDigest("Managed body\n") },
         });
         const current = yield* reconcileNativeManagedRegion({
           ...args,
@@ -262,7 +262,7 @@ for (const kind of ["rules", "knowledge"] as const) {
         expect(Option.getOrUndefined(adopted.rowChange)).toEqual({
           kind,
           path: AGENTS_MD,
-          row: { gen: GEN_B, output: yield* projectionOutputDigest(body) },
+          row: { gen: GEN_B, output: yield* managedOutputDigest(body) },
         });
         expect(yield* fs.readFileString(file)).toBe(before);
         expect((yield* authority.observed).protectedPaths).toEqual([]);
@@ -549,8 +549,8 @@ for (const kind of ["rules", "knowledge"] as const) {
         const file = `${root}/AGENTS.md`;
         yield* fs.writeFileString(file, "# Hand-cleaned\n");
         const authority = yield* makeRecordingNativeWriteAuthority;
-        const recorded = Option.some<RecordedProjectionRow>({
-          row: { gen: GEN_A, output: yield* projectionOutputDigest("Managed body\n") },
+        const recorded = Option.some<RecordedManagedOutputRow>({
+          row: { gen: GEN_A, output: yield* managedOutputDigest("Managed body\n") },
           stale: false,
         });
         const withdrawn = yield* reconcileNativeManagedRegion({
@@ -638,7 +638,7 @@ for (const kind of ["rules", "knowledge"] as const) {
 
     it.effect("withdraws the rows of a previous target without touching its bytes", () =>
       Effect.sync(() => {
-        const claude = ProjectionUnitPathSchema.make("CLAUDE.md");
+        const claude = ManagedOutputPathSchema.make("CLAUDE.md");
         const rows = new Map([
           [AGENTS_MD, { row: { gen: GEN_A, output: GEN_A }, stale: false }],
           [claude, { row: { gen: GEN_B, output: GEN_B }, stale: false }],

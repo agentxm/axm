@@ -237,11 +237,11 @@ describe("Shared package updates", () => {
           ),
         );
         if (scenario !== "missing-component") {
-          if (outcome._tag === "Resolved") expect(outcome.resolution.blocking).toBeUndefined();
+          if (outcome._tag === "Resolved") expect(outcome.operationResult.blocking).toBeUndefined();
           expect(outcome._tag).toBe("Resolved");
           if (outcome._tag === "Resolved")
             expect(
-              outcome.resolution.units.map((unit) => ({
+              outcome.operationResult.units.map((unit) => ({
                 state: unit.state,
                 message: unit.message,
               })),
@@ -540,7 +540,7 @@ describe("Marketplace package installation", () => {
                 })
               : undefined;
           const installSource = served?.url ?? source;
-          const { resolution: installed, installedSkills } = yield* world.workspace.provide(
+          const { operationResult: installed, installedSkills } = yield* world.workspace.provide(
             Effect.gen(function* () {
               const candidate = yield* InstallExtensions.prepare(
                 installRequest({
@@ -837,7 +837,7 @@ describe("Shared package failure atomicity", () => {
               const preview = yield* UpdateExtensions.previewOrApply(
                 candidate,
                 previewPlanExecution,
-              ).pipe(Effect.map((result) => result.resolution));
+              ).pipe(Effect.map((result) => result.operationResult));
               expect(preview.blocking).toBeUndefined();
               expect(world.workspace.snapshot()).toEqual(before);
               if (failure === "stale") {
@@ -849,7 +849,7 @@ describe("Shared package failure atomicity", () => {
                 const result = yield* UpdateExtensions.previewOrApply(
                   candidate,
                   preapprovedPlanExecution,
-                ).pipe(Effect.map((result) => result.resolution));
+                ).pipe(Effect.map((result) => result.operationResult));
                 expect(result.blocking?.class).toBe("stale-candidate");
                 expect(world.workspace.snapshot()).toEqual(changed);
                 return;
@@ -860,7 +860,7 @@ describe("Shared package failure atomicity", () => {
                 candidate,
                 preapprovedPlanExecution,
               )
-                .pipe(Effect.map((result) => result.resolution))
+                .pipe(Effect.map((result) => result.operationResult))
                 .pipe(
                   Effect.provideService(PlanSources, {
                     ...sources,

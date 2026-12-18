@@ -19,12 +19,12 @@ import { withArgvTracking } from "../../cli-runtime/index.js";
 
 import { scopeFlag } from "../../cli-flags/scope-flag.js";
 import {
-  withProjectionOutputPosture,
+  withManagedOutputOverrides,
   withReleaseAgePosture,
   withRuntime,
   withWorkspace,
 } from "../../runtime.js";
-import { emitNoOpOutcome, emitOperationResolution } from "../../operation-output.js";
+import { emitNoOpOutcome, emitOperationResult } from "../../operation-output.js";
 import { withOperationLifecycle } from "../../operation-lifecycle.js";
 import { makePublicPositionalPlanInvocation } from "../shared/confirmation-recovery.js";
 import {
@@ -107,15 +107,15 @@ const handleAgentsAddBody = Effect.fn("Agents.add")(function* (args: AgentsAddAr
     candidate.agentIds,
     args.force ? ["accept-warnings"] : [],
   );
-  const resolution = yield* ConfigureAgents.add
+  const operationResult = yield* ConfigureAgents.add
     .previewOrApply(candidate, execution, materialize)
     .pipe(Effect.mapError(failureToAppError));
-  const outcome = deriveOperationOutcome(resolution);
+  const outcome = deriveOperationOutcome(operationResult);
   const suggestions =
     outcome === "applied" || outcome === "partial"
       ? buildPermissionSuggestions(candidate.agentIds, candidate.scope)
       : [];
-  yield* emitOperationResolution(resolution, { recovery, suggestions });
+  yield* emitOperationResult(operationResult, { recovery, suggestions });
 });
 
 const addConfig = {
@@ -140,7 +140,7 @@ export const addCommand = Command.make(
   ({ ids, scope, detected, force, preview, ignoreReleaseAge, replaceUnrecorded }) =>
     handleAgentsAdd({ ids: [...ids], detected, force, preview }).pipe(
       withReleaseAgePosture(ignoreReleaseAge),
-      withProjectionOutputPosture({ replaceUnrecorded }),
+      withManagedOutputOverrides({ replaceUnrecorded }),
       withWorkspace(scope),
       withRuntime(),
     ),

@@ -33,7 +33,7 @@ import {
   makeOperationJournal,
   type Plan,
   type PlannedJobStep,
-  type ConfiguredAgentOperation,
+  type AgentOutputOperation,
   type PlanExecution,
   StepFailure,
   deriveOperationOutcome,
@@ -50,18 +50,18 @@ import {
 import { WorkspaceTransactionScopeTest } from "../../settlement/testing.js";
 import { PlanSourcesTest, ResolvePlanInteractionTest } from "../testing.js";
 import {
-  ConfiguredAgentOutcomesProviderTest,
+  AgentOutputStatusProviderTest,
   WorkspaceReadTest,
   WorkspaceStateTest,
 } from "../../workspace-state/testing.js";
 import {
-  ConfiguredAgentOutcomesProvider,
+  AgentOutputStatusProvider,
   DesiredStateReader,
   UNCONSTRAINED_DESIRED_NODE,
   prepareWorkspaceRead,
   verifyWorkspaceRead,
   type WorkspaceOperations,
-  ConfiguredAgentOutcomesUnavailable,
+  AgentOutputStatusUnavailable,
   workspaceTransactionFailureToStepFailure,
 } from "../../workspace-state/index.js";
 
@@ -71,7 +71,7 @@ import {
   makeExecutionCandidate,
 } from "./execution-candidate.js";
 import { prepareExecutionCandidate, resolveExecutionCandidate } from "../index.js";
-import { verifyConfiguredAgentOutcomes } from "./configured-agent-outcomes.js";
+import { verifyAgentOutputStatuses } from "./agent-output-statuses.js";
 import { WorkspaceRecordsEmpty } from "./__tests__/plan-spec-support.js";
 import { SourceNotResolvable } from "../../sources/index.js";
 
@@ -87,16 +87,16 @@ const previewOrApply = <Requirements, Output>(
   plan: Plan<Requirements, Output>,
   options: {
     readonly execution: PlanExecution;
-    readonly configuredAgentOperations?: ReadonlyArray<ConfiguredAgentOperation>;
+    readonly agentOutputOperations?: ReadonlyArray<AgentOutputOperation>;
     readonly beforeApply?: (
       candidate: ExecutionCandidate<Requirements, Output>,
     ) => Effect.Effect<void, StepFailure, Requirements>;
   },
 ) =>
   prepareExecutionCandidate(plan, {
-    ...(options.configuredAgentOperations === undefined
+    ...(options.agentOutputOperations === undefined
       ? {}
-      : { configuredAgentOperations: options.configuredAgentOperations }),
+      : { agentOutputOperations: options.agentOutputOperations }),
   }).pipe(
     Effect.flatMap((candidate) =>
       resolveExecutionCandidate(
@@ -153,7 +153,7 @@ const makeTestContext = (
     WorkspaceRecordsEmpty,
     ResolvePlanInteractionTest().layer,
     PlanSourcesTest(),
-    ConfiguredAgentOutcomesProviderTest,
+    AgentOutputStatusProviderTest,
     Layer.effect(OperationJournal, makeOperationJournal),
     Layer.effect(FootprintRecorder, makeFootprintRecorder),
     scope,
@@ -374,7 +374,7 @@ describe("previewOrApply", () => {
               proposal: "updated" as const,
               readiness: "ready",
               // Preflight observed the planned unit. Only postflight lacks evidence.
-              agentOutcomes: [
+              agentOutputStatuses: [
                 {
                   extensionType: "skill",
                   name: "code-review",
@@ -399,7 +399,7 @@ describe("previewOrApply", () => {
     return Effect.gen(function* () {
       const result = yield* previewOrApply(plan, {
         execution: preapprovedPlanExecution,
-        configuredAgentOperations: [
+        agentOutputOperations: [
           { extensionType: "skill", name: "code-review", plannedState: "enabled" },
         ],
       });
@@ -436,7 +436,7 @@ describe("previewOrApply", () => {
         ],
       };
       const candidate = yield* prepareExecutionCandidate(plan, {
-        configuredAgentOperations: [
+        agentOutputOperations: [
           { extensionType: "skill", name: "review", plannedState: "disabled" },
         ],
       });
@@ -511,18 +511,18 @@ describe("previewOrApply", () => {
       };
       yield* Effect.gen(function* () {
         const candidate = yield* prepareExecutionCandidate(plan, {
-          configuredAgentOperations: [
+          agentOutputOperations: [
             { extensionType: "skill", name: "review", plannedState: "disabled" },
           ],
         });
         reads.length = 0;
         const preview = yield* resolveExecutionCandidate(candidate, previewPlanExecution);
-        expect(preview.units[0]?.agentOutcomes?.map((value) => value.agentId)).toEqual([
+        expect(preview.units[0]?.agentOutputStatuses?.map((value) => value.agentId)).toEqual([
           "claude-code",
         ]);
         expect(reads).toEqual([]);
         const applied = yield* resolveExecutionCandidate(candidate, preapprovedPlanExecution);
-        expect(applied.units[0]?.agentOutcomes?.map((value) => value.agentId)).toEqual([
+        expect(applied.units[0]?.agentOutputStatuses?.map((value) => value.agentId)).toEqual([
           "claude-code",
         ]);
         expect(admittedReads).toEqual([1]);
@@ -727,7 +727,7 @@ describe("previewOrApply", () => {
           description: Option.none(),
           jobs: [],
         } as const;
-        const result = yield* verifyConfiguredAgentOutcomes(
+        const result = yield* verifyAgentOutputStatuses(
           applied,
           undefined,
           [{ extensionType: "skill", name: "review", plannedState: "enabled" }],
@@ -769,7 +769,7 @@ describe("previewOrApply", () => {
                   { type: "rule", name: "review" },
                   { type: "mcp-server", name: "office" },
                 ],
-                agentOutcomes: [owner],
+                agentOutputStatuses: [owner],
                 run: Effect.succeed({
                   disposition: "committed" as const,
                   result: "success",
@@ -782,18 +782,18 @@ describe("previewOrApply", () => {
       };
       const selected: Array<string> = [];
       const candidate = yield* prepareExecutionCandidate(plan, {
-        configuredAgentOperations: [
+        agentOutputOperations: [
           { extensionType: "rule", name: "review", plannedState: "enabled" },
           { extensionType: "mcp-server", name: "office", plannedState: "enabled" },
         ],
       }).pipe(
-        Effect.provideService(ConfiguredAgentOutcomesProvider, {
+        Effect.provideService(AgentOutputStatusProvider, {
           byExtensionType: {
             rule: () => Effect.die("A proposed source must not be resolved again"),
             "mcp-server": (request) => {
               selected.push(...request.rows.map(({ name }) => name));
               return Effect.fail(
-                new ConfiguredAgentOutcomesUnavailable({
+                new AgentOutputStatusUnavailable({
                   category: "conflict",
                   detail: "Cannot observe the selected local connection",
                 }),
@@ -805,7 +805,7 @@ describe("previewOrApply", () => {
       expect(selected).toEqual(["office"]);
       expect(candidate.plan.jobs[0]?.steps[0]).toMatchObject({
         readiness: "error",
-        agentOutcomes: [
+        agentOutputStatuses: [
           owner,
           { name: "office", outcome: "blocked", reasonCode: "native-observation-unavailable" },
         ],
@@ -840,15 +840,13 @@ describe("previewOrApply", () => {
     };
     return Effect.gen(function* () {
       const candidate = yield* prepareExecutionCandidate(plan, {
-        configuredAgentOperations: [
-          { extensionType: "rule", name: "review", plannedState: "enabled" },
-        ],
+        agentOutputOperations: [{ extensionType: "rule", name: "review", plannedState: "enabled" }],
       }).pipe(
-        Effect.provideService(ConfiguredAgentOutcomesProvider, {
+        Effect.provideService(AgentOutputStatusProvider, {
           byExtensionType: {
             rule: () =>
               Effect.fail(
-                new ConfiguredAgentOutcomesUnavailable({
+                new AgentOutputStatusUnavailable({
                   category: "conflict",
                   detail: "The current source has no accepted resolution",
                 }),
@@ -858,21 +856,21 @@ describe("previewOrApply", () => {
       );
       expect(candidate.plan.jobs[0]?.steps[0]).toMatchObject({
         readiness: "error",
-        agentOutcomes: [{ outcome: "blocked", reasonCode: "native-observation-unavailable" }],
+        agentOutputStatuses: [{ outcome: "blocked", reasonCode: "native-observation-unavailable" }],
       });
     }).pipe(Effect.provide(context.layer));
   });
 
   it.effect(
-    "projects an operation's outcomes onto a settled step without a key only when the step names it as its subject",
+    "projects an operation's outcomes onto a selection-only step without a key only when the step names it as its subject",
     () => {
       const context = makeTestContext();
-      const settledPack = (name: string, subject: boolean): PlannedJobStep => ({
+      const unchangedPack = (name: string, subject: boolean): PlannedJobStep => ({
         proposal: "updated" as const,
         readiness: "ready",
         label: `@acme/packs/${name}`,
         ...(subject ? { subjects: [{ type: "pack", name }] } : {}),
-        settled: true,
+        selectionOnly: true,
         run: Effect.succeed({
           disposition: "committed" as const,
           result: "success",
@@ -883,16 +881,18 @@ describe("previewOrApply", () => {
         _tag: "Plan",
         name: "Update packs",
         description: Option.none(),
-        jobs: [{ concurrency: 1, steps: [settledPack("alpha", true), settledPack("beta", false)] }],
+        jobs: [
+          { concurrency: 1, steps: [unchangedPack("alpha", true), unchangedPack("beta", false)] },
+        ],
       };
       return Effect.gen(function* () {
         const candidate = yield* prepareExecutionCandidate(plan, {
-          configuredAgentOperations: [
+          agentOutputOperations: [
             { extensionType: "pack", name: "alpha", plannedState: "enabled" },
             { extensionType: "pack", name: "beta", plannedState: "enabled" },
           ],
         });
-        expect(candidate.plan.jobs[0]?.steps.map((step) => step.agentOutcomes)).toEqual([
+        expect(candidate.plan.jobs[0]?.steps.map((step) => step.agentOutputStatuses)).toEqual([
           [
             expect.objectContaining({
               extensionType: "pack",

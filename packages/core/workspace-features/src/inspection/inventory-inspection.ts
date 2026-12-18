@@ -2,7 +2,7 @@
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import {
-  ConfiguredAgentOutcomesProvider,
+  AgentOutputStatusProvider,
   DesiredStateReader,
   LockfileReader,
   SettingsReader,
@@ -10,7 +10,7 @@ import {
   inspectExtensionInventory,
   inspectWorkspaceKnowledgePackage,
   type ExtensionInventory,
-  type ConfiguredAgentOutcomesProviderService,
+  type AgentOutputStatusProviderService,
 } from "@agentxm/workspace-kernel/workspace-state";
 
 export const inspectInventory = Effect.fnUntraced(function* (inventory: ExtensionInventory) {
@@ -21,8 +21,8 @@ export const inspectInventory = Effect.fnUntraced(function* (inventory: Extensio
     locks: yield* LockfileReader,
   };
   const agentIds = yield* readers.settings.configuredAgents;
-  const provider: ConfiguredAgentOutcomesProviderService = Option.getOrElse(
-    yield* Effect.serviceOption(ConfiguredAgentOutcomesProvider),
+  const provider: AgentOutputStatusProviderService = Option.getOrElse(
+    yield* Effect.serviceOption(AgentOutputStatusProvider),
     () => ({ byExtensionType: {} }),
   );
   return yield* inspectExtensionInventory(inventory, provider, {

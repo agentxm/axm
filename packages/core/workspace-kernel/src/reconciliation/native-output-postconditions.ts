@@ -8,14 +8,14 @@ import {
   type NativeLocationOutcome,
 } from "../locations/index.js";
 import {
-  ConfiguredAgentOutcomesProvider,
+  AgentOutputStatusProvider,
   DesiredStateReader,
   SettingsReader,
   WorkspaceLocation,
   WorkspaceRecords,
   workspaceReadPhaseFor,
   resolveConfiguredExtensionObservations,
-  type ProjectionRowChange,
+  type ManagedOutputRowChange,
   type ExtensionTarget,
   type DesiredStateGraph,
 } from "../workspace-state/index.js";
@@ -36,7 +36,7 @@ const observeNativeOutputs = (
   desiredGraph?: DesiredStateGraph,
 ) =>
   Effect.gen(function* () {
-    const provider = yield* ConfiguredAgentOutcomesProvider;
+    const provider = yield* AgentOutputStatusProvider;
     const settings = yield* SettingsReader;
     const location = yield* WorkspaceLocation;
     const records = yield* WorkspaceRecords;
@@ -51,7 +51,7 @@ const observeNativeOutputs = (
     );
     const phase = yield* workspaceReadPhaseFor(location);
     const observed: NativeLocationOutcome[] = [];
-    const retainedRows: ProjectionRowChange[] = [];
+    const retainedRows: ManagedOutputRowChange[] = [];
     for (const type of new Set(nodes.map((node) => node.type))) {
       const names = nodes.filter((node) => node.type === type).map((node) => node.name);
       const rows = (yield* Effect.forEach(names, (name) =>
@@ -80,7 +80,7 @@ const observeNativeOutputs = (
       for (const [name, facts] of observations) {
         if (
           subjects !== undefined &&
-          facts.agentOutcomes.some(
+          facts.agentOutputStatuses.some(
             (outcome) => outcome.reasonCode === "native-observation-unavailable",
           )
         )

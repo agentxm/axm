@@ -14,7 +14,7 @@ export const specification = defineSpecification({
   requirement: "cli/show/preserves-request-outcomes",
   title: "Local inspection preserves each exact request and deduplicates subjects",
   statement:
-    "AXM shall resolve exact local inspection requests only in the selected scope and types, retain successful answers and each unresolved request in input order, and inspect repeated matching subjects once. An identifiable local declaration whose source authority is unresolved shall remain inspectable with unknown editing authority and no invented edit address. Per-agent facts inherit the enclosing subject's type and local name without repeating them; configuration, projection, readiness and runtime evidence remain explicit.",
+    "AXM shall resolve exact local inspection requests only in the selected scope and types, retain successful answers and each unresolved request in input order, and inspect repeated matching subjects once. An identifiable local declaration whose source authority is unresolved shall remain inspectable with unknown editing authority and no invented edit address. Per-agent facts inherit the enclosing subject's type and local name without repeating them; configuration, managed output, readiness and runtime evidence remain explicit.",
   class: "functional",
   role: "interface",
   goals: ["workspace-intent-fidelity", "machine-automation", "actionable-diagnostics"],
@@ -139,10 +139,10 @@ describe("Exact local inspection", () => {
           expect(result.items).toHaveLength(1);
           expect(result.items[0]?.requestRefs).toEqual(["request-1", "request-3"]);
           expect(result.items[0]?.identity).toMatchObject({ type: "skill", name: "example" });
-          expect(result.items[0]?.agentOutcomes).toEqual(
+          expect(result.items[0]?.agentOutputStatuses).toEqual(
             expect.arrayContaining([expect.objectContaining({ agentId: "claude-code" })]),
           );
-          for (const outcome of result.items[0]?.agentOutcomes ?? []) {
+          for (const outcome of result.items[0]?.agentOutputStatuses ?? []) {
             expect(outcome).not.toHaveProperty("extensionType");
             expect(outcome).not.toHaveProperty("name");
           }

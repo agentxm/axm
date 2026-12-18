@@ -28,9 +28,9 @@ import { withArgvTracking } from "../../cli-runtime/index.js";
 import { discardModifiedFlag } from "../../cli-flags/index.js";
 import { scopeFlag } from "../../cli-flags/scope-flag.js";
 import { failureToAppError } from "../../app-error/conversions.js";
-import { emitOperationResolution, retryCanHelp } from "../../operation-output.js";
+import { emitOperationResult, retryCanHelp } from "../../operation-output.js";
 import { extensionTypePresentation, inspectExtension } from "../extension-type-presentation.js";
-import { withProjectionOutputPosture, withRuntime, withWorkspace } from "../../runtime.js";
+import { withManagedOutputOverrides, withRuntime, withWorkspace } from "../../runtime.js";
 import {
   previewCapabilityFlag,
   previewableCapabilities,
@@ -69,18 +69,18 @@ const body = (args: UninstallCommandArgs) =>
       { preview: args.preview },
       args.recoveryPositionals,
     );
-    const resolution = yield* UninstallExtensions.previewOrApply(candidate, execution).pipe(
+    const operationResult = yield* UninstallExtensions.previewOrApply(candidate, execution).pipe(
       Effect.mapError(failureToAppError),
     );
 
     const retainedBy = [
-      ...new Set(resolution.units.flatMap((unit) => unit.artifact?.retainedByPacks ?? [])),
+      ...new Set(operationResult.units.flatMap((unit) => unit.artifact?.retainedByPacks ?? [])),
     ];
-    if (retainedBy.length === 0 && deriveOperationOutcome(resolution) === "no-op") {
+    if (retainedBy.length === 0 && deriveOperationOutcome(operationResult) === "no-op") {
       // The registry FQN the person typed is not what a report calls the
       // extension: the settled removal names the same subject a typed route
       // would have named.
-      yield* emitOperationResolution(resolution, {
+      yield* emitOperationResult(operationResult, {
         context: { subjectType: candidate.type },
         recovery,
         message: Option.match(candidate.literalName, {
@@ -91,7 +91,7 @@ const body = (args: UninstallCommandArgs) =>
       return;
     }
 
-    yield* emitOperationResolution(resolution, {
+    yield* emitOperationResult(operationResult, {
       context: { subjectType: candidate.type },
       recovery,
       // An uninstall converges from the state the workspace is now in, so the
@@ -135,7 +135,7 @@ export const makePerTypeUninstallCommand = (type: InstallableExtensionType) => {
       preview,
       request: { type: Option.some(type), selector: name },
       recoveryPositionals: [name],
-    }).pipe(withProjectionOutputPosture({ discardModified }), withWorkspace(scope), withRuntime()),
+    }).pipe(withManagedOutputOverrides({ discardModified }), withWorkspace(scope), withRuntime()),
   ).pipe(
     withArgvTracking(config),
     withCommandCapabilities(previewableCapabilities("workspace")),

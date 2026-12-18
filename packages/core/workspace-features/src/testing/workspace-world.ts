@@ -43,7 +43,7 @@ import {
 } from "@agentxm/extension-kinds/live";
 import {
   ProjectionParticipantsLive,
-  ConfiguredAgentOutcomesProviderLive,
+  AgentOutputStatusProviderLive,
 } from "@agentxm/workspace-kernel/reconciliation/live";
 import { AgentExecutableResolver } from "@agentxm/workspace-kernel/agent-adapters";
 import {
@@ -262,7 +262,7 @@ export const withAllManagers = <P>(layer: ReturnType<typeof withLiveSources<P>>)
   const managers = withKindManagers(
     Layer.provideMerge(Layer.effect(PlanSources, makePlanSources), layer),
   );
-  const observed = Layer.provideMerge(ConfiguredAgentOutcomesProviderLive, managers);
+  const observed = Layer.provideMerge(AgentOutputStatusProviderLive, managers);
   const withParticipants = Layer.provideMerge(ProjectionParticipantsLive, observed);
   return Layer.provideMerge(
     Layer.mergeAll(WorkspaceInvariantFactsLive, WorkspaceTransactionScopesLive),

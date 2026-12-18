@@ -6,9 +6,12 @@ import * as Effect from "effect/Effect";
  * no record of is always kept, whatever override the caller passes.
  */
 import * as Option from "effect/Option";
-import type { RecordedProjectionRow } from "../workspace-state/index.js";
-import { projectionOutputDigest } from "./generation.js";
-import { DISCARD_MODIFIED_FLAG, type ProjectionOutputPostureValue } from "./output-posture.js";
+import type { RecordedManagedOutputRow } from "../workspace-state/index.js";
+import { managedOutputDigest } from "./generation.js";
+import {
+  DISCARD_MODIFIED_FLAG,
+  type ManagedOutputOverrideFlags,
+} from "./managed-output-overrides.js";
 
 export type DeletionDecision =
   | { readonly _tag: "delete" }
@@ -21,8 +24,8 @@ export type DeletionDecision =
 export const decideOutputDeletion = (args: {
   /** `None` when the path is already absent. */
   readonly bytes: Option.Option<string>;
-  readonly source?: Parameters<typeof projectionOutputDigest>[1];
-  readonly recorded: Option.Option<RecordedProjectionRow>;
+  readonly source?: Parameters<typeof managedOutputDigest>[1];
+  readonly recorded: Option.Option<RecordedManagedOutputRow>;
   /** The render AXM would write now, when the caller can compute it. */
   readonly expectedRender: Option.Option<string>;
   /** Delete recorded files even when they were modified since the last write. */
@@ -35,7 +38,7 @@ export const decideOutputDeletion = (args: {
     if (
       args.discardModified ||
       Option.contains(args.expectedRender, bytes) ||
-      (yield* projectionOutputDigest(bytes, args.source)) === args.recorded.value.row.output
+      (yield* managedOutputDigest(bytes, args.source)) === args.recorded.value.row.output
     )
       return { _tag: "delete" };
     return { _tag: "retain", reason: "modified" };
@@ -48,7 +51,7 @@ export const decideOutputDeletion = (args: {
 export const retainedOutputDetail = (
   path: string,
   reason: "modified" | "unrecorded",
-  posture: ProjectionOutputPostureValue,
+  posture: ManagedOutputOverrideFlags,
 ): string =>
   reason === "unrecorded"
     ? `Retained ${path}, which AXM has no record of writing`

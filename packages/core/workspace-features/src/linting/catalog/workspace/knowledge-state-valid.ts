@@ -21,30 +21,31 @@ export const knowledgeStateValidRule: AdvisoryRule<WorkspaceRuleContext> = {
   severity: "error",
   check: (context) =>
     Effect.gen(function* () {
-      const [unmanaged, resolved] = yield* Effect.all([
+      const [unmanaged, locked] = yield* Effect.all([
         Effect.result(context.workspace.knowledge.unmanaged),
-        Effect.result(context.workspace.knowledge.resolved),
+        Effect.result(context.workspace.knowledge.locked),
       ]);
-      const resolvedNames = Result.isFailure(resolved)
+      const lockedNames = Result.isFailure(locked)
         ? new Set<string>()
-        : new Set(Option.getOrElse(resolved.success, () => []).map(({ name }) => name));
+        : new Set(Option.getOrElse(locked.success, () => []).map(({ name }) => name));
       const unmanagedFindings = Result.isFailure(unmanaged)
         ? []
-        : unmanaged.success.flatMap(({ key, actual }): ReadonlyArray<AdvisoryFinding> =>
-            resolvedNames.has(key.name) ||
-            !actual.contentRoot
-              .replaceAll("\\", "/")
-              .includes(`/${acquiredRootDisplayPath(context.subject.scope)}/`)
-              ? []
-              : [
-                  {
-                    kind: "advisory",
-                    ruleId: RULE_ID,
-                    severity: "error",
-                    message: `Knowledge bundle '${key.name}' is present in the install directory, but AXM could not verify that it manages the bundle.`,
-                    location: { file: acquiredRootDisplayPath(context.subject.scope) },
-                  },
-                ],
+        : unmanaged.success.flatMap(
+            ({ key, observed: occurrence }): ReadonlyArray<AdvisoryFinding> =>
+              lockedNames.has(key.name) ||
+              !occurrence.contentRoot
+                .replaceAll("\\", "/")
+                .includes(`/${acquiredRootDisplayPath(context.subject.scope)}/`)
+                ? []
+                : [
+                    {
+                      kind: "advisory",
+                      ruleId: RULE_ID,
+                      severity: "error",
+                      message: `Knowledge bundle '${key.name}' is present in the install directory, but AXM could not verify that it manages the bundle.`,
+                      location: { file: acquiredRootDisplayPath(context.subject.scope) },
+                    },
+                  ],
           );
       const observed = yield* observationsReportedBy(context, RULE_ID);
       const observedFindings = observed.map(({ desired, observation }): AdvisoryFinding => ({

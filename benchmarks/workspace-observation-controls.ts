@@ -387,7 +387,7 @@ export const controlScenarios = (
                   hook: Schema.optionalKey(
                     Schema.Struct({
                       evidence: Schema.Literal("published-static-only"),
-                      agentOutcomes: Schema.Array(Schema.Struct({ agentId: Schema.String })),
+                      agentOutputStatuses: Schema.Array(Schema.Struct({ agentId: Schema.String })),
                     }),
                   ),
                 }),
@@ -396,7 +396,8 @@ export const controlScenarios = (
                 result.fqn !== fqn ||
                 result.latest.version !== version ||
                 (hookDocument
-                  ? result.hook?.agentOutcomes.map((row) => row.agentId).join(",") !== "claude-code"
+                  ? result.hook?.agentOutputStatuses.map((row) => row.agentId).join(",") !==
+                    "claude-code"
                   : result.hook !== undefined)
               )
                 throw fixtureFailure(

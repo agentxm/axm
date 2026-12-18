@@ -7,7 +7,7 @@ const hook = (name: string, facts: Partial<Omit<InventoryItem, "type">>): Invent
   type: "hook",
   scope: "project",
   fqn: `@acme/hooks/${name}`,
-  management: "configured",
+  management: "direct",
   source: {
     kind: "registry",
     locator: `company:@acme/hooks/${name}`,
@@ -24,7 +24,7 @@ const hook = (name: string, facts: Partial<Omit<InventoryItem, "type">>): Invent
 
 const hooks = [
   hook("format-on-save", {}),
-  hook("block-secrets", { management: "implicit", packOrigins: ["@acme/packs/review-kit"] }),
+  hook("block-secrets", { management: "pack", packOrigins: ["@acme/packs/review-kit"] }),
   hook("legacy-notify", {
     management: "unmanaged",
     enabled: false,

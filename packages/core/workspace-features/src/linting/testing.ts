@@ -27,7 +27,7 @@ import * as fs from "node:fs";
 import {
   snapshotTree,
   withTestRegistryDefault,
-  ConfiguredAgentOutcomesProviderTest,
+  AgentOutputStatusProviderTest,
   makeRegistrySkillLockEntry,
   treeIntegrityOfSync,
   storedLockfileFixture,
@@ -181,7 +181,7 @@ export const lintWorkspaceServices = (args: {
     ],
   });
   const agents = Layer.provideMerge(
-    Layer.mergeAll(CodingAgentRepositoryLive, ConfiguredAgentOutcomesProviderTest),
+    Layer.mergeAll(CodingAgentRepositoryLive, AgentOutputStatusProviderTest),
     state,
   );
   return Layer.provideMerge(

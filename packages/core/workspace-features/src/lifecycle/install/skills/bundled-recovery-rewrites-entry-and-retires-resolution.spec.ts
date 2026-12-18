@@ -1,6 +1,6 @@
 import * as fs from "node:fs";
 import * as nodePath from "node:path";
-import { ProjectionOutputPosture } from "@agentxm/workspace-kernel/projection";
+import { ManagedOutputOverrides } from "@agentxm/workspace-kernel/projection";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -279,7 +279,7 @@ it.effect("preserves unowned legacy links and recovers after owner cleanup (repl
       }),
     )
     .pipe(
-      Effect.provideService(ProjectionOutputPosture, { replaceUnrecorded: true }),
+      Effect.provideService(ManagedOutputOverrides, { replaceUnrecorded: true }),
       Effect.provide(NodeServices.layer),
       Effect.ensuring(Effect.sync(cleanup)),
     );

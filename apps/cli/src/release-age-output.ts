@@ -5,7 +5,7 @@ import {
   releaseAgeAdmissions,
   renderConfirmationRecoveryCommand,
   type CommandInvocation,
-  type OperationResolution,
+  type OperationResult,
 } from "@agentxm/workspace-kernel/operations";
 import { formatMinimumReleaseAgeSeconds } from "@agentxm/workspace-kernel/resolution";
 import * as textFormat from "./screen/paint-text.js";
@@ -58,15 +58,15 @@ export const ReleaseAgeResultSchema = Schema.Struct({
   releaseAgeBypasses: Schema.optional(Schema.Array(ReleaseAgeBypassSchema)),
 });
 
-export const releaseAgeResultFields = (resolution: OperationResolution<unknown>) =>
-  resolution.releaseAge === undefined
+export const releaseAgeResultFields = (operationResult: OperationResult<unknown>) =>
+  operationResult.releaseAge === undefined
     ? {}
     : {
-        evaluatedAt: resolution.releaseAge.evaluatedAt,
-        holdbackCount: resolution.releaseAge.holdbacks.length,
-        holdbacks: resolution.releaseAge.holdbacks,
-        releaseAgeBypassCount: resolution.releaseAge.bypasses.length,
-        releaseAgeBypasses: releaseAgeAdmissions(resolution),
+        evaluatedAt: operationResult.releaseAge.evaluatedAt,
+        holdbackCount: operationResult.releaseAge.holdbacks.length,
+        holdbacks: operationResult.releaseAge.holdbacks,
+        releaseAgeBypassCount: operationResult.releaseAge.bypasses.length,
+        releaseAgeBypasses: releaseAgeAdmissions(operationResult),
       };
 
 // -----------------------------------------------------------------------------

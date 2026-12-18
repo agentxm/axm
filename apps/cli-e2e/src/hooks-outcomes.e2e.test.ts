@@ -23,14 +23,14 @@ const readJson = (filePath: string): Record<string, unknown> =>
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-const agentOutcomes = (stdout: string): ReadonlyArray<Readonly<Record<string, unknown>>> => {
+const agentOutputStatuses = (stdout: string): ReadonlyArray<Readonly<Record<string, unknown>>> => {
   const document: unknown = JSON.parse(stdout);
   if (!isRecord(document) || !isRecord(document["result"])) return [];
   const units = document["result"]["units"];
   if (!Array.isArray(units)) return [];
   return units.flatMap((unit) => {
     if (!isRecord(unit) || !isRecord(unit["artifact"])) return [];
-    const outcomes = unit["artifact"]["agentOutcomes"];
+    const outcomes = unit["artifact"]["agentOutputStatuses"];
     return Array.isArray(outcomes) ? outcomes.filter(isRecord) : [];
   });
 };
@@ -93,7 +93,7 @@ const writeHook = (root: string, name: string): string => {
   return packageRoot;
 };
 
-describe("hook configured-agent outcomes", () => {
+describe("hook agent output statuses", () => {
   it("requires the execution acknowledgment for first exposure and restoration", async () => {
     const temp = createTempDir();
     try {
@@ -156,7 +156,7 @@ describe("hook configured-agent outcomes", () => {
           counts: { total: 1, committed: 1, failed: 0, blocked: 0 },
         },
       });
-      expect(agentOutcomes(applied.stdout)).toMatchObject([
+      expect(agentOutputStatuses(applied.stdout)).toMatchObject([
         { name: "audit", agentId: "claude-code", outcome: "current", mechanism: "native" },
         {
           name: "audit",
@@ -185,9 +185,9 @@ describe("hook configured-agent outcomes", () => {
         },
       );
       expect(syncApply.exitCode, syncApply.stdout + syncApply.stderr).toBe(0);
-      expect(agentOutcomes(syncApply.stdout).every(({ outcome }) => outcome === "current")).toBe(
-        true,
-      );
+      expect(
+        agentOutputStatuses(syncApply.stdout).every(({ outcome }) => outcome === "current"),
+      ).toBe(true);
       expect(fs.existsSync(path.join(temp.path, ".claude", "settings.json"))).toBe(true);
     } finally {
       temp.cleanup();

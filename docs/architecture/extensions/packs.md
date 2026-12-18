@@ -45,7 +45,7 @@ An authored Pack manifest is workspace authority. A configured acquired Pack
 uses its matching accepted dependency declaration, independently of installed
 manifest availability or drift. An orphan lock row cannot create a desired
 root. Realization consists of the desired dependency graph and
-the ordinary canonical content and projections of its members.
+the ordinary canonical content and managed outputs of its members.
 
 Pack disablement is therefore not uninstall. It preserves the Pack as managed
 state and removes only the dependency contribution associated with that Pack

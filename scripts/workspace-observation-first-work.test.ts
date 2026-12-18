@@ -2754,7 +2754,7 @@ it("a settled Hook needs independently reread canonical bytes and the same nativ
   at = { ...at, scope: 2 };
   file(4);
   const first = { id: "admit", candidate: "A", name: "axm.candidate.admission" };
-  const last = { id: "verify", candidate: "A", name: "axm.verify.configured-agent-outcomes" };
+  const last = { id: "verify", candidate: "A", name: "axm.verify.agent-output-statuses" };
   const payload = (ordinal: number, name: string, gate: typeof first, phase: number) => ({
     ordinal,
     target: name,
@@ -2822,7 +2822,7 @@ it("a final tree check follows only a settled output of the same package that th
   };
   frame(2);
   const gate = {
-    name: "axm.verify.configured-agent-outcomes",
+    name: "axm.verify.agent-output-statuses",
     candidate: "verified",
     id: "verify",
   };
@@ -4307,7 +4307,7 @@ it("accepts one package verification only for its own physically published row, 
   };
   const checks = [physical, { ...physical, operation: "promises.access", ordinals: [4] }];
   const gate = {
-    name: "axm.verify.configured-agent-outcomes",
+    name: "axm.verify.agent-output-statuses",
     candidate: "accepted",
     id: "actual-final-gate",
   };

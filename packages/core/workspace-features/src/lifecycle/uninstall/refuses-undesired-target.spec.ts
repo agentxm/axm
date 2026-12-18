@@ -6,7 +6,7 @@ import { afterEach } from "vitest";
 import type { InstallableExtensionType } from "@agentxm/extension-model/unstable/extensions/installable-types";
 import {
   deriveOperationOutcome,
-  type OperationResolution,
+  type OperationResult,
   OperationRefused,
 } from "@agentxm/workspace-kernel/operations";
 import { defineSpecification } from "@agentxm/specification-metadata";
@@ -88,7 +88,7 @@ const rows: ReadonlyArray<Row> = [
   },
 ];
 
-const listedPaths = (resolution: OperationResolution) =>
+const listedPaths = (resolution: OperationResult) =>
   resolution.units.flatMap((unit) =>
     (unit.artifact?.targets ?? []).filter(
       (target) => target.change === "removed" || target.change === "updated",

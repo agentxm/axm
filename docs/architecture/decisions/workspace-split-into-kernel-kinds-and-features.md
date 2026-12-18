@@ -40,7 +40,7 @@ slice's `/live` and `/testing` entries are the only second-level subpaths.
 `settlement`, `operations`, `agent-adapters`, `workspace-state`, `projection`, `acquisition`,
 `sources`, `resolution`, `planning`, `materialization`, `reconciliation`. A
 kernel slice imports only slices below it. `operations` is a contract slice. It
-holds the plan, operation-resolution, event, journal, interruption, recovery,
+holds the plan, operation-result, event, journal, interruption, recovery,
 refusal, install-selection, and `StepFailure` vocabulary that every layer above
 it speaks, and it imports nothing from the workspace.
 

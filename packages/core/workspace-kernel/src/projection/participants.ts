@@ -23,7 +23,7 @@ import type * as Path from "effect/Path";
 import * as Context from "effect/Context";
 import type { RegistryClientFactory } from "@agentxm/registry-client";
 import type { NativeWriteAuthority } from "../agent-adapters/index.js";
-import type { ConfiguredAgentOutcome, JobStepArtifactTarget } from "../operations/index.js";
+import type { AgentOutputStatus, JobStepArtifactTarget } from "../operations/index.js";
 import type {
   DesiredStateReader,
   DesiredStateGraph,
@@ -89,7 +89,7 @@ export interface ProjectionParticipant {
 
 /** What a subagent's owner reports about one rendered native profile. */
 interface SubagentProjectionObservation {
-  readonly agentOutcomes?: ReadonlyArray<ConfiguredAgentOutcome>;
+  readonly agentOutputStatuses?: ReadonlyArray<AgentOutputStatus>;
   readonly nativeLocations?: ReadonlyArray<import("../locations/index.js").NativeLocationOutcome>;
   readonly present: boolean;
   readonly current: boolean;
@@ -131,7 +131,7 @@ export class ProjectionParticipants extends Context.Service<
 export interface AggregateUnitSubject {
   /** Operator-facing name of the unit, used when no target file is known. */
   readonly path: string;
-  /** Owning projection unit from the desired graph, for units that carry one. */
+  /** Owning output from the desired graph, for units that carry one. */
   readonly owner?: string;
   /** Extension type whose enabled desired nodes are the unit's contributors. */
   readonly contributorType: ExtensionType;

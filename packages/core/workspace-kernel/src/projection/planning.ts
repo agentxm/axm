@@ -20,7 +20,7 @@ import {
   ownershipUnits,
   type AggregateOwnershipUnitId,
   type OwnershipUnitId,
-  type ProjectionUnitObservation,
+  type ManagedOutputObservation,
   type SingletonOwnershipUnitId,
 } from "./units.js";
 
@@ -92,7 +92,7 @@ export interface ProjectionAdapter<
 > {
   readonly observe: (
     input: ProjectionRenderInput<Contributor>,
-  ) => Effect.Effect<ProjectionUnitObservation, E, R>;
+  ) => Effect.Effect<ManagedOutputObservation, E, R>;
   readonly apply: (input: ProjectionRenderInput<Contributor>) => Effect.Effect<ApplyResult, E, R>;
 }
 
@@ -103,7 +103,7 @@ export interface ProjectionPlan<ApplyResult = void, E = ProjectionError, R = nev
   /** Desired contributors this plan cannot render. Informational; read freely. */
   readonly exclusions: ReadonlyArray<ProjectionContributorExclusion>;
   readonly [ProjectionPlanTypeId]: {
-    readonly observe: Effect.Effect<ProjectionUnitObservation, E, R>;
+    readonly observe: Effect.Effect<ManagedOutputObservation, E, R>;
     readonly apply: Effect.Effect<ApplyResult, E, R>;
   };
 }
@@ -208,7 +208,7 @@ export const projectionPlanExclusionWarnings = <ApplyResult, E, R>(
 /** Observe planned units without applying their writes. */
 export const observeProjectionPlans = <E, R>(
   plans: ReadonlyArray<ProjectionPlan<void, E, R>>,
-): Effect.Effect<ReadonlyArray<ProjectionUnitObservation>, E, R> =>
+): Effect.Effect<ReadonlyArray<ManagedOutputObservation>, E, R> =>
   Effect.forEach(plans, (plan) => plan[ProjectionPlanTypeId].observe, {
     concurrency: PROJECTION_READ_CONCURRENCY,
   });
@@ -221,7 +221,7 @@ export const observeProjectionPlans = <E, R>(
 export interface ObservedProjectionPlans<E, R> {
   readonly plans: ReadonlyArray<ProjectionPlan<void, E, R>>;
   /** The producer's observations in plan order, at most once; otherwise none. */
-  readonly take: Effect.Effect<Option.Option<ReadonlyArray<ProjectionUnitObservation>>, E, R>;
+  readonly take: Effect.Effect<Option.Option<ReadonlyArray<ManagedOutputObservation>>, E, R>;
 }
 
 /**
@@ -233,11 +233,11 @@ export interface ObservedProjectionPlans<E, R> {
  */
 export const withHandedProjectionObservations = <E, R, A, E2, R2>(
   plans: ReadonlyArray<ProjectionPlan<void, E, R>>,
-  observations: ReadonlyArray<ProjectionUnitObservation>,
+  observations: ReadonlyArray<ManagedOutputObservation>,
   use: (observed: ObservedProjectionPlans<E, R>) => Effect.Effect<A, E2, R2>,
 ): Effect.Effect<A, E2, R2> =>
   Effect.suspend(() => {
-    let held: ReadonlyArray<ProjectionUnitObservation> | undefined = observations;
+    let held: ReadonlyArray<ManagedOutputObservation> | undefined = observations;
     const take = Effect.sync(() => {
       const taken = held;
       held = undefined;
@@ -273,7 +273,7 @@ export const unobservedProjectionPlans = <E, R>(
 /** The producer's observations when still available, otherwise a fresh observation. */
 export const observeObservedPlans = <E, R>(
   observed: ObservedProjectionPlans<E, R>,
-): Effect.Effect<ReadonlyArray<ProjectionUnitObservation>, E, R> =>
+): Effect.Effect<ReadonlyArray<ManagedOutputObservation>, E, R> =>
   Effect.flatMap(
     observed.take,
     Option.match({

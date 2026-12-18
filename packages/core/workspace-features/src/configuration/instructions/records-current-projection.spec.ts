@@ -6,10 +6,7 @@ import { defineSpecification } from "@agentxm/specification-metadata";
 import { RuleManager } from "@agentxm/workspace-kernel/materialization";
 import { deriveOperationOutcome } from "@agentxm/workspace-kernel/operations";
 import { preapprovedPlanExecution } from "@agentxm/workspace-kernel/planning/testing";
-import {
-  observeProjectionPlans,
-  projectionOutputDigest,
-} from "@agentxm/workspace-kernel/projection";
+import { observeProjectionPlans, managedOutputDigest } from "@agentxm/workspace-kernel/projection";
 import { AdoptInstructionRegion } from "../index.js";
 import { makeConfigurationFixture } from "../testing.js";
 
@@ -95,7 +92,7 @@ describe("Explicit instruction region adoption", () => {
           expect(world.readFile("AGENTS.md")).toBe(raw);
           const lockfile = world.readFile("axm.lock");
           expect(lockfile).toContain("[projections.");
-          expect(lockfile).toContain(`output = "${yield* projectionOutputDigest(BODY)}"`);
+          expect(lockfile).toContain(`output = "${yield* managedOutputDigest(BODY)}"`);
         }),
       )
       .pipe(Effect.provide(NodeServices.layer));
@@ -117,7 +114,7 @@ describe("Explicit instruction region adoption", () => {
           expect(world.readFile("axm.json")).toBe(settings);
           expect(world.readFile("rules/guide/src/RULE.md")).toBe("Canonical guide body.\n");
           expect(world.readFile("axm.lock")).toContain(
-            `output = "${yield* projectionOutputDigest(BODY)}"`,
+            `output = "${yield* managedOutputDigest(BODY)}"`,
           );
           const [observed] = yield* (yield* RuleManager)
             .projectionPlans()

@@ -25,7 +25,7 @@ import {
   patchProjections,
   PROJECTION_CONTRACTS,
   ProjectionDigestSchema,
-  ProjectionUnitPathSchema,
+  ManagedOutputPathSchema,
   type ProjectionKindState,
   type Projections,
 } from "./projections.js";
@@ -52,7 +52,7 @@ export const specification = defineSpecification({
 });
 
 const digest = (character: string) => ProjectionDigestSchema.make(`sha256:${character.repeat(64)}`);
-const unit = (path: string) => ProjectionUnitPathSchema.make(path);
+const unit = (path: string) => ManagedOutputPathSchema.make(path);
 const empty: Lockfile = { lockfileVersion: LOCKFILE_VERSION, skills: {} };
 const encodeToml = (lockfile: Lockfile) =>
   emitLockfileToml(Schema.encodeSync(LockfileSchema)(lockfile));
@@ -307,7 +307,7 @@ describe("staging projection rows", () => {
           subagents: { contract: 1, units: { [unit("a.md")]: { output: digest("0") } } },
         },
       });
-      const before = yield* writer.projectionRows("subagents");
+      const before = yield* writer.managedOutputRows("subagents");
       expect(before.get(unit("a.md"))).toEqual({ row: { output: digest("0") }, stale: true });
       yield* writer.withBatch(
         Effect.gen(function* () {
@@ -319,7 +319,7 @@ describe("staging projection rows", () => {
             },
             { kind: "subagents", path: unit("a.md"), row: undefined },
           ]);
-          const pending = yield* writer.projectionRows("rules");
+          const pending = yield* writer.managedOutputRows("rules");
           expect(pending.get(unit("AGENTS.md"))).toEqual({
             row: { gen: digest("a"), output: digest("b") },
             stale: false,
@@ -343,7 +343,7 @@ describe("staging projection rows", () => {
         ...empty,
         projections: { rules: rulesState(PROJECTION_CONTRACTS.rules + 1) },
       });
-      const rows = yield* writer.projectionRows("rules");
+      const rows = yield* writer.managedOutputRows("rules");
       expect([...rows.values()].every((recorded) => recorded.stale)).toBe(true);
     }),
   );

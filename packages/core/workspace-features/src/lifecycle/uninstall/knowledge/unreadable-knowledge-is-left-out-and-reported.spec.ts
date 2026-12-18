@@ -7,10 +7,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import { afterEach } from "vitest";
 
-import {
-  deriveOperationOutcome,
-  type OperationResolution,
-} from "@agentxm/workspace-kernel/operations";
+import { deriveOperationOutcome, type OperationResult } from "@agentxm/workspace-kernel/operations";
 import { defineSpecification } from "@agentxm/specification-metadata";
 
 import { makeLifecycleFixture, type LifecycleFixture } from "../../testing.js";
@@ -42,7 +39,7 @@ export const specification = defineSpecification({
 });
 
 /** Every warning the units of a resolution carried. */
-const stepWarnings = (resolution: OperationResolution<unknown>): ReadonlyArray<string> =>
+const stepWarnings = (resolution: OperationResult<unknown>): ReadonlyArray<string> =>
   resolution.units.flatMap((unit) => unit.warnings?.map(warningText) ?? []);
 
 describe("An unreadable Knowledge bundle", () => {

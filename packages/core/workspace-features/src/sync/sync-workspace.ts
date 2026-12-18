@@ -42,7 +42,7 @@ import {
   observeUnit,
   OperationJournal,
   ResolvePlanInteraction,
-  type OperationResolution,
+  type OperationResult,
   type Plan,
   type PlanExecution,
   type PlannedJobStep,
@@ -59,10 +59,10 @@ import {
 import {
   WorkspaceInvariantFacts,
   type ExpectedProjectionNames,
-  type ProjectionInvariantFact,
+  type ManagedOutputFact,
 } from "@agentxm/workspace-kernel/projection";
 import {
-  ConfiguredAgentOutcomesProvider,
+  AgentOutputStatusProvider,
   DesiredStateReader,
   desiredStateIdentity,
   LockfileReader,
@@ -106,7 +106,7 @@ import { collectConfiguredPackRecovery } from "./configured-pack-recovery.js";
 /** Everything a sync plan's steps need when they run. */
 type SyncWorkspaceRequirements =
   | WorkspaceOperations
-  | ConfiguredAgentOutcomesProvider
+  | AgentOutputStatusProvider
   | ConfiguredEntryResolutionRequirements
   | ReleaseAgePosture
   | FootprintRecorder
@@ -157,7 +157,7 @@ interface SyncObservedInputs {
   readonly preflightMaterial: ExecutionMaterials;
   readonly graph: string;
   readonly inventories: CollectedMaterializeSteps["inventoryObservations"];
-  readonly projectionFacts: ReadonlyArray<ProjectionInvariantFact>;
+  readonly managedOutputFacts: ReadonlyArray<ManagedOutputFact>;
   /** Revalidation observes exactly the projection scope captured during planning. */
   readonly projectionSubjects?: ReadonlyArray<{
     readonly type: ExtensionType;
@@ -180,11 +180,12 @@ const observationsStillCurrent = (inputs: SyncObservedInputs) =>
   Effect.gen(function* () {
     const graph = yield* DesiredStateReader.graph;
     if ((yield* desiredStateIdentity(graph)) !== inputs.graph) return false;
-    const projectionFacts = yield* WorkspaceInvariantFacts.projectionFactsForGraph(
+    const managedOutputFacts = yield* WorkspaceInvariantFacts.managedOutputFactsForGraph(
       graph,
       inputs.projectionSubjects,
     );
-    if (JSON.stringify(projectionFacts) !== JSON.stringify(inputs.projectionFacts)) return false;
+    if (JSON.stringify(managedOutputFacts) !== JSON.stringify(inputs.managedOutputFacts))
+      return false;
     const records = yield* WorkspaceRecords;
     for (const item of inputs.inventories) {
       const current = yield* records.getExtensionInventory(item.type, {
@@ -249,7 +250,7 @@ const planAgentWithdrawal = (args: {
       });
       const instructions = yield* collectInstructionStep({
         configuredAgents: args.configuredAgents,
-        projectionFacts: [],
+        managedOutputFacts: [],
         touchesRule: false,
         adapter: yield* StepFailureConversion,
       });
@@ -297,15 +298,15 @@ const planWorkspaceMaterialization = (args: {
         });
       if (args.newlyConfiguredAgentIds === undefined || args.newlyConfiguredAgentIds.length === 0)
         return materialization;
-      const projectionFacts = yield* WorkspaceInvariantFacts.projectionFactsForGraph(graph);
+      const managedOutputFacts = yield* WorkspaceInvariantFacts.managedOutputFactsForGraph(graph);
       const instructions = yield* collectInstructionStep({
         proposedRefs: materialization.steps.flatMap((step) => step.exposureRefs ?? []),
         ...(args.configuredAgents === undefined ? {} : { configuredAgents: args.configuredAgents }),
         newlyConfiguredAgentIds: args.newlyConfiguredAgentIds,
-        projectionFacts: projectionFacts.filter(
+        managedOutputFacts: managedOutputFacts.filter(
           ({ subject }) => subject.unitId === "rule:instructions-region",
         ),
-        knowledgeFacts: projectionFacts.filter(
+        knowledgeFacts: managedOutputFacts.filter(
           ({ subject }) => subject.unitId === "knowledge:discovery-region",
         ),
         touchesRule: false,
@@ -338,14 +339,17 @@ const collectSupplementalSyncSteps = (args: {
 }) =>
   Effect.gen(function* () {
     const { graph, planningGraph, selection, subjects, collected, conversion } = args;
-    const projectionFacts = yield* WorkspaceInvariantFacts.projectionFactsForGraph(graph, subjects);
-    const hookProjectionFacts = projectionFacts.filter(({ subject }) =>
+    const managedOutputFacts = yield* WorkspaceInvariantFacts.managedOutputFactsForGraph(
+      graph,
+      subjects,
+    );
+    const hookManagedOutputFacts = managedOutputFacts.filter(({ subject }) =>
       subject.unitId.startsWith("hook:"),
     );
-    const ruleProjectionFacts = projectionFacts.filter(
+    const ruleManagedOutputFacts = managedOutputFacts.filter(
       ({ subject }) => subject.unitId === "rule:instructions-region",
     );
-    const knowledgeProjectionFacts = projectionFacts.filter(
+    const knowledgeManagedOutputFacts = managedOutputFacts.filter(
       ({ subject }) => subject.unitId === "knowledge:discovery-region",
     );
     // The workspace-wide sweeps read the whole graph, so a scoped run and
@@ -362,12 +366,12 @@ const collectSupplementalSyncSteps = (args: {
             ...(collected.preparedKnowledgePlans === undefined
               ? {}
               : { prepared: collected.preparedKnowledgePlans }),
-            facts: knowledgeProjectionFacts,
+            facts: knowledgeManagedOutputFacts,
           });
     const hooksStep: Option.Option<SyncPlanStep> = selectionTouches(selection, "hook")
       ? yield* collectHooksStep({
           proposedRefs: collected.steps.flatMap((step) => step.exposureRefs ?? []),
-          facts: hookProjectionFacts,
+          facts: hookManagedOutputFacts,
           adapter: conversion,
           ...(collected.preparedHookProjection === undefined
             ? {}
@@ -396,8 +400,8 @@ const collectSupplementalSyncSteps = (args: {
           ...(collected.preparedRulePlans === undefined
             ? {}
             : { prepared: collected.preparedRulePlans }),
-          projectionFacts: ruleProjectionFacts,
-          knowledgeFacts: knowledgeProjectionFacts,
+          managedOutputFacts: ruleManagedOutputFacts,
+          knowledgeFacts: knowledgeManagedOutputFacts,
           precedingNativeLocations: [
             ...Option.toArray(knowledgeStep),
             ...Option.toArray(hooksStep),
@@ -427,7 +431,7 @@ const collectSupplementalSyncSteps = (args: {
           ),
         );
     return {
-      projectionFacts,
+      managedOutputFacts,
       knowledgeStep,
       hooksStep,
       cleanupStep,
@@ -518,7 +522,7 @@ const prepareSyncWorkspace = (
           )).flat();
           const subjects = scoped ? [...selected, ...selectedAccepted] : undefined;
           const {
-            projectionFacts,
+            managedOutputFacts,
             knowledgeStep,
             hooksStep,
             cleanupStep,
@@ -537,7 +541,7 @@ const prepareSyncWorkspace = (
           const inputs: SyncObservedInputs = {
             preflightMaterial,
             graph: yield* desiredStateIdentity(graph),
-            projectionFacts,
+            managedOutputFacts,
             ...(subjects === undefined ? {} : { projectionSubjects: subjects }),
             inventories: collected.inventoryObservations,
           };
@@ -646,7 +650,7 @@ const previewOrApplySyncWorkspace = (
   candidate: SyncWorkspaceCandidate,
   execution: PlanExecution,
 ): Effect.Effect<
-  OperationResolution<void>,
+  OperationResult<void>,
   PlanResolutionFailure,
   SyncWorkspaceRequirements | PlanSources
 > =>
@@ -702,7 +706,7 @@ export const SyncWorkspace = {
         return {
           cleanupSafe: collected.cleanupSafe,
           unassessed: collected.unassessed ?? [],
-          projectionFacts: supplemental.projectionFacts,
+          managedOutputFacts: supplemental.managedOutputFacts,
           steps: steps.map((step) => ({
             key: step.key,
             label: step.label,

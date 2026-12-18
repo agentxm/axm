@@ -42,9 +42,9 @@ import {
 } from "../cli-flags/index.js";
 import { scopeFlag } from "../cli-flags/scope-flag.js";
 import { withArgvTracking } from "../cli-runtime/index.js";
-import { emitNoOpOutcome, emitOperationResolution } from "../operation-output.js";
+import { emitNoOpOutcome, emitOperationResult } from "../operation-output.js";
 import {
-  withProjectionOutputPosture,
+  withManagedOutputOverrides,
   withReleaseAgePosture,
   withRuntime,
   withWorkspace,
@@ -203,7 +203,7 @@ const makeActivationCommand = (type: InstallableExtensionType, enabled: boolean)
         ({ name, scope, preview, ignoreReleaseAge, replaceUnrecorded }) =>
           handleEnable(type, { name, preview }).pipe(
             withReleaseAgePosture(ignoreReleaseAge),
-            withProjectionOutputPosture({ replaceUnrecorded }),
+            withManagedOutputOverrides({ replaceUnrecorded }),
             withWorkspace(scope),
             withRuntime(),
           ),
@@ -214,7 +214,7 @@ const makeActivationCommand = (type: InstallableExtensionType, enabled: boolean)
         disablePostureFlags,
         ({ name, scope, preview, discardModified }) =>
           handleDisable(type, { name, preview }).pipe(
-            withProjectionOutputPosture({ discardModified }),
+            withManagedOutputOverrides({ discardModified }),
             withWorkspace(scope),
             withRuntime(),
           ),
@@ -289,7 +289,7 @@ const makeRootActivationCommand = (enabled: boolean) => {
         ({ extension, scope, preview, ignoreReleaseAge, replaceUnrecorded }) =>
           runRoot(extension, preview, EnableExtension.prepare).pipe(
             withReleaseAgePosture(ignoreReleaseAge),
-            withProjectionOutputPosture({ replaceUnrecorded }),
+            withManagedOutputOverrides({ replaceUnrecorded }),
             withWorkspace(scope),
             withRuntime(),
           ),
@@ -300,7 +300,7 @@ const makeRootActivationCommand = (enabled: boolean) => {
         disablePostureFlags,
         ({ extension, scope, preview, discardModified }) =>
           runRoot(extension, preview, DisableExtension.prepare).pipe(
-            withProjectionOutputPosture({ discardModified }),
+            withManagedOutputOverrides({ discardModified }),
             withWorkspace(scope),
             withRuntime(),
           ),
@@ -350,10 +350,10 @@ const handleSetActivationBody = <R>(
     const { execution, recovery } = yield* makePublicPositionalPlanInvocation(args, [
       presentation.recoveryTarget ?? candidate.name,
     ]);
-    const resolution = yield* DisableExtension.previewOrApply(candidate, execution).pipe(
+    const operationResult = yield* DisableExtension.previewOrApply(candidate, execution).pipe(
       Effect.mapError(failureToAppError),
     );
-    yield* emitOperationResolution(resolution, {
+    yield* emitOperationResult(operationResult, {
       recovery,
       suggestions: ({ outcome }) =>
         outcome === "applied" ? [inspect, ...presentation.suggestions] : [inspect],

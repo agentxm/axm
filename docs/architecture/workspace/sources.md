@@ -162,7 +162,7 @@ advancement records a new accepted resolution.
 
 Installing an already installed FQN from a different authority requests a
 source switch. Preview compares the prior and target source, resolution, tree,
-dependencies, projections, and Registry-only guarantees; apply replaces the
+dependencies, managed outputs, and Registry-only guarantees; apply replaces the
 semantic closure atomically while preserving local intent. Pack switches use
 the target manifest as authority and preview a member diff rather than allowing
 per-member source selection.

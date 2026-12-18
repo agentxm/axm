@@ -10,7 +10,7 @@ import {
   ExtensionInventoryDocumentSchema,
 } from "@agentxm/workspace-features/inspection";
 import { PublishPayloadSchema } from "./root/publish/result.js";
-import { PlanResolutionPayloadSchema, toPlanResolutionResult } from "./operation-output.js";
+import { PlanPayloadSchema, toPlanResult } from "./operation-output.js";
 import { emitResult, type Output } from "./screen/output.js";
 import type { OperationExit } from "./cli-runtime/operation-exit.js";
 import type { OutputWriteFailed } from "./screen/streams.js";
@@ -137,13 +137,13 @@ describe("Reference output budgets", () => {
     ),
   );
   it.effect("fifty restoration units share native observations", () => {
-    const result = toPlanResolutionResult(restorationProfile());
+    const result = toPlanResult(restorationProfile());
     expect(result.units).toHaveLength(50);
     expect(result.nativeLocations).toHaveLength(100);
     return measure(
       "restoration-50",
       256 * 1024,
-      emitResult(result, PlanResolutionPayloadSchema, () => [], {
+      emitResult(result, PlanPayloadSchema, () => [], {
         completion: { mode: "apply", outcome: "applied", exitCode: 0 },
       }),
     );

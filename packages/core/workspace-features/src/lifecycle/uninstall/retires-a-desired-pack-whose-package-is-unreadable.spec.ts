@@ -7,10 +7,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import { afterEach } from "vitest";
 
-import {
-  deriveOperationOutcome,
-  type OperationResolution,
-} from "@agentxm/workspace-kernel/operations";
+import { deriveOperationOutcome, type OperationResult } from "@agentxm/workspace-kernel/operations";
 import { defineSpecification } from "@agentxm/specification-metadata";
 
 import { contentUnder, readSettings } from "../install/test-helpers.js";
@@ -397,7 +394,7 @@ describe("Uninstall a desired pack whose package cannot be read", () => {
     },
   ];
 
-  const expectBlocked = (resolution: OperationResolution): void => {
+  const expectBlocked = (resolution: OperationResult): void => {
     expect(deriveOperationOutcome(resolution)).toBe("blocked");
     expect(resolution.riskConditions).toEqual(
       expect.arrayContaining([

@@ -2,7 +2,7 @@
  * Installing hook extensions.
  *
  * A hook becomes observable through each agent's own hook configuration, so
- * its planned artifact is the set of configured-agent outcomes, and an agent
+ * its planned artifact is the set of agent output statuses, and an agent
  * that cannot accept the hook blocks the closure rather than failing mid-way.
  *
  * @experimental This API is unstable and may change without notice.
@@ -49,7 +49,7 @@ import {
   type Plan,
   type PlannedJobStep,
   type ArtifactChange,
-  type ConfiguredAgentOutcome,
+  type AgentOutputStatus,
   installRefused,
   type OperationRefused,
 } from "@agentxm/workspace-kernel/operations";
@@ -80,7 +80,7 @@ const hookInstallArtifact = (args: {
   readonly scope: JobStepArtifact["scope"];
   readonly agents: ReadonlyArray<string>;
   readonly targets: ReadonlyArray<JobStepArtifactTarget>;
-  readonly agentOutcomes?: ReadonlyArray<ConfiguredAgentOutcome>;
+  readonly agentOutputStatuses?: ReadonlyArray<AgentOutputStatus>;
   readonly nativeLocations?: ReadonlyArray<NativeLocationOutcome>;
 }): InstallArtifactPresentation => {
   const version = lockEntryVersion(args.lockEntry);
@@ -89,7 +89,9 @@ const hookInstallArtifact = (args: {
     scope: args.scope,
     agents: args.agents,
     ...(version === undefined ? {} : { version }),
-    ...(args.agentOutcomes === undefined ? {} : { agentOutcomes: args.agentOutcomes }),
+    ...(args.agentOutputStatuses === undefined
+      ? {}
+      : { agentOutputStatuses: args.agentOutputStatuses }),
     ...(args.nativeLocations === undefined ? {} : { nativeLocations: args.nativeLocations }),
     ...(args.targets.length === 0 ? {} : { fileCount: args.targets.length, targets: args.targets }),
   };
@@ -193,10 +195,10 @@ export const planHookInstall: (
           }));
         // Keep the selected routes and the manifest decoded from the local
         // package or integrity-checked Registry release through outcome rendering.
-        const agentOutcomes =
-          hookManager.configuredAgentOutcomesForRef === undefined
+        const agentOutputStatuses =
+          hookManager.agentOutputStatusesForRef === undefined
             ? []
-            : yield* hookManager.configuredAgentOutcomesForRef(ref, "projected", {
+            : yield* hookManager.agentOutputStatusesForRef(ref, "projected", {
                 ...(acceptedContent === undefined ? {} : { acceptedContent }),
                 ...(writerRoutes === undefined ? {} : { writerRoutes }),
                 ...(preparedManifests === undefined ? {} : { preparedManifests }),
@@ -210,17 +212,17 @@ export const planHookInstall: (
         const previewArtifact = {
           path: previewPath,
           scope: location.scope,
-          agents: agentOutcomes
+          agents: agentOutputStatuses
             .filter(({ outcome }) => outcome !== "blocked")
             .map(({ agentId }) => agentId),
           ...(ref.refType === "registry" || ref.refType === "workspace"
             ? { version: ref.version }
             : {}),
           change: forecast,
-          agentOutcomes,
+          agentOutputStatuses,
           targets: Array.from(
             new Map(
-              agentOutcomes.flatMap((outcome) =>
+              agentOutputStatuses.flatMap((outcome) =>
                 outcome.path === undefined
                   ? []
                   : [
@@ -229,7 +231,7 @@ export const planHookInstall: (
                         {
                           path: outcome.path,
                           change: forecast,
-                          agentIds: agentOutcomes
+                          agentIds: agentOutputStatuses
                             .filter(({ path }) => path === outcome.path)
                             .map(({ agentId }) => agentId),
                         },
@@ -255,9 +257,9 @@ export const planHookInstall: (
               const materialization = yield* hookManager.aggregateProjectionObservation;
               // The applied outcomes read the package as it is after the write.
               const appliedOutcomes =
-                hookManager.configuredAgentOutcomesForRef === undefined
+                hookManager.agentOutputStatusesForRef === undefined
                   ? []
-                  : yield* hookManager.configuredAgentOutcomesForRef(ref, "current");
+                  : yield* hookManager.agentOutputStatusesForRef(ref, "current");
               const currentLockEntry = yield* (yield* LockfileReader)
                 .entry("hook", ref.hook.name)
                 .pipe(Effect.catch(() => Effect.succeed(Option.none())));
@@ -270,7 +272,7 @@ export const planHookInstall: (
                     ? { version: ref.version }
                     : {}),
                   agents: materialization.agents,
-                  agentOutcomes: appliedOutcomes,
+                  agentOutputStatuses: appliedOutcomes,
                   ...(materialization.nativeLocations === undefined
                     ? {}
                     : { nativeLocations: materialization.nativeLocations }),
@@ -284,7 +286,7 @@ export const planHookInstall: (
                 lockEntry: currentLockEntry.value,
                 scope: location.scope,
                 agents: materialization.agents,
-                agentOutcomes: appliedOutcomes,
+                agentOutputStatuses: appliedOutcomes,
                 ...(materialization.nativeLocations === undefined
                   ? {}
                   : { nativeLocations: materialization.nativeLocations }),
@@ -294,7 +296,7 @@ export const planHookInstall: (
         });
         // An agent that cannot accept this hook is a projection fact, so the
         // closure is refused before it writes rather than failing part-way.
-        const blocked = agentOutcomes.filter(({ outcome }) => outcome === "blocked");
+        const blocked = agentOutputStatuses.filter(({ outcome }) => outcome === "blocked");
         if (blocked.length > 0) {
           return {
             ...(operation.key === undefined ? {} : { key: operation.key }),

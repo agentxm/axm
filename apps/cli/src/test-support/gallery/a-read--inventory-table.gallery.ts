@@ -17,7 +17,7 @@ const item = (
     inspection: { state: "not-requested" },
     agents: { configured: [], observed: [] },
     name: ref.split("/").at(-1) ?? ref,
-    management: "configured",
+    management: "direct",
     installed: true,
     enabled: true,
     version: "1.0.0",
@@ -47,7 +47,7 @@ const aReadInventoryTable: Lines = listDoc({
     item("@acme/skills/code-review", "skill", { version: "1.4.0" }),
     item("@acme/skills/triage", "skill", {
       version: "2.0.1",
-      management: "implicit",
+      management: "pack",
       packOrigins: ["@acme/packs/review-kit"],
     }),
     item("@acme/subagents/reviewer", "subagent", { version: "0.9.0" }),
@@ -67,7 +67,7 @@ const aReadInventoryTable: Lines = listDoc({
 
 /** Seven types share a table. Several rows repeat the same pack owner. */
 const reviewKit = "@acme/packs/review-kit";
-const member = { management: "implicit", packOrigins: [reviewKit] } as const;
+const member = { management: "pack", packOrigins: [reviewKit] } as const;
 const families = listDoc({
   filter: "all",
   items: [

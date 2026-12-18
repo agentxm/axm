@@ -34,7 +34,7 @@ const item = (fqn: string, facts: Partial<ListItem> = {}): ListItem => {
     type: "skill",
     name,
     scope: "project",
-    management: "configured",
+    management: "direct",
     installed: true,
     enabled: true,
     version: "1.0.0",
@@ -53,7 +53,7 @@ describe("A person's inventory states each row", () => {
   const doc = listDoc({
     filter: "all",
     items: [
-      item("@acme/skills/review", { management: "implicit", packOrigins: ["@acme/packs/audit"] }),
+      item("@acme/skills/review", { management: "pack", packOrigins: ["@acme/packs/audit"] }),
       item("github", { type: "mcp-server", source: { kind: "path", locator: "./github" } }),
       item("@acme/skills/triage", { enabled: false }),
       item("@acme/skills/gone", { installed: false }),
@@ -120,7 +120,7 @@ describe("A person's inventory states each row", () => {
     const byPack = listDoc({
       filter: "all",
       byPack: true,
-      items: [item("@acme/skills/check", { management: "implicit", packOrigins: [pack] })],
+      items: [item("@acme/skills/check", { management: "pack", packOrigins: [pack] })],
     });
     const render = (width: number) =>
       paintText(byPack, { width, colors: true, emoji: true }).map(stripTerminalFormatting);
@@ -154,7 +154,7 @@ describe("A person's inventory states each row", () => {
         item("@acme/packs/tools", { agents, type: "pack" }),
         item("@acme/skills/two", {
           agents,
-          management: "implicit",
+          management: "pack",
           packOrigins: ["@acme/packs/tools"],
         }),
       ],
@@ -170,7 +170,7 @@ describe("A person's inventory states each row", () => {
   it("qualifies pack collisions and expands every contributor without losing direct management", () => {
     const packOrigins = ["@acme/packs/docs", "@other/packs/docs"];
     const items = [
-      item("@acme/skills/shared", { management: "implicit", packOrigins }),
+      item("@acme/skills/shared", { management: "pack", packOrigins }),
       item("@acme/skills/both", { packOrigins }),
       item("@acme/packs/docs", { type: "pack", activeMemberCount: 2 }),
       item("@other/packs/docs", { type: "pack", activeMemberCount: null }),
@@ -195,7 +195,7 @@ describe("A person's inventory states each row", () => {
         byPack: true,
         items: [
           item("@acme/skills/shared", {
-            management: "implicit",
+            management: "pack",
             packOrigins: ["@acme/packs/audit", "@acme/packs/docs"],
             installed: false,
           }),
@@ -223,7 +223,7 @@ describe("A person's inventory states each row", () => {
       }).join("\n");
     const skills = typed("skill", [
       item("@acme/skills/one", {
-        management: "implicit",
+        management: "pack",
         packOrigins: ["@acme/packs/tools"],
         agents,
       }),

@@ -8,7 +8,7 @@
 
 import {
   AcceptedResolutionWriter,
-  ProjectionUnitPathSchema,
+  ManagedOutputPathSchema,
   UNCONSTRAINED_DESIRED_NODE,
   type DesiredNodeIdentity,
   type Lockfile,
@@ -38,10 +38,7 @@ import type { LocalSubagentRef } from "@agentxm/extension-model/unstable/extensi
 import type { ConfigurableAgentId } from "@agentxm/extension-model/unstable/agent-capabilities/identity";
 import { codingAgentForId, type CodingAgent } from "@agentxm/workspace-kernel/agent-adapters";
 import { SubagentManager } from "@agentxm/workspace-kernel/materialization";
-import {
-  CodingAgentRepository,
-  projectionOutputDigest,
-} from "@agentxm/workspace-kernel/projection";
+import { CodingAgentRepository, managedOutputDigest } from "@agentxm/workspace-kernel/projection";
 import {
   AcceptedResolutionWriterTest,
   WorkspaceReadTest,
@@ -350,14 +347,14 @@ describe("SubagentManager", () => {
           expect(first.observation.targets).toEqual([
             { path: ".claude/agents/planner.md", agentIds: ["claude-code", "cursor"] },
           ]);
-          expect((yield* accepted.projectionRows("subagents")).size).toBe(1);
+          expect((yield* accepted.managedOutputRows("subagents")).size).toBe(1);
           expect(nodeFs.readFileSync(native, "utf8")).toContain("Plans work");
           nodeFs.writeFileSync(native, "Shared hand edit\n");
           const second = yield* manager.materializeInstall({ ref });
           expect(second.observation.targets).toEqual(first.observation.targets);
           expect(nodeFs.readFileSync(native, "utf8")).toBe("Shared hand edit\n");
           expect(nodeFs.readlinkSync(alias)).toBe(physical);
-          expect((yield* accepted.projectionRows("subagents")).size).toBe(1);
+          expect((yield* accepted.managedOutputRows("subagents")).size).toBe(1);
         }).pipe(
           Effect.provide(
             makeTestLayer({
@@ -440,21 +437,21 @@ describe("SubagentManager", () => {
       nodeFs.symlinkSync(realDir, projectDir, "dir");
       const axmDir = nodePath.join(projectDir, ".axm");
       const native = nodePath.join(realDir, ".claude/agents/planner.md");
-      const unit = ProjectionUnitPathSchema.make(".claude/agents/planner.md");
+      const unit = ManagedOutputPathSchema.make(".claude/agents/planner.md");
       return Effect.gen(function* () {
         const manager = yield* SubagentManager;
         const accepted = yield* AcceptedResolutionWriter;
         const ref = makeLocalSubagentRef("planner", sourceDir);
         yield* manager.materializeInstall({ ref });
-        expect([...(yield* accepted.projectionRows("subagents")).keys()]).toEqual([unit]);
+        expect([...(yield* accepted.managedOutputRows("subagents")).keys()]).toEqual([unit]);
         expect((yield* manager.projectionObservation(ref)).current).toBe(true);
 
         yield* manager.materializeInstall({ ref });
-        expect([...(yield* accepted.projectionRows("subagents")).keys()]).toEqual([unit]);
+        expect([...(yield* accepted.managedOutputRows("subagents")).keys()]).toEqual([unit]);
 
         yield* manager.materializeDeactivate({ target: { type: "subagent", name: "planner" } });
         expect(nodeFs.existsSync(native)).toBe(false);
-        expect((yield* accepted.projectionRows("subagents")).size).toBe(0);
+        expect((yield* accepted.managedOutputRows("subagents")).size).toBe(0);
       }).pipe(
         Effect.provide(
           makeTestLayer({
@@ -491,7 +488,7 @@ describe("SubagentManager", () => {
           { path: ".claude/agents/planner.md", change: "updated", lastWrite: "matches" },
         ]);
         nodeFs.writeFileSync(native, "Edited by hand\n");
-        const rowsBefore = yield* accepted.projectionRows("subagents");
+        const rowsBefore = yield* accepted.managedOutputRows("subagents");
         const observed = yield* manager.projectionObservation(ref, options);
         expect(observed.current).toBe(false);
         expect(observed.targets).toEqual([
@@ -499,7 +496,7 @@ describe("SubagentManager", () => {
         ]);
         // Observing never writes the file or its row.
         expect(nodeFs.readFileSync(native, "utf8")).toBe("Edited by hand\n");
-        expect(yield* accepted.projectionRows("subagents")).toEqual(rowsBefore);
+        expect(yield* accepted.managedOutputRows("subagents")).toEqual(rowsBefore);
       }).pipe(Effect.provide(makeTestLayer({ axmDir, agents: [actual] })));
     });
   });
@@ -582,9 +579,9 @@ describe("SubagentManager", () => {
               }),
             ]),
           );
-          expect((yield* (yield* AcceptedResolutionWriter).projectionRows("subagents")).size).toBe(
-            0,
-          );
+          expect(
+            (yield* (yield* AcceptedResolutionWriter).managedOutputRows("subagents")).size,
+          ).toBe(0);
         }).pipe(
           Effect.provide(
             makeTestLayer({
@@ -684,8 +681,8 @@ describe("SubagentManager", () => {
           accepted.stageProjections([
             {
               kind: "subagents",
-              path: ProjectionUnitPathSchema.make(unit),
-              row: { output: yield* projectionOutputDigest(content) },
+              path: ManagedOutputPathSchema.make(unit),
+              row: { output: yield* managedOutputDigest(content) },
             },
           ]),
         );
@@ -716,8 +713,8 @@ describe("SubagentManager", () => {
           accepted.stageProjections([
             {
               kind: "subagents",
-              path: ProjectionUnitPathSchema.make(".claude/agents/reviewer.md"),
-              row: { output: yield* projectionOutputDigest("Reviewer as AXM wrote it\n") },
+              path: ManagedOutputPathSchema.make(".claude/agents/reviewer.md"),
+              row: { output: yield* managedOutputDigest("Reviewer as AXM wrote it\n") },
             },
           ]),
         );
@@ -728,7 +725,7 @@ describe("SubagentManager", () => {
         expect(result.observation.targets).toEqual([
           { path: ".claude/agents/reviewer.md", agentIds: ["claude-code"] },
         ]);
-        expect((yield* accepted.projectionRows("subagents")).size).toBe(0);
+        expect((yield* accepted.managedOutputRows("subagents")).size).toBe(0);
         expect(nodeFs.existsSync(canonicalDir)).toBe(false);
       }).pipe(Effect.provide(layer));
     });
@@ -775,7 +772,7 @@ describe("SubagentManager", () => {
         // recorded file of another name is kept with its row.
         expect(nodeFs.existsSync(native)).toBe(true);
         expect(result.observation.targets).toEqual([]);
-        expect((yield* accepted.projectionRows("subagents")).size).toBe(1);
+        expect((yield* accepted.managedOutputRows("subagents")).size).toBe(1);
       }).pipe(Effect.provide(layer));
     });
 
@@ -799,7 +796,7 @@ describe("SubagentManager", () => {
         expect(result.observation.targets).toEqual([
           { path: ".claude/agents/planner.md", agentIds: ["claude-code"] },
         ]);
-        expect((yield* accepted.projectionRows("subagents")).size).toBe(0);
+        expect((yield* accepted.managedOutputRows("subagents")).size).toBe(0);
         expect(nodeFs.existsSync(canonicalDir)).toBe(false);
       }).pipe(Effect.provide(layer));
     });
@@ -829,7 +826,7 @@ describe("SubagentManager", () => {
         expect(result.observation.targets).toEqual([
           { path: ".claude/agents/planner.md", agentIds: ["claude-code"] },
         ]);
-        expect((yield* accepted.projectionRows("subagents")).size).toBe(0);
+        expect((yield* accepted.managedOutputRows("subagents")).size).toBe(0);
         expect(nodeFs.existsSync(canonicalDir)).toBe(true);
       }).pipe(Effect.provide(layer));
     });
@@ -894,7 +891,7 @@ describe("SubagentManager", () => {
           `AXM has no record of writing this subagent file: ${native}`,
         );
         expect(nodeFs.readFileSync(native, "utf8")).toBe(foreign);
-        expect((yield* accepted.projectionRows("subagents")).size).toBe(0);
+        expect((yield* accepted.managedOutputRows("subagents")).size).toBe(0);
       }).pipe(Effect.provide(layer));
     });
 

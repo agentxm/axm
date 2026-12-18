@@ -17,7 +17,7 @@ which content remains afterward.
 ## Responsibilities
 
 Uninstall recomputes the affected desired state and removes lock entries,
-AXM-managed canonical extension content, and AXM-owned projections only when no
+AXM-managed canonical extension content, and AXM-owned outputs only when no
 desired route retains them. If a Pack still reaches the selected extension,
 AXM keeps it and reports that result truthfully.
 

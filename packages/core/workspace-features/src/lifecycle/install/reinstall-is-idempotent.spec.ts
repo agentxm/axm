@@ -189,11 +189,11 @@ describe("Repeat installs are safe", () => {
           const candidate = yield* InstallExtensions.prepare(request);
           fs.unlinkSync(nodePath.join(world.workspace.root, ".claude/skills/member"));
           const before = durableState(world);
-          const { resolution } = yield* InstallExtensions.previewOrApply(
+          const { operationResult } = yield* InstallExtensions.previewOrApply(
             candidate,
             preapprovedPlanExecution,
           );
-          expect(deriveOperationOutcome(resolution)).toMatch(/blocked|failed/u);
+          expect(deriveOperationOutcome(operationResult)).toMatch(/blocked|failed/u);
           expect(durableState(world)).toEqual(before);
         }),
       )

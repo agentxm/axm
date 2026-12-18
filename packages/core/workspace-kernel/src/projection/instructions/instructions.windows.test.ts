@@ -20,9 +20,9 @@ import {
   AcceptedResolutionWriter,
   LockfileReader,
   type WorkspaceOperations,
-  type ProjectionRowChange,
+  type ManagedOutputRowChange,
 } from "../../workspace-state/index.js";
-import { ProjectionRowsTest, WorkspaceReadTest } from "../../workspace-state/testing.js";
+import { ManagedOutputRowsTest, WorkspaceReadTest } from "../../workspace-state/testing.js";
 
 const run = <A, E>(
   effect: Effect.Effect<
@@ -42,7 +42,7 @@ const run = <A, E>(
         NativeWriteAuthorityPermissive,
         NativePlatformTest,
         WorkspaceReadTest({ baseDir: os.tmpdir() }),
-        ProjectionRowsTest(),
+        ManagedOutputRowsTest(),
       ),
     ),
   );
@@ -54,7 +54,7 @@ const reconcile = (args: Parameters<typeof reconcileInstructions>[0]) =>
   );
 
 /** Commit row edits the way a writer's caller stages them. */
-const stageRows = (changes: ReadonlyArray<ProjectionRowChange>) =>
+const stageRows = (changes: ReadonlyArray<ManagedOutputRowChange>) =>
   Effect.flatMap(AcceptedResolutionWriter, (writer) =>
     writer.withBatch(stageInstructionRows(changes)),
   );

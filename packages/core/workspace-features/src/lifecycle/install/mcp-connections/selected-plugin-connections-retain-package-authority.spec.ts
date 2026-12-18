@@ -186,7 +186,7 @@ describe("Selected plugin MCP connections", () => {
               expect(syncResult._tag).toBe("Resolved");
               if (syncResult._tag === "Resolved")
                 expect(
-                  syncResult.resolution.units.filter((unit) => unit.state === "failed"),
+                  syncResult.operationResult.units.filter((unit) => unit.state === "failed"),
                 ).toEqual([]);
               expect(world.workspace.readFile("axm.lock")).toBe(lockBefore);
               expect(yield* fs.readFileString(path.join(canonical.value, "mcp.json"))).toBe(mcp);
@@ -202,7 +202,7 @@ describe("Selected plugin MCP connections", () => {
               if (reinstalled._tag !== "Resolved")
                 throw new Error("Expected a reinstall operation");
               expect(
-                reinstalled.resolution.units.filter((unit) => unit.state === "failed"),
+                reinstalled.operationResult.units.filter((unit) => unit.state === "failed"),
               ).toEqual([]);
               expect(world.workspace.readFile("axm.lock")).toBe(lockBefore);
               expect(yield* fs.readFileString(path.join(canonical.value, "mcp.json"))).toBe(mcp);
@@ -219,10 +219,10 @@ describe("Selected plugin MCP connections", () => {
               );
               expect(updatedResult._tag).toBe("Resolved");
               if (updatedResult._tag === "Resolved")
-                expect(updatedResult.resolution.blocking).toBeUndefined();
+                expect(updatedResult.operationResult.blocking).toBeUndefined();
               if (updatedResult._tag === "Resolved")
                 expect(
-                  updatedResult.resolution.units.filter((unit) => unit.state === "failed"),
+                  updatedResult.operationResult.units.filter((unit) => unit.state === "failed"),
                 ).toEqual([]);
               expect(
                 yield* fs.readFileString(path.join(canonical.value, "mcp.json")),

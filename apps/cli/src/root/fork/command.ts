@@ -13,7 +13,7 @@ import {
 
 import { withArgvTracking } from "../../cli-runtime/index.js";
 import { failureToAppError } from "../../app-error/conversions.js";
-import { emitOperationResolution } from "../../operation-output.js";
+import { emitOperationResult } from "../../operation-output.js";
 import { withRuntime, withWorkspace } from "../../runtime.js";
 import {
   previewCapabilityFlag,
@@ -60,10 +60,10 @@ const handleForkBody = Effect.fn("Fork.handle")(function* (args: ForkHandlerArgs
       recoveryPositional(publicRecoveryValue(args.target)),
     ]),
   );
-  const resolution = yield* ForkExtension.previewOrApply(candidate, execution).pipe(
+  const operationResult = yield* ForkExtension.previewOrApply(candidate, execution).pipe(
     Effect.mapError(failureToAppError),
   );
-  yield* emitOperationResolution(resolution, { recovery });
+  yield* emitOperationResult(operationResult, { recovery });
 });
 
 const config = {

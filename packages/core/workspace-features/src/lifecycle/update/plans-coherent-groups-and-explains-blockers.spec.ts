@@ -133,9 +133,10 @@ describe("A workspace update plans coherent groups", () => {
               const initial = yield* applySync();
               expect(initial._tag).toBe("Resolved");
               if (initial._tag === "Resolved")
-                expect(deriveOperationOutcome(initial.resolution), JSON.stringify(initial)).toBe(
-                  "applied",
-                );
+                expect(
+                  deriveOperationOutcome(initial.operationResult),
+                  JSON.stringify(initial),
+                ).toBe("applied");
               expect(workspace.exists("CLAUDE.md")).toBe(true);
               const before = workspace.snapshot();
               for (const name of ["alpha", "beta"]) publish(name, true);
@@ -188,11 +189,11 @@ describe("A workspace update plans coherent groups", () => {
             { version: "1.1.0", dependencies: { "@acme/rules/shared": "^1.1.0" } },
           ]);
 
-          const resolution = expectResolved(
+          const operationResult = expectResolved(
             yield* applyUpdate(configuredUpdateRequest({ type: "pack" })),
           );
 
-          expect(deriveOperationOutcome(resolution)).toBe("applied");
+          expect(deriveOperationOutcome(operationResult)).toBe("applied");
           expect(lockContains(workspace, 'version = "1.1.0"')).toBe(true);
           expect(lockContains(workspace, 'version = "1.0.0"')).toBe(false);
         }),
@@ -246,11 +247,11 @@ describe("A workspace update plans coherent groups", () => {
             { version: "1.1.0", dependencies: { "@acme/rules/beta": "^1.1.0" } },
           ]);
 
-          const resolution = expectResolved(
+          const operationResult = expectResolved(
             yield* applyUpdate(configuredUpdateRequest({ type: "pack" })),
           );
 
-          const counts = countUnitStates(resolution.units);
+          const counts = countUnitStates(operationResult.units);
           expect(counts.blocked).toBeGreaterThan(0);
           expect(counts.committed).toBeGreaterThan(0);
           // The independent group settled and stays committed.
@@ -292,9 +293,9 @@ describe("A workspace update plans coherent groups", () => {
           ]);
           const lockBefore = workspace.readFile("axm.lock");
 
-          const resolution = expectResolved(yield* applyUpdate(configuredUpdateRequest({})));
+          const operationResult = expectResolved(yield* applyUpdate(configuredUpdateRequest({})));
 
-          const blocked = resolution.units.filter((unit) => unit.state === "blocked");
+          const blocked = operationResult.units.filter((unit) => unit.state === "blocked");
           expect(blocked.map((unit) => unit.label)).toEqual(
             expect.arrayContaining(["rules/alpha", "@acme/packs/alpha-pack"]),
           );
@@ -303,7 +304,7 @@ describe("A workspace update plans coherent groups", () => {
             expect(unit.message).toContain("settings range=^2.0.0");
             expect(unit.message).toContain("@acme/packs/alpha-pack range=^1.0.0");
           }
-          expect(countUnitStates(resolution.units).committed).toBe(0);
+          expect(countUnitStates(operationResult.units).committed).toBe(0);
           expect(workspace.readFile("axm.lock")).toBe(lockBefore);
         }),
       )
@@ -345,8 +346,8 @@ describe("A workspace update plans coherent groups", () => {
             yield* applyUpdate(configuredUpdateRequest({ type: "pack" })),
           );
 
-          for (const resolution of [previewed, applied]) {
-            const blocked = resolution.units.filter((unit) => unit.state === "blocked");
+          for (const operationResult of [previewed, applied]) {
+            const blocked = operationResult.units.filter((unit) => unit.state === "blocked");
             // One label policy for every planner: a blocked row states its
             // owner and type like every other row of the same ledger.
             expect(blocked.map((unit) => unit.label)).toContain("@acme/packs/alpha-pack");

@@ -84,10 +84,10 @@ const resolveInstall = (request: InstallExtensionsRequest) =>
   Effect.gen(function* () {
     const candidate = yield* InstallExtensions.prepare(request);
     const result = yield* InstallExtensions.previewOrApply(candidate, execution);
-    if (result.resolution.units.every((unit) => unit.state !== "committed")) {
+    if (result.operationResult.units.every((unit) => unit.state !== "committed")) {
       expect(result.installedSkills).toEqual([]);
     }
-    return result.resolution;
+    return result.operationResult;
   });
 
 describe("install source switches", () => {
@@ -170,7 +170,7 @@ describe("install source switches", () => {
               after: { family: "registry", resolution: "version 1.0.0" },
               content: "equivalent",
               dependencies: { effect: "not-applicable" },
-              projections: { effect: "reconcile" },
+              managedOutputs: { effect: "reconcile" },
               guarantees: {
                 gained: expect.arrayContaining(["publisher epoch", "yank filtering"]),
                 lost: [],

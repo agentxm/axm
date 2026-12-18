@@ -21,7 +21,7 @@ import { prepareWorkspaceRead } from "@agentxm/workspace-kernel/workspace-state"
 
 import { withArgvTracking } from "../../cli-runtime/index.js";
 import { failureToAppError } from "../../app-error/conversions.js";
-import { emitOperationResolution } from "../../operation-output.js";
+import { emitOperationResult } from "../../operation-output.js";
 import { withRuntime, withWorkspace } from "../../runtime.js";
 import {
   previewCapabilityFlag,
@@ -87,10 +87,10 @@ const handleMcpsImportBody = Effect.fn("Mcps.import")(function* (args: McpsImpor
       recoveryPositional(publicRecoveryValue(args.target)),
     ]),
   );
-  const resolution = yield* ImportNativeExtension.previewOrApply(candidate, execution).pipe(
+  const operationResult = yield* ImportNativeExtension.previewOrApply(candidate, execution).pipe(
     Effect.mapError(failureToAppError),
   );
-  yield* emitOperationResolution(resolution, { recovery });
+  yield* emitOperationResult(operationResult, { recovery });
 });
 
 const importConfig = {

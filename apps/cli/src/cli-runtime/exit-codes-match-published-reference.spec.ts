@@ -8,10 +8,10 @@ import * as Schema from "effect/Schema";
 import { describe, expect, it } from "@effect/vitest";
 import { afterEach } from "vitest";
 
-import { makeOperationResolution } from "@agentxm/workspace-kernel/operations";
+import { makeOperationResult } from "@agentxm/workspace-kernel/operations";
 
 import { ExitCodeDefinitions, appErrorCodeForExit } from "../app-error/index.js";
-import { resolutionExitCode } from "../operation-exit-code.js";
+import { operationResultExitCode } from "../operation-exit-code.js";
 import { HelpTopicResultSchema, handleHelpPath } from "../root/help/command.js";
 import { OperationExitLive, classifyError, getOperationExitCode } from "./index.js";
 import { makeTestScreen } from "../test-support/test-screen.js";
@@ -156,7 +156,7 @@ describe("Published exit-code reference", () => {
   it.each(["SIGINT", "SIGTERM"] as const)(
     "an operation terminated by %s exits with the published code for that signal",
     (signal) => {
-      const interrupted = makeOperationResolution({
+      const interrupted = makeOperationResult({
         name: "Install extensions",
         description: Option.none(),
         mode: "apply",
@@ -165,7 +165,7 @@ describe("Published exit-code reference", () => {
         interruption: { signal, disposition: "restored" },
       });
       expect(signalRow(signal)).toBeDefined();
-      expect(resolutionExitCode(interrupted)).toBe(signalRow(signal)?.code);
+      expect(operationResultExitCode(interrupted)).toBe(signalRow(signal)?.code);
     },
   );
 

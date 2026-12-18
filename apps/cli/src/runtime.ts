@@ -58,7 +58,7 @@ import { Verbosity, type VerbosityLevel, directoryFlag } from "./cli-flags/index
 
 import { ExtensionKindsLive } from "@agentxm/extension-kinds/live";
 import {
-  ConfiguredAgentOutcomesProviderLive,
+  AgentOutputStatusProviderLive,
   ProjectionParticipantsLive,
 } from "@agentxm/workspace-kernel/reconciliation/live";
 import { KnowledgeIndexLive } from "@agentxm/workspace-features/knowledge-query/live";
@@ -137,8 +137,8 @@ import { ScreenLoggerLive } from "./screen/index.js";
 import { makeAxmSkillCompatibilityPolicyLayer } from "@agentxm/cli-maintenance/official-skill/composition";
 import { ReleaseAgePosture } from "@agentxm/workspace-kernel/resolution";
 import {
-  ProjectionOutputPosture,
-  type ProjectionOutputPostureValue,
+  ManagedOutputOverrides,
+  type ManagedOutputOverrideFlags,
 } from "@agentxm/workspace-kernel/projection";
 import { AGENTXM_REGISTRY_URL } from "@agentxm/extension-model/unstable/recommendations/agent-extensions";
 
@@ -502,14 +502,11 @@ const makeWorkspaceProgramLayer = (workspace: Omit<WorkspaceStateOptions, "built
     WorkspaceInvariantFactsLive,
     Layer.merge(fullLayer, participantsLayer),
   );
-  const configuredAgentOutcomesLayer = Layer.provide(
-    ConfiguredAgentOutcomesProviderLive,
-    fullLayer,
-  );
+  const agentOutputStatusLayer = Layer.provide(AgentOutputStatusProviderLive, fullLayer);
   return Layer.mergeAll(
     fullLayer,
     invariantFactsLayer,
-    configuredAgentOutcomesLayer,
+    agentOutputStatusLayer,
     Layer.provide(Layer.effect(PlanSources, makePlanSources), fullLayer),
   );
 };
@@ -588,10 +585,10 @@ export const withReleaseAgePosture =
  * values: a field it omits keeps that policy and tells every recovery not to
  * name a flag this command does not accept.
  */
-export const withProjectionOutputPosture =
-  (posture: ProjectionOutputPostureValue) =>
+export const withManagedOutputOverrides =
+  (posture: ManagedOutputOverrideFlags) =>
   <A, E, R>(program: Effect.Effect<A, E, R>) =>
-    Effect.provideService(program, ProjectionOutputPosture, posture);
+    Effect.provideService(program, ManagedOutputOverrides, posture);
 
 /**
  * Resolve the selected directory to the existing, traversable directory a

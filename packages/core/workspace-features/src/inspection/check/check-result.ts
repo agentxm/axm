@@ -90,7 +90,7 @@ export const assessCapturedCheck = (
       // The inspection owner distinguishes unsupported capability from missing
       // native output. Missing output belongs to convergence, not compatibility.
       attention = captured.inspection.items.some((item) =>
-        item.agentOutcomes.some((outcome) => outcome.outcome === "unsupported"),
+        item.agentOutputStatuses.some((outcome) => outcome.outcome === "unsupported"),
       );
       const official = captured.officialCompatibility;
       if (official?._tag === "unavailable") reasons.push(official.detail);

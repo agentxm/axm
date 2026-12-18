@@ -5,7 +5,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
-import { projectionUnitPath, scopeUnitPath } from "./unit-path.js";
+import { managedOutputPath, scopeUnitPath } from "./unit-path.js";
 
 /** A physical scope root and a link naming it, as an aliased temp or checkout path would. */
 const aliasedRoot = Effect.gen(function* () {
@@ -60,7 +60,7 @@ describe("projection row keys", () => {
       expect(yield* scopeUnitPath(alias, path.join(alias, "escape", "CLAUDE.md"))).toEqual(
         Option.none(),
       );
-      const refused = yield* projectionUnitPath(alias, path.join(base, "sibling.md")).pipe(
+      const refused = yield* managedOutputPath(alias, path.join(base, "sibling.md")).pipe(
         Effect.flip,
       );
       expect(refused._tag).toBe("ProjectionTargetUnsupported");

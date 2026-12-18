@@ -6,7 +6,7 @@ import {
   makeSelectedSourceHash,
   ProjectionDigestSchema,
   type ProjectionDigest,
-  type RecordedProjectionRow,
+  type RecordedManagedOutputRow,
 } from "../workspace-state/index.js";
 
 const generationHash = makeSelectedSourceHash();
@@ -26,7 +26,7 @@ export const projectionGeneration = (
   );
 
 /** Digest of the exact bytes AXM wrote for one projection unit. */
-export const projectionOutputDigest = (
+export const managedOutputDigest = (
   bytes: string,
   source?: string | { readonly fileSystem: FileSystem.FileSystem; readonly path: string },
 ): Effect.Effect<ProjectionDigest> => {
@@ -44,7 +44,7 @@ export const projectionOutputDigest = (
  * generation under the current contract. The unit's bytes are never read.
  */
 export const projectionIsCurrent = (
-  recorded: Option.Option<RecordedProjectionRow>,
+  recorded: Option.Option<RecordedManagedOutputRow>,
   gen: ProjectionDigest,
   present: boolean,
 ): boolean => present && Option.exists(recorded, (entry) => !entry.stale && entry.row.gen === gen);

@@ -6,10 +6,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import { afterEach } from "vitest";
 
-import {
-  deriveOperationOutcome,
-  type OperationResolution,
-} from "@agentxm/workspace-kernel/operations";
+import { deriveOperationOutcome, type OperationResult } from "@agentxm/workspace-kernel/operations";
 import { defineSpecification } from "@agentxm/specification-metadata";
 
 import { workspaceWithAuthoredExtension } from "../../activation/test-helpers.js";
@@ -70,7 +67,7 @@ describe("Bundled official-skill recovery over an authored official skill", () =
       authored: fs.readFileSync(authoredPath, "utf8"),
       stale: fs.readFileSync(stalePath, "utf8"),
     };
-    const expectBlocked = (resolution: OperationResolution): void => {
+    const expectBlocked = (resolution: OperationResult): void => {
       expect(deriveOperationOutcome(resolution)).toBe("blocked");
       expect(resolution.blocking).toMatchObject({
         class: "precondition-unmet",

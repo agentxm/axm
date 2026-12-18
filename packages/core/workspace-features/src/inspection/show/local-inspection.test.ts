@@ -5,7 +5,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as PlatformError from "effect/PlatformError";
-import { ConfiguredAgentOutcomesProviderLive } from "@agentxm/workspace-kernel/reconciliation/live";
+import { AgentOutputStatusProviderLive } from "@agentxm/workspace-kernel/reconciliation/live";
 import { StepFailureConversionTest } from "@agentxm/workspace-kernel/reconciliation/testing";
 import { WorkspaceRecords } from "@agentxm/workspace-kernel/workspace-state";
 import { LocalInspection } from "../index.js";
@@ -63,7 +63,7 @@ const makeKnowledgeWorkspace = () => {
       workspace.provide(
         effect.pipe(
           Effect.provide(
-            Layer.provideMerge(ConfiguredAgentOutcomesProviderLive, StepFailureConversionTest),
+            Layer.provideMerge(AgentOutputStatusProviderLive, StepFailureConversionTest),
           ),
         ),
       ),

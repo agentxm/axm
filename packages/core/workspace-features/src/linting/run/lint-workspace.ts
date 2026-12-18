@@ -331,7 +331,7 @@ const inspectLint = (selection: LintSelection, options: { readonly strict: boole
       gitIndexView: selection.input.view === "git-index",
       officialAxmSkill,
       owner: settingsReader.owner.pipe(Effect.catch(() => Effect.succeed(Option.none()))),
-      projections: { facts: invariantFacts.projectionFacts },
+      managedOutputs: { facts: invariantFacts.managedOutputFacts },
       defersExtensionRules: (type, name) => deferred.has(`${type}:${name}`),
     });
     // The settings document lint decides against is the one strict read the
@@ -367,7 +367,7 @@ const inspectLint = (selection: LintSelection, options: { readonly strict: boole
                   {
                     name: node.name,
                     enabled: node.enabled,
-                    implicit: !node.origins.some((origin) => origin.type === "settings"),
+                    packOnly: !node.origins.some((origin) => origin.type === "settings"),
                     observation,
                   },
                 ];

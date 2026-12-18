@@ -1,16 +1,16 @@
 import type { ExtensionType } from "@agentxm/extension-model/unstable/extensions/common";
-import type { ConfiguredAgentOutcome } from "../operations/index.js";
+import type { AgentOutputStatus } from "../operations/index.js";
 import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
 import { setupScopeSupportOutcomes } from "./setup-scope-support.js";
 
-export type ConfiguredAgentLifecycleState = "projected" | "current";
+export type AgentOutputState = "projected" | "current";
 
-type ConfiguredAgentPolicy =
+type AgentOutputPolicy =
   | { readonly kind: "per-agent" }
   | { readonly kind: "workspace-capability" }
   | {
       readonly kind: "not-applicable";
-      readonly reasonCode: ConfiguredAgentOutcome["reasonCode"];
+      readonly reasonCode: AgentOutputStatus["reasonCode"];
       readonly reason: string;
     };
 
@@ -18,7 +18,7 @@ type ConfiguredAgentPolicy =
  * Exhaustive policy for interpreting configured agents for every extension
  * type. A new type cannot compile until its configured-agent semantics exist.
  */
-export const EXTENSION_CONFIGURED_AGENT_POLICY = {
+export const EXTENSION_AGENT_OUTPUT_POLICY = {
   skill: { kind: "per-agent" },
   "mcp-server": { kind: "per-agent" },
   subagent: { kind: "per-agent" },
@@ -28,17 +28,17 @@ export const EXTENSION_CONFIGURED_AGENT_POLICY = {
   pack: {
     kind: "not-applicable",
     reasonCode: "container-owned",
-    reason: "Packs are lifecycle containers; their members own projection outcomes.",
+    reason: "Each pack member reports its own agent output status.",
   },
-} as const satisfies Readonly<Record<ExtensionType, ConfiguredAgentPolicy>>;
+} as const satisfies Readonly<Record<ExtensionType, AgentOutputPolicy>>;
 
 const unsupportedOutcome = (args: {
   readonly type: ExtensionType;
   readonly name: string;
   readonly agentId: string;
-  readonly reasonCode: ConfiguredAgentOutcome["reasonCode"];
+  readonly reasonCode: AgentOutputStatus["reasonCode"];
   readonly reason: string;
-}): ConfiguredAgentOutcome => ({
+}): AgentOutputStatus => ({
   extensionType: args.type,
   name: args.name,
   agentId: args.agentId,
@@ -47,18 +47,18 @@ const unsupportedOutcome = (args: {
   reason: args.reason,
 });
 
-/** Derive stable configured-agent lifecycle outcomes from canonical capability facts. */
-export const configuredAgentLifecycleOutcomes = (args: {
+/** Derive stable agent output statuses from canonical capability facts. */
+export const deriveAgentOutputStatuses = (args: {
   readonly type: ExtensionType;
   readonly name: string;
   readonly agentIds: ReadonlyArray<string>;
   readonly scope: WorkspaceScope;
-  readonly state: ConfiguredAgentLifecycleState;
+  readonly state: AgentOutputState;
   readonly targetState: "enabled" | "disabled" | "absent";
   readonly installed: boolean | null;
   readonly observedAgentIds?: ReadonlyArray<string>;
-}): ReadonlyArray<ConfiguredAgentOutcome> => {
-  const policy = EXTENSION_CONFIGURED_AGENT_POLICY[args.type];
+}): ReadonlyArray<AgentOutputStatus> => {
+  const policy = EXTENSION_AGENT_OUTPUT_POLICY[args.type];
   const observed = new Set(args.observedAgentIds ?? []);
 
   if (policy.kind === "not-applicable") {
@@ -83,7 +83,7 @@ export const configuredAgentLifecycleOutcomes = (args: {
     ),
   );
 
-  return args.agentIds.map((agentId): ConfiguredAgentOutcome => {
+  return args.agentIds.map((agentId): AgentOutputStatus => {
     if (args.targetState !== "enabled") {
       return {
         extensionType: args.type,
@@ -93,8 +93,8 @@ export const configuredAgentLifecycleOutcomes = (args: {
         reasonCode: args.targetState === "absent" ? "extension-absent" : "extension-disabled",
         reason:
           args.targetState === "absent"
-            ? "The extension is absent, so no agent projection is expected."
-            : "The extension is disabled, so no agent projection is expected.",
+            ? "The extension is absent, so no agent output is expected."
+            : "The extension is disabled, so no agent output is expected.",
       };
     }
 
@@ -130,7 +130,7 @@ export const configuredAgentLifecycleOutcomes = (args: {
         agentId,
         outcome: "blocked",
         reasonCode: "native-observation-unavailable",
-        reason: "Installation or native presence could not be verified.",
+        reason: "AXM couldn't verify the installation or the expected agent output.",
       };
     }
     if (
@@ -144,7 +144,7 @@ export const configuredAgentLifecycleOutcomes = (args: {
         outcome: "failed",
         reasonCode: args.installed ? "projection-missing" : "extension-missing",
         reason: args.installed
-          ? `The expected ${agentId} projection is missing.`
+          ? `The expected output for ${agentId} is missing.`
           : "The configured extension is not installed.",
       };
     }

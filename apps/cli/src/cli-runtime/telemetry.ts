@@ -1,7 +1,7 @@
 import type { FailureDiagnostic } from "@agentxm/workspace-kernel/operations";
 import type { TelemetryFailureReport } from "../telemetry/payloads.js";
 import { prepareTerminalFailure } from "./terminal-diagnostics.js";
-import type { InstalledSkill } from "@agentxm/workspace-features/lifecycle";
+import type { SkillInstallationResult } from "@agentxm/workspace-features/lifecycle";
 import * as Cause from "effect/Cause";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -217,7 +217,7 @@ export interface CommandSettlement {
 /**
  * Report one settled command outcome: the error report, when the command
  * settled with a failure, and then the completion event, from the same
- * settlement. Every termination path — an operation resolution, a handled
+ * settlement. Every termination path — an operation result, a handled
  * error, a defect, a cancellation — settles through this one reporter, so a
  * failure is reported the same way whichever path it took. Error details can
  * quote arbitrary package content or resolved input; telemetry reports the
@@ -435,7 +435,9 @@ export const observeLifecycleForTelemetry = (
   });
 
 /** Observe settled installs before output rendering can fail. */
-export const recordSkillInstalls = (skills: ReadonlyArray<InstalledSkill>): Effect.Effect<void> =>
+export const recordSkillInstalls = (
+  skills: ReadonlyArray<SkillInstallationResult>,
+): Effect.Effect<void> =>
   Effect.gen(function* () {
     const telemetry = yield* Effect.serviceOption(TelemetryClient);
     if (Option.isNone(telemetry)) return;

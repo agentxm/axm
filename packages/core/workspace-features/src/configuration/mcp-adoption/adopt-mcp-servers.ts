@@ -28,7 +28,7 @@ import {
   operationPresentation,
   type JobStepArtifact,
   type JobStepResult,
-  type OperationResolution,
+  type OperationResult,
   type Plan,
   type PlanExecution,
   type PlannedJobStep,
@@ -42,7 +42,7 @@ import {
 import {
   type WorkspaceOperations,
   prepareWorkspaceRead,
-  ConfiguredAgentOutcomesProvider,
+  AgentOutputStatusProvider,
   LockfileReader,
   SettingsReader,
   DesiredStateReader,
@@ -178,7 +178,7 @@ const importArtifact = (
 /** Every service an inline adoption and its plan resolution need. */
 type AdoptMcpServersRequirements =
   | DesiredStateReader
-  | ConfiguredAgentOutcomesProvider
+  | AgentOutputStatusProvider
   | FileSystem.FileSystem
   | NativeWriteAuthority
   | FootprintRecorder
@@ -263,7 +263,7 @@ const previewOrApplyAdoptMcpServers = (
   candidate: AdoptMcpServersCandidate,
   execution: PlanExecution,
 ): Effect.Effect<
-  OperationResolution<void>,
+  OperationResult<void>,
   PlanResolutionFailure,
   AdoptMcpServersRequirements | PlanSources
 > =>

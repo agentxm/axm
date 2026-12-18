@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import * as Option from "effect/Option";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import {
-  makeOperationResolution,
+  makeOperationResult,
   operationPresentation,
   type JobStepArtifact,
   type OperationPresentation,
@@ -39,7 +39,7 @@ const renderOperation = (
     presentation,
     description: Option.none<string>(),
   };
-  const review = makeOperationResolution({
+  const review = makeOperationResult({
     ...operation,
     mode: "preview",
     atomicity: { declared: "closure-atomic", applied: "closure-atomic" },
@@ -51,7 +51,7 @@ const renderOperation = (
       artifact,
     })),
   });
-  const result = makeOperationResolution({
+  const result = makeOperationResult({
     ...operation,
     mode: "apply",
     atomicity: { declared: "closure-atomic", applied: "closure-atomic" },

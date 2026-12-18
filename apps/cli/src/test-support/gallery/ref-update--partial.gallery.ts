@@ -1,6 +1,6 @@
 import { releaseAgeDoc } from "../../release-age-output.js";
 import { operationDoc } from "../../operation-view.js";
-import { operationNextActions, resolutionRecoveries } from "../../operation-output.js";
+import { operationNextActions, operationRecoveries } from "../../operation-output.js";
 import { partialUpdate, partialUpdateReleaseAge } from "./samples/operation-stress.js";
 import { galleryModule, stressWidths } from "./fixture.js";
 
@@ -17,7 +17,7 @@ import { galleryModule, stressWidths } from "./fixture.js";
 const refUpdatePartial = operationDoc(partialUpdate, {
   verbosity: "normal",
   project: "platform-services",
-  suggestions: operationNextActions(resolutionRecoveries(partialUpdate), [
+  suggestions: operationNextActions(operationRecoveries(partialUpdate), [
     {
       description: "Check all configured extensions again after resolving the failures",
       cmd: "axm update",

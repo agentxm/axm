@@ -125,7 +125,7 @@ export const viewPageDoc = (data: ViewDocument): Lines => {
           {
             label: "Prospective activation",
             value:
-              data.hook.agentOutcomes
+              data.hook.agentOutputStatuses
                 .map((outcome) => `${outcome.agentId}: ${outcome.reason}`)
                 .join("; ") || "No workspace agents configured",
           },

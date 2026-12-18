@@ -99,7 +99,7 @@ const observe = (plan: Plan, workspaceDir: string, mode: "preview" | "apply") =>
       name: plan.name,
       mode,
     }));
-    const resolution = yield* prepareExecutionCandidate(plan).pipe(
+    const operationResult = yield* prepareExecutionCandidate(plan).pipe(
       Effect.flatMap((candidate) =>
         resolveExecutionCandidate(
           candidate,
@@ -109,16 +109,16 @@ const observe = (plan: Plan, workspaceDir: string, mode: "preview" | "apply") =>
       Effect.provideService(OperationLifecycle, lifecycle),
       Effect.provide(services.layer),
     );
-    yield* lifecycle.settle(deriveOperationOutcome(resolution));
+    yield* lifecycle.settle(deriveOperationOutcome(operationResult));
     yield* lifecycle.drained.await;
-    return { events, resolution };
+    return { events, operationResult };
   });
 
 describe("A plan-family operation's lifecycle", () => {
   it.effect("publishes a start, its phases, every unit it attempts, and one settlement", () =>
     Effect.gen(function* () {
       const workspace = yield* makeSpecWorkspace("axm-lifecycle-events-");
-      const { events, resolution } = yield* observe(
+      const { events, operationResult } = yield* observe(
         makePlan({ name: "Install extensions", units: [{ label: "review" }, { label: "deploy" }] }),
         workspace.workspaceDir,
         "apply",
@@ -131,7 +131,7 @@ describe("A plan-family operation's lifecycle", () => {
 
       // Every unit the resolution reports as attempted was announced and
       // resolved, in that order, with the state the document reports.
-      const attempted = resolution.units.filter((unit) => unit.state !== "blocked");
+      const attempted = operationResult.units.filter((unit) => unit.state !== "blocked");
       for (const unit of attempted) {
         const started = events.findIndex(
           (event) => event._tag === "UnitStarted" && event.unitId === unit.id,
@@ -151,9 +151,9 @@ describe("A plan-family operation's lifecycle", () => {
       const settled = events.filter((event) => event._tag === "OperationSettled");
       expect(settled).toHaveLength(1);
       expect(settled[0]?._tag === "OperationSettled" ? settled[0].outcome : undefined).toBe(
-        deriveOperationOutcome(resolution),
+        deriveOperationOutcome(operationResult),
       );
-      expect(deriveOperationOutcome(resolution)).toBe("applied");
+      expect(deriveOperationOutcome(operationResult)).toBe("applied");
     }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
   );
 
@@ -206,7 +206,7 @@ describe("A plan-family operation's lifecycle", () => {
   it.effect("settles a preview as previewed without entering the apply phase", () =>
     Effect.gen(function* () {
       const workspace = yield* makeSpecWorkspace("axm-lifecycle-preview-");
-      const { events, resolution } = yield* observe(
+      const { events, operationResult } = yield* observe(
         makePlan({ name: "Install extensions", units: [{ label: "review" }] }),
         workspace.workspaceDir,
         "preview",
@@ -218,9 +218,9 @@ describe("A plan-family operation's lifecycle", () => {
       const settled = events.filter((event) => event._tag === "OperationSettled");
       expect(settled).toHaveLength(1);
       expect(settled[0]?._tag === "OperationSettled" ? settled[0].outcome : undefined).toBe(
-        deriveOperationOutcome(resolution),
+        deriveOperationOutcome(operationResult),
       );
-      expect(deriveOperationOutcome(resolution)).toBe("previewed");
+      expect(deriveOperationOutcome(operationResult)).toBe("previewed");
     }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
   );
 });

@@ -9,7 +9,7 @@ import {
   ResolvePlanInteraction,
   type JobStepArtifact,
   type JobStepResult,
-  type OperationResolution,
+  type OperationResult,
   type Plan,
   type PlanExecution,
   type PlannedJobStep,
@@ -77,7 +77,7 @@ import {
   workspaceQuery,
   unresolvedPackRoutes,
   unresolvedPackRoutesText,
-  ConfiguredAgentOutcomesProvider,
+  AgentOutputStatusProvider,
   DesiredStateReader,
   LockfileReader,
   SettingsReader,
@@ -303,7 +303,7 @@ type MembershipExecutionRequirements<Requirements> =
   | PlanSources
   | NativeEntryRemoval
   | Requirements
-  | ConfiguredAgentOutcomesProvider
+  | AgentOutputStatusProvider
   | DesiredStateReader
   | FileSystem.FileSystem
   | FootprintRecorder
@@ -429,7 +429,7 @@ const previewOrApplyAddConfiguredAgents = <
   execution: PlanExecution,
   reconcile?: Effect.Effect<MembershipReconciliation<MaterializeRequirements, Output>, E, R>,
 ): Effect.Effect<
-  OperationResolution<Output>,
+  OperationResult<Output>,
   PlanResolutionFailure | E,
   MembershipExecutionRequirements<MaterializeRequirements> | R
 > =>
@@ -609,7 +609,7 @@ const previewOrApplyRemoveConfiguredAgents = <
   execution: PlanExecution,
   reconcile?: Effect.Effect<MembershipReconciliation<CleanupRequirements, Output>, E, R>,
 ): Effect.Effect<
-  OperationResolution<Output>,
+  OperationResult<Output>,
   PlanResolutionFailure | E,
   MembershipExecutionRequirements<CleanupRequirements> | R
 > =>

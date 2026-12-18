@@ -129,7 +129,9 @@ describe("Disable preview purity", () => {
             expect(settled._tag).toBe("Resolved");
             if (settled._tag === "Resolved") {
               expect(settled.outcome).toBe("previewed");
-              expect(settled.resolution.units).toMatchObject([{ label: name, state: "ready" }]);
+              expect(settled.operationResult.units).toMatchObject([
+                { label: name, state: "ready" },
+              ]);
             }
             // Nothing under the project root or the user home moved, and the
             // preview never asked anyone to approve anything.

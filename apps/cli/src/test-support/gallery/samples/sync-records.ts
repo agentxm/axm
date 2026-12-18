@@ -1,10 +1,10 @@
 import * as Option from "effect/Option";
 
 import {
-  makeOperationResolution,
+  makeOperationResult,
   operationPresentation,
   type JobStepArtifact,
-  type ResolvedUnit,
+  type UnitResult,
 } from "@agentxm/workspace-kernel/operations";
 
 const syncPresentation = operationPresentation({
@@ -44,7 +44,7 @@ const artifact = (
   ...(options?.agents === undefined ? {} : { agents: options.agents }),
 });
 
-const planned = (label: string, value: JobStepArtifact): ResolvedUnit<never> => ({
+const planned = (label: string, value: JobStepArtifact): UnitResult<never> => ({
   id: label,
   label,
   state: "ready",
@@ -61,7 +61,7 @@ const unchanged = Array.from({ length: 12 }, (_, index) => {
 });
 
 /** The real plan input behind the mixed sync gallery frame. */
-export const mixedSyncPlan = makeOperationResolution({
+export const mixedSyncPlan = makeOperationResult({
   mode: "preview",
   atomicity: { declared: "closure-atomic", applied: "closure-atomic" },
   name: "Sync workspace",
@@ -81,7 +81,7 @@ export const mixedSyncPlan = makeOperationResolution({
   ],
 });
 
-export const syncNoOp = makeOperationResolution({
+export const syncNoOp = makeOperationResult({
   name: "Sync workspace",
   description: Option.none(),
   mode: "apply",
@@ -90,7 +90,7 @@ export const syncNoOp = makeOperationResolution({
   units: [],
 });
 
-export const updateNoOp = makeOperationResolution({
+export const updateNoOp = makeOperationResult({
   name: "Update extensions",
   description: Option.none(),
   mode: "apply",
@@ -103,7 +103,7 @@ const reviewKit = artifact("agent_extensions/review-kit", "removed", "2.1.0");
 const reviewer = artifact("agent_extensions/reviewer", "removed", "0.9.0", { fileCount: 1 });
 const kept = artifact("agent_extensions/code-review", "unchanged", "1.4.0");
 
-export const uninstallWithRetainedReference = makeOperationResolution({
+export const uninstallWithRetainedReference = makeOperationResult({
   name: "Uninstall extensions",
   description: Option.none(),
   mode: "apply",
@@ -130,7 +130,7 @@ const triage = artifact("agent_extensions/triage", "updated", "2.0.1", {
   agents: ["claude-code", "codex", "cursor"],
 });
 
-export const verboseUpdate = makeOperationResolution({
+export const verboseUpdate = makeOperationResult({
   name: "Update extensions",
   description: Option.none(),
   mode: "apply",
@@ -142,7 +142,7 @@ export const verboseUpdate = makeOperationResolution({
       label: "@acme/skills/triage",
       state: "committed",
       artifact: triage,
-      agentOutcomes: [
+      agentOutputStatuses: [
         {
           extensionType: "skill",
           name: "triage",

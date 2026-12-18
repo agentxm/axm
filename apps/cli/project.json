@@ -121,7 +121,7 @@
         "{projectRoot}/scripts/generate-e2e-extension-matrix.ts",
         "{projectRoot}/scripts/generation.ts",
         "{workspaceRoot}/packages/core/extension-model/src/unstable/extensions/common.ts",
-        "{workspaceRoot}/packages/core/workspace-kernel/src/agent-adapters/configured-agent-outcomes.ts",
+        "{workspaceRoot}/packages/core/workspace-kernel/src/agent-adapters/agent-output-statuses.ts",
         "{workspaceRoot}/.prettierrc.json",
         "toolchain",
         {

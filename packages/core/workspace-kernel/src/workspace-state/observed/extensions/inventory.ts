@@ -5,16 +5,13 @@ import {
   type NativeLocationOutcome,
 } from "../../../locations/index.js";
 import * as Schema from "effect/Schema";
-import {
-  ConfiguredAgentOutcomeSchema,
-  type ConfiguredAgentOutcome,
-} from "../../../operations/index.js";
+import { AgentOutputStatusSchema, type AgentOutputStatus } from "../../../operations/index.js";
 import { WorkspaceRecordRowSchema, type WorkspaceRecordRow } from "../records.js";
 export { ExtensionInventoryLifecycleSchema } from "../records.js";
 
 export const ExtensionInventoryRowSchema = Schema.Struct({
   ...WorkspaceRecordRowSchema.fields,
-  agentOutcomes: Schema.Array(ConfiguredAgentOutcomeSchema),
+  agentOutputStatuses: Schema.Array(AgentOutputStatusSchema),
   inspectionDiagnostics: Schema.optionalKey(Schema.Array(Schema.String)),
   inspectionState: Schema.optionalKey(Schema.Literals(["complete", "partial", "not-applicable"])),
   nativeLocations: Schema.optionalKey(Schema.Array(NativeLocationOutcomeSchema)),
@@ -51,7 +48,7 @@ export const matchesInventoryAgents = (
 export const projectExtensionInventory = (
   rows: ReadonlyArray<WorkspaceRecordRow>,
   overlay: {
-    readonly outcomes: (row: WorkspaceRecordRow) => ReadonlyArray<ConfiguredAgentOutcome>;
+    readonly outcomes: (row: WorkspaceRecordRow) => ReadonlyArray<AgentOutputStatus>;
     readonly nativeLocations?: (
       row: WorkspaceRecordRow,
     ) => ReadonlyArray<NativeLocationOutcome> | undefined;
@@ -68,7 +65,7 @@ export const projectExtensionInventory = (
         ];
         return {
           ...row,
-          agentOutcomes: overlay.outcomes(row),
+          agentOutputStatuses: overlay.outcomes(row),
           ...(nativeLocations === undefined
             ? {}
             : {

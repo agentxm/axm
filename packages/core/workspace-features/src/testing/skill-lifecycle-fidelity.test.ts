@@ -181,7 +181,7 @@ describe("Skill lifecycle fidelity", () => {
                 return yield* UpdateExtensions.previewOrApply(
                   candidate,
                   preapprovedPlanExecution,
-                ).pipe(Effect.map((result) => result.resolution));
+                ).pipe(Effect.map((result) => result.operationResult));
               }),
             );
             expect(deriveOperationOutcome(updated), JSON.stringify(updated)).toBe("applied");

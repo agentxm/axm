@@ -7,7 +7,7 @@ import { withArgvTracking } from "../../cli-runtime/index.js";
 import { discardModifiedFlag } from "../../cli-flags/index.js";
 import { scopeFlag } from "../../cli-flags/scope-flag.js";
 import { failureToAppError } from "../../app-error/conversions.js";
-import { withProjectionOutputPosture, withRuntime, withWorkspace } from "../../runtime.js";
+import { withManagedOutputOverrides, withRuntime, withWorkspace } from "../../runtime.js";
 import {
   previewCapabilityFlag,
   previewableCapabilities,
@@ -31,7 +31,7 @@ export const uninstallCommand = Command.make(
     Effect.fromResult(resolveRootUninstallIntent(source)).pipe(
       Effect.mapError(failureToAppError),
       Effect.flatMap(() => handleUninstall({ source, preview }).pipe(withWorkspace(scope))),
-      withProjectionOutputPosture({ discardModified }),
+      withManagedOutputOverrides({ discardModified }),
       withRuntime(),
     ),
 ).pipe(

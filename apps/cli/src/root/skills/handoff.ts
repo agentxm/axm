@@ -12,7 +12,7 @@ import { agentFlag } from "../../cli-flags/index.js";
 import { scopeFlag } from "../../cli-flags/scope-flag.js";
 import { withArgvTracking } from "../../cli-runtime/index.js";
 import { failureToAppError } from "../../app-error/conversions.js";
-import { emitOperationResolution } from "../../operation-output.js";
+import { emitOperationResult } from "../../operation-output.js";
 import { withOperationLifecycle } from "../../operation-lifecycle.js";
 import { withRuntime } from "../../runtime.js";
 import { withFirstUse } from "../shared/first-use.js";
@@ -48,7 +48,7 @@ export const handleHandoff = (
       const result = yield* HandoffSkills.previewOrApply(candidate, execution).pipe(
         Effect.mapError(failureToAppError),
       );
-      yield* emitOperationResolution(result, { recovery });
+      yield* emitOperationResult(result, { recovery });
     }),
   );
 

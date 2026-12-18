@@ -10,7 +10,7 @@ import { makeAbsolutePath } from "@agentxm/extension-model/unstable/path-types";
 import {
   WorkspaceRecords,
   resolveProjectWorkspaceLayout,
-  type ConfiguredRecordRow,
+  type DirectRecordRow,
 } from "../workspace-state/index.js";
 import { WorkspaceReadTest, configuredRow, handle } from "../workspace-state/testing.js";
 import { listMaterializableFromDisk } from "./manager-kit.js";
@@ -35,7 +35,7 @@ describe("materializable refs from disk", () => {
   /** List `type` refs from `configured` in a fresh project workspace prepared by `prepare`. */
   const listFromDisk = <T extends "skill">(
     type: T,
-    configured: Readonly<Record<string, ConfiguredRecordRow>>,
+    configured: Readonly<Record<string, DirectRecordRow>>,
     prepare: (baseDir: string) => void = () => undefined,
   ) =>
     Effect.acquireUseRelease(

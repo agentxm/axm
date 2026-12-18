@@ -8,7 +8,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 
 import { defineSpecification } from "@agentxm/specification-metadata";
-import { ProjectionOutputPosture } from "@agentxm/workspace-kernel/projection";
+import { ManagedOutputOverrides } from "@agentxm/workspace-kernel/projection";
 
 import { makeConfigurationFixture, type ConfigurationFixture } from "../testing.js";
 import { applyInstructionsRequest } from "./test-helpers.js";
@@ -177,13 +177,13 @@ describe("Enabling instruction-file management", () => {
             expect(outcome).toMatchObject({
               candidate: { blocked: { _tag: "Some" } },
               outcome: "blocked",
-              resolution: {
+              operationResult: {
                 blocking: { class: "precondition-unmet", causeCode: "conflict" },
               },
             });
             expect(
-              "resolution" in outcome
-                ? outcome.resolution.units.filter((unit) => unit.state === "committed")
+              "operationResult" in outcome
+                ? outcome.operationResult.units.filter((unit) => unit.state === "committed")
                 : undefined,
             ).toEqual([]);
             expect(fixture.snapshot()).toEqual(before);
@@ -213,7 +213,7 @@ describe("Enabling instruction-file management", () => {
                 action: "enable",
                 fileName: "AGENTS.md",
                 gitignoreAliases: false,
-              }).pipe(Effect.provideService(ProjectionOutputPosture, { replaceUnrecorded }));
+              }).pipe(Effect.provideService(ManagedOutputOverrides, { replaceUnrecorded }));
 
               if (replaceUnrecorded) {
                 expect(outcome).toMatchObject({ outcome: "applied" });

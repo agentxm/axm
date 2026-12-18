@@ -22,8 +22,8 @@ export const runAgentsAdd = (request: AddConfiguredAgentsRequest, mode: "apply" 
   Effect.gen(function* () {
     const candidate = yield* ConfigureAgents.add.prepare(request);
     if (candidate._tag === "Unchanged") return candidate;
-    const resolution = yield* ConfigureAgents.add.previewOrApply(candidate, execution(mode));
-    return { candidate, resolution, outcome: deriveOperationOutcome(resolution) };
+    const operationResult = yield* ConfigureAgents.add.previewOrApply(candidate, execution(mode));
+    return { candidate, operationResult, outcome: deriveOperationOutcome(operationResult) };
   });
 
 export const runAgentsRemove = (
@@ -33,6 +33,9 @@ export const runAgentsRemove = (
   Effect.gen(function* () {
     const candidate = yield* ConfigureAgents.remove.prepare(request);
     if (candidate._tag === "Unchanged") return candidate;
-    const resolution = yield* ConfigureAgents.remove.previewOrApply(candidate, execution(mode));
-    return { candidate, resolution, outcome: deriveOperationOutcome(resolution) };
+    const operationResult = yield* ConfigureAgents.remove.previewOrApply(
+      candidate,
+      execution(mode),
+    );
+    return { candidate, operationResult, outcome: deriveOperationOutcome(operationResult) };
   });

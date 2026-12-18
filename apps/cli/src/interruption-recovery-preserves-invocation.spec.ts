@@ -64,7 +64,7 @@ describe("Interruption recovery", () => {
               plannedUnits: [{ id: "skill:review", label: "review", state: "ready" }],
               phase: "apply",
               startedUnitIds: ["skill:review"],
-              resolved: [],
+              completedSteps: [],
               restoresOnFailure: false,
             });
             yield* Deferred.succeed(started, undefined);

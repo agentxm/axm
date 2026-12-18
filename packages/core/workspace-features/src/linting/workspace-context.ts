@@ -19,9 +19,9 @@ import type {
   AgentOutputInventory,
   WorkspaceOwnershipIssue,
   InstructionProjectionSnapshot,
-  ProjectionInvariantFact,
+  ManagedOutputFact,
   ProjectionIoFailed,
-  ProjectionOutputObservation,
+  ManagedOutputDigestObservation,
 } from "@agentxm/workspace-kernel/projection";
 import type {
   CanonicalObservation,
@@ -67,7 +67,7 @@ export interface WorkspaceRuleContext {
   readonly axmDirExists: Effect.Effect<boolean>;
   readonly instructions?: WorkspaceInstructionAccessor;
   /** Read-back currency for aggregate managed output units. */
-  readonly projections?: WorkspaceProjectionsAccessor;
+  readonly managedOutputs?: WorkspaceManagedOutputsAccessor;
   /**
    * Recorded projection units compared with the bytes AXM last wrote. A unit
    * that is absent, or whose region is absent or malformed, is not listed; a
@@ -75,7 +75,7 @@ export interface WorkspaceRuleContext {
    * hiding the other units.
    */
   readonly projectionOutputs?: Effect.Effect<
-    ReadonlyArray<Result.Result<ProjectionOutputObservation, ProjectionIoFailed>>
+    ReadonlyArray<Result.Result<ManagedOutputDigestObservation, ProjectionIoFailed>>
   >;
   /**
    * AXM fences outside the region vocabulary in the files that carry regions;
@@ -92,7 +92,7 @@ export interface WorkspaceRuleContext {
     ReadonlyArray<{
       readonly name: string;
       readonly enabled: boolean;
-      readonly implicit: boolean;
+      readonly packOnly: boolean;
       readonly observation: ConfiguredExtensionObservation;
     }>,
     WorkspaceHealthFailure
@@ -167,9 +167,9 @@ export interface UnknownAxmFence {
  *
  * @experimental This API is unstable and may change without notice.
  */
-export interface WorkspaceProjectionsAccessor {
+export interface WorkspaceManagedOutputsAccessor {
   /** One shared evaluation of output-derived intrinsic projection facts. */
-  readonly facts: Effect.Effect<ReadonlyArray<ProjectionInvariantFact>>;
+  readonly facts: Effect.Effect<ReadonlyArray<ManagedOutputFact>>;
 }
 
 /**

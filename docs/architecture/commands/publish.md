@@ -41,7 +41,7 @@ identity; sources owns bounded filesystem discovery and rule provenance.
 Publishing resolves one immutable selection snapshot for archive encoding,
 preview, Git source assessment, and final revalidation. Entry kinds remain part
 of source review, including paths present only in HEAD. Selection never changes
-acquisition, full materialization integrity, import, fork, or projections.
+acquisition, full materialization integrity, import, fork, or managed outputs.
 
 A source switch compares the source's resolved distribution with the actual
 Registry installation. Distribution identity canonicalizes implied parents and
@@ -84,7 +84,7 @@ lint does not change this distribution contract. See [Skills](../extensions/skil
 
 ## Non-responsibilities
 
-Publish does not repair installed state, reconcile projections, change an
+Publish does not repair installed state, reconcile managed outputs, change an
 extension's local authority, treat local lint configuration as registry policy,
 infer publication intent from unpublished authored changes, or reconstruct a
 release from mutable installed external content.

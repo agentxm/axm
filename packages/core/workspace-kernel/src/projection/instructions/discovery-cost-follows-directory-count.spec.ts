@@ -8,7 +8,7 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import { CanonicalNativePathLive } from "../../locations/live.js";
 import { NativePlatformTest } from "../../locations/testing.js";
-import { observeInstructionProjection, type InstructionProjectionRows } from "../index.js";
+import { observeInstructionProjection, type InstructionManagedOutputRows } from "../index.js";
 
 export const specification = defineSpecification({
   requirement: "workspace/instructions/discovery-cost-follows-directory-count",
@@ -37,7 +37,7 @@ export const specification = defineSpecification({
   ],
 });
 
-const NO_ROWS: InstructionProjectionRows = new Map();
+const NO_ROWS: InstructionManagedOutputRows = new Map();
 
 interface Fixture {
   readonly root: string;

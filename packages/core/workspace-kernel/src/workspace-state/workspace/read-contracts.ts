@@ -196,7 +196,7 @@ export interface WorkspaceRecordsService {
       })
     | undefined
   >;
-  /** Lifecycle records without configured-agent outcomes. */
+  /** Lifecycle records without agent output statuses. */
   readonly rows: (type: InstallableExtensionType) => RecordsRead<ReadonlyArray<WorkspaceRecordRow>>;
 }
 

@@ -6,8 +6,8 @@ import * as Effect from "effect/Effect";
  * cannot drift apart.
  */
 import * as Option from "effect/Option";
-import type { ProjectionDigest, RecordedProjectionRow } from "../workspace-state/index.js";
-import { projectionIsCurrent, projectionOutputDigest } from "./generation.js";
+import type { ProjectionDigest, RecordedManagedOutputRow } from "../workspace-state/index.js";
+import { projectionIsCurrent, managedOutputDigest } from "./generation.js";
 
 /** How the bytes a write replaces compare with what AXM last wrote there. */
 export type WholeFileLastWrite = "matches" | "modified" | "unrecorded" | "absent";
@@ -28,18 +28,18 @@ export type WholeFileDecision =
  * lags never reports an unedited file as modified.
  */
 export const recordedOutputComparison = (
-  recorded: RecordedProjectionRow,
+  recorded: RecordedManagedOutputRow,
   bytes: string,
   rendered: string,
 ): Effect.Effect<"matches" | "modified"> =>
   Effect.gen(function* (): Effect.fn.Return<"matches" | "modified"> {
-    return bytes === rendered || (yield* projectionOutputDigest(bytes)) === recorded.row.output
+    return bytes === rendered || (yield* managedOutputDigest(bytes)) === recorded.row.output
       ? "matches"
       : "modified";
   });
 
 interface WholeFileInputs {
-  readonly recorded: Option.Option<RecordedProjectionRow>;
+  readonly recorded: Option.Option<RecordedManagedOutputRow>;
   readonly gen: ProjectionDigest;
   readonly bytes: Option.Option<string>;
   readonly rendered: string;

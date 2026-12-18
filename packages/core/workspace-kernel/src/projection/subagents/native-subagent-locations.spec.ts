@@ -12,7 +12,7 @@ import {
   compileSubagentImplementation,
   decideOutputDeletion,
   decideWholeFileWrite,
-  projectionOutputDigest,
+  managedOutputDigest,
   subagentProjectionGeneration,
   type SubagentGenerationArgs,
   type SubagentProvenance,
@@ -27,10 +27,10 @@ import {
 } from "../../agent-adapters/index.js";
 import { NativeWriteAuthorityPermissive } from "../../agent-adapters/testing.js";
 import {
-  ProjectionUnitPathSchema,
+  ManagedOutputPathSchema,
   type ProjectionDigest,
-  type ProjectionUnitPath,
-  type RecordedProjectionRow,
+  type ManagedOutputPath,
+  type RecordedManagedOutputRow,
 } from "../../workspace-state/index.js";
 
 export const specification = defineSpecification({
@@ -74,10 +74,10 @@ const projection = (
   path: Path.Path,
   options: { readonly replaceUnrecorded?: boolean } = {},
 ) => {
-  const rows = new Map<ProjectionUnitPath, RecordedProjectionRow>();
+  const rows = new Map<ManagedOutputPath, RecordedManagedOutputRow>();
   // Every path this in-memory owner sees is spelled from the same root.
   const unit = (filePath: string) =>
-    ProjectionUnitPathSchema.make(
+    ManagedOutputPathSchema.make(
       path.relative(root, path.resolve(root, filePath)).split(path.sep).join("/"),
     );
   const generation = (
@@ -125,7 +125,7 @@ const projection = (
           const bytes = rendered.get(target.path);
           if (bytes !== undefined && (target.decision === "write" || target.decision === "record"))
             rows.set(unit(target.path), {
-              row: { gen, output: yield* projectionOutputDigest(bytes) },
+              row: { gen, output: yield* managedOutputDigest(bytes) },
               stale: false,
             });
         }

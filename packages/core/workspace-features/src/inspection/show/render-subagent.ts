@@ -18,7 +18,7 @@ import {
   WorkspaceLocation,
 } from "@agentxm/workspace-kernel/workspace-state";
 
-import { ConfiguredAgentReasonCodeSchema } from "@agentxm/workspace-kernel/operations";
+import { AgentOutputReasonCodeSchema } from "@agentxm/workspace-kernel/operations";
 import { ExtensionNotInstalled, WorkspaceInspectionFailed } from "../errors.js";
 import { LocalInspection } from "./local-inspection.js";
 
@@ -35,7 +35,7 @@ export const SubagentRenderResultSchema = Schema.Struct({
   status: Schema.Literals(["rendered", "unsupported"]),
   mode: Schema.optionalKey(Schema.Literals(["portable", "customized", "native"])),
   nativeName: Schema.optionalKey(Schema.String),
-  reasonCode: Schema.optionalKey(ConfiguredAgentReasonCodeSchema),
+  reasonCode: Schema.optionalKey(AgentOutputReasonCodeSchema),
   reason: Schema.optionalKey(Schema.String),
   sourceDependencies: Schema.Array(Schema.String),
   artifacts: Schema.Array(Schema.Struct({ path: Schema.String, content: Schema.String })),

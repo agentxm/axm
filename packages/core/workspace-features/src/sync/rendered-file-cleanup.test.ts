@@ -17,7 +17,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import {
   CodingAgentRepository,
-  projectionOutputDigest,
+  managedOutputDigest,
   WorkspaceInvariantFacts,
   type CodingAgentRepositoryService,
   type AgentOutputAuthority,
@@ -25,7 +25,7 @@ import {
 import { runWorkspaceTransaction } from "@agentxm/workspace-kernel/settlement/testing";
 import {
   LOCKFILE_VERSION,
-  ProjectionUnitPathSchema,
+  ManagedOutputPathSchema,
   type Lockfile,
 } from "@agentxm/workspace-kernel/workspace-state";
 
@@ -49,8 +49,8 @@ const recordedSubagents = (rows: Readonly<Record<string, string>>): Effect.Effec
             yield* Effect.forEach(Object.entries(rows), ([unit, bytes]) =>
               Effect.gen(function* () {
                 return [
-                  ProjectionUnitPathSchema.make(unit),
-                  { output: yield* projectionOutputDigest(bytes) },
+                  ManagedOutputPathSchema.make(unit),
+                  { output: yield* managedOutputDigest(bytes) },
                 ] as const;
               }),
             ),
@@ -345,8 +345,8 @@ describe("cleanupManagedArtifactsForRemovedAgents MCP and hook artifacts", () =>
           }).pipe(
             Effect.provide(layer),
             Effect.provideService(WorkspaceInvariantFacts, {
-              projectionFacts: Effect.succeed([]),
-              projectionFactsForGraph: () => Effect.succeed([]),
+              managedOutputFacts: Effect.succeed([]),
+              managedOutputFactsForGraph: () => Effect.succeed([]),
             }),
           );
           expect(artifact.references).toContainEqual(

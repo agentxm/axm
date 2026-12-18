@@ -1,7 +1,7 @@
 import * as Effect from "effect/Effect";
 import {
-  projectionFactHasInvalidOwnership,
-  type ProjectionInvariantFact,
+  managedOutputFactHasInvalidOwnership,
+  type ManagedOutputFact,
 } from "@agentxm/workspace-kernel/projection";
 import type { WorkspaceRuleContext } from "../../workspace-context.js";
 import type { AdvisoryRule, LintFinding } from "@agentxm/extension-content/lint";
@@ -21,15 +21,15 @@ export const projectionOwnershipValidRule: AdvisoryRule<WorkspaceRuleContext> = 
   severity: "error",
   check: (context) =>
     Effect.gen(function* () {
-      if (context.projections === undefined) return EMPTY_LINT_FINDINGS;
-      return findingsForProjectionOwnership(yield* context.projections.facts);
+      if (context.managedOutputs === undefined) return EMPTY_LINT_FINDINGS;
+      return findingsForProjectionOwnership(yield* context.managedOutputs.facts);
     }),
 };
 
 const findingsForProjectionOwnership = (
-  facts: ReadonlyArray<ProjectionInvariantFact>,
+  facts: ReadonlyArray<ManagedOutputFact>,
 ): ReadonlyArray<LintFinding> =>
-  facts.filter(projectionFactHasInvalidOwnership).map((fact) => ({
+  facts.filter(managedOutputFactHasInvalidOwnership).map((fact) => ({
     kind: "advisory",
     ruleId: RULE_ID,
     severity: "error",

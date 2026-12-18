@@ -42,21 +42,21 @@ import {
   applyProjectionPlans,
   observeObservedPlans,
   observeProjectionPlans,
-  makeProjectionInvariantFact,
+  makeManagedOutputFact,
   observeInstructionProjection,
   readInstructionRows,
   reconcileInstructionAliases,
   recordInstructionCopiesBeforeSourceWrite,
-  projectionFactRequiresReconciliation,
+  managedOutputFactRequiresReconciliation,
   resolveInstructionsConfig,
   instructionReconciliationReadiness,
   instructionProjectionEffects,
   instructionProjectionRecordsRows,
   instructionProjectionNativeLocations,
   instructionProjectionIsCurrent,
-  ProjectionOutputPosture,
+  ManagedOutputOverrides,
   type ExpectedProjectionNames,
-  type ProjectionInvariantFact,
+  type ManagedOutputFact,
 } from "../projection/index.js";
 import { syncInlineMcpServerToAgents, type NativeWriteAuthority } from "../agent-adapters/index.js";
 import type { ManagerRequirements } from "../materialization/index.js";
@@ -88,7 +88,7 @@ import {
   formatDesiredIdentity,
   AcceptedResolutionWriter,
   DesiredStateReader,
-  ConfiguredAgentOutcomesProvider,
+  AgentOutputStatusProvider,
   WorkspaceRecords,
   WorkspaceLocation,
   settingsDisplayPath,
@@ -168,7 +168,7 @@ export type SyncStepRequirements =
   | SettingsReader
   | WorkspaceLocation
   | CodingAgentRepository
-  | ConfiguredAgentOutcomesProvider
+  | AgentOutputStatusProvider
   | WorkspaceRecords;
 
 // Deliberately duplicated from the CLI-destined renderer helper: a feature
@@ -182,15 +182,14 @@ const count = (n: number, singular: string, plural?: string): string =>
 // Projection-fact queries
 // -----------------------------------------------------------------------------
 
-const projectionFactsNeedReconciliation = (
-  facts: ReadonlyArray<ProjectionInvariantFact>,
-): boolean => facts.some(projectionFactRequiresReconciliation);
+const managedOutputFactsNeedReconciliation = (facts: ReadonlyArray<ManagedOutputFact>): boolean =>
+  facts.some(managedOutputFactRequiresReconciliation);
 
 const projectionDivergenceLabel = (
   label: string,
-  facts: ReadonlyArray<ProjectionInvariantFact>,
+  facts: ReadonlyArray<ManagedOutputFact>,
 ): string => {
-  const violations = facts.filter(projectionFactRequiresReconciliation);
+  const violations = facts.filter(managedOutputFactRequiresReconciliation);
   const statuses = Array.from(
     new Set(violations.map(({ observation }) => observation.status)),
   ).join(", ");
@@ -198,7 +197,7 @@ const projectionDivergenceLabel = (
 };
 
 const managedRegionsForFacts = (
-  facts: ReadonlyArray<ProjectionInvariantFact>,
+  facts: ReadonlyArray<ManagedOutputFact>,
 ): ReadonlyArray<JobStepManagedRegion> =>
   facts.flatMap(({ subject }) =>
     subject.owner === undefined
@@ -216,7 +215,7 @@ const managedRegionsForFacts = (
 /** A shared output can expose retained contributors that need no acquisition step. */
 const retainedProjectionExposure = Effect.fn("Sync.retainedProjectionExposure")(function* (
   types: ReadonlyArray<"hook" | "rule" | "knowledge">,
-  facts: ReadonlyArray<ProjectionInvariantFact>,
+  facts: ReadonlyArray<ManagedOutputFact>,
   nativeLocations: ReadonlyArray<NativeLocationOutcome>,
   adapter: StepFailureConversionService,
   proposedRefs: ReadonlyArray<ExtensionRef> = [],
@@ -288,10 +287,10 @@ const strongestLastWrite = (
 
 /** One file target per path a region rewrite touches, flagged when a region there was edited. */
 const projectionFileTargets = (
-  facts: ReadonlyArray<ProjectionInvariantFact>,
+  facts: ReadonlyArray<ManagedOutputFact>,
 ): ReadonlyArray<JobStepArtifactTarget> => {
   const byPath = new Map<string, Array<JobStepLastWrite | undefined>>();
-  for (const { subject } of facts.filter(projectionFactRequiresReconciliation)) {
+  for (const { subject } of facts.filter(managedOutputFactRequiresReconciliation)) {
     const path = subject.path.split("#", 1)[0] ?? subject.path;
     byPath.set(path, [...(byPath.get(path) ?? []), subject.lastWrite]);
   }
@@ -420,7 +419,7 @@ export const collectKnowledgeStep: (args: {
   readonly adapter: StepFailureConversionService;
   readonly deferPreview?: boolean;
   readonly prepared?: Effect.Success<ReturnType<KnowledgeManagerService["prepareProjection"]>>;
-  readonly facts?: ReadonlyArray<ProjectionInvariantFact>;
+  readonly facts?: ReadonlyArray<ManagedOutputFact>;
 }) => Effect.Effect<
   Option.Option<PlannedJobStep<SyncStepRequirements>>,
   WorkspaceSettingsReadFailure,
@@ -453,7 +452,7 @@ export const collectKnowledgeStep: (args: {
   const facts =
     preparedResult === undefined
       ? (args.facts ?? [])
-      : preparedResult.success.map((unit) => makeProjectionInvariantFact(unit, location.scope));
+      : preparedResult.success.map((unit) => makeManagedOutputFact(unit, location.scope));
   const previewResult =
     args.deferPreview === true
       ? undefined
@@ -495,7 +494,7 @@ export const collectKnowledgeStep: (args: {
     path: instructionFile,
     scope: location.scope,
     change:
-      (preview?.changed ?? projectionFactsNeedReconciliation(facts)) ? "updated" : "unchanged",
+      (preview?.changed ?? managedOutputFactsNeedReconciliation(facts)) ? "updated" : "unchanged",
     managedRegions: managedRegionsForFacts(facts),
     nativeLocations: combineNativeLocationOutcomes([
       ...(preview?.nativeLocations ?? []),
@@ -609,7 +608,7 @@ export const collectCleanupPlan: (args: {
   | DesiredStateReader
   | NativeWriteAuthority
   | NativeEntryRemoval
-  | ConfiguredAgentOutcomesProvider
+  | AgentOutputStatusProvider
   | WorkspaceRecords
   | LockfileReader
 > = Effect.fn("Sync.collectCleanupPlan")(function* (args) {
@@ -629,7 +628,7 @@ export const collectCleanupPlan: (args: {
         }),
       ),
     ));
-  const { discardModified } = yield* ProjectionOutputPosture;
+  const { discardModified } = yield* ManagedOutputOverrides;
   const preview = yield* reconcileAgentOutputs({
     authority,
     desiredAgentIds,
@@ -770,14 +769,14 @@ export const collectCleanupStep = (
 /** Plan the hook reconciliation step when needed, adapting observed failures for the operation. */
 export const collectHooksStep = Effect.fn("Sync.collectHooksStep")(function* (args: {
   readonly proposedRefs?: ReadonlyArray<ExtensionRef>;
-  readonly facts: ReadonlyArray<ProjectionInvariantFact>;
+  readonly facts: ReadonlyArray<ManagedOutputFact>;
   readonly adapter: StepFailureConversionService;
   readonly prepared?: PreparedHookProjection;
 }) {
   const facts = args.facts;
   const manager = yield* HookManager;
   const location = yield* WorkspaceLocation;
-  if (args.prepared === undefined && !projectionFactsNeedReconciliation(facts))
+  if (args.prepared === undefined && !managedOutputFactsNeedReconciliation(facts))
     return Option.none<PlannedJobStep<SyncStepRequirements>>();
   const proposedResult =
     args.prepared === undefined
@@ -792,22 +791,22 @@ export const collectHooksStep = Effect.fn("Sync.collectHooksStep")(function* (ar
     });
   }
   const proposed = proposedResult?.success;
-  const agentOutcomes =
-    args.prepared?.agentOutcomes ??
-    (manager.configuredAgentOutcomes === undefined
+  const agentOutputStatuses =
+    args.prepared?.agentOutputStatuses ??
+    (manager.agentOutputStatuses === undefined
       ? []
-      : yield* manager.configuredAgentOutcomes("projected"));
+      : yield* manager.agentOutputStatuses("projected"));
   const artifact = {
     path: "managed hook projections",
     scope: location.scope,
     change: (
       proposed === undefined
-        ? projectionFactsNeedReconciliation(facts)
+        ? managedOutputFactsNeedReconciliation(facts)
         : proposed.some(({ nativeLocations }) => nativeLocations?.some(isNativeMutation))
     )
       ? "updated"
       : "unchanged",
-    agentOutcomes,
+    agentOutputStatuses,
     managedRegions: managedRegionsForFacts(facts),
     nativeLocations: combineNativeLocationOutcomes(
       proposed === undefined
@@ -815,7 +814,7 @@ export const collectHooksStep = Effect.fn("Sync.collectHooksStep")(function* (ar
         : proposed.flatMap((observation) => observation.nativeLocations ?? []),
     ),
   } satisfies JobStepArtifact;
-  const blocked = agentOutcomes.filter(({ outcome }) => outcome === "blocked");
+  const blocked = agentOutputStatuses.filter(({ outcome }) => outcome === "blocked");
   if (blocked.length > 0) {
     return Option.some<PlannedJobStep<SyncStepRequirements>>({
       key: SYNC_RECOVERY_IDS.hookProjections,
@@ -853,9 +852,9 @@ export const collectHooksStep = Effect.fn("Sync.collectHooksStep")(function* (ar
       else yield* applyProjectionPlans(args.prepared.plans);
       const nativeObservation = yield* manager.aggregateProjectionObservation;
       const currentOutcomes =
-        manager.configuredAgentOutcomes === undefined
+        manager.agentOutputStatuses === undefined
           ? []
-          : yield* manager.configuredAgentOutcomes("current");
+          : yield* manager.agentOutputStatuses("current");
       return {
         result: "success",
         message: "Synced agent hook settings",
@@ -864,7 +863,7 @@ export const collectHooksStep = Effect.fn("Sync.collectHooksStep")(function* (ar
           change: nativeObservation.nativeLocations?.some(isNativeMutation)
             ? "updated"
             : "unchanged",
-          agentOutcomes: currentOutcomes,
+          agentOutputStatuses: currentOutcomes,
           ...(nativeObservation.nativeLocations === undefined
             ? {}
             : { nativeLocations: nativeObservation.nativeLocations }),
@@ -889,8 +888,8 @@ export const collectInstructionPlan = Effect.fn("Sync.collectInstructionPlan")(f
   readonly newlyConfiguredAgentIds?: ReadonlyArray<string>;
   readonly nativeProjection?: NativeProjectionOptions;
   readonly prepared?: Effect.Success<ReturnType<RuleManagerService["prepareProjection"]>>;
-  readonly projectionFacts: ReadonlyArray<ProjectionInvariantFact>;
-  readonly knowledgeFacts?: ReadonlyArray<ProjectionInvariantFact>;
+  readonly managedOutputFacts: ReadonlyArray<ManagedOutputFact>;
+  readonly knowledgeFacts?: ReadonlyArray<ManagedOutputFact>;
   /** Native region writes already declared by preceding steps in this closure. */
   readonly precedingNativeLocations?: ReadonlyArray<NativeLocationOutcome>;
   readonly touchesRule: boolean;
@@ -909,11 +908,11 @@ export const collectInstructionPlan = Effect.fn("Sync.collectInstructionPlan")(f
       errorMessage: args.adapter.toStepFailure(preparedResult.failure).detail,
     });
   }
-  const projectionFacts =
+  const managedOutputFacts =
     preparedResult === undefined
-      ? args.projectionFacts
-      : preparedResult.success.map((unit) => makeProjectionInvariantFact(unit, location.scope));
-  const posture = yield* ProjectionOutputPosture;
+      ? args.managedOutputFacts
+      : preparedResult.success.map((unit) => makeManagedOutputFact(unit, location.scope));
+  const posture = yield* ManagedOutputOverrides;
   const overrides = {
     replaceUnrecorded: posture.replaceUnrecorded === true,
     discardModified: posture.discardModified === true,
@@ -928,22 +927,22 @@ export const collectInstructionPlan = Effect.fn("Sync.collectInstructionPlan")(f
         })
       : applyProjectionPlans(args.prepared);
   if (Option.isNone(config) || config.value === false) {
-    if (!args.touchesRule || !projectionFactsNeedReconciliation(projectionFacts))
+    if (!args.touchesRule || !managedOutputFactsNeedReconciliation(managedOutputFacts))
       return instructionPlan();
-    const targets = projectionFileTargets(projectionFacts);
+    const targets = projectionFileTargets(managedOutputFacts);
     const artifact = {
       path: targets[0]?.path ?? "managed Rules region",
       scope: location.scope,
       change: targets[0]?.change ?? "updated",
       targets,
-      managedRegions: managedRegionsForFacts(projectionFacts),
+      managedRegions: managedRegionsForFacts(managedOutputFacts),
       nativeLocations: combineNativeLocationOutcomes(
-        projectionFacts.flatMap((fact) => fact.observation.nativeLocations ?? []),
+        managedOutputFacts.flatMap((fact) => fact.observation.nativeLocations ?? []),
       ),
     } satisfies JobStepArtifact;
     const exposure = yield* retainedProjectionExposure(
       ["rule"],
-      projectionFacts,
+      managedOutputFacts,
       artifact.nativeLocations,
       args.adapter,
       args.proposedRefs,
@@ -959,7 +958,7 @@ export const collectInstructionPlan = Effect.fn("Sync.collectInstructionPlan")(f
     return instructionPlan({
       key: SYNC_RECOVERY_IDS.instructionReconcile,
       readiness: "ready",
-      label: projectionDivergenceLabel("managed Rules region", projectionFacts),
+      label: projectionDivergenceLabel("managed Rules region", managedOutputFacts),
       artifact,
       ...exposure,
       run: applyRules.pipe(
@@ -988,7 +987,7 @@ export const collectInstructionPlan = Effect.fn("Sync.collectInstructionPlan")(f
   const path = yield* Path.Path;
   const sourceLocations = [
     ...(args.touchesRule
-      ? projectionFacts.flatMap((fact) => fact.observation.nativeLocations ?? [])
+      ? managedOutputFacts.flatMap((fact) => fact.observation.nativeLocations ?? [])
       : []),
     ...(args.precedingNativeLocations ?? []),
   ];
@@ -1070,7 +1069,8 @@ export const collectInstructionPlan = Effect.fn("Sync.collectInstructionPlan")(f
   )).flat();
   const snapshot = { ...observed, eligibleTargets };
   const instructionEffects = instructionProjectionEffects(snapshot, sourceWrites);
-  const regionCurrent = !args.touchesRule || !projectionFactsNeedReconciliation(projectionFacts);
+  const regionCurrent =
+    !args.touchesRule || !managedOutputFactsNeedReconciliation(managedOutputFacts);
   const current =
     snapshot.status.missingSources.length === 0 &&
     regionCurrent &&
@@ -1097,7 +1097,7 @@ export const collectInstructionPlan = Effect.fn("Sync.collectInstructionPlan")(f
     });
   }
 
-  const ruleTargets = args.touchesRule ? projectionFileTargets(projectionFacts) : [];
+  const ruleTargets = args.touchesRule ? projectionFileTargets(managedOutputFacts) : [];
   const instructionTargets = [
     ...instructionEffects.map((effect) => ({
       ...effect,
@@ -1119,7 +1119,7 @@ export const collectInstructionPlan = Effect.fn("Sync.collectInstructionPlan")(f
     path: targets[0]?.path ?? resolvedConfig.fileName,
     scope: location.scope,
     change: targets[0]?.change ?? "updated",
-    managedRegions: args.touchesRule ? managedRegionsForFacts(projectionFacts) : [],
+    managedRegions: args.touchesRule ? managedRegionsForFacts(managedOutputFacts) : [],
     nativeLocations: combineNativeLocationOutcomes([
       // A retiring source may also retire its owned aliases. Their final
       // readback supplies evidence; they are not promised unchanged here.
@@ -1128,7 +1128,7 @@ export const collectInstructionPlan = Effect.fn("Sync.collectInstructionPlan")(f
           !unit.policyReasons.includes("instruction-propagation") ||
           ![unit.address.path, ...unit.aliases].some((route) => withdrawingRoutes.has(route)),
       ),
-      ...projectionFacts.flatMap((fact) => fact.observation.nativeLocations ?? []),
+      ...managedOutputFacts.flatMap((fact) => fact.observation.nativeLocations ?? []),
     ]),
     targets,
   } satisfies JobStepArtifact;
@@ -1142,7 +1142,7 @@ export const collectInstructionPlan = Effect.fn("Sync.collectInstructionPlan")(f
     if (!copiesInstructionContent)
       return yield* retainedProjectionExposure(
         ["rule"],
-        projectionFacts,
+        managedOutputFacts,
         artifact.nativeLocations,
         args.adapter,
         args.proposedRefs,
@@ -1150,13 +1150,13 @@ export const collectInstructionPlan = Effect.fn("Sync.collectInstructionPlan")(f
     // An alias exposes the entire instruction source, including the other owner's region.
     // The caller's planned facts are authoritative, including an empty Rule set.
     // Reading the current graph here loses Pack recovery's proposed members.
-    const ruleFacts = projectionFacts;
+    const ruleFacts = managedOutputFacts;
     const knowledgeFacts =
       args.knowledgeFacts ??
       (yield* (yield* KnowledgeManager).observedProjectionPlans(
         undefined,
         observeObservedPlans,
-      )).map((unit) => makeProjectionInvariantFact(unit, location.scope));
+      )).map((unit) => makeManagedOutputFact(unit, location.scope));
     return yield* retainedProjectionExposure(
       ["rule", "knowledge"],
       [...ruleFacts, ...knowledgeFacts],
@@ -1183,7 +1183,7 @@ export const collectInstructionPlan = Effect.fn("Sync.collectInstructionPlan")(f
   return instructionPlan({
     key: SYNC_RECOVERY_IDS.instructionReconcile,
     readiness: "ready",
-    label: projectionDivergenceLabel("instruction files", projectionFacts),
+    label: projectionDivergenceLabel("instruction files", managedOutputFacts),
     artifact,
     ...exposure,
     // Projection rows the step stages join the enclosing accepted-resolution

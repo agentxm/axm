@@ -10,49 +10,49 @@ import type { RecordsRead } from "../workspace/read-contracts.js";
 import type { WorkspaceLayout } from "../workspace/layout.js";
 import type { LockfileReadError } from "../desired/lockfile/errors.js";
 import type { SettingsReadError } from "../desired/settings/errors.js";
-import type { ActualHook } from "./extensions/hook.js";
-import type { ActualKnowledgeBundle } from "./extensions/knowledge.js";
-import type { ActualMcpServer } from "./extensions/mcp-server.js";
-import type { ActualPack } from "./extensions/pack.js";
+import type { ObservedHook } from "./extensions/hook.js";
+import type { ObservedKnowledgeBundle } from "./extensions/knowledge.js";
+import type { ObservedMcpServer } from "./extensions/mcp-server.js";
+import type { ObservedPack } from "./extensions/pack.js";
 import type { PackMemberBinding } from "./extensions/projection.js";
-import type { ActualRule } from "./extensions/rule.js";
-import type { ActualSkill } from "./extensions/skill.js";
-import type { ActualSubagent } from "./extensions/subagent.js";
+import type { ObservedRule } from "./extensions/rule.js";
+import type { ObservedSkill } from "./extensions/skill.js";
+import type { ObservedSubagent } from "./extensions/subagent.js";
 import { aggregateWorkspaceRecords, type WorkspaceRecordRow } from "./records.js";
 import type { WorkspaceReadModel } from "./service.js";
-import type { ActivationState, ExtensionKey } from "./types.js";
+import type { ActivationState, WorkspaceExtensionKey } from "./types.js";
 
-type ActualObservation =
-  | ActualSkill
-  | ActualMcpServer
-  | ActualSubagent
-  | ActualRule
-  | ActualHook
-  | ActualKnowledgeBundle
-  | ActualPack;
-interface InstalledFact {
-  readonly key: ExtensionKey;
-  readonly installationOrigin:
+type ObservedOccurrence =
+  | ObservedSkill
+  | ObservedMcpServer
+  | ObservedSubagent
+  | ObservedRule
+  | ObservedHook
+  | ObservedKnowledgeBundle
+  | ObservedPack;
+interface WorkspaceRecordFact {
+  readonly key: WorkspaceExtensionKey;
+  readonly membershipOrigin:
     | {
         readonly _tag: "direct";
         readonly declared: { readonly entry: { readonly source?: string | undefined } };
       }
     | { readonly _tag: "pack-member" };
   readonly activation: ActivationState;
-  readonly actual: ReadonlyArray<ActualObservation>;
+  readonly observed: ReadonlyArray<ObservedOccurrence>;
 }
 interface UnmanagedFact {
-  readonly key: ExtensionKey;
-  readonly actual: ActualObservation;
+  readonly key: WorkspaceExtensionKey;
+  readonly observed: ObservedOccurrence;
 }
 interface SubjectCells {
-  readonly installed: Effect.Effect<
-    ReadonlyArray<InstalledFact>,
+  readonly records: Effect.Effect<
+    ReadonlyArray<WorkspaceRecordFact>,
     SettingsReadError | LockfileReadError
   >;
   readonly packMemberRows: (
     bindings: ReadonlyArray<PackMemberBinding>,
-  ) => Effect.Effect<ReadonlyArray<InstalledFact>, SettingsReadError | LockfileReadError>;
+  ) => Effect.Effect<ReadonlyArray<WorkspaceRecordFact>, SettingsReadError | LockfileReadError>;
   readonly unmanaged: Effect.Effect<
     ReadonlyArray<UnmanagedFact>,
     SettingsReadError | LockfileReadError
@@ -80,13 +80,13 @@ const subjectCells = (
 };
 
 const observations = (
-  actuals: ReadonlyArray<ActualObservation>,
+  occurrences: ReadonlyArray<ObservedOccurrence>,
   relative: (absolute: string) => string,
   configured: ReadonlyArray<string>,
 ) => {
-  const sharedMcpLocations = actuals.flatMap((actual) => {
-    if (!("sharedLocation" in actual) || actual.sharedLocation === undefined) return [];
-    const unit = actual.sharedLocation;
+  const sharedMcpLocations = occurrences.flatMap((observed) => {
+    if (!("sharedLocation" in observed) || observed.sharedLocation === undefined) return [];
+    const unit = observed.sharedLocation;
     return [
       {
         ...unit,
@@ -97,15 +97,15 @@ const observations = (
   });
   return {
     ...(sharedMcpLocations.length === 0 ? {} : { sharedMcpLocations }),
-    observedAgents: actuals.flatMap((actual) =>
-      "agentId" in actual.origin ? [actual.origin.agentId] : [],
+    observedAgents: occurrences.flatMap((observed) =>
+      "agentId" in observed.origin ? [observed.origin.agentId] : [],
     ),
-    origins: actuals.map((actual) => actual.origin._tag),
-    paths: actuals.flatMap((actual) => {
+    origins: occurrences.map((observed) => observed.origin._tag),
+    paths: occurrences.flatMap((observed) => {
       const path =
-        actual.packageRoot ??
-        actual.contentRoot ??
-        ("configFile" in actual ? actual.configFile : undefined);
+        observed.packageRoot ??
+        observed.contentRoot ??
+        ("configFile" in observed ? observed.configFile : undefined);
       return path === undefined || path === null ? [] : [relative(path)];
     }),
   };
@@ -113,13 +113,13 @@ const observations = (
 
 const unexplainedLifecycle = (
   layout: Option.Option<WorkspaceLayout>,
-  key: ExtensionKey,
-  actual: ActualObservation,
+  key: WorkspaceExtensionKey,
+  observed: ObservedOccurrence,
   installRoot: InstallRootInventory,
   isWithin: (root: string, target: string) => boolean,
 ): Option.Option<"leftover" | "undeclared" | "unmanaged"> => {
   if (Option.isNone(layout)) return Option.some("unmanaged");
-  const packageLocation = actual.packageRoot ?? actual.contentRoot;
+  const packageLocation = observed.packageRoot ?? observed.contentRoot;
   if (packageLocation === undefined || packageLocation === null) return Option.some("unmanaged");
   // Retained package resources and inactive siblings are package contents,
   // not independently installed extensions.
@@ -127,7 +127,7 @@ const unexplainedLifecycle = (
     isWithin(candidate.path, packageLocation),
   );
   if (containing !== undefined) return containing.reached ? Option.none() : Option.some("leftover");
-  switch (actual.origin._tag) {
+  switch (observed.origin._tag) {
     case "canonical-axm-skill":
     case "canonical-axm-mcp-server":
     case "canonical-axm-subagent":
@@ -162,32 +162,32 @@ export const projectWorkspaceRecords = (
   },
 ): RecordsRead<ReadonlyArray<WorkspaceRecordRow>> =>
   Effect.gen(function* () {
-    const { installed, unmanaged } = yield* type === "mcp-server"
+    const { records, unmanaged } = yield* type === "mcp-server"
       ? scoped.mcpServers.connections(deps.graph)
       : Effect.gen(function* () {
           const subject = subjectCells(scoped, type);
-          const direct = yield* subject.installed;
+          const direct = yield* subject.records;
           const members = yield* subject.packMemberRows(
             packMemberBindings(deps.graph, scoped.scope, type),
           );
           const memberNames = new Set(members.map((row) => row.key.name));
           return {
-            installed: [...direct, ...members],
+            records: [...direct, ...members],
             unmanaged: (yield* subject.unmanaged).filter((row) => !memberNames.has(row.key.name)),
           };
         });
     const candidates: Array<WorkspaceRecordRow> = [];
-    for (const row of installed) {
-      const observed = observations(row.actual, deps.relative, deps.configuredAgents);
-      const directOrigin = row.installationOrigin._tag === "direct";
-      const source = directOrigin ? row.installationOrigin.declared.entry.source : undefined;
+    for (const row of records) {
+      const observed = observations(row.observed, deps.relative, deps.configuredAgents);
+      const directOrigin = row.membershipOrigin._tag === "direct";
+      const source = directOrigin ? row.membershipOrigin.declared.entry.source : undefined;
       candidates.push({
         scope: row.key.scope,
         type,
         name: row.key.name,
-        management: directOrigin ? "configured" : "implicit",
+        management: directOrigin ? "direct" : "pack",
         enabled: row.activation === "enabled",
-        installed: row.actual.length > 0,
+        installed: row.observed.length > 0,
         ...observed,
         configuredAgents: deps.configuredAgents,
         ...(source === undefined ? {} : { source }),
@@ -197,12 +197,12 @@ export const projectWorkspaceRecords = (
       const lifecycle = unexplainedLifecycle(
         scoped.layout,
         row.key,
-        row.actual,
+        row.observed,
         yield* deps.installRoot,
         deps.isWithin,
       );
       if (Option.isNone(lifecycle)) continue;
-      const observed = observations([row.actual], deps.relative, deps.configuredAgents);
+      const observed = observations([row.observed], deps.relative, deps.configuredAgents);
       candidates.push({
         scope: row.key.scope,
         type,

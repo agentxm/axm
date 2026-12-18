@@ -8,7 +8,7 @@ import * as Path from "effect/Path";
 
 import { NativeWriteAuthorityPermissive } from "../../agent-adapters/testing.js";
 import { WorkspaceReadTest } from "../../workspace-state/testing.js";
-import { ProjectionRowsTest } from "../../workspace-state/testing.js";
+import { ManagedOutputRowsTest } from "../../workspace-state/testing.js";
 import { applyInstructionSurfacePlans, planAggregateProjection } from "../index.js";
 
 export const specification = defineSpecification({
@@ -78,7 +78,7 @@ describe("native Hook instruction routing", () => {
             expect(yield* fs.readFileString(native)).toBe(nativeBefore);
           }).pipe(
             Effect.provide(
-              Layer.mergeAll(workspace, NativeWriteAuthorityPermissive, ProjectionRowsTest()),
+              Layer.mergeAll(workspace, NativeWriteAuthorityPermissive, ManagedOutputRowsTest()),
             ),
           );
         }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
@@ -120,7 +120,7 @@ describe("native Hook instruction routing", () => {
         );
       }).pipe(
         Effect.provide(
-          Layer.mergeAll(workspace, NativeWriteAuthorityPermissive, ProjectionRowsTest()),
+          Layer.mergeAll(workspace, NativeWriteAuthorityPermissive, ManagedOutputRowsTest()),
         ),
       );
     }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),

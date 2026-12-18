@@ -157,7 +157,7 @@ const kindOperations: ReadonlyArray<Allocation> = [
   ...kindOperation(
     "packs",
     [
-      "planSettledPack",
+      "planUnchangedPack",
       "prepareConfiguredPackIntent",
       "readProposedGraph",
       "selectPackGraph",

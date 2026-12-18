@@ -11,7 +11,7 @@ import { runWorkspaceTransaction, WorkspaceTransactionScopeTest } from "../settl
 import { readContainerReceipts } from "../locations/index.js";
 import { NativePlatformTest } from "../locations/testing.js";
 import { WorkspaceFileWriteLocksLive } from "../settlement/live.js";
-import { ProjectionDigestSchema, ProjectionUnitPathSchema } from "../workspace-state/index.js";
+import { ProjectionDigestSchema, ManagedOutputPathSchema } from "../workspace-state/index.js";
 import { WorkspaceReadTest } from "../workspace-state/testing.js";
 import { reconcileNativeManagedRegion, type NativeManagedRegionArgs } from "./index.js";
 import { NativeWriteAuthorityLive } from "./live.js";
@@ -33,7 +33,7 @@ const regionArgs = (
     nativeDirectoryInputs: { skillsDirectoryOverrides: {} },
     scope: "project",
     targetPath: `${root}/AGENTS.md`,
-    displayPath: ProjectionUnitPathSchema.make("AGENTS.md"),
+    displayPath: ManagedOutputPathSchema.make("AGENTS.md"),
     region,
     body,
     gen: ProjectionDigestSchema.make(`sha256:${"a".repeat(64)}`),

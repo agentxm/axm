@@ -10,7 +10,7 @@ import type {
   UnitState,
   UnitStateCounts,
   ArtifactChange,
-  ConfiguredAgentOutcome,
+  AgentOutputStatus,
 } from "@agentxm/workspace-kernel/operations";
 
 import type { Change, Mark, Tone } from "./doc.js";
@@ -312,20 +312,20 @@ export const artifactChange = (value: ArtifactChange): string => {
   }
 };
 
-export const agentOutcome = (value: ConfiguredAgentOutcome["outcome"]): string => {
+export const agentOutputStatusLabel = (value: AgentOutputStatus["outcome"]): string => {
   switch (value) {
     case "projected":
-      return "available";
+      return "output prepared";
     case "current":
-      return "already available";
+      return "output current";
     case "not-applicable":
-      return "not used by this agent";
+      return "not applicable";
     case "unsupported":
-      return "not supported by this agent";
+      return "unsupported";
     case "blocked":
-      return "not updated";
+      return "output blocked";
     case "failed":
-      return "update failed";
+      return "output failed";
     default:
       return unreachable(value);
   }

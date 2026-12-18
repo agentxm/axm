@@ -5,7 +5,7 @@ import {
   operationPresentation,
   recoveryPositional,
   recoverySwitch,
-  type OperationResolution,
+  type OperationResult,
 } from "@agentxm/workspace-kernel/operations";
 
 import { recordSkillInstalls } from "../../cli-runtime/index.js";
@@ -24,7 +24,7 @@ import {
 } from "@agentxm/workspace-kernel/resolution";
 import { toExtensionTypePlural } from "@agentxm/extension-model/unstable/extensions";
 
-import { emitNoOpOutcome, emitOperationResolution, retryCanHelp } from "../../operation-output.js";
+import { emitNoOpOutcome, emitOperationResult, retryCanHelp } from "../../operation-output.js";
 import { toAppError } from "../../app-error/conversions.js";
 import {
   makeConfirmationRecovery,
@@ -170,16 +170,16 @@ export const blockerSuggestions = (
 
 /** Fold the adapter's recovery commands into a refused outcome. */
 const withRecovery = (
-  resolution: OperationResolution,
+  operationResult: OperationResult,
   context: TargetedUpdatePublicContext | undefined,
   requestedSource: string,
-): OperationResolution => {
+): OperationResult => {
   const suggestions = blockerSuggestions(context, requestedSource);
   const escape = suggestions[0];
-  if (resolution.blocking === undefined || escape === undefined) return resolution;
+  if (operationResult.blocking === undefined || escape === undefined) return operationResult;
   return {
-    ...resolution,
-    blocking: { ...resolution.blocking, escape },
+    ...operationResult,
+    blocking: { ...operationResult.blocking, escape },
     suggestions,
   };
 };
@@ -203,14 +203,14 @@ const reportTargeted = (
   requestedSource: string,
 ) =>
   Effect.gen(function* () {
-    const { resolution, installedSkills } = yield* UpdateExtensions.previewOrApply(
+    const { operationResult, installedSkills } = yield* UpdateExtensions.previewOrApply(
       candidate,
       execution,
     );
     yield* recordSkillInstalls(installedSkills);
     const context = candidate.targetedContext;
-    const reported = withRecovery(resolution, context, requestedSource);
-    yield* emitOperationResolution(reported, {
+    const reported = withRecovery(operationResult, context, requestedSource);
+    yield* emitOperationResult(reported, {
       context: { subjectType: candidate.subjectType, sourceKind: "registry" },
       recovery,
       // A targeted update names one extension, so the invocation that

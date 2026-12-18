@@ -23,7 +23,7 @@ import type {
   McpEntryDialect,
 } from "@agentxm/extension-model/unstable/agent-capabilities";
 import type { McpInspectionError } from "./errors.js";
-import type { ConfiguredAgentOutcome } from "../../operations/index.js";
+import type { AgentOutputStatus } from "../../operations/index.js";
 import type { McpServerEntry } from "../../workspace-state/index.js";
 import {
   decodeMcpServerManifestAt,
@@ -104,8 +104,8 @@ export interface InspectDesiredMcpServerArgs {
 export interface DesiredMcpServerInspection {
   readonly inspections: ReadonlyArray<AgentMcpServerInspection>;
   readonly nativeLocations: ReadonlyArray<NativeLocationOutcome>;
-  /** The inspections restated in the workspace's per-agent outcome vocabulary. */
-  readonly outcomes: ReadonlyArray<ConfiguredAgentOutcome>;
+  /** The inspections restated in the workspace's agent output status vocabulary. */
+  readonly outcomes: ReadonlyArray<AgentOutputStatus>;
   /** Every configured agent either holds the expected entry or cannot represent it. */
   readonly current: boolean;
   /** Internal source-probe evidence. Public outcomes use only the owned safe reason. */
@@ -152,11 +152,11 @@ const signInStep = (agentId: string, name: string): string => {
 };
 
 /** A successful native write and a matching observation have the same host follow-up. */
-export const currentMcpProjection = (
+export const currentMcpOutput = (
   name: string,
   agentId: string,
   auth: McpServerEntry["auth"],
-): ConfiguredAgentOutcome => ({
+): AgentOutputStatus => ({
   extensionType: "mcp-server",
   name,
   agentId,
@@ -166,13 +166,13 @@ export const currentMcpProjection = (
   ...(auth?.type === "native-oauth" ? { manualActions: [signInStep(agentId, name)] } : {}),
 });
 
-/** What an inspection status means as a configured-agent outcome. */
+/** What an inspection status means as an agent output status. */
 const mcpInspectionOutcome = (args: {
   readonly name: string;
   readonly inspection: AgentMcpServerInspection;
   readonly auth?: McpServerEntry["auth"];
   readonly state: "projected" | "current";
-}): ConfiguredAgentOutcome => {
+}): AgentOutputStatus => {
   const { inspection } = args;
   if (
     args.state === "current" &&
@@ -180,7 +180,7 @@ const mcpInspectionOutcome = (args: {
     inspection.reason === undefined
   ) {
     return {
-      ...currentMcpProjection(args.name, inspection.agentId, args.auth),
+      ...currentMcpOutput(args.name, inspection.agentId, args.auth),
       ...(inspection.path.length === 0 ? {} : { path: inspection.path }),
     };
   }

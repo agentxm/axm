@@ -46,7 +46,7 @@ describe("Shared inventory contract", () => {
                 filter: "all",
                 count: 1,
                 totalCount: 1,
-                managementCounts: { configured: 1 },
+                managementCounts: { direct: 1 },
               });
               for (const oldKey of [
                 "configuredCount",
@@ -63,7 +63,7 @@ describe("Shared inventory contract", () => {
                   type,
                   name: "example",
                   scope: "project",
-                  management: "configured",
+                  management: "direct",
                   installed: true,
                   enabled: true,
                   source: { kind: "workspace" },
@@ -129,7 +129,7 @@ describe("Shared inventory contract", () => {
           locator: "@acme/skills/review",
           identity: "@acme/skills/review",
         },
-        agentOutcomes: [],
+        agentOutputStatuses: [],
       }),
     ).toThrow();
   });

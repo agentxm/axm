@@ -13,10 +13,10 @@ import type { LockfileReadError } from "../../desired/lockfile/errors.js";
 import type { SettingsReadError } from "../../desired/settings/errors.js";
 import type {
   ActivationState,
-  ExtensionKey,
+  WorkspaceExtensionKey,
   ExtensionStateReader,
-  InstallationOrigin,
-  InstalledPackRef,
+  MembershipOrigin,
+  PackMembershipRef,
   Scope,
 } from "../types.js";
 import { decodeExtensionNameSync } from "@agentxm/extension-model/unstable/extensions/common";
@@ -50,23 +50,23 @@ type _ActivationComplete = [Exclude<"enabled" | "disabled", ActivationState>] ex
 const _activationComplete = true as const satisfies _ActivationComplete;
 
 // ---------------------------------------------------------------------------
-// ExtensionKey: defaults TType to ExtensionType, narrows to a literal type
+// WorkspaceExtensionKey: defaults TType to ExtensionType, narrows to a literal type
 // ---------------------------------------------------------------------------
 
 const _skillKey = {
   scope: "project",
   type: "skill",
   name: decodeExtensionNameSync("some-skill"),
-} as const satisfies ExtensionKey<"skill">;
+} as const satisfies WorkspaceExtensionKey<"skill">;
 
 const _packKey = {
   scope: "user",
   type: "pack",
   name: decodeExtensionNameSync("team-pack"),
-} as const satisfies ExtensionKey<"pack">;
+} as const satisfies WorkspaceExtensionKey<"pack">;
 
 // ---------------------------------------------------------------------------
-// InstallationOrigin: tagged union with `direct` | `pack-member`
+// MembershipOrigin: tagged union with `direct` | `pack-member`
 // ---------------------------------------------------------------------------
 
 interface PlaceholderDeclared {
@@ -79,7 +79,7 @@ interface PlaceholderPackMember {
 const _directOrigin = {
   _tag: "direct",
   declared: { source: "github:owner/repo" },
-} as const satisfies InstallationOrigin<PlaceholderDeclared, PlaceholderPackMember>;
+} as const satisfies MembershipOrigin<PlaceholderDeclared, PlaceholderPackMember>;
 
 const _packMemberOrigin = {
   _tag: "pack-member",
@@ -87,10 +87,10 @@ const _packMemberOrigin = {
   pack: {
     key: { scope: "project", type: "pack", name: decodeExtensionNameSync("team-pack") },
   },
-} as const satisfies InstallationOrigin<PlaceholderDeclared, PlaceholderPackMember>;
+} as const satisfies MembershipOrigin<PlaceholderDeclared, PlaceholderPackMember>;
 
-// InstalledPackRef.key.type is constrained to "pack"
-const _installedPackRefShape: InstalledPackRef = {
+// PackMembershipRef.key.type is constrained to "pack"
+const _packMembershipRefShape: PackMembershipRef = {
   key: { scope: "project", type: "pack", name: decodeExtensionNameSync("team-pack") },
 };
 
@@ -99,15 +99,15 @@ const _installedPackRefShape: InstalledPackRef = {
 // ---------------------------------------------------------------------------
 
 // Placeholder payload aliases representing what subject modules will plug in
-// once they own their per-type declared/resolved/actual types.
+// once they own their per-type declared/locked/observed types.
 type DeclaredSkills = unknown;
-type ResolvedSkills = unknown;
-type ActualSkills = unknown;
+type LockedSkills = unknown;
+type ObservedSkills = unknown;
 
-type SkillReader = ExtensionStateReader<DeclaredSkills, ResolvedSkills, ActualSkills>;
+type SkillReader = ExtensionStateReader<DeclaredSkills, LockedSkills, ObservedSkills>;
 
 // Spell out the cell signatures so a regression in the failure channel
-// shape — `declared` SHALL fail with exactly `SettingsReadError`, `resolved`
+// shape — `declared` SHALL fail with exactly `SettingsReadError`, `locked`
 // SHALL fail with exactly `LockfileReadError` — trips a compile error here.
 type _SkillDeclaredShape =
   SkillReader["declared"] extends Effect.Effect<Option.Option<DeclaredSkills>, SettingsReadError>
@@ -124,23 +124,24 @@ type _SkillDeclaredErrorChannelExact = [
   : false;
 const _skillDeclaredErrorChannelExact = true as const satisfies _SkillDeclaredErrorChannelExact;
 
-type _SkillResolvedShape =
-  SkillReader["resolved"] extends Effect.Effect<Option.Option<ResolvedSkills>, LockfileReadError>
+type _SkillLockedShape =
+  SkillReader["locked"] extends Effect.Effect<Option.Option<LockedSkills>, LockfileReadError>
     ? true
     : false;
-const _skillResolvedShape = true as const satisfies _SkillResolvedShape;
+const _skillLockedShape = true as const satisfies _SkillLockedShape;
 
-type _SkillResolvedErrorChannelExact = [
-  Exclude<Effect.Error<SkillReader["resolved"]>, LockfileReadError>,
+type _SkillLockedErrorChannelExact = [
+  Exclude<Effect.Error<SkillReader["locked"]>, LockfileReadError>,
 ] extends [never]
-  ? [Exclude<LockfileReadError, Effect.Error<SkillReader["resolved"]>>] extends [never]
+  ? [Exclude<LockfileReadError, Effect.Error<SkillReader["locked"]>>] extends [never]
     ? true
     : false
   : false;
-const _skillResolvedErrorChannelExact = true as const satisfies _SkillResolvedErrorChannelExact;
+const _skillLockedErrorChannelExact = true as const satisfies _SkillLockedErrorChannelExact;
 
-type _SkillActualShape = SkillReader["actual"] extends Effect.Effect<ActualSkills> ? true : false;
-const _skillActualShape = true as const satisfies _SkillActualShape;
+type _SkillObservedShape =
+  SkillReader["observed"] extends Effect.Effect<ObservedSkills> ? true : false;
+const _skillObservedShape = true as const satisfies _SkillObservedShape;
 
 // Reference all locals so `noUnusedLocals` does not flag them.
 export type _Refs = [
@@ -156,10 +157,10 @@ export type _Refs = [
   typeof _packKey,
   typeof _directOrigin,
   typeof _packMemberOrigin,
-  typeof _installedPackRefShape,
+  typeof _packMembershipRefShape,
   typeof _skillDeclaredShape,
   typeof _skillDeclaredErrorChannelExact,
-  typeof _skillResolvedShape,
-  typeof _skillResolvedErrorChannelExact,
-  typeof _skillActualShape,
+  typeof _skillLockedShape,
+  typeof _skillLockedErrorChannelExact,
+  typeof _skillObservedShape,
 ];

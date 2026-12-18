@@ -98,7 +98,7 @@ deliberately different:
 | Repository or workspace package | Complete authoring source retained locally                               |
 | Registry archive                | Package-root files after `publish.include` / `publish.exclude` filtering |
 | Canonical Registry installation | Exact contents extracted from the published archive                      |
-| Agent projection                | Type-specific runtime content, usually selected from `src/`              |
+| Agent output                    | Type-specific runtime content, usually selected from `src/`              |
 
 Ship the resources an installed consumer needs to use the extension and follow
 its documented examples. Exclude files kept solely to maintain or evaluate the

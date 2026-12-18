@@ -3,7 +3,7 @@ import {
   createNativeLocationTable,
   type NativeLocationOutcome,
 } from "@agentxm/workspace-kernel/locations";
-import { makeOperationResolution, type ResolvedUnit } from "@agentxm/workspace-kernel/operations";
+import { makeOperationResult, type UnitResult } from "@agentxm/workspace-kernel/operations";
 import type {
   LocalInspectionDocument,
   ExtensionInventoryDocument,
@@ -137,11 +137,11 @@ export const inspectionProfile = (count: number): LocalInspectionDocument => {
     duplicateDiscoveries: [],
     nativeCoverage: complete,
     agents: { configured: consumers, observed: consumers },
-    agentOutcomes: agentProfile(index).map(
+    agentOutputStatuses: agentProfile(index).map(
       ({ extensionType: _extensionType, name: _name, ...outcome }) => ({
         ...outcome,
         configuration: "valid" as const,
-        projection: "current",
+        outputCheck: "match" as const,
         readiness: "unverified" as const,
         runtime: "not-checked" as const,
       }),
@@ -183,13 +183,13 @@ export const inventoryProfile = (): ExtensionInventoryDocument => ({
   filter: "all",
   count: 30,
   totalCount: 30,
-  managementCounts: { configured: 30, implicit: 0, leftover: 0, undeclared: 0, unmanaged: 0 },
+  managementCounts: { direct: 30, pack: 0, leftover: 0, undeclared: 0, unmanaged: 0 },
   items: Array.from({ length: 30 }, (_, index) => ({
     type: index < 20 ? "skill" : "knowledge",
     name: profileName(index),
     scope: "project",
     fqn: `@fixture/${index < 20 ? "skills" : "knowledge"}/${profileName(index)}`,
-    management: "configured",
+    management: "direct",
     installed: true,
     enabled: true,
     version: "1.2.3",
@@ -204,11 +204,11 @@ export const inventoryProfile = (): ExtensionInventoryDocument => ({
 });
 
 export const restorationProfile = () => {
-  const units: ReadonlyArray<ResolvedUnit> = Array.from({ length: 50 }, (_, index) => ({
+  const units: ReadonlyArray<UnitResult> = Array.from({ length: 50 }, (_, index) => ({
     id: `skill-${index}`,
     label: profileName(index),
     state: "committed",
-    agentOutcomes: agentProfile(index),
+    agentOutputStatuses: agentProfile(index),
     transitions: [
       {
         type: "skill",
@@ -241,7 +241,7 @@ export const restorationProfile = () => {
       nativeLocations: nativeProfile(index).map((location) => ({ ...location, state: "created" })),
     },
   }));
-  return makeOperationResolution({
+  return makeOperationResult({
     name: "Restore selected workspace packages",
     description: Option.none(),
     mode: "apply",

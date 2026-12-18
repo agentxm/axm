@@ -7,7 +7,7 @@ import { observeSourceRefContentKey } from "@agentxm/workspace-kernel/acquisitio
 import { nativeUnitKey } from "@agentxm/workspace-kernel/locations";
 import {
   acquisitionRefsForStep,
-  type OperationResolution,
+  type OperationResult,
   type Plan,
 } from "@agentxm/workspace-kernel/operations";
 import { toStepKey } from "@agentxm/workspace-kernel/reconciliation";
@@ -22,7 +22,7 @@ export interface SkillAcquisitionCandidate {
   readonly ref: SkillExtensionRef;
 }
 
-export interface InstalledSkill {
+export interface SkillInstallationResult {
   readonly ref: SkillExtensionRef;
   readonly scope: "project" | "user";
   readonly installKind: "install" | "reinstall";
@@ -77,17 +77,17 @@ export const collectSkillAcquisitions = <R>(plan: Plan<R>, freshOnly: boolean) =
 
 export const settledSkillAcquisitions = (
   candidates: ReadonlyArray<SkillAcquisitionCandidate>,
-  resolution: OperationResolution,
-  installKind: InstalledSkill["installKind"],
+  operationResult: OperationResult,
+  installKind: SkillInstallationResult["installKind"],
 ) =>
   Effect.gen(function* () {
-    const installedSkills: InstalledSkill[] = [];
+    const installedSkills: SkillInstallationResult[] = [];
     const path = yield* Path.Path;
     const workspace = yield* WorkspaceLocation;
-    if (resolution.mode === "apply" && resolution.interruption === undefined) {
+    if (operationResult.mode === "apply" && operationResult.interruption === undefined) {
       const seen = new Map<string, number>();
       for (const entry of candidates) {
-        const unit = resolution.units.find(
+        const unit = operationResult.units.find(
           (unit) => unit.id === entry.unitId && unit.state === "committed",
         );
         if (unit?.artifact === undefined) continue;

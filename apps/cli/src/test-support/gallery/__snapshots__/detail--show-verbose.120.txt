@@ -13,12 +13,12 @@
      Local name                    code-review
      Type                          skill
      Source type                   registry
-     Configured                    yes
+     Included in workspace         directly
      Lockfile entry                present (1.4.0)
      Local files                   present: agent_extensions/registry.agentxm.ai/@acme/skills/code-review
      Coverage                      Configuration: complete; Lockfile entry: complete; Local files: complete; Reasons to
                                    keep: complete
 
-          Agent         Status            Reason
+          Agent         Output            Reason
           Claude Code   current           The skill files match the source.
           Codex         needs attention   A required skill file is missing.

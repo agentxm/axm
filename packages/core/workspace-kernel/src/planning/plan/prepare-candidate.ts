@@ -3,7 +3,7 @@
  *
  * `prepareExecutionCandidate` turns a plan into the immutable execution
  * candidate every later step refers to: it augments the plan with lockfile
- * reconciliation, projects configured-agent outcomes, scans readiness,
+ * reconciliation, projects agent output statuses, scans readiness,
  * assembles the semantic risk conditions, and fingerprints the material
  * preimages. `prepareCompositeChildPlan` augments a child plan the same way
  * for a composite operation that seals its own candidate.
@@ -22,7 +22,7 @@ import {
   StepFailure,
   observeUnit,
   publishPhaseStarted,
-  type ConfiguredAgentOperation,
+  type AgentOutputOperation,
   type Plan,
 } from "../../operations/index.js";
 import {
@@ -33,7 +33,7 @@ import {
   prepareWorkspaceRead,
 } from "../../workspace-state/index.js";
 import { augmentPlanWithReconciliation } from "../operations/augment-plan.js";
-import { projectConfiguredAgentOutcomes } from "./configured-agent-outcomes.js";
+import { projectAgentOutputStatuses } from "./agent-output-statuses.js";
 import { executionExposureRisks, requiresExecutionReview } from "./execution-exposure.js";
 import {
   withExecutionWithdrawals,
@@ -84,8 +84,8 @@ const readinessBlockersOf = (plan: Plan<unknown, unknown>) => {
 export interface PrepareExecutionCandidateOptions {
   /** The enclosing seal covers every child selection and reconfirms any reviewed bytes. */
   readonly childMaterials?: ReadonlyArray<ChildPlanMaterials>;
-  /** Operations whose configured-agent outcomes the candidate projects and, after apply, verifies. */
-  readonly configuredAgentOperations?: ReadonlyArray<ConfiguredAgentOperation>;
+  /** Operations whose agent output statuses the candidate projects and, after apply, verifies. */
+  readonly agentOutputOperations?: ReadonlyArray<AgentOutputOperation>;
   /** Subjects losing execution, including Pack members; actual native outcomes determine withdrawals. */
   readonly executionWithdrawals?: ReadonlyArray<ExecutionWithdrawalSubject>;
   /** Digest of observations revalidated by the owning use case before apply. */
@@ -114,10 +114,10 @@ const augmentExecutionPlan = Effect.fnUntraced(function* <Requirements, Output>(
     augmentPlanWithReconciliation(plan, () => lockfile.state),
   );
 
-  const operations = options?.configuredAgentOperations ?? [];
+  const operations = options?.agentOutputOperations ?? [];
   const configuredAgents = operations.length === 0 ? [] : yield* settings.configuredAgents;
   const originalSteps = plan.jobs.flatMap((job) => job.steps);
-  const withProjectedOutcomes = yield* projectConfiguredAgentOutcomes(
+  const withProjectedOutcomes = yield* projectAgentOutputStatuses(
     augmented.plan,
     originalSteps,
     operations,
@@ -271,7 +271,7 @@ const sealExecutionCandidate = <Requirements, Output>(
 
 /**
  * Prepare the immutable execution candidate for a plan: augment with lockfile
- * reconciliation, project configured-agent outcomes, scan readiness, assemble
+ * reconciliation, project agent output statuses, scan readiness, assemble
  * risk conditions, and fingerprint every material preimage. Preview,
  * confirmation, and apply all refer to the candidate this returns.
  */
@@ -303,7 +303,7 @@ export const prepareExecutionCandidate = <Requirements, Output>(
 interface CompositeChildPlan<Requirements = never, Output = never> {
   readonly materials: ChildPlanMaterials;
   readonly plan: Plan<Requirements, Output>;
-  readonly configuredAgentOperations: ReadonlyArray<ConfiguredAgentOperation>;
+  readonly agentOutputOperations: ReadonlyArray<AgentOutputOperation>;
 }
 
 /** A composite child derives no identity, so no observed input enters one. */
@@ -328,7 +328,7 @@ const prepareCompositeChildPlanInPlanning = Effect.fnUntraced(function* <Require
         materialPaths: candidate.materialPaths,
         materialFingerprint: candidate.materialFingerprint,
       },
-      configuredAgentOperations: candidate.configuredAgentOperations,
+      agentOutputOperations: candidate.agentOutputOperations,
     } satisfies CompositeChildPlan<Requirements, Output>;
   }
   const { baseDir, settingsPath, lockPath } = augmented.materialBoundary;
@@ -344,7 +344,7 @@ const prepareCompositeChildPlanInPlanning = Effect.fnUntraced(function* <Require
         yield* Path.Path,
       ),
     },
-    configuredAgentOperations: augmented.operations,
+    agentOutputOperations: augmented.operations,
   } satisfies CompositeChildPlan<Requirements, Output>;
 });
 

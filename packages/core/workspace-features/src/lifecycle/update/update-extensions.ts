@@ -2,7 +2,7 @@ import { withReleaseAge } from "../release-age.js";
 import {
   collectSkillAcquisitions,
   settledSkillAcquisitions,
-  type InstalledSkill,
+  type SkillInstallationResult,
   type SkillAcquisitionCandidate,
 } from "../skill-acquisitions.js";
 /**
@@ -77,11 +77,11 @@ import {
 } from "@agentxm/workspace-kernel/resolution";
 import {
   type ReleaseAgeOperationEvidence,
-  makeOperationResolution,
+  makeOperationResult,
   type CandidateFingerprintFailed,
   type StaleExecutionCandidate,
-  type ConfiguredAgentOperation,
-  type OperationResolution,
+  type AgentOutputOperation,
+  type OperationResult,
   type Plan,
   type PlanExecution,
   OperationRefused,
@@ -105,7 +105,7 @@ import {
   acceptedResolutionRef,
   usableAcceptedCanonical,
   type AcceptedCanonicalRefError,
-  type ConfiguredAgentOutcomesProvider,
+  type AgentOutputStatusProvider,
   type DesiredStateGraph,
   type LockfileValidationError,
   desiredNodesForFqn,
@@ -134,7 +134,7 @@ import {
 } from "@agentxm/extension-kinds/mcp-connections";
 import {
   planPackInstall,
-  planSettledPack,
+  planUnchangedPack,
   preparePackInstallGraph,
   type PackInstallIntent,
 } from "@agentxm/extension-kinds/packs";
@@ -285,7 +285,7 @@ type PrepareUpdateRequirements =
   | PrepareInstallRequirements
   | UpdateRequirements
   | UpdateManagers
-  | ConfiguredAgentOutcomesProvider
+  | AgentOutputStatusProvider
   | StepFailureConversion
   | FileSystem.FileSystem
   | Path.Path
@@ -468,7 +468,7 @@ const planResolvedTarget = Effect.fnUntraced(function* (args: {
       };
       if (args.reinstall) return yield* planPackInstall(pack);
       const { selection } = yield* preparePackInstallGraph(pack);
-      const unchanged = yield* planSettledPack({ intent: pack, selection });
+      const unchanged = yield* planUnchangedPack({ intent: pack, selection });
       return Option.isSome(unchanged)
         ? unchanged.value.keep()
         : yield* planPackInstall({ ...pack, selectedUpdate: selection });
@@ -821,23 +821,23 @@ const planTargetedDirect = Effect.fnUntraced(function* (args: {
 // -----------------------------------------------------------------------------
 
 /**
- * Which configured-agent outcomes the candidate projects: every selected name
+ * Which agent output statuses the candidate projects: every selected name
  * whose unit can actually converge. A unit that is not applicable, or that
  * failed to plan, is excluded — projecting an outcome for it would promise an
  * agent state nothing is going to establish.
  */
-const configuredAgentOperations = (
+const agentOutputOperations = (
   plan: Plan<UpdateRequirements>,
   type: Option.Option<WorkspaceUpdatableType>,
   names: ReadonlyArray<string> | undefined,
-): ReadonlyArray<ConfiguredAgentOperation> =>
+): ReadonlyArray<AgentOutputOperation> =>
   Option.match(type, {
     onNone: () => [],
     onSome: (extensionType) => {
       const writers = new Set(
         plan.jobs.flatMap((job) =>
           job.steps.flatMap((step) =>
-            step.settled
+            step.selectionOnly
               ? []
               : (step.subjects?.flatMap((subject) =>
                   subject.type === extensionType && subject.unavailable === undefined
@@ -883,7 +883,7 @@ const prepareConfigured = Effect.fnUntraced(function* (request: ConfiguredUpdate
   // interactive-only condition here as on the install routes.
   const plan = yield* prepareAcquisitionPlan(result.plan, request.reinstall === true);
   const execution = yield* prepareExecutionCandidate(plan, {
-    configuredAgentOperations: configuredAgentOperations(plan, type, names),
+    agentOutputOperations: agentOutputOperations(plan, type, names),
   });
   return {
     outcome: "planned",
@@ -915,15 +915,15 @@ const prepareUpdate: (
 // previewOrApply
 // -----------------------------------------------------------------------------
 
-/** A settled refusal or preservation, said as one operation outcome. */
-const settledResolution = (
+/** Record the result when planning blocks an update or keeps the selected version. */
+const updateResultWithoutPlan = (
   candidate: BlockedUpdateCandidate | PreservedUpdateCandidate,
   execution: PlanExecution,
-): OperationResolution => {
+): OperationResult => {
   const mode = execution.request.mode;
   switch (candidate.outcome) {
     case "blocked":
-      return makeOperationResolution({
+      return makeOperationResult({
         name: candidate.name,
         description: Option.some(candidate.detail),
         mode,
@@ -941,7 +941,7 @@ const settledResolution = (
         },
       });
     case "preserved":
-      return makeOperationResolution({
+      return makeOperationResult({
         name: candidate.name,
         description: Option.some(candidate.description),
         mode,
@@ -954,15 +954,15 @@ const settledResolution = (
 };
 
 /**
- * Preview or apply a settled update, resolving to one operation outcome.
+ * The operation result and installation details from preview or apply.
  *
  * A sweep that found nothing configured has no operation to resolve: the
  * application reports it as the no-op it is, so this takes only the
  * candidates that do describe an operation.
  */
 interface UpdateResult {
-  readonly resolution: OperationResolution;
-  readonly installedSkills: ReadonlyArray<InstalledSkill>;
+  readonly operationResult: OperationResult;
+  readonly installedSkills: ReadonlyArray<SkillInstallationResult>;
 }
 
 const previewOrApplyUpdate = (
@@ -970,14 +970,14 @@ const previewOrApplyUpdate = (
   execution: PlanExecution,
 ) =>
   Effect.gen(function* () {
-    const resolution = yield* candidate.outcome === "planned"
+    const operationResult = yield* candidate.outcome === "planned"
       ? resolveExecutionCandidate(candidate.execution, execution)
-      : Effect.succeed(settledResolution(candidate, execution));
+      : Effect.succeed(updateResultWithoutPlan(candidate, execution));
     const installedSkills =
       candidate.outcome === "planned"
-        ? yield* settledSkillAcquisitions(candidate.skillCandidates, resolution, "reinstall")
+        ? yield* settledSkillAcquisitions(candidate.skillCandidates, operationResult, "reinstall")
         : [];
-    return { resolution, installedSkills } satisfies UpdateResult;
+    return { operationResult, installedSkills } satisfies UpdateResult;
   });
 
 /**
@@ -986,9 +986,9 @@ const previewOrApplyUpdate = (
  */
 export const contextForResolution = (
   context: TargetedUpdatePublicContext,
-  resolution: OperationResolution,
+  operationResult: OperationResult,
 ): TargetedUpdatePublicContext =>
-  resolution.blocking?.class === "stale-candidate" ? staleOutputContext(context) : context;
+  operationResult.blocking?.class === "stale-candidate" ? staleOutputContext(context) : context;
 
 /**
  * Plan a targeted update or a sweep of configured entries. An unmatched configured selector

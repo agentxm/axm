@@ -55,7 +55,7 @@ describe("Settled reinstall skill acquisitions", () => {
               unchanged,
               preapprovedPlanExecution,
             );
-            expect(deriveOperationOutcome(repeated.resolution)).toBe("no-op");
+            expect(deriveOperationOutcome(repeated.operationResult)).toBe("no-op");
             expect(repeated.installedSkills).toEqual([]);
             const fs = yield* FileSystem.FileSystem;
             yield* fs.rename(
@@ -74,8 +74,8 @@ describe("Settled reinstall skill acquisitions", () => {
               preapprovedPlanExecution,
             );
             expect(
-              deriveOperationOutcome(restored.resolution),
-              JSON.stringify(restored.resolution),
+              deriveOperationOutcome(restored.operationResult),
+              JSON.stringify(restored.operationResult),
             ).toBe("applied");
             expect(
               yield* fs.readFileString(`${workspace.root}/.claude/skills/review/SKILL.md`),

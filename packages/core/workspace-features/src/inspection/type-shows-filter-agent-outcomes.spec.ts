@@ -9,7 +9,7 @@ export const specification = defineSpecification({
   requirement: "cli/type-shows-filter-agent-outcomes",
   title: "Typed inspection filters outcomes and identifies unconfigured agents",
   statement:
-    "Every typed show route shall filter agent outcomes to the selected agents and report each requested unconfigured agent as not configured, without changing workspace membership or durable state.",
+    "Every typed show route shall filter agent output statuses to the selected agents and report each requested unconfigured agent as not configured, without changing workspace membership or durable state.",
   class: "functional",
   role: "experience",
   goals: ["workspace-intent-fidelity", "machine-automation", "actionable-diagnostics"],
@@ -25,7 +25,7 @@ export const specification = defineSpecification({
 
 describe("Agent-selected extension detail", () => {
   // Every typed show filters through one function; MCP connections compute
-  // their per-agent outcomes on a separate path before that filter, and Packs
+  // their agent output statuses on a separate path before that filter, and Packs
   // inspect membership on their own show branch.
   const shownTypes: ReadonlyArray<AuthoringType> = ["skill", "mcp-server", "pack"];
   for (const type of shownTypes)
@@ -36,7 +36,7 @@ describe("Agent-selected extension detail", () => {
           selection: { kind: "identities", identities: ["example"] },
           types: [type],
           agents,
-        }).pipe(Effect.map((document) => document.items[0]?.agentOutcomes ?? []));
+        }).pipe(Effect.map((document) => document.items[0]?.agentOutputStatuses ?? []));
       return fixture
         .provide(
           Effect.gen(function* () {
@@ -50,7 +50,7 @@ describe("Agent-selected extension detail", () => {
               expect.objectContaining({
                 agentId: "codex",
                 reasonCode: "agent-not-configured",
-                projection: "not-configured",
+                outputCheck: "not-configured",
               }),
             ]);
             expect(

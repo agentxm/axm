@@ -89,7 +89,7 @@ export const staleOutputContext = (
     settings: "unchanged",
     acceptedResolution: "unchanged",
     canonical: "unchanged",
-    projection: "unchanged",
+    managedOutputs: "unchanged",
     packRoot: "unchanged",
     packManifest: "unchanged",
   },

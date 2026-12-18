@@ -93,7 +93,7 @@ const run = (
       ? EnableExtension.prepare(request)
       : DisableExtension.prepare(request);
     if (candidate._tag === "Unchanged") return candidate;
-    const resolution = yield* DisableExtension.previewOrApply(
+    const operationResult = yield* DisableExtension.previewOrApply(
       candidate,
       mode === "preview"
         ? previewPlanExecution
@@ -108,8 +108,8 @@ const run = (
     return {
       _tag: "Resolved" as const,
       candidate,
-      resolution,
-      outcome: deriveOperationOutcome(resolution),
+      operationResult,
+      outcome: deriveOperationOutcome(operationResult),
     };
   });
 

@@ -1,5 +1,5 @@
 /**
- * Scenario: one skill materialized in several agent dirs yields one actual
+ * Scenario: one skill materialized in several agent dirs yields one observed
  * entry, with a distinct occurrence identity, per catalog agent that reads
  * those dirs. The agent-dir scanner reads each physical directory once and
  * fans its occurrences out to every agent that reads it.
@@ -14,9 +14,9 @@ import {
   SCENARIO_USER_HOME,
   SCENARIO_WORKSPACE_ROOT,
 } from "../../__fixtures__/scenario-harness.js";
-import type { ActualSkill } from "../../extensions/skill.js";
+import type { ObservedSkill } from "../../extensions/skill.js";
 
-const identityKey = (s: ActualSkill): string => {
+const identityKey = (s: ObservedSkill): string => {
   const originKey =
     s.origin._tag === "agent-skill-dir" ? `agent-skill-dir:${s.origin.agentId}` : s.origin._tag;
   return `${s.key.scope}\u0000${s.key.type}\u0000${originKey}\u0000${s.contentRoot}`;
@@ -57,10 +57,10 @@ const expectedSkillAgentIdsFor = (
     .sort();
 };
 
-describe("actual-occurrence shape", () => {
-  it.effect("same skill in two agent dirs produces two distinct actual entries", () =>
+describe("observed-occurrence shape", () => {
+  it.effect("same skill in two agent dirs produces two distinct observed entries", () =>
     Effect.gen(function* () {
-      const actuals = yield* runScenario(
+      const observations = yield* runScenario(
         {
           workspaceRoot: SCENARIO_WORKSPACE_ROOT,
           userHome: SCENARIO_USER_HOME,
@@ -75,9 +75,9 @@ describe("actual-occurrence shape", () => {
             },
           },
         },
-        (ctx) => ctx.scope("project").skills.actual,
+        (ctx) => ctx.scope("project").skills.observed,
       );
-      const matches = actuals.filter((a) => a.key.name === "some-skill");
+      const matches = observations.filter((a) => a.key.name === "some-skill");
       const expectedAgentIds = expectedSkillAgentIdsFor(["claude-code", "codex"]);
       expect(matches).toHaveLength(expectedAgentIds.length);
       const agentIds = matches

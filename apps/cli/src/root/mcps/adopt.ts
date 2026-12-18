@@ -1,7 +1,7 @@
 import {
   publicRecoveryValue,
   recoveryOption,
-  type OperationResolution,
+  type OperationResult,
 } from "@agentxm/workspace-kernel/operations";
 
 import * as Effect from "effect/Effect";
@@ -12,7 +12,7 @@ import { AdoptMcpServers } from "@agentxm/workspace-features/configuration";
 import { scopeFlag } from "../../cli-flags/scope-flag.js";
 import { withArgvTracking } from "../../cli-runtime/index.js";
 import { failureToAppError } from "../../app-error/conversions.js";
-import { emitOperationResolution } from "../../operation-output.js";
+import { emitOperationResult } from "../../operation-output.js";
 import { extensionTypePresentation, inspectExtension } from "../extension-type-presentation.js";
 import { withRuntime, withWorkspace } from "../../runtime.js";
 import {
@@ -28,8 +28,11 @@ export interface McpsAdoptArgs {
   readonly preview: boolean;
 }
 
-const adoptedCount = (resolution: OperationResolution<unknown>, candidateCount: number): number => {
-  const adoptionUnit = resolution.units.find((unit) => unit.label.startsWith("Adopt "));
+const adoptedCount = (
+  operationResult: OperationResult<unknown>,
+  candidateCount: number,
+): number => {
+  const adoptionUnit = operationResult.units.find((unit) => unit.label.startsWith("Adopt "));
   return adoptionUnit?.state === "committed" ? candidateCount : 0;
 };
 
@@ -54,10 +57,10 @@ const handleMcpsAdoptBody = Effect.fn("Mcps.adopt")(function* (args: McpsAdoptAr
       (args.name ?? []).map((name) => recoveryOption("--name", publicRecoveryValue(name))),
     ),
   );
-  const resolution = yield* AdoptMcpServers.previewOrApply(candidate, execution).pipe(
+  const operationResult = yield* AdoptMcpServers.previewOrApply(candidate, execution).pipe(
     Effect.mapError(failureToAppError),
   );
-  const appliedCount = adoptedCount(resolution, preflight.candidates.length);
+  const appliedCount = adoptedCount(operationResult, preflight.candidates.length);
   const adopted = appliedCount === 1 ? preflight.candidates[0] : undefined;
   // Uninstall removes native registrations and cannot undo adoption.
   const suggestions = [
@@ -65,7 +68,7 @@ const handleMcpsAdoptBody = Effect.fn("Mcps.adopt")(function* (args: McpsAdoptAr
       ? extensionTypePresentation("mcp-server").inspect
       : inspectExtension("mcp-server", adopted.name),
   ];
-  yield* emitOperationResolution(resolution, {
+  yield* emitOperationResult(operationResult, {
     recovery,
     suggestions,
     ...(preflight.candidates.length === 0 && preflight.conflicts.length === 0

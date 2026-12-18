@@ -68,7 +68,7 @@ import {
   type DesiredPackRoutes,
   type DesiredStateGraph,
   type DesiredStateProblem,
-  type SettledExtensionNode,
+  type MergedExtensionNode,
 } from "./desired-state-graph.js";
 import { desiredProblemSubject } from "./desired-state-queries.js";
 import { lockEntryMatchesSourceLocator } from "./lock-entry.js";
@@ -152,7 +152,7 @@ const sharesPackage = (left: Candidate, right: Candidate): boolean => {
 };
 
 /** Settings candidates first, then Pack routes by Pack name: an order the declaration order cannot move. */
-const settledCandidateOrder = (left: Candidate, right: Candidate): number => {
+const candidateMergeOrder = (left: Candidate, right: Candidate): number => {
   if (left.origin.type !== right.origin.type) return left.origin.type === "settings" ? -1 : 1;
   if (left.origin.type === "pack" && right.origin.type === "pack") {
     return left.origin.pack.fqn.localeCompare(right.origin.pack.fqn);
@@ -645,9 +645,9 @@ export const evaluateDesiredState = (inputs: DesiredEvaluationInputs): DesiredSt
     else group.push(candidate);
   }
 
-  const nodes = new Map<string, SettledExtensionNode>();
+  const nodes = new Map<string, MergedExtensionNode>();
   for (const [key, group] of groups) {
-    const ordered = [...group].sort(settledCandidateOrder);
+    const ordered = [...group].sort(candidateMergeOrder);
     const representative = ordered[0];
     if (representative === undefined) continue;
     // Every contender stays in evidence: the collision names them all, and
@@ -746,15 +746,15 @@ export const evaluateDesiredState = (inputs: DesiredEvaluationInputs): DesiredSt
   const mcpSourceClosures = [...mcpClosuresByKey.values()].sort((left, right) =>
     left.key.localeCompare(right.key),
   );
-  const settled = { nodes: [...nodes.values()], mcpSourceClosures };
+  const merged = { nodes: [...nodes.values()], mcpSourceClosures };
   const effectiveByNode = new Map(
-    settled.nodes.map((node) => [
+    merged.nodes.map((node) => [
       desiredNodeKey(node.type, node.name),
-      effectiveDesiredConstraint(settled, node),
+      effectiveDesiredConstraint(merged, node),
     ]),
   );
   const reportedConflicts = new Set<string>();
-  for (const node of settled.nodes) {
+  for (const node of merged.nodes) {
     const effective = effectiveByNode.get(desiredNodeKey(node.type, node.name));
     if (effective === undefined || Result.isSuccess(effective)) continue;
     // Every local connection of one MCP source closure shares its conflict.
@@ -765,7 +765,7 @@ export const evaluateDesiredState = (inputs: DesiredEvaluationInputs): DesiredSt
   }
 
   const typeOrder = new Map(extensionTypes.map((type, index) => [type, index]));
-  const orderedNodes = settled.nodes
+  const orderedNodes = merged.nodes
     .map((node): DesiredExtensionNode => ({
       ...node,
       constraint:

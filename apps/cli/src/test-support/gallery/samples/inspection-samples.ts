@@ -64,7 +64,7 @@ const skillItem = (name: string, observed: "present" | "absent") => ({
   duplicateDiscoveries: [],
   nativeCoverage: { state: "partial", reasons: ["Could not verify all agent paths"] },
   agents: { configured: ["claude-code", "codex"], observed: ["claude-code"] },
-  agentOutcomes: [
+  agentOutputStatuses: [
     {
       agentId: "claude-code",
       outcome: "current",
@@ -177,7 +177,7 @@ const checkOf = (observed: "present" | "absent"): LocalCheckDocument =>
             ],
           },
     compatibility: [],
-    projections: [],
+    managedOutputs: [],
     reconciliation:
       observed === "present"
         ? []

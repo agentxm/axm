@@ -13,7 +13,7 @@ import { collectHelpFiles } from "../test-support/command-tree-test-helpers.js";
 import { makeAgentMembershipFixture } from "../test-support/agent-membership-fixture.js";
 import { probeFlag } from "../test-support/parser-probe.js";
 import { handleSync } from "../root/sync/handler.js";
-import { withProjectionOutputPosture } from "../runtime.js";
+import { withManagedOutputOverrides } from "../runtime.js";
 import { withCommandRoute } from "../test-support/test-helpers.js";
 
 export const specification = defineSpecification({
@@ -40,7 +40,7 @@ export const specification = defineSpecification({
   limitations: [
     {
       limitation:
-        "The overrides are exercised through `axm sync`; the other registered routes reach the same posture through `withProjectionOutputPosture`, which the static checks below cover for every call site.",
+        "The overrides are exercised through `axm sync`; the other registered routes reach the same posture through `withManagedOutputOverrides`, which the static checks below cover for every call site.",
       retirementCondition:
         "The specification harness exports a driver for every projecting command path, letting the decision table run per path.",
     },
@@ -81,7 +81,7 @@ const registeredRoutes = (flag: string) =>
       .sort(),
   );
 
-/** Every `withProjectionOutputPosture` argument in production CLI source. */
+/** Every `withManagedOutputOverrides` argument in production CLI source. */
 const postureArguments = (): ReadonlyArray<readonly [string, string]> => {
   const sourceRoot = path.resolve(import.meta.dirname, "..");
   const sites: Array<readonly [string, string]> = [];
@@ -94,7 +94,7 @@ const postureArguments = (): ReadonlyArray<readonly [string, string]> => {
       }
       if (!entry.name.endsWith(".ts") || /\.(test|spec)\./u.test(entry.name)) continue;
       const source = fs.readFileSync(entryPath, "utf8");
-      for (const match of source.matchAll(/withProjectionOutputPosture\(\{([^}]*)\}\)/gu))
+      for (const match of source.matchAll(/withManagedOutputOverrides\(\{([^}]*)\}\)/gu))
         sites.push([path.relative(sourceRoot, entryPath), (match[1] ?? "").trim()]);
     }
   };
@@ -204,7 +204,7 @@ describe("Whole-file projection overrides", () => {
         const outcome = yield* workspace
           .provide(handleSync({ preview: false }))
           .pipe(
-            withProjectionOutputPosture({ replaceUnrecorded: false }),
+            withManagedOutputOverrides({ replaceUnrecorded: false }),
             withCommandRoute("sync"),
             Effect.result,
           );
@@ -229,7 +229,7 @@ describe("Whole-file projection overrides", () => {
         const workspace = unrecordedSubagent();
         yield* workspace
           .provide(handleSync({ preview: false }))
-          .pipe(withProjectionOutputPosture({ replaceUnrecorded: true }));
+          .pipe(withManagedOutputOverrides({ replaceUnrecorded: true }));
 
         expect(workspace.readFile(".claude/agents/planner.md")).toContain("Plan carefully");
         expect(workspace.readLockfileText()).toContain(".claude/agents/planner.md");
@@ -281,7 +281,7 @@ describe("Whole-file projection overrides", () => {
 
         yield* workspace
           .provide(handleSync({ preview: false }))
-          .pipe(withProjectionOutputPosture({ discardModified: row.discard }));
+          .pipe(withManagedOutputOverrides({ discardModified: row.discard }));
 
         expect(workspace.exists(PROJECTED)).toBe(row.kept);
         if (row.kept) expect(workspace.readFile(PROJECTED)).toBe(row.bytes);

@@ -13,7 +13,7 @@ import { observeSourceRefContentKey } from "../../acquisition/index.js";
 import {
   acceptedLockedResolutionRef,
   computePackManifestContentIdentity,
-  ConfiguredAgentOutcomesProvider,
+  AgentOutputStatusProvider,
   DesiredStateReader,
   LockfileReader,
   observeDesiredCanonical,
@@ -21,7 +21,7 @@ import {
   WorkspaceLocation,
   prepareWorkspaceRead,
   type AcceptedCanonicalObservation,
-  type ConfiguredAgentOutcomesRequest,
+  type AgentOutputStatusRequest,
   type ConfiguredExtensionObservation,
   type DesiredExtensionNode,
 } from "../../workspace-state/index.js";
@@ -80,7 +80,7 @@ export const restoresAcceptedResolution = (
 
 /** The observation a Pack's usable canonical package settles with: it projects nothing itself. */
 const settledPackObservation: ConfiguredExtensionObservation = {
-  agentOutcomes: [],
+  agentOutputStatuses: [],
   nativeLocations: [],
 };
 
@@ -88,7 +88,7 @@ const settledPackObservation: ConfiguredExtensionObservation = {
 const satisfiedInstallRow = (
   name: string,
   canonical: AcceptedCanonicalObservation,
-): ConfiguredAgentOutcomesRequest["rows"][number] => ({
+): AgentOutputStatusRequest["rows"][number] => ({
   name,
   targetState: "enabled",
   installed: true,
@@ -106,7 +106,7 @@ const nativeOutputCurrent = (
 ): observation is ConfiguredExtensionObservation =>
   observation !== undefined &&
   observation.nativeLocations.length > 0 &&
-  observation.agentOutcomes.every((outcome) => outcome.outcome === "current") &&
+  observation.agentOutputStatuses.every((outcome) => outcome.outcome === "current") &&
   observation.nativeLocations.every(
     (unit) =>
       (unit.state === "unchanged" &&
@@ -188,7 +188,7 @@ export const observeSatisfiedInstall = (
       if (selected === undefined) return Option.none<ConfiguredExtensionObservation>();
       const { name, node, desired, evaluation, canonical } = selected;
       if (node.type === "pack") return Option.some(settledPackObservation);
-      const providers = yield* Effect.serviceOption(ConfiguredAgentOutcomesProvider);
+      const providers = yield* Effect.serviceOption(AgentOutputStatusProvider);
       if (Option.isNone(providers)) return Option.none();
       const observe = providers.value.byExtensionType[node.type];
       if (observe === undefined) return Option.none();

@@ -193,7 +193,7 @@ describe("Update a shared MCP source closure", () => {
             expect(result.units).toContainEqual(
               expect.objectContaining({
                 state: "committed",
-                agentOutcomes: expect.arrayContaining([
+                agentOutputStatuses: expect.arrayContaining([
                   expect.objectContaining({
                     agentId: "claude-code",
                     outcome: "failed",
@@ -238,7 +238,7 @@ describe("Update a shared MCP source closure", () => {
             ),
           );
           expect(
-            unchanged.units.map((unit) => [unit.id, unit.message, unit.agentOutcomes]),
+            unchanged.units.map((unit) => [unit.id, unit.message, unit.agentOutputStatuses]),
           ).toEqual([[`mcp-server:${NAMED}`, "Resolution unchanged", undefined]]);
           expect(workspace.snapshot()).toEqual(before);
           registry.writeMcp("context", [{ version: "1.0.0" }, { version: "2.0.0" }]);

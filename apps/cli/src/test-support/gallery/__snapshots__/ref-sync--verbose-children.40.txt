@@ -6,9 +6,10 @@ Updated 1 extension
  ~   @acme/skills/triage
      1.9.4 to 2.0.1, updated, 8 files,
      agent_extensions/triage
-     Claude Code: available at
+     Claude Code: output prepared at
      .claude/skills/triage
-     Codex: available at
+     Codex: output prepared at
      .agents/skills/triage
-     Cursor: not updated (project-scoped
-     skills are unsupported)
+     Cursor: output blocked
+     (project-scoped skills are
+     unsupported)

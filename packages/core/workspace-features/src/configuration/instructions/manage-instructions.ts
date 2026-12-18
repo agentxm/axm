@@ -44,7 +44,7 @@ import {
   type JobStepArtifact,
   type JobStepResult,
   type OperationPresentation,
-  type OperationResolution,
+  type OperationResult,
   type Plan,
   type PlanExecution,
   type PlannedJobStep,
@@ -75,7 +75,7 @@ import {
   type InstructionProjectionSnapshot,
   type ResolvedInstructionsConfig,
   type InstructionOutputOverrides,
-  ProjectionOutputPosture,
+  ManagedOutputOverrides,
 } from "@agentxm/workspace-kernel/projection";
 import {
   type WorkspaceOperations,
@@ -83,7 +83,7 @@ import {
   prepareWorkspaceRead,
   workspaceQuery,
   AcceptedResolutionWriter,
-  ConfiguredAgentOutcomesProvider,
+  AgentOutputStatusProvider,
   LockfileReader,
   SettingsReader,
   SettingsWriter,
@@ -314,7 +314,7 @@ const prepareManageInstructions = (
     const settings = yield* SettingsReader;
     const path = yield* Path.Path;
     const recorded = yield* settings.instructionsConfig;
-    const posture = yield* ProjectionOutputPosture;
+    const posture = yield* ManagedOutputOverrides;
     const overrides: InstructionOutputOverrides = {
       replaceUnrecorded: posture.replaceUnrecorded === true,
       discardModified: posture.discardModified === true,
@@ -448,7 +448,7 @@ export type ManageInstructionsRequirements =
   | KnowledgeManager
   | NativeWriteAuthority
   | NativeEntryRemoval
-  | ConfiguredAgentOutcomesProvider
+  | AgentOutputStatusProvider
   | FileSystem.FileSystem
   | FootprintRecorder
   | OperationJournal
@@ -622,7 +622,7 @@ const previewOrApplyManageInstructions = (
   candidate: ManageInstructionsCandidate,
   execution: PlanExecution,
 ): Effect.Effect<
-  OperationResolution<void>,
+  OperationResult<void>,
   PlanResolutionFailure,
   ManageInstructionsRequirements | PlanSources
 > => resolveExecutionCandidate(candidate.execution, execution);

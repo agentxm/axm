@@ -97,7 +97,7 @@ export const localShowConfig = {
   scope: scopeFlag,
   agent: agentFlag.pipe(
     Param.withDescription(
-      "Filter agent status and still show who manages each extension and what requires it",
+      "Filter agent output details while keeping ownership and dependency information",
     ),
   ),
 };

@@ -7,13 +7,13 @@ import { MigrateDeprecated, type MigrationRow } from "@agentxm/workspace-feature
 import {
   deriveOperationOutcome,
   recoverySwitch,
-  type OperationResolution,
+  type OperationResult,
 } from "@agentxm/workspace-kernel/operations";
 import { ReleaseAgePosture } from "@agentxm/workspace-kernel/resolution";
 import { makeAppError } from "../../app-error/index.js";
 import { failureToAppError } from "../../app-error/conversions.js";
 import { inspectionFailureToAppError } from "../../feature-errors.js";
-import { emitNoOpOutcome, emitOperationResolution } from "../../operation-output.js";
+import { emitNoOpOutcome, emitOperationResult } from "../../operation-output.js";
 import { withOperationLifecycle } from "../../operation-lifecycle.js";
 import { withWorkspace } from "../../runtime.js";
 import { actionList, ask, canPrompt, Output, writeGap } from "../../screen/index.js";
@@ -112,22 +112,22 @@ export const handleBatch = ({
           ],
         },
       );
-      const resolution = yield* MigrateDeprecated.previewOrApply(
+      const operationResult = yield* MigrateDeprecated.previewOrApply(
         { execution: candidate.execution },
         execution,
       ).pipe(Effect.mapError(failureToAppError));
-      yield* emitOperationResolution(resolution, { recovery });
+      yield* emitOperationResult(operationResult, { recovery });
     }),
   );
 
 /** Reopen the settled workspace. Projection overwrite permissions stay with the update. */
 export const offerMigrationReview =
-  (scope: WorkspaceScope) => (resolution: OperationResolution | undefined) =>
+  (scope: WorkspaceScope) => (operationResult: OperationResult | undefined) =>
     Effect.gen(function* () {
-      if (resolution === undefined || resolution.mode !== "apply") return;
-      const outcome = deriveOperationOutcome(resolution);
+      if (operationResult === undefined || operationResult.mode !== "apply") return;
+      const outcome = deriveOperationOutcome(operationResult);
       if (outcome !== "applied" && outcome !== "no-op") return;
-      const notices = resolution.units.flatMap((unit) =>
+      const notices = operationResult.units.flatMap((unit) =>
         (unit.warnings ?? []).filter((warning) => typeof warning !== "string"),
       );
       if (notices.length === 0) return;

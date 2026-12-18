@@ -205,7 +205,7 @@ layer(NativePlatformTest, { excludeTestServices: true })("install-root inventory
       ).pipe(Effect.map(({ items }) => items.map(({ name, management }) => [name, management])));
       yield* Effect.gen(function* () {
         recorder.reset();
-        expect(yield* list).toEqual([["review", "configured"]]);
+        expect(yield* list).toEqual([["review", "direct"]]);
         expect(recorder.contentReads(path.join(review, "skill.json"))).toBe(1);
         expect(recorder.calls({ method: "lstat", path: review })).toHaveLength(0);
         skill("stale");
@@ -213,7 +213,7 @@ layer(NativePlatformTest, { excludeTestServices: true })("install-root inventory
         recorder.reset();
         expect(yield* list).toEqual([
           ["extra", "unmanaged"],
-          ["review", "configured"],
+          ["review", "direct"],
           ["stale", "leftover"],
         ]);
         expect(recorder.counts(review).readLink).toBeUndefined();

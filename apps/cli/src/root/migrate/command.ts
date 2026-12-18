@@ -8,7 +8,7 @@ import { scopeFlag } from "../../cli-flags/scope-flag.js";
 import { withArgvTracking } from "../../cli-runtime/index.js";
 import { makeAppError } from "../../app-error/index.js";
 import { failureToAppError } from "../../app-error/conversions.js";
-import { emitOperationResolution } from "../../operation-output.js";
+import { emitOperationResult } from "../../operation-output.js";
 import { withOperationLifecycle } from "../../operation-lifecycle.js";
 import { withReleaseAgePosture, withRuntime, withWorkspace } from "../../runtime.js";
 import { withCommandCapabilities } from "../shared/command-capabilities.js";
@@ -41,10 +41,13 @@ const handleMigrate = (fqn: string, preview: boolean) =>
         Effect.mapError(failureToAppError),
       );
       const { execution, recovery } = yield* makePublicPositionalPlanInvocation({ preview }, [fqn]);
-      const resolution = yield* MigrateDeprecated.previewOrApply(candidate, execution).pipe(
+      const operationResult = yield* MigrateDeprecated.previewOrApply(candidate, execution).pipe(
         Effect.mapError(failureToAppError),
       );
-      yield* emitOperationResolution(resolution, { recovery, context: { sourceKind: "registry" } });
+      yield* emitOperationResult(operationResult, {
+        recovery,
+        context: { sourceKind: "registry" },
+      });
     }),
   );
 

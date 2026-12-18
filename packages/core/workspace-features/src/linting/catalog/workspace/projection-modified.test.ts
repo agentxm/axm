@@ -3,11 +3,11 @@ import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import type { ExtensionType } from "@agentxm/extension-model/unstable/extensions/common";
 import {
-  projectionOutputDigest,
-  type ProjectionOutputObservation,
+  managedOutputDigest,
+  type ManagedOutputDigestObservation,
 } from "@agentxm/workspace-kernel/projection";
 import {
-  ProjectionUnitPathSchema,
+  ManagedOutputPathSchema,
   UNCONSTRAINED_DESIRED_NODE,
   type DesiredExtensionNode,
   type DesiredStateGraph,
@@ -17,15 +17,15 @@ import { contextFor, validLockfile, validSettings } from "./conformance/test-hel
 import { projectionModifiedRule } from "./projection-modified.js";
 
 const modified = (
-  kind: ProjectionOutputObservation["kind"],
+  kind: ManagedOutputDigestObservation["kind"],
   path: string,
-): Effect.Effect<ProjectionOutputObservation> =>
+): Effect.Effect<ManagedOutputDigestObservation> =>
   Effect.gen(function* () {
     return {
       kind,
-      path: ProjectionUnitPathSchema.make(path),
-      recorded: yield* projectionOutputDigest("written"),
-      observed: yield* projectionOutputDigest("edited"),
+      path: ManagedOutputPathSchema.make(path),
+      recorded: yield* managedOutputDigest("written"),
+      observed: yield* managedOutputDigest("edited"),
     };
   });
 
@@ -51,7 +51,7 @@ const graph = (nodes: ReadonlyArray<DesiredExtensionNode>): DesiredStateGraph =>
 });
 
 const contextWith = (args: {
-  readonly observations: ReadonlyArray<ProjectionOutputObservation>;
+  readonly observations: ReadonlyArray<ManagedOutputDigestObservation>;
   readonly nodes?: ReadonlyArray<DesiredExtensionNode>;
   readonly canonicalPaths?: Readonly<Record<string, string>>;
 }) =>

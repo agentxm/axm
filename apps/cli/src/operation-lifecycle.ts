@@ -6,7 +6,7 @@ import { observeOperation, Output } from "./screen/index.js";
  * Owns the lifecycle fact a handler body cannot own for itself:
  * **interruption**. An external termination request resolves through the
  * normal lifecycle: the body's interruption is converted — from the operation
- * journal the resolution boundary maintains — into a terminal resolution with
+ * journal the executor maintains — into a terminal result with
  * outcome `interrupted`, a contract-valid document, a stated durable-state
  * disposition, and the signal's exit code.
  *
@@ -56,7 +56,7 @@ import {
   publishPhaseStarted,
   publishWaitEnded,
   publishWaiting,
-  resolveInterruption,
+  makeInterruptionResult,
   type AtomicityClass,
   type OperationMode,
   type OperationPresentation,
@@ -86,14 +86,14 @@ import {
   readFootprint,
 } from "@agentxm/workspace-kernel/settlement";
 
-import { emitOperationResolution } from "./operation-output.js";
+import { emitOperationResult } from "./operation-output.js";
 
 export interface OperationLifecycleArgs {
   readonly mode: "preview" | "apply";
-  /** Operation name for a resolution produced before planning completes. */
+  /** Operation name for a result produced before planning completes. */
   readonly planName: string;
   /**
-   * The command family's statically declared atomicity, for a resolution
+   * The command family's statically declared atomicity, for a result
    * produced before the journal exists. Defaults to `closure-atomic`.
    */
   readonly declaredAtomicity?: AtomicityClass;
@@ -271,7 +271,7 @@ export const withOperationLifecycle = <A, E, R>(
                     // run's ordinary convergence carry the retained work. A
                     // restoration failure reports through the transaction's
                     // typed error instead, on this same emit boundary.
-                    const resolution = resolveInterruption(
+                    const operationResult = makeInterruptionResult(
                       {
                         planName: args.planName,
                         mode: args.mode,
@@ -291,7 +291,7 @@ export const withOperationLifecycle = <A, E, R>(
                       signal,
                       observed,
                     );
-                    const { exitCode } = yield* emitOperationResolution(resolution);
+                    const { exitCode } = yield* emitOperationResult(operationResult);
                     // Inside the uninterruptible mask: the completion event must
                     // land before the original interruption continues to the process owner.
                     yield* recordCommandCompletion(exitCode);

@@ -1,8 +1,8 @@
 /**
- * Operation resolution — the single truthful value every plan-family command
+ * Operation result — the single truthful value every plan-family command
  * terminates with.
  *
- * One `OperationResolution` is produced at every termination path of a
+ * One `OperationResult` is produced at every termination path of a
  * plan-family invocation (preview, blocked, cancelled, applied, partial,
  * failed, interrupted). The operation outcome is a pure derivation over the
  * unit terminal multiset and the operation-level events the value carries, and
@@ -42,7 +42,7 @@ import type {
   PlannedJobStep,
   RegistryLifecycleEvidence,
 } from "./plan.js";
-import type { ConfiguredAgentOutcome } from "./configured-agent-outcome.js";
+import type { AgentOutputStatus } from "./agent-output-status.js";
 import type { MaterializationTransition } from "./materialization-transition.js";
 
 // -----------------------------------------------------------------------------
@@ -51,7 +51,7 @@ import type { MaterializationTransition } from "./materialization-transition.js"
 
 /**
  * Canonical unit states. `planned` and `ready` are pre-terminal and appear only
- * in preview-mode and not-executed resolutions; the rest are terminal.
+ * in preview-mode and not-executed results; the rest are terminal.
  * Warnings annotate a state and are never a state of their own.
  */
 export const UnitStateSchema = Schema.Literals([
@@ -165,7 +165,7 @@ export interface OperationBlock {
 // Units
 // -----------------------------------------------------------------------------
 
-export interface ResolvedUnit<Output = never> {
+export interface UnitResult<Output = never> {
   /** Original decision for a planned unit, retained even if execution fails. */
   readonly proposal?: ProposedChange;
   readonly transitions?: ReadonlyArray<MaterializationTransition>;
@@ -182,7 +182,7 @@ export interface ResolvedUnit<Output = never> {
   readonly warnings?: ReadonlyArray<OperationWarning>;
   readonly error?: StepFailure;
   readonly artifact?: JobStepArtifact;
-  readonly agentOutcomes?: ReadonlyArray<ConfiguredAgentOutcome>;
+  readonly agentOutputStatuses?: ReadonlyArray<AgentOutputStatus>;
   readonly registryLifecycle?: RegistryLifecycleEvidence;
   readonly links?: { readonly html: string };
   readonly output?: Output;
@@ -224,7 +224,7 @@ export interface OperationRecovery {
 }
 
 // -----------------------------------------------------------------------------
-// The resolution
+// The result
 // -----------------------------------------------------------------------------
 
 export interface OperationAtomicity {
@@ -238,14 +238,14 @@ export interface OperationAtomicity {
   readonly applied: AtomicityClass;
 }
 
-export interface OperationResolution<Output = never> {
-  readonly _tag: "OperationResolution";
+export interface OperationResult<Output = never> {
+  readonly _tag: "OperationResult";
   readonly name: string;
   readonly description: Option.Option<string>;
   readonly mode: "preview" | "apply";
   readonly candidateId?: string;
   readonly atomicity: OperationAtomicity;
-  readonly units: ReadonlyArray<ResolvedUnit<Output>>;
+  readonly units: ReadonlyArray<UnitResult<Output>>;
   /** The user declined a required confirmation before any mutation. */
   readonly declined?: boolean;
   /** Operation-level typed blocking; nothing was attempted. */
@@ -286,7 +286,7 @@ export interface UnitStateCounts {
 }
 
 /** Count resolved units by state, including zero counts for states that did not occur. */
-export const countUnitStates = (units: ReadonlyArray<ResolvedUnit<unknown>>): UnitStateCounts => {
+export const countUnitStates = (units: ReadonlyArray<UnitResult<unknown>>): UnitStateCounts => {
   let planned = 0;
   let ready = 0;
   let committed = 0;
@@ -350,7 +350,7 @@ export const countUnitStates = (units: ReadonlyArray<ResolvedUnit<unknown>>): Un
 };
 
 /**
- * The operation outcome, derived — never decided — from the resolution's
+ * The operation outcome follows from the result's
  * operation-level events and its unit terminal multiset:
  *
  * - an external termination request resolves `interrupted`;
@@ -363,16 +363,16 @@ export const countUnitStates = (units: ReadonlyArray<ResolvedUnit<unknown>>): Un
  *   alone are `applied`, and zero state-changing effects are `no-op`.
  */
 export const deriveOperationOutcome = (
-  resolution: OperationResolution<unknown>,
+  operationResult: OperationResult<unknown>,
 ): OperationOutcome => {
-  if (resolution.interruption !== undefined) return "interrupted";
-  if (resolution.blocking !== undefined) return "blocked";
-  if (resolution.declined === true) return "cancelled";
-  if (resolution.mode === "preview" && resolution.units.length > 0) return "previewed";
-  const counts = countUnitStates(resolution.units);
+  if (operationResult.interruption !== undefined) return "interrupted";
+  if (operationResult.blocking !== undefined) return "blocked";
+  if (operationResult.declined === true) return "cancelled";
+  if (operationResult.mode === "preview" && operationResult.units.length > 0) return "previewed";
+  const counts = countUnitStates(operationResult.units);
   if (counts.rolledBack > 0) return "failed";
   const attemptedFailures = counts.failed + counts.blocked;
-  const operationFailed = resolution.failure !== undefined;
+  const operationFailed = operationResult.failure !== undefined;
   if (counts.committed > 0) {
     return attemptedFailures > 0 || operationFailed ? "partial" : "applied";
   }
@@ -404,7 +404,7 @@ export const extensionFromStepKey = (
 };
 
 /** Partition ready units by intent. Other states belong to countUnitStates. */
-export const summarizeProposals = (units: ReadonlyArray<ResolvedUnit<unknown>>) => {
+export const summarizeProposals = (units: ReadonlyArray<UnitResult<unknown>>) => {
   const counts = {
     created: 0,
     updated: 0,
@@ -438,7 +438,7 @@ const memberKey = (id: string): string => {
 };
 
 /** Extension children beyond the enclosing subject, including nested Pack closures. */
-export const nestedMembers = (unit: ResolvedUnit<unknown>) => {
+export const nestedMembers = (unit: UnitResult<unknown>) => {
   const parent = memberKey(unit.id);
   type Member = NonNullable<JobStepArtifact["members"]>[number];
   const members = new Map<string, Member>();
@@ -457,7 +457,7 @@ export const nestedMembers = (unit: ResolvedUnit<unknown>) => {
 
 /** Count a shared member once, separately from the top-level settlement units. */
 export const changedMemberCount = (
-  units: ReadonlyArray<ResolvedUnit<unknown>>,
+  units: ReadonlyArray<UnitResult<unknown>>,
   phase: "proposed" | "committed",
 ): number => {
   const members = new Set<string>();
@@ -508,16 +508,18 @@ const regionWarnings = (artifact: JobStepArtifact | undefined) =>
 /** Units of a plan that was not executed: planned readiness, typed blocking. */
 export const plannedUnits = <Requirements, Output>(
   jobs: ReadonlyArray<Job<Requirements, Output>>,
-): ReadonlyArray<ResolvedUnit<Output>> =>
+): ReadonlyArray<UnitResult<Output>> =>
   jobs.flatMap((job) =>
-    job.steps.map((step: PlannedJobStep<Requirements, Output>): ResolvedUnit<Output> => {
+    job.steps.map((step: PlannedJobStep<Requirements, Output>): UnitResult<Output> => {
       const base = {
         id: unitIdOf(step),
         proposal: stepProposal(step),
         label: step.label,
         ...(step.transitions === undefined ? {} : { transitions: step.transitions }),
         ...(step.artifact === undefined ? {} : { artifact: step.artifact }),
-        ...(step.agentOutcomes === undefined ? {} : { agentOutcomes: step.agentOutcomes }),
+        ...(step.agentOutputStatuses === undefined
+          ? {}
+          : { agentOutputStatuses: step.agentOutputStatuses }),
         ...(step.registryLifecycle === undefined
           ? {}
           : { registryLifecycle: step.registryLifecycle }),
@@ -563,19 +565,21 @@ export const plannedUnits = <Requirements, Output>(
 export const executedUnits = <Output>(
   executed: ExecutedPlan<Output>,
   options?: { readonly restored?: boolean },
-): ReadonlyArray<ResolvedUnit<Output>> =>
+): ReadonlyArray<UnitResult<Output>> =>
   executed.jobs.flatMap((job) => job.steps.map((step) => executedUnit(step, options)));
 
 export const executedUnit = <Output>(
   step: CompletedJobStep<Output>,
   options?: { readonly restored?: boolean },
-): ResolvedUnit<Output> => {
+): UnitResult<Output> => {
   const base = {
     id: unitIdOf(step),
     proposal: step.proposal,
     label: step.label,
     ...(step.transitions === undefined ? {} : { transitions: step.transitions }),
-    ...(step.agentOutcomes === undefined ? {} : { agentOutcomes: step.agentOutcomes }),
+    ...(step.agentOutputStatuses === undefined
+      ? {}
+      : { agentOutputStatuses: step.agentOutputStatuses }),
     ...(step.registryLifecycle === undefined ? {} : { registryLifecycle: step.registryLifecycle }),
   };
   if (step.result.result === "success") {
@@ -628,20 +632,20 @@ export const executedUnit = <Output>(
  * locale collation, so the order is identical on every host.
  */
 export const unitsByStableIdentity = <Output>(
-  units: ReadonlyArray<ResolvedUnit<Output>>,
-): ReadonlyArray<ResolvedUnit<Output>> =>
+  units: ReadonlyArray<UnitResult<Output>>,
+): ReadonlyArray<UnitResult<Output>> =>
   [...units].sort((left, right) => (left.id < right.id ? -1 : left.id > right.id ? 1 : 0));
 
 // -----------------------------------------------------------------------------
 // Construction helper
 // -----------------------------------------------------------------------------
 
-export interface MakeOperationResolutionArgs<Output> {
+export interface MakeOperationResultArgs<Output> {
   readonly name: string;
   readonly description: Option.Option<string>;
   readonly mode: "preview" | "apply";
   readonly atomicity: OperationAtomicity;
-  readonly units: ReadonlyArray<ResolvedUnit<Output>>;
+  readonly units: ReadonlyArray<UnitResult<Output>>;
   readonly candidateId?: string | undefined;
   readonly declined?: boolean | undefined;
   readonly blocking?: OperationBlock | undefined;
@@ -657,11 +661,11 @@ export interface MakeOperationResolutionArgs<Output> {
   readonly suggestions?: ReadonlyArray<FailureSuggestedAction> | undefined;
 }
 
-/** Assemble a resolution from settled units and the operation evidence available to the caller. */
-export const makeOperationResolution = <Output = never>(
-  args: MakeOperationResolutionArgs<Output>,
-): OperationResolution<Output> => ({
-  _tag: "OperationResolution",
+/** Assemble a result from settled units and the operation evidence available to the caller. */
+export const makeOperationResult = <Output = never>(
+  args: MakeOperationResultArgs<Output>,
+): OperationResult<Output> => ({
+  _tag: "OperationResult",
   name: args.name,
   description: args.description,
   mode: args.mode,

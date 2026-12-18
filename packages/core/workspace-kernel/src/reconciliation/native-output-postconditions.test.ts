@@ -11,10 +11,7 @@ import { afterEach, beforeEach } from "vitest";
 import type { NativeLocationOutcome } from "../locations/index.js";
 import { NativePlatformTest } from "../locations/testing.js";
 import { WorkspaceFileWriteLocksLive } from "../settlement/live.js";
-import {
-  ConfiguredAgentOutcomesProviderTest,
-  WorkspaceStateTest,
-} from "../workspace-state/testing.js";
+import { AgentOutputStatusProviderTest, WorkspaceStateTest } from "../workspace-state/testing.js";
 import {
   captureNativeOutputRetention,
   validateNativeOutputPostconditions,
@@ -62,7 +59,7 @@ const grounded = <A, E, R>(
           projectRoot: decodeAbsolutePathSync(root),
           allowUninitialized: true,
         }),
-        ConfiguredAgentOutcomesProviderTest,
+        AgentOutputStatusProviderTest,
       ).pipe(
         Layer.provideMerge(Layer.provideMerge(WorkspaceFileWriteLocksLive, NativePlatformTest)),
       ),

@@ -25,7 +25,7 @@ import {
   CodingAgentRepository,
   decideOutputDeletion,
   nativeArtifactLocationOutcomes,
-  ProjectionOutputPosture,
+  ManagedOutputOverrides,
   retainedOutputDetail,
   retiredNativeArtifactLocationOutcomes,
   observeAgentOutputs,
@@ -42,11 +42,11 @@ import {
   LockfileReader,
   SettingsReader,
   WorkspaceLocation,
-  recordedProjectionRows,
+  recordedManagedOutputRows,
   prepareWorkspaceRead,
   verifyWorkspaceRead,
   type WorkspaceOperations,
-  type ProjectionRowChange,
+  type ManagedOutputRowChange,
 } from "../workspace-state/index.js";
 import {
   protectSelectedWorkspaceEntry,
@@ -62,7 +62,7 @@ export interface ReconcileAgentOutputsResult {
   readonly preservedPaths: ReadonlyArray<string>;
   readonly nativeLocations?: ReadonlyArray<NativeLocationOutcome>;
   /** `subagents` row withdrawals the caller stages with the removals. */
-  readonly rowChanges: ReadonlyArray<ProjectionRowChange>;
+  readonly rowChanges: ReadonlyArray<ManagedOutputRowChange>;
   /** Recorded files the deletion guard kept because they were modified. */
   readonly warnings: ReadonlyArray<string>;
 }
@@ -90,8 +90,12 @@ export interface ReconcileAgentOutputsArgs {
  */
 type SubagentResidueDecision =
   | { readonly _tag: "unrecorded" }
-  | { readonly _tag: "delete"; readonly rowChange: ProjectionRowChange }
-  | { readonly _tag: "retain"; readonly rowChange: ProjectionRowChange; readonly reason: string };
+  | { readonly _tag: "delete"; readonly rowChange: ManagedOutputRowChange }
+  | {
+      readonly _tag: "retain";
+      readonly rowChange: ManagedOutputRowChange;
+      readonly reason: string;
+    };
 
 const inventory = (
   args: ReconcileAgentOutputsArgs,
@@ -214,10 +218,10 @@ const observeCleanup = (args: ReconcileAgentOutputsArgs) =>
           subject.name === (output.extensionName ?? output.entryName),
       );
     const fs = yield* FileSystem.FileSystem;
-    const posture = yield* ProjectionOutputPosture;
+    const posture = yield* ManagedOutputOverrides;
     // Reading the rows decodes the lockfile, so a lockfile this CLI cannot
     // read refuses before any native output is removed.
-    const rows = recordedProjectionRows(
+    const rows = recordedManagedOutputRows(
       (yield* LockfileReader.lockfile.pipe(
         Effect.mapError((cause) => cleanupFailure("Cannot read recorded projections", cause)),
       )).projections,

@@ -66,7 +66,7 @@ it.effect(
           );
           if (candidate.outcome !== "planned") throw new Error(candidate.outcome);
           const steps = candidate.execution.plan.jobs.flatMap((job) => job.steps);
-          expect(steps.map((step) => [step.label, step.settled !== undefined])).toEqual([
+          expect(steps.map((step) => [step.label, step.selectionOnly !== undefined])).toEqual([
             ["rules/style", true],
             ["knowledge/handbook", false],
             ["@acme/packs/toolkit", true],

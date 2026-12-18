@@ -13,14 +13,14 @@ import { afterEach } from "vitest";
 import {
   LockfileSchema,
   parseLockfileToml,
-  ProjectionUnitPathSchema,
+  ManagedOutputPathSchema,
 } from "@agentxm/workspace-kernel/workspace-state";
 import { readContainerReceipts } from "@agentxm/workspace-kernel/locations";
 import {
   deriveOperationOutcome,
   countUnitStates,
   previewPlanExecution,
-  type OperationResolution,
+  type OperationResult,
   type PlanExecution,
 } from "@agentxm/workspace-kernel/operations";
 import { interactiveOnlyPlanExecution } from "@agentxm/workspace-kernel/planning/testing";
@@ -110,10 +110,10 @@ const resolveInstall = (request: InstallExtensionsRequest, execution: PlanExecut
   Effect.gen(function* () {
     const candidate = yield* InstallExtensions.prepare(request);
     const result = yield* InstallExtensions.previewOrApply(candidate, execution);
-    if (result.resolution.units.every((unit) => unit.state !== "committed")) {
+    if (result.operationResult.units.every((unit) => unit.state !== "committed")) {
       expect(result.installedSkills).toEqual([]);
     }
-    return result.resolution;
+    return result.operationResult;
   });
 
 const resolveUpdate = (request: UpdateRequest, execution: PlanExecution) =>
@@ -123,7 +123,7 @@ const resolveUpdate = (request: UpdateRequest, execution: PlanExecution) =>
       throw new Error(`Expected an operation to resolve: ${candidate.message}`);
     }
     return yield* UpdateExtensions.previewOrApply(candidate, execution).pipe(
-      Effect.map((result) => result.resolution),
+      Effect.map((result) => result.operationResult),
     );
   });
 
@@ -144,7 +144,7 @@ const affectedRoutes: ReadonlyArray<{
   readonly run: (
     workspace: LifecycleFixture,
     execution: PlanExecution,
-  ) => Effect.Effect<OperationResolution, unknown, FileSystem.FileSystem | Path.Path | Scope.Scope>;
+  ) => Effect.Effect<OperationResult, unknown, FileSystem.FileSystem | Path.Path | Scope.Scope>;
 }> = [
   {
     route: "skills update",
@@ -309,12 +309,14 @@ describe("Publisher changes", () => {
       Effect.gen(function* () {
         const { workspace, before } = yield* acceptedThenRepublished();
 
-        const resolution = yield* run(workspace, previewPlanExecution);
+        const operationResult = yield* run(workspace, previewPlanExecution);
 
         expect(workspace.snapshot()).toEqual(before);
         expect(workspace.interactionState().confirmApplyChangesCalls).toEqual([]);
-        expect(deriveOperationOutcome(resolution)).toBe("previewed");
-        expect(resolution.riskConditions).toEqual(expect.arrayContaining([publisherCondition]));
+        expect(deriveOperationOutcome(operationResult)).toBe("previewed");
+        expect(operationResult.riskConditions).toEqual(
+          expect.arrayContaining([publisherCondition]),
+        );
         expect(workspace.readFile("axm.lock")).toContain(`publisher = "${ACCEPTED_BINDING}"`);
       }).pipe(Effect.provide(NodeServices.layer)),
   );
@@ -325,20 +327,20 @@ describe("Publisher changes", () => {
       Effect.gen(function* () {
         const { workspace, before } = yield* acceptedThenRepublished();
 
-        const resolution = yield* run(workspace, interactiveOnlyApply);
+        const operationResult = yield* run(workspace, interactiveOnlyApply);
 
         expect(workspace.snapshot()).toEqual(before);
         expect(workspace.interactionState().confirmApplyChangesCalls).toEqual([]);
-        expect(deriveOperationOutcome(resolution)).toBe("blocked");
-        expect(countUnitStates(resolution.units).committed).toBe(0);
-        expect(resolution.blocking).toMatchObject({
+        expect(deriveOperationOutcome(operationResult)).toBe("blocked");
+        expect(countUnitStates(operationResult.units).committed).toBe(0);
+        expect(operationResult.blocking).toMatchObject({
           class: "approval-required",
           subject: CONDITION,
           detail: expect.stringContaining("Interactive approval is required"),
           escape: { description: expect.stringContaining("Approve interactively") },
         });
         // No route that can accept a publisher change offers advance approval.
-        expect(JSON.stringify(resolution.blocking)).not.toContain("--yes");
+        expect(JSON.stringify(operationResult.blocking)).not.toContain("--yes");
         expect(workspace.readFile("axm.lock")).toContain(`publisher = "${ACCEPTED_BINDING}"`);
       }).pipe(Effect.provide(NodeServices.layer)),
   );
@@ -351,10 +353,10 @@ describe("Publisher changes", () => {
           confirmation: { available: true, answer: "approved" },
         });
 
-        const resolution = yield* run(workspace, interactiveOnlyApply);
+        const operationResult = yield* run(workspace, interactiveOnlyApply);
 
         expect(workspace.interactionState().confirmApplyChangesCalls).toHaveLength(1);
-        expect(deriveOperationOutcome(resolution)).toBe("applied");
+        expect(deriveOperationOutcome(operationResult)).toBe("applied");
         expect(workspace.readFile("axm.lock")).toContain(`publisher = "${REPUBLISHED_BINDING}"`);
         expect(workspace.readFile("axm.lock")).not.toContain(`publisher = "${ACCEPTED_BINDING}"`);
       }).pipe(Effect.provide(NodeServices.layer)),
@@ -378,14 +380,14 @@ describe("Publisher changes", () => {
       );
       registry.writeSkill(SKILL, [SECOND, FIRST]);
 
-      const resolution = yield* workspace.provide(
+      const operationResult = yield* workspace.provide(
         resolveUpdate(configuredUpdateRequest({ type: "skill" }), interactiveOnlyApply),
       );
 
       expect(workspace.interactionState().confirmApplyChangesCalls).toEqual([]);
-      expect(deriveOperationOutcome(resolution)).toBe("applied");
-      expect(countUnitStates(resolution.units).committed).toBe(1);
-      expect(JSON.stringify(resolution.riskConditions ?? [])).not.toContain(CONDITION);
+      expect(deriveOperationOutcome(operationResult)).toBe("applied");
+      expect(countUnitStates(operationResult.units).committed).toBe(1);
+      expect(JSON.stringify(operationResult.riskConditions ?? [])).not.toContain(CONDITION);
       expect(workspace.readFile("axm.lock")).toContain('version = "2.0.0"');
       expect(workspace.readFile("axm.lock")).toContain(`publisher = "${ACCEPTED_BINDING}"`);
     }).pipe(Effect.provide(NodeServices.layer)),
@@ -402,7 +404,7 @@ describe("Publisher changes", () => {
       });
       cleanups.push(workspace.cleanup);
 
-      const resolution = yield* workspace.provide(
+      const operationResult = yield* workspace.provide(
         resolveInstall(
           installRequest({ subject: { kind: "source", source: FQN } }),
           interactiveOnlyApply,
@@ -410,9 +412,9 @@ describe("Publisher changes", () => {
       );
 
       expect(workspace.interactionState().confirmApplyChangesCalls).toEqual([]);
-      expect(deriveOperationOutcome(resolution)).toBe("applied");
-      expect(countUnitStates(resolution.units).committed).toBe(1);
-      expect(JSON.stringify(resolution.riskConditions ?? [])).not.toContain(CONDITION);
+      expect(deriveOperationOutcome(operationResult)).toBe("applied");
+      expect(countUnitStates(operationResult.units).committed).toBe(1);
+      expect(JSON.stringify(operationResult.riskConditions ?? [])).not.toContain(CONDITION);
       expect(workspace.readFile("axm.lock")).toContain(`publisher = "${ACCEPTED_BINDING}"`);
     }).pipe(Effect.provide(NodeServices.layer)),
   );
@@ -559,22 +561,22 @@ describe("Publisher changes through typed Subagent update", () => {
       Effect.gen(function* () {
         const { registry, workspace, before, lockBefore } = yield* acquiredThenRepublished(false);
 
-        const resolution = yield* updateSubagent(workspace);
+        const operationResult = yield* updateSubagent(workspace);
 
         expect(workspace.snapshot()).toEqual(before);
         expect(
           yield* decodeLockfile(parseLockfileToml(workspace.readFile("axm.lock")).document),
         ).toEqual(lockBefore);
         expect(workspace.interactionState().confirmApplyChangesCalls).toEqual([]);
-        expect(deriveOperationOutcome(resolution)).toBe("blocked");
-        expect(countUnitStates(resolution.units).committed).toBe(0);
-        expect(resolution.blocking).toMatchObject({
+        expect(deriveOperationOutcome(operationResult)).toBe("blocked");
+        expect(countUnitStates(operationResult.units).committed).toBe(0);
+        expect(operationResult.blocking).toMatchObject({
           class: "approval-required",
           subject: CONDITION,
           detail: expect.stringContaining("Interactive approval is required"),
           escape: { description: expect.stringContaining("Approve interactively") },
         });
-        expect(JSON.stringify(resolution.blocking)).not.toContain("--yes");
+        expect(JSON.stringify(operationResult.blocking)).not.toContain("--yes");
         expectSubagentContent(registry, workspace, SUBAGENT, FIRST);
         expect(workspace.readFile(SUBAGENT_NATIVE)).not.toContain(SECOND.body);
       }).pipe(Effect.provide(NodeServices.layer)),
@@ -587,10 +589,10 @@ describe("Publisher changes through typed Subagent update", () => {
         const { registry, workspace, before, lockBefore } = yield* acquiredThenRepublished(true);
         const receiptsBefore = yield* readContainerReceipts(nodePath.join(workspace.root, ".axm"));
 
-        const resolution = yield* updateSubagent(workspace);
+        const operationResult = yield* updateSubagent(workspace);
 
         expect(workspace.interactionState().confirmApplyChangesCalls).toHaveLength(1);
-        expect(deriveOperationOutcome(resolution)).toBe("applied");
+        expect(deriveOperationOutcome(operationResult)).toBe("applied");
         const lockAfter = yield* decodeLockfile(
           parseLockfileToml(workspace.readFile("axm.lock")).document,
         );
@@ -610,9 +612,9 @@ describe("Publisher changes through typed Subagent update", () => {
           ),
         });
         expect(
-          lockAfter.projections?.subagents?.units[ProjectionUnitPathSchema.make(SUBAGENT_NATIVE)],
+          lockAfter.projections?.subagents?.units[ManagedOutputPathSchema.make(SUBAGENT_NATIVE)],
         ).not.toEqual(
-          lockBefore.projections?.subagents?.units[ProjectionUnitPathSchema.make(SUBAGENT_NATIVE)],
+          lockBefore.projections?.subagents?.units[ManagedOutputPathSchema.make(SUBAGENT_NATIVE)],
         );
         expect({
           ...lockAfter,

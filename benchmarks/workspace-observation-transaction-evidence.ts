@@ -250,7 +250,7 @@ export const transactionPaths: ReadonlyArray<DirectPath> = [
       ),
       checks(
         feature("authoring/hooks/executes-declared-fixtures.spec.ts"),
-        "includes historical and stale fixture evidence in shared configured-agent outcomes",
+        "includes historical and stale fixture evidence in shared agent output statuses",
         ...laterRead,
       ),
       checks(

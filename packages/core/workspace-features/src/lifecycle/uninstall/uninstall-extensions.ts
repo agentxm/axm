@@ -49,8 +49,8 @@ import {
   successfulStepState,
   withStepArtifact,
   withResultArtifact,
-  type ConfiguredAgentOperation,
-  type OperationResolution,
+  type AgentOutputOperation,
+  type OperationResult,
   type OperationJournal,
   type ResolvePlanInteraction,
   type Plan,
@@ -308,7 +308,7 @@ const settleUninstallExtensions: <Execution>(
     });
     return { authority, inventory };
   });
-  const projectionFacts = (yield* WorkspaceInvariantFacts).projectionFacts;
+  const managedOutputFacts = (yield* WorkspaceInvariantFacts).managedOutputFacts;
   const removedHookNames = new Set(
     projectionSubjects
       .filter(
@@ -351,7 +351,7 @@ const settleUninstallExtensions: <Execution>(
           return prepareUninstallArtifact({ type: leafType, name }, proposal, {
             ...(canonical === undefined ? {} : { canonical }),
             agentOutputs: agentOutputs.pipe(Effect.map(({ inventory }) => inventory)),
-            projectionFacts,
+            managedOutputFacts,
           });
         }).pipe(
           Effect.mapError((cause) =>
@@ -565,20 +565,18 @@ const settleUninstallExtensions: <Execution>(
   // Every removal withdraws the extension's per-agent projection, so the
   // candidate carries the configured-agent operation the resolution projects
   // before the removal and verifies after it.
-  const configuredAgentOperations: ReadonlyArray<ConfiguredAgentOperation> = planned.names.map(
-    (name) => {
-      const retained = proposal.after.nodes.find(
-        (node) => node.type === resolved.type && node.name === name,
-      );
-      return {
-        extensionType: resolved.type,
-        name,
-        plannedState: retained === undefined ? "absent" : retained.enabled ? "enabled" : "disabled",
-      };
-    },
-  );
+  const agentOutputOperations: ReadonlyArray<AgentOutputOperation> = planned.names.map((name) => {
+    const retained = proposal.after.nodes.find(
+      (node) => node.type === resolved.type && node.name === name,
+    );
+    return {
+      extensionType: resolved.type,
+      name,
+      plannedState: retained === undefined ? "absent" : retained.enabled ? "enabled" : "disabled",
+    };
+  });
   const execution = yield* seal(plan, {
-    configuredAgentOperations,
+    agentOutputOperations,
     executionWithdrawals: projectionSubjects.filter(
       (subject) =>
         !proposal.after.nodes.some(
@@ -618,7 +616,7 @@ const previewOrApplyUninstallExtensions = (
   candidate: UninstallExtensionsCandidate,
   execution: PlanExecution,
 ): Effect.Effect<
-  OperationResolution,
+  OperationResult,
   UninstallExtensionsFailure,
   PrepareUninstallRequirements | PlanSources | OperationJournal | ResolvePlanInteraction
 > => resolveExecutionCandidate(candidate.execution, execution);

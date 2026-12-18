@@ -136,10 +136,10 @@ Package creation and conversion use the project workspace.
   connection that shares a source advances together.
 - `axm mcps list` — show connection names, sources and accepted resolutions.
   A shared file lists its configured readers separately from direct observations.
-  List skips projection comparison. `axm mcps show <name> --agent <agent>`
-  checks the native entry even when disabled and separates configuration,
-  projection and readiness from unchecked runtime/authentication, and supplies
-  manual host instructions. Inspection never executes a host, retrieves
+  List skips comparing agent settings. `axm mcps show <name> --agent <agent>`
+  checks the native entry even when disabled. It reports configuration validity,
+  whether the entry matches, and any steps to complete in the host. Runtime
+  availability and authentication remain unverified. Inspection never executes a host, retrieves
   credentials, starts OAuth or contacts an MCP endpoint.
 - `axm mcps enable <name>` / `axm mcps disable <name>` — keep a server installed
   while toggling whether AXM materializes it.
@@ -207,8 +207,8 @@ remove an entry when it cannot retain those options.
 Every configured agent whose transport and
 config capability can represent the server receives it; there is no per-server
 agent list. A configured agent that cannot represent the transport or secret
-reference is reported as unsupported with an explicit reason. A projection
-that needs a required input is reported as blocked. Neither case is silently
+reference is reported as unsupported with an explicit reason. A missing required input
+blocks the agent output. Neither case is silently
 skipped.
 
 Some agents share one native config file. AXM writes one entry that every

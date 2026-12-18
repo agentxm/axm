@@ -103,7 +103,7 @@ describe("Activation follows desired state", () => {
             JSON.stringify(result),
           ).toBe("failed");
           if (result._tag === "Resolved") {
-            expect(result.resolution.failure).toMatchObject({
+            expect(result.operationResult.failure).toMatchObject({
               category: "conflict",
               detail: expect.stringContaining("move it aside before running axm sync"),
             });
@@ -713,13 +713,13 @@ describe("Activation follows desired state", () => {
               enabled: true,
             });
             if (preview._tag !== "Resolved") return yield* Effect.die("Missing activation preview");
-            const summary = preview.resolution.description;
+            const summary = preview.operationResult.description;
             expect(summary).toMatchObject({
               value: expect.stringContaining("https://service.test/mcp"),
             });
             expect(summary).toMatchObject({ value: expect.stringContaining("Host-managed OAuth") });
             expect(JSON.stringify(summary)).not.toContain("tenant=hidden");
-            expect(preview.resolution.units[0]?.artifact?.targets).toContainEqual(
+            expect(preview.operationResult.units[0]?.artifact?.targets).toContainEqual(
               expect.objectContaining({
                 path: expect.stringMatching(/\.mcp\.json$/u),
                 agentIds: readers,
@@ -936,7 +936,7 @@ describe("Activation follows desired state", () => {
             // The graph, the records, and the command agree the member is off,
             // so enabling it is a change rather than something already true.
             expect((yield* records.rows(type)).find((row) => row.name === name)).toMatchObject({
-              management: "implicit",
+              management: "pack",
               enabled: false,
             });
 
@@ -951,7 +951,7 @@ describe("Activation follows desired state", () => {
               graph.nodes.find((node) => node.type === type && node.name === name)?.enabled,
             ).toBe(true);
             expect((yield* records.rows(type)).find((row) => row.name === name)).toMatchObject({
-              management: "implicit",
+              management: "pack",
               enabled: true,
             });
             expect(workspace.exists(surface)).toBe(true);
@@ -996,7 +996,9 @@ describe("Activation follows desired state", () => {
             expect(previewed._tag).toBe("Resolved");
             if (previewed._tag !== "Resolved") return;
             expect(previewed.outcome).toBe("previewed");
-            expect(previewed.resolution.units.flatMap((unit) => unit.agentOutcomes ?? [])).toEqual(
+            expect(
+              previewed.operationResult.units.flatMap((unit) => unit.agentOutputStatuses ?? []),
+            ).toEqual(
               expect.arrayContaining([
                 expect.objectContaining({ agentId: "cline", outcome: "unsupported" }),
                 expect.objectContaining({ agentId: "claude-code", mechanism: "portable" }),

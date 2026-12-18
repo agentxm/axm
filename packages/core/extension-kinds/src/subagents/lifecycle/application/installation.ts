@@ -6,10 +6,10 @@ import type { SubagentExtensionRef } from "@agentxm/extension-model/unstable/ext
 /** The change the reconciliation recipe classified for one install. */
 export type InstallChange = "created" | "updated" | "unchanged";
 
-export interface SubagentProjectionObservation<NativeLocation, AgentOutcome> {
+export interface SubagentProjectionObservation<NativeLocation, OutputStatus> {
   readonly nativeLocations?: ReadonlyArray<NativeLocation>;
   readonly agents: ReadonlyArray<string>;
-  readonly agentOutcomes?: ReadonlyArray<AgentOutcome>;
+  readonly agentOutputStatuses?: ReadonlyArray<OutputStatus>;
   readonly targets: ReadonlyArray<{
     readonly path: string;
     readonly agentIds?: ReadonlyArray<string>;
@@ -47,9 +47,9 @@ export const prepareSubagentInstallations = <E, Preparation>(
         const version = ref.refType === "registry" ? ref.version : undefined;
         return {
           ...entry,
-          buildArtifact: <NativeLocation, AgentOutcome>(input: {
+          buildArtifact: <NativeLocation, OutputStatus>(input: {
             readonly change: InstallChange;
-            readonly observation: SubagentProjectionObservation<NativeLocation, AgentOutcome>;
+            readonly observation: SubagentProjectionObservation<NativeLocation, OutputStatus>;
           }) => {
             const targets = input.observation.targets.map(
               (target) => ({ ...target, change: input.change }) as const,
@@ -58,9 +58,9 @@ export const prepareSubagentInstallations = <E, Preparation>(
               path: targets[0]?.path ?? ref.subagent.name,
               scope: workspace.scope,
               agents: input.observation.agents,
-              ...(input.observation.agentOutcomes === undefined
+              ...(input.observation.agentOutputStatuses === undefined
                 ? {}
-                : { agentOutcomes: input.observation.agentOutcomes }),
+                : { agentOutputStatuses: input.observation.agentOutputStatuses }),
               ...(input.observation.nativeLocations === undefined
                 ? {}
                 : { nativeLocations: input.observation.nativeLocations }),

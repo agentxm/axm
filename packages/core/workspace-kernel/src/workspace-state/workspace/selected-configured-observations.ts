@@ -5,10 +5,10 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import {
-  ConfiguredAgentOutcomesProvider,
+  AgentOutputStatusProvider,
   resolveConfiguredExtensionObservations,
   type ConfiguredExtensionObservation,
-} from "./configured-agent-outcomes-provider.js";
+} from "./agent-output-status-provider.js";
 import { workspaceReadPhaseFor } from "./read-phase.js";
 import { DesiredStateReader } from "./desired-state-reader.js";
 import type { DesiredStateGraph } from "./desired-state-graph.js";
@@ -37,7 +37,7 @@ export const observeConfiguredTargets = Effect.fnUntraced(function* (
     }
   >();
   if (targets.length === 0) return result;
-  const provider = yield* ConfiguredAgentOutcomesProvider;
+  const provider = yield* AgentOutputStatusProvider;
   const location = yield* WorkspaceLocation;
   const locks = yield* LockfileReader;
   const graph = preparedGraph ?? (yield* DesiredStateReader.graph);
@@ -66,7 +66,7 @@ export const observeConfiguredTargets = Effect.fnUntraced(function* (
     result.set(`${node.type}:${node.name}`, {
       activationFailure: reason,
       nativeLocations: [],
-      agentOutcomes: agentIds.map((agentId) => ({
+      agentOutputStatuses: agentIds.map((agentId) => ({
         extensionType: node.type,
         name: node.name,
         agentId,

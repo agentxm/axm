@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import * as Option from "effect/Option";
 
 import {
-  makeOperationResolution,
+  makeOperationResult,
   operationPresentation,
   type JobStepArtifact,
-  type OperationResolution,
-  type ResolvedUnit,
+  type OperationResult,
+  type UnitResult,
 } from "@agentxm/workspace-kernel/operations";
 
 import { defineSpecification } from "@agentxm/specification-metadata";
@@ -60,8 +60,8 @@ const artifact = (version: string): JobStepArtifact => ({
   previousVersion: version,
 });
 
-const resolutionOf = (units: ReadonlyArray<ResolvedUnit<unknown>>): OperationResolution<unknown> =>
-  makeOperationResolution({
+const resultOf = (units: ReadonlyArray<UnitResult<unknown>>): OperationResult<unknown> =>
+  makeOperationResult({
     name: "Update extensions",
     description: Option.none(),
     mode: "apply",
@@ -78,20 +78,22 @@ const resolutionOf = (units: ReadonlyArray<ResolvedUnit<unknown>>): OperationRes
 const compact = (value: string): string => value.replaceAll(/\s+/gu, "");
 
 const paintedAt = (
-  resolution: OperationResolution<unknown>,
+  operationResult: OperationResult<unknown>,
   width: PaintWidth,
   verbosity: "quiet" | "normal" | "verbose",
 ): string =>
-  compact(paintText(operationDoc(resolution, { verbosity }), { width, colors: false }).join("\n"));
+  compact(
+    paintText(operationDoc(operationResult, { verbosity }), { width, colors: false }).join("\n"),
+  );
 
 /** Every bounded width, the unbounded stream, and both detail levels. */
 const everywhere = (
-  resolution: OperationResolution<unknown>,
+  operationResult: OperationResult<unknown>,
   check: (painted: string, where: string) => void,
 ): void => {
   for (const width of WIDTHS) {
     for (const verbosity of VERBOSITIES) {
-      check(paintedAt(resolution, width, verbosity), `${String(width)} ${verbosity}`);
+      check(paintedAt(operationResult, width, verbosity), `${String(width)} ${verbosity}`);
     }
   }
 };
@@ -113,7 +115,7 @@ const REGISTRY_REFUSED =
  */
 const cases: ReadonlyArray<{
   readonly name: string;
-  readonly unit: ResolvedUnit<unknown>;
+  readonly unit: UnitResult<unknown>;
   readonly reason: string;
 }> = [
   {
@@ -210,7 +212,7 @@ const cases: ReadonlyArray<{
 
 describe("An unsettled unit states its reason", () => {
   it.each(cases)("$name", ({ unit, reason }) => {
-    everywhere(resolutionOf([unit]), (painted, where) => {
+    everywhere(resultOf([unit]), (painted, where) => {
       expect(painted, where).toContain(compact(reason));
     });
   });
@@ -238,9 +240,9 @@ describe("An unsettled unit states its reason", () => {
   });
 
   it("says the state unsettled units were left in once when they share one", () => {
-    const resolution = resolutionOf([
-      { ...cases[0]?.unit, id: "a", label: "a" } as ResolvedUnit<unknown>,
-      { ...cases[0]?.unit, id: "b", label: "b" } as ResolvedUnit<unknown>,
+    const operationResult = resultOf([
+      { ...cases[0]?.unit, id: "a", label: "a" } as UnitResult<unknown>,
+      { ...cases[0]?.unit, id: "b", label: "b" } as UnitResult<unknown>,
       {
         id: "c",
         label: "c",
@@ -248,7 +250,7 @@ describe("An unsettled unit states its reason", () => {
         artifact: { ...artifact("0.9.0"), version: "1.0.0" },
       },
     ]);
-    everywhere(resolution, (painted, where) => {
+    everywhere(operationResult, (painted, where) => {
       expect(painted, where).toContain(
         compact("Changes to extensions AXM couldn't update were rolled back."),
       );
@@ -257,25 +259,25 @@ describe("An unsettled unit states its reason", () => {
   });
 
   it("lets a verdict that says nothing changed state what every unit was left in", () => {
-    const resolution = resolutionOf([
-      { ...cases[0]?.unit, id: "a", label: "a" } as ResolvedUnit<unknown>,
-      { ...cases[0]?.unit, id: "b", label: "b" } as ResolvedUnit<unknown>,
+    const operationResult = resultOf([
+      { ...cases[0]?.unit, id: "a", label: "a" } as UnitResult<unknown>,
+      { ...cases[0]?.unit, id: "b", label: "b" } as UnitResult<unknown>,
     ]);
-    everywhere(resolution, (painted, where) => {
+    everywhere(operationResult, (painted, where) => {
       expect(painted, where).toContain(compact("Nothing updated  all changes rolled back"));
       expect(painted, where).not.toContain(compact("changes were rolled back"));
     });
   });
 
   it("counts the units the operation never reached where another row says what stopped it", () => {
-    const resolution = resolutionOf([
-      { ...cases[0]?.unit, id: "a", label: "a" } as ResolvedUnit<unknown>,
-      { ...cases[4]?.unit, id: "b", label: "@acme/skills/b" } as ResolvedUnit<unknown>,
-      { ...cases[4]?.unit, id: "c", label: "@acme/skills/c" } as ResolvedUnit<unknown>,
+    const operationResult = resultOf([
+      { ...cases[0]?.unit, id: "a", label: "a" } as UnitResult<unknown>,
+      { ...cases[4]?.unit, id: "b", label: "@acme/skills/b" } as UnitResult<unknown>,
+      { ...cases[4]?.unit, id: "c", label: "@acme/skills/c" } as UnitResult<unknown>,
     ]);
     for (const width of WIDTHS) {
       for (const verbosity of ["quiet", "normal"] as const) {
-        const painted = paintedAt(resolution, width, verbosity);
+        const painted = paintedAt(operationResult, width, verbosity);
         // The row is labelled `a`, which is no identity, so its reason keeps the name it gives.
         expect(painted, `${String(width)} ${verbosity}`).toContain(compact(REGISTRY_REFUSED));
         expect(painted, `${String(width)} ${verbosity}`).toContain(
@@ -285,28 +287,28 @@ describe("An unsettled unit states its reason", () => {
       }
       // Verbose names each of them with its own reason; a narrow terminal
       // shortens the names, so they are read whole from the unbounded stream.
-      const verbose = paintedAt(resolution, width, "verbose");
+      const verbose = paintedAt(operationResult, width, "verbose");
       expect(
         verbose.split(compact("The operation stopped before this extension.")),
         `${String(width)} verbose`,
       ).toHaveLength(3);
     }
-    const unbounded = paintedAt(resolution, "unbounded", "verbose");
+    const unbounded = paintedAt(operationResult, "unbounded", "verbose");
     for (const name of ["@acme/skills/b", "@acme/skills/c"])
       expect(unbounded).toContain(compact(name));
   });
 
   it("says it on each row when unsettled units were left in different states", () => {
-    const resolution = resolutionOf([
-      { ...cases[0]?.unit, id: "a", label: "a" } as ResolvedUnit<unknown>,
+    const operationResult = resultOf([
+      { ...cases[0]?.unit, id: "a", label: "a" } as UnitResult<unknown>,
       {
         ...cases[0]?.unit,
         id: "b",
         label: "b",
         disposition: "retained",
-      } as ResolvedUnit<unknown>,
+      } as UnitResult<unknown>,
     ]);
-    everywhere(resolution, (painted, where) => {
+    everywhere(operationResult, (painted, where) => {
       expect(painted, where).toContain(compact("Changes were rolled back."));
       expect(painted, where).toContain(compact("Some changes were kept."));
       expect(painted, where).not.toContain(compact("Changes to extensions AXM couldn't update"));

@@ -13,7 +13,7 @@ import {
   deriveOperationOutcome,
   operationNativeLocations,
   type JobStepArtifactTarget,
-  type ResolvedUnit,
+  type UnitResult,
 } from "@agentxm/workspace-kernel/operations";
 
 import { CreateExtension } from "../../index.js";
@@ -58,7 +58,7 @@ const AGENT_LOCATIONS = {
 } as const;
 
 /** The artifact targets one resolved unit reports, if it reported an artifact. */
-const unitTargets = (unit: ResolvedUnit): ReadonlyArray<JobStepArtifactTarget> =>
+const unitTargets = (unit: UnitResult): ReadonlyArray<JobStepArtifactTarget> =>
   unit.artifact?.targets ?? [];
 
 /** The locations a creation reports beyond its own package and settings. */
@@ -162,7 +162,9 @@ describe("Creating a skill", () => {
           rows: [{ name: SKILL, installed: true, targetState: "enabled" }],
         }).pipe(Effect.provide(authoringWorkspaceLayer(created)));
       const before = (yield* observe()).get(SKILL);
-      expect(before?.agentOutcomes.every((outcome) => outcome.outcome === "current")).toBe(true);
+      expect(before?.agentOutputStatuses.every((outcome) => outcome.outcome === "current")).toBe(
+        true,
+      );
       expect(
         before?.nativeLocations.filter((unit) => unit.configuredConsumers.includes("cursor"))
           .length,
@@ -173,9 +175,9 @@ describe("Creating a skill", () => {
         `---\nname: ${SKILL}\ndescription: Foreign content\n---\nDifferent content\n`,
       );
       const after = (yield* observe()).get(SKILL);
-      expect(after?.agentOutcomes.find((outcome) => outcome.agentId === "cursor")?.outcome).toBe(
-        "blocked",
-      );
+      expect(
+        after?.agentOutputStatuses.find((outcome) => outcome.agentId === "cursor")?.outcome,
+      ).toBe("blocked");
       expect(
         after?.nativeLocations.find((unit) => unit.address.path.endsWith(AGENT_LOCATIONS.cursor)),
       ).toMatchObject({ ownership: "unowned", state: "blocked" });

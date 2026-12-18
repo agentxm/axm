@@ -103,11 +103,11 @@ describe("Unversioned Registry sources", () => {
               const allowed = yield* InstallExtensions.prepare(request).pipe(
                 Effect.provideService(ReleaseAgePosture, "ignore"),
               );
-              const { resolution } = yield* InstallExtensions.previewOrApply(
+              const { operationResult } = yield* InstallExtensions.previewOrApply(
                 allowed,
                 previewPlanExecution,
               );
-              expect(releaseAgeAdmissions(resolution)).toContainEqual(
+              expect(releaseAgeAdmissions(operationResult)).toContainEqual(
                 expect.objectContaining({
                   target: source,
                   candidateVersion: "2.0.0",

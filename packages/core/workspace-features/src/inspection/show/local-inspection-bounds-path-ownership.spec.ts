@@ -6,7 +6,7 @@ import * as path from "node:path";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import { NativePlatformTest } from "@agentxm/workspace-kernel/locations/testing";
 import { captureCopiedDirectory } from "@agentxm/workspace-kernel/locations";
-import { ConfiguredAgentOutcomesProviderLive } from "@agentxm/workspace-kernel/reconciliation/live";
+import { AgentOutputStatusProviderLive } from "@agentxm/workspace-kernel/reconciliation/live";
 import { StepFailureConversionTest } from "@agentxm/workspace-kernel/reconciliation/testing";
 import { LocalInspection } from "../index.js";
 import { makeAuthoredExtensionFixture } from "../testing.js";
@@ -28,7 +28,7 @@ const makeNativeFixture = (settings: Readonly<Record<string, unknown>>) => {
       fixture.provide(
         effect.pipe(
           Effect.provide(
-            Layer.provideMerge(ConfiguredAgentOutcomesProviderLive, StepFailureConversionTest),
+            Layer.provideMerge(AgentOutputStatusProviderLive, StepFailureConversionTest),
           ),
         ),
       ),

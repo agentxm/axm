@@ -26,19 +26,19 @@ import {
   ProposedChangeSchema,
   summarizeProposals,
   deriveOperationOutcome,
-  makeOperationResolution,
+  makeOperationResult,
   OperationLifecycle,
   unitsByStableIdentity,
   type CommandInvocation,
   type FailureSuggestedAction,
   type JobStepArtifact,
   type OperationOutcome,
-  type OperationResolution,
-  type ResolvedUnit,
+  type OperationResult,
+  type UnitResult,
   type StepFailure,
   stepFailureRetryCanHelp,
   ArtifactChangeSchema,
-  ConfiguredAgentOutcomeSchema,
+  AgentOutputStatusSchema,
   operationNativeLocations,
   settledUnitNativeLocations,
   ErrorCodeSchema,
@@ -58,8 +58,8 @@ import {
 /**
  * Plan<StepRequirements>-family machine document (`plan-result-v4`) and the emit boundary.
  *
- * `emitOperationResolution` is the one place a plan-family command terminates:
- * it derives the outcome and exit code from the resolution with the shared
+ * `emitOperationResult` is the one place a plan-family command terminates:
+ * it derives the outcome and exit code from the result with the shared
  * pure derivations, records completion semantics for telemetry, emits the
  * machine document, and projects the human render. No channel re-derives its
  * own account of what happened.
@@ -97,7 +97,7 @@ import {
 } from "@agentxm/workspace-kernel/locations";
 import { CatalogExtensionTypeSchema } from "@agentxm/extension-model/unstable/extension-types";
 
-import { operationDoc, resolutionAgentCoverage, unsettledUnits } from "./operation-view.js";
+import { operationDoc, operationAgentCoverage, unsettledUnits } from "./operation-view.js";
 import { currentProjectName } from "./project-name.js";
 import { resolveUserHome } from "@agentxm/workspace-kernel/workspace-state";
 import { emitResult } from "./screen/index.js";
@@ -165,8 +165,7 @@ const StepManagedRegionSchema = Schema.Struct({
 }).annotate({
   identifier: "StepManagedRegion",
   title: "Plan Step Managed Region",
-  description:
-    "One managed-region ownership unit and its owning projection unit from the desired graph.",
+  description: "One managed-region ownership unit and its owner from the desired graph.",
 });
 
 const StepArtifactReferenceSchema = Schema.Struct({
@@ -214,7 +213,7 @@ const SourceSwitchEvidenceSchema = Schema.Struct({
     removed: Schema.Array(Schema.String),
     changed: Schema.Array(Schema.String),
   }),
-  projections: Schema.Struct({
+  managedOutputs: Schema.Struct({
     effect: Schema.Literal("reconcile"),
     detail: Schema.String,
   }),
@@ -243,7 +242,7 @@ const StepArtifactCoreSchema = Schema.Struct({
   fileCount: Schema.optional(Schema.Number),
   targets: Schema.optional(Schema.Array(StepArtifactTargetSchema)),
   references: Schema.optional(Schema.Array(StepArtifactReferenceSchema)),
-  agentOutcomes: Schema.optional(Schema.Array(ConfiguredAgentOutcomeSchema)),
+  agentOutputStatuses: Schema.optional(Schema.Array(AgentOutputStatusSchema)),
   source: Schema.optional(StepArtifactSourceSchema),
   managedRegions: Schema.optional(Schema.Array(StepManagedRegionSchema)),
   packMembership: Schema.optional(PackMembershipDeltaSchema),
@@ -335,7 +334,7 @@ const UnitSchema = Schema.Struct({
   code: Schema.optional(Schema.String),
   error: Schema.optional(OperationFailureSchema),
   artifact: Schema.optional(StepArtifactSchema),
-  agentOutcomes: Schema.optional(Schema.Array(ConfiguredAgentOutcomeSchema)),
+  agentOutputStatuses: Schema.optional(Schema.Array(AgentOutputStatusSchema)),
   registryLifecycle: Schema.optional(
     Schema.Struct({
       archival: Schema.optional(ArchivalViewSchema),
@@ -350,7 +349,7 @@ const UnitSchema = Schema.Struct({
 }).annotate({
   identifier: "Unit",
   title: "Operation Unit",
-  description: "One unit of work in a resolved operation, in its canonical state.",
+  description: "The result for one unit of work, including its final state.",
 });
 type Unit = typeof UnitSchema.Type;
 
@@ -472,7 +471,7 @@ const TargetedUpdateContextSchema = Schema.Struct({
     settings: TargetedUpdateEffectSchema,
     acceptedResolution: TargetedUpdateEffectSchema,
     canonical: TargetedUpdateEffectSchema,
-    projection: TargetedUpdateEffectSchema,
+    managedOutputs: TargetedUpdateEffectSchema,
     packRoot: TargetedUpdateEffectSchema,
     packManifest: TargetedUpdateEffectSchema,
   }),
@@ -495,7 +494,7 @@ const TargetedUpdateContextSchema = Schema.Struct({
   description: "Sanitized ownership, authority, constraint, closure, and state-effect facts.",
 });
 
-export const PlanResolutionResultSchema = Schema.Struct({
+export const PlanResultSchema = Schema.Struct({
   contract: Schema.Literal(PLAN_RESULT_CONTRACT),
   outcome: OperationOutcomeSchema,
   mode: Schema.Literals(["preview", "apply"] as const),
@@ -556,16 +555,16 @@ export const PlanResolutionResultSchema = Schema.Struct({
   agentCoverage: Schema.optional(AgentCoverageSchema),
   targetedUpdate: Schema.optional(TargetedUpdateContextSchema),
 }).annotate({
-  identifier: "PlanResolutionResult",
-  title: "Plan Resolution Result",
+  identifier: "PlanResult",
+  title: "Plan Result",
   description:
-    "Resolved plan-family operation: canonical outcome, typed blocking, atomicity, reconciling counts, and identity-ordered units.",
+    "Plan outcome, blocking conditions, atomicity, counts and units ordered by identity.",
 });
-export type PlanResolutionResult = typeof PlanResolutionResultSchema.Type;
+export type PlanResult = typeof PlanResultSchema.Type;
 
 /** The envelope reports mode and outcome from the settled operation. */
-export const PlanResolutionPayloadSchema = projectResultSchema(
-  PlanResolutionResultSchema,
+export const PlanPayloadSchema = projectResultSchema(
+  PlanResultSchema,
   Struct.omit(["mode", "outcome"]),
 );
 
@@ -573,7 +572,7 @@ export const PlanResolutionPayloadSchema = projectResultSchema(
 // Projection
 // -----------------------------------------------------------------------------
 
-export interface PlanResolutionResultOptions {
+export interface PlanResultOptions {
   readonly workspace?: WorkspaceScoping;
   readonly verbose?: boolean;
   readonly debug?: boolean;
@@ -601,10 +600,10 @@ const nativeLocationForJson = (location: NativeLocationOutcome): NativeLocationO
 
 const artifactForJson = (
   artifact: JobStepArtifact,
-  options: PlanResolutionResultOptions,
+  options: PlanResultOptions,
   native: ReturnType<typeof createNativeLocationTable>,
-  unit: ResolvedUnit<unknown>,
-  mode: OperationResolution<unknown>["mode"],
+  unit: UnitResult<unknown>,
+  mode: OperationResult<unknown>["mode"],
 ): StepArtifact => {
   const {
     targets,
@@ -728,7 +727,7 @@ const artifactForJson = (
  * exact credentials its evidence carries under sensitive keys are erased from
  * every sentence, with the one policy every machine document applies.
  */
-const failureForJson = (failure: StepFailure, options: PlanResolutionResultOptions) => {
+const failureForJson = (failure: StepFailure, options: PlanResultOptions) => {
   const secrets = collectSensitiveStrings(failure.metadata);
   const causes =
     options.verbose === true || options.debug === true
@@ -748,9 +747,9 @@ const failureForJson = (failure: StepFailure, options: PlanResolutionResultOptio
 };
 
 const unitForJson = (
-  unit: ResolvedUnit<unknown>,
-  options: PlanResolutionResultOptions,
-  mode: OperationResolution<unknown>["mode"],
+  unit: UnitResult<unknown>,
+  options: PlanResultOptions,
+  mode: OperationResult<unknown>["mode"],
   native: ReturnType<typeof createNativeLocationTable>,
 ): Unit => {
   const includeErrorDetails = options.verbose === true || options.debug === true;
@@ -822,62 +821,70 @@ const unitForJson = (
       : {
           artifact: artifactForJson(unit.artifact, options, native, unit, mode),
         }),
-    ...(unit.agentOutcomes === undefined ? {} : { agentOutcomes: unit.agentOutcomes }),
+    ...(unit.agentOutputStatuses === undefined
+      ? {}
+      : { agentOutputStatuses: unit.agentOutputStatuses }),
     ...(unit.registryLifecycle === undefined ? {} : { registryLifecycle: unit.registryLifecycle }),
     ...(unit.links === undefined ? {} : { links: { html: redactCredentialText(unit.links.html) } }),
   };
 };
 
-export const toPlanResolutionResult = (
-  resolution: OperationResolution<unknown>,
-  options: PlanResolutionResultOptions = {},
-): PlanResolutionResult => {
-  const outcome = deriveOperationOutcome(resolution);
-  const counts = countUnitStates(resolution.units);
+export const toPlanResult = (
+  operationResult: OperationResult<unknown>,
+  options: PlanResultOptions = {},
+): PlanResult => {
+  const outcome = deriveOperationOutcome(operationResult);
+  const counts = countUnitStates(operationResult.units);
   const native = createNativeLocationTable();
-  const units = unitsByStableIdentity(resolution.units).map((unit) =>
-    unitForJson(unit, options, resolution.mode, native),
+  const units = unitsByStableIdentity(operationResult.units).map((unit) =>
+    unitForJson(unit, options, operationResult.mode, native),
   );
-  const nativeLocations = operationNativeLocations(resolution).map(nativeLocationForJson);
-  const description = Option.getOrUndefined(resolution.description);
+  const nativeLocations = operationNativeLocations(operationResult).map(nativeLocationForJson);
+  const description = Option.getOrUndefined(operationResult.description);
   const coverage =
-    outcome === "applied" || outcome === "no-op" ? resolutionAgentCoverage(resolution) : undefined;
+    outcome === "applied" || outcome === "no-op"
+      ? operationAgentCoverage(operationResult)
+      : undefined;
   return {
     contract: PLAN_RESULT_CONTRACT,
     outcome,
-    mode: resolution.mode,
-    planName: resolution.name,
+    mode: operationResult.mode,
+    planName: operationResult.name,
     ...(description === undefined ? {} : { planDescription: description }),
-    ...(resolution.candidateId === undefined ? {} : { candidateId: resolution.candidateId }),
+    ...(operationResult.candidateId === undefined
+      ? {}
+      : { candidateId: operationResult.candidateId }),
     ...(options.message === undefined ? {} : { message: options.message }),
-    atomicity: resolution.atomicity,
-    ...(resolution.blocking === undefined
+    atomicity: operationResult.atomicity,
+    ...(operationResult.blocking === undefined
       ? {}
       : {
           blocking: {
-            ...resolution.blocking,
-            detail: redactCredentialText(resolution.blocking.detail),
-            ...(resolution.blocking.escape === undefined
+            ...operationResult.blocking,
+            detail: redactCredentialText(operationResult.blocking.detail),
+            ...(operationResult.blocking.escape === undefined
               ? {}
               : {
                   escape: redactSuggestedAction(
-                    suggestionForWorkspace(resolution.blocking.escape, options.workspace),
+                    suggestionForWorkspace(operationResult.blocking.escape, options.workspace),
                   ),
                 }),
           },
         }),
-    ...(resolution.failure === undefined
+    ...(operationResult.failure === undefined
       ? {}
-      : { failure: failureForJson(resolution.failure, options) }),
-    ...(resolution.interruption === undefined ? {} : { interruption: resolution.interruption }),
-    ...(resolution.divergence === undefined ? {} : { divergence: resolution.divergence }),
+      : { failure: failureForJson(operationResult.failure, options) }),
+    ...(operationResult.interruption === undefined
+      ? {}
+      : { interruption: operationResult.interruption }),
+    ...(operationResult.divergence === undefined ? {} : { divergence: operationResult.divergence }),
     counts,
     changedMemberCount: changedMemberCount(
-      resolution.units,
-      resolution.mode === "preview" ? "proposed" : "committed",
+      operationResult.units,
+      operationResult.mode === "preview" ? "proposed" : "committed",
     ),
-    ...(resolution.mode === "preview"
-      ? { proposalCounts: summarizeProposals(resolution.units) }
+    ...(operationResult.mode === "preview"
+      ? { proposalCounts: summarizeProposals(operationResult.units) }
       : {}),
     units,
     nativeLocations: native.records(),
@@ -895,36 +902,38 @@ export const toPlanResolutionResult = (
       blocked: nativeLocations.filter((location) => location.state === "blocked").length,
       unverified: nativeLocations.filter((location) => location.state === "unverified").length,
     },
-    ...(resolution.footprint === undefined
+    ...(operationResult.footprint === undefined
       ? {}
       : {
-          footprint: resolution.footprint.map((entry) => ({
+          footprint: operationResult.footprint.map((entry) => ({
             ...entry,
             path: redactCredentialText(entry.path),
           })),
         }),
-    ...(resolution.recovery === undefined
+    ...(operationResult.recovery === undefined
       ? {}
       : {
           recovery: {
-            ...resolution.recovery,
-            actions: resolution.recovery.actions.map((action) =>
+            ...operationResult.recovery,
+            actions: operationResult.recovery.actions.map((action) =>
               redactSuggestedAction(suggestionForWorkspace(action, options.workspace)),
             ),
-            retained: resolution.recovery.retained.map((path) => redactCredentialText(path)),
-            entries: resolution.recovery.entries.map((entry) => ({
+            retained: operationResult.recovery.retained.map((path) => redactCredentialText(path)),
+            entries: operationResult.recovery.entries.map((entry) => ({
               ...entry,
               originalPath: redactCredentialText(entry.originalPath),
               recoveryPath: redactCredentialText(entry.recoveryPath),
             })),
           },
         }),
-    ...releaseAgeResultFields(resolution),
+    ...releaseAgeResultFields(operationResult),
     ...(options.adoptions === undefined ? {} : { adoptions: options.adoptions }),
-    ...(resolution.preconditions === undefined ? {} : { preconditions: resolution.preconditions }),
-    ...(resolution.riskConditions === undefined
+    ...(operationResult.preconditions === undefined
       ? {}
-      : { riskConditions: resolution.riskConditions }),
+      : { preconditions: operationResult.preconditions }),
+    ...(operationResult.riskConditions === undefined
+      ? {}
+      : { riskConditions: operationResult.riskConditions }),
     ...(coverage === undefined ? {} : { agentCoverage: coverage }),
     ...(options.targetedUpdate === undefined ? {} : { targetedUpdate: options.targetedUpdate }),
   };
@@ -935,13 +944,13 @@ interface OperationContext {
   readonly sourceKind?: SourceKind;
 }
 
-/** Telemetry completion summary projected from the same resolution. */
-export const operationResolutionSummary = (
-  resolution: OperationResolution<unknown>,
+/** Telemetry completion summary projected from the same result. */
+export const operationResultSummary = (
+  operationResult: OperationResult<unknown>,
   context: OperationContext = {},
 ): CommandOutcomeSummary => {
-  const outcome = deriveOperationOutcome(resolution);
-  const counts = countUnitStates(resolution.units);
+  const outcome = deriveOperationOutcome(operationResult);
+  const counts = countUnitStates(operationResult.units);
   return {
     outcome,
     ...(context.subjectType !== undefined ? { subjectType: context.subjectType } : {}),
@@ -957,7 +966,7 @@ export const operationResolutionSummary = (
  * The kernel decides per failure, from the producer's own verdict or its
  * category; this only asks whether any unsettled unit's failure admits one.
  */
-export const retryCanHelp = (units: ReadonlyArray<ResolvedUnit<unknown>>): boolean =>
+export const retryCanHelp = (units: ReadonlyArray<UnitResult<unknown>>): boolean =>
   units.some((unit) => unit.error !== undefined && stepFailureRetryCanHelp(unit.error));
 
 // -----------------------------------------------------------------------------
@@ -966,13 +975,13 @@ export const retryCanHelp = (units: ReadonlyArray<ResolvedUnit<unknown>>): boole
 
 /**
  * What actually happened, for an adapter deciding what to offer next. Only the
- * adapter knows how its own routes are spelled, and only the resolution knows
+ * adapter knows how its own routes are spelled, and only the result knows
  * which units are still waiting to be acted on, so the two meet here.
  */
 export interface OperationRecoveryContext {
   readonly outcome: OperationOutcome;
   /** The units that did not settle as planned, in ledger order. */
-  readonly unsettled: ReadonlyArray<ResolvedUnit<unknown>>;
+  readonly unsettled: ReadonlyArray<UnitResult<unknown>>;
 }
 
 /**
@@ -984,10 +993,10 @@ export type OperationSuggestions =
   | ReadonlyArray<FailureSuggestedAction>
   | ((context: OperationRecoveryContext) => ReadonlyArray<FailureSuggestedAction>);
 
-export interface EmitOperationResolutionOptions {
+export interface EmitOperationResultOptions {
   readonly context?: OperationContext;
   /**
-   * The invocation that produced this resolution, as a recovery line replays
+   * The invocation that produced this result, as a recovery line replays
    * it. A condition the operation reports names its recovery through this
    * value; an operation with no invocation to replay, such as an interrupted
    * one, leaves it out.
@@ -1018,14 +1027,18 @@ export interface SettledRecoveries {
   }>;
 }
 
-/** What a resolution states for itself, read once for both channels. */
-export const resolutionRecoveries = (
-  resolution: OperationResolution<unknown>,
+/** What a result states for itself, read once for both channels. */
+export const operationRecoveries = (
+  operationResult: OperationResult<unknown>,
 ): SettledRecoveries => ({
-  ...(resolution.suggestions === undefined ? {} : { suggestions: resolution.suggestions }),
-  ...(resolution.recovery === undefined ? {} : { recovery: resolution.recovery.actions }),
-  ...(resolution.blocking?.escape === undefined ? {} : { escape: resolution.blocking.escape }),
-  failures: unsettledUnits(resolution).flatMap((unit) =>
+  ...(operationResult.suggestions === undefined
+    ? {}
+    : { suggestions: operationResult.suggestions }),
+  ...(operationResult.recovery === undefined ? {} : { recovery: operationResult.recovery.actions }),
+  ...(operationResult.blocking?.escape === undefined
+    ? {}
+    : { escape: operationResult.blocking.escape }),
+  failures: unsettledUnits(operationResult).flatMap((unit) =>
     unit.error === undefined ? [] : [unit.error],
   ),
 });
@@ -1070,14 +1083,14 @@ export const operationNextActions = (
  * it out.
  */
 export const settledNextActions = (
-  resolution: OperationResolution<unknown>,
+  operationResult: OperationResult<unknown>,
   outcome: OperationOutcome,
   suggestions: OperationSuggestions | undefined,
 ): ReadonlyArray<FailureSuggestedAction> => {
-  const recoveries = resolutionRecoveries(resolution);
+  const recoveries = operationRecoveries(operationResult);
   const offered =
     typeof suggestions === "function"
-      ? suggestions({ outcome, unsettled: unsettledUnits(resolution) })
+      ? suggestions({ outcome, unsettled: unsettledUnits(operationResult) })
       : (suggestions ?? []);
   // Keep both output modes aligned before scope and directory flags are added.
   const relevant =
@@ -1096,16 +1109,16 @@ export const settledNextActions = (
  * render. Returns the derivations so callers can act on them without
  * re-deriving.
  */
-export const emitOperationResolution = (
-  resolution: OperationResolution<unknown>,
-  options?: EmitOperationResolutionOptions,
+export const emitOperationResult = (
+  operationResult: OperationResult<unknown>,
+  options?: EmitOperationResultOptions,
 ) =>
   Effect.gen(function* () {
     const verbosity = yield* Verbosity;
-    const outcome = deriveOperationOutcome(resolution);
-    const exitCode = operationExitCode(resolution, outcome);
+    const outcome = deriveOperationOutcome(operationResult);
+    const exitCode = operationExitCode(operationResult, outcome);
 
-    const next = settledNextActions(resolution, outcome, options?.suggestions);
+    const next = settledNextActions(operationResult, outcome, options?.suggestions);
     const workspace = yield* currentWorkspaceScoping;
     const { scope, routes, directory } = workspace;
     // The title names the project a command acted in by its directory, so a
@@ -1116,7 +1129,7 @@ export const emitOperationResolution = (
     const suggestions =
       next.length === 0 ? undefined : suggestionsForScope(next, scope, routes, directory);
 
-    const result = toPlanResolutionResult(resolution, {
+    const result = toPlanResult(operationResult, {
       workspace,
       verbose: verbosity.isAtLeast("verbose"),
       debug: verbosity.level === "debug",
@@ -1128,20 +1141,20 @@ export const emitOperationResolution = (
     // The category a non-success settles with, for telemetry: the operation's
     // own failure, else the first failed unit's (so a partial outcome is
     // reported), else the category the exit code pairs with (a block).
-    const failedUnit = resolution.units.find((unit) => unit.error !== undefined);
+    const failedUnit = operationResult.units.find((unit) => unit.error !== undefined);
     const failureCode =
       exitCode === ExitCode.Success || outcome === "interrupted"
         ? undefined
         : (result.failure?.code ?? failedUnit?.error?.category ?? appErrorCodeForExit(exitCode));
     yield* setCommandSemanticProperties({
-      ...summarizeCommandOutcome(operationResolutionSummary(resolution, options?.context)),
-      ...(resolution.blocking === undefined
+      ...summarizeCommandOutcome(operationResultSummary(operationResult, options?.context)),
+      ...(operationResult.blocking === undefined
         ? {}
-        : { "cli.blocking_class": resolution.blocking.class }),
+        : { "cli.blocking_class": operationResult.blocking.class }),
       ...(failureCode === undefined ? {} : { "cli.error_code": failureCode }),
-      ...(resolution.candidateId === undefined
+      ...(operationResult.candidateId === undefined
         ? {}
-        : { "cli.candidate_id": resolution.candidateId }),
+        : { "cli.candidate_id": operationResult.candidateId }),
     });
     const failure =
       failureCode === undefined
@@ -1150,10 +1163,10 @@ export const emitOperationResolution = (
             code: failureCode,
             phase: "command",
             handled: true,
-            ...(resolution.failure?.diagnostic ??
+            ...(operationResult.failure?.diagnostic ??
               failedUnit?.error?.diagnostic ?? {
                 kind:
-                  resolution.blocking === undefined
+                  operationResult.blocking === undefined
                     ? "diagnostic.unclassified"
                     : "operation.blocked",
                 operation: "workspace.operation",
@@ -1169,16 +1182,21 @@ export const emitOperationResolution = (
               errorClass: errorClassForAppErrorCode(failure.code),
             },
             [
-              resolution.failure,
-              ...resolution.units.flatMap((unit) => (unit.error === undefined ? [] : [unit.error])),
+              operationResult.failure,
+              ...operationResult.units.flatMap((unit) =>
+                unit.error === undefined ? [] : [unit.error],
+              ),
             ],
-            [resolution.failure?.metadata, ...resolution.units.map((unit) => unit.error?.metadata)],
+            [
+              operationResult.failure?.metadata,
+              ...operationResult.units.map((unit) => unit.error?.metadata),
+            ],
           );
     yield* emitResult(
       result,
-      PlanResolutionPayloadSchema,
+      PlanPayloadSchema,
       () => {
-        return operationDoc(resolution, {
+        return operationDoc(operationResult, {
           verbosity: verbosity.level,
           ...(suggestions === undefined ? {} : { suggestions }),
           workspace,
@@ -1195,7 +1213,7 @@ export const emitOperationResolution = (
       {
         ...(suggestions === undefined ? {} : { suggestions }),
         completion: {
-          mode: resolution.mode,
+          mode: operationResult.mode,
           outcome,
           exitCode,
           ...(failure === undefined ? {} : { failure }),
@@ -1207,7 +1225,7 @@ export const emitOperationResolution = (
   });
 
 /**
- * Terminate a plan-family invocation that planned nothing: an empty resolution
+ * Terminate a plan-family invocation that planned nothing: an empty result
  * in the active lifecycle's mode whose outcome derives `no-op`, with the
  * stated message.
  */
@@ -1223,8 +1241,8 @@ export const emitNoOpOutcome = (args: {
     if (mode === "query") {
       return yield* Effect.die(new Error("A query cannot emit a mutation plan result"));
     }
-    return yield* emitOperationResolution(
-      makeOperationResolution({
+    return yield* emitOperationResult(
+      makeOperationResult({
         name: args.planName,
         description:
           args.planDescription === undefined ? Option.none() : Option.some(args.planDescription),

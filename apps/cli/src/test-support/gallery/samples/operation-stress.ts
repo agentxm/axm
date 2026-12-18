@@ -27,11 +27,7 @@ import {
   syncVerb,
   updateVerb,
 } from "./builders.js";
-import type {
-  OperationEvent,
-  ResolvedUnit,
-  StepFailure,
-} from "@agentxm/workspace-kernel/operations";
+import type { OperationEvent, UnitResult, StepFailure } from "@agentxm/workspace-kernel/operations";
 
 const registryTimeout = (name: string): StepFailure =>
   aFailure({
@@ -65,7 +61,7 @@ const failed = (name: string, installedVersion: string, failure: StepFailure) =>
   aFailedUnit(name, { installedVersion, failure });
 
 /** Thirteen units, as a project-wide update settles them. */
-const partialUpdateUnits: ReadonlyArray<ResolvedUnit<unknown>> = [
+const partialUpdateUnits: ReadonlyArray<UnitResult<unknown>> = [
   aChangedUnit("@acme/skills/improve-whatever", { version: "1.0.2", previousVersion: "1.0.1" }),
   aChangedUnit("@acme/skills/spot-spew", { version: "0.2.0", previousVersion: "0.1.9" }),
   aChangedUnit("@acme/skills/devops-docs", { version: "0.5.1", previousVersion: "0.5.0" }),
@@ -279,9 +275,9 @@ const STARTED_AT = 1_000;
 /** The units the live update runs, in plan order. */
 const liveUnits = partialUpdateUnits.filter((unit) => unit.state !== "unchanged");
 
-const unitId = (unit: ResolvedUnit<unknown>): string => `extension:${unit.label}`;
+const unitId = (unit: UnitResult<unknown>): string => `extension:${unit.label}`;
 
-const started = (unit: ResolvedUnit<unknown>, index: number, seq: number): OperationEvent => ({
+const started = (unit: UnitResult<unknown>, index: number, seq: number): OperationEvent => ({
   _tag: "UnitStarted",
   seq,
   atMs: STARTED_AT + 200 + index * 900,
@@ -291,7 +287,7 @@ const started = (unit: ResolvedUnit<unknown>, index: number, seq: number): Opera
   total: liveUnits.length,
 });
 
-const resolved = (unit: ResolvedUnit<unknown>, index: number, seq: number): OperationEvent => ({
+const resolved = (unit: UnitResult<unknown>, index: number, seq: number): OperationEvent => ({
   _tag: "UnitResolved",
   seq,
   atMs: STARTED_AT + 800 + index * 900,

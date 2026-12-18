@@ -48,10 +48,10 @@ import { inspectInventory, inspectKnowledgeContents } from "../inventory-inspect
 import { workspaceContentQuery } from "@agentxm/workspace-kernel/workspace-state";
 import { inspectionReadDiagnostics } from "./content-diagnostics.js";
 import {
-  filterShowAgentOutcomes,
-  showMcpAgentOutcomes,
-  type ShowAgentOutcome,
-} from "./agent-outcomes.js";
+  filterShowAgentOutputStatuses,
+  showMcpAgentOutputStatuses,
+  type ShowAgentOutputStatus,
+} from "./agent-output-status.js";
 import {
   type InspectionIdentity,
   type InspectionItem,
@@ -451,7 +451,7 @@ export const LocalInspection = {
             duplicateDiscoveries: [],
             nativeCoverage: notApplicable,
             agents: { configured: [], observed: [] },
-            agentOutcomes: [],
+            agentOutputStatuses: [],
             runtime: { state: "not-checked" },
           });
         } else select("path", lexical, matches, conflicting, facts);
@@ -493,7 +493,8 @@ export const LocalInspection = {
           node === undefined ? undefined : yield* observeDesiredCanonicalCapturing(node);
         const canonical = observed?.observed.observation;
         const root = canonical?.path ?? candidate.canonicalPath;
-        let agentOutcomes: ReadonlyArray<ShowAgentOutcome> = row?.agentOutcomes ?? [];
+        let agentOutputStatuses: ReadonlyArray<ShowAgentOutputStatus> =
+          row?.agentOutputStatuses ?? [];
         if (candidate.type === "mcp-server" && node !== undefined) {
           const inspectedMcp = yield* inspectDesiredMcpServer({
             nativeDirectoryInputs: location.nativeDirectoryInputs,
@@ -511,7 +512,7 @@ export const LocalInspection = {
               ? fqn
               : "--type mcp-server";
           const sync = `axm sync ${selector} --preview${location.scope === "user" ? " --scope user" : ""}`;
-          agentOutcomes = showMcpAgentOutcomes(inspectedMcp, node.enabled, sync);
+          agentOutputStatuses = showMcpAgentOutputStatuses(inspectedMcp, node.enabled, sync);
         }
         const reachability = desiredReachability(graph, candidate);
         const source = candidate.identity.source.authority;
@@ -861,7 +862,7 @@ export const LocalInspection = {
               })
             : undefined;
         if (mcp?.cwd === "missing")
-          agentOutcomes = agentOutcomes.map((outcome) => ({
+          agentOutputStatuses = agentOutputStatuses.map((outcome) => ({
             ...outcome,
             readiness: "blocked",
             warnings: [
@@ -951,8 +952,8 @@ export const LocalInspection = {
             configured: row?.configuredAgents ?? [],
             observed: row?.observedAgents ?? [],
           },
-          agentOutcomes: filterShowAgentOutcomes({
-            outcomes: agentOutcomes,
+          agentOutputStatuses: filterShowAgentOutputStatuses({
+            outcomes: agentOutputStatuses,
             requested: request.agents ?? [],
             configured: configuredAgents,
             type: candidate.type,

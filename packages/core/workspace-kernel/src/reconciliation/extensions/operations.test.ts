@@ -288,7 +288,7 @@ describe("buildUnchangedUpdateStep", () => {
         label: install.label,
         readiness: "warn",
         warnings: ["@acme/skills/review@1.0.0 is yanked"],
-        settled: true,
+        selectionOnly: true,
       });
       expect(step).not.toHaveProperty("packageSources");
       expect(step).not.toHaveProperty("exposureRefs");

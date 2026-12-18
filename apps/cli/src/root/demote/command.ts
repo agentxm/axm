@@ -10,7 +10,7 @@ import {
 
 import { ignoreReleaseAgeFlag } from "../../cli-flags/index.js";
 import { withArgvTracking } from "../../cli-runtime/index.js";
-import { emitOperationResolution } from "../../operation-output.js";
+import { emitOperationResult } from "../../operation-output.js";
 import { toAppError } from "../../app-error/conversions.js";
 import { withReleaseAgePosture, withRuntime, withWorkspace } from "../../runtime.js";
 import {
@@ -67,8 +67,8 @@ const handleDemoteBody = Effect.fn("Demote.handle")(function* (args: DemoteHandl
       recoveryPositional(credentialFreeLocatorRecoveryValue(args.source)),
     ]),
   );
-  const resolution = yield* DemoteToExternalSource.previewOrApply(candidate, execution);
-  yield* emitOperationResolution(resolution, { recovery });
+  const operationResult = yield* DemoteToExternalSource.previewOrApply(candidate, execution);
+  yield* emitOperationResult(operationResult, { recovery });
 });
 
 const config = {

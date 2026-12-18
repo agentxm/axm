@@ -1,10 +1,10 @@
 import * as Option from "effect/Option";
 
 import {
-  makeOperationResolution,
+  makeOperationResult,
   operationPresentation,
   type JobStepArtifact,
-  type ResolvedUnit,
+  type UnitResult,
 } from "@agentxm/workspace-kernel/operations";
 
 import { operationDoc } from "../../operation-view.js";
@@ -17,7 +17,7 @@ const installed = (version: string): JobStepArtifact => ({
   version,
 });
 
-const notTried = (id: string, version: string): ResolvedUnit<unknown> => ({
+const notTried = (id: string, version: string): UnitResult<unknown> => ({
   id,
   label: id,
   state: "blocked",
@@ -44,7 +44,7 @@ const notTried = (id: string, version: string): ResolvedUnit<unknown> => ({
  * half-applied.
  */
 const refMidflightInterrupted = operationDoc(
-  makeOperationResolution({
+  makeOperationResult({
     name: "Install",
     description: Option.none(),
     mode: "apply",

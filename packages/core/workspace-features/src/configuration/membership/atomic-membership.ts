@@ -30,7 +30,7 @@ import {
   type WorkspaceOperations,
   prepareWorkspaceRead,
   SettingsReader,
-  ConfiguredAgentOutcomesProvider,
+  AgentOutputStatusProvider,
   DesiredStateReader,
   WorkspaceLocation,
   WorkspaceRecords,
@@ -70,7 +70,7 @@ export type AtomicMembershipRequirements<Requirements> =
   | Path.Path
   | WorkspaceOperations
   | WorkspaceTransactionScope
-  | ConfiguredAgentOutcomesProvider
+  | AgentOutputStatusProvider
   | DesiredStateReader
   | WorkspaceLocation
   | WorkspaceRecords

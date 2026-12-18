@@ -202,7 +202,7 @@ describe("HTTP skill lifecycle", () => {
               );
               expect(result._tag).toBe("Resolved");
               if (result._tag !== "Resolved") throw new Error("Expected a reinstall operation");
-              const failed = result.resolution.units.find((unit) => unit.state === "failed");
+              const failed = result.operationResult.units.find((unit) => unit.state === "failed");
               if (failed !== undefined) return yield* Effect.fail(failed);
               return;
             }

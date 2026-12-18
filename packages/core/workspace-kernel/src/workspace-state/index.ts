@@ -50,14 +50,14 @@ export {
 export {
   type ProjectionDigest,
   type ProjectionKind,
-  type ProjectionRowChange,
-  type RecordedProjectionRow,
+  type ManagedOutputRowChange,
+  type RecordedManagedOutputRow,
   type Projections,
-  type ProjectionUnitPath,
+  type ManagedOutputPath,
   PROJECTION_KINDS,
   ProjectionDigestSchema,
-  ProjectionUnitPathSchema,
-  recordedProjectionRows,
+  ManagedOutputPathSchema,
+  recordedManagedOutputRows,
   stageProjectionChanges,
 } from "./desired/lockfile/projections.js";
 export { emitLockfileToml } from "./desired/lockfile/toml.js";
@@ -179,13 +179,13 @@ export {
 
 // Plan-facing workspace vocabulary
 export {
-  ConfiguredAgentOutcomesProvider,
-  ConfiguredAgentOutcomesUnavailable,
+  AgentOutputStatusProvider,
+  AgentOutputStatusUnavailable,
   resolveConfiguredExtensionObservations,
   type ConfiguredExtensionObservation,
-  type ConfiguredAgentOutcomesRequest,
-  type ConfiguredAgentOutcomesProviderService,
-} from "./workspace/configured-agent-outcomes-provider.js";
+  type AgentOutputStatusRequest,
+  type AgentOutputStatusProviderService,
+} from "./workspace/agent-output-status-provider.js";
 
 // Layout and paths
 export {
@@ -211,11 +211,7 @@ export { createSymlink } from "./workspace/create-symlink.js";
 export { freezeWorkspaceValue } from "./desired/freeze-value.js";
 
 // Read-model record rows + lifecycle views
-export {
-  configuredRowsByName,
-  desiredRowsByName,
-  type ConfiguredRecordRow,
-} from "./observed/records.js";
+export { directRowsByName, desiredRowsByName, type DirectRecordRow } from "./observed/records.js";
 
 export {
   effectiveDesiredConstraint,
@@ -363,17 +359,17 @@ export {
 } from "./observed/extensions/inventory.js";
 export { scanAllSubagentFiles, type AgentSubagentSummary } from "./observed/discovery/index.js";
 export type {
-  ActualMcpServer,
-  ActualPack,
-  ActualSkill,
-  ActualSubagent,
-  InstalledHook,
-  InstalledKnowledgeBundle,
-  InstalledMcpServer,
-  InstalledPack,
-  InstalledRule,
-  InstalledSkill,
-  InstalledSubagent,
+  ObservedMcpServer,
+  ObservedPack,
+  ObservedSkill,
+  ObservedSubagent,
+  WorkspaceHookRecord,
+  WorkspaceKnowledgeBundleRecord,
+  WorkspaceMcpServerRecord,
+  WorkspacePackRecord,
+  WorkspaceRuleRecord,
+  WorkspaceSkillRecord,
+  WorkspaceSubagentRecord,
   PackMemberBinding,
 } from "./observed/extensions/index.js";
 export { packMemberBindings } from "./workspace/desired-pack-members.js";

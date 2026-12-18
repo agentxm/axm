@@ -21,7 +21,7 @@ import { ReleaseAgePosture } from "@agentxm/workspace-kernel/resolution";
 
 import {
   emitNoOpOutcome,
-  emitOperationResolution,
+  emitOperationResult,
   retryCanHelp,
   type OperationRecoveryContext,
 } from "../../operation-output.js";
@@ -143,7 +143,7 @@ const handleWorkspaceUpdateBody = Effect.fn("Update.handleConfigured")(function*
       ),
     ]),
   );
-  const { resolution, installedSkills } = yield* UpdateExtensions.previewOrApply(
+  const { operationResult, installedSkills } = yield* UpdateExtensions.previewOrApply(
     candidate,
     execution,
   );
@@ -151,10 +151,10 @@ const handleWorkspaceUpdateBody = Effect.fn("Update.handleConfigured")(function*
   // A constraint contradiction is a choice to make, not a step to repeat:
   // point at the declarations that disagree instead of implying a rerun or a
   // sync would settle them.
-  const constraintRefused = resolution.units.some(
+  const constraintRefused = operationResult.units.some(
     (unit) => unit.blocking?.reference === PACK_CONSTRAINT_CONFLICT_BLOCKER_ID,
   );
-  yield* emitOperationResolution(resolution, {
+  yield* emitOperationResult(operationResult, {
     context: { subjectType: candidate.subjectType, sourceKind: "workspace" },
     recovery,
     suggestions: updateSuggestions({
@@ -163,5 +163,5 @@ const handleWorkspaceUpdateBody = Effect.fn("Update.handleConfigured")(function*
       constraintRefused,
     }),
   });
-  return resolution;
+  return operationResult;
 });

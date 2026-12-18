@@ -2,24 +2,24 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Option from "effect/Option";
 
 import {
-  makeOperationResolution,
-  type OperationResolution,
-  type ResolvedUnit,
+  makeOperationResult,
+  type OperationResult,
+  type UnitResult,
 } from "@agentxm/workspace-kernel/operations";
-import { resolutionExitCode } from "./operation-exit-code.js";
+import { operationResultExitCode } from "./operation-exit-code.js";
 
-const unit = (id: string, state: ResolvedUnit["state"]): ResolvedUnit => ({
+const unit = (id: string, state: UnitResult["state"]): UnitResult => ({
   id,
   label: id,
   state,
 });
 
-const resolution = (
-  over: Partial<Parameters<typeof makeOperationResolution>[0]> & {
-    readonly units?: ReadonlyArray<ResolvedUnit>;
+const operationResult = (
+  over: Partial<Parameters<typeof makeOperationResult>[0]> & {
+    readonly units?: ReadonlyArray<UnitResult>;
   },
-): OperationResolution =>
-  makeOperationResolution({
+): OperationResult =>
+  makeOperationResult({
     name: "Update skills",
     description: Option.none(),
     mode: "apply",
@@ -29,14 +29,20 @@ const resolution = (
   });
 
 describe("operationExitCode", () => {
-  it("C-14: a partial resolution exits 1", () => {
+  it("C-14: a partial result exits 1", () => {
     expect(
-      resolutionExitCode(resolution({ units: [unit("a", "committed"), unit("b", "failed")] })),
+      operationResultExitCode(
+        operationResult({ units: [unit("a", "committed"), unit("b", "failed")] }),
+      ),
     ).toBe(1);
   });
 
   it("a flag-requested divergence on a preview exits 1", () => {
-    const value = resolution({ mode: "preview", divergence: true, units: [unit("a", "ready")] });
-    expect(resolutionExitCode(value)).toBe(1);
+    const value = operationResult({
+      mode: "preview",
+      divergence: true,
+      units: [unit("a", "ready")],
+    });
+    expect(operationResultExitCode(value)).toBe(1);
   });
 });

@@ -134,7 +134,7 @@ export const acceptExecutionChangesFlag = GlobalFlag.Setting("axm-accept-executi
  * The whole-file projection overrides. A command that can write a projected
  * file registers `--replace-unrecorded`; one that can delete a projected file
  * registers `--discard-modified`. Each command hands its parsed values to
- * `withProjectionOutputPosture` at its boundary.
+ * `withManagedOutputOverrides` at its boundary.
  */
 export const replaceUnrecordedFlag = makeOverrideFlag("replace-unrecorded");
 

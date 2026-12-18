@@ -134,7 +134,7 @@ it.effect(
               current,
               preapprovedPlanExecution,
             );
-            expect(deriveOperationOutcome(applied.resolution)).toBe("no-op");
+            expect(deriveOperationOutcome(applied.operationResult)).toBe("no-op");
             expect(traffic).toEqual(preparedTraffic);
             expect(preparedTraffic).toEqual([{ url: index, bytes: indexBytes().byteLength }]);
 
@@ -196,7 +196,7 @@ it.effect(
               selected,
               preapprovedPlanExecution,
             );
-            expect(unchanged.resolution.units.map((unit) => unit.state)).toEqual([
+            expect(unchanged.operationResult.units.map((unit) => unit.state)).toEqual([
               "unchanged",
               "unchanged",
             ]);
@@ -247,7 +247,7 @@ it.effect(
               otherFormat,
               preapprovedPlanExecution,
             );
-            expect(formatResult.resolution.units).toContainEqual(
+            expect(formatResult.operationResult.units).toContainEqual(
               expect.objectContaining({
                 state: "failed",
                 message: expect.stringMatching(/resolve configured skill/i),
@@ -266,7 +266,7 @@ it.effect(
               privateLocator,
               preapprovedPlanExecution,
             );
-            expect(privateResult.resolution.units).toContainEqual(
+            expect(privateResult.operationResult.units).toContainEqual(
               expect.objectContaining({
                 state: "failed",
                 message: expect.stringMatching(/resolve configured skill/i),
@@ -301,10 +301,12 @@ it.effect(
                 denied,
                 preapprovedPlanExecution,
               );
-              expect(result.resolution.units).toHaveLength(2);
-              expect(preview.resolution.units).toEqual(result.resolution.units);
-              expect(result.resolution.units.every(({ state }) => state === "failed")).toBe(true);
-              expect(result.resolution.units[0]?.message).toMatch(/resolve configured skill/i);
+              expect(result.operationResult.units).toHaveLength(2);
+              expect(preview.operationResult.units).toEqual(result.operationResult.units);
+              expect(result.operationResult.units.every(({ state }) => state === "failed")).toBe(
+                true,
+              );
+              expect(result.operationResult.units[0]?.message).toMatch(/resolve configured skill/i);
               expect(traffic).toEqual([{ url: index, bytes: 0 }]);
             }
           }),

@@ -145,12 +145,12 @@ const measuredRootUpdate = (world: InstallWorld) =>
       const candidate = yield* UpdateExtensions.prepare(configuredUpdateRequest({}));
       if (candidate.outcome !== "planned") throw new Error(candidate.outcome);
       const planning = { ...observations(), directoryListings: listings() };
-      const { resolution } = yield* UpdateExtensions.previewOrApply(
+      const { operationResult } = yield* UpdateExtensions.previewOrApply(
         candidate,
         preapprovedPlanExecution,
       );
       return {
-        outcome: deriveOperationOutcome(resolution),
+        outcome: deriveOperationOutcome(operationResult),
         planning,
         applying: { ...observations(), directoryListings: listings() - planning.directoryListings },
         acquired,
@@ -206,10 +206,10 @@ const verifySyncBudget = (world: InstallWorld) =>
     const result = yield* previewSync().pipe(
       Effect.provideService(WorkspaceInvariantFacts, {
         ...invariants,
-        projectionFactsForGraph: (graph, subjects) =>
+        managedOutputFactsForGraph: (graph, subjects) =>
           Effect.suspend(() => {
             checkpoints.push({ walks, listings: listings() });
-            return invariants.projectionFactsForGraph(graph, subjects);
+            return invariants.managedOutputFactsForGraph(graph, subjects);
           }),
       }),
       Effect.provideService(CurrentWorkObserver, {

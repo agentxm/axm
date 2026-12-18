@@ -82,7 +82,7 @@ import {
   desiredNodeReachesRow,
   desiredReachesAcceptedRow,
   retainedPackageBindings,
-  type ConfiguredAgentOutcomesProvider,
+  type AgentOutputStatusProvider,
   resolveWorkspaceExtensionRef,
   type LockfileValidationError,
   SettingsReader,
@@ -200,7 +200,7 @@ type PrepareAdoptExtensionRequirements =
   | KnowledgeManager
   | McpServerManager
   | PackManager
-  | ConfiguredAgentOutcomesProvider;
+  | AgentOutputStatusProvider;
 
 /**
  * Build the adoption step with the requirements this use case keeps in `R`.

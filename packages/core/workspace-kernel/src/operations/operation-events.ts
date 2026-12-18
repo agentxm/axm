@@ -39,7 +39,7 @@ import * as Stream from "effect/Stream";
 
 import { BlockingClassSchema } from "./plan.js";
 import { ErrorCodeSchema, StepFailure } from "./errors.js";
-import { OperationPhaseSchema, UnitStateSchema, type UnitState } from "./operation-resolution.js";
+import { OperationPhaseSchema, UnitStateSchema, type UnitState } from "./operation-result.js";
 
 // -----------------------------------------------------------------------------
 // Event schema
@@ -56,7 +56,7 @@ export type OperationMode = typeof OperationModeSchema.Type;
 
 /**
  * Terminal outcome carried by the settled event: a plan-family outcome, or
- * `completed` for an operation without a plan-family resolution (a read, an
+ * `completed` for an operation without a plan-family result (a read, an
  * upgrade step sequence, an authentication flow) that finished successfully.
  */
 export const SettledOutcomeSchema = Schema.Literals([

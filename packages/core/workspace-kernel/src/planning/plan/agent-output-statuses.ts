@@ -1,5 +1,5 @@
 /**
- * Configured-agent outcomes of an execution candidate: the per-agent
+ * Agent output statuses of an execution candidate: the per-agent
  * outcomes a prepared plan projects before apply, and the fresh readback that
  * verifies them after apply.
  */
@@ -10,22 +10,22 @@ import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace
 import {
   StepFailure,
   type CompletedJobStep,
-  type ConfiguredAgentOperation,
-  type ConfiguredAgentOutcome,
+  type AgentOutputOperation,
+  type AgentOutputStatus,
   type ExecutedPlan,
   type Plan,
   type PlannedJobStep,
 } from "../../operations/index.js";
 import {
-  ConfiguredAgentOutcomesProvider,
+  AgentOutputStatusProvider,
   WorkspaceLocation,
   observeConfiguredTargets,
   resolveConfiguredExtensionObservations,
   verifyWorkspaceRead,
   workspaceStateReadFailureToStepFailure,
-  type ConfiguredAgentOutcomesProviderService,
+  type AgentOutputStatusProviderService,
 } from "../../workspace-state/index.js";
-import { configuredAgentLifecycleOutcomes } from "../../agent-adapters/index.js";
+import { deriveAgentOutputStatuses } from "../../agent-adapters/index.js";
 import {
   isNativeMutation,
   nativeUnitKey,
@@ -35,18 +35,15 @@ import {
 } from "../../locations/index.js";
 import { enterPhase, withPhaseSpan } from "./operation-phase.js";
 
-const withPlannedAgentOutcomes = <Requirements, Output>(
+const withPlannedAgentOutputStatuses = <Requirements, Output>(
   plan: Plan<Requirements, Output>,
-  outcomes: ReadonlyMap<
-    PlannedJobStep<Requirements, Output>,
-    ReadonlyArray<ConfiguredAgentOutcome>
-  >,
+  outcomes: ReadonlyMap<PlannedJobStep<Requirements, Output>, ReadonlyArray<AgentOutputStatus>>,
 ): Plan<Requirements, Output> => ({
   ...plan,
   jobs: plan.jobs.map((job) => ({
     ...job,
     steps: job.steps.map((step): PlannedJobStep<Requirements, Output> => {
-      const agentOutcomes = (outcomes.get(step) ?? []).map((outcome): ConfiguredAgentOutcome =>
+      const agentOutputStatuses = (outcomes.get(step) ?? []).map((outcome): AgentOutputStatus =>
         step.readiness === "error" && outcome.outcome === "projected"
           ? {
               ...outcome,
@@ -58,10 +55,10 @@ const withPlannedAgentOutcomes = <Requirements, Output>(
       );
       const reported =
         step.artifact === undefined
-          ? { ...step, agentOutcomes }
-          : { ...step, agentOutcomes, artifact: { ...step.artifact, agentOutcomes } };
+          ? { ...step, agentOutputStatuses }
+          : { ...step, agentOutputStatuses, artifact: { ...step.artifact, agentOutputStatuses } };
       if (reported.readiness === "error") return reported;
-      const obstruction = agentOutcomes.find(
+      const obstruction = agentOutputStatuses.find(
         ({ outcome }) => outcome === "blocked" || outcome === "failed",
       );
       if (obstruction !== undefined)
@@ -71,16 +68,16 @@ const withPlannedAgentOutcomes = <Requirements, Output>(
   })),
 });
 
-const withExecutedAgentOutcomes = <Output>(
+const withExecutedAgentOutputStatuses = <Output>(
   plan: ExecutedPlan<Output>,
-  outcomes: ReadonlyArray<ConfiguredAgentOutcome>,
+  outcomes: ReadonlyArray<AgentOutputStatus>,
 ): ExecutedPlan<Output> => ({
   ...plan,
   jobs: plan.jobs.map((job) => ({
     ...job,
     steps: job.steps.map((step) => {
-      const agentOutcomes = outcomes.filter((current) =>
-        step.agentOutcomes?.some(
+      const agentOutputStatuses = outcomes.filter((current) =>
+        step.agentOutputStatuses?.some(
           (planned) =>
             planned.extensionType === current.extensionType &&
             planned.name === current.name &&
@@ -91,13 +88,13 @@ const withExecutedAgentOutcomes = <Output>(
       if (
         result.result !== "success" ||
         result.artifact === undefined ||
-        result.artifact.agentOutcomes?.length
+        result.artifact.agentOutputStatuses?.length
       )
-        return { ...step, agentOutcomes };
+        return { ...step, agentOutputStatuses };
       return {
         ...step,
-        agentOutcomes,
-        result: { ...result, artifact: { ...result.artifact, agentOutcomes } },
+        agentOutputStatuses,
+        result: { ...result, artifact: { ...result.artifact, agentOutputStatuses } },
       };
     }),
   })),
@@ -110,14 +107,14 @@ const withExecutedAgentOutcomes = <Output>(
  */
 const outcomesFor = (
   scope: WorkspaceScope,
-  provider: ConfiguredAgentOutcomesProviderService,
+  provider: AgentOutputStatusProviderService,
   configuredAgents: ReadonlyArray<string>,
-  operation: ConfiguredAgentOperation,
+  operation: AgentOutputOperation,
   plannedLocations: ReadonlyArray<NativeLocationOutcome>,
   plannedTargets: ReadonlySet<string>,
   partial: boolean,
-): Effect.Effect<ReadonlyArray<ConfiguredAgentOutcome>> => {
-  const generic = configuredAgentLifecycleOutcomes({
+): Effect.Effect<ReadonlyArray<AgentOutputStatus>> => {
+  const generic = deriveAgentOutputStatuses({
     type: operation.extensionType,
     name: operation.name,
     agentIds: configuredAgents,
@@ -147,8 +144,10 @@ const outcomesFor = (
   }).pipe(
     Effect.map((observations) => {
       const observed = observations.get(operation.name);
-      return generic.map((planned): ConfiguredAgentOutcome => {
-        const current = observed?.agentOutcomes.find(({ agentId }) => agentId === planned.agentId);
+      return generic.map((planned): AgentOutputStatus => {
+        const current = observed?.agentOutputStatuses.find(
+          ({ agentId }) => agentId === planned.agentId,
+        );
         const units =
           observed?.nativeLocations.filter((unit) =>
             unit.configuredConsumers.includes(planned.agentId),
@@ -203,7 +202,7 @@ const outcomesFor = (
             reason:
               obstruction?.reason ??
               current?.reason ??
-              "Native ownership could not be verified before planning the projection.",
+              "AXM couldn't verify who manages the agent files or settings.",
             nativeUnits: units.map(nativeUnitReference),
           };
         return {
@@ -213,7 +212,7 @@ const outcomesFor = (
             ? {
                 reasonCode: "planned-native-unit",
                 reason:
-                  "The owner has established a native realization for this agent; runtime selection remains unverified.",
+                  "AXM found a supported output for this agent. Whether the agent uses it is unverified.",
               }
             : {}),
           nativeUnits: combineNativeLocationOutcomes([
@@ -224,9 +223,9 @@ const outcomesFor = (
         };
       });
     }),
-    Effect.catchTag("ConfiguredAgentOutcomesUnavailable", (failure) =>
+    Effect.catchTag("AgentOutputStatusUnavailable", (failure) =>
       Effect.succeed(
-        generic.map((outcome): ConfiguredAgentOutcome =>
+        generic.map((outcome): AgentOutputStatus =>
           outcome.outcome === "projected"
             ? {
                 ...outcome,
@@ -242,19 +241,19 @@ const outcomesFor = (
 };
 
 /**
- * Project the configured-agent outcomes of `operations` for each step of
+ * Project the agent output statuses of `operations` for each step of
  * `plan`, keeping the outcomes an owner already supplied. The returned
  * function applies them to a plan derived from `plan`, and leaves that plan
  * unchanged when no operation is planned.
  */
-export const projectConfiguredAgentOutcomes = Effect.fnUntraced(function* <Requirements, Output>(
+export const projectAgentOutputStatuses = Effect.fnUntraced(function* <Requirements, Output>(
   plan: Plan<Requirements, Output>,
   originalSteps: ReadonlyArray<PlannedJobStep<Requirements, Output>>,
-  operations: ReadonlyArray<ConfiguredAgentOperation>,
+  operations: ReadonlyArray<AgentOutputOperation>,
   configuredAgents: ReadonlyArray<string>,
 ) {
   const location = yield* WorkspaceLocation;
-  const provider = yield* ConfiguredAgentOutcomesProvider;
+  const provider = yield* AgentOutputStatusProvider;
   const path = yield* Path.Path;
   const projectedOutcomes = new Map(
     yield* Effect.forEach(
@@ -263,9 +262,9 @@ export const projectConfiguredAgentOutcomes = Effect.fnUntraced(function* <Requi
         Effect.gen(function* () {
           // Preflight belongs to the subject that supplied it. A grouped step
           // may also include selected subjects without their own observations.
-          const owned = step.agentOutcomes?.length
-            ? step.agentOutcomes
-            : (step.artifact?.agentOutcomes ?? []);
+          const owned = step.agentOutputStatuses?.length
+            ? step.agentOutputStatuses
+            : (step.artifact?.agentOutputStatuses ?? []);
           const partial = owned.length > 0;
           if (partial && (step.subjects?.length ?? 0) < 2) return [step, owned] as const;
           const missing = operations.filter(({ extensionType, name }) => {
@@ -305,7 +304,7 @@ export const projectConfiguredAgentOutcomes = Effect.fnUntraced(function* <Requi
     ),
   );
   return (target: Plan<Requirements, Output>): Plan<Requirements, Output> =>
-    operations.length === 0 ? target : withPlannedAgentOutcomes(target, projectedOutcomes);
+    operations.length === 0 ? target : withPlannedAgentOutputStatuses(target, projectedOutcomes);
 });
 
 /** A verification failure, carrying the execution whose closures already settled. */
@@ -315,13 +314,13 @@ interface VerificationFailure<Output> {
 }
 
 /**
- * Verify the configured-agent outcomes of an applied candidate against one
+ * Verify the agent output statuses of an applied candidate against one
  * fresh readback, keeping the settled commits of `result` on every failure.
  */
-export const verifyConfiguredAgentOutcomes = <Output>(
+export const verifyAgentOutputStatuses = <Output>(
   result: ExecutedPlan<Output>,
   failedStep: CompletedJobStep<Output> | undefined,
-  operations: ReadonlyArray<ConfiguredAgentOperation>,
+  operations: ReadonlyArray<AgentOutputOperation>,
   configuredAgents: ReadonlyArray<string>,
   scope: WorkspaceScope,
   candidateId: string,
@@ -341,11 +340,11 @@ export const verifyConfiguredAgentOutcomes = <Output>(
           configuredAgents,
         ),
       ).pipe(
-        Effect.withSpan("axm.verify.configured-agent-outcomes", {
+        Effect.withSpan("axm.verify.agent-output-statuses", {
           attributes: { "axm.candidate.material-inputs": candidateId },
         }),
         Effect.mapError((failure) =>
-          failure._tag === "ConfiguredAgentOutcomesUnavailable"
+          failure._tag === "AgentOutputStatusUnavailable"
             ? new StepFailure({
                 category: failure.category,
                 detail: failure.detail,
@@ -363,7 +362,7 @@ export const verifyConfiguredAgentOutcomes = <Output>(
       );
       const currentOutcomes = operations.flatMap((operation) => {
         if (operation.plannedState !== "enabled") {
-          return configuredAgentLifecycleOutcomes({
+          return deriveAgentOutputStatuses({
             type: operation.extensionType,
             name: operation.name,
             agentIds: configuredAgents,
@@ -375,10 +374,10 @@ export const verifyConfiguredAgentOutcomes = <Output>(
         }
         const observed = readbacks.get(
           `${operation.extensionType}:${operation.name}`,
-        )?.agentOutcomes;
+        )?.agentOutputStatuses;
         return (
           observed ??
-          configuredAgentLifecycleOutcomes({
+          deriveAgentOutputStatuses({
             type: operation.extensionType,
             name: operation.name,
             agentIds: configuredAgents,
@@ -393,9 +392,9 @@ export const verifyConfiguredAgentOutcomes = <Output>(
         ({ outcome }) => outcome === "blocked" || outcome === "failed",
       );
       const failure = incomplete
-        ? `${incomplete.extensionType} ${incomplete.name} did not converge for ${incomplete.agentId}: ${incomplete.reason}`
+        ? `Couldn't verify ${incomplete.extensionType} ${incomplete.name} for ${incomplete.agentId}. ${incomplete.reason}`
         : [...readbacks.values()].find((readback) => readback.activationFailure)?.activationFailure;
-      const executedWithOutcomes = withExecutedAgentOutcomes(result, currentOutcomes);
+      const executedWithOutcomes = withExecutedAgentOutputStatuses(result, currentOutcomes);
       // A failed closure already states why its requested output was not realized.
       // Keep fresh per-agent evidence, including for committed siblings, without
       // replacing that typed failure and its recovery with a convergence symptom.

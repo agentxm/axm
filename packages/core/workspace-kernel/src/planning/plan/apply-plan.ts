@@ -68,7 +68,9 @@ const stepEvidence = (step: PlannedJobStep<unknown, unknown>) => ({
   proposal: stepProposal(step),
   ...(step.transitions === undefined ? {} : { transitions: step.transitions }),
   ...(step.registryLifecycle === undefined ? {} : { registryLifecycle: step.registryLifecycle }),
-  ...(step.agentOutcomes === undefined ? {} : { agentOutcomes: step.agentOutcomes }),
+  ...(step.agentOutputStatuses === undefined
+    ? {}
+    : { agentOutputStatuses: step.agentOutputStatuses }),
 });
 
 const executeStep = <Requirements, Output>(

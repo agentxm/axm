@@ -167,8 +167,8 @@ describe("Sync no-op observation freshness", () => {
           let changed = false;
           const observed = {
             ...facts,
-            projectionFactsForGraph: (graph) =>
-              facts.projectionFactsForGraph(graph).pipe(
+            managedOutputFactsForGraph: (graph) =>
+              facts.managedOutputFactsForGraph(graph).pipe(
                 Effect.tap(() =>
                   Effect.sync(() => {
                     if (changed) return;

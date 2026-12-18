@@ -528,7 +528,7 @@ const configuredReaderReadback = (
   index: number,
   events: readonly NativeRead[],
 ) => {
-  const verify = "axm.verify.configured-agent-outcomes";
+  const verify = "axm.verify.agent-output-statuses";
   const admitted = "axm.candidate.admission";
   const id = event.spans.find((s) => s.name === verify)?.candidate;
   const nativeCatalog = (r: NativeRead) =>
@@ -1112,7 +1112,7 @@ export const reconcileReads = (
     const previous = earlierStable.get(operand);
     if (
       event.scope?.active &&
-      cause !== "axm.verify.configured-agent-outcomes" &&
+      cause !== "axm.verify.agent-output-statuses" &&
       cause !== "reselect native Hook readers during sealed execution review" &&
       cause !== "SetActivation.confirmHookContributors" &&
       cause !== "SyncWorkspace.verifyPreflight" &&
@@ -1172,7 +1172,7 @@ export const reconcileReads = (
           (span) =>
             span.candidate &&
             (span.name === "axm.candidate.admission" ||
-              span.name === "axm.verify.configured-agent-outcomes" ||
+              span.name === "axm.verify.agent-output-statuses" ||
               span.name === "axm.verify.transaction"),
         )
       : undefined;

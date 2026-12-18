@@ -5,7 +5,7 @@ import {
   SettingsWriter,
   AcceptedResolutionWriter,
   acceptedCanonicalObservation,
-  ConfiguredAgentOutcomesProvider,
+  AgentOutputStatusProvider,
   DesiredStateReader,
   LockfileReader,
   SettingsReader,
@@ -160,7 +160,7 @@ describe("satisfied install execution", () => {
       rowObservation: Effect.Success<ReturnType<typeof acceptedCanonicalObservation>>,
     ) =>
       Effect.gen(function* () {
-        const provider = yield* ConfiguredAgentOutcomesProvider;
+        const provider = yield* AgentOutputStatusProvider;
         const subagent = provider.byExtensionType.subagent;
         if (subagent === undefined) return yield* Effect.die("no Subagent observer");
         const desired = yield* DesiredStateReader;
@@ -218,7 +218,7 @@ describe("satisfied install execution", () => {
           expect(
             answer !== undefined &&
               answer.nativeLocations.length > 0 &&
-              answer.agentOutcomes.every((outcome) => outcome.outcome === "current"),
+              answer.agentOutputStatuses.every((outcome) => outcome.outcome === "current"),
           ).toBe(false);
         }),
       )

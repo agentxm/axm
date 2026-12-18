@@ -17,15 +17,15 @@
  */
 import * as Context from "effect/Context";
 
-export interface ProjectionOutputPostureValue {
+export interface ManagedOutputOverrideFlags {
   /** Overwrite a differing file at a planned path that AXM has no record of writing. */
   readonly replaceUnrecorded?: boolean;
   /** Delete recorded files even when they were modified since AXM last wrote them. */
   readonly discardModified?: boolean;
 }
 
-export const ProjectionOutputPosture = Context.Reference<ProjectionOutputPostureValue>(
-  "@agentxm/workspace-kernel/projection/ProjectionOutputPosture",
+export const ManagedOutputOverrides = Context.Reference<ManagedOutputOverrideFlags>(
+  "@agentxm/workspace-kernel/projection/ManagedOutputOverrides",
   { defaultValue: () => ({}) },
 );
 

@@ -9,7 +9,7 @@ import * as path from "node:path";
 import { decodeAbsolutePathSync } from "@agentxm/extension-model/unstable/path-types";
 import { LOCKFILE_VERSION } from "@agentxm/workspace-kernel/workspace-state";
 import { defineSpecification } from "@agentxm/specification-metadata";
-import { ProjectionOutputPosture } from "@agentxm/workspace-kernel/projection";
+import { ManagedOutputOverrides } from "@agentxm/workspace-kernel/projection";
 
 import { makeSetupFixture, runSetup } from "./test-helpers.js";
 
@@ -222,7 +222,7 @@ describe("Repeated initialization", () => {
           // `axm init` offers the override without setting it.
           const result = yield* Effect.result(
             runSetup(completion(fixture.root, { yes: true, nonInteractive: true })).pipe(
-              Effect.provideService(ProjectionOutputPosture, { replaceUnrecorded: false }),
+              Effect.provideService(ManagedOutputOverrides, { replaceUnrecorded: false }),
             ),
           );
 
@@ -241,7 +241,7 @@ describe("Repeated initialization", () => {
       .provide(
         Effect.gen(function* () {
           yield* runSetup(completion(fixture.root, { yes: true, nonInteractive: true })).pipe(
-            Effect.provideService(ProjectionOutputPosture, { replaceUnrecorded: true }),
+            Effect.provideService(ManagedOutputOverrides, { replaceUnrecorded: true }),
           );
 
           expect(fs.readlinkSync(path.join(fixture.root, "CLAUDE.md"))).toBe("AGENTS.md");

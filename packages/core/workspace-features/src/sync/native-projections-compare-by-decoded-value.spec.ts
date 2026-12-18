@@ -55,7 +55,7 @@ const replaceManagedMcpCommand = (content: string, name: string, command: string
   )}\n`;
 };
 
-interface ProjectionRow {
+interface ManagedOutputRow {
   readonly label: string;
   readonly name: string;
   /** The command the desired configuration renders for the entry. */
@@ -113,7 +113,7 @@ describe("Native projection comparison", () => {
       .pipe(Effect.provide(NodeServices.layer));
   });
 
-  const rows: ReadonlyArray<ProjectionRow> = [
+  const rows: ReadonlyArray<ManagedOutputRow> = [
     {
       label: "an inline connection",
       name: "demo",

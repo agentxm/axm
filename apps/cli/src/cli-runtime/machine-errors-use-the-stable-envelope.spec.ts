@@ -11,8 +11,8 @@ import { afterEach } from "vitest";
 import { JsonErrorEnvelopeSchema, classifyError } from "./index.js";
 import { RegistryOperationUnsupported, RegistrySourceUnknown } from "@agentxm/registry-client";
 import { LOCK_FILENAME, LOCKFILE_VERSION } from "@agentxm/workspace-kernel/workspace-state";
-import { emitOperationResolution } from "../operation-output.js";
-import { makeOperationResolution, StepFailure } from "@agentxm/workspace-kernel/operations";
+import { emitOperationResult } from "../operation-output.js";
+import { makeOperationResult, StepFailure } from "@agentxm/workspace-kernel/operations";
 import { withOperationLifecycle } from "../operation-lifecycle.js";
 import { TerminalDiagnostics, makeTerminalDiagnostics } from "./terminal-diagnostics.js";
 import { handleDemote } from "../root/demote/command.js";
@@ -145,7 +145,7 @@ describe("Machine error envelope", () => {
           detail: "Registry unavailable",
           diagnostic,
         });
-        const resolution = makeOperationResolution({
+        const resolution = makeOperationResult({
           name: "Install extensions",
           description: Option.none(),
           mode: "apply",
@@ -163,7 +163,7 @@ describe("Machine error envelope", () => {
         });
         yield* withOperationLifecycle(
           { mode: "apply", planName: resolution.name },
-          emitOperationResolution(resolution),
+          emitOperationResult(resolution),
         ).pipe(
           Effect.provideService(TerminalDiagnostics, diagnostics),
           Effect.provide(workspace.layer),

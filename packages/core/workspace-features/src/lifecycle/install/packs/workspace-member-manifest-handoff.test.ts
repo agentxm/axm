@@ -52,7 +52,7 @@ describe("Applying a Pack install reads each workspace-authored member afresh", 
             dependencies: { "@acme/knowledge/notes": "^1.0.0", "@acme/rules/style": "^1.0.0" },
           },
         ]);
-        const resolution = yield* Effect.gen(function* () {
+        const operationResult = yield* Effect.gen(function* () {
           const candidate = yield* InstallExtensions.prepare(
             installRequest({
               type: "pack",
@@ -76,7 +76,7 @@ describe("Applying a Pack install reads each workspace-authored member afresh", 
               return lifecycle.publish(make);
             },
           };
-          const { resolution } = yield* InstallExtensions.previewOrApply(
+          const { operationResult } = yield* InstallExtensions.previewOrApply(
             candidate,
             applyPlanExecution({
               approval: "preapproved",
@@ -84,10 +84,10 @@ describe("Applying a Pack install reads each workspace-authored member afresh", 
               recovery: { command: ["install"], arguments: [] },
             }),
           ).pipe(Effect.provideService(OperationLifecycle, editingWhenApplyStarts));
-          return resolution;
+          return operationResult;
         }).pipe(created.workspace.provide, Effect.provide(NodeServices.layer));
-        expect(deriveOperationOutcome(resolution)).toBe("failed");
-        expect(resolution.units).toMatchObject([
+        expect(deriveOperationOutcome(operationResult)).toBe("failed");
+        expect(operationResult.units).toMatchObject([
           {
             id: "@acme/packs/toolkit",
             state: "failed",

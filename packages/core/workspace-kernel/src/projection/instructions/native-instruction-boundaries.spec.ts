@@ -16,7 +16,7 @@ import {
   probeSymlinkSupport,
   syncInstructions,
   withInstructionRowChanges,
-  type InstructionProjectionRows,
+  type InstructionManagedOutputRows,
 } from "../index.js";
 
 export const specification = defineSpecification({
@@ -36,7 +36,7 @@ export const specification = defineSpecification({
   assumptions: [],
   openQuestions: [],
 });
-const NO_ROWS: InstructionProjectionRows = new Map();
+const NO_ROWS: InstructionManagedOutputRows = new Map();
 const config = { fileName: "AGENTS.md", gitignoreAliases: true };
 
 describe("native instruction boundaries", () => {

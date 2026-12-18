@@ -2,7 +2,7 @@
  * @agentxm/workspace-kernel/operations public API.
  *
  * The operations contract every workspace operation speaks: the plan and its
- * steps, operation resolutions, lifecycle events and journals, interruption
+ * steps, operation results, lifecycle events and journals, interruption
  * handling, the serialized failure vocabulary, plan-execution recovery
  * values, the evidence an operation carries, and the interaction ports the
  * CLI implements. Plan execution mechanics live in
@@ -69,7 +69,7 @@ export type {
   WarnJobStep,
 } from "./plan.js";
 
-// Operation resolution — the single value every plan-family command
+// Operation result — the single value every plan-family command
 // terminates with, with its pure outcome derivations.
 export {
   AtomicityClassSchema,
@@ -86,28 +86,28 @@ export {
   deriveOperationOutcome,
   executedUnit,
   executedUnits,
-  makeOperationResolution,
+  makeOperationResult,
   plannedUnits,
   unitIdOf,
   unitsByStableIdentity,
-} from "./operation-resolution.js";
+} from "./operation-result.js";
 export type {
   AtomicityClass,
   OperationBlock,
   OperationFootprintEntry,
   OperationOutcome,
   OperationPhase,
-  OperationResolution,
-  ResolvedUnit,
+  OperationResult,
+  UnitResult,
   UnitDisposition,
   UnitState,
   UnitStateCounts,
-} from "./operation-resolution.js";
+} from "./operation-result.js";
 
 // Operation journal — invocation-scoped progress record for interruption.
 export {
   OperationJournal,
-  appendResolvedUnit,
+  appendCompletedStep,
   appendStartedUnit,
   recordJournalPhase,
   getOperationJournal,
@@ -179,7 +179,7 @@ export {
   type ResolvePlanInteractionService,
 } from "./resolve-plan-interaction.js";
 export { InterruptionSignalSource, requestedInterruptionSignal } from "./interruption-signal.js";
-export { resolveInterruption } from "./interruption-resolution.js";
+export { makeInterruptionResult } from "./interruption-result.js";
 
 export {
   applyPlanExecution,
@@ -188,7 +188,7 @@ export {
   previewPlanExecution,
   renderConfirmationRecoveryCommand,
   requestedPlanExecution,
-  type ConfiguredAgentOperation,
+  type AgentOutputOperation,
   type PlanExecution,
   type RequestedPlanIntent,
 } from "./plan-execution.js";
@@ -202,7 +202,7 @@ export {
 
 export { LifecyclePostconditionViolated, ScaffoldedExtensionUnresolved } from "./postconditions.js";
 
-// Artifact change and per-agent outcome vocabulary a step reports against.
+// Artifact change and agent output status vocabulary a step reports against.
 export {
   ArtifactChangeSchema,
   type ArtifactChange,
@@ -211,13 +211,13 @@ export {
   proposesChange,
 } from "./artifact-change.js";
 export {
-  ConfiguredAgentOutcomeSchema,
-  ConfiguredAgentReasonCodeSchema,
-  type ConfiguredAgentReasonCode,
-  type ConfiguredAgentOutcome,
-} from "./configured-agent-outcome.js";
+  AgentOutputStatusSchema,
+  AgentOutputReasonCodeSchema,
+  type AgentOutputReasonCode,
+  type AgentOutputStatus,
+} from "./agent-output-status.js";
 
-// Evidence carried from resolution into the plan and its resolution.
+// Evidence carried from source selection into the plan and its result.
 export { releaseAgeAdmissions, ReleaseAgeAdmissionSchema } from "./release-age-admissions.js";
 export { plannedPackageSource } from "./evidence.js";
 export type {

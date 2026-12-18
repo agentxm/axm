@@ -27,18 +27,18 @@ Install:
 - resolves Pack members and an exact allowed version when needed;
 - records the accepted immutable external resolution in the authoritative
   lockfile;
-- materializes canonical extension content and required agent projections; and
+- materializes canonical extension content and required agent outputs; and
 - applies the affected semantic mutation closure atomically.
 
 A repeat at the same constraint reuses its satisfying accepted resolution.
-With intact content and current projections it needs no source lookup,
+With intact content and current managed outputs it needs no source lookup,
 acquisition, approval, or write. Otherwise
 [installed package recovery](../workspace/lockfile.md#installed-package-recovery)
 governs the accepted tree. A different constraint explicitly authorizes
 changing that durable choice.
 
 Inline MCP definitions are authoritative configuration and have no external
-source to acquire. Sync reconciles their projections.
+source to acquire. Sync reconciles their managed outputs.
 
 ## Non-responsibilities
 

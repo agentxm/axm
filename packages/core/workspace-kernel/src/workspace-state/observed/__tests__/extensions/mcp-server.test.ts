@@ -15,7 +15,7 @@ import {
 import { makeMcpServerExtensionsApi } from "../../extensions/mcp-server.js";
 
 describe("makeMcpServerExtensionsApi", () => {
-  it.effect("actual composes canonical + mcp-config occurrences", () =>
+  it.effect("observed composes canonical + mcp-config occurrences", () =>
     Effect.gen(function* () {
       const api = yield* makeMcpServerExtensionsApi({
         scope: "project",
@@ -50,8 +50,8 @@ describe("makeMcpServerExtensionsApi", () => {
           ]),
         },
       });
-      const actual = yield* api.actual;
-      expect(actual.map((a) => a.origin._tag).sort()).toEqual([
+      const observed = yield* api.observed;
+      expect(observed.map((a) => a.origin._tag).sort()).toEqual([
         "agent-mcp-config",
         "canonical-axm-mcp-server",
         "workspace-mcp-config",

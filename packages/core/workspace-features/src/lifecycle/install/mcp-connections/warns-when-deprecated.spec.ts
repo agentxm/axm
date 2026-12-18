@@ -66,11 +66,11 @@ describe("Deprecated Registry MCP connections", () => {
           const planned = candidate.execution.plan.jobs.flatMap((job) =>
             job.steps.flatMap((step) => (step.readiness === "warn" ? step.warnings : [])),
           );
-          const { resolution } = yield* InstallExtensions.previewOrApply(
+          const { operationResult } = yield* InstallExtensions.previewOrApply(
             candidate,
             previewPlanExecution,
           );
-          const previewed = resolution.units.flatMap((unit) => unit.warnings ?? []);
+          const previewed = operationResult.units.flatMap((unit) => unit.warnings ?? []);
           for (const warnings of [planned, previewed]) {
             expect(warnings).toContainEqual(
               expect.objectContaining({

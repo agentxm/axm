@@ -154,7 +154,7 @@ import {
   type PackInstallRequirements,
   packUpdateGroups,
   planPackInstall,
-  planSettledPack,
+  planUnchangedPack,
   readProposedGraph,
   selectPackGraph,
 } from "@agentxm/extension-kinds/packs";
@@ -195,9 +195,9 @@ interface PlannedUpdate {
   readonly bypasses: ReadonlyArray<ReleaseAgeBypassRecord>;
 }
 
-/** A current entry can still need its full planner when another component
- * advances the package. Packs sharing a member make this decision together. */
-interface CurrentUpdate {
+/** A selection that looks unchanged may still need its full plan if another
+ * component advances the package. Packs sharing a member decide together. */
+interface DeferredUpdatePlan {
   readonly entries: ReadonlyArray<UnchangedResolution>;
   readonly groupPackages?: ReadonlyArray<string>;
   readonly keep: () => PlannedUpdate;
@@ -208,7 +208,7 @@ interface CurrentUpdate {
   >;
 }
 
-type UpdateCandidate = PlannedUpdate | CurrentUpdate;
+type UpdateCandidate = PlannedUpdate | DeferredUpdatePlan;
 
 interface WorkspaceUpdateCollectionRequest extends WorkspaceUpdateNameSelection {
   readonly reinstall: boolean;
@@ -302,7 +302,7 @@ const unchangedSelectionPlan = (
         {
           readiness: "ready",
           key: `${subject.type}:${subject.name}`,
-          settled: true,
+          selectionOnly: true,
           proposal: "unchanged",
           message,
           subjects: [subject],
@@ -764,7 +764,7 @@ const collectResolvedPlan = <TIntent, RResolution, RPlan extends WorkspaceUpdate
     buildPlan(resolved.intent).pipe(
       Effect.map((plan) => withStepWarnings(plannedUpdate(plan, resolved), resolved.warnings)),
     );
-  const settledOrPlanned = (
+  const deferOrPlan = (
     resolved: Extract<ConfiguredUpdateResolution<TIntent>, { kind: "selected" }>,
   ) =>
     Effect.gen(function* () {
@@ -788,7 +788,7 @@ const collectResolvedPlan = <TIntent, RResolution, RPlan extends WorkspaceUpdate
             },
             resolved.warnings,
           ),
-      } satisfies CurrentUpdate;
+      } satisfies DeferredUpdatePlan;
     });
   return blockOnFailure(
     resolution.pipe(
@@ -808,7 +808,7 @@ const collectResolvedPlan = <TIntent, RResolution, RPlan extends WorkspaceUpdate
               })
             : resolved.kind === "selector_held"
               ? Effect.succeed(plannedUpdate(unchangedSelectionPlan(subject, resolved.message)))
-              : settledOrPlanned(resolved),
+              : deferOrPlan(resolved),
       ),
     ),
   );
@@ -1130,19 +1130,19 @@ const collectPackPlans = (selection: WorkspaceUpdateCollectionRequest) =>
           Result.isSuccess(result) && result.success.kind === "selected" ? result.success.refs : [],
         );
         const graphPlanned = readyGraph;
-        const settledPlans = new Map(
+        const unchangedPackPlans = new Map(
           (yield* Effect.forEach(
             selections,
             ({ advance, result }) =>
               Result.isSuccess(result)
-                ? planSettledPack({
+                ? planUnchangedPack({
                     intent: advance.intent,
                     selection: result.success,
                   }).pipe(
                     Effect.map(
                       Option.match({
                         onNone: () => [],
-                        onSome: (settled) => [[advance.identity, settled] as const],
+                        onSome: (unchanged) => [[advance.identity, unchanged] as const],
                       }),
                     ),
                   )
@@ -1150,13 +1150,12 @@ const collectPackPlans = (selection: WorkspaceUpdateCollectionRequest) =>
             { concurrency: 16 },
           )).flat(),
         );
-        // A current Pack is one settled unit, since the planner would only
-        // find every member unchanged; but selected Packs that share a member
-        // settle together or are planned together.
-        const groupSettles = (identity: string) =>
+        // Packs sharing a member can use selection-only steps only when the
+        // entire group is unchanged. Otherwise they need a joint plan.
+        const groupIsUnchanged = (identity: string) =>
           groupOf(identity).every(
             (member) =>
-              settledPlans.has(member) ||
+              unchangedPackPlans.has(member) ||
               !readyAdvances.some((advance) => advance.identity === member),
           );
         const plans = yield* Effect.forEach(
@@ -1170,12 +1169,12 @@ const collectPackPlans = (selection: WorkspaceUpdateCollectionRequest) =>
                 selectedUpdate: result.success,
                 projectionRefs,
               }).pipe(Effect.result);
-              const settled = settledPlans.get(advance.identity);
-              if (settled === undefined || !groupSettles(advance.identity))
+              const unchanged = unchangedPackPlans.get(advance.identity);
+              if (unchanged === undefined || !groupIsUnchanged(advance.identity))
                 return { advance, planned: yield* planned };
               return {
                 advance,
-                current: settled,
+                current: unchanged,
                 plan: planned,
                 evidence: result.success.kind === "selected" ? result.success : undefined,
               };
@@ -1596,7 +1595,7 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
             ...evidence,
           }),
           plan,
-        } satisfies CurrentUpdate;
+        } satisfies DeferredUpdatePlan;
       }).pipe(
         Effect.catch((error) =>
           Effect.succeed(
@@ -1610,19 +1609,19 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
     candidates.push(member);
   }
 
-  // The retained packages a step names a component of. A settled step binds
+  // The retained packages a step names a component of. A selection-only step binds
   // nothing and stands alone.
   const namedPackageKeys = (
     step: PlannedJobStep<InstallStepRequirements>,
   ): ReadonlyArray<string> => {
-    if (step.settled !== undefined) return [];
+    if (step.selectionOnly !== undefined) return [];
     return (step.subjects ?? []).flatMap(({ type, name }) =>
       components
         .filter((c) => c.type === type && c.name === name)
         .map((binding) => binding.packageKey),
     );
   };
-  // A full planner can expose more dependencies. Enroll a current
+  // A full planner can expose more dependencies. Enroll a deferred
   // candidate once, preserving its original position. Only the resulting
   // steps, never the reason for enrollment, decide which writes are atomic.
   const plannedPackages = new Set<string>();

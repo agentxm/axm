@@ -19,7 +19,8 @@
      Local name     code-review
      Type           skill
      Source type    registry
-     Configured     yes
+     Included in workspace
+       directly
      Lockfile entry
        present (1.4.0)
      Local files    present:
@@ -35,11 +36,11 @@
                     keep: complete
 
           Claude Code
-          Status  current
+          Output  current
           Reason  The skill files match
                   the source.
 
           Codex
-          Status  needs attention
+          Output  needs attention
           Reason  A required skill file
                   is missing.

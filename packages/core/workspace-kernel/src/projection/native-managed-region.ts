@@ -27,7 +27,7 @@ import {
   ProjectionTargetUnsupported,
 } from "./errors.js";
 import { instructionSizeWarning } from "./instructions/instructions.js";
-import { projectionIsCurrent, projectionOutputDigest } from "./generation.js";
+import { projectionIsCurrent, managedOutputDigest } from "./generation.js";
 import {
   fenceSyntaxForTarget,
   inspectManagedRegion,
@@ -43,9 +43,9 @@ import {
   readTransactionFileText,
   type ProjectionDigest,
   type ProjectionKind,
-  type ProjectionRowChange,
-  type ProjectionUnitPath,
-  type RecordedProjectionRow,
+  type ManagedOutputRowChange,
+  type ManagedOutputPath,
+  type RecordedManagedOutputRow,
 } from "../workspace-state/index.js";
 import { readFileStringIfPresent, writeFilePreservingIdentity } from "@agentxm/host-primitives";
 
@@ -57,7 +57,7 @@ export interface NativeRegionSource {
 }
 
 /** How a region about to be rewritten compares with what AXM last wrote. */
-export type ProjectionLastWrite = "matches" | "modified" | "unrecorded";
+export type ManagedOutputLastWrite = "matches" | "modified" | "unrecorded";
 
 /** Exact region content for transient retention; sibling regions are independent. */
 export const nativeManagedRegionContent = (args: {
@@ -118,14 +118,14 @@ export interface NativeManagedRegionArgs {
   /** Physical planned instruction target. */
   readonly targetPath: string;
   /** Scope-relative planned instruction target; the projection row key. */
-  readonly displayPath: ProjectionUnitPath;
+  readonly displayPath: ManagedOutputPath;
   readonly region: "rules" | "knowledge";
   /** The region's whole body; empty withdraws the region. */
   readonly body: string;
   /** A single contributing file can provide a confirmed digest for byte-identical output. */
   readonly sourceFile?: string;
   readonly gen: ProjectionDigest;
-  readonly recorded: Option.Option<RecordedProjectionRow>;
+  readonly recorded: Option.Option<RecordedManagedOutputRow>;
   readonly contributors: ReadonlyArray<NativeRegionSource>;
   readonly ownership: ReadonlyArray<NativeRegionSource>;
   readonly configuredAgentIds: ReadonlyArray<string>;
@@ -143,9 +143,9 @@ interface NativeManagedRegionResult {
   readonly existed: boolean;
   readonly removedFile: boolean;
   /** Only when a complete region is about to be rewritten or removed. */
-  readonly lastWrite: Option.Option<ProjectionLastWrite>;
+  readonly lastWrite: Option.Option<ManagedOutputLastWrite>;
   /** `None` leaves the row untouched. Callers stage it only when applying. */
-  readonly rowChange: Option.Option<ProjectionRowChange>;
+  readonly rowChange: Option.Option<ManagedOutputRowChange>;
   readonly nativeLocation: NativeLocationOutcome;
 }
 
@@ -206,7 +206,7 @@ export const reconcileNativeManagedRegion = (args: NativeManagedRegionArgs) =>
     const kind = regionKind(args.region);
     // Admission selects the current body while rendering proposes a replacement.
     const output = (body: string, role: "current" | "proposed") =>
-      projectionOutputDigest(
+      managedOutputDigest(
         body,
         role === "proposed" && args.sourceFile
           ? { fileSystem: fs, path: args.sourceFile }
@@ -281,7 +281,7 @@ export const reconcileNativeManagedRegion = (args: NativeManagedRegionArgs) =>
           present,
           existed: Option.isSome(before),
           removedFile: false,
-          lastWrite: Option.none<ProjectionLastWrite>(),
+          lastWrite: Option.none<ManagedOutputLastWrite>(),
         };
         if (args.adoption !== undefined) {
           if (state.state !== "complete")
@@ -291,7 +291,7 @@ export const reconcileNativeManagedRegion = (args: NativeManagedRegionArgs) =>
             });
           return {
             ...unchanged,
-            rowChange: Option.some<ProjectionRowChange>({
+            rowChange: Option.some<ManagedOutputRowChange>({
               kind,
               path: args.displayPath,
               row: { gen: args.gen, output: yield* output(state.body, "current") },
@@ -302,14 +302,14 @@ export const reconcileNativeManagedRegion = (args: NativeManagedRegionArgs) =>
         if (withdrawing && state.state === "absent")
           return {
             ...unchanged,
-            rowChange: Option.map(args.recorded, (): ProjectionRowChange => ({
+            rowChange: Option.map(args.recorded, (): ManagedOutputRowChange => ({
               kind,
               path: args.displayPath,
               row: undefined,
             })),
           };
         if (!withdrawing && projectionIsCurrent(args.recorded, args.gen, present))
-          return { ...unchanged, rowChange: Option.none<ProjectionRowChange>() };
+          return { ...unchanged, rowChange: Option.none<ManagedOutputRowChange>() };
         const rendered = renderManagedRegion({
           content: existing,
           state,
@@ -339,7 +339,7 @@ export const reconcileNativeManagedRegion = (args: NativeManagedRegionArgs) =>
         // lockfile whose `output` lags never reports an unedited region as modified.
         const lastWrite =
           state.state === "complete"
-            ? Option.some<ProjectionLastWrite>(
+            ? Option.some<ManagedOutputLastWrite>(
                 Option.isNone(args.recorded)
                   ? "unrecorded"
                   : (written.success.state === "complete" && written.success.body === state.body) ||
@@ -347,8 +347,8 @@ export const reconcileNativeManagedRegion = (args: NativeManagedRegionArgs) =>
                     ? "matches"
                     : "modified",
               )
-            : Option.none<ProjectionLastWrite>();
-        const rowChange: ProjectionRowChange = {
+            : Option.none<ManagedOutputLastWrite>();
+        const rowChange: ManagedOutputRowChange = {
           kind,
           path: args.displayPath,
           row:
@@ -492,9 +492,9 @@ export const reconcileNativeManagedRegion = (args: NativeManagedRegionArgs) =>
  */
 export const retargetedRegionRows = (
   kind: "rules" | "knowledge",
-  rows: ReadonlyMap<ProjectionUnitPath, RecordedProjectionRow>,
-  planned: ProjectionUnitPath,
-): ReadonlyArray<ProjectionRowChange> =>
+  rows: ReadonlyMap<ManagedOutputPath, RecordedManagedOutputRow>,
+  planned: ManagedOutputPath,
+): ReadonlyArray<ManagedOutputRowChange> =>
   [...rows.keys()].filter((key) => key !== planned).map((path) => ({ kind, path, row: undefined }));
 
 export interface NativeRegionReaderContext {

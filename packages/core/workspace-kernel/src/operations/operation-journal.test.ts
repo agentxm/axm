@@ -22,7 +22,7 @@ it.effect("records phase history in whole elapsed milliseconds across wall clock
       plannedUnits: [],
       phase: "planning",
       startedUnitIds: [],
-      resolved: [],
+      completedSteps: [],
       restoresOnFailure: true,
     });
     yield* TestClock.setTime(0);

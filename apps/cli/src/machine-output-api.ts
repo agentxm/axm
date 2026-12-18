@@ -28,8 +28,8 @@ export {
   type TraceWorkSummary,
 } from "./cli-runtime/local-trace-inspection.js";
 export {
-  ConfiguredAgentOutcomeSchema,
-  ConfiguredAgentReasonCodeSchema,
-  type ConfiguredAgentOutcome,
-  type ConfiguredAgentReasonCode,
+  AgentOutputStatusSchema,
+  AgentOutputReasonCodeSchema,
+  type AgentOutputStatus,
+  type AgentOutputReasonCode,
 } from "@agentxm/workspace-kernel/operations";

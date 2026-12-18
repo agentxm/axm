@@ -289,7 +289,7 @@ it("uses distinct packaged MCP distributions and binding authorities for two loc
                 expect.objectContaining({ kind: "remote", selected: true }),
               ]),
             },
-            agentOutcomes: [
+            agentOutputStatuses: [
               { outcome: "current", manualActions: [expect.stringContaining("select remote")] },
             ],
           },

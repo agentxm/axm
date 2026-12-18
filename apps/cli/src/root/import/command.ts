@@ -20,7 +20,7 @@ import {
 
 import { withArgvTracking } from "../../cli-runtime/index.js";
 import { failureToAppError } from "../../app-error/conversions.js";
-import { emitOperationResolution } from "../../operation-output.js";
+import { emitOperationResult } from "../../operation-output.js";
 import { withRuntime, withWorkspace } from "../../runtime.js";
 import {
   previewCapabilityFlag,
@@ -71,10 +71,10 @@ const handleImportBody = Effect.fn("Import.handle")(function* (args: ImportHandl
       recoveryPositional(publicRecoveryValue(args.target)),
     ]),
   );
-  const resolution = yield* ImportNativeExtension.previewOrApply(candidate, execution).pipe(
+  const operationResult = yield* ImportNativeExtension.previewOrApply(candidate, execution).pipe(
     Effect.mapError(failureToAppError),
   );
-  yield* emitOperationResolution(resolution, { recovery });
+  yield* emitOperationResult(operationResult, { recovery });
 });
 
 const config = {

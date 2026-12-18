@@ -22,7 +22,7 @@ import {
   verifyWorkspaceRead,
   workspaceQuery,
 } from "../../workspace-state/index.js";
-import { ProjectionRowsTest, WorkspaceStateTest } from "../../workspace-state/testing.js";
+import { ManagedOutputRowsTest, WorkspaceStateTest } from "../../workspace-state/testing.js";
 import { NativeWriteAuthorityPermissive } from "../../agent-adapters/testing.js";
 import { reconcileInstructions } from "./reconciliation.js";
 import { observeInstructionProjection, probeSymlinkSupport } from "./instructions.js";
@@ -320,7 +320,7 @@ it.effect.each([false, true])(
           );
         }).pipe(
           Effect.provide(
-            Layer.mergeAll(state, ProjectionRowsTest(), NativeWriteAuthorityPermissive),
+            Layer.mergeAll(state, ManagedOutputRowsTest(), NativeWriteAuthorityPermissive),
           ),
         );
       }),

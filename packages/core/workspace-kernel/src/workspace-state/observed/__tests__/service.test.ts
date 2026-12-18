@@ -54,18 +54,18 @@ describe("native directory demand", () => {
       );
       return Effect.gen(function* () {
         const model = yield* makeWorkspaceReadModel("project");
-        const subagents = yield* model.subagents.actual;
+        const subagents = yield* model.subagents.observed;
         expect(subagents.some((entry) => entry.key.name === "planner")).toBe(true);
         expect(count(skillDirectory)).toBe(0);
         const subagentReads = count(subagentDirectory);
         expect(subagentReads).toBeGreaterThan(0);
-        const skills = yield* model.skills.actual;
+        const skills = yield* model.skills.observed;
         expect(skills.some((entry) => entry.key.name === "review")).toBe(true);
         const skillReads = count(skillDirectory);
         expect(skillReads).toBeGreaterThan(0);
-        const actual = yield* model.agents.actual("claude-code");
+        const observed = yield* model.agents.observed("claude-code");
         expect(
-          Option.isSome(actual) && actual.value.agentDirOccurrences.map((item) => item.name),
+          Option.isSome(observed) && observed.value.agentDirOccurrences.map((item) => item.name),
         ).toEqual(expect.arrayContaining(["planner", "review"]));
         expect([count(subagentDirectory), count(skillDirectory)]).toEqual([
           subagentReads,

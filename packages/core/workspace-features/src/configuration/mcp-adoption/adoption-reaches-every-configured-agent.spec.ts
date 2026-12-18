@@ -51,10 +51,10 @@ const settingsEntry = (fixture: ConfigurationFixture, name: string): unknown => 
   return Object.entries(servers).find(([key]) => key === name)?.[1];
 };
 
-const targetPaths = (resolution: {
+const targetPaths = (operationResult: {
   readonly units: ReadonlyArray<{ readonly artifact?: { readonly targets?: unknown } }>;
 }): ReadonlyArray<string> =>
-  resolution.units.flatMap((unit) => {
+  operationResult.units.flatMap((unit) => {
     const targets = unit.artifact?.targets;
     return Array.isArray(targets)
       ? targets.flatMap((target: unknown) =>
@@ -101,7 +101,7 @@ describe("Importing a natively configured MCP server", () => {
 
             expect(previewed).toMatchObject({
               outcome: "previewed",
-              resolution: { name: "Adopt MCP servers" },
+              operationResult: { name: "Adopt MCP servers" },
             });
             expect(fs.existsSync(path.join(fixture.root, CLAUDE_CODE_CONFIG))).toBe(false);
 
@@ -109,10 +109,12 @@ describe("Importing a natively configured MCP server", () => {
 
             expect(applied).toMatchObject({
               outcome: "applied",
-              resolution: { name: "Adopt MCP servers" },
+              operationResult: { name: "Adopt MCP servers" },
             });
-            expect(targetPaths(applied.resolution)).toEqual(targetPaths(previewed.resolution));
-            expect(targetPaths(applied.resolution)).toContain(CURSOR_CONFIG);
+            expect(targetPaths(applied.operationResult)).toEqual(
+              targetPaths(previewed.operationResult),
+            );
+            expect(targetPaths(applied.operationResult)).toContain(CURSOR_CONFIG);
             const entry = settingsEntry(fixture, "demo");
             expect(entry).toMatchObject({
               connection: { transport: "stdio", command: "node", args: ["server.js"] },
@@ -148,8 +150,8 @@ describe("Importing a natively configured MCP server", () => {
           const previewed = yield* runMcpAdoption("preview");
           expect(previewed.outcome).toBe("previewed");
           expect(fixture.readFile("opencode.json")).toBe(before);
-          expect(targetPaths(previewed.resolution)).toContain("opencode.json");
-          expect(targetPaths(previewed.resolution)).toContain(CURSOR_CONFIG);
+          expect(targetPaths(previewed.operationResult)).toContain("opencode.json");
+          expect(targetPaths(previewed.operationResult)).toContain(CURSOR_CONFIG);
           const applied = yield* runMcpAdoption("apply");
           expect(applied.outcome).toBe("applied");
           expect(settingsEntry(fixture, "demo")).toMatchObject({

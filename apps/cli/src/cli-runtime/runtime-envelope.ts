@@ -346,7 +346,7 @@ export const withCliErrorHandling = <A, R>(
       Effect.tap(() => settleOutput),
       Effect.flatMap((value) =>
         Effect.gen(function* () {
-          // A returned outcome states its exit; an operation resolution's own
+          // A returned outcome states its exit; an operation result's own
           // exit mapping recorded the code; anything else ended successfully.
           const exitCode = isProcessOutcome(value)
             ? value.exitCode

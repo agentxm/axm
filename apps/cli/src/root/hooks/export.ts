@@ -8,7 +8,7 @@ import {
 } from "@agentxm/workspace-kernel/operations";
 import { withArgvTracking } from "../../cli-runtime/index.js";
 import { failureToAppError } from "../../app-error/conversions.js";
-import { emitOperationResolution } from "../../operation-output.js";
+import { emitOperationResult } from "../../operation-output.js";
 import { withOperationLifecycle } from "../../operation-lifecycle.js";
 import { withRuntime, withWorkspace } from "../../runtime.js";
 import {
@@ -36,10 +36,10 @@ const handleHookExport = (args: {
           recoveryOption("--implementation", publicRecoveryValue(args.implementation)),
         ]),
       );
-      const resolution = yield* ExportHook.previewOrApply(candidate, execution).pipe(
+      const operationResult = yield* ExportHook.previewOrApply(candidate, execution).pipe(
         Effect.mapError(failureToAppError),
       );
-      yield* emitOperationResolution(resolution, { recovery });
+      yield* emitOperationResult(operationResult, { recovery });
     }),
   );
 

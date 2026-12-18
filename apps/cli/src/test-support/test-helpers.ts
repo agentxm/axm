@@ -67,8 +67,8 @@ import {
   CodingAgentRepository,
   type CodingAgentRepositoryService,
 } from "@agentxm/workspace-kernel/projection";
-import { ConfiguredAgentOutcomesProviderLive } from "@agentxm/workspace-kernel/reconciliation/live";
-import { ConfiguredAgentOutcomesProviderTest } from "@agentxm/workspace-kernel/workspace-state/testing";
+import { AgentOutputStatusProviderLive } from "@agentxm/workspace-kernel/reconciliation/live";
+import { AgentOutputStatusProviderTest } from "@agentxm/workspace-kernel/workspace-state/testing";
 import type {
   WorkspaceTransactionScope,
   WorkspaceFileWriteLocks,
@@ -581,7 +581,7 @@ export const makeWorkspaceHandlerTestContext = (opts?: {
     RegistryResolutionPolicyLive,
     // Minimal read fixtures have no native owner services. Lifecycle fixtures
     // compose the live observer with their real extension managers below.
-    ConfiguredAgentOutcomesProviderTest,
+    AgentOutputStatusProviderTest,
   ).pipe(Layer.provide(cliTestContext.baseLayer));
   const handlerLayer = Layer.mergeAll(
     cliTestContext.baseLayer,
@@ -627,7 +627,7 @@ export const makeWorkspaceHandlerTestContext = (opts?: {
  * workflows that dispatch across kinds provide this over their workspace layer.
  */
 const AllExtensionManagersLive = Layer.provideMerge(
-  ConfiguredAgentOutcomesProviderLive,
+  AgentOutputStatusProviderLive,
   ExtensionKindsLive,
 );
 

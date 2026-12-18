@@ -95,10 +95,10 @@ const memberPresentation = (args: {
   >;
 }): Effect.Effect<InstallArtifactPresentation, ExtensionManagerFailure, ManagerRequirements> =>
   args.observation.pipe(
-    Effect.map(({ agents, nativeLocations, agentOutcomes }) => ({
+    Effect.map(({ agents, nativeLocations, agentOutputStatuses }) => ({
       ...registrySourceArtifact(args),
       agents,
-      ...(agentOutcomes === undefined ? {} : { agentOutcomes }),
+      ...(agentOutputStatuses === undefined ? {} : { agentOutputStatuses }),
       ...(nativeLocations === undefined ? {} : { nativeLocations }),
     })),
   );
@@ -169,7 +169,7 @@ export const buildPackMemberStep: (
             graph.nodes.find((node) => node.type === "subagent" && node.name === ref.subagent.name)
               ?.enabled ??
             true;
-          const outcomes = yield* manager.configuredAgentOutcomesForRef(ref, "projected", {
+          const outcomes = yield* manager.agentOutputStatusesForRef(ref, "projected", {
             validateDestinations: enabled,
           });
           return { enabled, outcomes };
@@ -195,12 +195,12 @@ export const buildPackMemberStep: (
           );
       const { proposal: _proposal, ...selected } = selectedStep;
       const presentation = {
-        agentOutcomes: outcomes,
+        agentOutputStatuses: outcomes,
         artifact: {
           path: ref.subagent.name,
           scope: location.scope,
           change: args.change,
-          agentOutcomes: outcomes,
+          agentOutputStatuses: outcomes,
         },
       };
       if (

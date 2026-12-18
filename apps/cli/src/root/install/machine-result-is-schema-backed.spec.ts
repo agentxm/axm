@@ -42,7 +42,7 @@ const definitions = Schema.decodeUnknownSync(Schema.Record(Schema.String, schema
 const decodePublishedDocument = Schema.decodeUnknownEffect(
   Schema.toType(
     SchemaRepresentation.fromJsonSchemaDocument(
-      { dialect: "draft-2020-12", schema: { $ref: "#/$defs/family.plan-resolution" }, definitions },
+      { dialect: "draft-2020-12", schema: { $ref: "#/$defs/family.plan-result" }, definitions },
       { patterns: "apply" },
     ),
   ),

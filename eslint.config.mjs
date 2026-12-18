@@ -1256,7 +1256,7 @@ export default [
     ["verifyWorkspaceRead", "withLiveWorkspaceObservations"],
     [
       "packages/core/workspace-kernel/src/workspace-state/index.ts",
-      "packages/core/workspace-kernel/src/planning/plan/{prepare-candidate,resolve-plan,configured-agent-outcomes}.ts",
+      "packages/core/workspace-kernel/src/planning/plan/{prepare-candidate,resolve-plan,agent-output-statuses}.ts",
       "packages/core/workspace-kernel/src/reconciliation/rendered-file-cleanup.ts",
       "packages/core/workspace-kernel/src/projection/instructions/reconciliation.ts",
       "packages/core/workspace-features/src/authoring/hooks/{export-hook,test-hook}.ts",

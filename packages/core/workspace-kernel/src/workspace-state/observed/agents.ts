@@ -1,20 +1,20 @@
 /**
  * Catalog-derived agent projections and the scoped agent read-model API.
  *
- * Per Decision 3 (agents have declared + actual only; no resolved layer) of
+ * Per Decision 3 (agents have declared + observed only; no locked layer) of
  * the workspace read-model design, every configurable catalog agent shares
- * the same declared, actual, and detected projectors. The canonical
+ * the same declared, observed, and detected projectors. The canonical
  * capability catalog carries genuine per-agent variance, so adding an agent
  * does not require a placeholder module or registry edit here.
  *
  * - `declaredAgent(agentId, scope, settings)` — returns
  *   `Option.some(DeclaredAgent)` iff the decoded settings list the agent in
  *   its `agents` array. Pure function over already-decoded settings.
- * - `actualAgent(agentId, scope, observations)` — returns
- *   `Option.some(ActualAgent)` iff at least one scanner observation refers to
+ * - `observedAgent(agentId, scope, observations)` — returns
+ *   `Option.some(ObservedAgent)` iff at least one scanner observation refers to
  *   the agent. Combines agent-dir, agent-settings, and per-agent MCP-config
  *   evidence.
- * - `detectedAgent(agentId, scope, declared, present, actual)` — combines the
+ * - `detectedAgent(agentId, scope, declared, present, observed)` — combines the
  *   two into a `DetectedAgent` when at least one is present; returns
  *   `Option.none()` when both are absent (no evidence either way).
  */
@@ -53,19 +53,19 @@ interface DeclaredAgent {
 }
 
 // ---------------------------------------------------------------------------
-// Actual agent
+// Observed agent
 // ---------------------------------------------------------------------------
 
 /**
  * Observable per-agent evidence collected from scanner outputs. An agent is
- * "actual present" in a scope if at least one scanner observation refers to
+ * observed in a scope if at least one scanner observation refers to
  * that agent — agent-dir occurrences for any subject, an agent-settings file,
  * or an agent MCP config. The projector collects the underlying observations
  * so consumers can render diagnostic detail.
  *
- * The actual layer NEVER fails (Decision 1).
+ * The observed layer NEVER fails (Decision 1).
  */
-interface ActualAgent {
+interface ObservedAgent {
   readonly scope: Scope;
   readonly agentId: ConfigurableAgentId;
   readonly agentDirOccurrences: ReadonlyArray<AgentDirOccurrence>;
@@ -78,7 +78,7 @@ interface ActualAgent {
 // ---------------------------------------------------------------------------
 
 /**
- * Classification of an agent by combining declared + actual evidence. The
+ * Classification of an agent by combining declared + observed evidence. The
  * three values mirror today's "managed agent" / "unmanaged agent" / "missing"
  * classifications used by `axm init` and lint diagnostics.
  *
@@ -101,20 +101,20 @@ interface DetectedAgent {
   readonly status: DetectionStatus;
   readonly present: boolean;
   readonly declared: Option.Option<DeclaredAgent>;
-  readonly actual: Option.Option<ActualAgent>;
+  readonly observed: Option.Option<ObservedAgent>;
 }
 
 // ---------------------------------------------------------------------------
-// Scanner observations passed into the actual projector
+// Scanner observations passed into the observed projector
 // ---------------------------------------------------------------------------
 
 /**
  * Pre-filtered scanner observations for one agent. Phase 9's live composition
  * narrows scanner outputs by `agentId` once and threads the result into the
- * `actualAgent` projector.
+ * `observedAgent` projector.
  *
  * Each array is the (possibly empty) sequence of observations for this agent
- * within the same scope. Per design Decision 5, the actual layer concatenates
+ * within the same scope. Per design Decision 5, the observed layer concatenates
  * scanner outputs — duplicates of the same physical occurrence are collapsed
  * upstream by the scanner-occurrence-identity helper.
  */
@@ -152,11 +152,11 @@ const declaredAgent = (
   return Option.some({ scope, agentId });
 };
 
-const actualAgent = (
+const observedAgent = (
   agentId: ConfigurableAgentId,
   scope: Scope,
   observations: AgentScannerObservations,
-): Option.Option<ActualAgent> => {
+): Option.Option<ObservedAgent> => {
   const agentDir = observations.agentDir.filter(
     (occ) =>
       occ.agentId === agentId &&
@@ -183,7 +183,7 @@ const detectedAgent = (
   scope: Scope,
   declared: Option.Option<DeclaredAgent>,
   present: boolean,
-  actual: Option.Option<ActualAgent>,
+  observed: Option.Option<ObservedAgent>,
 ): Option.Option<DetectedAgent> => {
   const isDeclared = Option.isSome(declared);
   const status: Option.Option<DetectionStatus> =
@@ -200,7 +200,7 @@ const detectedAgent = (
     status: s,
     present,
     declared,
-    actual,
+    observed,
   }));
 };
 
@@ -218,7 +218,7 @@ export interface ScopedAgentsApi {
   readonly declared: (
     id: ConfigurableAgentId,
   ) => Effect.Effect<Option.Option<DeclaredAgent>, SettingsReadError>;
-  readonly actual: (id: ConfigurableAgentId) => Effect.Effect<Option.Option<ActualAgent>>;
+  readonly observed: (id: ConfigurableAgentId) => Effect.Effect<Option.Option<ObservedAgent>>;
   readonly detected: Effect.Effect<ReadonlyArray<DetectedAgent>, Config.ConfigError>;
 }
 
@@ -239,10 +239,10 @@ export const makeScopedAgentsApi = (deps: ScopedAgentsApiDeps): ScopedAgentsApi 
       ? settings.pipe(Effect.map((decoded) => declaredAgent(id, scope, decoded)))
       : Effect.succeed(Option.none<DeclaredAgent>());
 
-  const actual = (id: ConfigurableAgentId) =>
+  const observed = (id: ConfigurableAgentId) =>
     isConfigurableAgentId(id)
-      ? observations.pipe(Effect.map((obs) => actualAgent(id, scope, obs)))
-      : Effect.succeed(Option.none<ActualAgent>());
+      ? observations.pipe(Effect.map((obs) => observedAgent(id, scope, obs)))
+      : Effect.succeed(Option.none<ObservedAgent>());
 
   const detected = Effect.all([
     Effect.result(settings).pipe(
@@ -263,7 +263,7 @@ export const makeScopedAgentsApi = (deps: ScopedAgentsApiDeps): ScopedAgentsApi 
             scope,
             declaredAgent(agentId, scope, decoded),
             presentAgentIds.has(agentId),
-            actualAgent(agentId, scope, obs),
+            observedAgent(agentId, scope, obs),
           ),
         ),
       ),
@@ -275,7 +275,7 @@ export const makeScopedAgentsApi = (deps: ScopedAgentsApiDeps): ScopedAgentsApi 
     known: Effect.succeed(CONFIGURABLE_AGENT_IDS.map((id) => AGENT_DESCRIPTORS[id])),
     byId: (id) => (isAgentId(id) ? Option.some(AGENT_DESCRIPTORS[id]) : Option.none()),
     declared,
-    actual,
+    observed,
     detected,
   };
 };

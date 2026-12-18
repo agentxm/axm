@@ -97,7 +97,7 @@ export const interruptedPublishResults = (
   const resolvedByUnit = new Map(
     Option.match(journal, {
       onNone: () => [],
-      onSome: (state) => state.resolved.map((step) => [unitIdOf(step), step] as const),
+      onSome: (state) => state.completedSteps.map((step) => [unitIdOf(step), step] as const),
     }),
   );
   const started = new Set(

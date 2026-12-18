@@ -206,7 +206,7 @@ describe("Native HTTPS archive package retention", () => {
           const restored = yield* workspace.provide(applySyncAcceptingExecutionChanges());
           expect(restored._tag).toBe("Resolved");
           if (restored._tag === "Resolved")
-            expect(deriveOperationOutcome(restored.resolution), JSON.stringify(restored)).toBe(
+            expect(deriveOperationOutcome(restored.operationResult), JSON.stringify(restored)).toBe(
               "applied",
             );
           expectPayloads("Complete native package.\n");
@@ -404,7 +404,7 @@ it.effect(
       const restored = yield* workspace.provide(applySyncAcceptingExecutionChanges());
       expect(restored._tag).toBe("Resolved");
       if (restored._tag === "Resolved")
-        expect(deriveOperationOutcome(restored.resolution), JSON.stringify(restored)).toBe(
+        expect(deriveOperationOutcome(restored.operationResult), JSON.stringify(restored)).toBe(
           "applied",
         );
       expect(fs.readFileSync(path.join(member, "companion.txt"), "utf8")).toBe("Accepted");
@@ -414,7 +414,9 @@ it.effect(
       );
       expect(updated._tag).toBe("Resolved");
       if (updated._tag === "Resolved")
-        expect(deriveOperationOutcome(updated.resolution), JSON.stringify(updated)).toBe("applied");
+        expect(deriveOperationOutcome(updated.operationResult), JSON.stringify(updated)).toBe(
+          "applied",
+        );
       expect(fs.readFileSync(path.join(member, "companion.txt"), "utf8")).toBe("Updated");
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   60_000,

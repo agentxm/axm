@@ -92,7 +92,7 @@ const writeAuthoredSubagent = (workspaceRoot: string, body: string): void => {
 };
 
 /** The lockfile with its whole `projections` section removed. */
-const withoutProjectionRows = (lockfile: string): string => {
+const withoutManagedOutputRows = (lockfile: string): string => {
   const { projections, ...accepted } = Schema.decodeUnknownSync(LockfileSchema)(
     parseLockfileToml(lockfile).document,
   );
@@ -199,7 +199,7 @@ describe("Generated document projection currency", () => {
               const before = (yield* records.getExtensionInventory(row.type, {
                 details: true,
               })).items.find((item) => item.name === "review");
-              expect(before?.agentOutcomes).toContainEqual(
+              expect(before?.agentOutputStatuses).toContainEqual(
                 expect.objectContaining({
                   agentId: "claude-code",
                   outcome: "current",
@@ -226,7 +226,7 @@ describe("Generated document projection currency", () => {
               const stale = (yield* records.getExtensionInventory(row.type, {
                 details: true,
               })).items.find((item) => item.name === "review");
-              expect(stale?.agentOutcomes).toContainEqual(
+              expect(stale?.agentOutputStatuses).toContainEqual(
                 expect.objectContaining({
                   agentId: "claude-code",
                   outcome: "blocked",
@@ -281,7 +281,7 @@ describe("Generated document projection currency", () => {
               const current = (yield* records.getExtensionInventory(row.type, {
                 details: true,
               })).items.find((item) => item.name === "review");
-              expect(current?.agentOutcomes).toContainEqual(
+              expect(current?.agentOutputStatuses).toContainEqual(
                 expect.objectContaining({
                   agentId: "claude-code",
                   outcome: "current",
@@ -585,7 +585,7 @@ describe("Generated document projection currency", () => {
             const generated = workspace.readFile("AGENTS.md");
             const recorded = workspace.readFile("axm.lock");
             expect(recorded).toContain("[projections.");
-            const withoutGeneration = withoutProjectionRows(recorded);
+            const withoutGeneration = withoutManagedOutputRows(recorded);
             workspace.writeFile("axm.lock", withoutGeneration);
 
             expectReconciliationPlanned(yield* previewSync());

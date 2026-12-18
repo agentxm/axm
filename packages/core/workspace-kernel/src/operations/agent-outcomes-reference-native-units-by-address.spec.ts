@@ -2,13 +2,13 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Schema from "effect/Schema";
 import { defineSpecification } from "@agentxm/specification-metadata";
 
-import { ConfiguredAgentOutcomeSchema } from "./configured-agent-outcome.js";
+import { AgentOutputStatusSchema } from "./agent-output-status.js";
 
 export const specification = defineSpecification({
   requirement: "workspace/agent-outcomes/reference-native-units-by-address",
-  title: "Agent outcomes reference native units by scope and structured address",
+  title: "Agent output statuses reference native units by scope and structured address",
   statement:
-    "A configured-agent outcome that refers to native ownership units shall identify each unit through a collection of references containing its project or user scope and structured entry, file, key-path, or region address, preserving selector boundaries without requiring a second JSON parse.",
+    "An agent output status that refers to native ownership units shall identify each unit through a collection of references containing its project or user scope and structured entry, file, key-path, or region address, preserving selector boundaries without requiring a second JSON parse.",
   class: "functional",
   role: "interface",
   goals: ["workspace-intent-fidelity", "machine-automation"],
@@ -48,13 +48,13 @@ describe("Structured native-unit references", () => {
   for (const { scope, address } of units) {
     it(`${scope} ${address.kind} retains its address and selector boundaries`, () => {
       const document = { ...outcome, nativeUnits: [{ scope, address }] };
-      expect(Schema.decodeUnknownSync(ConfiguredAgentOutcomeSchema)(document)).toEqual(document);
+      expect(Schema.decodeUnknownSync(AgentOutputStatusSchema)(document)).toEqual(document);
     });
   }
 
   it("refuses a serialized internal map key as a native unit", () => {
     expect(() =>
-      Schema.decodeUnknownSync(ConfiguredAgentOutcomeSchema)({
+      Schema.decodeUnknownSync(AgentOutputStatusSchema)({
         ...outcome,
         nativeUnits: [JSON.stringify(["project", "entry", ".cursor/skills/review", null])],
       }),

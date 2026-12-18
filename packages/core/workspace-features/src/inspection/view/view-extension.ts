@@ -20,8 +20,8 @@ import { normalizePublishInput } from "@agentxm/extension-content";
 import { HookManifestSchema } from "@agentxm/extension-model/unstable/hooks/manifest-schema";
 import { agentById } from "@agentxm/extension-model/unstable/agent-capabilities";
 import { isConfigurableAgentId } from "@agentxm/extension-model/unstable/agent-capabilities/identity";
-import { ConfiguredAgentOutcomeSchema } from "@agentxm/workspace-kernel/operations";
-import { evaluateHookAgentOutcome } from "@agentxm/workspace-kernel/projection";
+import { AgentOutputStatusSchema } from "@agentxm/workspace-kernel/operations";
+import { evaluateHookAgentOutputStatus } from "@agentxm/workspace-kernel/projection";
 
 import { DateTimeUtcSchema } from "@agentxm/extension-model/unstable/date-time";
 import {
@@ -63,7 +63,7 @@ const ViewDocumentFields = {
     Schema.Struct({
       manifest: HookManifestSchema,
       evidence: Schema.Literal("published-static-only"),
-      agentOutcomes: Schema.Array(ConfiguredAgentOutcomeSchema),
+      agentOutputStatuses: Schema.Array(AgentOutputStatusSchema),
     }),
   ),
 } satisfies Schema.Struct.Fields;
@@ -292,7 +292,7 @@ export const ViewExtension = {
           detail: "Published Hook manifest is invalid.",
         });
       const scope = request.hookContext?.scope ?? "project";
-      const agentOutcomes = (request.hookContext?.agents ?? []).map((id) => {
+      const agentOutputStatuses = (request.hookContext?.agents ?? []).map((id) => {
         if (!isConfigurableAgentId(id))
           return {
             extensionType: "hook" as const,
@@ -312,7 +312,7 @@ export const ViewExtension = {
                   candidate.scope === scope && writer.locationIds.includes(candidate.id),
               )
             : undefined;
-        return evaluateHookAgentOutcome({
+        return evaluateHookAgentOutputStatus({
           agent,
           manifest,
           target: nativeLocation === undefined ? {} : { nativePath: nativeLocation.path },
@@ -325,7 +325,7 @@ export const ViewExtension = {
         outcome: "document",
         document: {
           ...document,
-          hook: { manifest, evidence: "published-static-only", agentOutcomes },
+          hook: { manifest, evidence: "published-static-only", agentOutputStatuses },
         },
       } satisfies ViewExtensionResult;
     }

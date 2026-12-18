@@ -181,7 +181,7 @@ it.effect(
             const preview = (yield* UpdateExtensions.previewOrApply(
               previewed,
               previewPlanExecution,
-            )).resolution;
+            )).operationResult;
             expect(workspace.snapshot()).toEqual(before);
             expect(deriveOperationOutcome(preview)).toBe("previewed");
             expect(preview.units.map((unit) => [unit.id, unit.proposal])).toEqual(
@@ -198,7 +198,7 @@ it.effect(
             const deprecated = previewed.execution.plan.jobs
               .flatMap((job) => job.steps)
               .find((step) => step.key === "skill:deprecated");
-            expect(deprecated?.settled).toBeDefined();
+            expect(deprecated?.selectionOnly).toBeDefined();
             expect(
               deprecated?.readiness === "warn"
                 ? deprecated.warnings.map(warningText).join("; ")
@@ -218,7 +218,7 @@ it.effect(
             const applied = (yield* UpdateExtensions.previewOrApply(
               candidate,
               preapprovedPlanExecution,
-            )).resolution;
+            )).operationResult;
 
             expect(deriveOperationOutcome(applied)).toBe("applied");
             expect(
@@ -289,7 +289,7 @@ it.effect.each([
         const applied = (yield* UpdateExtensions.previewOrApply(
           candidate,
           preapprovedPlanExecution,
-        )).resolution;
+        )).operationResult;
 
         expect(deriveOperationOutcome(applied)).toBe("no-op");
         expect(applied.units).toHaveLength(3);
@@ -348,7 +348,7 @@ it.effect.each(["HTTP", "Git"] as const)(
       const projection = workspace.readFile(".claude/skills/review/SKILL.md");
 
       const acquired: Array<string> = [];
-      const resolution = expectResolved(
+      const operationResult = expectResolved(
         yield* workspace.provide(
           Effect.gen(function* () {
             const sources = yield* PlanSources;
@@ -366,7 +366,7 @@ it.effect.each(["HTTP", "Git"] as const)(
         ),
       );
 
-      expect(resolution.units.map((unit) => [unit.id, unit.state])).toEqual([
+      expect(operationResult.units.map((unit) => [unit.id, unit.state])).toEqual([
         ["skill:review", "unchanged"],
       ]);
       expect(acquired).toEqual([]);
@@ -431,9 +431,9 @@ it.effect(
           if (candidate.outcome !== "planned") throw new Error(candidate.outcome);
           const steps = candidate.execution.plan.jobs.flatMap((job) => job.steps);
           const preview = (yield* UpdateExtensions.previewOrApply(candidate, previewPlanExecution))
-            .resolution;
+            .operationResult;
 
-          expect(steps.map((step) => step.settled)).toEqual([true, true]);
+          expect(steps.map((step) => step.selectionOnly)).toEqual([true, true]);
           expect(preview.units.map((unit) => unit.label)).toEqual([
             "skills/shared",
             "rules/shared",
@@ -468,11 +468,11 @@ it.effect("reports a current skill a Pack supplies as already current without ac
             configuredUpdateRequest({ type: "skill" }),
           );
           if (candidate.outcome !== "planned") throw new Error(candidate.outcome);
-          const { resolution } = yield* UpdateExtensions.previewOrApply(
+          const { operationResult } = yield* UpdateExtensions.previewOrApply(
             candidate,
             preapprovedPlanExecution,
           );
-          return { candidate, applied: resolution };
+          return { candidate, applied: operationResult };
         }).pipe(
           Effect.provideService(PlanSources, {
             ...sources,
@@ -487,7 +487,7 @@ it.effect("reports a current skill a Pack supplies as already current without ac
         expect(
           candidate.execution.plan.jobs
             .flatMap((job) => job.steps)
-            .map((step) => [step.key, step.settled !== undefined]),
+            .map((step) => [step.key, step.selectionOnly !== undefined]),
         ).toEqual([["skill:review", true]]);
         expect(applied.units.map((unit) => [unit.id, unit.state])).toEqual([
           ["skill:review", "unchanged"],
@@ -539,7 +539,7 @@ it.effect.each([
           const applied = (yield* UpdateExtensions.previewOrApply(
             candidate,
             preapprovedPlanExecution,
-          )).resolution;
+          )).operationResult;
 
           expect(applied.units.map((unit) => [unit.id, unit.state])).toEqual([
             [`${type}:member`, "unchanged"],
@@ -583,12 +583,12 @@ it.effect("keeps the warning that holds a current skill below its newest release
         const applied = (yield* UpdateExtensions.previewOrApply(
           candidate,
           preapprovedPlanExecution,
-        )).resolution;
+        )).operationResult;
 
         expect(
           steps.map((step) => [
             step.key,
-            step.settled !== undefined,
+            step.selectionOnly !== undefined,
             step.readiness === "ready" ? step.message : undefined,
           ]),
         ).toEqual([["skill:review", true, `Resolution unchanged; ${held}`]]);
@@ -611,12 +611,12 @@ it.effect("compares local source bytes and refuses a source changed after select
         const initial = yield* UpdateExtensions.prepare(request);
         if (initial.outcome !== "planned") throw new Error(initial.outcome);
         expect(
-          initial.execution.plan.jobs.flatMap((job) => job.steps.map((step) => step.settled)),
+          initial.execution.plan.jobs.flatMap((job) => job.steps.map((step) => step.selectionOnly)),
         ).toEqual([true]);
         fs.appendFileSync(nodePath.join(source, "src/SKILL.md"), "\nNew guidance.\n");
         const changed = workspace.snapshot();
         const stale = yield* UpdateExtensions.previewOrApply(initial, preapprovedPlanExecution);
-        expect(stale.resolution.blocking?.class).toBe("stale-candidate");
+        expect(stale.operationResult.blocking?.class).toBe("stale-candidate");
         expect(workspace.snapshot()).toEqual(changed);
         const advance = expectResolved(yield* applyUpdate(request));
         expect(advance.units.map((unit) => [unit.id, unit.state])).toEqual([
@@ -652,7 +652,7 @@ it.effect(
           const candidate = yield* UpdateExtensions.prepare(configuredUpdateRequest({}));
           if (candidate.outcome !== "planned") throw new Error(candidate.outcome);
           const preview = (yield* UpdateExtensions.previewOrApply(candidate, previewPlanExecution))
-            .resolution;
+            .operationResult;
           expect(preview.units.map((unit) => [unit.id, unit.state])).toEqual([
             ["skill:changed", "blocked"],
             ["skill:other", "ready"],

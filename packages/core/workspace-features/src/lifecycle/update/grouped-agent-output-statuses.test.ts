@@ -53,12 +53,12 @@ it.effect("a co-located Rule's preflight leaves the selected Skill's evidence in
     if (candidate.outcome !== "planned") return expect.fail(candidate.outcome);
     const steps = candidate.execution.plan.jobs.flatMap((job) => job.steps);
     expect(steps).toHaveLength(1);
-    const forecast = steps[0]?.agentOutcomes;
-    const { resolution } = yield* UpdateExtensions.previewOrApply(
+    const forecast = steps[0]?.agentOutputStatuses;
+    const { operationResult } = yield* UpdateExtensions.previewOrApply(
       candidate,
       preapprovedPlanExecution,
     );
-    expect(deriveOperationOutcome(resolution)).toBe("applied");
+    expect(deriveOperationOutcome(operationResult)).toBe("applied");
     expect(workspace.readFile("AGENTS.md")).toContain("New body.");
     expect(workspace.readFile(".claude/skills/joint/SKILL.md")).toContain("New body.");
     expect(forecast).toMatchObject([
@@ -70,10 +70,10 @@ it.effect("a co-located Rule's preflight leaves the selected Skill's evidence in
         nativeUnits: [{ address: { kind: "entry" } }],
       },
     ]);
-    expect(resolution.units).toMatchObject([
+    expect(operationResult.units).toMatchObject([
       {
         state: "committed",
-        agentOutcomes: [
+        agentOutputStatuses: [
           {
             extensionType: "skill",
             name: "joint",

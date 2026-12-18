@@ -16,7 +16,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { defineExecutionBinding } from "@agentxm/specification-metadata";
 
 import { makeDirectoryFixture } from "./test-support/directory-harness.js";
-import { PlanResolutionDocument } from "./test-support/machine-documents.js";
+import { PlanResultDocument } from "./test-support/machine-documents.js";
 import { writeAuthoredSkill } from "./test-support/protected-state.js";
 import { writeLocalSkillPackage } from "./test-support/spec-file-store.js";
 import { snapshotTree } from "@agentxm/test-support";
@@ -74,7 +74,7 @@ describe("Advance-approval recovery over the built CLI", () => {
         "--non-interactive",
       ]);
       expect(blocked.exitCode, blocked.stdout + blocked.stderr).toBe(2);
-      const blockedDocument = Schema.decodeUnknownSync(PlanResolutionDocument)(
+      const blockedDocument = Schema.decodeUnknownSync(PlanResultDocument)(
         JSON.parse(blocked.stdout),
       );
       expect(blockedDocument).toMatchObject({
@@ -94,7 +94,7 @@ describe("Advance-approval recovery over the built CLI", () => {
       expect(argv).toContain("./vendor/review");
       const applied = await fixture.run(argv);
       expect(applied.exitCode, applied.stdout + applied.stderr).toBe(0);
-      const appliedDocument = Schema.decodeUnknownSync(PlanResolutionDocument)(
+      const appliedDocument = Schema.decodeUnknownSync(PlanResultDocument)(
         JSON.parse(applied.stdout),
       );
       expect(appliedDocument.outcome).toBe("applied");

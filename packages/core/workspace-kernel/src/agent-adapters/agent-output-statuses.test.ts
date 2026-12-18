@@ -1,10 +1,10 @@
 import { describe, expect, it } from "@effect/vitest";
-import { configuredAgentLifecycleOutcomes } from "./configured-agent-outcomes.js";
+import { deriveAgentOutputStatuses } from "./agent-output-statuses.js";
 
-describe("configuredAgentLifecycleOutcomes", () => {
+describe("deriveAgentOutputStatuses", () => {
   it("reports a configured agent whose projection is not observed as missing", () => {
     expect(
-      configuredAgentLifecycleOutcomes({
+      deriveAgentOutputStatuses({
         type: "mcp-server",
         name: "docs",
         agentIds: ["claude-code", "codex"],

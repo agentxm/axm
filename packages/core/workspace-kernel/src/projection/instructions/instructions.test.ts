@@ -32,12 +32,12 @@ import {
   type ResolvedInstructionsConfig,
 } from "./instructions.js";
 import { reconcileInstructions } from "../index.js";
-import { ProjectionRowsTest, WorkspaceReadTest } from "../../workspace-state/testing.js";
+import { ManagedOutputRowsTest, WorkspaceReadTest } from "../../workspace-state/testing.js";
 import {
   AcceptedResolutionWriter,
   LockfileReader,
   type WorkspaceOperations,
-  type ProjectionRowChange,
+  type ManagedOutputRowChange,
 } from "../../workspace-state/index.js";
 
 const gitLocalEnvironmentVariables = [
@@ -101,18 +101,18 @@ describe("agent instructions", () => {
           NativePlatformTest,
           Layer.provide(CanonicalNativePathLive, NodeServices.layer),
           WorkspaceReadTest({ baseDir: tempDir }),
-          ProjectionRowsTest(),
+          ManagedOutputRowsTest(),
         ),
       ),
     );
 
   /** The recorded `instructions` rows of the test's in-memory lockfile. */
   const rows = Effect.flatMap(AcceptedResolutionWriter, (writer) =>
-    writer.projectionRows("instructions"),
+    writer.managedOutputRows("instructions"),
   );
 
   /** Commit row edits the way a writer's caller stages them. */
-  const stage = (changes: ReadonlyArray<ProjectionRowChange>) =>
+  const stage = (changes: ReadonlyArray<ManagedOutputRowChange>) =>
     Effect.flatMap(AcceptedResolutionWriter, (writer) =>
       writer.withBatch(writer.stageProjections(changes)),
     );

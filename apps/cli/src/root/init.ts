@@ -34,7 +34,7 @@ import { workspaceSetupOptions } from "./shared/first-use.js";
 import { coerceConfigurationFailure } from "../feature-errors.js";
 import { LearnMore, formatLearnMore } from "../formatter.js";
 import { ExecutionDirectory } from "../execution-directory.js";
-import { setupWorkspaceLayer, withProjectionOutputPosture, withRuntime } from "../runtime.js";
+import { setupWorkspaceLayer, withManagedOutputOverrides, withRuntime } from "../runtime.js";
 import { formatDisplayPath } from "./shared/display-path.js";
 import {
   ScopedRoutes,
@@ -50,7 +50,7 @@ import {
 } from "./shared/command-capabilities.js";
 import { initApprovalRequiredDoc, initResultDoc, initTitleDoc } from "./init/view.js";
 import { AXM_SKILL_VERSION } from "../__generated__/bundled-axm-skill.js";
-import { ProjectionOutputPosture } from "@agentxm/workspace-kernel/projection";
+import { ManagedOutputOverrides } from "@agentxm/workspace-kernel/projection";
 
 /**
  * Initialization applies a documented unattended candidate when explicitly asked to,
@@ -246,7 +246,7 @@ export const handleInit = Effect.fn("Init.handle")(function* (args: HandleInitAr
                   scope: args.scope,
                   agentIds: args.agents ?? [],
                   instructions: args.instructions,
-                  replaceUnrecorded: (yield* ProjectionOutputPosture).replaceUnrecorded === true,
+                  replaceUnrecorded: (yield* ManagedOutputOverrides).replaceUnrecorded === true,
                 }),
               ],
             },
@@ -318,7 +318,7 @@ export const handleInit = Effect.fn("Init.handle")(function* (args: HandleInitAr
           blocked: result.blockedCount > 0,
           instructions: result.instructions,
           requestedInstructions: args.instructions,
-          replaceUnrecorded: (yield* ProjectionOutputPosture).replaceUnrecorded === true,
+          replaceUnrecorded: (yield* ManagedOutputOverrides).replaceUnrecorded === true,
           hasDetectedAgents:
             result.agentCandidates?.some(
               (agent) => agent.state !== "retired" && (agent.projectDetected || agent.userDetected),
@@ -405,7 +405,7 @@ export const initCommand = Command.make(
       yes,
       preview,
       ...(agent.length > 0 ? { agents: agent } : {}),
-    }).pipe(withProjectionOutputPosture({ replaceUnrecorded }), withRuntime());
+    }).pipe(withManagedOutputOverrides({ replaceUnrecorded }), withRuntime());
   },
 ).pipe(
   withArgvTracking(initConfig),

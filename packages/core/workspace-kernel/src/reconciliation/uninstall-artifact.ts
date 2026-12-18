@@ -10,7 +10,7 @@ import {
   captureAgentOutputAuthority,
   nativePackageReferences,
   type AgentOutputInventory,
-  type ProjectionInvariantFact,
+  type ManagedOutputFact,
 } from "../projection/index.js";
 import { nativeConfigObservationReason } from "../agent-adapters/index.js";
 import {
@@ -49,7 +49,7 @@ import {
  * - `agentOutputs`: one inventory of agent-native outputs, observed with the
  *   same expected names this artifact derives from `proposal`; each call
  *   must yield values the artifact owns.
- * - `projectionFacts`: the read phase's frozen, unfiltered projection facts.
+ * - `managedOutputFacts`: the read phase's frozen, unfiltered projection facts.
  *
  * Whatever is absent is observed here, as before.
  */
@@ -68,7 +68,7 @@ export const prepareUninstallArtifact = <E = never, R = never>(
       E,
       R
     >;
-    readonly projectionFacts?: Effect.Effect<ReadonlyArray<ProjectionInvariantFact>>;
+    readonly managedOutputFacts?: Effect.Effect<ReadonlyArray<ManagedOutputFact>>;
   },
 ) =>
   Effect.gen(function* () {
@@ -274,7 +274,7 @@ export const prepareUninstallArtifact = <E = never, R = never>(
             : { path: relative, change: "removed", agentIds: output.claimantAgentIds },
         );
     }
-    const facts = yield* options?.projectionFacts ?? WorkspaceInvariantFacts.projectionFacts;
+    const facts = yield* options?.managedOutputFacts ?? WorkspaceInvariantFacts.managedOutputFacts;
     const affected = before?.enabled !== after?.enabled;
     const projections = affected
       ? facts.filter(

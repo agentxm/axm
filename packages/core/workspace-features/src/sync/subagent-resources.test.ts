@@ -46,7 +46,7 @@ describe("Subagent resource ownership", () => {
         expect(
           Result.isFailure(result) ||
             (result.success._tag === "Resolved" &&
-              deriveOperationOutcome(result.success.resolution) === "failed"),
+              deriveOperationOutcome(result.success.operationResult) === "failed"),
         ).toBe(true);
       }).pipe(Effect.provide(NodeServices.layer), Effect.ensuring(Effect.sync(workspace.cleanup)));
     },

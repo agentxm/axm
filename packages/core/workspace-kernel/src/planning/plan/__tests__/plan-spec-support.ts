@@ -16,7 +16,7 @@ import * as Path from "effect/Path";
 import { FootprintRecorder, makeFootprintRecorder } from "../../../settlement/index.js";
 import { WorkspaceRecords } from "../../../workspace-state/index.js";
 import {
-  ConfiguredAgentOutcomesProviderTest,
+  AgentOutputStatusProviderTest,
   WorkspaceReadTest,
 } from "../../../workspace-state/testing.js";
 
@@ -77,7 +77,7 @@ export const makeSpecContext = (
       WorkspaceRecordsEmpty,
       interaction.layer,
       PlanSourcesTest(),
-      ConfiguredAgentOutcomesProviderTest,
+      AgentOutputStatusProviderTest,
       Layer.effect(OperationJournal, makeOperationJournal),
       Layer.effect(FootprintRecorder, makeFootprintRecorder),
       Layer.unwrap(

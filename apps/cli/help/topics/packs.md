@@ -40,7 +40,7 @@ the source it is bound to, and whether its resolution is accepted, authored,
 or unresolved with a reason. A
 workspace-authored pack manifest is authority immediately; edit it through pack
 authoring commands when possible, then use `axm sync --preview` and `axm sync`
-to reconcile affected members and projections. Never hand-edit accepted lock
+to reconcile affected members and managed outputs. Never hand-edit accepted lock
 rows.
 
 Run `axm packs publish <name>` to release a new version. Install with `axm packs install @owner/packs/<name>`.
@@ -157,7 +157,7 @@ non-standalone.
 Packs install their members together but do not create a shared path namespace.
 An extension never references another extension's files by path, in any form:
 `..` traversal, absolute machine paths, scope-root-relative paths, agent
-projections such as `.agents/skills` or `.claude/skills`, and canonical
+outputs such as `.agents/skills` or `.claude/skills`, and canonical
 `<retained-package-root>/src/<path>`
 locations are all excluded. AXM does not parse, infer, resolve, or rewrite such
 references, and no such path is guaranteed to exist where the reading agent

@@ -2,9 +2,9 @@ import * as Option from "effect/Option";
 import { describe, expect, it } from "vitest";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import {
-  makeOperationResolution,
+  makeOperationResult,
   operationPresentation,
-  type ResolvedUnit,
+  type UnitResult,
 } from "@agentxm/workspace-kernel/operations";
 
 import { operationDoc, planDoc } from "./operation-view.js";
@@ -40,17 +40,17 @@ const operation = {
     unchanged: "Nothing to update",
   }),
 };
-const review = (...units: ReadonlyArray<ResolvedUnit<never>>) =>
-  makeOperationResolution({ ...operation, mode: "preview", units });
+const review = (...units: ReadonlyArray<UnitResult<never>>) =>
+  makeOperationResult({ ...operation, mode: "preview", units });
 const paint = (doc: ReturnType<typeof planDoc>) =>
   paintText(doc, { width: 180, colors: false, glyphs: asciiGlyphs }).join("\n");
-const steady: ResolvedUnit<never> = {
+const steady: UnitResult<never> = {
   id: "skill:authored",
   label: "skills/authored",
   state: "ready",
   proposal: "unchanged",
 };
-const inline: ResolvedUnit<never> = {
+const inline: UnitResult<never> = {
   id: "mcp-server:inline",
   label: "mcps/inline",
   state: "ready",
@@ -102,7 +102,7 @@ describe("Review of a prepared update", () => {
     const preview = paint(planDoc(review(steady), { verbosity: "normal" }));
     const receipt = paint(
       operationDoc(
-        makeOperationResolution({
+        makeOperationResult({
           ...operation,
           mode: "apply",
           units: [{ ...steady, state: "unchanged" }],
@@ -149,7 +149,7 @@ describe("Review of a prepared update", () => {
   it("retains guidance for an inapplicable update through settlement", () => {
     const receipt = paint(
       operationDoc(
-        makeOperationResolution({
+        makeOperationResult({
           ...operation,
           mode: "apply",
           units: [{ ...inline, state: "skipped" }],

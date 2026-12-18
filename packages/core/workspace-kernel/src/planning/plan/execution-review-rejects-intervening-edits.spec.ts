@@ -22,7 +22,7 @@ import { NativePlatformTest } from "../../locations/testing.js";
 import { WorkspaceFileWriteLocksLive } from "../../settlement/live.js";
 import { WorkspaceStateLive } from "../../workspace-state/live.js";
 import { workspaceQuery } from "../../workspace-state/index.js";
-import { ConfiguredAgentOutcomesProviderTest } from "../../workspace-state/testing.js";
+import { AgentOutputStatusProviderTest } from "../../workspace-state/testing.js";
 import type { Plan } from "../../operations/index.js";
 import { prepareExecutionCandidate } from "../index.js";
 
@@ -227,7 +227,7 @@ const review = ({
       Effect.provide(
         Layer.mergeAll(
           state,
-          ConfiguredAgentOutcomesProviderTest,
+          AgentOutputStatusProviderTest,
           SourceHostProvidersTest({
             fetch: () =>
               Effect.gen(function* () {

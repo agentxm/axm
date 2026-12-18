@@ -69,7 +69,7 @@ describe("Install apply realizes the previewed closure", () => {
           for (const run of [previewInstall, applyInstall]) {
             const result = yield* run(request);
             const unit = result.units[0];
-            const outcomes = unit?.agentOutcomes ?? unit?.artifact?.agentOutcomes ?? [];
+            const outcomes = unit?.agentOutputStatuses ?? unit?.artifact?.agentOutputStatuses ?? [];
             for (const agentId of ["antigravity", "antigravity-cli"])
               expect(outcomes).toContainEqual(
                 expect.objectContaining({
@@ -173,16 +173,16 @@ describe("Install apply realizes the previewed closure", () => {
             );
             expectTypeOf(simple).not.toHaveProperty("instructionFilesPending");
             expect(simple).not.toHaveProperty("instructionFilesPending");
-            expect(deriveOperationOutcome(simple.resolution)).toBe("previewed");
+            expect(deriveOperationOutcome(simple.operationResult)).toBe("previewed");
             expect(recorder.contentReads(settings)).toBe(before);
             const detailed = InstallExtensions.previewOrApply(candidate, previewPlanExecution);
             const both = yield* workspaceQuery(
               Effect.all([detailed, detailed], { concurrency: 2 }),
             );
             expect(both.map((result) => result.instructionFilesPending)).toEqual([true, true]);
-            expect(both.map((result) => result.resolution.candidateId)).toEqual([
-              simple.resolution.candidateId,
-              simple.resolution.candidateId,
+            expect(both.map((result) => result.operationResult.candidateId)).toEqual([
+              simple.operationResult.candidateId,
+              simple.operationResult.candidateId,
             ]);
             expect(recorder.contentReads(settings)).toBe(before + 1);
             expect(workspace.snapshot()).toEqual(initial);
@@ -258,7 +258,7 @@ describe("Install apply realizes the previewed closure", () => {
             "Intervening edit.\n",
           );
           const intervening = workspace.snapshot();
-          const { resolution: result } = yield* InstallExtensions.previewOrApply(
+          const { operationResult: result } = yield* InstallExtensions.previewOrApply(
             candidate,
             preapprovedPlanExecution,
           );

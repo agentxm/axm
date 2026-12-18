@@ -55,14 +55,17 @@ export const captureLocalCheck = <LE, LR, CE, CR>(
         request.selection.kind === "all" &&
         (request.types?.length ?? 0) === 0 &&
         (request.agents?.length ?? 0) === 0;
-      const projectionFacts =
+      const managedOutputFacts =
         declaredScope.subjects.length === 0
           ? []
-          : yield* WorkspaceInvariantFacts.projectionFactsForGraph(graph, declaredScope.subjects);
+          : yield* WorkspaceInvariantFacts.managedOutputFactsForGraph(
+              graph,
+              declaredScope.subjects,
+            );
       const scope = expandCheckScope({
         selected,
         graph,
-        units: projectionFacts.map((fact) => {
+        units: managedOutputFacts.map((fact) => {
           const aggregate = aggregateOwnershipUnits.find(
             ({ unitId }) => unitId === fact.subject.unitId,
           );
@@ -224,7 +227,7 @@ export const captureLocalCheck = <LE, LR, CE, CR>(
         selection,
         inspection: completedInspection,
         scope,
-        projectionFacts,
+        managedOutputFacts,
         compatibility,
         officialCompatibility,
         lint,

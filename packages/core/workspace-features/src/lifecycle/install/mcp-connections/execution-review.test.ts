@@ -64,7 +64,7 @@ describe("MCP execution review through workspace lifecycle", () => {
             expect(deriveOperationOutcome(initial)).toBe("applied");
             expect(
               initial.units
-                .flatMap((unit) => unit.artifact?.agentOutcomes ?? [])
+                .flatMap((unit) => unit.artifact?.agentOutputStatuses ?? [])
                 .flatMap((agent) => agent.manualActions ?? []),
             ).toContainEqual(expect.stringContaining("/mcp in Claude Code and select design"));
             const before = workspace.snapshot();
@@ -76,7 +76,7 @@ describe("MCP execution review through workspace lifecycle", () => {
             expect(
               deriveOperationOutcome(
                 (yield* InstallExtensions.previewOrApply(changed, preapprovedPlanExecution))
-                  .resolution,
+                  .operationResult,
               ),
             ).toBe("blocked");
             expect(workspace.snapshot()).toEqual(before);
@@ -121,7 +121,7 @@ describe("MCP execution review through workspace lifecycle", () => {
             expect(
               deriveOperationOutcome(
                 (yield* InstallExtensions.previewOrApply(candidate, preapprovedPlanExecution))
-                  .resolution,
+                  .operationResult,
               ),
             ).toBe("blocked");
             expect(workspace.snapshot()).toEqual(before);
@@ -203,7 +203,7 @@ describe("MCP execution review through workspace lifecycle", () => {
             expect(
               deriveOperationOutcome(
                 (yield* InstallExtensions.previewOrApply(candidate, preapprovedPlanExecution))
-                  .resolution,
+                  .operationResult,
               ),
             ).toBe("blocked");
             expect(workspace.snapshot()).toEqual(before);

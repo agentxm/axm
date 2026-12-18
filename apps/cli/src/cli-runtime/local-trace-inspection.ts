@@ -118,7 +118,7 @@ const projectionColumns = [
   "elapsedMs",
   ...traceRetrievalColumns.map((_, index) => `c${index}`),
 ];
-const projectionRowSchema = Schema.Tuple([
+const managedOutputRowSchema = Schema.Tuple([
   TraceIdSchema,
   TraceSpanIdSchema,
   Schema.NullOr(TraceSpanIdSchema),
@@ -254,7 +254,7 @@ export const decodeTraceRetrieval = Effect.fnUntraced(function* (
   const logs: ProjectedLog[] = [];
   for (const rowInput of result.Rows) {
     const [traceId, spanId, parentSpanId, isSpan, message, elapsedMs, ...projected] =
-      yield* Schema.decodeUnknownEffect(projectionRowSchema)(rowInput).pipe(
+      yield* Schema.decodeUnknownEffect(managedOutputRowSchema)(rowInput).pipe(
         Effect.mapError(invalid),
       );
     if (traceId !== receipt.traceId)

@@ -44,9 +44,9 @@ describe("makeSkillExtensionsApi", () => {
       ]);
       expect(rows).toHaveLength(1);
       expect(rows[0]?.key.name).toBe("review");
-      expect(rows[0]?.installationOrigin._tag).toBe("pack-member");
+      expect(rows[0]?.membershipOrigin._tag).toBe("pack-member");
       expect(rows[0]?.activation).toBe("disabled");
-      expect(rows[0]?.actual).toHaveLength(1);
+      expect(rows[0]?.observed).toHaveLength(1);
     }),
   );
 });

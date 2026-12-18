@@ -60,7 +60,7 @@ const compatibilityIssues = (result: LocalCheckDocument): ReadonlyArray<string> 
   ]),
   ...(result.checks.includes("compatibility")
     ? result.inspection.items.flatMap((item) =>
-        item.agentOutcomes
+        item.agentOutputStatuses
           .filter((outcome) => outcome.outcome === "unsupported")
           .map(
             (outcome) =>

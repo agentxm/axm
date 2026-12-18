@@ -14,9 +14,9 @@ import {
   AdoptInstructionRegion,
   type InstructionsStatus,
 } from "@agentxm/workspace-features/configuration";
-import { emitNoOpOutcome, emitOperationResolution } from "../operation-output.js";
+import { emitNoOpOutcome, emitOperationResult } from "../operation-output.js";
 import { scopeFlag } from "../cli-flags/scope-flag.js";
-import { withProjectionOutputPosture, withRuntime, withWorkspace } from "../runtime.js";
+import { withManagedOutputOverrides, withRuntime, withWorkspace } from "../runtime.js";
 import { discardModifiedFlag, replaceUnrecordedFlag } from "../cli-flags/index.js";
 import {
   previewCapabilityFlag,
@@ -195,10 +195,10 @@ const runInstructions = (
       { preview },
       { command: [], arguments: [] },
     );
-    const resolution = yield* ManageInstructions.previewOrApply(candidate, execution).pipe(
+    const operationResult = yield* ManageInstructions.previewOrApply(candidate, execution).pipe(
       Effect.mapError(failureToAppError),
     );
-    yield* emitOperationResolution(resolution, { recovery });
+    yield* emitOperationResult(operationResult, { recovery });
   });
 
 const instructionsStatusConfig = {
@@ -256,7 +256,7 @@ const instructionsAdoptCommand = Command.make(
         const result = yield* AdoptInstructionRegion.previewOrApply(candidate, execution).pipe(
           Effect.mapError(failureToAppError),
         );
-        yield* emitOperationResolution(result, { recovery });
+        yield* emitOperationResult(result, { recovery });
       }),
     ).pipe(withWorkspace(scope), withRuntime()),
 ).pipe(
@@ -276,7 +276,7 @@ const instructionsEnableCommand = Command.make(
   instructionsEnableConfig,
   ({ scope, fileName, gitignore, preview, replaceUnrecorded, discardModified }) =>
     handleInstructionsEnable({ fileName, gitignore, preview }).pipe(
-      withProjectionOutputPosture({ replaceUnrecorded, discardModified }),
+      withManagedOutputOverrides({ replaceUnrecorded, discardModified }),
       withWorkspace(scope),
       withRuntime(),
     ),
@@ -298,7 +298,7 @@ const instructionsDisableCommand = Command.make(
   instructionsDisableConfig,
   ({ scope, preview, discardModified }) =>
     handleInstructionsDisable({ preview }).pipe(
-      withProjectionOutputPosture({ discardModified }),
+      withManagedOutputOverrides({ discardModified }),
       withWorkspace(scope),
       withRuntime(),
     ),

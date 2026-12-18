@@ -14,7 +14,7 @@ import { offerMigrationReview } from "../migrate/review.js";
 import { scopeFlag } from "../../cli-flags/scope-flag.js";
 import { withArgvTracking } from "../../cli-runtime/index.js";
 import {
-  withProjectionOutputPosture,
+  withManagedOutputOverrides,
   withReleaseAgePosture,
   withRuntime,
   withWorkspace,
@@ -67,7 +67,7 @@ export const makePerTypeUpdateCommand = (type: WorkspaceUpdatableType) => {
         flags: { preview, reinstall },
         selector: { resourceType: type, source, nameFilters: name },
       }).pipe(
-        withProjectionOutputPosture({ replaceUnrecorded, discardModified }),
+        withManagedOutputOverrides({ replaceUnrecorded, discardModified }),
         withWorkspace(scope),
         Effect.flatMap(offerMigrationReview(scope)),
         withReleaseAgePosture(ignoreReleaseAge),

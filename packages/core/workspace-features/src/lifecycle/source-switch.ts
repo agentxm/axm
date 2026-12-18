@@ -399,7 +399,9 @@ const blockedStep = <R, O>(
   label: step.label,
   errorMessage: detail,
   artifact,
-  ...(step.agentOutcomes === undefined ? {} : { agentOutcomes: step.agentOutcomes }),
+  ...(step.agentOutputStatuses === undefined
+    ? {}
+    : { agentOutputStatuses: step.agentOutputStatuses }),
   ...(step.registryLifecycle === undefined ? {} : { registryLifecycle: step.registryLifecycle }),
   blockingConditionIds: [SOURCE_SWITCH_STATE_CONDITION_ID],
 });
@@ -566,7 +568,7 @@ export const withSourceSwitches = <R, O>(
                   removed: removed ?? [],
                   changed: changed ?? [],
                 },
-          projections: {
+          managedOutputs: {
             effect: "reconcile",
             detail: "Sync this extension from the new source for configured agents",
           },

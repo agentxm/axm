@@ -80,7 +80,7 @@ describe("Installed extension detail", () => {
               accepted: { state: "not-applicable" },
               observed: { manifestVersion: manifest.version },
             });
-            expect(Array.isArray(result.items[0]?.agentOutcomes)).toBe(true);
+            expect(Array.isArray(result.items[0]?.agentOutputStatuses)).toBe(true);
           }),
         )
         .pipe(Effect.provide(NativePlatformTest), Effect.ensuring(Effect.sync(fixture.cleanup)));

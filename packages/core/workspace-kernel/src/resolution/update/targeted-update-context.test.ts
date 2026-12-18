@@ -2,7 +2,7 @@ import { expect, layer } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 
 import {
-  ProjectionRowsTest,
+  ManagedOutputRowsTest,
   SHARED_MEMBER,
   SHARED_MEMBER_PIN,
   desiredConstraintOf,
@@ -55,7 +55,7 @@ const node = (origins: ReadonlyArray<TestOrigin>): DesiredExtensionNode => ({
   ),
 });
 
-layer(ProjectionRowsTest())("classifyTargetedUpdate", (it) => {
+layer(ManagedOutputRowsTest())("classifyTargetedUpdate", (it) => {
   it.effect("blocks a pack member whose source authority is workspace-authored", () =>
     Effect.gen(function* () {
       const context = yield* classifyTargetedUpdate({
@@ -129,7 +129,7 @@ layer(ProjectionRowsTest())("classifyTargetedUpdate", (it) => {
   );
 });
 
-layer(ProjectionRowsTest())("targeted update fingerprints", (it) => {
+layer(ManagedOutputRowsTest())("targeted update fingerprints", (it) => {
   const contextFor = (pin: string, explicitRange?: string) =>
     sharedMemberGraph(pin).pipe(
       Effect.flatMap((graph) =>

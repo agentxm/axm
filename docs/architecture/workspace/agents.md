@@ -68,7 +68,7 @@ writer. Adding an agent's ordinary capability does not require a bespoke
 service module.
 
 The workspace read model follows the same boundary. Its common declared,
-actual, and detected projectors are generated from the catalog. Agent-specific
+observed, and detected projectors are generated from the catalog. Agent-specific
 native configuration belongs in catalog data and captured location inputs,
 not in placeholder per-agent projection modules or phantom configuration types.
 

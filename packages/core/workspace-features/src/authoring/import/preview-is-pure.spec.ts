@@ -53,7 +53,7 @@ describe("MCP package conversion preview purity", () => {
           const environment = authoringWorkspaceEnvironment(created);
           const before = created.snapshot();
 
-          const { candidate, resolution } = yield* Effect.gen(function* () {
+          const { candidate, operationResult } = yield* Effect.gen(function* () {
             const candidate = yield* ImportNativeExtension.prepare({
               type: "mcp-server",
               target: "@acme/mcps/context",
@@ -62,17 +62,20 @@ describe("MCP package conversion preview purity", () => {
             });
             return {
               candidate,
-              resolution: yield* ImportNativeExtension.previewOrApply(candidate, previewExecution),
+              operationResult: yield* ImportNativeExtension.previewOrApply(
+                candidate,
+                previewExecution,
+              ),
             };
           }).pipe(Effect.scoped, Effect.provide(environment.layer));
 
-          expect(deriveOperationOutcome(resolution)).toBe("previewed");
+          expect(deriveOperationOutcome(operationResult)).toBe("previewed");
           expect(candidate.enabled).toBe(enable);
 
           // The preview names the package, the declaration, and the native
           // file the conversion would retire the connection from.
           expect(
-            resolution.units.flatMap((unit) =>
+            operationResult.units.flatMap((unit) =>
               (unit.artifact?.targets ?? []).map((target) => target.path),
             ),
           ).toEqual(["mcps/context", "axm.json", ".mcp.json"]);

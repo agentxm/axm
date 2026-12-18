@@ -75,7 +75,7 @@ describe("Agent add preview purity", () => {
 
           expect(previewed).toMatchObject({
             outcome: "previewed",
-            resolution: {
+            operationResult: {
               units: expect.arrayContaining([
                 expect.objectContaining({ label: "Add opencode", state: "ready" }),
               ]),
@@ -107,7 +107,7 @@ describe("Agent add preview purity", () => {
 
             expect(previewed).toMatchObject({
               outcome: "previewed",
-              resolution: {
+              operationResult: {
                 riskConditions: [
                   expect.objectContaining({
                     level: "override-required",

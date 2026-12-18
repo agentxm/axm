@@ -10,7 +10,7 @@ import {
   previewableCapabilities,
   withCommandCapabilities,
 } from "../shared/command-capabilities.js";
-import { emitNoOpOutcome, emitOperationResolution } from "../../operation-output.js";
+import { emitNoOpOutcome, emitOperationResult } from "../../operation-output.js";
 import { scopeFlag } from "../../cli-flags/scope-flag.js";
 import { withRuntime, withWorkspace } from "../../runtime.js";
 import { makePlanInvocation } from "../shared/confirmation-recovery.js";
@@ -77,10 +77,10 @@ const handleMcpsAddBody = Effect.fn("Mcps.add")(function* (args: McpsAddArgs) {
     { command: [], arguments: [] },
     args.force ? ["accept-warnings"] : [],
   );
-  const resolution = yield* AddInlineMcpServer.previewOrApply(candidate, execution).pipe(
+  const operationResult = yield* AddInlineMcpServer.previewOrApply(candidate, execution).pipe(
     Effect.mapError(failureToAppError),
   );
-  yield* emitOperationResolution(resolution, { recovery });
+  yield* emitOperationResult(operationResult, { recovery });
 });
 
 const addConfig = {

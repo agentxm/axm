@@ -1,7 +1,7 @@
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { describe, expect, it } from "@effect/vitest";
-import { ProjectionDigestSchema, type RecordedProjectionRow } from "../workspace-state/index.js";
+import { ProjectionDigestSchema, type RecordedManagedOutputRow } from "../workspace-state/index.js";
 import { decideOutputDeletion } from "./deletion-guard.js";
 import { decideWholeFileWrite } from "./whole-file-decision.js";
 
@@ -13,7 +13,7 @@ describe("decideWholeFileWrite", () => {
     Effect.gen(function* () {
       expect(
         yield* decideWholeFileWrite({
-          recorded: Option.some<RecordedProjectionRow>({
+          recorded: Option.some<RecordedManagedOutputRow>({
             row: {
               gen,
               output: ProjectionDigestSchema.make(

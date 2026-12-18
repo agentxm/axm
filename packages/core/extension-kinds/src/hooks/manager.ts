@@ -65,8 +65,8 @@ import {
   applyProjectionPlans,
   planAggregateProjection,
   type ProjectionRenderInput,
-  evaluateHookAgentOutcome,
-  type ProjectionUnitObservation,
+  evaluateHookAgentOutputStatus,
+  type ManagedOutputObservation,
   captureAgentOutputAuthority,
   agentOutputAuthorityFrom,
   inspectAcceptedPackageRetirement,
@@ -89,7 +89,7 @@ import { isConfigurableAgentId } from "@agentxm/extension-model/unstable/agent-c
 import { decodeExtensionNameSync, formatFqn } from "@agentxm/extension-model/unstable/extensions";
 import type {
   AcceptedContentObservation,
-  ConfiguredAgentOutcome,
+  AgentOutputStatus,
   HookEvidenceStatus,
 } from "@agentxm/workspace-kernel/operations";
 import type { SourceHash } from "@agentxm/extension-model/unstable/sources/source-hash";
@@ -230,9 +230,9 @@ type DesiredStateEvaluation = Effect.Success<
   ReturnType<Context.Service.Shape<typeof DesiredStateReader>["evaluate"]>
 >;
 
-/** What a caller hands a configured-agent outcome evaluation from its own call. */
+/** What a caller hands an agent output status evaluation from its own call. */
 type ConfiguredOutcomeOptions = NonNullable<
-  Parameters<NonNullable<HookManagerService["configuredAgentOutcomesForRef"]>>[2]
+  Parameters<NonNullable<HookManagerService["agentOutputStatusesForRef"]>>[2]
 >;
 
 const sameAgents = (left: ReadonlyArray<string>, right: ReadonlyArray<string>): boolean =>
@@ -293,8 +293,8 @@ const deepFrozenCopy = <T>(value: T): T => deepFreeze(structuredClone(value));
 
 /** One owner call's outcomes in name and agent order, as every Hook outcome evaluation returns them. */
 const sortedOutcomes = (
-  groups: ReadonlyArray<ReadonlyArray<ConfiguredAgentOutcome>>,
-): Array<ConfiguredAgentOutcome> =>
+  groups: ReadonlyArray<ReadonlyArray<AgentOutputStatus>>,
+): Array<AgentOutputStatus> =>
   groups
     .flat()
     .sort((left, right) =>
@@ -312,7 +312,7 @@ const sortedOutcomes = (
 interface ProjectedEvaluation {
   readonly configuredAgents: ReadonlyArray<string>;
   readonly targets: ReadonlyArray<HookWriterTarget>;
-  readonly prospectiveOutcomes: ReadonlyArray<ReadonlyArray<ConfiguredAgentOutcome> | undefined>;
+  readonly prospectiveOutcomes: ReadonlyArray<ReadonlyArray<AgentOutputStatus> | undefined>;
 }
 
 const quoteShell = (value: string): string => `'${value.replaceAll("'", `'"'"'`)}'`;
@@ -710,7 +710,7 @@ export const HookManagerLive = Layer.effect(
       );
 
     /**
-     * Configured-agent outcomes with the fixture receipt statuses read for the
+     * Agent output statuses with the fixture receipt statuses read for the
      * contributors named in `record`. A contributor matching one of the given
      * `readings` on every input of the read takes a copy of that status
      * instead of reading the receipt again.
@@ -794,7 +794,7 @@ export const HookManagerLive = Layer.effect(
                     });
                 }
               }
-              const outcomes = args.configuredAgents.map((agentId): ConfiguredAgentOutcome => {
+              const outcomes = args.configuredAgents.map((agentId): AgentOutputStatus => {
                 const agent = capabilityAgentById(agentId);
                 if (agent === undefined)
                   return {
@@ -806,7 +806,7 @@ export const HookManagerLive = Layer.effect(
                     reason: `Configured agent ${agentId} is absent from the agent capability catalog.`,
                   };
                 const nativeTarget = args.targets.find((target) => target.agent.id === agentId);
-                return evaluateHookAgentOutcome({
+                return evaluateHookAgentOutputStatus({
                   agent,
                   manifest: contributor.manifest,
                   target:
@@ -979,7 +979,7 @@ export const HookManagerLive = Layer.effect(
           observedContributors: args.input.contributors
             .filter(({ name }) => outcome.observedNames.includes(name))
             .map(({ marker }) => marker),
-        } satisfies ProjectionUnitObservation;
+        } satisfies ManagedOutputObservation;
       });
 
     /**
@@ -1231,7 +1231,7 @@ export const HookManagerLive = Layer.effect(
           ),
         );
 
-    const configuredAgentOutcomes = (
+    const agentOutputStatuses = (
       state: "projected" | "current",
       proposedGraph?: DesiredStateGraph,
     ) =>
@@ -1267,8 +1267,8 @@ export const HookManagerLive = Layer.effect(
         }),
       );
 
-    const configuredAgentOutcomesForRef: NonNullable<
-      HookManagerService["configuredAgentOutcomesForRef"]
+    const agentOutputStatusesForRef: NonNullable<
+      HookManagerService["agentOutputStatusesForRef"]
     > = (ref, state, options) =>
       Effect.gen(function* () {
         const configuredAgents = yield* (yield* planningSettings).configuredAgents;
@@ -1452,7 +1452,7 @@ export const HookManagerLive = Layer.effect(
                       readings,
                       resolvedRoots,
                     })).groups;
-              const agentOutcomes = sortedOutcomes(
+              const agentOutputStatuses = sortedOutcomes(
                 prepared.map((contributor, index) => {
                   const shared = projected.prospectiveOutcomes[index];
                   return shared === undefined
@@ -1462,7 +1462,7 @@ export const HookManagerLive = Layer.effect(
               );
               return yield* use({
                 observed,
-                agentOutcomes,
+                agentOutputStatuses,
                 acquisitions: prepared.map(({ name, treeIntegrity }) => ({ name, treeIntegrity })),
                 acceptedContent,
                 writerRoutes: new IssuedHookWriterRoutes(
@@ -1477,8 +1477,8 @@ export const HookManagerLive = Layer.effect(
         );
       });
     const prepareProjection: HookManagerService["prepareProjection"] = (refs, options) =>
-      observedPrepareProjection(refs, options, ({ observed, agentOutcomes, acquisitions }) =>
-        Effect.succeed({ plans: observed.plans, agentOutcomes, acquisitions }),
+      observedPrepareProjection(refs, options, ({ observed, agentOutputStatuses, acquisitions }) =>
+        Effect.succeed({ plans: observed.plans, agentOutputStatuses, acquisitions }),
       );
 
     const observedProjectionPlans: HookManagerService["observedProjectionPlans"] = (options, use) =>
@@ -1582,8 +1582,8 @@ export const HookManagerLive = Layer.effect(
       prepareProjection,
       observedPrepareProjection,
       aggregateProjectionObservation: Ref.get(lastProjection),
-      configuredAgentOutcomes,
-      configuredAgentOutcomesForRef,
+      agentOutputStatuses,
+      agentOutputStatusesForRef,
       ...makeBaseManagerMembers({
         location,
         type: "hook",

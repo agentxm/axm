@@ -40,15 +40,15 @@ const emptyMcpServerManager = {
   materializeInstall: () => Effect.succeed(NO_MATERIALIZATION_FACTS),
   listMaterializable: () => Effect.succeed([]),
   materializeUninstall: () => Effect.succeed(NO_MATERIALIZATION_FACTS),
-  configuredAgentOutcomes: () => Effect.succeed([]),
+  agentOutputStatuses: () => Effect.succeed([]),
   installConnection: () => Effect.die(new Error("not installed in this test")),
 } satisfies Context.Service.Shape<typeof McpServerManager>;
 
 const emptyHookManager = {
   ...managerLifecycleStubs,
-  prepareProjection: () => Effect.succeed({ plans: [], agentOutcomes: [], acquisitions: [] }),
+  prepareProjection: () => Effect.succeed({ plans: [], agentOutputStatuses: [], acquisitions: [] }),
   observedPrepareProjection: (_refs, _options, use) =>
-    use({ observed: unobservedProjectionPlans([]), agentOutcomes: [], acquisitions: [] }),
+    use({ observed: unobservedProjectionPlans([]), agentOutputStatuses: [], acquisitions: [] }),
   isInstalled: () => Effect.succeed(false),
   materializeInstall: () => Effect.succeed(NO_MATERIALIZATION_FACTS),
   listMaterializable: () => Effect.succeed([]),
@@ -73,8 +73,8 @@ const emptyRuleManager = {
 const emptySubagentManager = {
   ...managerLifecycleStubs,
   projectionObservation: () =>
-    Effect.succeed({ present: false, current: false, agentOutcomes: [] }),
-  configuredAgentOutcomesForRef: () => Effect.succeed([]),
+    Effect.succeed({ present: false, current: false, agentOutputStatuses: [] }),
+  agentOutputStatusesForRef: () => Effect.succeed([]),
   isInstalled: () => Effect.succeed(false),
   materializeInstall: () => Effect.succeed(NO_MATERIALIZATION_FACTS),
   listMaterializable: () => Effect.succeed([]),

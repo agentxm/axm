@@ -61,7 +61,7 @@ describe("MCP server adoption preview purity", () => {
 
           expect(previewed).toMatchObject({
             outcome: "previewed",
-            resolution: {
+            operationResult: {
               name: "Adopt MCP servers",
               units: [expect.objectContaining({ label: "Adopt 1 MCP server", state: "ready" })],
             },
@@ -87,7 +87,7 @@ describe("MCP server adoption preview purity", () => {
 
           expect(previewed).toMatchObject({
             outcome: "blocked",
-            resolution: {
+            operationResult: {
               name: "Adopt MCP servers",
               blocking: {
                 class: "precondition-unmet",

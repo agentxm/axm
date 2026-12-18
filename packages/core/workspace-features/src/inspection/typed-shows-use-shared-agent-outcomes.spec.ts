@@ -4,14 +4,14 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import { LocalInspection, LocalInspectionDocumentSchema } from "./index.js";
-import { ShowAgentOutcomeSchema } from "./show/agent-outcomes.js";
+import { ShowAgentOutputStatusSchema } from "./show/agent-output-status.js";
 import { AUTHORING_TYPES, makeAuthoredExtensionFixture } from "./testing.js";
 
 export const specification = defineSpecification({
   requirement: "cli/typed-shows/use-shared-agent-outcomes",
-  title: "Typed inspection reports the shared per-agent outcome contract",
+  title: "Typed inspection reports the shared agent output status contract",
   statement:
-    "Every typed show result shall report each subject's per-agent outcomes under the shared agent-outcomes collection, supplying extension type and name once through the enclosing subject identity while retaining agent identity, lifecycle outcome, bounded reason code, and optional inspection detail. Native evidence and reader declarations shall resolve through the document's result-local tables. Per-agent rows shall omit repeated extension identity and the superseded agent and status representation.",
+    "Every typed show result shall report each subject's agent output statuses in a common collection, supplying extension type and name once through the enclosing subject identity while retaining agent identity, lifecycle outcome, bounded reason code, and optional inspection detail. Native evidence and reader declarations shall resolve through the document's result-local tables. Per-agent rows shall omit repeated extension identity and the superseded agent and status representation.",
   class: "functional",
   role: "interface",
   goals: ["workspace-intent-fidelity", "machine-automation"],
@@ -46,16 +46,16 @@ describe("Shared outcomes in typed inspection", () => {
             const result = document.items[0];
             if (result === undefined)
               return yield* Effect.die(new Error("Expected inspected subject"));
-            expect(result.agentOutcomes.length).toBeGreaterThan(0);
+            expect(result.agentOutputStatuses.length).toBeGreaterThan(0);
             expect(result.identity).toMatchObject({ type, name: "example" });
-            for (const row of result.agentOutcomes) {
+            for (const row of result.agentOutputStatuses) {
               const contextual = {
                 ...row,
                 extensionType: result.identity.type,
                 name: result.identity.name,
               };
               expect(
-                Schema.decodeUnknownSync(ShowAgentOutcomeSchema)(contextual, {
+                Schema.decodeUnknownSync(ShowAgentOutputStatusSchema)(contextual, {
                   onExcessProperty: "error",
                 }),
               ).toEqual(contextual);
@@ -64,7 +64,7 @@ describe("Shared outcomes in typed inspection", () => {
               expect(row).not.toHaveProperty("agent");
               expect(row).not.toHaveProperty("status");
             }
-            expect(result.agentOutcomes).toContainEqual(
+            expect(result.agentOutputStatuses).toContainEqual(
               expect.objectContaining({
                 agentId: "codex",
                 outcome: "not-applicable",

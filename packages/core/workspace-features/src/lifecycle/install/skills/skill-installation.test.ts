@@ -7,10 +7,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as PlatformError from "effect/PlatformError";
 
-import {
-  deriveOperationOutcome,
-  type OperationResolution,
-} from "@agentxm/workspace-kernel/operations";
+import { deriveOperationOutcome, type OperationResult } from "@agentxm/workspace-kernel/operations";
 import { preapprovedPlanExecution } from "@agentxm/workspace-kernel/planning/testing";
 import {
   AcceptedResolutionWriter,
@@ -42,10 +39,10 @@ const prepareUpdate = () =>
     return candidate;
   });
 
-const artifact = (resolution: OperationResolution) => {
-  expect(deriveOperationOutcome(resolution)).toBe("applied");
-  expect(resolution.units).toHaveLength(1);
-  const result = resolution.units[0]?.artifact;
+const artifact = (operationResult: OperationResult) => {
+  expect(deriveOperationOutcome(operationResult)).toBe("applied");
+  expect(operationResult.units).toHaveLength(1);
+  const result = operationResult.units[0]?.artifact;
   if (result === undefined) throw new Error("Missing applied skill artifact");
   return result;
 };
@@ -156,7 +153,7 @@ describe("skill installation application", () => {
               candidate,
               preapprovedPlanExecution,
             )
-              .pipe(Effect.map((result) => result.resolution))
+              .pipe(Effect.map((result) => result.operationResult))
               .pipe(
                 Effect.provideService(AcceptedResolutionWriter, {
                   ...writer,

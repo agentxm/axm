@@ -2,7 +2,7 @@
  * Footprint recorder — observed durable changes.
  *
  * The layers that touch durable state record what they actually committed,
- * removed, or restored here; the operation resolution's footprint is these
+ * removed, or restored here; the operation result's footprint is these
  * observations, not planner-claimed artifact paths. Recording is a no-op when
  * no recorder is provided, so the writers stay usable outside an operation
  * boundary; reading requires the recorder, because only an operation

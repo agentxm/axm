@@ -4,7 +4,7 @@
  *
  * A sweep that finds nothing configured settles without an operation to
  * resolve, so the two resolution helpers return a tagged outcome rather than
- * pretending every request produces an `OperationResolution`. An example that
+ * pretending every request produces an `OperationResult`. An example that
  * expects work asserts on `Resolved`; an example that expects a no-op asserts
  * on `NothingConfigured` — the same distinction the application renders.
  */
@@ -15,7 +15,7 @@ import * as Option from "effect/Option";
 import {
   applyPlanExecution,
   previewPlanExecution,
-  type OperationResolution,
+  type OperationResult,
   type PlanExecution,
 } from "@agentxm/workspace-kernel/operations";
 import { preapprovedPlanExecution } from "@agentxm/workspace-kernel/planning/testing";
@@ -66,7 +66,7 @@ export const configuredUpdateRequest = (args: {
  * the settled fact that the sweep found nothing configured to advance.
  */
 export type UpdateOutcome =
-  | { readonly _tag: "Resolved"; readonly resolution: OperationResolution }
+  | { readonly _tag: "Resolved"; readonly operationResult: OperationResult }
   | { readonly _tag: "NothingConfigured"; readonly candidate: NothingConfiguredUpdateCandidate };
 
 const resolveUpdate = (request: UpdateRequest, execution: PlanExecution) =>
@@ -100,12 +100,12 @@ export const applyUpdateAcceptingExecutionChanges = (request: UpdateRequest) =>
     }),
   );
 
-/** The resolution an example expected an update to produce. */
-export const expectResolved = (outcome: UpdateOutcome): OperationResolution => {
+/** The operation result an example expects from update. */
+export const expectResolved = (outcome: UpdateOutcome): OperationResult => {
   if (outcome._tag !== "Resolved") {
     throw new Error(
       `Expected the update to resolve an operation, but it settled as nothing-configured: ${outcome.candidate.message}`,
     );
   }
-  return outcome.resolution;
+  return outcome.operationResult;
 };

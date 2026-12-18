@@ -1,8 +1,8 @@
 /**
- * Effective per-agent lifecycle outcome for a configured extension.
+ * Planned or observed output for one extension and agent.
  *
- * Workspace-state vocabulary: the plan pipeline, agent projection, and the
- * read-model inventory all report against this one shape.
+ * Plans, applied changes, and inspections share this shape. Runtime
+ * availability requires separate evidence.
  *
  * @experimental This API is unstable and may change without notice.
  * @packageDocumentation
@@ -13,7 +13,7 @@ import { NativeUnitReferenceSchema } from "../locations/index.js";
 import { HookEvidenceStatusSchema } from "./hook-evidence.js";
 import { ExtensionTypeSchema } from "@agentxm/extension-model/unstable/extensions/common";
 
-export const ConfiguredAgentReasonCodeSchema = Schema.Literals([
+export const AgentOutputReasonCodeSchema = Schema.Literals([
   "supported",
   "no-configured-agents",
   "unknown-agent",
@@ -61,13 +61,13 @@ export const ConfiguredAgentReasonCodeSchema = Schema.Literals([
   "subagent-native-implementation",
   "agent-not-configured",
 ]).annotate({
-  identifier: "ConfiguredAgentReasonCode",
-  description: "Published reasons for a configured-agent lifecycle outcome.",
+  identifier: "AgentOutputReasonCode",
+  description: "Published reasons for an agent output status.",
 });
 
-export type ConfiguredAgentReasonCode = typeof ConfiguredAgentReasonCodeSchema.Type;
+export type AgentOutputReasonCode = typeof AgentOutputReasonCodeSchema.Type;
 
-export const ConfiguredAgentOutcomeSchema = Schema.Struct({
+export const AgentOutputStatusSchema = Schema.Struct({
   extensionType: ExtensionTypeSchema,
   name: Schema.String,
   agentId: Schema.String,
@@ -79,7 +79,7 @@ export const ConfiguredAgentOutcomeSchema = Schema.Struct({
     "blocked",
     "failed",
   ] as const),
-  reasonCode: ConfiguredAgentReasonCodeSchema,
+  reasonCode: AgentOutputReasonCodeSchema,
   reason: Schema.String,
   manualActions: Schema.optionalKey(Schema.Array(Schema.String)),
   mechanism: Schema.optional(Schema.String),
@@ -119,9 +119,10 @@ export const ConfiguredAgentOutcomeSchema = Schema.Struct({
     }),
   ),
 }).annotate({
-  identifier: "ConfiguredAgentOutcome",
-  title: "Configured Agent Outcome",
-  description: "Effective lifecycle result for one configured agent and extension.",
+  identifier: "AgentOutputStatus",
+  title: "Agent Output Status",
+  description:
+    "Planned or observed output for one extension and agent. Runtime availability requires separate evidence.",
 });
 
-export type ConfiguredAgentOutcome = typeof ConfiguredAgentOutcomeSchema.Type;
+export type AgentOutputStatus = typeof AgentOutputStatusSchema.Type;

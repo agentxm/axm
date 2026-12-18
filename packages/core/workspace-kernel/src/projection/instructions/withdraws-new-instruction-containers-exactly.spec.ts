@@ -14,10 +14,10 @@ import {
   removeInstructionsGitignore,
   removeManagedInstructionTargets,
   syncInstructions,
-  type InstructionProjectionRows,
+  type InstructionManagedOutputRows,
 } from "../index.js";
 
-const NO_ROWS: InstructionProjectionRows = new Map();
+const NO_ROWS: InstructionManagedOutputRows = new Map();
 
 export const specification = defineSpecification({
   requirement: "workspace/instructions/withdraws-new-containers-exactly",

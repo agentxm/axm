@@ -52,10 +52,10 @@ describe("makeSubagentExtensionsApi", () => {
           ]),
         },
       });
-      const installed = yield* api.installed;
-      expect(installed).toHaveLength(1);
-      expect(installed[0]?.activation).toBe("disabled");
-      expect(installed[0]?.actual).toHaveLength(2);
+      const records = yield* api.records;
+      expect(records).toHaveLength(1);
+      expect(records[0]?.activation).toBe("disabled");
+      expect(records[0]?.observed).toHaveLength(2);
       expect((yield* api.unmanaged).map((row) => row.key.name)).toEqual(["research"]);
     }),
   );

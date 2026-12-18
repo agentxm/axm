@@ -4,7 +4,7 @@ import {
   NativeLocationRecordSchema,
   NativeReaderDeclarationSchema,
 } from "@agentxm/workspace-kernel/locations";
-import { ShowAgentOutcomeSchema } from "./agent-outcomes.js";
+import { ShowAgentOutputStatusSchema } from "./agent-output-status.js";
 import { McpFactsSchema } from "./mcp-facts.js";
 import { InventoryAgentsSchema } from "../inventory-document.js";
 import { PackMemberEvidenceSchema } from "../packs/pack-members.js";
@@ -45,8 +45,8 @@ const {
   extensionType: _extensionType,
   name: _name,
   ...contextualAgentFields
-} = ShowAgentOutcomeSchema.fields;
-const InspectionAgentOutcomeSchema = Schema.Struct(contextualAgentFields).annotate({
+} = ShowAgentOutputStatusSchema.fields;
+const InspectionAgentOutputStatusSchema = Schema.Struct(contextualAgentFields).annotate({
   description:
     "Per-agent evidence for the enclosing subject identity; its extension type and name are supplied once by identity.",
 });
@@ -126,7 +126,7 @@ const InspectionItemSchema = Schema.Struct({
   ),
   nativeCoverage: CoverageSchema,
   agents: InventoryAgentsSchema,
-  agentOutcomes: Schema.Array(InspectionAgentOutcomeSchema),
+  agentOutputStatuses: Schema.Array(InspectionAgentOutputStatusSchema),
   knowledge: Schema.optionalKey(
     Schema.Struct({ concepts: Schema.Number, diagnostics: Schema.Number }),
   ),

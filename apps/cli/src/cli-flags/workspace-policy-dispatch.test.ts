@@ -8,8 +8,8 @@ import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import { makeFileRegistry } from "@agentxm/registry-client/testing";
 import {
-  ProjectionOutputPosture,
-  type ProjectionOutputPostureValue,
+  ManagedOutputOverrides,
+  type ManagedOutputOverrideFlags,
 } from "@agentxm/workspace-kernel/projection";
 import { ReleaseAgePosture } from "@agentxm/workspace-kernel/resolution";
 import { TraceInvocation } from "../cli-runtime/trace-invocation.js";
@@ -69,9 +69,9 @@ it.live.each(routes)("dispatches each independent policy through $route", ({ rou
       fs.writeFileSync(settingsFile, settings);
       const screen = makeTestScreen();
       const release: string[] = [];
-      const projection: ProjectionOutputPostureValue[] = [];
+      const projection: ManagedOutputOverrideFlags[] = [];
       const provideRelease = runtime.withReleaseAgePosture;
-      const provideProjection = runtime.withProjectionOutputPosture;
+      const provideProjection = runtime.withManagedOutputOverrides;
       yield* Effect.acquireRelease(
         Effect.sync(() =>
           vi.spyOn(runtime, "withReleaseAgePosture").mockImplementation(
@@ -89,10 +89,10 @@ it.live.each(routes)("dispatches each independent policy through $route", ({ rou
       );
       yield* Effect.acquireRelease(
         Effect.sync(() =>
-          vi.spyOn(runtime, "withProjectionOutputPosture").mockImplementation(
+          vi.spyOn(runtime, "withManagedOutputOverrides").mockImplementation(
             (value) => (program) =>
               provideProjection(value)(
-                Effect.flatMap(ProjectionOutputPosture, (selected) =>
+                Effect.flatMap(ManagedOutputOverrides, (selected) =>
                   Effect.sync(() => {
                     projection.push(selected);
                   }),

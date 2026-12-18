@@ -151,11 +151,11 @@ export interface WorkspaceReadModelRecords {
   ) => Effect.Effect<ExtensionInventory, WorkspaceStateReadFailure>;
   /**
    * Every read-model row for one extension type, tagged with its lifecycle
-   * (`configured` / `implicit` / `leftover` / `undeclared` / `unmanaged`).
+   * (`direct` / `pack` / `leftover` / `undeclared` / `unmanaged`).
    *
    * Total over `InstallableExtensionType` and non-throwing: a type whose
    * workspace has no entries yields an empty array. Narrow with the helpers in
-   * `read-model/records.ts` rather than adding a per-type accessor.
+   * `observed/records.ts` rather than adding a per-type accessor.
    */
   readonly rows: (
     type: InstallableExtensionType,

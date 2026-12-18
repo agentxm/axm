@@ -92,7 +92,9 @@ it.effect("joins authored and acquired Knowledge sharing a discovery region", ()
         const synced = yield* applySync();
         expect(synced._tag, JSON.stringify(synced)).toBe("Resolved");
         if (synced._tag === "Resolved")
-          expect(deriveOperationOutcome(synced.resolution), JSON.stringify(synced)).toBe("applied");
+          expect(deriveOperationOutcome(synced.operationResult), JSON.stringify(synced)).toBe(
+            "applied",
+          );
         const before = workspace.snapshot();
         const result = yield* checkLocal(
           {
@@ -109,6 +111,13 @@ it.effect("joins authored and acquired Knowledge sharing a discovery region", ()
         ).toEqual(["acquired", "authored"]);
         expect(result.scope.incomplete).toEqual([]);
         expect(result.verdict, JSON.stringify(result)).toMatchObject({ ok: true });
+        expect(result.managedOutputs).toContainEqual(
+          expect.objectContaining({
+            predicate: "workspace/managed-output-current",
+            subject: expect.objectContaining({ unitId: "knowledge:discovery-region" }),
+            observation: expect.objectContaining({ status: "current" }),
+          }),
+        );
         expect(result.inspection.coverage.state).toBe("complete");
         expect(workspace.snapshot()).toEqual(before);
       }),

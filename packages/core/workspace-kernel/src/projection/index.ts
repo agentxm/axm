@@ -6,7 +6,7 @@
  * the participant registry, contributor resolution over the desired-state
  * graph, region fences and managed-region
  * reconciliation, instruction targets, Knowledge discovery, MCP targeting and
- * drift classification, hook agent outcomes, and the invariant facts lint and
+ * drift classification, hook agent output statuses, and the invariant facts lint and
  * sync consume.
  *
  * Native format mechanics live behind the `./projection/agent-adapters` child
@@ -30,7 +30,7 @@ export {
   RULES_REGION_OWNER,
   type AggregateOwnershipUnitId,
   type OwnershipUnitId,
-  type ProjectionUnitObservation,
+  type ManagedOutputObservation,
 } from "./units.js";
 
 // Projection planning
@@ -71,7 +71,7 @@ export {
   formatProjectionExclusions,
   type ProjectionContributorExclusion,
 } from "./exclusions.js";
-export { projectionGeneration, projectionIsCurrent, projectionOutputDigest } from "./generation.js";
+export { projectionGeneration, projectionIsCurrent, managedOutputDigest } from "./generation.js";
 export {
   AuthoredContributorUnsupported,
   ContributorIdentityInvalid,
@@ -90,13 +90,13 @@ export { projectionFailures } from "./step-failure.js";
 
 // Invariant facts
 export {
-  makeProjectionInvariantFact,
-  projectionFactHasInvalidOwnership,
-  projectionFactRequiresReconciliation,
+  makeManagedOutputFact,
+  managedOutputFactHasInvalidOwnership,
+  managedOutputFactRequiresReconciliation,
   WorkspaceInvariantFacts,
-  type ProjectionInvariantFact,
+  type ManagedOutputFact,
 } from "./invariant-facts.js";
-export { freezeProjectionFacts } from "./invariant-facts.js";
+export { freezeManagedOutputFacts } from "./invariant-facts.js";
 export {
   ACCEPTED_RESOLUTION_INCOMPATIBLE_BLOCKER_ID,
   acceptedResolutionIncompatibleRecovery,
@@ -142,22 +142,22 @@ export {
 } from "./materialization-currency.js";
 export { expectedProjectionNames, type ExpectedProjectionNames } from "./expected-names.js";
 export {
-  observeProjectionOutput,
-  projectionOutputUnits,
-  type ProjectionOutputObservation,
-} from "./projection-output-observation.js";
+  observeManagedOutputDigest,
+  recordedManagedOutputs,
+  type ManagedOutputDigestObservation,
+} from "./managed-output.js";
 
 // Whole-file projection decisions
 export { decideWholeFileWrite, wholeFileAction } from "./whole-file-decision.js";
 export { decideOutputDeletion, retainedOutputDetail } from "./deletion-guard.js";
 export {
-  ProjectionOutputPosture,
+  ManagedOutputOverrides,
   REPLACE_UNRECORDED_FLAG,
-  type ProjectionOutputPostureValue,
-} from "./output-posture.js";
+  type ManagedOutputOverrideFlags,
+} from "./managed-output-overrides.js";
 
-// Hook agent outcomes
-export { evaluateHookAgentOutcome } from "./hooks/outcomes.js";
+// Hook agent output statuses
+export { evaluateHookAgentOutputStatus } from "./hooks/outcomes.js";
 
 // Instruction projection
 export {
@@ -181,7 +181,7 @@ export {
   syncInstructions,
   withInstructionRowChanges,
   type InstructionProjectionEffect,
-  type InstructionProjectionRows,
+  type InstructionManagedOutputRows,
   type InstructionProjectionSnapshot,
   type InstructionsGitignoreStatus,
   type InstructionsStatus,
@@ -223,7 +223,7 @@ export {
 
 // MCP projection facts
 export {
-  currentMcpProjection,
+  currentMcpOutput,
   inspectDesiredMcpServer,
   inspectDisabledMcpServerForWithdrawal,
   type AgentMcpServerInspection,
@@ -247,8 +247,8 @@ export {
   retiredNativeArtifactLocationOutcomes,
 } from "./native-artifact-locations.js";
 export { captureNativeArtifactLocations } from "./native-artifact-locations.js";
-export { projectionUnitPath, scopeUnitPath } from "./unit-path.js";
-export { projectionUnitPathOfEntry } from "./unit-path.js";
+export { managedOutputPath, scopeUnitPath } from "./unit-path.js";
+export { managedOutputPathOfEntry } from "./unit-path.js";
 export { scopeUnitPathBeneath } from "./unit-path.js";
 export {
   reconcileNativeManagedRegion,

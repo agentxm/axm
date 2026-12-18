@@ -23,16 +23,16 @@ import * as Option from "effect/Option";
 
 import {
   StepFailure,
-  makeOperationResolution,
+  makeOperationResult,
   operationPresentation,
   type JobStepArtifact,
-  type OperationResolution,
-  type ResolvedUnit,
+  type OperationResult,
+  type UnitResult,
 } from "@agentxm/workspace-kernel/operations";
 
 type Verb = Parameters<typeof operationPresentation>[0];
 type FailureFields = ConstructorParameters<typeof StepFailure>[0];
-type Unit = ResolvedUnit<unknown>;
+type Unit = UnitResult<unknown>;
 
 export const updateVerb: Verb = { imperative: "update", past: "Updated", gerund: "Updating" };
 export const installVerb: Verb = { imperative: "install", past: "Installed", gerund: "Installing" };
@@ -141,8 +141,8 @@ export const anOperation = (spec: {
   readonly verb: Verb;
   readonly units: ReadonlyArray<Unit>;
   readonly failure?: StepFailure;
-}): OperationResolution<unknown> =>
-  makeOperationResolution({
+}): OperationResult<unknown> =>
+  makeOperationResult({
     name: spec.name,
     description: Option.none(),
     mode: "apply",

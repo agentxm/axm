@@ -144,7 +144,7 @@ const projectedNativeConfig = `${JSON.stringify(
  * report `current`, the one without project-scope MCP support reports
  * `unsupported`, and known support without a verified writer remains blocked.
  */
-const agentOutcomeRows = [
+const agentOutputStatusRows = [
   { agentId: "claude-code", outcome: "current" },
   { agentId: "cursor", outcome: "current" },
   { agentId: "hermes", outcome: "unsupported" },
@@ -198,7 +198,7 @@ describe("Report every configured agent's outcome for a connection", () => {
   it.effect("reports each configured agent's outcome instead of omitting it", () => {
     const fixture = makeInspectionFixture({
       settings: {
-        agents: agentOutcomeRows.map((entry) => entry.agentId),
+        agents: agentOutputStatusRows.map((entry) => entry.agentId),
         mcpServers: {
           demo: { connection: { transport: "stdio", command: "node", args: ["server.js"] } },
         },
@@ -217,12 +217,12 @@ describe("Report every configured agent's outcome for a connection", () => {
           });
           const item = document.items.find((candidate) => candidate.identity.name === "demo");
           expect(item).toBeDefined();
-          const outcomes = item?.agentOutcomes ?? [];
+          const outcomes = item?.agentOutputStatuses ?? [];
 
           expect(outcomes.map((outcome) => outcome.agentId).sort()).toEqual(
-            agentOutcomeRows.map((entry) => entry.agentId).sort(),
+            agentOutputStatusRows.map((entry) => entry.agentId).sort(),
           );
-          for (const row of agentOutcomeRows) {
+          for (const row of agentOutputStatusRows) {
             const outcome = outcomes.find((candidate) => candidate.agentId === row.agentId);
             expect(outcome?.outcome, row.agentId).toBe(row.outcome);
             if ("reasonCode" in row) expect(outcome?.reasonCode, row.agentId).toBe(row.reasonCode);

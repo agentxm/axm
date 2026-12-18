@@ -16,14 +16,14 @@ import { handleAgentsAdd } from "./add.js";
 import { WorkspaceRecords } from "@agentxm/workspace-kernel/workspace-state";
 import { handleAgentsRemove } from "./remove.js";
 import { handleSync } from "../sync/handler.js";
-import { withProjectionOutputPosture } from "../../runtime.js";
-import { PlanResolutionPayloadSchema, PlanResolutionResultSchema } from "../../operation-output.js";
+import { withManagedOutputOverrides } from "../../runtime.js";
+import { PlanPayloadSchema, PlanResultSchema } from "../../operation-output.js";
 
 const decodePlan = Schema.decodeUnknownEffect(
   Schema.Struct({
-    mode: PlanResolutionResultSchema.fields.mode,
-    outcome: PlanResolutionResultSchema.fields.outcome,
-    result: PlanResolutionPayloadSchema,
+    mode: PlanResultSchema.fields.mode,
+    outcome: PlanResultSchema.fields.outcome,
+    result: PlanPayloadSchema,
   }),
 );
 
@@ -274,8 +274,10 @@ describe("Removing a coding agent", () => {
           ),
         );
         const planner = inventory.items.find((item) => item.name === "planner");
-        expect(planner?.agentOutcomes).toHaveLength(2);
-        expect(planner?.agentOutcomes.every((outcome) => outcome.outcome === "current")).toBe(true);
+        expect(planner?.agentOutputStatuses).toHaveLength(2);
+        expect(planner?.agentOutputStatuses.every((outcome) => outcome.outcome === "current")).toBe(
+          true,
+        );
         const settingsBefore = fixture.readFile("axm.json");
         const departingBefore = fixture.readFile(".opencode/agents/planner.md");
         const retainedBefore = fixture.readFile(retainedPath);
@@ -568,10 +570,10 @@ describe("Removing a coding agent", () => {
         ),
       );
       const current = inventory.items.find((item) => item.name === "api");
-      expect(current?.agentOutcomes).toMatchObject([
+      expect(current?.agentOutputStatuses).toMatchObject([
         { agentId: "github-copilot-cli", outcome: "current" },
       ]);
-      expect(current?.agentOutcomes).toHaveLength(1);
+      expect(current?.agentOutputStatuses).toHaveLength(1);
 
       const settled = fixture.snapshot();
       yield* fixture.provide(handleSync({ preview: false }));
@@ -775,7 +777,7 @@ describe("Removing a coding agent", () => {
 
         yield* fixture
           .provide(handleAgentsRemove({ ids: ["opencode"], force: false, preview: false }))
-          .pipe(withProjectionOutputPosture({ discardModified: row.discard }));
+          .pipe(withManagedOutputOverrides({ discardModified: row.discard }));
 
         expect(fixture.readSettings()["agents"]).toEqual(["claude-code"]);
         expect(fixture.exists(DEPARTING)).toBe(row.kept);

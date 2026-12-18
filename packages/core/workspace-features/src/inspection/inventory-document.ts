@@ -81,7 +81,7 @@ const InspectionSchema = Schema.Union([
   }),
   Schema.Struct({
     state: Schema.Literals(["complete", "partial"]),
-    agentOutcomes: ExtensionInventoryRowSchema.fields.agentOutcomes,
+    agentOutputStatuses: ExtensionInventoryRowSchema.fields.agentOutputStatuses,
     nativeLocationRefs: Schema.optionalKey(Schema.Array(NativeLocationReferenceSchema)),
     duplicateDiscoveries: ExtensionInventoryRowSchema.fields.duplicateDiscoveries,
     diagnostics: Schema.Array(Schema.String),
@@ -140,8 +140,8 @@ export const ExtensionInventoryDocumentFields = {
   totalCount: Schema.Number,
   observationDiagnostics: ExtensionInventorySchema.fields.observationDiagnostics,
   managementCounts: Schema.Struct({
-    configured: Schema.Number,
-    implicit: Schema.Number,
+    direct: Schema.Number,
+    pack: Schema.Number,
     leftover: Schema.Number,
     undeclared: Schema.Number,
     unmanaged: Schema.Number,
@@ -172,7 +172,7 @@ const inventoryEnvelope = (
   nativeLocations?: ReadonlyArray<NativeLocationRecord>,
   nativeReaderDeclarations?: ReadonlyArray<NativeReaderDeclaration>,
 ) => {
-  const managementCounts = { configured: 0, implicit: 0, leftover: 0, undeclared: 0, unmanaged: 0 };
+  const managementCounts = { direct: 0, pack: 0, leftover: 0, undeclared: 0, unmanaged: 0 };
   for (const item of items) managementCounts[item.management]++;
   const selectedRefs = new Set(
     items.flatMap((item) =>
@@ -334,7 +334,7 @@ export const projectInventoryDocument = Effect.fnUntraced(function* (
             ? { state: "not-applicable" }
             : {
                 state: row.inspectionState,
-                agentOutcomes: row.agentOutcomes,
+                agentOutputStatuses: row.agentOutputStatuses,
                 diagnostics: row.inspectionDiagnostics ?? [],
                 ...(locations === undefined
                   ? {}

@@ -1,7 +1,7 @@
 import * as Effect from "effect/Effect";
 import {
   UNCONSTRAINED_DESIRED_NODE,
-  type ActualSkill,
+  type ObservedSkill,
   type CanonicalObservation,
   type DesiredExtensionNode,
 } from "@agentxm/workspace-kernel/workspace-state";
@@ -182,7 +182,7 @@ export const skillsLockfileAlignedConformance: WorkspaceRuleConformanceCase = {
   inapplicable: () => contextFor({ settings: validSettings(), lockfile: validLockfile }),
 };
 
-const canonicalReviewer: ActualSkill = {
+const canonicalReviewer: ObservedSkill = {
   key: { scope: "project", type: "skill", name: decodeExtensionNameSync("reviewer") },
   origin: { _tag: "canonical-axm-skill" },
   contentRoot: "/workspace/agent_extensions/registry.agentxm.ai/@acme/skills/reviewer/src",
@@ -201,7 +201,7 @@ const skillIntegrityContext = (canonicalPresent: boolean) =>
             ...context.workspace,
             skills: {
               ...context.workspace.skills,
-              actual: Effect.succeed(canonicalPresent ? [canonicalReviewer] : []),
+              observed: Effect.succeed(canonicalPresent ? [canonicalReviewer] : []),
             },
           },
         }) satisfies WorkspaceRuleContext,
@@ -238,10 +238,10 @@ const skillArtifactsContext = (projected: boolean) =>
             {
               name: "reviewer",
               enabled: true,
-              implicit: false,
+              packOnly: false,
               observation: {
                 nativeLocations: [],
-                agentOutcomes: [
+                agentOutputStatuses: [
                   {
                     extensionType: "skill",
                     name: "reviewer",

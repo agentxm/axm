@@ -6,7 +6,7 @@
  * package is present in the scope's canonical root. Missing-package entries
  * each emit one finding.
  * Configured findings are autofixable via `install-skill` with
- * `force: true`; pack-provided implicit findings are advisory because the
+ * `force: true`; findings for pack members are advisory because the
  * repair is a pack-level reinstall.
  *
  * This rule owns only the missing-package arm. Package-tree integrity is
@@ -39,14 +39,14 @@ const RULE_ID = "workspace/skills-integrity-valid";
 
 const simpleName = (name: string): string => name.split("/").at(-1) ?? name;
 
-const hasSourceActual = (
-  actual: ReadonlyArray<{
+const hasObservedSource = (
+  observed: ReadonlyArray<{
     readonly key: { readonly name: string };
     readonly origin: { readonly _tag: string };
   }>,
   name: string,
 ): boolean =>
-  actual.some(
+  observed.some(
     (occurrence) =>
       occurrence.key.name === simpleName(name) &&
       (occurrence.origin._tag === "canonical-axm-skill" ||
@@ -118,12 +118,12 @@ export const skillsIntegrityValidRule: AdvisoryRule<WorkspaceRuleContext> = {
       if (Option.isNone(lockOption)) {
         return EMPTY_LINT_FINDINGS;
       }
-      const actual = yield* scoped.skills.actual;
+      const observed = yield* scoped.skills.observed;
 
       const probes = Object.entries(lockOption.value.skills).map(([name, entry]) => ({
         name,
         entry,
-        exists: hasSourceActual(actual, name),
+        exists: hasObservedSource(observed, name),
       }));
       // An absent package is the skill's `missing` observation, stated once
       // by the rule the observation router names.

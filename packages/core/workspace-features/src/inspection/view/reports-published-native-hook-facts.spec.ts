@@ -14,7 +14,7 @@ export const specification = defineSpecification({
   requirement: "cli/view/reports-published-native-hook-facts",
   title: "Published Hook inspection reports exact version facts and prospective native outcomes",
   statement:
-    "Viewing a published Hook shall validate the selected version's immutable archive and report its native implementations and prospective workspace-agent outcomes through the shared resolver. It shall distinguish published static facts from native invocation evidence, refuse invalid manifests or integrity mismatches, and never execute package code.",
+    "Viewing a published Hook shall validate the selected version's immutable archive and report its native implementations and prospective agent output statuses through the shared resolver. It shall distinguish published static facts from native invocation evidence, refuse invalid manifests or integrity mismatches, and never execute package code.",
   class: "functional",
   role: "experience",
   goals: ["extension-adoption", "trustworthy-distribution"],
@@ -88,7 +88,7 @@ describe("Published native Hook facts", () => {
               evidence: "published-static-only",
               manifest: { version: "1.0.0" },
             });
-            expect(result.document.hook?.agentOutcomes).toEqual(
+            expect(result.document.hook?.agentOutputStatuses).toEqual(
               expect.arrayContaining([
                 expect.objectContaining({
                   agentId: "claude-code",

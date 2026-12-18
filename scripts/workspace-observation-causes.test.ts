@@ -655,7 +655,7 @@ it("requires independent reads of the same Hook declaration on both sides of a l
 
 it("requires matched native declaration and reader-set observations for a settled candidate", () => {
   const admission = "axm.candidate.admission",
-    verification = "axm.verify.configured-agent-outcomes";
+    verification = "axm.verify.agent-output-statuses";
   const phase = (id: number, stage: string) => ({
     ...read(id),
     holder: true,

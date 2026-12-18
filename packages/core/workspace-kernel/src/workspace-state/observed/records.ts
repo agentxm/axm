@@ -14,8 +14,8 @@ import { ExtensionTypeSchema } from "@agentxm/extension-model/unstable/extension
  * content, or native agent content outside AXM ownership.
  */
 export const ExtensionInventoryLifecycleSchema = Schema.Literals([
-  "configured",
-  "implicit",
+  "direct",
+  "pack",
   "leftover",
   "undeclared",
   "unmanaged",
@@ -46,19 +46,19 @@ export const WorkspaceRecordRowSchema = Schema.Struct({
 });
 
 export type WorkspaceRecordRow = typeof WorkspaceRecordRowSchema.Type;
-export type ConfiguredRecordRow = WorkspaceRecordRow & {
-  readonly management: "configured";
+export type DirectRecordRow = WorkspaceRecordRow & {
+  readonly management: "direct";
   readonly enabled: boolean;
 };
 type DesiredRecordRow = WorkspaceRecordRow & {
-  readonly management: "configured" | "implicit";
+  readonly management: "direct" | "pack";
 };
 
 export const isDesiredRecordRow = (row: WorkspaceRecordRow): row is DesiredRecordRow =>
-  row.management === "configured" || row.management === "implicit";
+  row.management === "direct" || row.management === "pack";
 
-const isConfiguredRecordRow = (row: WorkspaceRecordRow): row is ConfiguredRecordRow =>
-  row.management === "configured" && typeof row.enabled === "boolean";
+const isDirectRecordRow = (row: WorkspaceRecordRow): row is DirectRecordRow =>
+  row.management === "direct" && typeof row.enabled === "boolean";
 
 const recordRowsByName = <R extends { readonly name: string }>(
   rows: ReadonlyArray<R>,
@@ -68,15 +68,15 @@ const recordRowsByName = <R extends { readonly name: string }>(
   return result;
 };
 /** Index explicitly configured inventory rows by name. Supply rows for one extension type. */
-export const configuredRowsByName = (rows: ReadonlyArray<WorkspaceRecordRow>) =>
-  recordRowsByName(rows.filter(isConfiguredRecordRow));
+export const directRowsByName = (rows: ReadonlyArray<WorkspaceRecordRow>) =>
+  recordRowsByName(rows.filter(isDirectRecordRow));
 /** Index direct and Pack-reachable declarations by name within one extension type. */
 export const desiredRowsByName = (rows: ReadonlyArray<WorkspaceRecordRow>) =>
   recordRowsByName(rows.filter(isDesiredRecordRow));
 
 const priority: Readonly<globalThis.Record<ExtensionInventoryLifecycle, number>> = {
-  configured: 0,
-  implicit: 1,
+  direct: 0,
+  pack: 1,
   leftover: 2,
   undeclared: 3,
   unmanaged: 4,

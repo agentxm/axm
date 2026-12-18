@@ -1,34 +1,34 @@
 /** Explicit native inspection shared by queries and lifecycle planning. */
 import { isDesiredRecordRow } from "../observed/records.js";
 import * as Effect from "effect/Effect";
-import type { ConfiguredAgentOutcome } from "../../operations/index.js";
+import type { AgentOutputStatus } from "../../operations/index.js";
 import {
   projectExtensionInventory,
   type ExtensionInventory,
 } from "../observed/extensions/inventory.js";
 import {
-  genericConfiguredAgentOutcomes,
+  genericAgentOutputStatuses,
   resolveConfiguredExtensionObservations,
-  type ConfiguredAgentOutcomesProviderService,
-  type ConfiguredAgentOutcomesRequest,
-} from "./configured-agent-outcomes-provider.js";
+  type AgentOutputStatusProviderService,
+  type AgentOutputStatusRequest,
+} from "./agent-output-status-provider.js";
 
 /**
- * Enrich inventory rows with native agent outcomes. Failed observations produce blocked outcomes
+ * Enrich inventory rows with native agent output statuses. Failed observations produce blocked outcomes
  * with unavailable evidence.
  */
 export const inspectExtensionInventory = Effect.fn("WorkspaceRecords.inspectExtensionInventory")(
   function* (
     inventory: ExtensionInventory,
-    provider: ConfiguredAgentOutcomesProviderService,
-    context: Pick<ConfiguredAgentOutcomesRequest, "readers" | "scope" | "agentIds">,
+    provider: AgentOutputStatusProviderService,
+    context: Pick<AgentOutputStatusRequest, "readers" | "scope" | "agentIds">,
   ) {
     const inventories = yield* Effect.forEach(
       [...new Set(inventory.items.map((row) => row.type))],
       (type) =>
         Effect.gen(function* () {
           const rows = inventory.items.filter((row) => row.type === type);
-          const request: ConfiguredAgentOutcomesRequest = {
+          const request: AgentOutputStatusRequest = {
             ...context,
             type,
             state: "current",
@@ -53,10 +53,10 @@ export const inspectExtensionInventory = Effect.fn("WorkspaceRecords.inspectExte
             observed._tag === "Success"
               ? observed.success
               : new Map(
-                  [...genericConfiguredAgentOutcomes(request)].map(([name, outcomes]) => [
+                  [...genericAgentOutputStatuses(request)].map(([name, outcomes]) => [
                     name,
                     {
-                      agentOutcomes: outcomes.map((outcome): ConfiguredAgentOutcome => ({
+                      agentOutputStatuses: outcomes.map((outcome): AgentOutputStatus => ({
                         ...outcome,
                         outcome: "blocked",
                         reasonCode: "native-observation-unavailable",
@@ -68,7 +68,9 @@ export const inspectExtensionInventory = Effect.fn("WorkspaceRecords.inspectExte
                 );
           const projected = projectExtensionInventory(rows, {
             outcomes: (row) =>
-              isDesiredRecordRow(row) ? (observations.get(row.name)?.agentOutcomes ?? []) : [],
+              isDesiredRecordRow(row)
+                ? (observations.get(row.name)?.agentOutputStatuses ?? [])
+                : [],
             nativeLocations: (row) =>
               provider.byExtensionType[type] === undefined
                 ? undefined
@@ -91,7 +93,7 @@ export const inspectExtensionInventory = Effect.fn("WorkspaceRecords.inspectExte
                       provider.byExtensionType[type] === undefined ||
                       observed._tag === "Failure" ||
                       observations.get(row.name) === undefined ||
-                      row.agentOutcomes.some(
+                      row.agentOutputStatuses.some(
                         (outcome) => outcome.reasonCode === "native-observation-unavailable",
                       )
                     ? ("partial" as const)

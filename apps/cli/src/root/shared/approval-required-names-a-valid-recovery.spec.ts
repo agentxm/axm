@@ -25,7 +25,7 @@ import {
   recoveryOption,
   recoverySwitch,
   protectedRecoveryValue,
-  type ResolvedUnit,
+  type UnitResult,
 } from "@agentxm/workspace-kernel/operations";
 import { makeSpecWorkspace, writeLocalSkillPackage } from "../../test-support/install-harness.js";
 import { writeAuthoredSkill } from "../../test-support/publish-harness.js";
@@ -290,7 +290,7 @@ describe("Approval-required recovery", () => {
     }),
   );
 
-  const unsettledExtension = (id: string, label: string): ResolvedUnit<unknown> => ({
+  const unsettledExtension = (id: string, label: string): UnitResult<unknown> => ({
     id,
     label,
     state: "failed",

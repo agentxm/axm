@@ -6,8 +6,8 @@ import { failureToAppError, toAppError } from "../../app-error/conversions.js";
 import { acceptWarningsFlag, discardModifiedFlag } from "../../cli-flags/index.js";
 import { withArgvTracking } from "../../cli-runtime/index.js";
 import { scopeFlag } from "../../cli-flags/scope-flag.js";
-import { withProjectionOutputPosture, withRuntime, withWorkspace } from "../../runtime.js";
-import { emitNoOpOutcome, emitOperationResolution } from "../../operation-output.js";
+import { withManagedOutputOverrides, withRuntime, withWorkspace } from "../../runtime.js";
+import { emitNoOpOutcome, emitOperationResult } from "../../operation-output.js";
 import { withOperationLifecycle } from "../../operation-lifecycle.js";
 import { makePublicPositionalPlanInvocation } from "../shared/confirmation-recovery.js";
 import {
@@ -55,11 +55,11 @@ const handleAgentsRemoveBody = Effect.fn("Agents.remove")(function* (args: Agent
     candidate.agentIds,
     args.force ? ["accept-warnings"] : [],
   );
-  const resolution = yield* ConfigureAgents.remove
+  const operationResult = yield* ConfigureAgents.remove
     .previewOrApply(candidate, execution, withdrawal)
     .pipe(Effect.mapError(failureToAppError));
 
-  yield* emitOperationResolution(resolution, {
+  yield* emitOperationResult(operationResult, {
     recovery,
     suggestions: [
       {
@@ -86,7 +86,7 @@ export const removeCommand = Command.make(
   removeConfig,
   ({ ids, scope, force, preview, discardModified }) =>
     handleAgentsRemove({ ids: [...ids], force, preview }).pipe(
-      withProjectionOutputPosture({ discardModified }),
+      withManagedOutputOverrides({ discardModified }),
       withWorkspace(scope),
       withRuntime(),
     ),

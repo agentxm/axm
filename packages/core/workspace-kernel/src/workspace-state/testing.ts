@@ -36,7 +36,7 @@ import {
 import { SETTINGS_FILENAME } from "@agentxm/extension-model/unstable/workspace-files";
 import { WorkspaceTransactionScope, type WorkspaceTransitionLock } from "../settlement/index.js";
 import { WorkspaceTransactionScopeTest } from "../settlement/testing.js";
-import { ConfiguredAgentOutcomesProvider } from "./workspace/configured-agent-outcomes-provider.js";
+import { AgentOutputStatusProvider } from "./workspace/agent-output-status-provider.js";
 import { LOCK_FILENAME } from "./workspace/constants.js";
 import {
   computeMaterializedTreeIntegrity,
@@ -54,7 +54,7 @@ export {
   makeRegistryMcpServerLockEntry,
   makeRegistryPackLockEntry,
   AcceptedResolutionWriterTest,
-  ProjectionRowsTest,
+  ManagedOutputRowsTest,
 } from "./workspace/test-stubs.js";
 export {
   SHARED_MEMBER,
@@ -275,8 +275,10 @@ export const MockWorkspaceTransactionScope = (
   );
 
 /** A provider with no per-type refinement: every outcome stays generic. */
-export const ConfiguredAgentOutcomesProviderTest: Layer.Layer<ConfiguredAgentOutcomesProvider> =
-  Layer.succeed(ConfiguredAgentOutcomesProvider, { byExtensionType: {} });
+export const AgentOutputStatusProviderTest: Layer.Layer<AgentOutputStatusProvider> = Layer.succeed(
+  AgentOutputStatusProvider,
+  { byExtensionType: {} },
+);
 export { projectionDigestFixture, packIdentityFixture } from "./hash-fixtures.js";
 export { WorkspaceReadModelTest } from "./observed/__fixtures__/test-layer.js";
 export { makeWorkspaceReadModel } from "./observed/service.js";

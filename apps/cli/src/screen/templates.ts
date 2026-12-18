@@ -55,7 +55,7 @@ const nextDoc = (next: NextActions | undefined): Lines => {
  * ledger and whatever the ledger carries, the conditions it reports about
  * those units, its verdict, and `Next`.
  */
-export interface OperationResult {
+export interface OperationResultView {
   /** Absent where there is no ledger, or quiet leaves the narration out. */
   readonly title?: Lines;
   readonly body: Lines;
@@ -68,7 +68,7 @@ export interface OperationResult {
   readonly next?: NextActions;
 }
 
-export const operationResultDoc = (result: OperationResult): Lines => [
+export const operationResultDoc = (result: OperationResultView): Lines => [
   ...(result.title ?? []),
   ...(result.verdictFirst ? result.verdict : []),
   ...result.body,

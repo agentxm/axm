@@ -18,21 +18,21 @@ type _CellR<T> = T extends Effect.Effect<infer _A, infer _E, infer R> ? R : neve
 const _program = Effect.gen(function* () {
   const p = yield* makeWorkspaceReadModel("project");
   yield* p.skills.declared;
-  yield* p.skills.resolved;
-  yield* p.skills.actual;
-  yield* p.skills.installed;
+  yield* p.skills.locked;
+  yield* p.skills.observed;
+  yield* p.skills.records;
   yield* p.skills.byName("example");
   yield* p.skills.declaredByName("example");
   yield* p.mcpServers.connections(undefined);
-  yield* p.mcpServers.actual;
+  yield* p.mcpServers.observed;
   yield* p.mcpServers.declared;
-  yield* p.subagents.installed;
+  yield* p.subagents.records;
   yield* p.subagents.byName("example");
   yield* p.subagents.declaredByName("example");
-  yield* p.rules.installed;
+  yield* p.rules.records;
   yield* p.rules.byName("example");
   yield* p.rules.declaredByName("example");
-  yield* p.packs.installed;
+  yield* p.packs.records;
   yield* p.packs.byName("example");
   yield* p.packs.declaredByName("example");
   yield* p.agents.list;

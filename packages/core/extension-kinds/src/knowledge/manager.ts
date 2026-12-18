@@ -76,7 +76,7 @@ import {
   requireCompleteContributors,
   KNOWLEDGE_REGION_OWNER,
   knowledgeRegionGeneration,
-  projectionUnitPathOfEntry,
+  managedOutputPathOfEntry,
   reconcileKnowledgeDiscovery,
   type KnowledgeDiscoveryBundle,
   resolveInstructionsConfig,
@@ -88,7 +88,7 @@ import {
   withHandedProjectionObservations,
   handedOverCanonicalObservation,
   type NativeRegionSource,
-  type ProjectionUnitObservation,
+  type ManagedOutputObservation,
 } from "@agentxm/workspace-kernel/projection";
 import type { SourceHash } from "@agentxm/extension-model/unstable/sources/source-hash";
 import {
@@ -691,7 +691,7 @@ export const KnowledgeManagerLive = Layer.effect(
       Effect.gen(function* () {
         // Reading the rows decodes the lockfile, so a newer lockfile refuses
         // before any region is written.
-        const recorded = yield* accepted.projectionRows("knowledge");
+        const recorded = yield* accepted.managedOutputRows("knowledge");
         return yield* provide(
           reconcileKnowledgeDiscovery({
             scopeRoot: baseDir,
@@ -734,7 +734,7 @@ export const KnowledgeManagerLive = Layer.effect(
       result: Effect.Success<ReturnType<typeof runKnowledgeProjectionAdapter>>,
       contributors: ReadonlyArray<KnowledgeDiscoveryBundle>,
       instructionsTarget: { readonly path: string },
-    ): ProjectionUnitObservation => ({
+    ): ManagedOutputObservation => ({
       unitId: "knowledge:discovery-region",
       nativeLocations: result.nativeLocations,
       path: `${instructionsTarget.path}#knowledge`,
@@ -846,7 +846,7 @@ export const KnowledgeManagerLive = Layer.effect(
         instructionsTarget.enabled,
       );
       // Only reads separate the target's admission from its key.
-      const target = yield* projectionUnitPathOfEntry(
+      const target = yield* managedOutputPathOfEntry(
         baseDir,
         instructionsTarget.declaredPath,
         entryPath,

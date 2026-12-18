@@ -124,7 +124,7 @@ describe("Sync removes obsolete storage-root links", () => {
             // incomplete package cannot establish authority to retire source bytes.
             expect(repeated).toMatchObject({
               _tag: "Resolved",
-              resolution: { units: [{ id: "maintenance:retirement", state: "blocked" }] },
+              operationResult: { units: [{ id: "maintenance:retirement", state: "blocked" }] },
             });
             expect(workspace.snapshot()).toEqual(after);
           }),

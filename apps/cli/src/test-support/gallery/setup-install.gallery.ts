@@ -1,3 +1,4 @@
+import { selectionSummaryDoc } from "../../cli-runtime/extension-selection-interaction-live.js";
 import { installDestinations, verdictDoc } from "../../operation-view.js";
 import { workspaceChangesDoc } from "../../root/init/view.js";
 import { installationSummaryDoc } from "../../root/shared/install-review.js";
@@ -16,14 +17,14 @@ import { galleryModule } from "./fixture.js";
 
 // Settled answers only. The PTY journey exercises the live Effect prompts.
 const controls: FormatLine = (style, indent) => {
-  const theme = promptTheme(style.colors, style.glyphs === asciiGlyphs);
+  const theme = promptTheme(style.colors, style.glyphs === asciiGlyphs, style.palette);
   return textFormat.multiSelectHelp(theme.arrowUp + theme.arrowDown)(style, indent);
 };
 
 const answer =
   (question: string, value: string): FormatLine =>
   (style, indent) => {
-    const theme = promptTheme(style.colors, style.glyphs === asciiGlyphs);
+    const theme = promptTheme(style.colors, style.glyphs === asciiGlyphs, style.palette);
     return textFormat.paragraph({
       text: [
         { text: theme.tick, tone: "ok" },
@@ -43,7 +44,7 @@ export default galleryModule({
   name: "setup-install",
   doc: [
     ...discoveryDoc(`Resolved ${source}`),
-    ...discoveryDoc("Found 27 skills across 2 categories"),
+    ...selectionSummaryDoc([{ type: "skill", size: 27 }], 2),
     textFormat.blank,
     controls,
     answer("Select skills", "code-review"),

@@ -5,6 +5,22 @@ import * as Stdio from "effect/Stdio";
 import * as Option from "effect/Option";
 import * as ConfigProvider from "effect/ConfigProvider";
 import { asciiGlyphs, unicodeGlyphs } from "./glyphs.js";
+import type { Palette } from "./identity.js";
+
+// A truecolor terminal can have either background. Never query stdin or guess
+// from the application name. Only use conventional black/white background hints.
+const paletteFor = (env: NodeJS.ProcessEnv): Palette => {
+  const theme = env["AXM_THEME"];
+  const force = env["FORCE_COLOR"];
+  if (theme === "ansi" || force === "1" || force === "2") return "ansi";
+  if (theme === "dark" || theme === "light") return theme;
+  const truecolor = force === "3" || /^(truecolor|24bit)$/iu.test(env["COLORTERM"] ?? "");
+  if (!truecolor) return "ansi";
+  const background = env["COLORFGBG"]?.split(";").at(-1);
+  if (background === "0") return "dark";
+  if (background === "7" || background === "15") return "light";
+  return "ansi";
+};
 
 // Effect checks stdout. AXM sends questions and diagnostics to stderr, which
 // may be a different terminal or a pipe. Never send escapes into either pipe.
@@ -33,6 +49,8 @@ const outputPolicy = (env: NodeJS.ProcessEnv) =>
       force !== "" &&
       (!ciEnabled(env["CI"]) || force !== undefined);
     return {
+      palette: paletteFor(env),
+      emoji: !ascii && !ciEnabled(env["CI"]) && axmBooleanEnabled(env["AXM_EMOJI"], true),
       colors: {
         stdout: allowColor && stdout.canColor && (yield* stdio.stdoutIsTerminal),
         stderr: allowColor && stderr.canColor && (yield* stdio.stderrIsTerminal),
@@ -54,12 +72,18 @@ export const terminalPolicy = Effect.all({
   LC_CTYPE: variable("LC_CTYPE"),
   LANG: variable("LANG"),
   AXM_ASCII: variable("AXM_ASCII"),
+  AXM_EMOJI: variable("AXM_EMOJI"),
+  AXM_THEME: variable("AXM_THEME"),
+  COLORFGBG: variable("COLORFGBG"),
+  COLORTERM: variable("COLORTERM"),
   CI: variable("CI"),
 }).pipe(
   Effect.flatMap(outputPolicy),
   Effect.catchTag("ConfigError", () =>
     Effect.succeed({
       colors: { stdout: false, stderr: false },
+      palette: "ansi" as const,
+      emoji: false,
       glyphs: asciiGlyphs,
       interactive: false,
     }),

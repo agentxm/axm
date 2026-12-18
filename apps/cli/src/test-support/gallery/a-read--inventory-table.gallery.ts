@@ -65,7 +65,29 @@ const aReadInventoryTable: Lines = listDoc({
   ],
 });
 
-export default galleryModule({
-  name: "a-read--inventory-table",
-  doc: aReadInventoryTable,
+/** Seven types share a table. Several rows repeat the same pack owner. */
+const reviewKit = "@acme/packs/review-kit";
+const member = { management: "implicit", packOrigins: [reviewKit] } as const;
+const families = listDoc({
+  filter: "all",
+  items: [
+    item("@acme/knowledge/team-guide", "knowledge", { version: "2.3.0" }),
+    item(reviewKit, "pack", { version: "2.1.0", activeMemberCount: 6 }),
+    item("@acme/rules/public-apis", "rule", member),
+    item("@acme/skills/code-review", "skill", { ...member, version: "1.4.0" }),
+    item("@acme/skills/review-tests", "skill", member),
+    item("@acme/skills/triage", "skill", { ...member, version: "2.0.1" }),
+    item("@acme/skills/release-notes", "skill"),
+    item("@acme/subagents/reviewer", "subagent", { ...member, version: "0.9.0" }),
+    item("@acme/hooks/check-diff", "hook", member),
+    item("github", "mcp-server", { source: { kind: "path", locator: "./github" } }),
+  ].map((entry) => ({
+    ...entry,
+    agents: { configured: ["claude-code", "codex"], observed: [] },
+  })),
 });
+
+export default galleryModule(
+  { name: "a-read--inventory-table", doc: aReadInventoryTable },
+  { name: "a-read--extension-families", doc: families },
+);

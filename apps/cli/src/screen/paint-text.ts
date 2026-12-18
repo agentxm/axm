@@ -73,11 +73,15 @@ export const paragraph =
 export const headline =
   ({ tone, text, verdict, aside }: HeadlineOptions): FormatLine =>
   (style, indent) => {
-    const mark = verdict === true ? undefined : statusGlyph(tone, style.glyphs);
+    const festive =
+      style.emoji &&
+      (tone === "ok" || tone === "info") &&
+      typeof text !== "string" &&
+      text[0]?.icon !== undefined;
+    const mark = verdict === true || festive ? undefined : statusGlyph(tone, style.glyphs);
     const title = paintPrefixed(verdict === true ? bold(text) : text, style, {
       indent,
-      first:
-        mark === undefined ? "" : gutter(style.interactive ? paintValue(mark, style, tone) : mark),
+      first: mark === undefined ? "" : gutter(paintValue(mark, style, tone)),
       tone,
     });
     if (aside === undefined) return title;

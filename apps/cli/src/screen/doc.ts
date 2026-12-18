@@ -1,7 +1,9 @@
 import type { ResolvedStyle } from "./paint-kit.js";
+import type { InstallableExtensionType } from "@agentxm/extension-model/unstable/extensions/installable-types";
 import type { SuggestedAction } from "@agentxm/registry-protocol/unstable/suggested-action";
 
 export type Tone = "neutral" | "ok" | "warn" | "error" | "info" | "dim";
+export type Moment = "welcome" | "initialized" | "published" | "current";
 
 /** A tone that carries a status glyph; `neutral` and `dim` carry none. */
 export type Status = Exclude<Tone, "neutral" | "dim">;
@@ -21,16 +23,9 @@ type LiveMark = "working" | "waiting";
 export type Mark = Change | Status | LiveMark;
 
 /**
- * A category colour, one of the terminal's standard colours, that tells
- * like things apart without saying anything about how they went — such as an
- * extension's type in an inventory. A span's `tone` wins over its tint.
- */
-export type Tint = "green" | "yellow" | "blue" | "magenta" | "cyan";
-
-/**
  * What a span's text is, so every command shows the same kind of value the
- * same way: a `command` a person runs is tinted and never broken, a `url` is
- * never broken and becomes a terminal hyperlink where colour is on, an
+ * same way. A `command` or `url` uses the action color and stays in one piece.
+ * A `url` also becomes a terminal hyperlink where color is on. An
  * `identifier` such as a one-time code or request ID is never broken, and a
  * `path` wraps at its separators. The formatter derives the styling; a view
  * names only the kind.
@@ -41,7 +36,9 @@ export interface Span {
   readonly text: string;
   readonly kind?: SpanKind;
   readonly tone?: Tone;
-  readonly tint?: Tint;
+  readonly extension?: InstallableExtensionType;
+  /** Optional decoration resolved before wrapping, never part of the value. */
+  readonly icon?: InstallableExtensionType | Moment;
   readonly bold?: boolean;
   readonly link?: string;
   /**
@@ -221,10 +218,6 @@ export const isCopyableSpan = (span: Span): boolean =>
 /** The link a span carries: its own, or a URL's text. */
 export const spanLink = (span: Span): string | undefined =>
   span.link ?? (span.kind === "url" ? span.text : undefined);
-
-/** The tint a span paints in: its own, or a command's. */
-export const spanTint = (span: Span): Tint | undefined =>
-  span.tint ?? (span.kind === "command" ? "cyan" : undefined);
 
 export const plain = (value: Text): string =>
   typeof value === "string" ? value : value.map((span) => span.text).join("");

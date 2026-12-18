@@ -4,13 +4,14 @@ import type { ExtensionListDocument } from "@agentxm/workspace-features/inspecti
 import { defineSpecification } from "@agentxm/specification-metadata";
 
 import { paintText } from "../../screen/paint-text.js";
+import { stripTerminalFormatting } from "../../screen/width.js";
 import { listDoc } from "./view.js";
 
 export const specification = defineSpecification({
   requirement: "cli/list/human-inventory-states-each-row",
   title: "The inventory separates management from operational status",
   statement:
-    "Root and type-specific human inventories shall open with the selection count and shared agent display names, grouping by type when listing multiple types. They shall retain full extension identities and type-specific details. A type or agent selection with no matches shall name the selection and offer a broader inventory, while an uninitialized project shall offer initialization. Management shall name the contributing pack, qualifying ambiguous names by publisher, retaining direct declarations and summarizing additional packs as +N until expanded with --verbose. Pack rows shall show active member counts or identify unknown counts. With --by-pack, AXM shall group members under each contributing pack, separate direct-only declarations, and count shared items once in the summary. Each row shall identify management separately from missing, unknown, disabled or unexpected installations. Unknown presence alone shall neither count as detected drift nor prompt a repair. A table with no such exceptions shall omit Status. Ordinary source labels shall name the registry without repeating the identity except where a local MCP connection must identify its source. Verbose output shall recover optional details hidden by terminal width. AXM shall offer bundled recovery for the missing bundled AXM skill and axm lint for other local problems it explains. An unpinned GitHub source may show its repository when the extension name identifies its subpath. Verbose output shall retain the complete locator.",
+    "Root and type-specific human inventories shall open with the selection count and shared agent display names, grouping by type when listing multiple types. They shall retain full extension identities and type-specific details. Styled inventories shall emphasize each type heading once, subdue group counts, identifier prefixes and management details, and omit icons that would stand alone above a pack reference. A type or agent selection with no matches shall name the selection and offer a broader inventory, while an uninitialized project shall offer initialization. Management shall name the contributing pack, qualifying ambiguous names by publisher, retaining direct declarations and summarizing additional packs as +N until expanded with --verbose. Pack rows shall show active member counts or identify unknown counts. With --by-pack, AXM shall group members under each contributing pack, separate direct-only declarations, and count shared items once in the summary. Each row shall identify management separately from missing, unknown, disabled or unexpected installations. Unknown presence alone shall neither count as detected drift nor prompt a repair. A table with no such exceptions shall omit Status. Ordinary source labels shall name the registry without repeating the identity except where a local MCP connection must identify its source. Verbose output shall recover optional details hidden by terminal width. AXM shall offer bundled recovery for the missing bundled AXM skill and axm lint for other local problems it explains. An unpinned GitHub source may show its repository when the extension name identifies its subpath. Verbose output shall retain the complete locator.",
   class: "functional",
   role: "experience",
   goals: ["workspace-intent-fidelity", "actionable-diagnostics"],
@@ -101,6 +102,32 @@ describe("A person's inventory states each row", () => {
         ...(status ? [status] : []),
       ]);
     }
+  });
+
+  it("keeps pack references and counts secondary to names and warnings", () => {
+    const text = paintText(doc, { width: 160, colors: true, palette: "ansi", emoji: true }).join(
+      "\n",
+    );
+    expect(text.match(/⚡/gu)).toHaveLength(1);
+    expect(text).toContain("\u001b[2m(5)\u001b[0m");
+    expect(text).toContain("\u001b[2m@acme/skills/\u001b[0mreview");
+    expect(text).toContain("\u001b[2maudit\u001b[0m");
+    expect(text).toContain("\u001b[33mmissing\u001b[0m");
+  });
+
+  it("keeps a long pack heading intact without stranding its icon on a separate line", () => {
+    const pack = "@acme/packs/launch-platform-maintenance";
+    const byPack = listDoc({
+      filter: "all",
+      byPack: true,
+      items: [item("@acme/skills/check", { management: "implicit", packOrigins: [pack] })],
+    });
+    const render = (width: number) =>
+      paintText(byPack, { width, colors: true, emoji: true }).map(stripTerminalFormatting);
+    expect(render(80)).toContain(`📦 ${pack}`);
+    const narrow = render(40);
+    expect(narrow).toContain(pack);
+    expect(narrow).not.toContain("📦");
   });
 
   it("distinguishes connections to the same MCP source and targets the missing one", () => {
@@ -225,6 +252,10 @@ describe("A person's inventory states each row", () => {
       /No hook extensions match Claude Code[\s\S]+axm hooks list/u,
     );
     expect(render("no-workspace")).toMatch(/No AXM workspace[\s\S]+axm init/u);
+    const empty = listDoc({ filter: "all", items: [], emptyState: "empty-project" });
+    expect(paintText(empty, { width: 80, colors: false }).join("\n")).toMatch(
+      /axm discover\s+Find your first extension/u,
+    );
   });
 
   it("recovers source and varying observed agents in verbose output at the same width", () => {

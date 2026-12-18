@@ -3,7 +3,8 @@ import { Prompt } from "effect/cli";
 import * as Terminal from "effect/Terminal";
 import { keyHints, paintText } from "../paint-text.js";
 import { asciiGlyphs, unicodeGlyphs } from "../glyphs.js";
-import { truncateLine } from "../width.js";
+import { RESET, spaces } from "../paint-kit.js";
+import { displayRows, displayWidth, truncateLine } from "../width.js";
 
 interface ActionRow<A extends string> {
   readonly title: string;
@@ -40,21 +41,33 @@ export const actionList = <A extends string>(title: string, rows: ReadonlyArray<
         ],
         { width, colors: false, glyphs: ascii ? asciiGlyphs : unicodeGlyphs },
       );
+      const selected = rows[state.cursor];
+      if (!selected) return "";
+      const action = (index: number, row: ActionRow<A>) =>
+        (state.choices[index] ?? row.recommended).padEnd(7);
+      const focus = `${theme.pointer} ${action(state.cursor, selected)} `;
+      const accent =
+        theme.colors && theme.primaryColor ? theme.primaryColor + focus + RESET : focus;
       const available = Math.max(1, height - hints.length);
-      const limit = Math.max(1, available - 2);
+      // Reveal the full subject when it fits without displacing the heading, detail or keys.
+      const inset = displayWidth(focus);
+      const subject = width > inset ? displayRows(selected.title, width - inset) : [];
+      const expand = subject.length > 1 && subject.length + 2 <= available;
+      const limit = Math.max(1, available - 2 - (expand ? subject.length - 1 : 0));
       const start = Math.max(
         0,
         Math.min(rows.length - limit, state.cursor - Math.floor(limit / 2)),
       );
-      const selected = rows[state.cursor];
       const lines = [
         ...(available < 2 ? [] : [`${title} (${String(state.cursor + 1)}/${String(rows.length)})`]),
-        ...rows.slice(start, start + limit).map((row, offset) => {
+        ...rows.slice(start, start + limit).flatMap((row, offset) => {
           const index = start + offset;
-          const action = state.choices[index] ?? row.recommended;
-          return `${index === state.cursor ? theme.pointer : " "} ${action.padEnd(7)} ${row.title}  ${row.detail}`;
+          if (index === state.cursor && expand)
+            return subject.map((part, i) => (i === 0 ? accent : spaces(inset)) + part);
+          const prefix = index === state.cursor ? accent : `  ${action(index, row)} `;
+          return [`${prefix}${row.title}  ${row.detail}`];
         }),
-        ...(available < 3 || !selected ? [] : [selected.detail]),
+        ...(available < 3 ? [] : [selected.detail]),
       ];
       return [...lines.map((line) => truncateLine(line, width, theme.ellipsis)), ...hints].join(
         "\n",

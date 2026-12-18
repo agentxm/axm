@@ -30,6 +30,7 @@ import { promptRequired, type InteractiveGuard } from "./ask/ask.js";
 import { parkedOnWait, runWait, type WaitSurface } from "./wait/run.js";
 import type { WaitActions, WaitView } from "./wait/wait.js";
 import type { Lines } from "./doc.js";
+import type { Palette } from "./identity.js";
 
 import * as Duration from "effect/Duration";
 import { progressActivity, progressTransitionDoc } from "./progress-view.js";
@@ -93,6 +94,8 @@ interface Destination extends Channels {
   readonly interactive: boolean;
   readonly quiet: boolean;
   readonly colors: { readonly stdout: boolean; readonly stderr: boolean };
+  readonly palette: Palette;
+  readonly emoji: boolean;
   readonly glyphs: Glyphs;
   readonly terminal: Option.Option<Terminal.Terminal>;
   readonly promptTheme: Prompt.Theme;
@@ -115,6 +118,8 @@ export const outputState = (options: {
   readonly interactive?: boolean;
   readonly quiet?: boolean;
   readonly colors?: Destination["colors"];
+  readonly palette?: Palette;
+  readonly emoji?: boolean;
   readonly glyphs?: Glyphs;
 }) =>
   Layer.effect(
@@ -133,8 +138,10 @@ export const outputState = (options: {
         interactive: options.interactive ?? true,
         quiet: options.quiet === true,
         colors,
+        palette: options.palette ?? "ansi",
+        emoji: options.emoji === true && !machine && !options.quiet,
         glyphs,
-        promptTheme: promptTheme(colors.stderr, glyphs === asciiGlyphs),
+        promptTheme: promptTheme(colors.stderr, glyphs === asciiGlyphs, options.palette),
         terminal: yield* Effect.serviceOption(Terminal.Terminal),
         facts: Effect.map(size, (dimensions) => ({ ...dimensions, stdoutIsTTY, stderrIsTTY })),
         written: yield* Ref.make(false),
@@ -221,23 +228,25 @@ const writeJson = (out: Destination, content: string) =>
     ),
   );
 
-const render = (out: Destination, doc: Lines, stream: "stdout" | "stderr") =>
+export const outputStyle = (out: Destination, stream: "stdout" | "stderr") =>
   Effect.gen(function* () {
     const facts = yield* out.facts;
     const verbosity = yield* Effect.serviceOption(Verbosity);
     const isTTY = stream === "stdout" ? facts.stdoutIsTTY : facts.stderrIsTTY;
-    return ensureNewline(
-      textFormat
-        .paintText(doc, {
-          width: streamPaintWidth(isTTY, stream === "stdout" ? facts.stdoutColumns : facts.columns),
-          colors: out.colors[stream],
-          verbose: Option.exists(verbosity, (level) => level.isAtLeast("verbose")),
-          interactive: isTTY && out.interactive && !out.quiet,
-          glyphs: out.glyphs,
-        })
-        .join("\n"),
-    );
-  }).pipe(
+    return {
+      width: streamPaintWidth(isTTY, stream === "stdout" ? facts.stdoutColumns : facts.columns),
+      colors: out.colors[stream],
+      palette: out.palette,
+      emoji: out.emoji && isTTY,
+      verbose: Option.exists(verbosity, (level) => level.isAtLeast("verbose")),
+      interactive: isTTY && out.interactive && !out.quiet,
+      glyphs: out.glyphs,
+    };
+  });
+
+const render = (out: Destination, doc: Lines, stream: "stdout" | "stderr") =>
+  outputStyle(out, stream).pipe(
+    Effect.map((style) => ensureNewline(textFormat.paintText(doc, style).join("\n"))),
     withWork("axm.cli.render", {
       attributes: {
         "axm.output.channel": stream,

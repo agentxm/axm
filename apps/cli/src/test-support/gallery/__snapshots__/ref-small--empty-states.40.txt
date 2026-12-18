@@ -2,4 +2,4 @@ No extensions installed in this project
 
 Next
      axm discover
-       Find recommended extensions
+       Find your first extension

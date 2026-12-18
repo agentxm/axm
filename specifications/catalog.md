@@ -863,7 +863,7 @@ People and agents can understand invalid workspace state and recover it through 
 
 - Requirement: `cli/interactions-retain-context-and-disposition`
 - Owner: `cli`
-- Statement: AXM shall preserve review and required-action context, including proposed admissions under release-age exemptions, before interaction controls, append each accepted answer or cancellation and each wait's truthful disposition, and keep input and foreground ownership exclusive while other observed work advances or settles. When a multi-select is cancelled, AXM shall replace its controls, hints and validation messages with one muted line naming the question and stating that it was cancelled. In normal interactive installs, AXM shall separate discovery, selection, review and outcome with one blank line between groups, keep keyboard hints beside their prompt, and align destination paths beneath the install summary.
+- Statement: AXM shall preserve review and required-action context, including proposed admissions under release-age exemptions, before interaction controls, append each accepted answer or cancellation and each wait's truthful disposition, and keep input and foreground ownership exclusive while other observed work advances or settles. When a multi-select is cancelled, AXM shall replace its controls, hints and validation messages with one muted line naming the question and stating that it was cancelled. In a migration review AXM shall mark the focused action with a pointer and a color accent when enabled, and show its full extension name whenever space permits alongside the heading, detail and keys. In normal interactive installs, AXM shall separate discovery, selection, review and outcome with one blank line between groups, keep keyboard hints beside their prompt, and align destination paths beneath the install summary.
 - Class: human-factors
 - Role: experience
 - Product goals: `actionable-diagnostics`, `safe-repetition`
@@ -871,6 +871,20 @@ People and agents can understand invalid workspace state and recover it through 
 - Methods: example
 - Derived from: `cli/output-preserves-committed-history`
 - Source: [`apps/cli/src/screen/interactions-retain-context-and-disposition.spec.ts`](../apps/cli/src/screen/interactions-retain-context-and-disposition.spec.ts)
+
+##### Friendly terminal milestones reflect the actual outcome
+
+- Requirement: `cli/milestones-reflect-outcomes`
+- Owner: `cli`
+- Statement: With emoji enabled, AXM shall greet a person starting interactive workspace setup and reserve celebratory marks for confirmed new workspaces, newly published releases and unchanged update selections, withholding them from quiet output, previews, warnings and incomplete outcomes.
+- Class: human-factors
+- Role: experience
+- Product goals: `actionable-diagnostics`
+- Boundary: memory; selection: per-change
+- Boundary rationale: The rendered human views decide how to present the supplied setup, publication and operation outcomes.
+- Methods: example
+- Derived from: `cli/operation-review-reports-proposals`, `cli/quiet-keeps-actionable-results`
+- Source: [`apps/cli/src/milestones-reflect-outcomes.spec.ts`](../apps/cli/src/milestones-reflect-outcomes.spec.ts)
 
 ##### CLI output preserves the story already told
 
@@ -2192,6 +2206,21 @@ People and agents can find, install, update, and remove reusable extensions acro
 
 #### Human factors
 
+##### Extension headings keep distinct identities and legible labels
+
+- Requirement: `cli/extension-identities-stay-readable`
+- Owner: `cli`
+- Statement: AXM shall retain explicit text labels for the seven extension types, use distinct heading icons and colors in expressive output, mark the type within mixed operation and publication identifiers without repeating icons per row, keep terminal inks at 4.5:1 contrast or higher on their reference backgrounds and give warnings and errors precedence over decorative styling.
+- Class: human-factors
+- Role: experience
+- Product goals: `extension-adoption`, `actionable-diagnostics`
+- Boundary: memory; selection: per-change
+- Boundary rationale: The renderer emits terminal text and color values without a device.
+- Methods: example
+- Derived from: `cli/terminal-decoration-follows-the-destination`
+- Assumptions: The dark and light reference backgrounds are #161616 and #ffffff.
+- Source: [`apps/cli/src/screen/extension-identities-stay-readable.spec.ts`](../apps/cli/src/screen/extension-identities-stay-readable.spec.ts)
+
 ##### Choosing what to install from a source is one question
 
 - Requirement: `cli/install/source-selection-is-one-question`
@@ -2207,6 +2236,20 @@ People and agents can find, install, update, and remove reusable extensions acro
 - Open questions: How should the question show an extension the workspace already desires, directly or through a Pack?
 - Limitation: The scripted terminal replays keys through the production prompt. These examples do not establish behavior with a remote Git source. Retires when: Exercise source selection against a remote Git fixture.
 - Source: [`apps/cli/src/root/install/source-selection-is-one-question.spec.ts`](../apps/cli/src/root/install/source-selection-is-one-question.spec.ts)
+
+##### Decoration respects each destination and the user's terminal preferences
+
+- Requirement: `cli/terminal-decoration-follows-the-destination`
+- Owner: `cli`
+- Statement: AXM shall decorate human headings on color terminals with the terminal palette or a selected light or dark truecolor palette, adding emoji only in Unicode output outside CI and quiet mode unless disabled independently with AXM_EMOJI.
+- Class: human-factors
+- Role: experience
+- Product goals: `extension-adoption`, `actionable-diagnostics`
+- Boundary: memory; selection: per-change
+- Boundary rationale: Recording streams supply terminal facts to the production policy and renderer.
+- Methods: decision-table
+- Derived from: `cli/ascii-human-output-preserves-content`, `cli/non-tty-output-is-plain-and-unpadded`
+- Source: [`apps/cli/src/screen/terminal-decoration-follows-the-destination.spec.ts`](../apps/cli/src/screen/terminal-decoration-follows-the-destination.spec.ts)
 
 ### Goal: knowledge-access
 
@@ -2248,7 +2291,7 @@ People and agents can discover concepts, commands, and contracts from the surfac
 
 - Requirement: `cli/help/groups-type-commands-by-purpose`
 - Owner: `cli`
-- Statement: Each extension type shall present management before authoring, order the shared management commands as install, update, uninstall, list, show, check, enable, and disable, then its additional management commands, and order authoring as new, import when supported, additional authoring commands, and publish. Human and machine help shall preserve these groups and order.
+- Statement: Each extension type shall present management before authoring, order the shared management commands as install, update, uninstall, list, show, check, enable, and disable, then its additional management commands, and order authoring as new, import when supported, additional authoring commands, and publish. Human and machine help shall preserve these groups and order. Expressive root help shall identify the seven type commands with their extension headings while keeping command names undecorated in machine help.
 - Class: functional
 - Role: experience
 - Product goals: `knowledge-access`, `extension-adoption`
@@ -5213,7 +5256,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 
 - Requirement: `cli/list/human-inventory-states-each-row`
 - Owner: `cli`
-- Statement: Root and type-specific human inventories shall open with the selection count and shared agent display names, grouping by type when listing multiple types. They shall retain full extension identities and type-specific details. A type or agent selection with no matches shall name the selection and offer a broader inventory, while an uninitialized project shall offer initialization. Management shall name the contributing pack, qualifying ambiguous names by publisher, retaining direct declarations and summarizing additional packs as +N until expanded with --verbose. Pack rows shall show active member counts or identify unknown counts. With --by-pack, AXM shall group members under each contributing pack, separate direct-only declarations, and count shared items once in the summary. Each row shall identify management separately from missing, unknown, disabled or unexpected installations. Unknown presence alone shall neither count as detected drift nor prompt a repair. A table with no such exceptions shall omit Status. Ordinary source labels shall name the registry without repeating the identity except where a local MCP connection must identify its source. Verbose output shall recover optional details hidden by terminal width. AXM shall offer bundled recovery for the missing bundled AXM skill and axm lint for other local problems it explains. An unpinned GitHub source may show its repository when the extension name identifies its subpath. Verbose output shall retain the complete locator.
+- Statement: Root and type-specific human inventories shall open with the selection count and shared agent display names, grouping by type when listing multiple types. They shall retain full extension identities and type-specific details. Styled inventories shall emphasize each type heading once, subdue group counts, identifier prefixes and management details, and omit icons that would stand alone above a pack reference. A type or agent selection with no matches shall name the selection and offer a broader inventory, while an uninitialized project shall offer initialization. Management shall name the contributing pack, qualifying ambiguous names by publisher, retaining direct declarations and summarizing additional packs as +N until expanded with --verbose. Pack rows shall show active member counts or identify unknown counts. With --by-pack, AXM shall group members under each contributing pack, separate direct-only declarations, and count shared items once in the summary. Each row shall identify management separately from missing, unknown, disabled or unexpected installations. Unknown presence alone shall neither count as detected drift nor prompt a repair. A table with no such exceptions shall omit Status. Ordinary source labels shall name the registry without repeating the identity except where a local MCP connection must identify its source. Verbose output shall recover optional details hidden by terminal width. AXM shall offer bundled recovery for the missing bundled AXM skill and axm lint for other local problems it explains. An unpinned GitHub source may show its repository when the extension name identifies its subpath. Verbose output shall retain the complete locator.
 - Class: functional
 - Role: experience
 - Product goals: `workspace-intent-fidelity`, `actionable-diagnostics`

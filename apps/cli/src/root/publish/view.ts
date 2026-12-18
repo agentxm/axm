@@ -11,6 +11,7 @@ import {
   NOT_TRIED,
   bytes,
   count,
+  extensionName,
   suggestionsDoc,
   ABSENT,
   PROSE_SEPARATOR,
@@ -344,7 +345,7 @@ const placedRow = (
   return {
     mark: markOf(placed.standing),
     cells: [
-      identity(placed.item),
+      extensionName(identity(placed.item), "auto"),
       placed.item.version ?? ABSENT,
       wordOf(placed.standing, mode),
       detailOf(placed.item, placed.standing, mode, placed.setItem),
@@ -362,7 +363,7 @@ const placedRow = (
 const decisionRow = (decision: PublishSelectionDecision): LedgerRow => ({
   mark: "unchanged",
   cells: [
-    decision.id,
+    extensionName(decision.id, "auto"),
     ABSENT,
     publishOutcome("skipped"),
     joined([
@@ -569,10 +570,19 @@ export const publishDoc = (
       ? []
       : publishLedger(placed, omitted, result.mode, detailed);
   const preview = result.mode === "preview";
+  const conditions = attentionDoc(result);
+  const published =
+    !quiet &&
+    !preview &&
+    options.exitCode === 0 &&
+    verdict.tone === "ok" &&
+    conditions.length === 0 &&
+    placed.some(({ standing }) => standing === "published");
   const settled = verdictDoc({
     ledger: ledger.length > 0,
     tone: verdict.tone,
     verdict: verdict.verdict,
+    ...(published ? { moment: "published" } : {}),
     aside: verdict.aside,
     ...(verdict.reason === undefined ? {} : { reason: verdict.reason }),
     ...(verdict.blocked === undefined ? {} : { blocked: verdict.blocked }),
@@ -614,7 +624,7 @@ export const publishDoc = (
               ],
             }),
           ),
-          ...(needsAttention ? attentionDoc(result) : []),
+          ...(needsAttention ? conditions : []),
           ...(needsAttention ? next : []),
         ];
   }
@@ -622,7 +632,7 @@ export const publishDoc = (
     title: ledger.length === 0 ? [] : publishTitleDoc(result),
     body: ledger,
     verdictFirst: true,
-    conditions: attentionDoc(result),
+    conditions,
     verdict: settled,
     after:
       preview && options.exitCode === 0 && !detailed && ledger.length > 0 && omitted.length === 0

@@ -275,6 +275,7 @@ export const handleInit = Effect.fn("Init.handle")(function* (args: HandleInitAr
           screen,
           initTitleDoc({
             preview: args.preview === true,
+            welcome: !nonInteractive && !args.yes,
             where: formatDisplayPath(path, path.dirname(prepared.settingsPath)),
             scope: args.scope,
           }),

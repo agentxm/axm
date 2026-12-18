@@ -14,9 +14,11 @@ import {
   artifactChangeMark,
   blockingClass,
   capitalized,
+  celebration,
   count,
   disposition,
   emphatic,
+  extensionName,
   fragment,
   invocation,
   pathSpan,
@@ -414,7 +416,7 @@ const withdrawalRows = (
     {
       mark: "remove",
       cells: [
-        pack.pack,
+        extensionName(pack.pack, "auto"),
         "",
         pack.registrationOnly ? (settled ? "unregistered" : "unregister") : remove,
         pack.registrationOnly ? "Keep package content" : "",
@@ -433,12 +435,12 @@ const withdrawalRows = (
     ...pack.removedMembers.map((name): LedgerRow => ({
       depth: 1,
       mark: "remove",
-      cells: [name, "", remove, ""],
+      cells: [extensionName(name, "auto"), "", remove, ""],
     })),
     ...pack.retainedMembers.map((name): LedgerRow => ({
       depth: 1,
       mark: "unchanged",
-      cells: [name, "", settled ? "kept" : "keep", "Still required"],
+      cells: [extensionName(name, "auto"), "", settled ? "kept" : "keep", "Still required"],
     })),
   ]);
 };
@@ -451,7 +453,7 @@ const membershipChildren = (artifact: JobStepArtifact | undefined): Lines => {
       rows: artifact.packMembership.members.map((member) => ({
         mark: member.before === null ? "create" : member.after === null ? "remove" : "update",
         cells: [
-          member.member,
+          extensionName(member.member, "auto"),
           member.before === null
             ? member.after
             : member.after === null
@@ -795,7 +797,7 @@ const withMemberRows = (
         depth: 1,
         mark: artifactChangeMark(change),
         cells: [
-          member.label,
+          extensionName(member.label, "auto"),
           versionCell(member.artifact),
           phase === "plan" ? plannedArtifactChange(change) : artifactChange(change),
           detailCell(member.artifact, [], saidOnce),
@@ -835,7 +837,7 @@ const resultRow = (
   dispositionSaidOnce: boolean,
   saidOnce: SaidOnce,
 ): LedgerRow => {
-  const name = unit.artifact?.packMembership?.pack ?? unit.label;
+  const name = extensionName(unit.artifact?.packMembership?.pack ?? unit.label, "auto");
   const version = versionCell(unit.artifact);
   const row = ((): LedgerRow => {
     switch (settlement._tag) {
@@ -936,7 +938,7 @@ const planRows = (
     {
       mark,
       cells: [
-        artifact?.packMembership?.pack ?? unit.label,
+        extensionName(artifact?.packMembership?.pack ?? unit.label, "auto"),
         versionCell(artifact),
         word,
         detailCell(
@@ -1680,9 +1682,7 @@ export const operationDoc = (
           ),
         ];
   const recoveries = resolution.recovery?.entries ?? [];
-
-  return operationResultDoc({
-    verdictFirst: true,
+  const details = {
     body: [
       ...shared.conditions,
       ...(shortInstall?.body ?? ledger),
@@ -1750,11 +1750,28 @@ export const operationDoc = (
             }),
           ]),
     ],
+  };
+  // Unchanged resolution only describes the selection, never the health of
+  // every agent. Keep the producer's exact claim and any warnings in view.
+  const current =
+    !quiet &&
+    outcome === "no-op" &&
+    presentation.verb.imperative === "update" &&
+    options.message === undefined &&
+    counts.total > 0 &&
+    counts.unchanged === counts.total &&
+    limitedAgents.length === 0 &&
+    details.conditions.length === 0;
+
+  return operationResultDoc({
+    verdictFirst: true,
+    ...details,
     verdict: verdictDoc({
       ledger: shortInstall === undefined && ledger.length > 0,
       tone:
         limitedAgents.length > 0 && headlineTone(outcome) === "ok" ? "warn" : headlineTone(outcome),
       verdict: shortInstall?.claim ?? verdict.claim,
+      ...(current ? { moment: "current" } : {}),
       aside: verdictFacts(
         outcome === "interrupted" && verdictSaysRestored && counts.rolledBack > 0
           ? { claim: verdict.claim }
@@ -1804,6 +1821,7 @@ export const verdictDoc = (verdict: {
   readonly ledger: boolean;
   readonly tone: Tone;
   readonly verdict: string;
+  readonly moment?: "current" | "published";
   readonly aside: ReadonlyArray<string>;
   readonly reason?: string;
   readonly blocked?: true;
@@ -1823,7 +1841,10 @@ export const verdictDoc = (verdict: {
   return [
     textFormat.headline({
       tone: verdict.tone,
-      text: emphatic(verdict.verdict),
+      text:
+        verdict.moment === undefined
+          ? emphatic(verdict.verdict)
+          : [celebration(verdict.moment, verdict.verdict)],
       ...(verdict.ledger ? { verdict: true } : {}),
       ...(verdict.aside.length === 0 ? {} : { aside: factParts(verdict.aside) }),
     }),

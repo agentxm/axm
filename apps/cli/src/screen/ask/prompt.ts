@@ -7,14 +7,25 @@ import { systemError, isPlatformError } from "effect/PlatformError";
 import { type Channels, type TerminalSize, OutputWriteFailed, write } from "../streams.js";
 import { displayRows, displayWidth, truncateLine } from "../width.js";
 import { QuestionCancelled } from "./question-cancelled.js";
+import { tones, type Palette } from "../identity.js";
 
-export const promptTheme = (colors: boolean, ascii: boolean): Prompt.Theme => {
+export const promptTheme = (
+  colors: boolean,
+  ascii: boolean,
+  palette: Palette = "ansi",
+): Prompt.Theme => {
   const defaults = Prompt.makeTheme({ colors: true });
   return {
     ...defaults,
     // Keep Effect's focus underline even when the terminal disables colour.
     ...(colors
-      ? { submittedColor: defaults.successColor }
+      ? {
+          primaryColor: tones.command[palette],
+          mutedColor: tones.dim[palette],
+          successColor: tones.ok[palette],
+          submittedColor: tones.ok[palette],
+          errorColor: tones.error[palette],
+        }
       : { primaryColor: "", mutedColor: "", successColor: "", errorColor: "", submittedColor: "" }),
     ...(ascii
       ? {

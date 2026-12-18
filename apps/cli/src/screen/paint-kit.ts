@@ -1,11 +1,12 @@
-import { plain, spanLink, spanTint } from "./doc.js";
-import type { Mark, PaintSpan, PaintText, Tint, Tone } from "./doc.js";
-import { unicodeGlyphs, type Glyphs } from "./glyphs.js";
+import { isCopyableSpan, plain, spanLink } from "./doc.js";
+import type { Mark, PaintSpan, PaintText, Tone } from "./doc.js";
+import { asciiGlyphs, unicodeGlyphs, type Glyphs } from "./glyphs.js";
+import { decorations, families, tones, type Palette } from "./identity.js";
 import { displayWidth } from "./width.js";
 import { wrapText } from "./wrap-text.js";
 
 const ESC = "\u001b[";
-const RESET = `${ESC}0m`;
+export const RESET = `${ESC}0m`;
 
 export const COLUMN_GAP = 3;
 /**
@@ -27,6 +28,8 @@ export interface PaintStyle {
   readonly verbose?: boolean;
   readonly width: PaintWidth;
   readonly colors: boolean;
+  readonly emoji?: boolean;
+  readonly palette?: Palette;
   readonly glyphs?: Glyphs;
 }
 
@@ -35,6 +38,8 @@ export interface ResolvedStyle {
   readonly verbose: boolean;
   readonly width: PaintWidth;
   readonly colors: boolean;
+  readonly emoji: boolean;
+  readonly palette: Palette;
   readonly glyphs: Glyphs;
 
   /**
@@ -52,6 +57,8 @@ export const resolveStyle = (style: PaintStyle): ResolvedStyle => {
   return {
     width,
     colors: style.colors,
+    emoji: style.emoji === true && style.colors && glyphs !== asciiGlyphs && width !== "unbounded",
+    palette: style.palette ?? "ansi",
     verbose: style.verbose === true,
     interactive: style.interactive ?? width !== "unbounded",
     glyphs,
@@ -63,33 +70,17 @@ export const resolveStyle = (style: PaintStyle): ResolvedStyle => {
   };
 };
 
-const toneCodes: Readonly<Record<Tone, string>> = {
-  neutral: "",
-  ok: `${ESC}32m`,
-  warn: `${ESC}33m`,
-  error: `${ESC}31m`,
-  info: `${ESC}36m`,
-  dim: `${ESC}2m`,
+const spanInk = (span: PaintSpan, inherited?: Tone) => {
+  if (span.tone !== undefined) return tones[span.tone];
+  if (span.kind === "command" || span.kind === "url") return tones.command;
+  if (inherited === "warn" || inherited === "error") return tones[inherited];
+  if (span.extension !== undefined) return families[span.extension].ink;
+  return tones[inherited ?? "neutral"];
 };
 
-const tintCodes: Readonly<Record<Tint, string>> = {
-  green: `${ESC}32m`,
-  yellow: `${ESC}33m`,
-  blue: `${ESC}34m`,
-  magenta: `${ESC}35m`,
-  cyan: `${ESC}36m`,
-};
-
-const colorCode = (span: PaintSpan): string => {
-  const tint = spanTint(span);
-  return span.tone === undefined && tint !== undefined
-    ? tintCodes[tint]
-    : toneCodes[span.tone ?? "neutral"];
-};
-
-const styleSpan = (span: PaintSpan, colors: boolean): string => {
-  if (!colors) return span.text;
-  const prefix = `${span.bold === true ? `${ESC}1m` : ""}${colorCode(span)}`;
+const styleSpan = (span: PaintSpan, style: ResolvedStyle, inherited?: Tone): string => {
+  if (!style.colors) return span.text;
+  const prefix = `${span.bold === true ? `${ESC}1m` : ""}${spanInk(span, inherited)[style.palette]}`;
   const link = spanLink(span);
   const linked =
     link === undefined ? span.text : `\u001b]8;;${link}\u001b\\${span.text}\u001b]8;;\u001b\\`;
@@ -100,17 +91,37 @@ const paintSpans = (
   spans: ReadonlyArray<PaintSpan>,
   style: ResolvedStyle,
   inherited?: Tone,
-): string =>
-  spans
-    .map((span) => {
-      // A tinted span keeps its own colour inside a toned line.
-      const tone = span.tone ?? (spanTint(span) === undefined ? inherited : undefined);
-      return styleSpan(tone === undefined ? span : { ...span, tone }, style.colors);
-    })
-    .join("");
+): string => spans.map((span) => styleSpan(span, style, inherited)).join("");
 
-export const paintValue = (value: PaintText, style: ResolvedStyle, inherited?: Tone): string =>
-  paintSpans(typeof value === "string" ? [{ text: value }] : value, style, inherited);
+/** Resolve optional marks once, before measuring. Never put them inside a link or copy target. */
+const decorated = (
+  value: PaintText,
+  style: ResolvedStyle,
+  width: PaintWidth,
+  tone?: Tone,
+): PaintText => {
+  if (
+    !style.emoji ||
+    typeof value === "string" ||
+    tone === "warn" ||
+    tone === "error" ||
+    !value.some((span) => span.icon !== undefined)
+  )
+    return value;
+  return value.flatMap((span) => {
+    if (span.icon === undefined || span.tone === "warn" || span.tone === "error") return [span];
+    const prefix = decorations[span.icon].icon + " ";
+    const first = isCopyableSpan(span) ? span.text : span.text.split(/\s/u, 1)[0];
+    if (!first || !fits(width, prefix + first)) return [span];
+    // Keep the space inside the prefix so the mark travels with its first word.
+    return [{ text: prefix, copyable: true }, span];
+  });
+};
+
+export const paintValue = (value: PaintText, style: ResolvedStyle, inherited?: Tone): string => {
+  const text = decorated(value, style, style.width, inherited);
+  return paintSpans(typeof text === "string" ? [{ text }] : text, style, inherited);
+};
 
 /** Width left for content after `used` cells, never below one cell. */
 export const remaining = (width: PaintWidth, used: number): PaintWidth =>
@@ -125,7 +136,10 @@ export const paintLines = (
   width: PaintWidth,
   style: ResolvedStyle,
   tone?: Tone,
-): ReadonlyArray<string> => wrapText(value, width).map((line) => paintSpans(line, style, tone));
+): ReadonlyArray<string> =>
+  wrapText(decorated(value, style, width, tone), width).map((line) =>
+    paintSpans(line, style, tone),
+  );
 
 export const spaces = (count: number): string => " ".repeat(Math.max(0, count));
 
@@ -165,7 +179,20 @@ export const statusGlyph = (tone: Tone, glyphs: Glyphs): string | undefined =>
 export const markGlyph = (mark: Mark, style: ResolvedStyle): string => {
   if (mark === "working") return "...";
   if (mark === "waiting") return ".";
-  return style.glyphs.outcomes[mark];
+  const glyph = style.glyphs.outcomes[mark];
+  switch (mark) {
+    case "failed":
+    case "error":
+      return paintValue(glyph, style, "error");
+    case "blocked":
+    case "warn":
+      return paintValue(glyph, style, "warn");
+    case "ok":
+    case "info":
+      return paintValue(glyph, style, mark);
+    default:
+      return glyph;
+  }
 };
 
 /** A mark (or none) in the gutter, padded so content starts after it. */

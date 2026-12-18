@@ -27,6 +27,8 @@ import {
   ABSENT,
   PROSE_SEPARATOR,
   emphatic,
+  extensionHeading,
+  extensionName,
   list,
   count,
   day,
@@ -41,8 +43,7 @@ import {
 } from "../../screen/index.js";
 import { extensionTypePresentation } from "../extension-type-presentation.js";
 import {
-  extensionTypeHeading,
-  extensionTypeSpan,
+  extensionTitle,
   inventoryAgentNames,
   inventoryDetails,
   type InventoryItem,
@@ -60,7 +61,7 @@ const itemRef = (item: ListItem) =>
 interface ListTableRow {
   readonly item: ListItem;
   readonly extension: Text;
-  readonly managedBy: Text;
+  readonly managedBy: string;
   readonly packs: ReadonlyArray<string>;
   readonly type: InstallableExtensionType;
   readonly management: ListItem["management"];
@@ -116,24 +117,20 @@ const managementText = (
   item: ListItem,
   labels: ReadonlyMap<string, string>,
   verbose: boolean,
-): Text => {
+): string => {
   const packs = item.packOrigins ?? [];
   const label = managementLabels[item.management];
   const size = item.activeMemberCount;
   if (size !== undefined) {
     const members = size === null ? "members unknown" : count(size, "member");
-    return [{ text: `${label} (${members})`, tone: "dim" }];
+    return `${label} (${members})`;
   }
-  if (packs.length === 0) return [{ text: label, tone: "dim" }];
+  if (packs.length === 0) return label;
   const visible = verbose ? packs : packs.slice(0, 1);
   const names = visible.map((ref) => labels.get(ref) ?? ref);
-  const parts: Span[] = [
-    { text: item.management === "implicit" ? "via " : `${label} + `, tone: "dim" },
-    extensionTypeSpan("pack", names.join(PROSE_SEPARATOR)),
-  ];
-  if (visible.length < packs.length)
-    parts.push({ text: ` +${String(packs.length - 1)}`, tone: "dim" });
-  return parts;
+  const via = item.management === "implicit" ? "via" : `${label} +`;
+  const more = visible.length < packs.length ? ` +${String(packs.length - 1)}` : "";
+  return `${via} ${names.join(PROSE_SEPARATOR)}${more}`;
 };
 
 const statusText = (row: ListTableRow): Text => {
@@ -141,16 +138,8 @@ const statusText = (row: ListTableRow): Text => {
   if (row.management === "leftover") parts.push({ text: "unexpected", tone: "warn" });
   if (row.installed === false) parts.push({ text: "missing", tone: "warn" });
   if (row.installed === null) parts.push({ text: "unknown", tone: "warn" });
-  if (row.enabled === false) parts.push({ text: "disabled", tone: "dim" });
+  if (row.enabled === false) parts.push({ text: "disabled" });
   return parts.flatMap((part, index) => (index === 0 ? [part] : [{ text: PROSE_SEPARATOR }, part]));
-};
-
-const extensionText = (item: ListItem): Text => {
-  const ref = itemRef(item);
-  const split = ref.lastIndexOf("/") + 1;
-  return split === 0
-    ? ref
-    : [{ text: ref.slice(0, split), tone: "dim" }, { text: ref.slice(split) }];
 };
 
 const MAX_AGENT_NAMES = 5;
@@ -213,7 +202,7 @@ const extensionListColumns = (
     {
       header: "Management",
       priority: "required",
-      value: (row: ListTableRow) => row.managedBy,
+      value: (row: ListTableRow): Text => [{ text: row.managedBy, tone: "dim" }],
     },
     ...(mcp ? [source, version] : [version, source]),
     { header: "Status", priority: "required", value: statusText },
@@ -312,7 +301,7 @@ const toRow = (
   item,
   managedBy: managementText(item, labels, verbose),
   packs: item.packOrigins ?? [],
-  extension: extensionText(item),
+  extension: extensionName(itemRef(item)),
   type: item.type,
   management: item.management,
   installed: item.installed,
@@ -338,9 +327,9 @@ const inventorySummary = (
   const uncertain = rows.filter((row) => row.installed === null).length;
   const enabled = rows.filter((row) => row.enabled === true).length;
   return [
-    emphatic(
-      count(rows.length, type ? extensionTypePresentation(type).noun.singular : "extension"),
-    ),
+    type === undefined
+      ? emphatic(count(rows.length, "extension"))
+      : [extensionHeading(type, count(rows.length, extensionTypePresentation(type).noun.singular))],
     flagged > 0
       ? attention(`${String(flagged)} ${flagged === 1 ? "needs" : "need"} attention`, true)
       : enabled === rows.length
@@ -390,10 +379,10 @@ export const emptyInventory = (state: EmptyInventory): EmptyResult => {
   switch (state) {
     case "no-workspace":
       return {
-        statement: "No AXM workspace in this project",
+        statement: "No AXM workspace in this project yet",
         next: [
           {
-            description: "Initialize this project",
+            description: "Set up your workspace",
             invocation: { command: ["init"], arguments: [] },
           },
         ],
@@ -403,7 +392,7 @@ export const emptyInventory = (state: EmptyInventory): EmptyResult => {
         statement: "No extensions installed in this project",
         next: [
           {
-            description: "Find recommended extensions",
+            description: "Find your first extension",
             invocation: { command: ["discover"], arguments: [] },
           },
         ],
@@ -472,7 +461,11 @@ const typeGroups = (rows: ReadonlyArray<ListTableRow>) =>
   Object.values(Arr.groupBy(rows, (row) => row.type)).map((members) => {
     const type = members[0].type;
     const label = extensionTypePluralLabels[extensionTypeToPlural[type]];
-    return { title: extensionTypeHeading(type, `${label} (${String(members.length)})`), members };
+    const title: ReadonlyArray<Span> = [
+      extensionHeading(type, label),
+      { text: ` (${String(members.length)})`, tone: "dim" },
+    ];
+    return { title, members };
   });
 
 /** A shared member appears under each contributor. Summary and coverage use the original rows. */
@@ -491,9 +484,7 @@ const packGroups = (rows: ReadonlyArray<ListTableRow>) => {
       const members = groups.get(ref) ?? [];
       members.push({
         ...row,
-        managedBy: [
-          { text: row.management === "configured" ? "direct + member" : "member", tone: "dim" },
-        ],
+        managedBy: row.management === "configured" ? "direct + member" : "member",
       });
       groups.set(ref, members);
     }
@@ -502,9 +493,9 @@ const packGroups = (rows: ReadonlyArray<ListTableRow>) => {
     ...typeGroups(rows.filter((row) => row.type === "pack")),
     ...[...groups]
       .sort(([a], [b]) => a.localeCompare(b))
-      .map(([ref, members]) => ({ title: extensionTypeHeading("pack", ref), members })),
-    { title: { text: "Direct only", bold: true }, members: direct },
-    { title: { text: "Other extensions", bold: true }, members: other },
+      .map(([ref, members]) => ({ title: extensionTitle("pack", ref), members })),
+    { title: emphatic("Direct only"), members: direct },
+    { title: emphatic("Other extensions"), members: other },
   ].filter(({ members }) => members.length > 0);
 };
 
@@ -541,7 +532,7 @@ export const listDoc = (
     const observed = groupObservations ? observedFact(first, verbose) : undefined;
     headings.set(
       first,
-      observed === undefined ? [title] : [title, { text: `\n${observed}`, tone: "dim" }],
+      observed === undefined ? title : [...title, { text: `\n${observed}`, tone: "dim" }],
     );
   }
   const coverage = options.coverage;

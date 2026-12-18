@@ -11,7 +11,15 @@ import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace
 import type { Settings } from "@agentxm/workspace-kernel/workspace-state";
 import { configurationRefused } from "@agentxm/workspace-features/configuration";
 import * as textFormat from "../../screen/paint-text.js";
-import { headingDoc, headlineDoc, list, pathSpan, type Lines } from "../../screen/index.js";
+import {
+  extensionLabel,
+  extensionName,
+  headingDoc,
+  headlineDoc,
+  list,
+  pathSpan,
+  type Lines,
+} from "../../screen/index.js";
 import { agentDisplayName, installationPaths } from "../../operation-view.js";
 
 export const publicInstallSource = (source: string) => {
@@ -59,13 +67,18 @@ export const installationSummaryDoc = (
   paths: ReadonlyArray<string>,
 ): Lines => {
   const noun = skills ? "Skill" : "Extension";
+  const label = labels.length === 1 ? noun : `${noun}s`;
+  const single = labels.length === 1 ? labels[0] : undefined;
   const destinations = installationPaths(labels, paths);
   return [
     ...headingDoc("Installation summary"),
     textFormat.fields({
       compact: true,
       fields: [
-        { label: labels.length === 1 ? noun : `${noun}s`, value: list(labels) },
+        {
+          label: skills ? [extensionLabel("skill", label)] : label,
+          value: single === undefined ? list(labels) : extensionName(single, "auto"),
+        },
         { label: "Source", value: source },
         {
           label: agents.length === 1 ? "Agent" : "Agents",

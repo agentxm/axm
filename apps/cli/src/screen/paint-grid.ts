@@ -192,7 +192,7 @@ export const paintTable = (
       : ["", ...paintPrefixed(row.heading, style, { indent, first: "" }), ""];
   const headers = columns.map((column) => column.header);
   const rowGutter = (row: TableRow): string =>
-    row.mark === undefined ? blankGutter : gutter(style.glyphs.outcomes[row.mark]);
+    row.mark === undefined ? blankGutter : gutter(markGlyph(row.mark, style));
   const source: GridSource = {
     headers,
     rows: rows.map((row) => row.cells),

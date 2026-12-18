@@ -40,7 +40,7 @@ const CLEAR_SCREEN = `${ESC}2J`;
 /** The widths a narrower painting can take, the gallery's and the stress frames'. */
 const candidateWidths = [...new Set([...galleryWidths, ...stressWidths])].sort((a, b) => a - b);
 
-interface ViewState {
+interface ViewState extends Pick<LabStyle, "emoji" | "palette"> {
   readonly index: number;
   /** A chosen width, or none to fit the terminal. */
   readonly width: Option.Option<number>;
@@ -84,7 +84,12 @@ const frame = (
   const lines = paintFixture(
     fixture,
     { columns: width, rows: bodyRows },
-    { colors: state.colors, glyphs: state.ascii ? asciiGlyphs : unicodeGlyphs },
+    {
+      colors: state.colors,
+      glyphs: state.ascii ? asciiGlyphs : unicodeGlyphs,
+      emoji: state.emoji,
+      palette: state.palette,
+    },
   ).flatMap((line) => displayRows(line, width));
   const fitted = Option.isNone(state.width);
   const header = truncateLine(
@@ -184,6 +189,8 @@ export const viewFixtures = (
         width: Option.none(),
         ascii: style.glyphs === asciiGlyphs,
         colors: style.colors,
+        palette: style.palette,
+        emoji: style.emoji,
         scroll: 0,
       });
       const size = Effect.gen(function* () {

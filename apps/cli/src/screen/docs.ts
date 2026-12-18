@@ -5,7 +5,7 @@ import type { Lines, SummaryPart, Text, Tone } from "./doc.js";
 import type { SuggestionOptions } from "./output.js";
 import { emphatic, normalizeSuggestions } from "./presenter-helpers.js";
 
-export const paragraphDoc = (message: string): Lines => [textFormat.paragraph({ text: message })];
+export const paragraphDoc = (message: Text): Lines => [textFormat.paragraph({ text: message })];
 
 export const headingDoc = (title: string): Lines => [
   textFormat.paragraph({ text: emphatic(title), inset: "line" }),
@@ -24,10 +24,10 @@ export const headlineDoc = (tone: Tone, message: string): Lines => [
 ];
 
 /** Completed discovery steps have a success mark and ordinary text. */
-export const discoveryDoc = (message: string, aside?: ReadonlyArray<SummaryPart>): Lines => [
+export const discoveryDoc = (message: Text, aside?: ReadonlyArray<SummaryPart>): Lines => [
   textFormat.headline({
     tone: "ok",
-    text: [{ text: message, tone: "neutral" }],
+    text: typeof message === "string" ? [{ text: message, tone: "neutral" }] : message,
     ...(aside ? { aside } : {}),
   }),
 ];

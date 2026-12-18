@@ -31,7 +31,7 @@ import { disallowKeychainPrompts } from "./cli-runtime/keychain-interaction.js";
 import { TelemetryClientLive } from "./telemetry/index.js";
 
 import { LearnMore, formatLearnMore } from "./formatter.js";
-import { presentBuiltInOutput } from "./built-in-output.js";
+import { extensionGroup, presentBuiltInOutput } from "./built-in-output.js";
 import { withUpdateCheck } from "./update-check-startup.js";
 
 import {
@@ -135,7 +135,7 @@ export const rootCommand = Command.make(ROOT_COMMAND).pipe(
       commands: [initCommand, discoverCommand, helpCommand],
     },
     {
-      group: "EXTENSION TYPES",
+      group: extensionGroup,
       commands: [...extensionTypeCommands],
     },
     {

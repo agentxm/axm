@@ -9,11 +9,11 @@ export type {
   Span,
   SummaryPart,
   Text,
-  Tint,
   Tone,
 } from "./doc.js";
 export { plain } from "./doc.js";
-export { paintText } from "./paint-text.js";
+export { celebration, extensionHeading, extensionLabel, extensionName } from "./identity.js";
+export { paintText, type PaintStyle } from "./paint-text.js";
 export { askFailureFields, type AskFailure, type AskFailureWording } from "./ask/ask.js";
 export { QuestionCancelled } from "./ask/question-cancelled.js";
 export { WaitAbandoned } from "./wait/wait-abandoned.js";
@@ -38,6 +38,7 @@ export {
   emitDocument,
   waitForHandoff,
   outputFacts,
+  outputStyle,
 } from "./output.js";
 export { checkDelivery } from "./streams.js";
 export {

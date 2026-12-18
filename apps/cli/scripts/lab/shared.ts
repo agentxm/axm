@@ -12,6 +12,7 @@ import { parseTerminalSize } from "@agentxm/test-support/key-steps";
 
 import { asciiGlyphs, type Glyphs } from "../../src/screen/glyphs.js";
 import { terminalPolicy } from "../../src/screen/output-policy.js";
+import type { Palette } from "../../src/screen/identity.js";
 import type { TerminalSize } from "@agentxm/test-support/key-steps";
 
 /** The terminal this runs in, or 80 by 24 where the output is not a terminal. */
@@ -70,6 +71,8 @@ export const styleFlags = {
 };
 
 export interface LabStyle {
+  readonly palette: Palette;
+  readonly emoji: boolean;
   readonly colors: boolean;
   readonly glyphs: Glyphs;
 }
@@ -80,6 +83,8 @@ export const paintStyle = (flags: { readonly ascii: boolean; readonly plain: boo
     const policy = yield* terminalPolicy;
     return {
       colors: policy.colors.stdout && !flags.plain,
+      palette: policy.palette,
+      emoji: policy.emoji,
       glyphs: flags.ascii ? asciiGlyphs : policy.glyphs,
     };
   });

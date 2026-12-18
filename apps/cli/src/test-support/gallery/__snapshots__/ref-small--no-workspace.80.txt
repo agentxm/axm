@@ -1,4 +1,4 @@
-No AXM workspace in this project
+No AXM workspace in this project yet
 
 Next
-     axm init   Initialize this project
+     axm init   Set up your workspace

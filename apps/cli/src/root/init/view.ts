@@ -14,6 +14,7 @@ import type { Field, Lines, LedgerColumn, LedgerRow, Mark } from "../../screen/i
 import {
   artifactChange,
   artifactChangeMark,
+  celebration,
   list,
   count,
   emphatic,
@@ -34,15 +35,27 @@ import { projectDirectoryName } from "../../project-name.js";
  */
 export const initTitleDoc = (args: {
   readonly preview: boolean;
+  /** Only a person starting setup directly gets a greeting. */
+  readonly welcome?: boolean;
   /** The directory setup acts in; the title names a project by its last segment. */
   readonly where: string;
   readonly scope: WorkspaceScope;
 }): Lines => {
   const project = args.scope === "project" ? projectDirectoryName(args.where) : undefined;
-  return titleDoc(args.preview ? "Previewing initialization" : "Initializing workspace", {
-    scope: args.scope,
-    ...(project === undefined ? {} : { project }),
-  });
+  return [
+    ...(args.welcome && !args.preview
+      ? [
+          textFormat.headline({
+            tone: "neutral",
+            text: [celebration("welcome", "Welcome to AXM!")],
+          }),
+        ]
+      : []),
+    ...titleDoc(args.preview ? "Previewing initialization" : "Initializing workspace", {
+      scope: args.scope,
+      ...(project === undefined ? {} : { project }),
+    }),
+  ];
 };
 
 /**
@@ -402,6 +415,19 @@ export const initResultDoc = (
       ];
     case "initialized": {
       const rows = resultRows(result);
+      const message = options.settingsExist
+        ? (result.message ?? "Completed instruction settings")
+        : result.agents.length === 0
+          ? "Initialized workspace without agents"
+          : `Initialized workspace for ${list(result.agents.map(({ name }) => name))}`;
+      const newWorkspace =
+        !quiet &&
+        !options.settingsExist &&
+        result.outcome === "applied" &&
+        result.agents.length > 0 &&
+        result.warningCount === 0 &&
+        result.blockedCount === 0 &&
+        !rows.some((row) => row.mark === "remove");
       const visible = detailed
         ? rows
         : rows.filter((row) => row.mark === "info" || row.mark === "remove");
@@ -409,13 +435,7 @@ export const initResultDoc = (
         textFormat.headline({
           tone: "ok",
           verdict: true,
-          text: emphatic(
-            options.settingsExist
-              ? (result.message ?? "Completed instruction settings")
-              : result.agents.length === 0
-                ? "Initialized workspace without agents"
-                : `Initialized workspace for ${list(result.agents.map(({ name }) => name))}`,
-          ),
+          text: newWorkspace ? [celebration("initialized", message)] : emphatic(message),
           aside: factParts(changeTally(rows)),
         }),
         ...warningsDoc(result),

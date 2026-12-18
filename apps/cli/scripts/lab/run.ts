@@ -37,6 +37,8 @@ export const sourceCli = {
 /** Run the source CLI under a pseudo-terminal and print what it showed. */
 export const runUnderTerminal = (options: {
   readonly size: TerminalSize;
+  readonly plain: boolean;
+  readonly ascii: boolean;
   readonly steps: ReadonlyArray<KeyStep>;
   readonly frames: boolean;
   readonly workspace: string | undefined;
@@ -55,8 +57,13 @@ export const runUnderTerminal = (options: {
     const home = options.home ?? (yield* fs.makeTempDirectoryScoped({ prefix: "axm-lab-home-" }));
     const workspace =
       options.workspace ?? (yield* fs.makeTempDirectoryScoped({ prefix: "axm-lab-workspace-" }));
-    // Bun warns when FORCE_COLOR and NO_COLOR are both present.
-    const { FORCE_COLOR: _forceColor, ...parentEnv } = process.env;
+    // Replay captures visible text, including any emoji the real terminal would show.
+    const parentEnv = { ...process.env };
+    if (options.plain) {
+      delete parentEnv["FORCE_COLOR"];
+      parentEnv["NO_COLOR"] = "1";
+    }
+    if (options.ascii) parentEnv["AXM_ASCII"] = "1";
     const result = yield* runUnderPtyEffect(sourceCli, options.cliArguments, {
       columns: options.size.columns,
       rows: options.size.rows,
@@ -69,7 +76,6 @@ export const runUnderTerminal = (options: {
         HOME: path.resolve(home),
         AXM_USER_HOME: path.resolve(home),
         CI: "",
-        NO_COLOR: "1",
         AXM_TELEMETRY: "0",
         AXM_NO_UPDATE_CHECK: "1",
         TERM: "xterm-256color",

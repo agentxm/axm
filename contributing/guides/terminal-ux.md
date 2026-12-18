@@ -48,6 +48,23 @@ single width without the viewer. Run `pnpm run lab list` for every fixture.
 Compare the quiet and verbose variants with `ref-update--partial` and
 inspect `width-keep--long-names` to check full publisher identities.
 
+Use `a-read--extension-families` for all seven identities and repeated pack
+relationships. Compare it with `a-read--inventory-table` for a warning and
+`ref-publish--settled` and `ref-publish--partial` for different outcomes.
+On a color terminal, try these at 40, 80, 120 and 160 columns.
+
+```sh
+AXM_THEME=dark pnpm run lab gallery --name a-read--extension-families --size 80
+AXM_THEME=light pnpm run lab gallery --name a-read--extension-families --size 80
+AXM_THEME=ansi AXM_EMOJI=0 pnpm run lab gallery --name a-read--extension-families --size 80
+pnpm run lab gallery --name a-read--extension-families --size 80 --plain --ascii
+```
+
+Check each truecolor palette against the matching terminal background. For
+interactive setup, `lab run` replays the visible cells of the child terminal.
+Repeat with `--plain` or `--ascii` before the argument separator to compare
+line breaks and selection controls.
+
 | Key               | Action                                |
 | ----------------- | ------------------------------------- |
 | Left, right       | Step through widths that fit the pane |

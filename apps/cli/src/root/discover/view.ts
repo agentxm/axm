@@ -2,6 +2,7 @@ import {
   extensionTypeFromPlural,
   isExtensionTypePlural,
 } from "@agentxm/extension-model/unstable/extensions/common";
+import { isInstallableExtensionType } from "@agentxm/extension-model/unstable/extensions/installable-types";
 import {
   detectedPackageName,
   type DiscoverExtensionsResult,
@@ -17,6 +18,8 @@ import {
   ABSENT,
   conditionDoc,
   count,
+  extensionLabel,
+  extensionName,
   inventoryDoc,
   type FormatLine,
   type Lines,
@@ -24,7 +27,6 @@ import {
   type Text,
   type ViewColumn,
 } from "../../screen/index.js";
-import { extensionTypeText } from "../inventory-view.js";
 
 interface DiscoverTableRow {
   readonly package: string;
@@ -98,15 +100,15 @@ const DiscoverColumns = [
     header: "Extension",
     role: "name",
     priority: "required",
-    value: (row: DiscoverTableRow) => row.extension,
+    value: (row: DiscoverTableRow) => extensionName(row.extension),
   },
   { header: "For package", priority: "required", value: (row: DiscoverTableRow) => row.package },
   { header: "Trust", priority: "required", value: trustText },
   {
     header: "Type",
     priority: "optional",
-    value: (row: DiscoverTableRow) =>
-      row.type === undefined ? ABSENT : extensionTypeText(row.type),
+    value: ({ type }: DiscoverTableRow) =>
+      isInstallableExtensionType(type) ? [extensionLabel(type, type)] : (type ?? ABSENT),
   },
   { header: "Resolution", priority: "optional", value: (row: DiscoverTableRow) => row.resolution },
   { header: "Source", priority: "optional", value: (row: DiscoverTableRow) => row.source },

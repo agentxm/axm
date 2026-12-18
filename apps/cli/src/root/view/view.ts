@@ -22,7 +22,7 @@ import {
   type SummaryPart,
   type Text,
 } from "../../screen/index.js";
-import { extensionTypeText } from "../inventory-view.js";
+import { extensionTitle } from "../inventory-view.js";
 
 /** Versions the page names before it gives the total instead. */
 const LISTED_VERSIONS = 5;
@@ -36,7 +36,7 @@ const dim = (value: string): Span => ({ text: value, tone: "dim" });
  */
 const identityAside = (data: ViewDocument): ReadonlyArray<SummaryPart> =>
   factParts([
-    extensionTypeText(data.type),
+    [dim(data.type)],
     [dim(data.visibility)],
     data.lifecycleState === "active"
       ? [dim("active")]
@@ -134,7 +134,7 @@ export const viewPageDoc = (data: ViewDocument): Lines => {
   return [
     textFormat.headline({
       tone: "neutral",
-      text: [{ text: data.fqn, bold: true }],
+      text: extensionTitle(data.type, data.fqn),
       aside: identityAside(data),
     }),
     ...(data.description === undefined || data.description.length === 0

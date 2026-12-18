@@ -1,51 +1,28 @@
-import type { InstallableExtensionType } from "@agentxm/extension-model/unstable/extensions/installable-types";
+import {
+  isInstallableExtensionType,
+  type InstallableExtensionType,
+} from "@agentxm/extension-model/unstable/extensions/installable-types";
 
 import {
   ABSENT,
   conditionDoc,
+  extensionHeading,
   type FormatLine,
   type Span,
   agentOutcome,
   count,
   list,
-  type Text,
-  type Tint,
   type ViewColumn,
 } from "../screen/index.js";
 import type { ExtensionInventoryDocument } from "@agentxm/workspace-features/inspection";
 import { agentDisplayName } from "../operation-view.js";
 
-/**
- * Each extension type's tint, so a reader tells types apart down an inventory
- * column. Terminals offer few standard colours, so a container shares one with
- * the type it most often holds.
- */
-const extensionTypeTints: Readonly<Record<InstallableExtensionType, Tint>> = {
-  skill: "green",
-  subagent: "magenta",
-  pack: "magenta",
-  "mcp-server": "blue",
-  knowledge: "blue",
-  rule: "yellow",
-  hook: "cyan",
-};
-
-const isInstallableExtensionType = (type: string): type is InstallableExtensionType =>
-  Object.hasOwn(extensionTypeTints, type);
-
-/** An extension type in its tint; a type this CLI does not know stays plain. */
-export const extensionTypeText = (type: string): Text =>
-  isInstallableExtensionType(type) ? [{ text: type, tint: extensionTypeTints[type] }] : type;
-
-export const extensionTypeSpan = (type: InstallableExtensionType, text: string): Span => ({
-  text,
-  tint: extensionTypeTints[type],
-});
-
-export const extensionTypeHeading = (type: InstallableExtensionType, text: string): Span => ({
-  ...extensionTypeSpan(type, text),
-  bold: true,
-});
+/** Preserve the whole subject when a detail heading doubles as a copyable reference. */
+export const extensionTitle = (type: string | undefined, ref: string): ReadonlyArray<Span> => [
+  isInstallableExtensionType(type)
+    ? { ...extensionHeading(type, ref), copyable: true }
+    : { text: ref, bold: true, copyable: true },
+];
 
 export type InventoryItem = ExtensionInventoryDocument["items"][number];
 

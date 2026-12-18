@@ -18,7 +18,8 @@ export const displayWidth = (value: string): number =>
   CliOutput.displayWidth(stripTerminalFormatting(value));
 
 const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-const graphemes = (value: string) => Array.from(segmenter.segment(value), ({ segment }) => segment);
+export const graphemes = (value: string) =>
+  Array.from(segmenter.segment(value), ({ segment }) => segment);
 
 function* tokens(value: string) {
   let start = 0;

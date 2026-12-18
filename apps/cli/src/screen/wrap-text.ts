@@ -1,5 +1,5 @@
 import { isCopyableSpan, type PaintSpan, type PaintText } from "./doc.js";
-import { displayWidth } from "./width.js";
+import { displayWidth, graphemes } from "./width.js";
 
 /**
  * Span-aware word wrapping. Words keep their tone, bold, and link attributes
@@ -26,7 +26,7 @@ interface Chunk {
 
 const attributesOf = (span: PaintSpan): Attributes => ({
   ...(span.tone === undefined ? {} : { tone: span.tone }),
-  ...(span.tint === undefined ? {} : { tint: span.tint }),
+  ...(span.extension === undefined ? {} : { extension: span.extension }),
   ...(span.bold === undefined ? {} : { bold: span.bold }),
   ...(span.link === undefined ? {} : { link: span.link }),
   ...(isCopyableSpan(span) ? { copyable: true as const } : {}),
@@ -35,7 +35,7 @@ const attributesOf = (span: PaintSpan): Attributes => ({
 
 const sameAttributes = (left: Attributes, right: Attributes): boolean =>
   left.tone === right.tone &&
-  left.tint === right.tint &&
+  left.extension === right.extension &&
   left.bold === right.bold &&
   left.link === right.link &&
   left.copyable === right.copyable &&
@@ -148,7 +148,7 @@ const softPieces = (word: Word): ReadonlyArray<Word> => {
     }
   };
   for (const fragment of word) {
-    for (const character of fragment.text) {
+    for (const character of graphemes(fragment.text)) {
       buffer += character;
       if (SOFT_BREAK.test(character)) {
         flush(fragment.attributes);
@@ -182,7 +182,7 @@ const splitWord = (word: Word, width: number): ReadonlyArray<Word> => {
   let used = 0;
   for (const fragment of word) {
     let buffer = "";
-    for (const character of fragment.text) {
+    for (const character of graphemes(fragment.text)) {
       const characterWidth = displayWidth(character);
       if (used + characterWidth > width && used > 0) {
         if (buffer.length > 0) piece.push({ text: buffer, attributes: fragment.attributes });

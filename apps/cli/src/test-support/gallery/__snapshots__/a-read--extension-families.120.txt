@@ -1,0 +1,34 @@
+10 extensions · All enabled
+Configured for Claude Code and Codex
+
+Knowledge (1)
+
+     Extension                    Management           Version   Source
+     @acme/knowledge/team-guide   direct               2.3.0     agentxm
+
+Packs (1)
+
+     @acme/packs/review-kit       direct (6 members)   2.1.0     agentxm
+
+Rules (1)
+
+     @acme/rules/public-apis      via review-kit       1.0.0     agentxm
+
+Skills (4)
+
+     @acme/skills/code-review     via review-kit       1.4.0     agentxm
+     @acme/skills/review-tests    via review-kit       1.0.0     agentxm
+     @acme/skills/triage          via review-kit       2.0.1     agentxm
+     @acme/skills/release-notes   direct               1.0.0     agentxm
+
+Subagents (1)
+
+     @acme/subagents/reviewer     via review-kit       0.9.0     agentxm
+
+Hook extensions (1)
+
+     @acme/hooks/check-diff       via review-kit       1.0.0     agentxm
+
+MCP Servers (1)
+
+     mcps/github                  direct               1.0.0     ./github

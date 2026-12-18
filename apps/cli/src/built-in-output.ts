@@ -1,4 +1,19 @@
-import { writeNote, writeResult, Output, type OutputWriteFailed } from "./screen/index.js";
+import {
+  extensionHeading,
+  outputStyle,
+  paintText,
+  paragraphDoc,
+  writeNote,
+  writeResult,
+  Output,
+  type PaintStyle,
+  type OutputWriteFailed,
+} from "./screen/index.js";
+import {
+  isInstallableExtensionTypePlural,
+  toInstallableExtensionType,
+} from "@agentxm/extension-model/unstable/extensions/installable-types";
+import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -8,9 +23,20 @@ import { parameterHelpLine } from "./cli-parameters.js";
 import { toJsonHelpDoc, type JsonHelpDoc } from "./cli-runtime/index.js";
 import { LearnMore } from "./formatter.js";
 
-/** Effect lays out the command tree. AXM contributes parameter constraints and output discovery. */
-const commandHelp = (native: HelpDoc.HelpDoc, help: JsonHelpDoc, colors: boolean): string => {
-  const formatter = CliOutput.defaultFormatter({ colors, globalFlags: "summary" });
+export const extensionGroup = "EXTENSION TYPES";
+
+/** Style the seven names before Effect measures its table. Machine help keeps raw routes. */
+const commandHelp = (native: HelpDoc.HelpDoc, help: JsonHelpDoc, style: PaintStyle): string => {
+  const formatter = CliOutput.defaultFormatter({ colors: style.colors, globalFlags: "summary" });
+  const subcommands = native.subcommands?.map((group) => {
+    if (group.group !== extensionGroup || !style.colors) return group;
+    const commands = Arr.map(group.commands, (entry) => {
+      if (!isInstallableExtensionTypePlural(entry.name)) return entry;
+      const label = extensionHeading(toInstallableExtensionType(entry.name), entry.name);
+      return { ...entry, name: paintText(paragraphDoc([label]), style).join("") };
+    });
+    return { ...group, commands };
+  });
   const describe = <A extends HelpDoc.FlagDoc | HelpDoc.ArgDoc>(
     entries: ReadonlyArray<A>,
     facts: JsonHelpDoc["flags"] = [],
@@ -23,6 +49,7 @@ const commandHelp = (native: HelpDoc.HelpDoc, help: JsonHelpDoc, colors: boolean
     });
   const body = formatter.formatHelpDoc({
     ...native,
+    ...(subcommands && { subcommands }),
     usage: help.usage,
     flags: describe(native.flags, help.flags),
     ...(native.inheritedFlags && {
@@ -76,5 +103,8 @@ export const presentBuiltInOutput = (
       const help = hasHelpAction ? "" : `\nHELP   ${path} --help`;
       return yield* writeNote(screen, `USAGE  ${document.usage}${help}\n`);
     }
-    yield* writeResult(screen, commandHelp(event.helpDoc, document, screen.colors.stdout));
+    yield* writeResult(
+      screen,
+      commandHelp(event.helpDoc, document, yield* outputStyle(screen, "stdout")),
+    );
   });

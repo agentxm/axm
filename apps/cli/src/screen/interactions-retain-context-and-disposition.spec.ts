@@ -1,5 +1,6 @@
 import * as textFormat from "./paint-text.js";
-import { ask, checkDelivery, waitForHandoff, writeNote } from "./index.js";
+import { actionList, ask, checkDelivery, waitForHandoff, writeNote } from "./index.js";
+import { displayWidth, stripTerminalFormatting } from "./width.js";
 // @effect-diagnostics unstableApiUsage:off — TestTerminal scripts the pinned Effect prompts.
 import { describe, expect, it } from "@effect/vitest";
 import { Prompt } from "effect/cli";
@@ -36,7 +37,7 @@ export const specification = defineSpecification({
   requirement: "cli/interactions-retain-context-and-disposition",
   title: "Interactions retain their context and outcome",
   statement:
-    "AXM shall preserve review and required-action context, including proposed admissions under release-age exemptions, before interaction controls, append each accepted answer or cancellation and each wait's truthful disposition, and keep input and foreground ownership exclusive while other observed work advances or settles. When a multi-select is cancelled, AXM shall replace its controls, hints and validation messages with one muted line naming the question and stating that it was cancelled. In normal interactive installs, AXM shall separate discovery, selection, review and outcome with one blank line between groups, keep keyboard hints beside their prompt, and align destination paths beneath the install summary.",
+    "AXM shall preserve review and required-action context, including proposed admissions under release-age exemptions, before interaction controls, append each accepted answer or cancellation and each wait's truthful disposition, and keep input and foreground ownership exclusive while other observed work advances or settles. When a multi-select is cancelled, AXM shall replace its controls, hints and validation messages with one muted line naming the question and stating that it was cancelled. In a migration review AXM shall mark the focused action with a pointer and a color accent when enabled, and show its full extension name whenever space permits alongside the heading, detail and keys. In normal interactive installs, AXM shall separate discovery, selection, review and outcome with one blank line between groups, keep keyboard hints beside their prompt, and align destination paths beneath the install summary.",
   class: "human-factors",
   role: "experience",
   goals: ["actionable-diagnostics", "safe-repetition"],
@@ -167,6 +168,34 @@ describe("durable interactions", () => {
         expect(Boolean(mark?.isDim())).toBe(options.colors);
         expect(h.streams.state.stdout).toEqual([]);
       }).pipe(Effect.provide(layer), Effect.scoped);
+    }),
+  );
+
+  it.effect.each([
+    { rows: 6, colors: true, glyphs: unicodeGlyphs },
+    { rows: 5, colors: false, glyphs: asciiGlyphs },
+  ])("keeps the focused migration action and keys visible in $rows rows", (options) =>
+    Effect.gen(function* () {
+      const h = yield* harness({ columns: 40, ...options });
+      const title = "@acme/skills/inspect-deprecated-extensions";
+      const prompt = actionList("Deprecated extensions", [
+        { title, detail: "Superseded", actions: ["replace", "keep"], recommended: "replace" },
+      ]);
+      yield* h.terminal.inputKey("enter");
+      yield* Effect.gen(function* () {
+        yield* ask(yield* Output, prompt, { message: "Review deprecated extensions" });
+      }).pipe(Effect.provide(h.layer), Effect.scoped);
+      const [frame = ""] = h.streams.state.stderr;
+      const text = stripTerminalFormatting(frame);
+      expect(text).toMatch(/^[>❯] replace @acme\/skills\//mu);
+      expect(frame.includes("\u001b[36m")).toBe(options.colors);
+      expect(text).toContain("Superseded");
+      expect(text).toContain("Enter review");
+      expect(text).toContain("Esc cancel");
+      const lines = text.split("\n");
+      expect(lines.length).toBeLessThanOrEqual(options.rows);
+      expect(lines.every((line) => displayWidth(line) < 40)).toBe(true);
+      if (options.rows === 6) expect(text.replaceAll(/\n +/gu, "")).toContain(title);
     }),
   );
 

@@ -147,7 +147,7 @@ const askCommand = Command.make(
       if (Result.isFailure(steps)) return yield* userError(steps.failure);
       const terminal = yield* resolveSize(flags.size);
       const style = yield* paintStyle(flags);
-      const theme = promptTheme(style.colors, style.glyphs === asciiGlyphs);
+      const theme = promptTheme(style.colors, style.glyphs === asciiGlyphs, style.palette);
       if (steps.success.length === 0) {
         const answer = yield* Prompt.run(sample.ask(terminal, theme)).pipe(
           Effect.provideService(Prompt.Theme, theme),
@@ -210,6 +210,7 @@ const playCommand = Command.make(
 const runCommand = Command.make(
   "run",
   {
+    ...styleFlags,
     size: sizeFlag,
     steps: stepsFlag,
     frames: framesFlag,
@@ -233,6 +234,8 @@ const runCommand = Command.make(
       const size = yield* resolveSize(flags.size);
       yield* runUnderTerminal({
         size,
+        plain: flags.plain,
+        ascii: flags.ascii,
         steps: steps.success,
         frames: flags.frames,
         workspace: Option.getOrUndefined(flags.workspace),

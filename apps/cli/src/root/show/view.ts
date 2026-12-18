@@ -8,6 +8,8 @@ import {
   count,
   conditionDoc,
   emptyDoc,
+  extensionLabel,
+  extensionName,
   fieldsDoc,
   tableDoc,
   urlSpan,
@@ -17,6 +19,7 @@ import {
   type Lines,
   type Text,
 } from "../../screen/index.js";
+import { extensionTitle } from "../inventory-view.js";
 
 /** A titled group of a detail page; the painter sets sibling groups apart. */
 const group = (title: Text, children: Lines): FormatLine => textFormat.section({ title, children });
@@ -119,10 +122,10 @@ const packDoc = (
       {
         header: "Member",
         role: "name",
-        value: (member) =>
-          identities.get(member.subjectRef)?.fqn ??
-          identities.get(member.subjectRef)?.name ??
-          member.subjectRef,
+        value: (member) => {
+          const identity = identities.get(member.subjectRef);
+          return extensionName(identity?.fqn ?? identity?.name ?? member.subjectRef, "auto");
+        },
       },
       {
         header: "Constraint",
@@ -223,7 +226,11 @@ const sourceValue = (item: Subject): Text => {
 const stateDetails = (item: Subject): Lines =>
   fieldsDoc(item, [
     { label: "Local name", value: (value) => value.identity.name },
-    { label: "Type", value: (value) => value.identity.type ?? "unmanaged" },
+    {
+      label: "Type",
+      value: ({ identity: { type } }) =>
+        type === undefined ? "unmanaged" : [extensionLabel(type, type)],
+    },
     { label: "Source authority", value: (value) => value.identity.source.authority },
     { label: "Desired", value: (value) => value.desired.state },
     {
@@ -281,7 +288,7 @@ const agentResults = (item: Subject, detailed: boolean): Lines => {
 
 const localInspectionGroups = (result: LocalInspectionDocument, detailed: boolean): Lines => [
   ...result.items.map((item) =>
-    group(item.identity.fqn ?? item.identity.name, [
+    group(extensionTitle(item.identity.type, item.identity.fqn ?? item.identity.name), [
       ...fieldsDoc(item, [
         {
           label: "Local content",

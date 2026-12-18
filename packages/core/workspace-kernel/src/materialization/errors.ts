@@ -40,6 +40,7 @@ import type {
   DesiredPackGraphIncomplete,
   InlineExtensionSourceMissing,
   InvalidAgentId,
+  InstallationPresenceUnknown,
   LockedSkillMissing,
   LockEntryEndpointConflict,
   LockEntryNameInvalid,
@@ -93,6 +94,7 @@ export type ExtensionManagerFailure =
   | WorkspaceNotInitialized
   | LockedSkillMissing
   | SettingsEntryMissing
+  | InstallationPresenceUnknown
   | InvalidAgentId
   | DesiredPackGraphIncomplete
   | CanonicalPathRemovalError

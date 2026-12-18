@@ -7,6 +7,7 @@ import {
   parseRegistrySourceRef,
 } from "@agentxm/extension-model/unstable/extensions";
 import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
+import { gitDeclarationContains } from "@agentxm/extension-model/unstable/sources/forge-grammar";
 import type { Source } from "@agentxm/extension-model/unstable/sources/types";
 import { sameRegistryEndpoint } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
 import type { VersionRange } from "@agentxm/extension-model/unstable/version-constraints";
@@ -27,12 +28,7 @@ const sameSource = (left: Source, right: Source): boolean => {
         Option.getOrUndefined(left.owner) === Option.getOrUndefined(right.owner)
       );
     case "git":
-      return (
-        right.type === "git" &&
-        left.url.href === right.url.href &&
-        Option.getOrUndefined(left.ref) === Option.getOrUndefined(right.ref) &&
-        Option.getOrUndefined(left.subPath) === Option.getOrUndefined(right.subPath)
-      );
+      return right.type === "git" && gitDeclarationContains(right, left);
     case "local":
       return right.type === "local" && left.path === right.path;
     case "http":

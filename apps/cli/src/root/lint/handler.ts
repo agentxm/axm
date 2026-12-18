@@ -21,6 +21,7 @@ import {
   type LintWorkspaceResult,
 } from "@agentxm/workspace-features/linting";
 
+import type { OperationMode } from "@agentxm/workspace-kernel/operations";
 import { ExitCode } from "../../app-error/index.js";
 
 import { Verbosity } from "../../cli-flags/index.js";
@@ -35,7 +36,7 @@ export interface HandleLintArgs {
   readonly selection: LintSelection;
   readonly workspace?: string | undefined;
   readonly strict: boolean;
-  readonly preview?: boolean;
+  readonly mode: OperationMode;
 }
 
 /** Findings are lint's primary result, so the ledger goes to stdout whole. */
@@ -73,7 +74,7 @@ const emitHumanOutput = (args: {
   });
 
 export const handleLint = Effect.fn("Lint.handle")(function* (args: HandleLintArgs) {
-  const mode = args.selection.fix ? (args.preview === true ? "preview" : "apply") : "query";
+  const { mode } = args;
   const decide = (result: LintWorkspaceResult): ResultVerdict => ({
     outcome:
       mode === "query"
@@ -98,8 +99,8 @@ export const handleLint = Effect.fn("Lint.handle")(function* (args: HandleLintAr
   });
   const result = yield* withLiveOperation(
     { name: "Evaluate workspace findings", mode },
-    (args.selection.fix
-      ? LintWorkspace.fix(args.selection, { strict: args.strict, preview: args.preview === true })
+    (mode !== "query"
+      ? LintWorkspace.fix(args.selection, { strict: args.strict, preview: mode === "preview" })
       : LintWorkspace.query(args.selection, { strict: args.strict })
     ).pipe(Effect.mapError(lintFailureToAppError)),
     decide,

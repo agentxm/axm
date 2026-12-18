@@ -34,9 +34,7 @@ export const makePerTypeUpdateCommand = (type: WorkspaceUpdatableType) => {
   const { route, noun, exampleName } = extensionTypePresentation(type);
   const config = {
     source: Flag.String("source").pipe(
-      Param.withDescription(
-        `Update only ${noun.plural} whose source is this registry FQN, Git locator, or path`,
-      ),
+      Param.withDescription("Filter by source. Omitted Git paths and refs match all values"),
       Flag.optional,
     ),
     name: Argument.String("name").pipe(
@@ -64,7 +62,6 @@ export const makePerTypeUpdateCommand = (type: WorkspaceUpdatableType) => {
       discardModified,
     }) =>
       handleWorkspaceUpdate({
-        type: Option.some(type),
         planName: `Update ${noun.plural}`,
         planDescription: Option.some(`Update configured ${noun.plural}`),
         flags: { preview, reinstall },

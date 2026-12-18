@@ -24,13 +24,11 @@
     { "$ref": "#/$defs/family.cache-prune" },
     { "$ref": "#/$defs/family.discover" },
     { "$ref": "#/$defs/family.extension-inventory" },
-    { "$ref": "#/$defs/family.mcp-inventory" },
     { "$ref": "#/$defs/family.local-inspection" },
     { "$ref": "#/$defs/family.subagent-show" },
     { "$ref": "#/$defs/family.local-check" },
     { "$ref": "#/$defs/family.help-topic" },
     { "$ref": "#/$defs/family.knowledge-lint" },
-    { "$ref": "#/$defs/family.knowledge-list" },
     { "$ref": "#/$defs/family.knowledge-concept-resolve" },
     { "$ref": "#/$defs/family.knowledge-concept-query" },
     { "$ref": "#/$defs/family.knowledge-concept-get" },
@@ -2473,7 +2471,7 @@
               "properties": {
                 "source": {
                   "type": "string",
-                  "enum": ["bundled", "inline", "registry", "workspace"]
+                  "enum": ["bundled", "inline", "registry", "workspace", "git", "http", "path"]
                 },
                 "enabled": { "type": "boolean" },
                 "constraint": { "anyOf": [{ "type": "string" }, { "type": "null" }] }
@@ -2492,16 +2490,17 @@
               "fqn": { "type": "string" },
               "configuredName": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
               "source": {
-                "anyOf": [
-                  { "type": "string", "enum": ["registry", "workspace"] },
-                  { "type": "null" }
-                ]
+                "type": "string",
+                "enum": ["registry", "workspace", "git", "http", "path"]
               },
-              "memberSource": { "type": "string", "enum": ["registry", "workspace"] },
+              "memberSource": {
+                "type": "string",
+                "enum": ["registry", "workspace", "git", "http", "path", "unresolved"]
+              },
               "constraint": { "type": "string" },
               "enabled": { "type": "boolean" }
             },
-            "required": ["fqn", "memberSource", "constraint", "enabled"],
+            "required": ["fqn", "source", "memberSource", "constraint", "enabled"],
             "additionalProperties": false
           }
         },
@@ -5725,528 +5724,445 @@
         "items": {
           "type": "array",
           "items": {
-            "type": "object",
-            "properties": {
-              "type": { "$ref": "#/$defs/ExtensionType" },
-              "name": { "type": "string" },
-              "scope": { "type": "string", "enum": ["project", "user"] },
-              "fqn": { "type": "string" },
-              "management": {
-                "type": "string",
-                "enum": ["configured", "implicit", "leftover", "undeclared", "unmanaged"]
-              },
-              "packOrigins": { "type": "array", "items": { "type": "string" } },
-              "activeMemberCount": {
-                "anyOf": [
-                  { "type": "number" },
-                  { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] },
-                  { "type": "null" }
-                ]
-              },
-              "installed": { "anyOf": [{ "type": "boolean" }, { "type": "null" }] },
-              "enabled": { "anyOf": [{ "type": "boolean" }, { "type": "null" }] },
-              "version": { "type": "string" },
-              "source": {
-                "anyOf": [
-                  {
-                    "type": "object",
-                    "properties": {
-                      "kind": { "type": "string", "enum": ["registry"] },
-                      "locator": { "type": "string" },
-                      "identity": { "type": "string" }
-                    },
-                    "required": ["kind", "locator", "identity"],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "kind": { "type": "string", "enum": ["git", "http", "path"] },
-                      "locator": { "type": "string" }
-                    },
-                    "required": ["kind", "locator"],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "kind": { "type": "string", "enum": ["workspace", "bundled"] },
-                      "locator": { "type": "string" }
-                    },
-                    "required": ["kind"],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": { "kind": { "type": "string", "enum": ["inline", "unmanaged"] } },
-                    "required": ["kind"],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "kind": { "type": "string", "enum": ["unknown"] },
-                      "locator": { "type": "string" }
-                    },
-                    "required": ["kind"],
-                    "additionalProperties": false
-                  }
-                ]
-              },
-              "agents": {
+            "anyOf": [
+              {
                 "type": "object",
                 "properties": {
-                  "configured": { "type": "array", "items": { "type": "string" } },
-                  "observed": { "type": "array", "items": { "type": "string" } }
-                },
-                "required": ["configured", "observed"],
-                "additionalProperties": false
-              },
-              "inspection": {
-                "anyOf": [
-                  {
-                    "type": "object",
-                    "properties": {
-                      "state": { "type": "string", "enum": ["not-requested", "not-applicable"] },
-                      "nativeLocationRefs": {
-                        "type": "array",
-                        "items": { "$ref": "#/$defs/NativeLocationReference" }
-                      }
-                    },
-                    "required": ["state"],
-                    "additionalProperties": false
+                  "name": { "type": "string" },
+                  "scope": { "type": "string", "enum": ["project", "user"] },
+                  "fqn": { "type": "string" },
+                  "management": {
+                    "type": "string",
+                    "enum": ["configured", "implicit", "leftover", "undeclared", "unmanaged"]
                   },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "state": { "type": "string", "enum": ["complete", "partial"] },
-                      "agentOutcomes": {
-                        "type": "array",
-                        "items": { "$ref": "#/$defs/ConfiguredAgentOutcome" }
-                      },
-                      "nativeLocationRefs": {
-                        "type": "array",
-                        "items": { "$ref": "#/$defs/NativeLocationReference" }
-                      },
-                      "duplicateDiscoveries": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "agentId": { "type": "string" },
-                            "nativeUnits": {
-                              "type": "array",
-                              "items": { "$ref": "#/$defs/NativeUnitReference" }
-                            }
-                          },
-                          "required": ["agentId", "nativeUnits"],
-                          "additionalProperties": false
-                        }
-                      },
-                      "diagnostics": { "type": "array", "items": { "type": "string" } },
-                      "knowledge": {
+                  "packOrigins": { "type": "array", "items": { "type": "string" } },
+                  "activeMemberCount": {
+                    "anyOf": [
+                      { "type": "number" },
+                      { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] },
+                      { "type": "null" }
+                    ]
+                  },
+                  "installed": { "anyOf": [{ "type": "boolean" }, { "type": "null" }] },
+                  "enabled": { "anyOf": [{ "type": "boolean" }, { "type": "null" }] },
+                  "version": { "type": "string" },
+                  "source": {
+                    "anyOf": [
+                      {
                         "type": "object",
                         "properties": {
-                          "concepts": {
-                            "anyOf": [
-                              { "type": "number" },
-                              { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
-                            ]
-                          },
-                          "diagnostics": {
-                            "anyOf": [
-                              { "type": "number" },
-                              { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
-                            ]
-                          }
+                          "kind": { "type": "string", "enum": ["registry"] },
+                          "locator": { "type": "string" },
+                          "identity": { "type": "string" }
                         },
-                        "required": ["concepts", "diagnostics"],
+                        "required": ["kind", "locator", "identity"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": { "type": "string", "enum": ["git", "http", "path"] },
+                          "locator": { "type": "string" }
+                        },
+                        "required": ["kind", "locator"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": { "type": "string", "enum": ["workspace", "bundled"] },
+                          "locator": { "type": "string" }
+                        },
+                        "required": ["kind"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": { "type": "string", "enum": ["inline", "unmanaged"] }
+                        },
+                        "required": ["kind"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": { "type": "string", "enum": ["unknown"] },
+                          "locator": { "type": "string" }
+                        },
+                        "required": ["kind"],
                         "additionalProperties": false
                       }
-                    },
-                    "required": ["state", "agentOutcomes", "diagnostics"],
-                    "additionalProperties": false
-                  }
-                ]
-              },
-              "observationDiagnostics": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "message": { "type": "string" },
-                    "path": { "type": "string" },
-                    "code": { "type": "string" }
+                    ]
                   },
-                  "required": ["message"],
-                  "additionalProperties": false
-                }
+                  "agents": {
+                    "type": "object",
+                    "properties": {
+                      "configured": {
+                        "type": "array",
+                        "items": { "type": "string" },
+                        "uniqueItems": true
+                      },
+                      "observed": {
+                        "type": "array",
+                        "items": { "type": "string" },
+                        "uniqueItems": true
+                      }
+                    },
+                    "required": ["configured", "observed"],
+                    "additionalProperties": false
+                  },
+                  "inspection": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "enum": ["not-requested", "not-applicable"]
+                          },
+                          "nativeLocationRefs": {
+                            "type": "array",
+                            "items": { "$ref": "#/$defs/NativeLocationReference" }
+                          }
+                        },
+                        "required": ["state"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "state": { "type": "string", "enum": ["complete", "partial"] },
+                          "agentOutcomes": {
+                            "type": "array",
+                            "items": { "$ref": "#/$defs/ConfiguredAgentOutcome" }
+                          },
+                          "nativeLocationRefs": {
+                            "type": "array",
+                            "items": { "$ref": "#/$defs/NativeLocationReference" }
+                          },
+                          "duplicateDiscoveries": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "agentId": { "type": "string" },
+                                "nativeUnits": {
+                                  "type": "array",
+                                  "items": { "$ref": "#/$defs/NativeUnitReference" }
+                                }
+                              },
+                              "required": ["agentId", "nativeUnits"],
+                              "additionalProperties": false
+                            }
+                          },
+                          "diagnostics": { "type": "array", "items": { "type": "string" } },
+                          "knowledge": {
+                            "type": "object",
+                            "properties": {
+                              "concepts": {
+                                "anyOf": [
+                                  { "type": "number" },
+                                  { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
+                                ]
+                              },
+                              "diagnostics": {
+                                "anyOf": [
+                                  { "type": "number" },
+                                  { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
+                                ]
+                              }
+                            },
+                            "required": ["concepts", "diagnostics"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["state", "agentOutcomes", "diagnostics"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "observationDiagnostics": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "message": { "type": "string" },
+                        "path": { "type": "string" },
+                        "code": { "type": "string" }
+                      },
+                      "required": ["message"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "sourceRoot": { "type": "string" },
+                  "instructionEntry": {
+                    "type": "object",
+                    "properties": {
+                      "included": { "type": "boolean" },
+                      "reason": {
+                        "type": "string",
+                        "enum": [
+                          "bundle-disabled",
+                          "instruction-files-not-configured",
+                          "instruction-files-disabled",
+                          "knowledge-instructions-disabled",
+                          "workspace-excluded",
+                          "manifest-excluded",
+                          "included"
+                        ]
+                      }
+                    },
+                    "required": ["included", "reason"],
+                    "additionalProperties": false
+                  },
+                  "locked": { "type": "boolean" },
+                  "owner": { "type": "string" },
+                  "type": {
+                    "type": "string",
+                    "enum": ["skill", "subagent", "rule", "hook", "knowledge", "pack"]
+                  }
+                },
+                "required": [
+                  "name",
+                  "scope",
+                  "management",
+                  "installed",
+                  "enabled",
+                  "source",
+                  "agents",
+                  "inspection",
+                  "type"
+                ],
+                "additionalProperties": false
               },
-              "sourceRoot": { "type": "string" },
-              "instructionEntry": {
+              {
                 "type": "object",
                 "properties": {
-                  "included": { "type": "boolean" },
-                  "reason": {
+                  "name": { "type": "string" },
+                  "scope": { "type": "string", "enum": ["project", "user"] },
+                  "fqn": { "type": "string" },
+                  "management": {
                     "type": "string",
-                    "enum": [
-                      "bundle-disabled",
-                      "instruction-files-not-configured",
-                      "instruction-files-disabled",
-                      "knowledge-instructions-disabled",
-                      "workspace-excluded",
-                      "manifest-excluded",
-                      "included"
+                    "enum": ["configured", "implicit", "leftover", "undeclared", "unmanaged"]
+                  },
+                  "packOrigins": { "type": "array", "items": { "type": "string" } },
+                  "activeMemberCount": {
+                    "anyOf": [
+                      { "type": "number" },
+                      { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] },
+                      { "type": "null" }
+                    ]
+                  },
+                  "installed": { "anyOf": [{ "type": "boolean" }, { "type": "null" }] },
+                  "enabled": { "anyOf": [{ "type": "boolean" }, { "type": "null" }] },
+                  "version": { "type": "string" },
+                  "source": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": { "type": "string", "enum": ["registry"] },
+                          "locator": { "type": "string" },
+                          "identity": { "type": "string" }
+                        },
+                        "required": ["kind", "locator", "identity"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": { "type": "string", "enum": ["git", "http", "path"] },
+                          "locator": { "type": "string" }
+                        },
+                        "required": ["kind", "locator"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": { "type": "string", "enum": ["workspace", "bundled"] },
+                          "locator": { "type": "string" }
+                        },
+                        "required": ["kind"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": { "type": "string", "enum": ["inline", "unmanaged"] }
+                        },
+                        "required": ["kind"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": { "type": "string", "enum": ["unknown"] },
+                          "locator": { "type": "string" }
+                        },
+                        "required": ["kind"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "agents": {
+                    "type": "object",
+                    "properties": {
+                      "configured": {
+                        "type": "array",
+                        "items": { "type": "string" },
+                        "uniqueItems": true
+                      },
+                      "observed": {
+                        "type": "array",
+                        "items": { "type": "string" },
+                        "uniqueItems": true
+                      }
+                    },
+                    "required": ["configured", "observed"],
+                    "additionalProperties": false
+                  },
+                  "inspection": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "enum": ["not-requested", "not-applicable"]
+                          },
+                          "nativeLocationRefs": {
+                            "type": "array",
+                            "items": { "$ref": "#/$defs/NativeLocationReference" }
+                          }
+                        },
+                        "required": ["state"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "state": { "type": "string", "enum": ["complete", "partial"] },
+                          "agentOutcomes": {
+                            "type": "array",
+                            "items": { "$ref": "#/$defs/ConfiguredAgentOutcome" }
+                          },
+                          "nativeLocationRefs": {
+                            "type": "array",
+                            "items": { "$ref": "#/$defs/NativeLocationReference" }
+                          },
+                          "duplicateDiscoveries": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "agentId": { "type": "string" },
+                                "nativeUnits": {
+                                  "type": "array",
+                                  "items": { "$ref": "#/$defs/NativeUnitReference" }
+                                }
+                              },
+                              "required": ["agentId", "nativeUnits"],
+                              "additionalProperties": false
+                            }
+                          },
+                          "diagnostics": { "type": "array", "items": { "type": "string" } },
+                          "knowledge": {
+                            "type": "object",
+                            "properties": {
+                              "concepts": {
+                                "anyOf": [
+                                  { "type": "number" },
+                                  { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
+                                ]
+                              },
+                              "diagnostics": {
+                                "anyOf": [
+                                  { "type": "number" },
+                                  { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
+                                ]
+                              }
+                            },
+                            "required": ["concepts", "diagnostics"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["state", "agentOutcomes", "diagnostics"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "observationDiagnostics": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "message": { "type": "string" },
+                        "path": { "type": "string" },
+                        "code": { "type": "string" }
+                      },
+                      "required": ["message"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "sourceRoot": { "type": "string" },
+                  "instructionEntry": {
+                    "type": "object",
+                    "properties": {
+                      "included": { "type": "boolean" },
+                      "reason": {
+                        "type": "string",
+                        "enum": [
+                          "bundle-disabled",
+                          "instruction-files-not-configured",
+                          "instruction-files-disabled",
+                          "knowledge-instructions-disabled",
+                          "workspace-excluded",
+                          "manifest-excluded",
+                          "included"
+                        ]
+                      }
+                    },
+                    "required": ["included", "reason"],
+                    "additionalProperties": false
+                  },
+                  "locked": { "type": "boolean" },
+                  "owner": { "type": "string" },
+                  "type": { "type": "string", "enum": ["mcp-server"] },
+                  "localName": { "type": "string" },
+                  "resolution": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": { "type": "string", "enum": ["registry"] },
+                          "version": { "type": "string" },
+                          "integrity": { "type": "string" }
+                        },
+                        "required": ["kind", "version", "integrity"],
+                        "additionalProperties": false
+                      },
+                      { "type": "null" }
                     ]
                   }
                 },
-                "required": ["included", "reason"],
+                "required": [
+                  "name",
+                  "scope",
+                  "management",
+                  "installed",
+                  "enabled",
+                  "source",
+                  "agents",
+                  "inspection",
+                  "type",
+                  "localName",
+                  "resolution"
+                ],
                 "additionalProperties": false
-              },
-              "locked": { "type": "boolean" },
-              "owner": { "type": "string" }
-            },
-            "required": [
-              "type",
-              "name",
-              "scope",
-              "management",
-              "installed",
-              "enabled",
-              "source",
-              "agents",
-              "inspection"
-            ],
-            "additionalProperties": false
-          }
-        }
-      },
-      "required": ["filter", "count", "totalCount", "managementCounts", "items"],
-      "additionalProperties": false
-    },
-    "payload.mcp-inventory": {
-      "type": "object",
-      "properties": {
-        "filter": {
-          "type": "string",
-          "enum": ["all", "outdated", "deprecated", "archived", "lifecycle"]
-        },
-        "count": {
-          "anyOf": [
-            { "type": "number" },
-            { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
-          ]
-        },
-        "totalCount": {
-          "anyOf": [
-            { "type": "number" },
-            { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
-          ]
-        },
-        "observationDiagnostics": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "message": { "type": "string" },
-              "path": { "type": "string" },
-              "code": { "type": "string" }
-            },
-            "required": ["message"],
-            "additionalProperties": false
-          }
-        },
-        "managementCounts": {
-          "type": "object",
-          "properties": {
-            "configured": {
-              "anyOf": [
-                { "type": "number" },
-                { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
-              ]
-            },
-            "implicit": {
-              "anyOf": [
-                { "type": "number" },
-                { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
-              ]
-            },
-            "leftover": {
-              "anyOf": [
-                { "type": "number" },
-                { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
-              ]
-            },
-            "undeclared": {
-              "anyOf": [
-                { "type": "number" },
-                { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
-              ]
-            },
-            "unmanaged": {
-              "anyOf": [
-                { "type": "number" },
-                { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
-              ]
-            }
-          },
-          "required": ["configured", "implicit", "leftover", "undeclared", "unmanaged"],
-          "additionalProperties": false
-        },
-        "nativeLocationCounts": {
-          "type": "object",
-          "properties": {
-            "units": {
-              "anyOf": [
-                { "type": "number" },
-                { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
-              ]
-            },
-            "physicalLocations": {
-              "anyOf": [
-                { "type": "number" },
-                { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
-              ]
-            },
-            "configuredConsumers": {
-              "anyOf": [
-                { "type": "number" },
-                { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
-              ]
-            },
-            "unverifiedExtensions": {
-              "anyOf": [
-                { "type": "number" },
-                { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
-              ]
-            }
-          },
-          "required": ["units", "physicalLocations", "configuredConsumers", "unverifiedExtensions"],
-          "additionalProperties": false
-        },
-        "nativeLocations": { "type": "array", "items": { "$ref": "#/$defs/NativeLocationRecord" } },
-        "nativeReaderDeclarations": {
-          "type": "array",
-          "items": { "$ref": "#/$defs/NativeReaderDeclaration" }
-        },
-        "items": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "type": { "$ref": "#/$defs/ExtensionType" },
-              "name": { "type": "string" },
-              "scope": { "type": "string", "enum": ["project", "user"] },
-              "fqn": { "type": "string" },
-              "management": {
-                "type": "string",
-                "enum": ["configured", "implicit", "leftover", "undeclared", "unmanaged"]
-              },
-              "packOrigins": { "type": "array", "items": { "type": "string" } },
-              "activeMemberCount": {
-                "anyOf": [
-                  { "type": "number" },
-                  { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] },
-                  { "type": "null" }
-                ]
-              },
-              "installed": { "anyOf": [{ "type": "boolean" }, { "type": "null" }] },
-              "enabled": { "anyOf": [{ "type": "boolean" }, { "type": "null" }] },
-              "version": { "type": "string" },
-              "source": {
-                "anyOf": [
-                  {
-                    "type": "object",
-                    "properties": {
-                      "kind": { "type": "string", "enum": ["registry"] },
-                      "locator": { "type": "string" },
-                      "identity": { "type": "string" }
-                    },
-                    "required": ["kind", "locator", "identity"],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "kind": { "type": "string", "enum": ["git", "http", "path"] },
-                      "locator": { "type": "string" }
-                    },
-                    "required": ["kind", "locator"],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "kind": { "type": "string", "enum": ["workspace", "bundled"] },
-                      "locator": { "type": "string" }
-                    },
-                    "required": ["kind"],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": { "kind": { "type": "string", "enum": ["inline", "unmanaged"] } },
-                    "required": ["kind"],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "kind": { "type": "string", "enum": ["unknown"] },
-                      "locator": { "type": "string" }
-                    },
-                    "required": ["kind"],
-                    "additionalProperties": false
-                  }
-                ]
-              },
-              "agents": {
-                "type": "object",
-                "properties": {
-                  "configured": { "type": "array", "items": { "type": "string" } },
-                  "observed": { "type": "array", "items": { "type": "string" } }
-                },
-                "required": ["configured", "observed"],
-                "additionalProperties": false
-              },
-              "inspection": {
-                "anyOf": [
-                  {
-                    "type": "object",
-                    "properties": {
-                      "state": { "type": "string", "enum": ["not-requested", "not-applicable"] },
-                      "nativeLocationRefs": {
-                        "type": "array",
-                        "items": { "$ref": "#/$defs/NativeLocationReference" }
-                      }
-                    },
-                    "required": ["state"],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "state": { "type": "string", "enum": ["complete", "partial"] },
-                      "agentOutcomes": {
-                        "type": "array",
-                        "items": { "$ref": "#/$defs/ConfiguredAgentOutcome" }
-                      },
-                      "nativeLocationRefs": {
-                        "type": "array",
-                        "items": { "$ref": "#/$defs/NativeLocationReference" }
-                      },
-                      "duplicateDiscoveries": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "agentId": { "type": "string" },
-                            "nativeUnits": {
-                              "type": "array",
-                              "items": { "$ref": "#/$defs/NativeUnitReference" }
-                            }
-                          },
-                          "required": ["agentId", "nativeUnits"],
-                          "additionalProperties": false
-                        }
-                      },
-                      "diagnostics": { "type": "array", "items": { "type": "string" } },
-                      "knowledge": {
-                        "type": "object",
-                        "properties": {
-                          "concepts": {
-                            "anyOf": [
-                              { "type": "number" },
-                              { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
-                            ]
-                          },
-                          "diagnostics": {
-                            "anyOf": [
-                              { "type": "number" },
-                              { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
-                            ]
-                          }
-                        },
-                        "required": ["concepts", "diagnostics"],
-                        "additionalProperties": false
-                      }
-                    },
-                    "required": ["state", "agentOutcomes", "diagnostics"],
-                    "additionalProperties": false
-                  }
-                ]
-              },
-              "observationDiagnostics": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "message": { "type": "string" },
-                    "path": { "type": "string" },
-                    "code": { "type": "string" }
-                  },
-                  "required": ["message"],
-                  "additionalProperties": false
-                }
-              },
-              "sourceRoot": { "type": "string" },
-              "instructionEntry": {
-                "type": "object",
-                "properties": {
-                  "included": { "type": "boolean" },
-                  "reason": {
-                    "type": "string",
-                    "enum": [
-                      "bundle-disabled",
-                      "instruction-files-not-configured",
-                      "instruction-files-disabled",
-                      "knowledge-instructions-disabled",
-                      "workspace-excluded",
-                      "manifest-excluded",
-                      "included"
-                    ]
-                  }
-                },
-                "required": ["included", "reason"],
-                "additionalProperties": false
-              },
-              "locked": { "type": "boolean" },
-              "owner": { "type": "string" },
-              "localName": { "type": "string" },
-              "resolution": {
-                "anyOf": [
-                  {
-                    "type": "object",
-                    "properties": {
-                      "kind": { "type": "string", "enum": ["registry"] },
-                      "version": { "type": "string" },
-                      "integrity": { "type": "string" }
-                    },
-                    "required": ["kind", "version", "integrity"],
-                    "additionalProperties": false
-                  },
-                  { "type": "null" }
-                ]
-              },
-              "transport": { "type": "string" },
-              "status": { "type": "string" }
-            },
-            "required": [
-              "type",
-              "name",
-              "scope",
-              "management",
-              "installed",
-              "enabled",
-              "source",
-              "agents",
-              "inspection",
-              "localName",
-              "resolution",
-              "transport",
-              "status"
-            ],
-            "additionalProperties": false
+              }
+            ]
           }
         }
       },
@@ -6593,8 +6509,16 @@
               "agents": {
                 "type": "object",
                 "properties": {
-                  "configured": { "type": "array", "items": { "type": "string" } },
-                  "observed": { "type": "array", "items": { "type": "string" } }
+                  "configured": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "uniqueItems": true
+                  },
+                  "observed": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "uniqueItems": true
+                  }
                 },
                 "required": ["configured", "observed"],
                 "additionalProperties": false
@@ -7524,8 +7448,16 @@
                   "agents": {
                     "type": "object",
                     "properties": {
-                      "configured": { "type": "array", "items": { "type": "string" } },
-                      "observed": { "type": "array", "items": { "type": "string" } }
+                      "configured": {
+                        "type": "array",
+                        "items": { "type": "string" },
+                        "uniqueItems": true
+                      },
+                      "observed": {
+                        "type": "array",
+                        "items": { "type": "string" },
+                        "uniqueItems": true
+                      }
                     },
                     "required": ["configured", "observed"],
                     "additionalProperties": false
@@ -8688,8 +8620,16 @@
                   "agents": {
                     "type": "object",
                     "properties": {
-                      "configured": { "type": "array", "items": { "type": "string" } },
-                      "observed": { "type": "array", "items": { "type": "string" } }
+                      "configured": {
+                        "type": "array",
+                        "items": { "type": "string" },
+                        "uniqueItems": true
+                      },
+                      "observed": {
+                        "type": "array",
+                        "items": { "type": "string" },
+                        "uniqueItems": true
+                      }
                     },
                     "required": ["configured", "observed"],
                     "additionalProperties": false
@@ -9885,313 +9825,6 @@
       "required": ["valid", "diagnostics"],
       "additionalProperties": false
     },
-    "payload.knowledge-list": {
-      "type": "object",
-      "properties": {
-        "filter": {
-          "type": "string",
-          "enum": ["all", "outdated", "deprecated", "archived", "lifecycle"]
-        },
-        "count": {
-          "anyOf": [
-            { "type": "number" },
-            { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
-          ]
-        },
-        "totalCount": {
-          "anyOf": [
-            { "type": "number" },
-            { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
-          ]
-        },
-        "observationDiagnostics": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "message": { "type": "string" },
-              "path": { "type": "string" },
-              "code": { "type": "string" }
-            },
-            "required": ["message"],
-            "additionalProperties": false
-          }
-        },
-        "managementCounts": {
-          "type": "object",
-          "properties": {
-            "configured": {
-              "anyOf": [
-                { "type": "number" },
-                { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
-              ]
-            },
-            "implicit": {
-              "anyOf": [
-                { "type": "number" },
-                { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
-              ]
-            },
-            "leftover": {
-              "anyOf": [
-                { "type": "number" },
-                { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
-              ]
-            },
-            "undeclared": {
-              "anyOf": [
-                { "type": "number" },
-                { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
-              ]
-            },
-            "unmanaged": {
-              "anyOf": [
-                { "type": "number" },
-                { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
-              ]
-            }
-          },
-          "required": ["configured", "implicit", "leftover", "undeclared", "unmanaged"],
-          "additionalProperties": false
-        },
-        "nativeLocationCounts": {
-          "type": "object",
-          "properties": {
-            "units": {
-              "anyOf": [
-                { "type": "number" },
-                { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
-              ]
-            },
-            "physicalLocations": {
-              "anyOf": [
-                { "type": "number" },
-                { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
-              ]
-            },
-            "configuredConsumers": {
-              "anyOf": [
-                { "type": "number" },
-                { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
-              ]
-            },
-            "unverifiedExtensions": {
-              "anyOf": [
-                { "type": "number" },
-                { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
-              ]
-            }
-          },
-          "required": ["units", "physicalLocations", "configuredConsumers", "unverifiedExtensions"],
-          "additionalProperties": false
-        },
-        "nativeLocations": { "type": "array", "items": { "$ref": "#/$defs/NativeLocationRecord" } },
-        "nativeReaderDeclarations": {
-          "type": "array",
-          "items": { "$ref": "#/$defs/NativeReaderDeclaration" }
-        },
-        "items": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "type": { "$ref": "#/$defs/ExtensionType" },
-              "name": { "type": "string" },
-              "scope": { "type": "string", "enum": ["project", "user"] },
-              "fqn": { "type": "string" },
-              "management": {
-                "type": "string",
-                "enum": ["configured", "implicit", "leftover", "undeclared", "unmanaged"]
-              },
-              "packOrigins": { "type": "array", "items": { "type": "string" } },
-              "activeMemberCount": {
-                "anyOf": [
-                  { "type": "number" },
-                  { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] },
-                  { "type": "null" }
-                ]
-              },
-              "installed": { "anyOf": [{ "type": "boolean" }, { "type": "null" }] },
-              "enabled": { "anyOf": [{ "type": "boolean" }, { "type": "null" }] },
-              "version": { "type": "string" },
-              "source": {
-                "anyOf": [
-                  {
-                    "type": "object",
-                    "properties": {
-                      "kind": { "type": "string", "enum": ["registry"] },
-                      "locator": { "type": "string" },
-                      "identity": { "type": "string" }
-                    },
-                    "required": ["kind", "locator", "identity"],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "kind": { "type": "string", "enum": ["git", "http", "path"] },
-                      "locator": { "type": "string" }
-                    },
-                    "required": ["kind", "locator"],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "kind": { "type": "string", "enum": ["workspace", "bundled"] },
-                      "locator": { "type": "string" }
-                    },
-                    "required": ["kind"],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": { "kind": { "type": "string", "enum": ["inline", "unmanaged"] } },
-                    "required": ["kind"],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "kind": { "type": "string", "enum": ["unknown"] },
-                      "locator": { "type": "string" }
-                    },
-                    "required": ["kind"],
-                    "additionalProperties": false
-                  }
-                ]
-              },
-              "agents": {
-                "type": "object",
-                "properties": {
-                  "configured": { "type": "array", "items": { "type": "string" } },
-                  "observed": { "type": "array", "items": { "type": "string" } }
-                },
-                "required": ["configured", "observed"],
-                "additionalProperties": false
-              },
-              "inspection": {
-                "anyOf": [
-                  {
-                    "type": "object",
-                    "properties": {
-                      "state": { "type": "string", "enum": ["not-requested", "not-applicable"] },
-                      "nativeLocationRefs": {
-                        "type": "array",
-                        "items": { "$ref": "#/$defs/NativeLocationReference" }
-                      }
-                    },
-                    "required": ["state"],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "state": { "type": "string", "enum": ["complete", "partial"] },
-                      "agentOutcomes": {
-                        "type": "array",
-                        "items": { "$ref": "#/$defs/ConfiguredAgentOutcome" }
-                      },
-                      "nativeLocationRefs": {
-                        "type": "array",
-                        "items": { "$ref": "#/$defs/NativeLocationReference" }
-                      },
-                      "duplicateDiscoveries": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "agentId": { "type": "string" },
-                            "nativeUnits": {
-                              "type": "array",
-                              "items": { "$ref": "#/$defs/NativeUnitReference" }
-                            }
-                          },
-                          "required": ["agentId", "nativeUnits"],
-                          "additionalProperties": false
-                        }
-                      },
-                      "diagnostics": { "type": "array", "items": { "type": "string" } },
-                      "knowledge": {
-                        "type": "object",
-                        "properties": {
-                          "concepts": {
-                            "anyOf": [
-                              { "type": "number" },
-                              { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
-                            ]
-                          },
-                          "diagnostics": {
-                            "anyOf": [
-                              { "type": "number" },
-                              { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
-                            ]
-                          }
-                        },
-                        "required": ["concepts", "diagnostics"],
-                        "additionalProperties": false
-                      }
-                    },
-                    "required": ["state", "agentOutcomes", "diagnostics"],
-                    "additionalProperties": false
-                  }
-                ]
-              },
-              "observationDiagnostics": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "message": { "type": "string" },
-                    "path": { "type": "string" },
-                    "code": { "type": "string" }
-                  },
-                  "required": ["message"],
-                  "additionalProperties": false
-                }
-              },
-              "sourceRoot": { "type": "string" },
-              "instructionEntry": {
-                "type": "object",
-                "properties": {
-                  "included": { "type": "boolean" },
-                  "reason": {
-                    "type": "string",
-                    "enum": [
-                      "bundle-disabled",
-                      "instruction-files-not-configured",
-                      "instruction-files-disabled",
-                      "knowledge-instructions-disabled",
-                      "workspace-excluded",
-                      "manifest-excluded",
-                      "included"
-                    ]
-                  }
-                },
-                "required": ["included", "reason"],
-                "additionalProperties": false
-              },
-              "locked": { "type": "boolean" },
-              "owner": { "type": "string" }
-            },
-            "required": [
-              "type",
-              "name",
-              "scope",
-              "management",
-              "installed",
-              "enabled",
-              "source",
-              "agents",
-              "inspection"
-            ],
-            "additionalProperties": false
-          }
-        }
-      },
-      "required": ["filter", "count", "totalCount", "managementCounts", "items"],
-      "additionalProperties": false
-    },
     "KnowledgeBundleFqn": {
       "type": "string",
       "pattern": "^(@[a-z0-9_](?:[a-z0-9_-]*[a-z0-9_])?)\\/(skills|mcps|subagents|rules|hooks|knowledge|packs)\\/([a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?)$",
@@ -11380,232 +11013,745 @@
         "items": {
           "type": "array",
           "items": {
-            "type": "object",
-            "properties": {
-              "type": { "$ref": "#/$defs/ExtensionType" },
-              "name": { "type": "string" },
-              "scope": { "type": "string", "enum": ["project", "user"] },
-              "fqn": { "type": "string" },
-              "management": {
-                "type": "string",
-                "enum": ["configured", "implicit", "leftover", "undeclared", "unmanaged"]
-              },
-              "packOrigins": { "type": "array", "items": { "type": "string" } },
-              "activeMemberCount": {
-                "anyOf": [
-                  { "type": "number" },
-                  { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] },
-                  { "type": "null" }
-                ]
-              },
-              "installed": { "anyOf": [{ "type": "boolean" }, { "type": "null" }] },
-              "enabled": { "anyOf": [{ "type": "boolean" }, { "type": "null" }] },
-              "version": { "type": "string" },
-              "source": {
-                "anyOf": [
-                  {
-                    "type": "object",
-                    "properties": {
-                      "kind": { "type": "string", "enum": ["registry"] },
-                      "locator": { "type": "string" },
-                      "identity": { "type": "string" }
-                    },
-                    "required": ["kind", "locator", "identity"],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "kind": { "type": "string", "enum": ["git", "http", "path"] },
-                      "locator": { "type": "string" }
-                    },
-                    "required": ["kind", "locator"],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "kind": { "type": "string", "enum": ["workspace", "bundled"] },
-                      "locator": { "type": "string" }
-                    },
-                    "required": ["kind"],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": { "kind": { "type": "string", "enum": ["inline", "unmanaged"] } },
-                    "required": ["kind"],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "kind": { "type": "string", "enum": ["unknown"] },
-                      "locator": { "type": "string" }
-                    },
-                    "required": ["kind"],
-                    "additionalProperties": false
-                  }
-                ]
-              },
-              "agents": {
+            "anyOf": [
+              {
                 "type": "object",
                 "properties": {
-                  "configured": { "type": "array", "items": { "type": "string" } },
-                  "observed": { "type": "array", "items": { "type": "string" } }
-                },
-                "required": ["configured", "observed"],
-                "additionalProperties": false
-              },
-              "inspection": {
-                "anyOf": [
-                  {
-                    "type": "object",
-                    "properties": {
-                      "state": { "type": "string", "enum": ["not-requested", "not-applicable"] },
-                      "nativeLocationRefs": {
-                        "type": "array",
-                        "items": { "$ref": "#/$defs/NativeLocationReference" }
-                      }
-                    },
-                    "required": ["state"],
-                    "additionalProperties": false
+                  "name": { "type": "string" },
+                  "scope": { "type": "string", "enum": ["project", "user"] },
+                  "fqn": { "type": "string" },
+                  "management": {
+                    "type": "string",
+                    "enum": ["configured", "implicit", "leftover", "undeclared", "unmanaged"]
                   },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "state": { "type": "string", "enum": ["complete", "partial"] },
-                      "agentOutcomes": {
-                        "type": "array",
-                        "items": { "$ref": "#/$defs/ConfiguredAgentOutcome" }
-                      },
-                      "nativeLocationRefs": {
-                        "type": "array",
-                        "items": { "$ref": "#/$defs/NativeLocationReference" }
-                      },
-                      "duplicateDiscoveries": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "agentId": { "type": "string" },
-                            "nativeUnits": {
-                              "type": "array",
-                              "items": { "$ref": "#/$defs/NativeUnitReference" }
-                            }
-                          },
-                          "required": ["agentId", "nativeUnits"],
-                          "additionalProperties": false
-                        }
-                      },
-                      "diagnostics": { "type": "array", "items": { "type": "string" } },
-                      "knowledge": {
+                  "packOrigins": { "type": "array", "items": { "type": "string" } },
+                  "activeMemberCount": {
+                    "anyOf": [
+                      { "type": "number" },
+                      { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] },
+                      { "type": "null" }
+                    ]
+                  },
+                  "installed": { "anyOf": [{ "type": "boolean" }, { "type": "null" }] },
+                  "enabled": { "anyOf": [{ "type": "boolean" }, { "type": "null" }] },
+                  "version": { "type": "string" },
+                  "source": {
+                    "anyOf": [
+                      {
                         "type": "object",
                         "properties": {
-                          "concepts": {
-                            "anyOf": [
-                              { "type": "number" },
-                              { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
-                            ]
-                          },
-                          "diagnostics": {
-                            "anyOf": [
-                              { "type": "number" },
-                              { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
-                            ]
-                          }
+                          "kind": { "type": "string", "enum": ["registry"] },
+                          "locator": { "type": "string" },
+                          "identity": { "type": "string" }
                         },
-                        "required": ["concepts", "diagnostics"],
+                        "required": ["kind", "locator", "identity"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": { "type": "string", "enum": ["git", "http", "path"] },
+                          "locator": { "type": "string" }
+                        },
+                        "required": ["kind", "locator"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": { "type": "string", "enum": ["workspace", "bundled"] },
+                          "locator": { "type": "string" }
+                        },
+                        "required": ["kind"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": { "type": "string", "enum": ["inline", "unmanaged"] }
+                        },
+                        "required": ["kind"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": { "type": "string", "enum": ["unknown"] },
+                          "locator": { "type": "string" }
+                        },
+                        "required": ["kind"],
                         "additionalProperties": false
                       }
-                    },
-                    "required": ["state", "agentOutcomes", "diagnostics"],
-                    "additionalProperties": false
-                  }
-                ]
-              },
-              "observationDiagnostics": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "message": { "type": "string" },
-                    "path": { "type": "string" },
-                    "code": { "type": "string" }
+                    ]
                   },
-                  "required": ["message"],
-                  "additionalProperties": false
-                }
-              },
-              "sourceRoot": { "type": "string" },
-              "instructionEntry": {
-                "type": "object",
-                "properties": {
-                  "included": { "type": "boolean" },
-                  "reason": {
+                  "agents": {
+                    "type": "object",
+                    "properties": {
+                      "configured": {
+                        "type": "array",
+                        "items": { "type": "string" },
+                        "uniqueItems": true
+                      },
+                      "observed": {
+                        "type": "array",
+                        "items": { "type": "string" },
+                        "uniqueItems": true
+                      }
+                    },
+                    "required": ["configured", "observed"],
+                    "additionalProperties": false
+                  },
+                  "inspection": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "enum": ["not-requested", "not-applicable"]
+                          },
+                          "nativeLocationRefs": {
+                            "type": "array",
+                            "items": { "$ref": "#/$defs/NativeLocationReference" }
+                          }
+                        },
+                        "required": ["state"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "state": { "type": "string", "enum": ["complete", "partial"] },
+                          "agentOutcomes": {
+                            "type": "array",
+                            "items": { "$ref": "#/$defs/ConfiguredAgentOutcome" }
+                          },
+                          "nativeLocationRefs": {
+                            "type": "array",
+                            "items": { "$ref": "#/$defs/NativeLocationReference" }
+                          },
+                          "duplicateDiscoveries": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "agentId": { "type": "string" },
+                                "nativeUnits": {
+                                  "type": "array",
+                                  "items": { "$ref": "#/$defs/NativeUnitReference" }
+                                }
+                              },
+                              "required": ["agentId", "nativeUnits"],
+                              "additionalProperties": false
+                            }
+                          },
+                          "diagnostics": { "type": "array", "items": { "type": "string" } },
+                          "knowledge": {
+                            "type": "object",
+                            "properties": {
+                              "concepts": {
+                                "anyOf": [
+                                  { "type": "number" },
+                                  { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
+                                ]
+                              },
+                              "diagnostics": {
+                                "anyOf": [
+                                  { "type": "number" },
+                                  { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
+                                ]
+                              }
+                            },
+                            "required": ["concepts", "diagnostics"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["state", "agentOutcomes", "diagnostics"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "observationDiagnostics": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "message": { "type": "string" },
+                        "path": { "type": "string" },
+                        "code": { "type": "string" }
+                      },
+                      "required": ["message"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "sourceRoot": { "type": "string" },
+                  "instructionEntry": {
+                    "type": "object",
+                    "properties": {
+                      "included": { "type": "boolean" },
+                      "reason": {
+                        "type": "string",
+                        "enum": [
+                          "bundle-disabled",
+                          "instruction-files-not-configured",
+                          "instruction-files-disabled",
+                          "knowledge-instructions-disabled",
+                          "workspace-excluded",
+                          "manifest-excluded",
+                          "included"
+                        ]
+                      }
+                    },
+                    "required": ["included", "reason"],
+                    "additionalProperties": false
+                  },
+                  "locked": { "type": "boolean" },
+                  "owner": { "type": "string" },
+                  "type": {
                     "type": "string",
-                    "enum": [
-                      "bundle-disabled",
-                      "instruction-files-not-configured",
-                      "instruction-files-disabled",
-                      "knowledge-instructions-disabled",
-                      "workspace-excluded",
-                      "manifest-excluded",
-                      "included"
+                    "enum": ["skill", "subagent", "rule", "hook", "knowledge", "pack"]
+                  },
+                  "assessment": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": { "state": { "type": "string", "enum": ["not-checked"] } },
+                        "required": ["state"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "state": { "type": "string", "enum": ["not-applicable"] },
+                          "reason": { "type": "string" }
+                        },
+                        "required": ["state"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "state": { "type": "string", "enum": ["unknown"] },
+                          "reason": { "type": "string" },
+                          "installedVersion": { "type": "string" }
+                        },
+                        "required": ["state", "reason"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "enum": ["active", "deprecated", "archived"]
+                          },
+                          "deprecation": { "$ref": "#/$defs/DeprecationView" },
+                          "archival": { "$ref": "#/$defs/ArchivalView" }
+                        },
+                        "required": ["state"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "state": { "type": "string", "enum": ["current", "changed"] },
+                          "installedRevision": { "type": "string" },
+                          "currentRevision": { "type": "string" }
+                        },
+                        "required": ["state", "installedRevision", "currentRevision"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "installedVersion": { "type": "string" },
+                          "constraint": { "type": "string" },
+                          "latestStable": {
+                            "type": "string",
+                            "description": "Highest non-yanked stable release before workspace constraints and age policy."
+                          },
+                          "state": { "type": "string", "enum": ["held"] },
+                          "holdback": {
+                            "type": "object",
+                            "properties": {
+                              "version": { "type": "string" },
+                              "publishedAt": { "type": "string" },
+                              "eligibleAt": { "type": "string" },
+                              "minimumReleaseAgeSeconds": {
+                                "anyOf": [
+                                  { "type": "number" },
+                                  { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "version",
+                              "publishedAt",
+                              "eligibleAt",
+                              "minimumReleaseAgeSeconds"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "selectedVersion": { "type": "string" }
+                        },
+                        "required": ["installedVersion", "state", "holdback"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "installedVersion": { "type": "string" },
+                          "constraint": { "type": "string" },
+                          "latestStable": {
+                            "type": "string",
+                            "description": "Highest non-yanked stable release before workspace constraints and age policy."
+                          },
+                          "state": { "type": "string", "enum": ["current", "available"] },
+                          "selectedVersion": { "type": "string" },
+                          "holdback": {
+                            "type": "object",
+                            "properties": {
+                              "version": { "type": "string" },
+                              "publishedAt": { "type": "string" },
+                              "eligibleAt": { "type": "string" },
+                              "minimumReleaseAgeSeconds": {
+                                "anyOf": [
+                                  { "type": "number" },
+                                  { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "version",
+                              "publishedAt",
+                              "eligibleAt",
+                              "minimumReleaseAgeSeconds"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "exemption": {
+                            "type": "object",
+                            "properties": {
+                              "version": { "type": "string" },
+                              "publishedAt": { "type": "string" },
+                              "eligibleAt": { "type": "string" },
+                              "minimumReleaseAgeSeconds": {
+                                "anyOf": [
+                                  { "type": "number" },
+                                  { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
+                                ]
+                              },
+                              "bypassCause": { "type": "string", "enum": ["exclude"] },
+                              "exemptionScope": { "type": "string", "enum": ["project", "user"] }
+                            },
+                            "required": [
+                              "version",
+                              "publishedAt",
+                              "eligibleAt",
+                              "minimumReleaseAgeSeconds",
+                              "bypassCause",
+                              "exemptionScope"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["installedVersion", "state", "selectedVersion"],
+                        "additionalProperties": false
+                      }
                     ]
                   }
                 },
-                "required": ["included", "reason"],
+                "required": [
+                  "name",
+                  "scope",
+                  "management",
+                  "installed",
+                  "enabled",
+                  "source",
+                  "agents",
+                  "inspection",
+                  "type",
+                  "assessment"
+                ],
                 "additionalProperties": false
               },
-              "locked": { "type": "boolean" },
-              "owner": { "type": "string" },
-              "assessment": {
+              {
                 "type": "object",
                 "properties": {
-                  "state": {
+                  "name": { "type": "string" },
+                  "scope": { "type": "string", "enum": ["project", "user"] },
+                  "fqn": { "type": "string" },
+                  "management": {
                     "type": "string",
-                    "enum": [
-                      "not-checked",
-                      "current",
-                      "available",
-                      "changed",
-                      "active",
-                      "deprecated",
-                      "archived",
-                      "unknown",
-                      "not-applicable"
+                    "enum": ["configured", "implicit", "leftover", "undeclared", "unmanaged"]
+                  },
+                  "packOrigins": { "type": "array", "items": { "type": "string" } },
+                  "activeMemberCount": {
+                    "anyOf": [
+                      { "type": "number" },
+                      { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] },
+                      { "type": "null" }
                     ]
                   },
-                  "reason": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
-                  "installedVersion": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
-                  "constraint": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
-                  "latestMatching": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
-                  "latestAvailable": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
-                  "installedRevision": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
-                  "currentRevision": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
-                  "deprecation": {
-                    "anyOf": [{ "$ref": "#/$defs/DeprecationView" }, { "type": "null" }]
+                  "installed": { "anyOf": [{ "type": "boolean" }, { "type": "null" }] },
+                  "enabled": { "anyOf": [{ "type": "boolean" }, { "type": "null" }] },
+                  "version": { "type": "string" },
+                  "source": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": { "type": "string", "enum": ["registry"] },
+                          "locator": { "type": "string" },
+                          "identity": { "type": "string" }
+                        },
+                        "required": ["kind", "locator", "identity"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": { "type": "string", "enum": ["git", "http", "path"] },
+                          "locator": { "type": "string" }
+                        },
+                        "required": ["kind", "locator"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": { "type": "string", "enum": ["workspace", "bundled"] },
+                          "locator": { "type": "string" }
+                        },
+                        "required": ["kind"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": { "type": "string", "enum": ["inline", "unmanaged"] }
+                        },
+                        "required": ["kind"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": { "type": "string", "enum": ["unknown"] },
+                          "locator": { "type": "string" }
+                        },
+                        "required": ["kind"],
+                        "additionalProperties": false
+                      }
+                    ]
                   },
-                  "archival": { "anyOf": [{ "$ref": "#/$defs/ArchivalView" }, { "type": "null" }] }
+                  "agents": {
+                    "type": "object",
+                    "properties": {
+                      "configured": {
+                        "type": "array",
+                        "items": { "type": "string" },
+                        "uniqueItems": true
+                      },
+                      "observed": {
+                        "type": "array",
+                        "items": { "type": "string" },
+                        "uniqueItems": true
+                      }
+                    },
+                    "required": ["configured", "observed"],
+                    "additionalProperties": false
+                  },
+                  "inspection": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "enum": ["not-requested", "not-applicable"]
+                          },
+                          "nativeLocationRefs": {
+                            "type": "array",
+                            "items": { "$ref": "#/$defs/NativeLocationReference" }
+                          }
+                        },
+                        "required": ["state"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "state": { "type": "string", "enum": ["complete", "partial"] },
+                          "agentOutcomes": {
+                            "type": "array",
+                            "items": { "$ref": "#/$defs/ConfiguredAgentOutcome" }
+                          },
+                          "nativeLocationRefs": {
+                            "type": "array",
+                            "items": { "$ref": "#/$defs/NativeLocationReference" }
+                          },
+                          "duplicateDiscoveries": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "agentId": { "type": "string" },
+                                "nativeUnits": {
+                                  "type": "array",
+                                  "items": { "$ref": "#/$defs/NativeUnitReference" }
+                                }
+                              },
+                              "required": ["agentId", "nativeUnits"],
+                              "additionalProperties": false
+                            }
+                          },
+                          "diagnostics": { "type": "array", "items": { "type": "string" } },
+                          "knowledge": {
+                            "type": "object",
+                            "properties": {
+                              "concepts": {
+                                "anyOf": [
+                                  { "type": "number" },
+                                  { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
+                                ]
+                              },
+                              "diagnostics": {
+                                "anyOf": [
+                                  { "type": "number" },
+                                  { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
+                                ]
+                              }
+                            },
+                            "required": ["concepts", "diagnostics"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["state", "agentOutcomes", "diagnostics"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "observationDiagnostics": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "message": { "type": "string" },
+                        "path": { "type": "string" },
+                        "code": { "type": "string" }
+                      },
+                      "required": ["message"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "sourceRoot": { "type": "string" },
+                  "instructionEntry": {
+                    "type": "object",
+                    "properties": {
+                      "included": { "type": "boolean" },
+                      "reason": {
+                        "type": "string",
+                        "enum": [
+                          "bundle-disabled",
+                          "instruction-files-not-configured",
+                          "instruction-files-disabled",
+                          "knowledge-instructions-disabled",
+                          "workspace-excluded",
+                          "manifest-excluded",
+                          "included"
+                        ]
+                      }
+                    },
+                    "required": ["included", "reason"],
+                    "additionalProperties": false
+                  },
+                  "locked": { "type": "boolean" },
+                  "owner": { "type": "string" },
+                  "type": { "type": "string", "enum": ["mcp-server"] },
+                  "localName": { "type": "string" },
+                  "resolution": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": { "type": "string", "enum": ["registry"] },
+                          "version": { "type": "string" },
+                          "integrity": { "type": "string" }
+                        },
+                        "required": ["kind", "version", "integrity"],
+                        "additionalProperties": false
+                      },
+                      { "type": "null" }
+                    ]
+                  },
+                  "assessment": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": { "state": { "type": "string", "enum": ["not-checked"] } },
+                        "required": ["state"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "state": { "type": "string", "enum": ["not-applicable"] },
+                          "reason": { "type": "string" }
+                        },
+                        "required": ["state"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "state": { "type": "string", "enum": ["unknown"] },
+                          "reason": { "type": "string" },
+                          "installedVersion": { "type": "string" }
+                        },
+                        "required": ["state", "reason"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "enum": ["active", "deprecated", "archived"]
+                          },
+                          "deprecation": { "$ref": "#/$defs/DeprecationView" },
+                          "archival": { "$ref": "#/$defs/ArchivalView" }
+                        },
+                        "required": ["state"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "state": { "type": "string", "enum": ["current", "changed"] },
+                          "installedRevision": { "type": "string" },
+                          "currentRevision": { "type": "string" }
+                        },
+                        "required": ["state", "installedRevision", "currentRevision"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "installedVersion": { "type": "string" },
+                          "constraint": { "type": "string" },
+                          "latestStable": {
+                            "type": "string",
+                            "description": "Highest non-yanked stable release before workspace constraints and age policy."
+                          },
+                          "state": { "type": "string", "enum": ["held"] },
+                          "holdback": {
+                            "type": "object",
+                            "properties": {
+                              "version": { "type": "string" },
+                              "publishedAt": { "type": "string" },
+                              "eligibleAt": { "type": "string" },
+                              "minimumReleaseAgeSeconds": {
+                                "anyOf": [
+                                  { "type": "number" },
+                                  { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "version",
+                              "publishedAt",
+                              "eligibleAt",
+                              "minimumReleaseAgeSeconds"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "selectedVersion": { "type": "string" }
+                        },
+                        "required": ["installedVersion", "state", "holdback"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "installedVersion": { "type": "string" },
+                          "constraint": { "type": "string" },
+                          "latestStable": {
+                            "type": "string",
+                            "description": "Highest non-yanked stable release before workspace constraints and age policy."
+                          },
+                          "state": { "type": "string", "enum": ["current", "available"] },
+                          "selectedVersion": { "type": "string" },
+                          "holdback": {
+                            "type": "object",
+                            "properties": {
+                              "version": { "type": "string" },
+                              "publishedAt": { "type": "string" },
+                              "eligibleAt": { "type": "string" },
+                              "minimumReleaseAgeSeconds": {
+                                "anyOf": [
+                                  { "type": "number" },
+                                  { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "version",
+                              "publishedAt",
+                              "eligibleAt",
+                              "minimumReleaseAgeSeconds"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "exemption": {
+                            "type": "object",
+                            "properties": {
+                              "version": { "type": "string" },
+                              "publishedAt": { "type": "string" },
+                              "eligibleAt": { "type": "string" },
+                              "minimumReleaseAgeSeconds": {
+                                "anyOf": [
+                                  { "type": "number" },
+                                  { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
+                                ]
+                              },
+                              "bypassCause": { "type": "string", "enum": ["exclude"] },
+                              "exemptionScope": { "type": "string", "enum": ["project", "user"] }
+                            },
+                            "required": [
+                              "version",
+                              "publishedAt",
+                              "eligibleAt",
+                              "minimumReleaseAgeSeconds",
+                              "bypassCause",
+                              "exemptionScope"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["installedVersion", "state", "selectedVersion"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
                 },
-                "required": ["state"],
+                "required": [
+                  "name",
+                  "scope",
+                  "management",
+                  "installed",
+                  "enabled",
+                  "source",
+                  "agents",
+                  "inspection",
+                  "type",
+                  "localName",
+                  "resolution",
+                  "assessment"
+                ],
                 "additionalProperties": false
               }
-            },
-            "required": [
-              "type",
-              "name",
-              "scope",
-              "management",
-              "installed",
-              "enabled",
-              "source",
-              "agents",
-              "inspection",
-              "assessment"
-            ],
-            "additionalProperties": false
+            ]
           }
         },
         "coverage": {
@@ -14601,54 +14747,6 @@
         { "$ref": "#/$defs/JsonVersionDocSchema" }
       ]
     },
-    "family.mcp-inventory": {
-      "anyOf": [
-        {
-          "type": "object",
-          "properties": {
-            "ok": { "type": "boolean", "enum": [true] },
-            "mode": { "anyOf": [{ "type": "string", "enum": ["query"] }] },
-            "outcome": { "$ref": "#/$defs/SettledOutcome" },
-            "result": { "$ref": "#/$defs/payload.mcp-inventory" },
-            "summary": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
-            "suggestions": {
-              "anyOf": [
-                { "type": "array", "items": { "$ref": "#/$defs/SuggestedAction" } },
-                { "type": "null" }
-              ]
-            }
-          },
-          "required": ["ok", "mode", "outcome", "result"],
-          "additionalProperties": false,
-          "title": "JSON Success Envelope",
-          "description": "Structured JSON success envelope for machine-readable CLI output."
-        },
-        {
-          "type": "object",
-          "properties": {
-            "ok": { "type": "boolean", "enum": [false] },
-            "mode": { "anyOf": [{ "type": "string", "enum": ["query"] }] },
-            "outcome": { "$ref": "#/$defs/SettledOutcome" },
-            "diagnosticId": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
-            "result": { "$ref": "#/$defs/payload.mcp-inventory" },
-            "summary": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
-            "suggestions": {
-              "anyOf": [
-                { "type": "array", "items": { "$ref": "#/$defs/SuggestedAction" } },
-                { "type": "null" }
-              ]
-            }
-          },
-          "required": ["ok", "mode", "outcome", "result"],
-          "additionalProperties": false,
-          "title": "JSON Operation Failure Envelope",
-          "description": "Structured result for an operation that completed its plan but reported failed or partial work."
-        },
-        { "$ref": "#/$defs/JsonErrorEnvelopeSchema" },
-        { "$ref": "#/$defs/JsonHelpDocSchema" },
-        { "$ref": "#/$defs/JsonVersionDocSchema" }
-      ]
-    },
     "family.local-inspection": {
       "anyOf": [
         {
@@ -14871,54 +14969,6 @@
             "outcome": { "$ref": "#/$defs/SettledOutcome" },
             "diagnosticId": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
             "result": { "$ref": "#/$defs/payload.knowledge-lint" },
-            "summary": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
-            "suggestions": {
-              "anyOf": [
-                { "type": "array", "items": { "$ref": "#/$defs/SuggestedAction" } },
-                { "type": "null" }
-              ]
-            }
-          },
-          "required": ["ok", "mode", "outcome", "result"],
-          "additionalProperties": false,
-          "title": "JSON Operation Failure Envelope",
-          "description": "Structured result for an operation that completed its plan but reported failed or partial work."
-        },
-        { "$ref": "#/$defs/JsonErrorEnvelopeSchema" },
-        { "$ref": "#/$defs/JsonHelpDocSchema" },
-        { "$ref": "#/$defs/JsonVersionDocSchema" }
-      ]
-    },
-    "family.knowledge-list": {
-      "anyOf": [
-        {
-          "type": "object",
-          "properties": {
-            "ok": { "type": "boolean", "enum": [true] },
-            "mode": { "anyOf": [{ "type": "string", "enum": ["query"] }] },
-            "outcome": { "$ref": "#/$defs/SettledOutcome" },
-            "result": { "$ref": "#/$defs/payload.knowledge-list" },
-            "summary": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
-            "suggestions": {
-              "anyOf": [
-                { "type": "array", "items": { "$ref": "#/$defs/SuggestedAction" } },
-                { "type": "null" }
-              ]
-            }
-          },
-          "required": ["ok", "mode", "outcome", "result"],
-          "additionalProperties": false,
-          "title": "JSON Success Envelope",
-          "description": "Structured JSON success envelope for machine-readable CLI output."
-        },
-        {
-          "type": "object",
-          "properties": {
-            "ok": { "type": "boolean", "enum": [false] },
-            "mode": { "anyOf": [{ "type": "string", "enum": ["query"] }] },
-            "outcome": { "$ref": "#/$defs/SettledOutcome" },
-            "diagnosticId": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
-            "result": { "$ref": "#/$defs/payload.knowledge-list" },
             "summary": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
             "suggestions": {
               "anyOf": [
@@ -16451,6 +16501,20 @@
       "meaning": "Lists matching extensions and their current workspace state.",
       "schemaCommand": "axm schema hooks list"
     },
+    "axm knowledge list": {
+      "class": "structured-result",
+      "modes": ["query"],
+      "effects": "Default: read only.",
+      "meaning": "Lists matching extensions and their current workspace state.",
+      "schemaCommand": "axm schema knowledge list"
+    },
+    "axm mcps list": {
+      "class": "structured-result",
+      "modes": ["query"],
+      "effects": "Default: read only.",
+      "meaning": "Lists matching extensions and their current workspace state.",
+      "schemaCommand": "axm schema mcps list"
+    },
     "axm packs list": {
       "class": "structured-result",
       "modes": ["query"],
@@ -16478,13 +16542,6 @@
       "effects": "Default: read only.",
       "meaning": "Lists matching extensions and their current workspace state.",
       "schemaCommand": "axm schema subagents list"
-    },
-    "axm mcps list": {
-      "class": "structured-result",
-      "modes": ["query"],
-      "effects": "Default: read only.",
-      "meaning": "Lists matching extensions and their current workspace state.",
-      "schemaCommand": "axm schema mcps list"
     },
     "axm hooks show": {
       "class": "structured-result",
@@ -16612,13 +16669,6 @@
       "meaning": "Reports validation findings by bundle.",
       "schemaCommand": "axm schema knowledge lint"
     },
-    "axm knowledge list": {
-      "class": "structured-result",
-      "modes": ["query"],
-      "effects": "Default: read only.",
-      "meaning": "Lists the knowledge bundles available in this workspace.",
-      "schemaCommand": "axm schema knowledge list"
-    },
     "axm knowledge concepts resolve": {
       "class": "structured-result",
       "modes": ["query"],
@@ -16657,7 +16707,7 @@
     "axm lint": {
       "class": "structured-result",
       "modes": ["query", "preview", "apply"],
-      "effects": "Default: read only. --preview: assess without applying. --fix: changes workspace.",
+      "effects": "Default: read only. --fix: changes workspace. --fix --preview: assess without applying.",
       "meaning": "Reports findings and any fixes applied.",
       "schemaCommand": "axm schema lint"
     },
@@ -16837,11 +16887,12 @@
     "axm cache prune": { "$ref": "#/$defs/family.cache-prune" },
     "axm discover": { "$ref": "#/$defs/family.discover" },
     "axm hooks list": { "$ref": "#/$defs/family.extension-inventory" },
+    "axm knowledge list": { "$ref": "#/$defs/family.extension-inventory" },
+    "axm mcps list": { "$ref": "#/$defs/family.extension-inventory" },
     "axm packs list": { "$ref": "#/$defs/family.extension-inventory" },
     "axm rules list": { "$ref": "#/$defs/family.extension-inventory" },
     "axm skills list": { "$ref": "#/$defs/family.extension-inventory" },
     "axm subagents list": { "$ref": "#/$defs/family.extension-inventory" },
-    "axm mcps list": { "$ref": "#/$defs/family.mcp-inventory" },
     "axm hooks show": { "$ref": "#/$defs/family.local-inspection" },
     "axm knowledge show": { "$ref": "#/$defs/family.local-inspection" },
     "axm mcps show": { "$ref": "#/$defs/family.local-inspection" },
@@ -16860,7 +16911,6 @@
     "axm packs check": { "$ref": "#/$defs/family.local-check" },
     "axm help": { "$ref": "#/$defs/family.help-topic" },
     "axm knowledge lint": { "$ref": "#/$defs/family.knowledge-lint" },
-    "axm knowledge list": { "$ref": "#/$defs/family.knowledge-list" },
     "axm knowledge concepts resolve": { "$ref": "#/$defs/family.knowledge-concept-resolve" },
     "axm knowledge concepts query": { "$ref": "#/$defs/family.knowledge-concept-query" },
     "axm knowledge concepts get": { "$ref": "#/$defs/family.knowledge-concept-get" },

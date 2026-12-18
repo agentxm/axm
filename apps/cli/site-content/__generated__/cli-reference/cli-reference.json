@@ -485,7 +485,7 @@
                 "aliases": [],
                 "type": "string",
                 "required": false,
-                "description": "Update only skills whose source is this registry FQN, Git locator, or path"
+                "description": "Filter by source. Omitted Git paths and refs match all values"
               },
               {
                 "name": "scope",
@@ -1650,7 +1650,7 @@
                 "aliases": [],
                 "type": "string",
                 "required": false,
-                "description": "Update only MCP servers whose source is this registry FQN, Git locator, or path"
+                "description": "Filter by source. Omitted Git paths and refs match all values"
               },
               {
                 "name": "scope",
@@ -2830,7 +2830,7 @@
                 "aliases": [],
                 "type": "string",
                 "required": false,
-                "description": "Update only subagents whose source is this registry FQN, Git locator, or path"
+                "description": "Filter by source. Omitted Git paths and refs match all values"
               },
               {
                 "name": "scope",
@@ -3976,7 +3976,7 @@
                 "aliases": [],
                 "type": "string",
                 "required": false,
-                "description": "Update only rules whose source is this registry FQN, Git locator, or path"
+                "description": "Filter by source. Omitted Git paths and refs match all values"
               },
               {
                 "name": "scope",
@@ -4933,7 +4933,7 @@
                 "aliases": [],
                 "type": "string",
                 "required": false,
-                "description": "Update only hook extensions whose source is this registry FQN, Git locator, or path"
+                "description": "Filter by source. Omitted Git paths and refs match all values"
               },
               {
                 "name": "scope",
@@ -6156,7 +6156,7 @@
                 "aliases": [],
                 "type": "string",
                 "required": false,
-                "description": "Update only knowledge bundles whose source is this registry FQN, Git locator, or path"
+                "description": "Filter by source. Omitted Git paths and refs match all values"
               },
               {
                 "name": "scope",
@@ -7490,7 +7490,7 @@
                 "aliases": [],
                 "type": "string",
                 "required": false,
-                "description": "Update only packs whose source is this registry FQN, Git locator, or path"
+                "description": "Filter by source. Omitted Git paths and refs match all values"
               },
               {
                 "name": "scope",
@@ -8969,7 +8969,7 @@
             "aliases": [],
             "type": "boolean",
             "required": false,
-            "description": "List available updates and installations whose update status is unknown",
+            "description": "List available updates, releases held by minimum age and unknown update status",
             "default": false
           },
           {

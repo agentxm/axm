@@ -92,7 +92,7 @@ import {
 } from "@agentxm/extension-kinds/subagents";
 import type { InstallExecutionFailure } from "../install/vocabulary.js";
 import { resolveRootUninstallIntent } from "./root-intent.js";
-import { refuseUndesiredInstalledTarget, typedUninstallSelector } from "./undesired-target.js";
+import { resolveUninstallName, typedUninstallSelector } from "./undesired-target.js";
 
 // -----------------------------------------------------------------------------
 // Request
@@ -124,16 +124,9 @@ interface UninstallExtensionsCandidate<
   Execution = ExecutionCandidate<PrepareUninstallRequirements>,
 > {
   readonly type: InstallableExtensionType;
-  /**
-   * The selector scoped to the settled type: a name or glob as given, or the
-   * extension name a fully qualified selector names (a Pack keeps its
-   * qualified spelling on the typed route). What a report names the subject
-   * with, whether or not anything matched.
-   */
-  readonly selector: string;
+  /** The bound local subject. A pattern selects a set and names no single subject. */
+  readonly literalName: Option.Option<string>;
   readonly names: ReadonlyArray<string>;
-  /** The selector matched nothing installed; the application renders a no-op. */
-  readonly empty: boolean;
   readonly planName: string;
   readonly execution: Execution;
 }
@@ -261,16 +254,18 @@ const settleUninstallExtensions: <Execution>(
       Effect.fromResult(resolveRootUninstallIntent(request.selector)).pipe(
         Effect.map((intent) => ({
           type: intent.type,
-          selector: intent.name,
+          selector: intent.source,
           subject: { type: intent.type, name: intent.name, owner: intent.owner },
         })),
       ),
   });
   // An installed package no desired route reaches is sync's to reconcile, not
   // intent this removal can withdraw.
-  if (resolved.type !== "pack" && resolved.subject !== undefined)
-    yield* refuseUndesiredInstalledTarget(resolved.subject);
-  const planned = yield* planForType(resolved.type, resolved.selector);
+  const selector =
+    resolved.type === "pack" || resolved.subject === undefined
+      ? resolved.selector
+      : yield* resolveUninstallName(resolved.subject);
+  const planned = yield* planForType(resolved.type, selector);
   const proposal = yield* proposeDesiredState(
     planned.names.map((name) => ({ kind: "remove", type: resolved.type, name })),
   ).pipe(
@@ -593,9 +588,10 @@ const settleUninstallExtensions: <Execution>(
   });
   return {
     type: resolved.type,
-    selector: resolved.selector,
+    literalName: Option.map(Option.fromUndefinedOr(resolved.subject), (subject) =>
+      subject.type === "pack" ? subject.name : selector,
+    ),
     names: planned.names,
-    empty: planned.names.length === 0,
     planName: plan.name,
     execution,
   } satisfies UninstallExtensionsCandidate<Execution>;

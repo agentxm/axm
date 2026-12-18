@@ -8,13 +8,12 @@ import {
   decodeVersionRangeSync,
   decodeVersionSync,
   normalizeVersionRequest,
-  resolveVersionInRange,
   versionSatisfiesRange,
   versionSatisfiesRequest,
   VersionRangeSchema,
   VersionSchema,
 } from "./version-constraints.js";
-import { admittedReleases } from "./version-selection.js";
+import { admittedReleases, resolveVersionEntry } from "./version-selection.js";
 
 import { defineSpecification } from "@agentxm/specification-metadata";
 
@@ -123,6 +122,9 @@ describe("Version constraint satisfaction", () => {
   it.effect.each([
     { spelling: "2.0.0-beta.1", version: "2.0.0-beta.1", admitted: true },
     { spelling: "1.0.0", version: "1.0.0+build.1", admitted: false },
+    { spelling: "1.0.0+build.1", version: "1.0.0", admitted: false },
+    { spelling: "1.0.0+build.1", version: "1.0.0+build.2", admitted: false },
+    { spelling: "1.0.0+build.1", version: "1.0.0+build.1", admitted: true },
   ] as const)("a $spelling request admits $version: $admitted", ({ spelling, version, admitted }) =>
     Effect.sync(() => {
       expect(versionSatisfiesRequest(version, normalizeVersionRequest(Option.some(spelling)))).toBe(
@@ -161,12 +163,12 @@ describe("Version constraint satisfaction", () => {
         const stable = { version: decodeVersionSync("1.9.0") };
         const versions = [prerelease, stable];
         for (const range of [Option.some("*"), Option.none<string>()]) {
-          expect(Option.getOrThrow(resolveVersionInRange(versions, range)).version).toBe("1.9.0");
+          expect(Option.getOrThrow(resolveVersionEntry(versions, range)).version).toBe("1.9.0");
         }
         expect(
-          Option.getOrThrow(resolveVersionInRange(versions, Option.some(">=2.0.0-0"))).version,
+          Option.getOrThrow(resolveVersionEntry(versions, Option.some(">=2.0.0-0"))).version,
         ).toBe("2.0.0-beta.1");
-        expect(Option.isNone(resolveVersionInRange([prerelease], Option.none()))).toBe(true);
+        expect(Option.isNone(resolveVersionEntry([prerelease], Option.none()))).toBe(true);
       }),
   );
 

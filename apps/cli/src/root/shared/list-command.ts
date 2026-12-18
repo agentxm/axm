@@ -8,12 +8,13 @@ import { Param, Command } from "effect/cli";
 import type { InstallableExtensionType } from "@agentxm/extension-model/unstable/extensions/installable-types";
 import {
   ExtensionInventoryDocumentSchema,
+  listByType,
   type ExtensionInventoryDocument,
 } from "@agentxm/workspace-features/inspection";
 
 import { agentFlag, Verbosity } from "../../cli-flags/index.js";
 import { scopeFlag } from "../../cli-flags/scope-flag.js";
-import { withArgvTracking, type ExpectedCliError } from "../../cli-runtime/index.js";
+import { withArgvTracking } from "../../cli-runtime/index.js";
 import { withLiveOperation } from "../../operation-lifecycle.js";
 import { withRuntime, withWorkspace } from "../../runtime.js";
 import { emitResult } from "../../screen/index.js";
@@ -65,26 +66,20 @@ export const inventoryOutput = Effect.fn("List.output")(function* (
   return { human, suggestions };
 });
 
-export const makePerTypeListCommand = <E extends ExpectedCliError, R>(definition: {
-  readonly type: InstallableExtensionType;
-  readonly query: (
-    agents: ReadonlyArray<string>,
-  ) => Effect.Effect<{ readonly document: ExtensionInventoryDocument }, E, R>;
-  readonly schema?: typeof ExtensionInventoryDocumentSchema;
-}) => {
-  const { route, noun } = extensionTypePresentation(definition.type);
+export const makePerTypeListCommand = (type: InstallableExtensionType) => {
+  const { route, noun } = extensionTypePresentation(type);
   const handler = Effect.fn(`${route}.list`)(function* (
     args: { readonly agents: ReadonlyArray<string> } = { agents: [] },
   ) {
-    const { document } = yield* withLiveOperation(
+    const document = yield* withLiveOperation(
       { name: `List ${noun.plural}`, mode: "query" },
-      definition.query(args.agents),
+      listByType({ type, agents: args.agents }),
     );
     const { human, suggestions } = yield* inventoryOutput(document, {
-      types: [definition.type],
+      types: [type],
       agents: args.agents,
     });
-    yield* emitResult(document, definition.schema ?? ExtensionInventoryDocumentSchema, human, {
+    yield* emitResult(document, ExtensionInventoryDocumentSchema, human, {
       suggestions,
     });
   });

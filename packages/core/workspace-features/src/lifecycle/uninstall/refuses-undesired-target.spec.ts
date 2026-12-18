@@ -19,7 +19,7 @@ export const specification = defineSpecification({
   requirement: "cli/uninstall/refuses-undesired-target",
   title: "Uninstall refuses an installed package the workspace does not configure",
   statement:
-    "When a root or type uninstall names an identity that no desired route reaches while an installed package for it exists in the install root, it shall refuse as an unmet precondition before any change and tell the user that axm sync reconciles installed packages that are not configured; and every uninstall preview and result shall list as removed only paths that exist and are removed, and as updated only files whose content changes.",
+    "A root or typed uninstall shall preserve qualified identity through selection and shall never uninstall a different owner’s package by local name. When a root or type uninstall names an identity that no desired route reaches while an installed package for it exists in the install root, it shall refuse as an unmet precondition before any change and tell the user that axm sync reconciles installed packages that are not configured; and every uninstall preview and result shall list as removed only paths that exist and are removed, and as updated only files whose content changes.",
   class: "functional",
   role: "experience",
   goals: ["workspace-intent-fidelity", "safe-repetition"],
@@ -99,6 +99,35 @@ describe("Uninstall of a target the workspace does not configure", () => {
   const cleanups: Array<() => void> = [];
   afterEach(() => {
     for (const cleanup of cleanups.splice(0)) cleanup();
+  });
+
+  it.effect("keeps a different owner's same-named declaration in both routes", () => {
+    const { workspace, registry, cleanup } = makeInstallWorld();
+    cleanups.push(cleanup);
+    registry.writeSkill("review", [{ version: "1.0.0", body: "Original." }]);
+    return workspace
+      .provide(
+        Effect.gen(function* () {
+          yield* applyInstall(
+            installRequest({ subject: { kind: "source", source: "@acme/skills/review" } }),
+          );
+          const before = workspace.snapshot();
+          const selector = "@other/skills/review";
+          for (const request of [
+            uninstallRequest({ selector }),
+            uninstallRequest({ type: "skill", selector }),
+          ]) {
+            for (const attempt of [previewUninstall(request), applyUninstall(request)]) {
+              expect(yield* Effect.flip(attempt)).toMatchObject({
+                category: "conflict",
+                detail: expect.stringContaining(selector),
+              });
+              expect(workspace.snapshot()).toEqual(before);
+            }
+          }
+        }),
+      )
+      .pipe(Effect.provide(NodeServices.layer));
   });
 
   it.effect.each(rows)("$label", (row) => {

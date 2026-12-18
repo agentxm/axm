@@ -97,7 +97,7 @@ describe("resolveIdentifier", () => {
 
       expect(result._tag).toBe("Failure");
       if (result._tag === "Failure") {
-        expect(sourceResolutionFailureCategory(result.failure)).toBe("internal");
+        expect(sourceResolutionFailureCategory(result.failure)).toBe("conflict");
       }
     }),
   );

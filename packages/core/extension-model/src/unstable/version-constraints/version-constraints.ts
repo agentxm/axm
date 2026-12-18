@@ -3,18 +3,10 @@ import * as Option from "effect/Option";
 import * as semver from "semver";
 
 /**
- * Minimal version entry shape used for range resolution.
- * Compatible with the full VersionEntry from the registry module.
- */
-export interface VersionEntryLike {
-  readonly version: Version;
-}
-
-/**
  * Canonical strict semver pattern from semver.org.
  *
- * Equivalent to `semver.valid(value) === value`: rejects leading `v`,
- * whitespace, partial versions, and leading-zero numeric identifiers.
+ * Keeps build metadata and rejects leading `v`, whitespace, partial versions,
+ * and leading-zero numeric identifiers.
  */
 export const SEMVER_PATTERN =
   /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$/u;
@@ -134,6 +126,11 @@ export const isValidVersionRange = (range: string): boolean => semver.validRange
 export const intersectVersionConstraints = (
   constraints: ReadonlyArray<string>,
 ): string | undefined => {
+  // Preserve exact release identity, including build metadata, which semver
+  // comparator normalization would discard. A pin must satisfy every route.
+  const pin = constraints.find(isExactVersionRequest);
+  if (pin !== undefined)
+    return constraints.every((request) => versionSatisfiesRequest(pin, request)) ? pin : undefined;
   // A comparator conjunction admits a prerelease when *any* comparator names
   // its version tuple. Intersection instead requires *every contributor* to
   // admit that tuple, so preserve this information before flattening the sets.
@@ -218,7 +215,7 @@ export const intersectVersionConstraints = (
  * ```
  */
 export const versionSatisfiesRange = (version: Version, range: VersionRange): boolean =>
-  semver.satisfies(version, range);
+  versionSatisfiesRequest(version, range);
 
 /**
  * Keep the authored request or use the wildcard for an absent request. Validation remains
@@ -243,8 +240,7 @@ export const normalizeVersionRequest = (request: Option.Option<string>): string 
  * isExactVersionRequest("1.2.0"); // true
  * ```
  */
-export const isExactVersionRequest = (request: string): boolean =>
-  semver.valid(request) === request;
+export const isExactVersionRequest = (request: string): boolean => SEMVER_PATTERN.test(request);
 
 /**
  * Whether a version satisfies a normalized request: an exact request admits
@@ -259,34 +255,3 @@ export const isExactVersionRequest = (request: string): boolean =>
  */
 export const versionSatisfiesRequest = (version: string, request: string): boolean =>
   isExactVersionRequest(request) ? version === request : semver.satisfies(version, request);
-
-/**
- * Select the highest version the range admits, independent of input order.
- * An absent range admits what `*` admits; an invalid range admits nothing.
- * An empty selection returns None. The selected entry retains all its fields.
- *
- * @example
- * ```ts
- * import * as Option from "effect/Option";
- * import { resolveVersionInRange, decodeVersionSync } from "@agentxm/extension-model/unstable/version-constraints";
- * const entries = [{ version: decodeVersionSync("1.2.0"), label: "stable" }];
- * resolveVersionInRange(entries, Option.some("^1.0.0"));
- * ```
- */
-export const resolveVersionInRange = <T extends VersionEntryLike>(
-  versions: ReadonlyArray<T>,
-  range: Option.Option<string>,
-): Option.Option<T> => {
-  const decoded = decodeVersionRangeOption(normalizeVersionRequest(range));
-  if (Option.isNone(decoded)) return Option.none();
-
-  let selected: T | undefined;
-  for (const version of versions) {
-    if (!versionSatisfiesRange(version.version, decoded.value)) continue;
-    if (selected === undefined || semver.compareBuild(version.version, selected.version) > 0) {
-      selected = version;
-    }
-  }
-
-  return Option.fromUndefinedOr(selected);
-};

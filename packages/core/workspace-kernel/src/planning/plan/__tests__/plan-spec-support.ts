@@ -34,13 +34,6 @@ export const WorkspaceRecordsEmpty = Layer.mock(WorkspaceRecords, {
   getExtensionInventory: () =>
     Effect.succeed({
       items: [],
-      count: 0,
-      configuredCount: 0,
-      implicitCount: 0,
-      installedCount: 0,
-      leftoverCount: 0,
-      undeclaredCount: 0,
-      unmanagedCount: 0,
     }),
 });
 

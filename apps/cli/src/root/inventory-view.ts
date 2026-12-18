@@ -12,10 +12,7 @@ import {
   type Tint,
   type ViewColumn,
 } from "../screen/index.js";
-import type {
-  ExtensionInventoryDocument,
-  McpServerListQueryResultSchema,
-} from "@agentxm/workspace-features/inspection";
+import type { ExtensionInventoryDocument } from "@agentxm/workspace-features/inspection";
 import { agentDisplayName } from "../operation-view.js";
 
 /**
@@ -50,11 +47,10 @@ export const extensionTypeHeading = (type: InstallableExtensionType, text: strin
   bold: true,
 });
 
-export type InventoryItem = ExtensionInventoryDocument["items"][number] &
-  Partial<Pick<(typeof McpServerListQueryResultSchema.Type.items)[number], "transport">>;
+export type InventoryItem = ExtensionInventoryDocument["items"][number];
 
 export const inventoryAgentNames = (ids: ReadonlyArray<string>) =>
-  list([...new Set(ids)].map(agentDisplayName)) || ABSENT;
+  list(ids.map(agentDisplayName)) || ABSENT;
 
 interface Row {
   readonly item: InventoryItem;
@@ -134,15 +130,6 @@ export const inventoryDetails = (
     }
   }
   if (type === "mcp-server") {
-    if (items.some((item) => item.transport !== undefined)) {
-      const detected = ({ item }: Row) =>
-        item.transport === "config" ? "native config" : "inventory";
-      columns.push({
-        header: "Detected via",
-        value: detected,
-        whenUniform: (row) => `Detected via ${detected(row)}`,
-      });
-    }
     const projection = ({ item }: Row) =>
       item.inspection.state === "not-requested"
         ? "not checked"

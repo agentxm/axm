@@ -153,7 +153,7 @@ const withholdingCommands: ReadonlyArray<{
     others: ["axm install", "axm sync"],
     run: (workspace) =>
       handleWorkspaceUpdate({
-        type: Option.some("skill"),
+        selector: { resourceType: "skill", source: Option.none(), nameFilters: [] },
         planName: "Update skills",
         planDescription: Option.some("Update configured skills"),
         flags: { preview: false },

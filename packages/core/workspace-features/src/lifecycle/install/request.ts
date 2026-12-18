@@ -232,7 +232,12 @@ export const parseRegistryQualifiedInstallRequest = (
         }),
       ),
     );
-    const matching = parsed?.type === extensionTypeToPlural[type] ? parsed : undefined;
+    if (parsed?.type !== undefined && parsed.type !== extensionTypeToPlural[type])
+      return yield* installRefused({
+        category: "usage",
+        detail: `Cannot install "${parsed.type}" extensions with "${extensionTypeToPlural[type]} install"`,
+      });
+    const matching = parsed;
     return {
       source: resolved,
       names: matching?.name === undefined ? [] : [matching.name],
@@ -252,14 +257,14 @@ export const parseRegistryQualifiedInstallRequest = (
 
 export const parseLocatorInstallRequest = (
   type: LocatorInstallType,
-  args: { readonly source: string; readonly names: ReadonlyArray<string> },
+  source: string,
 ): Effect.Effect<
   ParsedInstallRequest,
   OperationRefused | Config.ConfigError,
   ResolveInstallRequirements
 > =>
   Effect.gen(function* () {
-    const parsedOption = parseInputPattern(args.source.trim());
+    const parsedOption = parseInputPattern(source.trim());
     if (Option.isNone(parsedOption)) {
       return yield* installRefused({
         category: "validation",
@@ -281,21 +286,13 @@ export const parseLocatorInstallRequest = (
           : sourceResolutionRefused(cause),
       ),
     );
-    // Explicit selectors can name a different package from the locator.
-    const route = !("probe" in resolved)
-      ? { source: resolved }
-      : args.names.length === 0
-        ? resolved
-        : { source: yield* resolved.probe };
+    const route = "probe" in resolved ? resolved : { source: resolved };
     const names =
-      args.names.length > 0
-        ? args.names
-        : parsed.pattern.pattern === "name-input"
-          ? [parsed.pattern.name]
-          : parsed.pattern.pattern === "registry-pattern-input" &&
-              Option.isSome(parsed.pattern.name)
-            ? [parsed.pattern.name.value]
-            : [];
+      parsed.pattern.pattern === "name-input"
+        ? [parsed.pattern.name]
+        : parsed.pattern.pattern === "registry-pattern-input"
+          ? Option.toArray(parsed.pattern.name)
+          : [];
     const owner =
       parsed.pattern.pattern === "registry-pattern-input"
         ? Option.some(parsed.pattern.owner)

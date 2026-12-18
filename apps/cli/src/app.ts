@@ -1,4 +1,3 @@
-import { booleanOptionFromArgv } from "./cli-flags/argv-boolean.js";
 import type { ProcessFailure } from "./cli-runtime/process-outcome.js";
 import {
   TerminalDiagnostics,
@@ -19,27 +18,24 @@ import { CliConfig, CliError, CliOutput, Command, GlobalFlag } from "effect/cli"
 
 import { AppError, makeAppError } from "./app-error/index.js";
 import { cliOutput, type OutputWriteFailed, stderrIsTTY } from "./screen/index.js";
-import { axmGlobalFlags, resolveVerbosityFromArgv } from "./cli-flags/index.js";
+import { axmGlobalFlags, promptAvailability } from "./cli-flags/index.js";
 import {
-  hasExplicitJsonFlag,
-  hasPlainFlag,
-  resolveFormatFromArgv,
   runCliMain,
   processOutcome,
   getOperationExitCode,
   withProcessTelemetry,
 } from "./cli-runtime/index.js";
+import { isNonInteractive } from "./cli-flags/non-interactive.js";
 import { PrepareKeychain } from "@agentxm/registry-access/adapters";
 import { disallowKeychainPrompts } from "./cli-runtime/keychain-interaction.js";
 import { TelemetryClientLive } from "./telemetry/index.js";
 
 import { LearnMore, formatLearnMore } from "./formatter.js";
 import { presentBuiltInOutput } from "./built-in-output.js";
-import { withUpdateCheck, resolveNonInteractiveFromArgv } from "./update-check-startup.js";
+import { withUpdateCheck } from "./update-check-startup.js";
 
 import {
-  PlatformLayer,
-  baseLayer,
+  processLayer,
   resolveProcessTelemetryOptions,
   startupUpdateCheckLayer,
 } from "./runtime.js";
@@ -47,7 +43,7 @@ import { loadVersion } from "./version.js";
 import { validateCommandPath } from "./validate-command-path.js";
 import { CommandRoute } from "./cli-runtime/command-route.js";
 import { annotateInvocationTrace } from "./cli-runtime/trace-invocation.js";
-import { makeCommandTraceIdentity } from "./command-tracing.js";
+import { indexCommandRoutes } from "./command-routes.js";
 import { groupCapabilities, withCommandCapabilities } from "./root/shared/command-capabilities.js";
 import { ScopedRoutesLive } from "./root/shared/scoped-command.js";
 
@@ -211,29 +207,17 @@ export const rootCommand = Command.make(ROOT_COMMAND).pipe(
   ),
 );
 
-const commandTraceIdentity = makeCommandTraceIdentity(rootCommand);
-
-/**
- * Raw credential output is decided before the parser runs, so nothing that
- * would share stdout with the credential — JSON, help, or version output — can reach the command.
- */
-const rejectsTokenOutputAtStartup = (args: ReadonlyArray<string>): AppError | undefined => {
-  if (!hasPlainFlag(args)) return undefined;
-  const detail = hasExplicitJsonFlag(args)
-    ? "--plain and --json are mutually exclusive."
-    : Option.getOrElse(booleanOptionFromArgv(args, ["--help", "-h"]), () => false) ||
-        Option.getOrElse(booleanOptionFromArgv(args, ["--version"]), () => false)
-      ? "--plain cannot be combined with help or version output."
-      : undefined;
-  return detail === undefined ? undefined : makeAppError({ code: "usage", detail });
-};
+const commandRoutes = indexCommandRoutes(rootCommand);
 
 /**
  * Route native CLI presenter events through Output after parsing completes.
  * The process boundary owns usage errors and output-write failures.
  * @internal Exported for real-invocation output specifications.
  */
-export const runCommand = (argv: ReadonlyArray<string>, isJson: boolean) =>
+export const runCommand = <R = never>(
+  argv: ReadonlyArray<string>,
+  onDispatch: Effect.Effect<void, OutputWriteFailed, R> = Effect.void,
+) =>
   Effect.gen(function* () {
     yield* annotateInvocationTrace({ "axm.command.route": "unresolved" });
     const events = yield* Queue.unbounded<CliOutput.Presenter.Event>();
@@ -241,9 +225,7 @@ export const runCommand = (argv: ReadonlyArray<string>, isJson: boolean) =>
       validateCommandPath(rootCommand, argv).pipe(
         Effect.catchTag("ShowHelp", (error) =>
           Effect.gen(function* () {
-            yield* annotateInvocationTrace(
-              commandTraceIdentity.resolve(error.commandPath.slice(1), argv),
-            );
+            yield* annotateInvocationTrace(commandRoutes.resolve(error.commandPath.slice(1)).trace);
             const { builtIns } = yield* CliConfig.CliConfig;
             yield* GlobalFlag.Help.run(true, {
               command: rootCommand,
@@ -254,15 +236,27 @@ export const runCommand = (argv: ReadonlyArray<string>, isJson: boolean) =>
             return yield* error;
           }),
         ),
-        Effect.flatMap((route) =>
-          annotateInvocationTrace(commandTraceIdentity.resolve(route, argv)).pipe(
-            Effect.andThen(
-              Command.runWith(rootCommand, { version, renderErrors: false })(argv).pipe(
-                Effect.provideService(CommandRoute, route),
-              ),
-            ),
-          ),
-        ),
+        Effect.flatMap((route) => {
+          const { help, trace } = commandRoutes.resolve(route);
+          // Group-only invocations and the help-topic command render without
+          // preparing credentials or starting optional update work.
+          const command = help
+            ? rootCommand
+            : rootCommand.pipe(
+                Command.provideEffect(
+                  PrepareKeychain,
+                  promptAvailability.pipe(
+                    Effect.orElseSucceed(() => false),
+                    Effect.map((canPrompt) => (canPrompt ? Effect.void : disallowKeychainPrompts)),
+                  ),
+                ),
+                Command.provideEffectDiscard(onDispatch),
+              );
+          return annotateInvocationTrace(trace).pipe(
+            Effect.andThen(Command.runWith(command, { version, renderErrors: false })(argv)),
+            Effect.provideService(CommandRoute, route),
+          );
+        }),
         Effect.provideService(CliOutput.Presenter, {
           present: (event) => Queue.offer(events, event).pipe(Effect.asVoid),
         }),
@@ -277,10 +271,12 @@ export const runCommand = (argv: ReadonlyArray<string>, isJson: boolean) =>
     while (true) {
       const event = yield* Queue.poll(events);
       if (Option.isNone(event)) break;
-      yield* presentBuiltInOutput(event.value, {
-        helpRequest,
-        format: isJson ? "json" : "text",
-      });
+      if (
+        event.value._tag === "Version" ||
+        (event.value._tag === "Help" && event.value.reason === "Requested")
+      )
+        yield* annotateInvocationTrace({ "axm.operation.mode": "query" });
+      yield* presentBuiltInOutput(event.value, { helpRequest });
     }
 
     if (Exit.isFailure(exit)) return yield* Effect.failCause(exit.cause);
@@ -323,59 +319,42 @@ export const runCommand = (argv: ReadonlyArray<string>, isJson: boolean) =>
  */
 export const run = async (args: ReadonlyArray<string> = process.argv.slice(2)): Promise<void> => {
   await runCliMain(
-    (argv) => {
-      const isJson = resolveFormatFromArgv(argv) === "json";
-      const isNonInteractive = resolveNonInteractiveFromArgv(argv, {
-        // eslint-disable-next-line no-restricted-properties -- Raw startup read before the configuration provider exists.
-        ci: process.env["CI"],
-        stdinIsTTY: process.stdin.isTTY,
-      });
-      const startupRejection = rejectsTokenOutputAtStartup(argv);
+    ({ args: argv, format, verbosity, rejection }) => {
+      const isJson = format === "json";
       const commandProgram =
-        startupRejection !== undefined
-          ? Effect.fail<CommandProgramError>(startupRejection)
-          : argv.includes("-vv")
-            ? Effect.fail<CommandProgramError>(
-                makeAppError({
-                  code: "usage",
-                  detail: "Unrecognized flag: -vv. Use --debug for full debug diagnostics.",
-                }),
-              )
-            : runCommand(argv, isJson).pipe(Effect.mapError((error): CommandProgramError => error));
-      const rendererLayer = cliOutput(isJson, resolveVerbosityFromArgv(argv) === "quiet");
-
-      return withUpdateCheck(commandProgram, {
-        localVersion: version,
-        inputs: {
-          args: argv,
-          isNonInteractive,
-          isJsonOutput: isJson,
-          isStderrTTY: stderrIsTTY(),
-        },
-      }).pipe(
+        rejection !== undefined
+          ? Effect.fail<CommandProgramError>(makeAppError({ code: "usage", detail: rejection }))
+          : withUpdateCheck(
+              (start) =>
+                runCommand(
+                  argv,
+                  Effect.gen(function* () {
+                    const route = yield* CommandRoute;
+                    yield* start({
+                      route,
+                      isJsonOutput: isJson,
+                      isNonInteractive: yield* isNonInteractive.pipe(
+                        Effect.orElseSucceed(() => true),
+                      ),
+                      isStderrTTY: stderrIsTTY(),
+                    }).pipe(
+                      Effect.provide(startupUpdateCheckLayer),
+                      Effect.catchTag("ConfigError", () => Effect.void),
+                    );
+                  }),
+                ),
+              { localVersion: version },
+            );
+      return commandProgram.pipe(
         Effect.provide(
-          Layer.mergeAll(
-            baseLayer,
-            startupUpdateCheckLayer,
-            rendererLayer,
-            // Recovery commands are addressed to the workspace scope only where
-            // the registered route takes `--scope`; the tree says which do.
-            ScopedRoutesLive(rootCommand),
-          ),
-        ),
-        Effect.provideService(
-          PrepareKeychain,
-          isJson || isNonInteractive ? disallowKeychainPrompts : Effect.void,
+          Layer.merge(cliOutput(isJson, verbosity === "quiet"), ScopedRoutesLive(rootCommand)),
         ),
         // One reporter, on the plain AXM transport, serves the invocation.
         withProcessTelemetry(
-          Layer.provide(
-            TelemetryClientLive({
-              ...resolveProcessTelemetryOptions(),
-              previewFormat: isJson ? "json" : "text",
-            }),
-            PlatformLayer,
-          ),
+          TelemetryClientLive({
+            ...resolveProcessTelemetryOptions(),
+            previewFormat: format,
+          }),
         ),
         Effect.catchCause((cause) => {
           if (Cause.hasInterruptsOnly(cause)) return Effect.failCause(cause);
@@ -397,7 +376,8 @@ export const run = async (args: ReadonlyArray<string> = process.argv.slice(2)): 
             } satisfies ProcessFailure;
           });
         }),
-        Effect.provide(Layer.provide(TerminalDiagnosticsLive, PlatformLayer)),
+        Effect.provide(TerminalDiagnosticsLive),
+        Effect.provide(processLayer),
         // An explicitly empty override remains distinct from an absent key.
         Effect.provideService(
           ConfigProvider.ConfigProvider,
@@ -405,6 +385,6 @@ export const run = async (args: ReadonlyArray<string> = process.argv.slice(2)): 
         ),
       );
     },
-    { args, traceCommandRoutes: commandTraceIdentity.routes, version },
+    { args, traceCommandRoutes: commandRoutes.routes, version },
   );
 };

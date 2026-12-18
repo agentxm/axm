@@ -141,7 +141,7 @@ const outcomesFor = (
       {
         name: operation.name,
         targetState: operation.plannedState,
-        installed: true,
+        installed: null,
       },
     ],
   }).pipe(
@@ -385,7 +385,7 @@ export const verifyConfiguredAgentOutcomes = <Output>(
             scope,
             state: "current",
             targetState: "enabled",
-            installed: false,
+            installed: null,
           })
         );
       });

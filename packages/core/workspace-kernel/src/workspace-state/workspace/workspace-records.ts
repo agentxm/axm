@@ -21,7 +21,6 @@ import {
 import { freezeWorkspaceValue } from "../desired/freeze-value.js";
 import { createDefaultSettings } from "../desired/settings/settings.js";
 import type { WorkspaceStateReadFailure } from "./contracts.js";
-import { packMemberBindings } from "./desired-pack-members.js";
 import { DesiredStateReader, type DesiredStateReaderService } from "./desired-state-reader.js";
 import { observeInstallRoot } from "./install-root.js";
 import type { WorkspaceReadModel } from "../observed/service.js";
@@ -131,7 +130,7 @@ export const makeWorkspaceRecords = (
       const project = (type: InstallableExtensionType) => {
         const load = Effect.suspend(() =>
           projectWorkspaceRecords(model, type, {
-            bindings: packMemberBindings(graph, location.scope, type),
+            graph,
             expectedPaths,
             installRoot,
             configuredAgents,

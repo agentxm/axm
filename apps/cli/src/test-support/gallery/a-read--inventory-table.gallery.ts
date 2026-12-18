@@ -6,25 +6,33 @@ import { galleryModule } from "./fixture.js";
 
 type ListItem = ExtensionListDocument["items"][number];
 
-const item = (ref: string, type: ListItem["type"], facts: Partial<ListItem> = {}): ListItem => ({
-  fqn: ref,
-  scope: "project",
-  inspection: { state: "not-requested" },
-  agents: { configured: [], observed: [] },
-  type,
-  name: ref.split("/").at(-1) ?? ref,
-  management: "configured",
-  installed: true,
-  enabled: true,
-  version: "1.0.0",
-  source: {
-    kind: "registry",
-    locator: `agentxm:${ref}@^${facts.version ?? "1.0.0"}`,
-    identity: ref,
-  },
-  assessment: { state: "not-checked" },
-  ...facts,
-});
+const item = (
+  ref: string,
+  type: ListItem["type"],
+  facts: Partial<Omit<ListItem, "type">> = {},
+): ListItem => {
+  const base = {
+    fqn: ref,
+    scope: "project",
+    inspection: { state: "not-requested" },
+    agents: { configured: [], observed: [] },
+    name: ref.split("/").at(-1) ?? ref,
+    management: "configured",
+    installed: true,
+    enabled: true,
+    version: "1.0.0",
+    source: {
+      kind: "registry",
+      locator: `agentxm:${ref}@^${facts.version ?? "1.0.0"}`,
+      identity: ref,
+    },
+    assessment: { state: "not-checked" },
+    ...facts,
+  } as const;
+  return type === "mcp-server"
+    ? { ...base, type, localName: base.name, resolution: null }
+    : { ...base, type };
+};
 
 /**
  * An inventory that points at the row needing attention (*Interaction

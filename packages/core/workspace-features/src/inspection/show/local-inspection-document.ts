@@ -6,6 +6,7 @@ import {
 } from "@agentxm/workspace-kernel/locations";
 import { ShowAgentOutcomeSchema } from "./agent-outcomes.js";
 import { McpFactsSchema } from "./mcp-facts.js";
+import { InventoryAgentsSchema } from "../inventory-document.js";
 import { PackMemberEvidenceSchema } from "../packs/pack-members.js";
 
 const CoverageSchema = Schema.Struct({
@@ -124,10 +125,7 @@ const InspectionItemSchema = Schema.Struct({
     Schema.Struct({ agentId: Schema.String, nativeLocationRefs: Schema.Array(Schema.String) }),
   ),
   nativeCoverage: CoverageSchema,
-  agents: Schema.Struct({
-    configured: Schema.Array(Schema.String),
-    observed: Schema.Array(Schema.String),
-  }),
+  agents: InventoryAgentsSchema,
   agentOutcomes: Schema.Array(InspectionAgentOutcomeSchema),
   knowledge: Schema.optionalKey(
     Schema.Struct({ concepts: Schema.Number, diagnostics: Schema.Number }),

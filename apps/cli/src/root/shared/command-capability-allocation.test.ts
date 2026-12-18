@@ -72,10 +72,13 @@ describe("Command interaction capability declarations", () => {
         if (flags.has("--yes") !== (capabilities.preapproval !== null)) {
           disagreements.push(`${spelling}: help ${flags.has("--yes") ? "lists" : "omits"} --yes`);
         }
-        for (const mode of capabilities.modes ?? []) {
-          if (!flags.has(mode.flag)) {
-            disagreements.push(`${spelling}: declared mode ${mode.flag} is not a parsed flag`);
-          }
+        if (
+          typeof capabilities.effect === "object" &&
+          !flags.has(`--${capabilities.effect.when}`)
+        ) {
+          disagreements.push(
+            `${spelling}: declared mode --${capabilities.effect.when} is not a parsed flag`,
+          );
         }
       }
       expect(disagreements).toEqual([]);

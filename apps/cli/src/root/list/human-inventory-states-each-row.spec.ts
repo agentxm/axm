@@ -10,7 +10,7 @@ export const specification = defineSpecification({
   requirement: "cli/list/human-inventory-states-each-row",
   title: "The inventory separates management from operational status",
   statement:
-    "Root and type-specific human inventories shall open with the selection count and shared agent display names, grouping by type when listing multiple types. They shall retain full extension identities and type-specific details. A type or agent selection with no matches shall name the selection and offer a broader inventory, while an uninitialized project shall offer initialization. Management shall name the contributing pack, qualifying ambiguous names by publisher, retaining direct declarations and summarizing additional packs as +N until expanded with --verbose. Pack rows shall show active member counts or identify unknown counts. With --by-pack, AXM shall group members under each contributing pack, separate direct-only declarations, and count shared items once in the summary. Each row shall identify management separately from missing, unknown, disabled or unexpected installations. A table with no such exceptions shall omit Status. Ordinary source labels shall name the registry without repeating the identity except where a local MCP connection must identify its source. Verbose output shall recover optional details hidden by terminal width. AXM shall offer bundled recovery for the missing bundled AXM skill and axm lint for other local problems it explains. An unpinned GitHub source may show its repository when the extension name identifies its subpath. Verbose output shall retain the complete locator.",
+    "Root and type-specific human inventories shall open with the selection count and shared agent display names, grouping by type when listing multiple types. They shall retain full extension identities and type-specific details. A type or agent selection with no matches shall name the selection and offer a broader inventory, while an uninitialized project shall offer initialization. Management shall name the contributing pack, qualifying ambiguous names by publisher, retaining direct declarations and summarizing additional packs as +N until expanded with --verbose. Pack rows shall show active member counts or identify unknown counts. With --by-pack, AXM shall group members under each contributing pack, separate direct-only declarations, and count shared items once in the summary. Each row shall identify management separately from missing, unknown, disabled or unexpected installations. Unknown presence alone shall neither count as detected drift nor prompt a repair. A table with no such exceptions shall omit Status. Ordinary source labels shall name the registry without repeating the identity except where a local MCP connection must identify its source. Verbose output shall recover optional details hidden by terminal width. AXM shall offer bundled recovery for the missing bundled AXM skill and axm lint for other local problems it explains. An unpinned GitHub source may show its repository when the extension name identifies its subpath. Verbose output shall retain the complete locator.",
   class: "functional",
   role: "experience",
   goals: ["workspace-intent-fidelity", "actionable-diagnostics"],
@@ -26,21 +26,27 @@ export const specification = defineSpecification({
 
 type ListItem = ExtensionListDocument["items"][number];
 
-const item = (fqn: string, facts: Partial<ListItem> = {}): ListItem => ({
-  fqn,
-  type: "skill",
-  name: fqn.split("/").at(-1) ?? fqn,
-  scope: "project",
-  management: "configured",
-  installed: true,
-  enabled: true,
-  version: "1.0.0",
-  source: { kind: "registry", locator: `company:${fqn}@^1.0.0`, identity: fqn },
-  agents: { configured: [], observed: [] },
-  inspection: { state: "not-requested" },
-  assessment: { state: "not-checked" },
-  ...facts,
-});
+const item = (fqn: string, facts: Partial<ListItem> = {}): ListItem => {
+  const name = facts.name ?? fqn.split("/").at(-1) ?? fqn;
+  const base = {
+    fqn,
+    type: "skill",
+    name,
+    scope: "project",
+    management: "configured",
+    installed: true,
+    enabled: true,
+    version: "1.0.0",
+    source: { kind: "registry", locator: `company:${fqn}@^1.0.0`, identity: fqn },
+    agents: { configured: [], observed: [] },
+    inspection: { state: "not-requested" },
+    assessment: { state: "not-checked" },
+    ...facts,
+  } as const;
+  return base.type === "mcp-server"
+    ? { ...base, type: "mcp-server", localName: name, resolution: null }
+    : { ...base, type: base.type };
+};
 
 describe("A person's inventory states each row", () => {
   const doc = listDoc({
@@ -55,9 +61,21 @@ describe("A person's inventory states each row", () => {
     ],
   });
 
+  it("retains an unknown presence without suggesting drift", () => {
+    const text = paintText(
+      listDoc({
+        filter: "all",
+        items: [item("@acme/skills/review", { installed: null })],
+      }),
+      { width: 180, colors: false },
+    ).join("\n");
+    expect(text).toContain("1 with unknown presence");
+    expect(text).not.toMatch(/missing|needs attention|axm lint/u);
+  });
+
   it("keeps management and exceptions distinct and counts only issues that need attention", () => {
     const text = paintText(doc, { width: 200, colors: false }).join("\n");
-    expect(text).toMatch(/^6 extensions · 3 need attention/u);
+    expect(text).toMatch(/^6 extensions · 2 need attention · 1 with unknown presence/u);
     expect(text).toMatch(/Skills \(5\)\s+Extension\s+Management\s+Version\s+Source\s+Status/u);
     expect(text).toContain("MCP Servers (1)");
     expect(text).not.toMatch(/\b(?:State|Type)\b/u);
@@ -211,7 +229,7 @@ describe("A person's inventory states each row", () => {
 
   it("recovers source and varying observed agents in verbose output at the same width", () => {
     const items = ["claude-code", "codex"].map((id) =>
-      item(`@acme/skills/${id}`, { agents: { configured: [], observed: [id, id] } }),
+      item(`@acme/skills/${id}`, { agents: { configured: [], observed: [id] } }),
     );
     const render = (verbose: boolean) =>
       paintText(listDoc({ filter: "all", items, verbose }), {
@@ -228,7 +246,7 @@ describe("A person's inventory states each row", () => {
   });
 
   it("names shared agent observations once per group in detailed output", () => {
-    const agents = { configured: ["codex"], observed: ["codex", "codex", "claude-code"] };
+    const agents = { configured: ["codex"], observed: ["codex", "claude-code"] };
     const detailed = listDoc({
       filter: "all",
       verbose: true,

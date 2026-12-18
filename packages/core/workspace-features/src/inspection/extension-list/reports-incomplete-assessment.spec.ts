@@ -20,7 +20,7 @@ export const specification = defineSpecification({
   requirement: "cli/list/reports-incomplete-assessment",
   title: "List reports incomplete Registry assessment",
   statement:
-    "When requested Registry assessment cannot obtain current metadata, AXM shall retain the affected installation with an unknown assessment and its reason, count it as unknown in coverage, and preserve independently assessed results without presenting unavailable evidence as current or active. Coverage shall partition applicable subjects into checked and unknown; inline configuration has no external release and is not applicable. Filter summaries shall count confirmed matches separately from unknown results.",
+    "When requested Registry assessment cannot obtain current metadata or requires archive contents to establish compatibility, AXM shall retain the affected installation with an unknown assessment and its reason, count it as unknown in coverage, and preserve independently assessed results without presenting unavailable evidence as current or active. Coverage shall partition applicable subjects into checked and unknown; inline configuration has no external release and is not applicable. Filter summaries shall count confirmed matches separately from unknown results.",
   class: "functional",
   role: "experience",
   goals: ["workspace-intent-fidelity", "machine-automation", "actionable-diagnostics"],
@@ -38,6 +38,53 @@ export const specification = defineSpecification({
 });
 
 describe("Incomplete Registry assessment", () => {
+  it.effect("never acquires an official skill archive to assert CLI compatibility", () => {
+    const fixture = makeInspectionFixture({
+      settings: {
+        agents: [],
+        sources: [{ name: "company", type: "registry", location: inspectionRegistryUrl }],
+        skills: { axm: { source: "company:@agentxm/skills/axm" } },
+      },
+      lockfile: {
+        skills: {
+          axm: makeRegistrySkillLockEntry({
+            owner: decodeHandleSync("@agentxm"),
+            name: "axm",
+            endpoint: decodeRegistryEndpointSync(inspectionRegistryUrl),
+          }),
+        },
+      },
+      files: {
+        "agent_extensions/company/@agentxm/skills/axm/SKILL.md":
+          "---\nname: axm\ndescription: AXM guidance\n---\n",
+      },
+      respond: (request) => ({
+        body: publishedSkillSelection(request, {
+          versions: [{ version: "1.1.0", published: "2026-01-01T00:00:00.000Z" }],
+        }),
+      }),
+    });
+    return fixture
+      .provide(
+        Effect.gen(function* () {
+          yield* TestClock.setTime(Date.parse("2026-03-03T12:00:00Z"));
+          const result = yield* ListExtensions.query({ filter: "outdated" });
+          expect(result.items).toMatchObject([
+            {
+              assessment: {
+                state: "unknown",
+                reason: expect.stringContaining("compatibility"),
+              },
+            },
+          ]);
+          expect(fixture.requests.map(({ url }) => url)).toEqual([
+            `${inspectionRegistryUrl}/v1/resolutions`,
+          ]);
+        }),
+      )
+      .pipe(Effect.provide(NativePlatformTest), Effect.ensuring(Effect.sync(fixture.cleanup)));
+  });
+
   it.effect("retains a failed assessment beside an independently confirmed update", () => {
     const brokenEndpoint = "https://broken-registry.example.test";
     const fixture = makeInspectionFixture({
@@ -86,18 +133,19 @@ describe("Incomplete Registry assessment", () => {
     return fixture
       .provide(
         Effect.gen(function* () {
+          yield* TestClock.setTime(Date.parse("2026-03-03T12:00:00Z"));
           const result = yield* ListExtensions.query({ filter: "outdated" });
-          expect(result.document).toMatchObject({
+          expect(result).toMatchObject({
             count: 2,
             coverage: { eligible: 2, checked: 1, unknown: 1 },
           });
-          expect(result.document.items).toEqual(
+          expect(result.items).toEqual(
             expect.arrayContaining([
               expect.objectContaining({
                 name: "healthy",
                 assessment: expect.objectContaining({
                   state: "available",
-                  latestMatching: "1.1.0",
+                  selectedVersion: "1.1.0",
                 }),
               }),
               expect.objectContaining({
@@ -137,7 +185,7 @@ describe("Incomplete Registry assessment", () => {
         .provide(
           Effect.gen(function* () {
             const result = yield* ListExtensions.query({ filter });
-            expect(result.document).toMatchObject({
+            expect(result).toMatchObject({
               filter,
               count: 1,
               items: [{ assessment: { state: "unknown", reason: expect.any(String) } }],
@@ -169,7 +217,7 @@ describe("Incomplete Registry assessment", () => {
           yield* fixture.firstRequest;
           yield* TestClock.adjust("31 seconds");
           const result = yield* Fiber.join(running);
-          expect(result.document).toMatchObject({
+          expect(result).toMatchObject({
             filter,
             count: 1,
             items: [{ assessment: { state: "unknown", reason: expect.any(String) } }],
@@ -196,7 +244,7 @@ it.effect("lifecycle: inline MCP entries have no external release", () => {
       Effect.gen(function* () {
         const before = fixture.snapshot();
         const result = yield* ListExtensions.query({ filter });
-        expect(result.document).toMatchObject({
+        expect(result).toMatchObject({
           count: 0,
           coverage: {
             eligible: 0,

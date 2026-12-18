@@ -26,6 +26,7 @@ import {
 import {
   WorkspaceLocation,
   WorkspaceRecords,
+  matchesInventoryAgents,
   DesiredStateReader,
   LockfileReader,
   SettingsReader,
@@ -43,8 +44,7 @@ import {
   desiredIdentityFqn,
   type LockEntry,
 } from "@agentxm/workspace-kernel/workspace-state";
-import { buildInventoryDocument } from "../inventory-document.js";
-import { inspectInventory } from "../inventory-inspection.js";
+import { inspectInventory, inspectKnowledgeContents } from "../inventory-inspection.js";
 import { workspaceContentQuery } from "@agentxm/workspace-kernel/workspace-state";
 import { inspectionReadDiagnostics } from "./content-diagnostics.js";
 import {
@@ -144,7 +144,7 @@ export const LocalInspection = {
       const accepted = Option.getOrUndefined(yield* locks.acceptedEntry(row.type, row.name));
       const canonicalPath =
         layout.scope === "project" &&
-        (node?.identity.authority === "workspace" || row.classification.lifecycle === "undeclared")
+        (node?.identity.authority === "workspace" || row.management === "undeclared")
           ? path.join(layout.authoredRoot(row.type), row.name)
           : node?.identity.authority === "bundled"
             ? bundledSkillCanonicalRoot(path.join, layout, row.name)
@@ -317,13 +317,8 @@ export const LocalInspection = {
       const matches = candidates.filter(
         (candidate) =>
           candidate.inInventory &&
-          ((request.agents?.length ?? 0) === 0 ||
-            request.agents?.some(
-              (agent) =>
-                candidate.row?.agents.includes(agent) ||
-                candidate.row?.configuredAgents?.includes(agent) ||
-                candidate.row?.observedAgents?.includes(agent),
-            )),
+          candidate.row !== undefined &&
+          matchesInventoryAgents(candidate.row, request.agents),
       );
       select("all", "--all", matches, false);
       // An empty inventory is a completed query.
@@ -471,7 +466,6 @@ export const LocalInspection = {
           chosen.some((candidate) => candidate.type === row.type && candidate.name === row.name),
         ),
       }));
-    const inventory = yield* buildInventoryDocument(inspected);
     const native = createNativeLocationTable();
     const supporting = new Map<string, { id: string; identity: InspectionIdentity }>();
     const support = (candidate: InspectionCandidate) => {
@@ -493,12 +487,6 @@ export const LocalInspection = {
             ? undefined
             : inspected.items.find(
                 (row) => row.type === candidate.type && row.name === candidate.name,
-              );
-        const detail =
-          candidate.competingClaim === true
-            ? undefined
-            : inventory.items.find(
-                (item) => item.type === candidate.type && item.name === candidate.name,
               );
         const node = candidate.node;
         const observed =
@@ -722,6 +710,10 @@ export const LocalInspection = {
                 : stat.failure.reason._tag === "NotFound"
                   ? "absent"
                   : "unreadable";
+        const knowledge =
+          candidate.type === "knowledge" && root !== undefined && observedState === "present"
+            ? yield* inspectKnowledgeContents(root)
+            : undefined;
         const editing: InspectionItem["editing"] =
           source === "workspace"
             ? {
@@ -955,8 +947,8 @@ export const LocalInspection = {
                 ? complete
                 : partial("Native inspection is incomplete or unavailable."),
           agents: {
-            configured: detail?.agents.configured ?? [],
-            observed: detail?.agents.observed ?? [],
+            configured: row?.configuredAgents ?? [],
+            observed: row?.observedAgents ?? [],
           },
           agentOutcomes: filterShowAgentOutcomes({
             outcomes: agentOutcomes,
@@ -965,11 +957,7 @@ export const LocalInspection = {
             type: candidate.type,
             name: candidate.name,
           }).map(({ extensionType: _extensionType, name: _name, ...facts }) => facts),
-          ...(detail !== undefined &&
-          "knowledge" in detail.inspection &&
-          detail.inspection.knowledge !== undefined
-            ? { knowledge: detail.inspection.knowledge }
-            : {}),
+          ...(knowledge?._tag === "Success" ? { knowledge: knowledge.success.inspection } : {}),
           runtime: { state: "not-checked" },
           ...(pack === undefined ? {} : { pack }),
           ...(mcp === undefined ? {} : { mcp }),

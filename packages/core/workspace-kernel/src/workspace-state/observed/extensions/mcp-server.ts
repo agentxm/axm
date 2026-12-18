@@ -15,11 +15,14 @@ import {
   decodeExtensionNameSync,
   type ExtensionName,
 } from "@agentxm/extension-model/unstable/extensions/common";
-import { parseSourceQualifiedRegistrySourcePatternParts } from "@agentxm/extension-model/unstable/extensions";
 import type { Lockfile, McpServerLockEntry } from "../../desired/lockfile/schema.js";
-import { lockEntryToSourceParams } from "../../workspace/lock-entry.js";
-import { printSourceParams } from "@agentxm/extension-model/unstable/sources/printer";
-import { isSourcedMcpServerEntry } from "../../desired/settings/schema.js";
+import type {
+  DesiredExtensionNode,
+  DesiredStateGraph,
+} from "../../workspace/desired-state-graph.js";
+import { acceptedRowKey } from "../../workspace/accepted-reachability.js";
+import { packMemberBindings } from "../../workspace/desired-pack-members.js";
+import { lockEntries } from "../../workspace/entry-accessors.js";
 import type { McpServerEntry, Settings } from "../../desired/settings/schema.js";
 import type { LockfileReadError } from "../../desired/lockfile/errors.js";
 import type { SettingsReadError } from "../../desired/settings/errors.js";
@@ -34,10 +37,8 @@ import type {
 import { filterMapOccurrences } from "./actual-helpers.js";
 import { canonicalAxmPackageRoot } from "./package-root.js";
 import {
-  makeProjectedSubjectCells,
   projectInstalledExtensions,
   projectPackMemberRows,
-  type PackMemberBinding,
   type SubjectPolicy,
 } from "./projection.js";
 
@@ -113,49 +114,10 @@ const declaredFromSettings = (settings: Settings): DeclaredMcpServers => {
   }));
 };
 
-const resolvedFromState = (settings: Settings, lockfile: Lockfile): ResolvedMcpServers => {
-  const locked = Object.values(lockfile.mcpServers ?? {});
-  const resolved: ResolvedMcpServer[] = [];
-  for (const [localName, entry] of Object.entries(settings.mcpServers ?? {})) {
-    // Inline connections define themselves; configuration-only entries name no
-    // source. Neither resolves through a shared source identity.
-    if (!isSourcedMcpServerEntry(entry)) continue;
-    const parsed = parseSourceQualifiedRegistrySourcePatternParts(entry.source);
-    // A spelled source pins the accepted endpoint; an unqualified locator's
-    // binding is the desired-state graph's decision, not this row's.
-    const spelledSource =
-      parsed === undefined ? undefined : Option.getOrUndefined(parsed.sourceName);
-    const configuredRegistry =
-      spelledSource === undefined
-        ? undefined
-        : settings.sources?.find(
-            (source) => source.type === "registry" && source.name === spelledSource,
-          );
-    const lockEntry = locked.find((candidate) => {
-      if (parsed !== undefined && candidate.source.type === "registry") {
-        return (
-          candidate.identity.owner === parsed.owner &&
-          candidate.identity.name === parsed.name &&
-          (configuredRegistry?.type !== "registry" ||
-            configuredRegistry.location.href === candidate.source.url.href)
-        );
-      }
-      return printSourceParams(lockEntryToSourceParams(candidate)) === entry.source;
-    });
-    if (lockEntry === undefined) continue;
-    resolved.push({ name: decodeExtensionNameSync(localName), lockEntry });
-  }
-  return resolved;
-};
-
-const canonicalToActual = (
-  occ: CanonicalExtensionOccurrence,
-  scope: Scope,
-  localName: ExtensionName = occ.name,
-): ActualMcpServer => {
+const canonicalToActual = (occ: CanonicalExtensionOccurrence, scope: Scope): ActualMcpServer => {
   const packageRoot = canonicalAxmPackageRoot(occ);
   return {
-    key: { scope, type: "mcp-server", name: localName },
+    key: { scope, type: "mcp-server", name: occ.name },
     origin: { _tag: "canonical-axm-mcp-server" },
     contentRoot: occ.contentLocation,
     packageRoot,
@@ -195,28 +157,20 @@ export interface McpServerExtensionsApiDeps {
   readonly scope: Scope;
   readonly loaders: McpServerScopedLoaders;
   readonly scanners: McpServerScanners;
+  readonly canonicalPath: (
+    node: DesiredExtensionNode,
+    entry: McpServerLockEntry | undefined,
+  ) => string | undefined;
 }
 
 export interface McpServerExtensionsApi {
   readonly declared: Effect.Effect<Option.Option<DeclaredMcpServers>, SettingsReadError>;
-  readonly resolved: Effect.Effect<Option.Option<ResolvedMcpServers>, LockfileReadError>;
   readonly actual: Effect.Effect<ActualMcpServers>;
-  readonly installed: Effect.Effect<
-    ReadonlyArray<InstalledMcpServer>,
-    SettingsReadError | LockfileReadError
-  >;
-  readonly byName: (
-    name: string,
-  ) => Effect.Effect<Option.Option<InstalledMcpServer>, SettingsReadError | LockfileReadError>;
-  readonly declaredByName: (
-    name: string,
-  ) => Effect.Effect<Option.Option<DeclaredMcpServer>, SettingsReadError>;
-  /** Rows for the Pack-supplied members the desired-state graph bound to this subject. */
-  readonly packMemberRows: (
-    bindings: ReadonlyArray<PackMemberBinding>,
-  ) => Effect.Effect<ReadonlyArray<InstalledMcpServer>, SettingsReadError | LockfileReadError>;
-  readonly unmanaged: Effect.Effect<
-    ReadonlyArray<UnmanagedMcpServer>,
+  readonly connections: (graph: DesiredStateGraph | undefined) => Effect.Effect<
+    {
+      readonly installed: ReadonlyArray<InstalledMcpServer>;
+      readonly unmanaged: ReadonlyArray<UnmanagedMcpServer>;
+    },
     SettingsReadError | LockfileReadError
   >;
 }
@@ -257,85 +211,72 @@ const mcpServerPolicy = (
   }),
 });
 
-/**
- * Build the MCP server subject API. Returns an `Effect` because the
- * projection cell is wrapped in `Effect.cached` so the four derived cells
- * share one in-flight execution per scope, mirroring `state.ts`.
- */
+/** Native config names are local. A canonical package can supply several
+ * local names, but only through the graph's accepted source and package root.
+ * Without a readable graph lint can still inspect inline configurations. */
 export const makeMcpServerExtensionsApi = (
   deps: McpServerExtensionsApiDeps,
 ): Effect.Effect<McpServerExtensionsApi> =>
   Effect.gen(function* () {
     const { scope, loaders, scanners } = deps;
-
-    const declared: McpServerExtensionsApi["declared"] = loaders.settings.pipe(
+    const declared = loaders.settings.pipe(
       Effect.map((opt) => Option.map(opt, declaredFromSettings)),
     );
-    const resolved: McpServerExtensionsApi["resolved"] = Effect.all({
-      settings: loaders.settings.pipe(Effect.catch(() => Effect.succeed(Option.none()))),
-      lockfile: loaders.lockfile,
-    }).pipe(
-      Effect.map(({ settings, lockfile }) =>
-        Option.all({ settings, lockfile }).pipe(
-          Option.map(({ settings: decodedSettings, lockfile: decodedLockfile }) =>
-            resolvedFromState(decodedSettings, decodedLockfile),
-          ),
-        ),
-      ),
+    const actual = yield* Effect.cached(
+      Effect.gen(function* () {
+        const canonical = yield* scanners.canonical;
+        const mcpConfig = yield* scanners.mcpConfig;
+        return [
+          ...filterMapOccurrences(canonical, "mcp-server", (occ) => canonicalToActual(occ, scope)),
+          ...mcpConfig.map((occ) => mcpConfigToActual(occ, scope)),
+        ];
+      }),
     );
-    // A Pack-supplied server has no settings source to resolve through; its
-    // accepted lock row is the one whose identity carries the member's name.
-    const memberResolved: McpServerExtensionsApi["resolved"] = loaders.lockfile.pipe(
-      Effect.map((opt) =>
-        Option.map(opt, (lockfile) =>
-          Object.values(lockfile.mcpServers ?? {}).map((lockEntry) => ({
-            name: lockEntry.identity.name,
-            lockEntry,
-          })),
-        ),
-      ),
-    );
-    const actual: McpServerExtensionsApi["actual"] = Effect.gen(function* () {
-      const canonical = yield* scanners.canonical;
-      const mcpConfig = yield* scanners.mcpConfig;
-      const accepted = yield* resolved.pipe(Effect.catch(() => Effect.succeed(Option.none())));
-      const resolvedEntries = Option.getOrElse(accepted, () => []);
-      const fromCanonical = filterMapOccurrences(canonical, "mcp-server", (occ) => occ).flatMap(
-        (occ) => {
-          const matchingNames = resolvedEntries
-            .filter(
-              (entry) =>
-                entry.lockEntry.source.type === "registry" &&
-                entry.lockEntry.identity.name === occ.name,
-            )
-            .map((entry) => entry.name);
-          return matchingNames.length === 0
-            ? [canonicalToActual(occ, scope)]
-            : matchingNames.map((name) => canonicalToActual(occ, scope, name));
-        },
-      );
-      const fromMcpConfig = mcpConfig.map((occ) => mcpConfigToActual(occ, scope));
-      return [...fromCanonical, ...fromMcpConfig];
-    });
-
     const policy = mcpServerPolicy(scope);
-    const project = yield* Effect.cached(
-      projectInstalledExtensions({
-        declared,
-        resolved,
-        actual,
-        policy,
-      }),
-    );
-
-    return {
-      ...makeProjectedSubjectCells({
-        declared,
-        resolved,
-        actual,
-        project,
-      }),
-      packMemberRows: (bindings) =>
-        projectPackMemberRows({ bindings, declared, resolved: memberResolved, actual, policy }),
-    } satisfies McpServerExtensionsApi;
+    const connections: McpServerExtensionsApi["connections"] = (graph) =>
+      Effect.gen(function* () {
+        const settings = yield* declared;
+        const lock = yield* loaders.lockfile;
+        const resolved: ResolvedMcpServer[] = [];
+        const namesByRoot = new Map<string, ExtensionName[]>();
+        const localNames = new Set<string>(
+          Option.getOrElse(settings, () => []).map((row) => row.name),
+        );
+        for (const node of graph?.nodes ?? []) {
+          if (node.type !== "mcp-server") continue;
+          const name = decodeExtensionNameSync(node.name);
+          localNames.add(name);
+          const key = acceptedRowKey(node);
+          const entry =
+            Option.isSome(key) && Option.isSome(lock)
+              ? Option.getOrUndefined(lockEntries["mcp-server"].entry(lock.value, key.value))
+              : undefined;
+          if (entry !== undefined) resolved.push({ name, lockEntry: entry });
+          const root = deps.canonicalPath(node, entry);
+          if (root !== undefined) namesByRoot.set(root, [...(namesByRoot.get(root) ?? []), name]);
+        }
+        const bound = (yield* actual).flatMap((row) => {
+          if (row.packageRoot === null) return [row];
+          const aliases = namesByRoot.get(row.packageRoot);
+          if (aliases === undefined) return localNames.has(row.key.name) ? [] : [row];
+          return aliases.map((name) => ({ ...row, key: { ...row.key, name } }));
+        });
+        const layers = {
+          declared: Effect.succeed(settings),
+          resolved: Effect.succeed(Option.some(resolved)),
+          actual: Effect.succeed(bound),
+          policy,
+        };
+        const direct = yield* projectInstalledExtensions(layers);
+        const members = yield* projectPackMemberRows({
+          ...layers,
+          bindings: graph === undefined ? [] : packMemberBindings(graph, scope, "mcp-server"),
+        });
+        const memberNames = new Set(members.map((row) => row.key.name));
+        return {
+          installed: [...direct.installed, ...members],
+          unmanaged: direct.unmanaged.filter((row) => !memberNames.has(row.key.name)),
+        };
+      });
+    return { declared, actual, connections };
   });

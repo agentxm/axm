@@ -1,15 +1,10 @@
 import { NetworkDisabled } from "@agentxm/host-primitives";
 import * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
 import * as PlatformError from "effect/PlatformError";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientError from "effect/http/HttpClientError";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { RegistryRequestFailed } from "@agentxm/registry-client";
-import { booleanOptionFromArgv } from "../cli-flags/argv-boolean.js";
-
-export const offlineFromArgv = (args: ReadonlyArray<string>): boolean =>
-  Option.getOrElse(booleanOptionFromArgv(args, ["--offline"]), () => false);
 
 export const offlineHttpClient = (client: HttpClient.HttpClient): HttpClient.HttpClient =>
   HttpClient.make((request) =>

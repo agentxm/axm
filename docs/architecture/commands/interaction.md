@@ -31,6 +31,22 @@ refused approval's recovery, and the outcome of each interaction.
 risk conditions and commands decide what an answer means. Executable
 specifications are indexed by the [catalog](../../../specifications/catalog.md).
 
+## Invocation
+
+Effect CLI owns the grammar, validation and dispatch. AXM needs a fallback
+renderer for errors and built-in actions before a handler runs. It also
+needs to protect plain credential output and decide whether networked
+tracing can start. A single projection of startup controls makes those early
+decisions. The projection stops at `--`, applies a short cluster's value to
+its last option and leaves validation to Effect CLI. Differential tests
+compare it with the parser. Only parsed handlers grant command capabilities.
+
+When adding a command, declare its interaction capabilities beside the
+command, derive conditional behavior from the parsed options, and include
+the route in the command allocation and invocation tests. Use the registered
+identity for tracing. A failed dispatch cannot supply a command name from
+untrusted operands.
+
 ## Capability declarations
 
 Every registered command node — the root, each group, and each leaf — declares

@@ -82,6 +82,19 @@ describe("Version constraint intersection", () => {
     },
   );
 
+  it.effect("retains exact build identity in intersections regardless of contributor order", () =>
+    Effect.sync(() => {
+      const pin = "1.2.3+build.1";
+      for (const ranges of [
+        [pin, "^1.0.0"],
+        ["^1.0.0", pin],
+      ]) {
+        expect(intersectVersionConstraints(ranges)).toBe(pin);
+        expect(intersectVersionConstraints([...ranges, "1.2.3+build.2"])).toBeUndefined();
+      }
+    }),
+  );
+
   it.effect("unrestricted contributors produce a valid range accepting every stable version", () =>
     Effect.sync(() => {
       for (const contributors of [[">=0.0.0"], ["*"], ["*", ">=0.0.0"], []]) {

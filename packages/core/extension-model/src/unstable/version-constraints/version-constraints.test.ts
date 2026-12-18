@@ -1,3 +1,4 @@
+import { resolveVersionEntry } from "./version-selection.js";
 import * as Option from "effect/Option";
 import * as semver from "semver";
 import { describe, expect, it } from "@effect/vitest";
@@ -8,7 +9,6 @@ import {
   decodeVersionRangeOption,
   isExactVersionRequest,
   isValidVersionRange,
-  resolveVersionInRange,
 } from "./version-constraints.js";
 
 const versionArbitrary = FastCheck.record({
@@ -33,7 +33,7 @@ describe("version requests", () => {
   });
 });
 
-describe("resolveVersionInRange", () => {
+describe("resolveVersionEntry", () => {
   fastCheckIt.prop(
     {
       versions: FastCheck.uniqueArray(versionArbitrary, {
@@ -46,7 +46,7 @@ describe("resolveVersionInRange", () => {
     { numRuns: 250, seed: 0x41584d },
   )("agrees with semver.maxSatisfying regardless of publication order", ({ versions, range }) => {
     const expected = semver.maxSatisfying(versions, range);
-    const actual = resolveVersionInRange(
+    const actual = resolveVersionEntry(
       versions.map((version) => ({ version: exactVersion(version) })),
       Option.some(range),
     );

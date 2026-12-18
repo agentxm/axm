@@ -74,7 +74,7 @@ const observeNativeOutputs = (
           targetState: "enabled",
           installed: row.installed === true,
           paths: row.paths,
-          ...(row.agents === undefined ? {} : { observedAgentIds: row.agents }),
+          ...(row.observedAgents === undefined ? {} : { observedAgentIds: row.observedAgents }),
         })),
       });
       for (const [name, facts] of observations) {

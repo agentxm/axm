@@ -1,9 +1,8 @@
 /** Explicit native inspection shared by queries and lifecycle planning. */
+import { isDesiredRecordRow } from "../observed/records.js";
 import * as Effect from "effect/Effect";
 import type { ConfiguredAgentOutcome } from "../../operations/index.js";
 import {
-  countExtensionInventory,
-  isDesiredInventoryLifecycle,
   projectExtensionInventory,
   type ExtensionInventory,
 } from "../observed/extensions/inventory.js";
@@ -34,20 +33,17 @@ export const inspectExtensionInventory = Effect.fn("WorkspaceRecords.inspectExte
             type,
             state: "current",
             rows: rows
-              .filter(
-                (row) =>
-                  type === "skill" || isDesiredInventoryLifecycle(row.classification.lifecycle),
-              )
+              .filter((row) => type === "skill" || isDesiredRecordRow(row))
               .map((row) => ({
                 name: row.name,
-                targetState: !isDesiredInventoryLifecycle(row.classification.lifecycle)
+                targetState: !isDesiredRecordRow(row)
                   ? "absent"
                   : row.enabled === false
                     ? "disabled"
                     : "enabled",
-                installed: row.installed === true,
+                installed: row.installed,
                 paths: row.paths,
-                observedAgentIds: row.observedAgents ?? [],
+                observedAgentIds: row.observedAgents,
               })),
           };
           const observed = yield* resolveConfiguredExtensionObservations(provider, request).pipe(
@@ -72,9 +68,7 @@ export const inspectExtensionInventory = Effect.fn("WorkspaceRecords.inspectExte
                 );
           const projected = projectExtensionInventory(rows, {
             outcomes: (row) =>
-              isDesiredInventoryLifecycle(row.classification.lifecycle)
-                ? (observations.get(row.name)?.agentOutcomes ?? [])
-                : [],
+              isDesiredRecordRow(row) ? (observations.get(row.name)?.agentOutcomes ?? []) : [],
             nativeLocations: (row) =>
               provider.byExtensionType[type] === undefined
                 ? undefined
@@ -107,7 +101,7 @@ export const inspectExtensionInventory = Effect.fn("WorkspaceRecords.inspectExte
         }),
     );
     return {
-      ...countExtensionInventory(inventories.flatMap((result) => result.items)),
+      items: inventories.flatMap((result) => result.items),
       ...(inventory.observationDiagnostics === undefined
         ? {}
         : { observationDiagnostics: inventory.observationDiagnostics }),

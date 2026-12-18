@@ -2,7 +2,7 @@
  * Selecting extensions from a discovered source.
  *
  * The command grammar names selectors by extension type. This module owns the
- * one selection policy every installable type shares: explicit selectors win
+ * one selection policy every installable type shares: explicit selectors narrow the source
  * and must match something, --all accepts what the source offers, an
  * unattended request must be explicit, and an interactive request asks once
  * through one interaction port.
@@ -99,6 +99,27 @@ const extensionRefGrouping = (
 /** The flag that names one of this type's extensions on an install command. */
 const selectorFlag = (type: InstallableExtensionType): string =>
   type === "mcp-server" ? "--mcp-server" : `--${type}`;
+
+/**
+ * A locator that already identifies one package restricts the population
+ * before selectors apply. Several patterns can still name that package once.
+ */
+export const selectInstallNames = (
+  type: InstallableExtensionType,
+  named: string | undefined,
+  selectors: ReadonlyArray<string>,
+): Effect.Effect<ReadonlyArray<string>, OperationRefused> => {
+  if (named === undefined) return Effect.succeed([...new Set(selectors)]);
+  if (selectors.length === 0 || selectors.some((selector) => matchesPattern(selector, named)))
+    return Effect.succeed([named]);
+  return Effect.fail(
+    installRefused({
+      category: "not_found",
+      detail: `The selected ${extensionTypeSentenceLabels[type]} "${named}" does not match any supplied name or pattern.`,
+      recover: "Choose a matching name or omit the selectors.",
+    }),
+  );
+};
 
 /** What a request decided before the source's contents were known. */
 export interface InstallSelectionRequest {

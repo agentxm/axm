@@ -56,11 +56,21 @@ back together, while owner pack roots and manifests remain unchanged.
 
 ## Selected changes
 
-Root and typed updates use the same selection policy. A positional name
-narrows the type group and `--source` filters by locator. Preview and apply
-resolve eligible advances under [source policy](../workspace/sources.md).
+Root and typed updates use the same [source policy](../workspace/sources.md).
+A root target identifies a subject on the desired graph. In a typed sweep,
+positional names and globs form a union. Intersect it with the explicit
+`--source` selector, when supplied. Bind the selector once and retain each
+matching enabled declaration once. Only then expand the work required by
+Packs, dependencies and shared owners. Preview and apply use that closure.
 They retain selection errors, source failures, publisher evidence, release-age
 holdbacks, and reports of newer tags for pinned Git selections.
+
+`list --outdated` answers which installed subjects are behind, including a
+newer matching release held by age policy. A held release carries its
+eligibility time. If a less recent permitted update also exists, report that
+choice alongside the holdback. Keep unavailable assessments visible as
+unknown. This inspection requests metadata only. Update preview additionally
+determines whether the selected work can proceed.
 
 A unit is unchanged when the selected intent and accepted resolution need
 no transition. Equal versions can still hide a changed constraint, source,

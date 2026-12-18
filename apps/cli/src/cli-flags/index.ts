@@ -9,42 +9,15 @@ import { Param, Flag, GlobalFlag } from "effect/cli";
 export { nonInteractiveFlag } from "./non-interactive.js";
 import { nonInteractiveFlag } from "./non-interactive.js";
 
-export { jsonFlag } from "./json-flag.js";
-import { jsonFlag } from "./json-flag.js";
-
-export const verboseFlag = GlobalFlag.Setting("axm-verbose")({
-  flag: Flag.Boolean("verbose").pipe(
-    Flag.withAlias("v"),
-    Param.withDescription(
-      "Show full detail: folded rows, plan and finding details, and redacted error diagnostics",
-    ),
-    Param.withDefault(false),
-  ),
-});
-
-export const debugFlag = GlobalFlag.Setting("axm-debug")({
-  flag: Flag.Boolean("debug").pipe(
-    Param.withDescription("Show redacted cause and stack details; implies --verbose"),
-    Param.withDefault(false),
-  ),
-});
-
-export const quietFlag = GlobalFlag.Setting("axm-quiet")({
-  flag: Flag.Boolean("quiet").pipe(
-    Flag.withAlias("q"),
-    Param.withDescription("Show only final outcomes, errors, and required actions"),
-    Param.withDefault(false),
-  ),
-});
-
-export const offlineFlag = GlobalFlag.Setting("axm-offline")({
-  flag: Flag.Boolean("offline").pipe(
-    Param.withDescription(
-      "Prohibit network access and external commands without network isolation",
-    ),
-    Param.withDefault(false),
-  ),
-});
+import { debugFlag, jsonFlag, offlineFlag, quietFlag, verboseFlag } from "./startup-controls.js";
+export {
+  debugFlag,
+  jsonFlag,
+  offlineFlag,
+  quietFlag,
+  verboseFlag,
+  plainFlag,
+} from "./startup-controls.js";
 
 export const directoryFlag = GlobalFlag.Setting("axm-directory")({
   flag: Flag.Directory("directory", { mustExist: true }).pipe(
@@ -56,7 +29,7 @@ export const directoryFlag = GlobalFlag.Setting("axm-directory")({
   ),
 });
 
-export { resolveVerbosityFromArgv, resolveVerbosityLevel } from "./resolve-verbosity.js";
+export { resolveVerbosityLevel } from "./resolve-verbosity.js";
 export { isAgentSession, promptAvailability } from "./interactivity.js";
 
 // ---------------------------------------------------------------------------

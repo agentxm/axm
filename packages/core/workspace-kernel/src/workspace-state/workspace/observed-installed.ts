@@ -1,4 +1,5 @@
 import { toExtensionTypePlural } from "@agentxm/extension-model/unstable/extensions/common";
+import { InstallationPresenceUnknown } from "../observed/errors.js";
 import * as Result from "effect/Result";
 import { observedTreeMatchesAccepted } from "./canonical-observation.js";
 import { canonicalSubjectDirectory, computeExtensionPathsForLayout } from "./extension-paths.js";
@@ -10,7 +11,16 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import type { InstallableExtensionType } from "@agentxm/extension-model/unstable/extensions/installable-types";
 import type { WorkspaceRecordsService } from "./read-contracts.js";
-import type { WorkspaceStateReadFailure } from "./contracts.js";
+
+/** Operations require a definite presence verdict before acting on a local observation. */
+export const observedInstallation = <A extends { readonly installed: boolean | null }>(
+  type: InstallableExtensionType,
+  name: string,
+  row: A | undefined,
+): Effect.Effect<A | undefined, InstallationPresenceUnknown> =>
+  row?.installed === null
+    ? Effect.fail(new InstallationPresenceUnknown({ type, extensionName: name }))
+    : Effect.succeed(row?.installed === true ? row : undefined);
 
 /**
  * Determine installation from the observable workspace inventory. Lock
@@ -20,8 +30,11 @@ export const isObservedInstalled = (
   records: WorkspaceRecordsService,
   type: InstallableExtensionType,
   name: string,
-): Effect.Effect<boolean, WorkspaceStateReadFailure, FileSystem.FileSystem | Path.Path> =>
-  records.installation(type, name).pipe(Effect.map((row) => row?.installed === true));
+) =>
+  records.installation(type, name).pipe(
+    Effect.flatMap((row) => observedInstallation(type, name, row)),
+    Effect.map((row) => row !== undefined),
+  );
 
 /** One physical canonical occurrence under the current port, using the scanner's subject grammar. */
 export const canonicalSubjectIsInstalled = (

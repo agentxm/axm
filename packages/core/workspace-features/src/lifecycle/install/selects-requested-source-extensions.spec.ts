@@ -20,6 +20,7 @@ import {
 import { contentUnder, readSettings } from "./test-helpers.js";
 import {
   applyInstall,
+  previewInstall,
   installRequest,
   makeInstallWorld,
   type InstallWorld,
@@ -42,7 +43,7 @@ export const specification = defineSpecification({
   requirement: "cli/install/selects-requested-source-extensions",
   title: "Installation selects the requested extensions from what a source offers",
   statement:
-    "For an installable source, a request that names one or more of its extensions shall install exactly the discovered extensions its names or patterns match, in source order, and shall fail as not found without installing anything when no name matches, with external skills also selectable by exact source-relative path, including distinct same-name candidates; a source shall offer the extensions it authors and not the packages it holds from other publishers, which shall remain installable by name; a request that selects all shall install, without opening a selection interaction, every offered Pack and every other offered extension that no Pack among them brings, across the types the request covers; a request that both names extensions and selects all, and an unattended request that does neither, shall fail as usage guidance; a request that leaves the choice open where a selection interaction is available shall ask once across every type the source offers; and an extension chosen both directly and through a Pack shall keep both routes as one unit. One policy decides this for every installable type.",
+    "For an installable source, a request that names one or more of its extensions shall install exactly the discovered extensions its names or patterns match, in source order, and shall fail as not found without installing anything when no name matches, with external skills also selectable by exact source-relative path, including distinct same-name candidates; a source shall offer the extensions it authors and not the packages it holds from other publishers, which shall remain installable by name; a request that selects all shall install, without opening a selection interaction, every offered Pack and every other offered extension that no Pack among them brings, across the types the request covers; a request that both names extensions and selects all, and an unattended request that does neither, shall fail as usage guidance; a request that leaves the choice open where a selection interaction is available shall ask once across every type the source offers; and an extension chosen both directly and through a Pack shall keep both routes as one unit. An exact package locator shall constrain name patterns to that package, without duplicate selections or expansion to another type. One policy decides this for every installable type.",
   class: "functional",
   role: "experience",
   goals: ["extension-adoption", "workspace-intent-fidelity"],
@@ -68,7 +69,7 @@ export const specification = defineSpecification({
   limitations: [
     {
       limitation:
-        "The source populations are local native trees with unique and same-name skills, two uniquely named subagents, and one mixed local source holding a Pack, its member, a rule, and an acquired skill. These examples do not establish discovery or selection through remote Git/Registry providers, native ownership conflicts, invalid sibling packages, or an actual interactive terminal session, and the remaining installable types are covered by the shared policy's ordinary tests rather than by an example here.",
+        "The source populations include a file Registry and local native trees with unique and same-name skills, two uniquely named subagents, and one mixed local source holding a Pack, its member, a rule, and an acquired skill. These examples do not establish discovery or selection through remote Git or HTTP Registry providers, native ownership conflicts, invalid sibling packages, or an actual interactive terminal session, and the remaining installable types are covered by the shared policy's ordinary tests rather than by an example here.",
       retirementCondition:
         "Add distinct source-provider and interaction evidence when those selection conditions are allocated; keep unresolved selector policies explicit until decided.",
     },
@@ -219,6 +220,47 @@ describe("Select extensions from a supplied source", () => {
   afterEach(() => {
     for (const cleanup of cleanups.splice(0)) cleanup();
   });
+
+  it.effect(
+    "an exact Registry locator limits repeated selectors in root and typed installs",
+    () => {
+      const world = makeInstallWorld();
+      cleanups.push(world.cleanup);
+      const { workspace, registry } = world;
+      for (const name of ["review", "sibling"])
+        registry.writeSkill(name, [{ version: "1.0.0", body: name }]);
+      return workspace
+        .provide(
+          Effect.gen(function* () {
+            const subject = { kind: "source", source: "@acme/skills/review" } as const;
+            const before = workspace.snapshot();
+            for (const request of [
+              installRequest({ subject, selectors: { skill: ["sibling"] } }),
+              installRequest({ subject, type: "skill", names: ["sibling"] }),
+              installRequest({ subject, selectors: { rule: ["review"] } }),
+            ]) {
+              for (const attempt of [previewInstall(request), applyInstall(request)]) {
+                expect(yield* Effect.flip(attempt)).toBeInstanceOf(OperationRefused);
+                expect(workspace.snapshot()).toEqual(before);
+              }
+            }
+            const request = installRequest({
+              subject,
+              selectors: { skill: ["review", "*", "sibling", "review"] },
+            });
+            expect((yield* previewInstall(request)).units.map((unit) => unit.id)).toEqual([
+              "skill:review",
+            ]);
+            expect(workspace.snapshot()).toEqual(before);
+            expect((yield* applyInstall(request)).units.map((unit) => unit.id)).toEqual([
+              "skill:review",
+            ]);
+            expect(declared(world, "skills")).toEqual(["review"]);
+          }),
+        )
+        .pipe(Effect.provide(NodeServices.layer));
+    },
+  );
 
   it.effect("installs only the exact source path when two skills have the same name", () =>
     Effect.gen(function* () {

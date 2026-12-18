@@ -43,14 +43,14 @@ import {
   makeConfiguredReleaseAgeEvaluation,
   makeConfiguredReleaseAgePolicy,
 } from "../configured-entry-resolution.js";
-import { decideNamedRegistryVersion } from "../named-registry-resolution.js";
+import { assessNamedRegistryVersions } from "../named-registry-resolution.js";
 import { ReleaseAgePosture, type ReleaseAgePostureValue } from "../release-age-posture.js";
 
 export const specification = defineSpecification({
   requirement: "source-resolution/minimum-release-age-withholds-unaged-releases",
   title: "Resolution withholds a release that has not aged, unless it is exempt",
   statement:
-    "All release-age evaluations in one prepared candidate, including its child plans, shall use one cutoff. A resolution shall never let an exemption or a previously accepted version admit a release that its version request — `*` when absent — would not select, when it selects a release without an explicit version request it shall withhold a candidate that has not reached the configured minimum release age unless that candidate's identity matches a declared exemption, and every withheld and every exempted candidate shall be reported with its eligibility time and, when exempted, its exemption cause and scope.",
+    "All release-age evaluations in one prepared candidate, including its child plans, shall use one cutoff. A previously accepted release admitted by the request may remain selected while it ages under the same publisher binding and shall never be reported as its own holdback. A Registry Pack exclusion applies to the members resolved through that Pack. A resolution shall never let an exemption or a previously accepted version admit a release that its version request — `*` when absent — would not select, when it selects a release without an explicit version request it shall withhold a candidate that has not reached the configured minimum release age unless that candidate's identity matches a declared exemption, and every withheld and every exempted candidate shall be reported with its eligibility time and, when exempted, its exemption cause and scope.",
   class: "functional",
   role: "experience",
   goals: ["workspace-intent-fidelity", "trustworthy-distribution"],
@@ -187,13 +187,13 @@ const decide = (
     const releaseAgeEvaluation = yield* evaluationFor(scenario);
     return {
       releaseAgeEvaluation,
-      decision: decideNamedRegistryVersion(publishedAt(releaseAgeEvaluation.evaluatedAt), {
+      decision: assessNamedRegistryVersions(publishedAt(releaseAgeEvaluation.evaluatedAt), {
         name: SKILL,
         type: "skill",
         owner: handle(OWNER),
         versionRange: Option.none(),
         releaseAgeEvaluation,
-      }),
+      }).decision,
     };
   });
 
@@ -227,7 +227,7 @@ const decideRequest = (args: {
 }) =>
   Effect.gen(function* () {
     const releaseAgeEvaluation = yield* evaluationFor(args.scenario);
-    return decideNamedRegistryVersion(indexOf(args.releases)(releaseAgeEvaluation.evaluatedAt), {
+    return assessNamedRegistryVersions(indexOf(args.releases)(releaseAgeEvaluation.evaluatedAt), {
       name: SKILL,
       type: "skill",
       owner: handle(OWNER),
@@ -236,7 +236,7 @@ const decideRequest = (args: {
       ...(args.accepted === undefined
         ? {}
         : { accepted: { version: args.accepted, publisherBindingId: "hbnd_acme" } }),
-    });
+    }).decision;
   });
 
 /** A stable release and a newer prerelease, both aged. */
@@ -314,6 +314,16 @@ describe("Minimum release age", () => {
     Effect.gen(function* () {
       const { decision } = yield* decide(publishedDaysAgo(3));
 
+      expect(decision).toEqual({ kind: "selected", version: "1.0.0", newestVisible: "1.0.0" });
+    }),
+  );
+
+  it.effect("a retained release is never reported as its own holdback", () =>
+    Effect.gen(function* () {
+      const decision = yield* decideRequest({
+        releases: [{ version: "1.0.0", ageDays: 0 }],
+        accepted: "1.0.0",
+      });
       expect(decision).toEqual({ kind: "selected", version: "1.0.0", newestVisible: "1.0.0" });
     }),
   );

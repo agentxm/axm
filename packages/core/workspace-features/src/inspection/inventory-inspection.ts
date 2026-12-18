@@ -8,6 +8,7 @@ import {
   SettingsReader,
   WorkspaceLocation,
   inspectExtensionInventory,
+  inspectWorkspaceKnowledgePackage,
   type ExtensionInventory,
   type ConfiguredAgentOutcomesProviderService,
 } from "@agentxm/workspace-kernel/workspace-state";
@@ -30,3 +31,16 @@ export const inspectInventory = Effect.fnUntraced(function* (inventory: Extensio
     agentIds,
   });
 });
+
+/** Detailed inventory and show inspect the selected bundle using the same workspace read. */
+export const inspectKnowledgeContents = (root: string) =>
+  inspectWorkspaceKnowledgePackage(root).pipe(
+    Effect.map(({ manifest, inspection }) => ({
+      manifest,
+      inspection: {
+        concepts: inspection.concepts.length,
+        diagnostics: inspection.diagnostics.length,
+      },
+    })),
+    Effect.result,
+  );

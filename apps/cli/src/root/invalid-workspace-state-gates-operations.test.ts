@@ -145,6 +145,7 @@ const invokeOperation = (
       return workspace
         .provide(
           handleLint({
+            mode: "query",
             selection: {
               workspaceRoot: workspace.root,
               userHome: workspace.userHome,

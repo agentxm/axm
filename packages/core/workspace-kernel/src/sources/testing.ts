@@ -31,7 +31,7 @@ import {
   GitDirectoryComparison,
   type GitDirectoryComparisonService,
 } from "./git/directory-comparison.js";
-import { RegistryResolutionPolicy } from "./registry-resolution-policy.js";
+import { RegistryResolutionPolicy, requiresAxmSkillProbe } from "./registry-resolution-policy.js";
 import { SourceHostProviders, type SourceHostProvidersService } from "./service.js";
 import {
   WorkspaceCatalog,
@@ -91,21 +91,25 @@ export const AxmSkillCandidateGateTest = (
 export const RegistryResolutionPolicyTest: Layer.Layer<RegistryResolutionPolicy> = Layer.succeed(
   RegistryResolutionPolicy,
   {
-    decideNamedVersion: (index, options) => {
-      const [selected] = admittedReleases(index.versions, options.versionRange);
-      if (selected !== undefined) {
-        return { kind: "selected", version: selected.version };
-      }
+    assess: (index, options) => {
+      const candidates = admittedReleases(index.versions, options.versionRange).map(
+        ({ version }) => ({
+          version,
+          outcome: { kind: "selected" as const },
+        }),
+      );
+      const selected = candidates[0];
       const requested = normalizeVersionRequest(options.versionRange);
-      return isExactVersionRequest(requested)
-        ? { kind: "not_found" }
-        : { kind: "version_unsatisfied", requestedRange: requested };
+      return {
+        decision:
+          selected !== undefined
+            ? { kind: "selected", version: selected.version }
+            : isExactVersionRequest(requested)
+              ? { kind: "not_found" }
+              : { kind: "version_unsatisfied", requestedRange: requested },
+        ...(requiresAxmSkillProbe(options) ? { probeCandidates: candidates } : {}),
+      };
     },
-    namedCandidates: (index, options) =>
-      admittedReleases(index.versions, options.versionRange).map((entry) => ({
-        version: entry.version,
-        outcome: { kind: "selected" },
-      })),
   },
 );
 

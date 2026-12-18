@@ -28,6 +28,7 @@ import { initRegistryWorkspace, publishExtension } from "./test-support/registry
 export const executionBinding = {
   requirements: [
     "cli/update/advances-resolution-within-intent",
+    "cli/list/assesses-updates-through-recorded-registry",
     "cli/publish/preview-is-pure",
     "source-resolution/locator-grammar-is-stable",
   ],
@@ -116,7 +117,7 @@ describe("HTTP registry transport", () => {
     }
   });
 
-  it("reports a root holdback and an explicit targeted bypass", async () => {
+  it("agrees on withdrawal, availability, root holdback and explicit targeted bypass", async () => {
     const registry = await startHttpRegistry();
     const publisher = createTempDir();
     const consumer = createTempDir();
@@ -151,6 +152,30 @@ describe("HTTP registry transport", () => {
         env,
       });
       expect(installed.exitCode, installed.stderr).toBe(0);
+      const query = async () => {
+        const before = snapshotTree(consumer.path);
+        const offset = registry.requests.length;
+        const listed = await runCli(["list", "--outdated", "--json"], { cwd: consumer.path, env });
+        expect(listed.exitCode, listed.stderr).toBe(0);
+        expect(snapshotTree(consumer.path)).toEqual(before);
+        expect(registry.requests.slice(offset).map(({ path }) => path)).toEqual([
+          "/v1/resolutions",
+        ]);
+        return structuredPlanDocument(listed.stdout)["result"];
+      };
+      const current = registry.publishes[0]?.version;
+      if (current === undefined) throw new Error("Expected initial Registry release");
+      registry.copyVersion(OWNER, "skills", "review", current, "0.0.2");
+      registry.yank(OWNER, "skills", "review", "0.0.2");
+      expect(await query()).toMatchObject({ items: [], count: 0 });
+      const unchanged = await runCli(["update", "--preview", "--json"], {
+        cwd: consumer.path,
+        env,
+      });
+      expect(unchanged.exitCode, unchanged.stderr).toBe(0);
+      expect(structuredPlanDocument(unchanged.stdout)["result"]).toMatchObject({
+        proposalCounts: { changing: 0 },
+      });
       configureMinimumReleaseAge(consumer.path, "365d");
 
       const bumped = await runCli(["version", `${OWNER}/skills/review`, "minor"], {
@@ -166,6 +191,24 @@ describe("HTTP registry transport", () => {
       const secondPublished = registry.publishes[1];
       if (secondPublished === undefined) throw new Error("Expected second published skill version");
 
+      registry.copyVersion(OWNER, "skills", "review", current, "9.0.0");
+      registry.yank(OWNER, "skills", "review", "9.0.0");
+      expect(await query()).toMatchObject({
+        items: [
+          {
+            assessment: {
+              state: "held",
+              selectedVersion: current,
+              holdback: { version: secondPublished.version, eligibleAt: expect.any(String) },
+            },
+          },
+        ],
+      });
+      const human = await runCli(["list", "--outdated"], { cwd: consumer.path, env });
+      expect(human.exitCode, human.stderr).toBe(0);
+      expect(human.stdout).toContain("held until");
+      expect(human.stdout).not.toContain("available");
+
       const root = await runCli(["update", "--json"], { cwd: consumer.path, env });
       expect(root.exitCode, `${root.stderr}\n${root.stdout}`).toBe(0);
       expect(structuredPlanDocument(root.stdout)).toMatchObject({
@@ -178,6 +221,17 @@ describe("HTTP registry transport", () => {
         },
       });
 
+      configureMinimumReleaseAge(consumer.path, "0s");
+      expect(await query()).toMatchObject({
+        items: [{ assessment: { state: "available", selectedVersion: secondPublished.version } }],
+      });
+      const preview = await runCli(["update", "--preview", "--json"], { cwd: consumer.path, env });
+      expect(preview.exitCode, preview.stderr).toBe(0);
+      expect(structuredPlanDocument(preview.stdout)["result"]).toMatchObject({
+        proposalCounts: { changing: 1 },
+        units: expect.arrayContaining([expect.objectContaining({ proposal: "updated" })]),
+      });
+      configureMinimumReleaseAge(consumer.path, "365d");
       const bypass = await runCli(
         ["update", `${OWNER}/skills/review`, "--ignore-release-age", "--json"],
         { cwd: consumer.path, env },
@@ -196,6 +250,7 @@ describe("HTTP registry transport", () => {
           ],
         },
       });
+      expect(await query()).toMatchObject({ items: [], count: 0 });
     } finally {
       publisher.cleanup();
       consumer.cleanup();

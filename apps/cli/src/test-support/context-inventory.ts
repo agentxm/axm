@@ -192,7 +192,7 @@ export const observeContextPopulations = () => {
     "agent-lifecycle": AgentLifecycleStateSchema.literals,
     "agent-interface": AgentInterfaceSchema.literals,
     "agent-mcp-transport": McpTransportSchema.literals,
-    "inventory-lifecycle": inventoryRow.classification.fields.lifecycle.literals,
+    "inventory-lifecycle": inventoryRow.management.literals,
     "inventory-activation": [true, false, null],
     "inventory-materialization": [true, false, null],
     "configured-agent-outcome": unit.agentOutcomes.schema.members[0].value.fields.outcome.literals,

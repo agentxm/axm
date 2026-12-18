@@ -353,12 +353,6 @@ const extensionShowFamily = defineResultFamily({
     "Shows ownership, where to edit, why an extension is retained and what AXM could inspect.",
 });
 
-const mcpInventoryFamily: StructuredResultFamily = {
-  ...inventoryFamily,
-  id: "mcp-inventory",
-  assessment: queryAssessment,
-};
-
 const subagentShowFamily: StructuredResultFamily = {
   ...extensionShowFamily,
   id: "subagent-show",
@@ -397,13 +391,6 @@ const knowledgeLintFamily = defineResultFamily({
   assessment: queryAssessment,
   liveness: "progress",
   rationale: "Reports validation findings by bundle.",
-});
-
-const knowledgeListFamily = defineResultFamily({
-  id: "knowledge-list",
-  assessment: queryAssessment,
-  liveness: "progress",
-  rationale: "Lists the knowledge bundles available in this workspace.",
 });
 
 const knowledgeConceptGetFamily = defineResultFamily({
@@ -629,12 +616,13 @@ export const MACHINE_OUTPUT_CONTRACT_ROWS: ReadonlyArray<MachineOutputContractRo
   ...rowsFor(discoverFamily, ["axm discover"]),
   ...rowsFor(inventoryFamily, [
     "axm hooks list",
+    "axm knowledge list",
+    "axm mcps list",
     "axm packs list",
     "axm rules list",
     "axm skills list",
     "axm subagents list",
   ]),
-  ...rowsFor(mcpInventoryFamily, ["axm mcps list"]),
   ...rowsFor(extensionShowFamily, [
     "axm hooks show",
     "axm knowledge show",
@@ -650,7 +638,6 @@ export const MACHINE_OUTPUT_CONTRACT_ROWS: ReadonlyArray<MachineOutputContractRo
   ]),
   ...rowsFor(helpTopicFamily, ["axm help"]),
   ...rowsFor(knowledgeLintFamily, ["axm knowledge lint"]),
-  ...rowsFor(knowledgeListFamily, ["axm knowledge list"]),
   ...rowsFor(knowledgeConceptResolveFamily, ["axm knowledge concepts resolve"]),
   ...rowsFor(knowledgeConceptQueryFamily, ["axm knowledge concepts query"]),
   ...rowsFor(knowledgeConceptGetFamily, ["axm knowledge concepts get"]),

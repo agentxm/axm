@@ -1,14 +1,9 @@
 import type { RegistryEndpoint } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
-import {
-  SourceNotResolvable,
-  sourceResolutionFailureCategory,
-  type SourceResolutionFailure,
-} from "./errors.js";
+import { SourceNotResolvable, type SourceResolutionFailure } from "./errors.js";
 import {
   isInstallableExtensionType,
   type InstallableExtensionType,
@@ -18,7 +13,6 @@ import {
   extensionTypePluralSentenceLabels,
   formatFqn,
   parseExtensionFqnParts,
-  parseSourceQualifiedRegistrySourcePatternParts,
   toExtensionTypePlural,
   type ExtensionName,
   type ExtensionType,
@@ -30,7 +24,7 @@ import {
   type ConfiguredSourceHost,
   type DesiredExtensionGraphView,
 } from "./workspace-catalog.js";
-import { desiredPackageKey, unresolvedPackRoutes } from "../workspace-state/index.js";
+import { desiredIdentityFqn, unresolvedPackRoutes } from "../workspace-state/index.js";
 
 /**
  * Every installable extension type an installed identifier can name.
@@ -112,62 +106,10 @@ const makeCandidate = (
   source,
 });
 
-const configuredSourceParts = (
-  resourceType: IdentifierResourceType,
-  source: string,
-): Option.Option<IdentifierParts> => {
-  const parsed = parseSourceQualifiedRegistrySourcePatternParts(source);
-  if (parsed === undefined || parsed.name === undefined) return Option.none();
-  if (parsed.type !== undefined && parsed.type !== toExtensionTypePlural(resourceType)) {
-    return Option.none();
-  }
-  return Option.some({
-    owner: parsed.owner,
-    type: resourceType,
-    name: parsed.name,
-  });
-};
-
 const matchesInput = (input: string, candidate: IdentifierCandidate): boolean =>
   candidate.fqn === input ||
   candidate.name === input ||
   (Option.isSome(candidate.installedName) && candidate.installedName.value === input);
-
-const dedupeCandidates = (
-  candidates: ReadonlyArray<IdentifierCandidate>,
-): ReadonlyArray<IdentifierCandidate> => {
-  const deduped: IdentifierCandidate[] = [];
-  const chooseCandidate = (existing: IdentifierCandidate, next: IdentifierCandidate) => {
-    if (Option.isNone(existing.owner) && Option.isSome(next.owner)) return next;
-    return existing;
-  };
-
-  for (const candidate of candidates) {
-    if (Option.isSome(candidate.installedName)) {
-      const candidateInstalledName = candidate.installedName.value;
-      const existingIndex = deduped.findIndex(
-        (entry) =>
-          Option.isSome(entry.installedName) &&
-          entry.installedName.value === candidateInstalledName,
-      );
-      const existing = deduped[existingIndex];
-      if (existing !== undefined) {
-        deduped[existingIndex] = chooseCandidate(existing, candidate);
-        continue;
-      }
-    }
-
-    const existingFqnIndex = deduped.findIndex((entry) => entry.fqn === candidate.fqn);
-    const existingFqn = deduped[existingFqnIndex];
-    if (existingFqn !== undefined) {
-      deduped[existingFqnIndex] = chooseCandidate(existingFqn, candidate);
-      continue;
-    }
-
-    deduped.push(candidate);
-  }
-  return deduped;
-};
 
 const installedCandidates = (
   input: string,
@@ -176,8 +118,6 @@ const installedCandidates = (
 ): Effect.Effect<ReadonlyArray<IdentifierCandidate>, SourceResolutionFailure, WorkspaceCatalog> =>
   Effect.gen(function* () {
     const catalog = yield* WorkspaceCatalog;
-    const candidates: IdentifierCandidate[] = [];
-
     const graph = capturedGraph ?? (yield* catalog.desiredExtensionGraph);
     // A constraint conflict leaves membership intact, so identifiers still
     // resolve safely; the planner that selects a version reports the conflict.
@@ -199,37 +139,51 @@ const installedCandidates = (
       });
     }
 
-    for (const node of graph.nodes) {
-      if (node.type !== resourceType) continue;
-      if (node.source === undefined) continue;
-      const parsedIdentity = parseExtensionFqnParts(desiredPackageKey(node.identity));
-      const parts =
-        parsedIdentity !== undefined && parsedIdentity.type === resourceType
-          ? Option.some({
-              owner: parsedIdentity.owner,
-              type: resourceType,
-              name: parsedIdentity.name,
-            })
-          : configuredSourceParts(resourceType, node.source);
-      if (Option.isSome(parts)) {
-        candidates.push(makeCandidate(parts.value, Option.some(node.name), "installed"));
-      } else if (node.name === input) {
-        const decodedName = yield* decodeName(node.name);
-        candidates.push({
-          owner: Option.none<Handle>(),
-          type: resourceType,
-          name: decodedName,
-          fqn: node.name,
-          installedName: Option.some(node.name),
-          registryLocation: Option.none(),
-          registrySourceName: Option.none(),
-          source: "installed",
-        });
-      }
-    }
-
-    return dedupeCandidates(candidates).filter((candidate) => matchesInput(input, candidate));
+    return yield* candidatesFromNodes(input, resourceType, graph.nodes);
   });
+
+/** Explicit declarations are already scoped, even if unrelated Pack routes are not known. */
+const candidatesFromNodes = Effect.fnUntraced(function* (
+  input: string,
+  resourceType: IdentifierResourceType,
+  nodes: DesiredExtensionGraphView["nodes"],
+) {
+  const candidates: IdentifierCandidate[] = [];
+  for (const node of nodes) {
+    if (node.type !== resourceType) continue;
+    if (node.source === undefined) continue;
+    const fqn = desiredIdentityFqn(node.identity);
+    const parsedIdentity = Option.isSome(fqn) ? parseExtensionFqnParts(fqn.value) : undefined;
+    const parts =
+      parsedIdentity !== undefined && parsedIdentity.type === resourceType
+        ? Option.some({
+            owner: parsedIdentity.owner,
+            type: resourceType,
+            name: parsedIdentity.name,
+          })
+        : Option.none();
+    if (Option.isSome(parts)) {
+      candidates.push(makeCandidate(parts.value, Option.some(node.name), "installed"));
+    } else if (node.name === input) {
+      const decodedName = yield* decodeName(node.name);
+      candidates.push({
+        owner: Option.none<Handle>(),
+        type: resourceType,
+        name: decodedName,
+        fqn: node.name,
+        installedName: Option.some(node.name),
+        registryLocation: Option.none(),
+        registrySourceName: Option.none(),
+        source: "installed",
+      });
+    }
+  }
+
+  // A package can be installed under multiple local names (MCP connections).
+  // The graph already merges shared owners of each logical node. Merging
+  // distinct nodes by FQN here would silently choose the first local name.
+  return candidates.filter((candidate) => matchesInput(input, candidate));
+});
 
 const registryCandidates = (
   input: string,
@@ -278,7 +232,8 @@ const registryCandidates = (
       { concurrency: 16 },
     );
 
-    return dedupeCandidates(results.flat().filter((candidate) => candidate.name === name));
+    const matches = results.flat().filter((candidate) => candidate.name === name);
+    return [...new Map(matches.map((candidate) => [candidate.fqn, candidate])).values()];
   });
 
 const notFound = (
@@ -299,7 +254,7 @@ const ambiguous = (
   candidates: ReadonlyArray<IdentifierCandidate>,
 ) =>
   new SourceNotResolvable({
-    category: "internal",
+    category: "conflict",
     detail: `"${input}" matches more than one ${scope} ${extensionTypePluralSentenceLabels[toExtensionTypePlural(resourceType)]}: ${candidates.map((candidate) => candidate.fqn).join(", ")}`,
     suggestions: [{ description: "Re-run with the fully-qualified name." }],
   });
@@ -420,45 +375,23 @@ export const resolveIdentifier = (args: ResolveIdentifierArgs) =>
     }
   });
 
-const resolveInstalledIdentifier = (args: {
-  readonly input: string;
-  readonly resourceType: IdentifierResourceType;
-}) =>
-  Effect.gen(function* () {
-    const trimmed = args.input.trim();
-    const parsed = parseExtensionFqnParts(trimmed);
-    if (parsed !== undefined) {
-      if (!isIdentifierResourceType(parsed.type) || parsed.type !== args.resourceType) {
-        return yield* new SourceNotResolvable({
-          category: "not_found",
-          detail: `"${trimmed}" is not a ${args.resourceType} identifier`,
-          suggestions: [
-            {
-              description: `Use a ${args.resourceType} identifier like @owner/${toExtensionTypePlural(args.resourceType)}/name.`,
-            },
-          ],
-        });
-      }
-    }
-
-    const candidates = yield* installedCandidates(trimmed, args.resourceType);
-    return yield* resolveFromCandidates(trimmed, args.resourceType, "installed", candidates);
-  });
-
 /**
- * Prefer the installed name, falling back to trimmed input only for a missing match. Other
- * resolution failures propagate.
+ * An unknown input stays literal for commands that own absence handling.
+ * Only an established unique identity can replace it with a local name.
  */
 export const resolveInstalledIdentifierNameOrInput = (args: {
   readonly input: string;
   readonly resourceType: IdentifierResourceType;
+  readonly declarations?: DesiredExtensionGraphView["nodes"];
 }) =>
   Effect.gen(function* () {
-    const trimmed = args.input.trim();
-    const result = yield* Effect.result(resolveInstalledIdentifier(args));
-    if (Result.isFailure(result)) {
-      if (sourceResolutionFailureCategory(result.failure) === "not_found") return trimmed;
-      return yield* Effect.fail(result.failure);
-    }
-    return Option.getOrElse(result.success.installedName, () => result.success.name);
+    const input = args.input.trim();
+    const candidates =
+      args.declarations === undefined
+        ? yield* installedCandidates(input, args.resourceType)
+        : yield* candidatesFromNodes(input, args.resourceType, args.declarations);
+    if (candidates.length > 1)
+      return yield* ambiguous(input, args.resourceType, "installed", candidates);
+    const [match] = candidates;
+    return match === undefined ? input : Option.getOrElse(match.installedName, () => match.name);
   });

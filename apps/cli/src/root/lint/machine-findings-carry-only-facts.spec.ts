@@ -93,6 +93,7 @@ describe("Machine lint output", () => {
 
       yield* Effect.exit(
         handleLint({
+          mode: "query",
           selection: {
             workspaceRoot: workspace.root,
             userHome: workspace.root,

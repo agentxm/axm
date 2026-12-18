@@ -331,7 +331,7 @@ describe("Exact local inspection", () => {
             types: ["skill"],
           });
           expect(bulk.items.map((item) => [item.identity.type, item.identity.name])).toEqual(
-            inventory.document.items.map((item) => [item.type, item.name]),
+            inventory.items.map((item) => [item.type, item.name]),
           );
           expect(bulk.items).toHaveLength(1);
           expect(bulk.items[0]?.identity.source.endpoint).toBe("https://public.example.test");

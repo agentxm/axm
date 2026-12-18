@@ -40,6 +40,7 @@ import {
   heldBackReleaseWarnings,
   PackDependencyMissing,
   PackDependencyUnsatisfied,
+  evaluationForDesiredNode,
   makeConfiguredReleaseAgePolicy,
   resolveConfiguredEntry,
   classifyConfiguredSource,
@@ -109,6 +110,7 @@ import {
 import {
   SourceHostProviders,
   WorkspaceCatalog,
+  assessGitSelector,
   atAdvertisedGitRevision,
   listRemoteRefs,
   withSharedGitDiscoveryCheckouts,
@@ -170,7 +172,7 @@ import {
   WORKSPACE_UPDATE_EXECUTION_CAPABILITIES,
   WORKSPACE_UPDATE_HELD_RELEASE_POLICY,
 } from "./atomicity.js";
-import { assessGitSelector } from "./git-selector.js";
+import { gitDeclarationContains } from "@agentxm/extension-model/unstable/sources/forge-grammar";
 import { AXM_SKILL_FQN } from "@agentxm/cli-maintenance/official-skill/domain";
 import { InstructionMaintenanceFailed } from "@agentxm/workspace-kernel/projection";
 
@@ -425,20 +427,6 @@ const configuredNotFoundSuggestions = (target: string) =>
       ]
     : [{ description: "Verify the configured source or update axm.json." }];
 
-type GitSourceRef = Extract<ExtensionRef, { readonly refType: "git-hosted" }>["source"];
-
-/**
- * Whether the accepted Git resolution came from the declared source: the same
- * repository at the same selector. The accepted resolution records the path
- * discovery found the package under, so a declaration that names no path
- * still matches it; a declaration that names one must name that path.
- */
-const acceptedFromDeclaredGitSource = (accepted: GitSourceRef, declared: GitSourceRef): boolean =>
-  accepted.url.href === declared.url.href &&
-  Option.getOrUndefined(accepted.ref) === Option.getOrUndefined(declared.ref) &&
-  (Option.isNone(declared.subPath) ||
-    Option.getOrUndefined(accepted.subPath) === declared.subPath.value);
-
 /** Only the selected release contributes warnings, including on a current step. */
 const withStepWarnings = (
   update: PlannedUpdate,
@@ -547,7 +535,7 @@ const prepareUpdateIntent = <T extends InstallableExtensionType, TIntent>(
           assessment.kind === "branch" &&
           acceptedSource?.refType === "git-hosted" &&
           acceptedSource.gitCommitSha === assessment.commit &&
-          acceptedFromDeclaredGitSource(acceptedSource.source, gitSource)
+          gitDeclarationContains(gitSource, acceptedSource.source)
         ) {
           // The accepted package already names this exact commit.
           return { ready: { ref: acceptedSource, versionRange: Option.none<VersionRange>() } };
@@ -558,7 +546,7 @@ const prepareUpdateIntent = <T extends InstallableExtensionType, TIntent>(
           if (
             acceptedSource?.refType === "git-hosted" &&
             acceptedSource.type === args.type &&
-            acceptedFromDeclaredGitSource(acceptedSource.source, gitSource)
+            gitDeclarationContains(gitSource, acceptedSource.source)
           ) {
             const newer = assessment.kind === "tag" ? assessment.newerTag : undefined;
             return {
@@ -1574,7 +1562,12 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
           type: memberType,
           name: node.name,
           source: memberSource,
-          releaseAgeEvaluation,
+          releaseAgeEvaluation: {
+            ...releaseAgeEvaluation,
+            read: Effect.map(releaseAgeEvaluation.read, (evaluation) =>
+              evaluationForDesiredNode(evaluation, node),
+            ),
+          },
           selectionRange: effective.range,
         });
         const evidence = ("releaseAge" in resolved ? resolved.releaseAge : undefined) ?? {

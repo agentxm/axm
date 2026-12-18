@@ -45,7 +45,6 @@ import type { InstallSelectionCancelled } from "@agentxm/workspace-kernel/operat
 import type { WorkspaceInitializationCancelled } from "@agentxm/workspace-features/configuration";
 import { renderAppErrorChannels } from "./handle-error.js";
 import { processOutcome, isProcessOutcome } from "./process-outcome.js";
-import { resolveFormat } from "./resolve-format.js";
 import {
   OperationExit,
   getOperationExitCode,
@@ -201,13 +200,10 @@ export const makeFoundationLayer = (format: OutputFormat) =>
     ),
   );
 
-/**
- * Resolve the output format from the global flag + options.
- */
-export const resolveCliFormat = Effect.gen(function* () {
-  const explicit = yield* jsonFlag;
-  return resolveFormat(explicit);
-});
+/** Only Effect's parsed global setting selects the handler's output. */
+export const resolveCliFormat = Effect.map(jsonFlag, (explicit): OutputFormat =>
+  Option.contains(explicit, true) ? "json" : "text",
+);
 
 /**
  * Wrap a pre-provided program in CLI error handling and settlement telemetry.

@@ -192,7 +192,7 @@ export interface WorkspaceRecordsService {
     name: string,
   ) => RecordsRead<
     | (Pick<WorkspaceRecordRow, "name" | "installed" | "paths"> & {
-        readonly agents?: ReadonlyArray<string>;
+        readonly observedAgents?: ReadonlyArray<string>;
       })
     | undefined
   >;

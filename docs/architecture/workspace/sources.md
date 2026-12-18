@@ -124,6 +124,23 @@ routes. Source resolution selects an eligible external result. Verification
 establishes its immutable identity, and the lockfile records the accepted
 result. Copying source data among those surfaces does not transfer authority.
 
+An explicit Registry selector binds its owner, type and name to an effective
+endpoint. Resolve a configured alias or default before comparing identities.
+An operation on a configured subject retains that subject's binding. A Git
+source selector constrains the repository plus each path or ref supplied by
+the caller. Omitting either leaves that dimension open. A local path is
+relative to the selected workspace. Invalid locators and unresolvable
+bindings fail selection. A valid selector can match an empty set.
+
+Registry inspection and resolution use the same version decision over the
+same metadata, effective constraints, evaluation time and release-age policy.
+Preserve the newest visible stable version separately from the matching
+candidate, a holdback and the permitted choice. Ordinary selection excludes
+yanked releases. Exact restoration uses the accepted identity. Missing or
+unavailable evidence cannot establish currency. Share metadata within a
+request while evaluating each subject's constraints and policy separately.
+Only a transition admitting a release can record a new admission.
+
 Sync may resolve a desired external extension that has no lock row. It does not
 search for a newer result when the locked resolution still satisfies desired
 state. Update owns advancement. A named release-age override is a bounded
@@ -137,7 +154,9 @@ current bytes.
 Registry updates may advance within their configured version constraints. Git
 updates advance branch selectors to a new commit, while tag and commit
 selectors hold; a newer semantic-version tag is reported without silently
-changing the selector. Path updates may accept the current tree at the declared
+changing the selector. Git currency compares advertised branch tips with the
+accepted commit, even if only a sibling package changed. Inspection cannot
+infer a tree change from that comparison. Path updates may accept the current tree at the declared
 path. HTTP updates may accept a new artifact at the selected locator. Every successful
 advancement records a new accepted resolution.
 

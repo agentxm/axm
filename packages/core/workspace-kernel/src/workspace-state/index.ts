@@ -213,7 +213,7 @@ export { freezeWorkspaceValue } from "./desired/freeze-value.js";
 // Read-model record rows + lifecycle views
 export {
   configuredRowsByName,
-  installedRowsByName,
+  desiredRowsByName,
   type ConfiguredRecordRow,
 } from "./observed/records.js";
 
@@ -239,6 +239,7 @@ export { evaluateDesiredState } from "./workspace/desired-state-evaluation.js";
 export {
   contributorSetBlockers,
   contributorSetComplete,
+  desiredNodesForFqn,
   desiredProblemSubject,
   desiredReachability,
   desiredStateIdentity,
@@ -322,6 +323,7 @@ export {
 } from "./workspace/accepted-canonical-ref.js";
 export {
   isObservedInstalled,
+  observedInstallation,
   publishedCanonicalIsInstalled,
 } from "./workspace/observed-installed.js";
 
@@ -339,6 +341,8 @@ export {
   extensionPathSourceFromLockEntry,
   lockEntryToRef,
   lockEntryToSourceParams,
+  isRegistryLockEntry,
+  isGitLockEntry,
   lockEntryVersion,
   registryEntrySelects,
   type LockEntry,
@@ -350,6 +354,7 @@ export type { WorkspaceReadModel } from "./observed/model-contract.js";
 export { persistedWorkspaceLockfile } from "./workspace/lockfile-reader.js";
 export { SCANNER_IO_CONCURRENCY, makeScannerFileSystem } from "./observed/scanners/fs-helpers.js";
 export {
+  matchesInventoryAgents,
   ExtensionInventoryLifecycleSchema,
   ExtensionInventoryRowSchema,
   ExtensionInventorySchema,
@@ -438,7 +443,11 @@ export {
 } from "./workspace/contracts.js";
 
 // Read-model, settings-read, and lockfile-read failure families
-export { SubagentScanFailed, WorkspaceRootEscape } from "./observed/errors.js";
+export {
+  InstallationPresenceUnknown,
+  SubagentScanFailed,
+  WorkspaceRootEscape,
+} from "./observed/errors.js";
 export {
   LockfileDecodeError,
   LockfileIoError,

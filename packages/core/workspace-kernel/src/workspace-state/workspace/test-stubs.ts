@@ -83,13 +83,6 @@ const emptyRows = (): Effect.Effect<ReadonlyArray<WorkspaceRecordRow>, Workspace
 const emptyInventory = (): Effect.Effect<ExtensionInventory, WorkspaceStateReadFailure> =>
   Effect.succeed({
     items: [],
-    count: 0,
-    configuredCount: 0,
-    implicitCount: 0,
-    installedCount: 0,
-    leftoverCount: 0,
-    undeclaredCount: 0,
-    unmanagedCount: 0,
   });
 const path = (() => {
   const module = process.getBuiltinModule("node:path");
@@ -116,25 +109,16 @@ export const configuredRow = (args: {
   source: args.source,
   enabled: args.enabled ?? true,
   installed: true,
-  agents: [],
+  configuredAgents: [],
+  observedAgents: [],
   origins: [],
   paths: [],
-  classification: { kind: "lifecycle", lifecycle: "configured" },
+  management: "configured",
 });
 
 /** No-op stubs for read-model record getters. */
 const readModelRecordStubs = {
-  getInventory: () =>
-    Effect.succeed({
-      items: [],
-      count: 0,
-      configuredCount: 0,
-      implicitCount: 0,
-      installedCount: 0,
-      leftoverCount: 0,
-      undeclaredCount: 0,
-      unmanagedCount: 0,
-    }),
+  getInventory: emptyInventory,
   getExtensionInventory: emptyInventory,
   rows: emptyRows,
 } as const;

@@ -26,7 +26,7 @@ import {
   TokenPermissionsSchema,
   type TokenListOptions,
 } from "@agentxm/registry-access/authentication";
-import { jsonFlag, registryFlag } from "../../cli-flags/index.js";
+import { jsonFlag, plainFlag, registryFlag } from "../../cli-flags/index.js";
 import { DateTimeUtcSchema } from "@agentxm/extension-model/unstable/date-time";
 
 import { registryAction } from "../shared/registry-action.js";
@@ -87,11 +87,6 @@ const TokenListColumns = [
 export interface TokenHandlerArgs {
   readonly plain?: boolean;
 }
-
-const plainFlag = Flag.Boolean("plain").pipe(
-  Param.withDescription("Write only the secret to stdout; required when stdout is not a terminal"),
-  Param.withDefault(false),
-);
 
 const resolveCredentialOutput = (requested: boolean | undefined) =>
   Effect.gen(function* () {

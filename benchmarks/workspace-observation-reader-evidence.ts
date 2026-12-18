@@ -638,7 +638,7 @@ export const readerPaths: ReadonlyArray<DirectPath> = [
     facts:
       "Source resolution binds the concrete provider and revision. Distinct package paths can inspect the same checkout. A digest-bearing index distinguishes current, changed, missing and locally drifted Skills.",
     freshness:
-      "A changed revision requires another checkout. Each selection reads the current index, and independently admitted local evidence can refuse a selected candidate.",
+      "Git inspection compares the advertised commit without checkout. Acquisition shares checkouts by revision. Each selection reads the current index, and independently admitted local evidence can refuse a selected candidate.",
     work: "The Git fixture counts clone operations. The HTTP publisher records each request path and response-body size.",
     cases: [
       {
@@ -659,9 +659,9 @@ export const readerPaths: ReadonlyArray<DirectPath> = [
       },
       {
         source:
-          "packages/core/workspace-features/src/inspection/extension-list/git-assessment-checkouts.test.ts",
-        name: "checks out each revision of one repository separately",
-        proves: ["equivalence", "repeat-cause", "correctness"],
+          "packages/core/workspace-features/src/inspection/extension-list/assesses-advertised-git-revisions.spec.ts",
+        name: "compares commits without fetching trees, even when only a sibling changed",
+        proves: ["demand", "equivalence", "different-decisions", "correctness"],
       },
       {
         source: "packages/core/workspace-features/src/lifecycle/update/http-index-work.test.ts",

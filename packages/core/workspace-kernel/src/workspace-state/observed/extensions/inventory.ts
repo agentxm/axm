@@ -1,6 +1,5 @@
 import {
   NativeLocationOutcomeSchema,
-  combineNativeLocationOutcomes,
   nativeUnitReference,
   NativeUnitReferenceSchema,
   type NativeLocationOutcome,
@@ -11,7 +10,6 @@ import {
   type ConfiguredAgentOutcome,
 } from "../../../operations/index.js";
 import { WorkspaceRecordRowSchema, type WorkspaceRecordRow } from "../records.js";
-import type { ExtensionInventoryLifecycle } from "../records.js";
 export { ExtensionInventoryLifecycleSchema } from "../records.js";
 
 export const ExtensionInventoryRowSchema = Schema.Struct({
@@ -28,78 +26,27 @@ export const ExtensionInventoryRowSchema = Schema.Struct({
       }),
     ),
   ),
-  version: Schema.optionalKey(Schema.String),
-  owner: Schema.optionalKey(Schema.String),
-  transport: Schema.optionalKey(Schema.String),
-  status: Schema.optionalKey(Schema.String),
-  locked: Schema.optionalKey(Schema.Boolean),
-  sourceType: Schema.optionalKey(Schema.String),
 });
 
 export type ExtensionInventoryRow = typeof ExtensionInventoryRowSchema.Type;
 
+/** The collection can be narrowed freely. Only its final projection has totals. */
 export const ExtensionInventorySchema = Schema.Struct({
   items: Schema.Array(ExtensionInventoryRowSchema),
-  count: Schema.Number,
   observationDiagnostics: WorkspaceRecordRowSchema.fields.observationDiagnostics,
-  configuredCount: Schema.Number,
-  implicitCount: Schema.Number,
-  installedCount: Schema.Number,
-  leftoverCount: Schema.Number,
-  undeclaredCount: Schema.Number,
-  unmanagedCount: Schema.Number,
-  nativeLocationCounts: Schema.optionalKey(
-    Schema.Struct({
-      units: Schema.Number,
-      physicalLocations: Schema.Number,
-      configuredConsumers: Schema.Number,
-      unverifiedExtensions: Schema.Number,
-    }),
-  ),
 });
 
 export type ExtensionInventory = typeof ExtensionInventorySchema.Type;
 
-/** Whether desired state reaches rows with this lifecycle. */
-export const isDesiredInventoryLifecycle = (lifecycle: ExtensionInventoryLifecycle): boolean =>
-  lifecycle === "configured" || lifecycle === "implicit";
-
-/** Aggregate counts for an inventory's already-filtered items. */
-export const countExtensionInventory = (
-  items: ReadonlyArray<ExtensionInventoryRow>,
-): ExtensionInventory => {
-  const withLifecycle = (lifecycle: ExtensionInventoryLifecycle): number =>
-    items.filter((item) => item.classification.lifecycle === lifecycle).length;
-  const nativeLocations = combineNativeLocationOutcomes(
-    items.flatMap((item) => item.nativeLocations ?? []),
+/** Subject selection precedes deeper native inspection. */
+export const matchesInventoryAgents = (
+  row: WorkspaceRecordRow,
+  agents: ReadonlyArray<string> = [],
+): boolean =>
+  agents.length === 0 ||
+  agents.some(
+    (agent) => row.observedAgents.includes(agent) || row.configuredAgents.includes(agent),
   );
-  return {
-    items,
-    ...(items.some((item) => item.nativeLocations !== undefined)
-      ? {
-          nativeLocationCounts: {
-            units: nativeLocations.length,
-            unverifiedExtensions: items.filter(
-              (item) => item.type !== "pack" && item.nativeLocations === undefined,
-            ).length,
-            physicalLocations: new Set(
-              nativeLocations.map((unit) => JSON.stringify([unit.scope, unit.address.path])),
-            ).size,
-            configuredConsumers: new Set(
-              nativeLocations.flatMap((unit) => unit.configuredConsumers),
-            ).size,
-          },
-        }
-      : {}),
-    count: items.length,
-    configuredCount: withLifecycle("configured"),
-    implicitCount: withLifecycle("implicit"),
-    installedCount: items.filter((item) => item.installed).length,
-    leftoverCount: withLifecycle("leftover"),
-    undeclaredCount: withLifecycle("undeclared"),
-    unmanagedCount: withLifecycle("unmanaged"),
-  };
-};
 
 export const projectExtensionInventory = (
   rows: ReadonlyArray<WorkspaceRecordRow>,
@@ -111,9 +58,9 @@ export const projectExtensionInventory = (
     readonly agents?: ReadonlyArray<string>;
   },
 ): ExtensionInventory => {
-  const filter = overlay.agents ?? [];
-  return countExtensionInventory(
-    rows
+  return {
+    items: rows
+      .filter((row) => matchesInventoryAgents(row, overlay.agents))
       .map((row) => {
         const nativeLocations = overlay.nativeLocations?.(row);
         const consumers = [
@@ -137,16 +84,6 @@ export const projectExtensionInventory = (
                 }),
               }),
         };
-      })
-      .filter(
-        (row) =>
-          filter.length === 0 ||
-          filter.some(
-            (agent) =>
-              row.agents.includes(agent) ||
-              row.configuredAgents?.includes(agent) ||
-              row.agentOutcomes.some((outcome) => outcome.agentId === agent),
-          ),
-      ),
-  );
+      }),
+  };
 };

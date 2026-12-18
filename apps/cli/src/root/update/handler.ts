@@ -113,13 +113,21 @@ export const blockerSuggestions = (
                 ],
               },
             }
-          : {
-              description: `Update ${pack.fqn} if its owner published a compatible constraint`,
-              invocation: {
-                command: ["update"],
-                arguments: [recoveryPositional(publicRecoveryValue(pack.fqn))],
+          : pack.source !== "registry"
+            ? {
+                description: `Inspect the configured Pack ${pack.fqn}`,
+                invocation: {
+                  command: ["packs", "show"],
+                  arguments: [recoveryPositional(publicRecoveryValue(pack.fqn))],
+                },
+              }
+            : {
+                description: `Update ${pack.fqn} if its owner published a compatible constraint`,
+                invocation: {
+                  command: ["update"],
+                  arguments: [recoveryPositional(publicRecoveryValue(pack.fqn))],
+                },
               },
-            },
       );
     case "bundled-source":
       return [
@@ -137,7 +145,7 @@ export const blockerSuggestions = (
     case "source-authority":
       return [
         {
-          description: "Update the workspace-authored source, then reconcile it",
+          description: "Check the configured source and preview reconciliation",
           invocation: {
             command: ["sync"],
             arguments: [
@@ -222,7 +230,6 @@ export const handleUpdate = (args: RootUpdateHandlerArgs) =>
   Option.match(args.source, {
     onNone: () =>
       handleWorkspaceUpdate({
-        type: Option.none(),
         planName: "Update configured extensions",
         planDescription: Option.some("Update configured workspace extensions"),
         flags: { reinstall: args.reinstall, preview: args.preview },

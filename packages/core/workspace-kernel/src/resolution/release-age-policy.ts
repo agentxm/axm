@@ -18,7 +18,8 @@ import type {
   ReleaseAgeHoldbackRecord,
   ReleaseAgeRecord,
 } from "../operations/index.js";
-import { retainedPackageKeyForRef } from "../workspace-state/index.js";
+import { parseExtensionFqnParts } from "@agentxm/extension-model/unstable/extensions";
+import { retainedPackageKeyForRef, type DesiredExtensionNode } from "../workspace-state/index.js";
 import { ExtensionResolutionFailed } from "./errors.js";
 
 /**
@@ -47,6 +48,34 @@ export const releaseAgeExemptionForIdentity = (
     return { bypassCause: "exclude", exemptionScope: excluded.scope };
   }
   return evaluation.mode === "ignore" ? { bypassCause: "ignore-flag" } : undefined;
+};
+
+/** A configured exclusion for a Registry Pack also covers the members it resolves. */
+export const evaluationForPackMembers = (
+  evaluation: ReleaseAgeEvaluation,
+  pack: ExtensionFqnParts,
+): ReleaseAgeEvaluation => {
+  const exemption = releaseAgeExemptionForIdentity(evaluation, pack);
+  return exemption?.bypassCause === "exclude"
+    ? { ...evaluation, grantedExemption: exemption }
+    : evaluation;
+};
+
+/** A member reached by several routes must be selectable on every route.
+ * The member's own exclusion still applies when some Pack does not grant one. */
+export const evaluationForDesiredNode = (
+  evaluation: ReleaseAgeEvaluation,
+  node: DesiredExtensionNode,
+) => {
+  let inherited = evaluation;
+  for (const origin of node.origins) {
+    if (origin.type !== "pack" || origin.pack.authority !== "registry") return evaluation;
+    const pack = parseExtensionFqnParts(origin.pack.fqn);
+    if (pack === undefined) return evaluation;
+    inherited = evaluationForPackMembers(evaluation, pack);
+    if (inherited.grantedExemption === undefined) return evaluation;
+  }
+  return inherited;
 };
 
 /** Who a release-age record is about, and the ranges and versions the operation read. */

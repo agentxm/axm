@@ -20,24 +20,24 @@ export type OutputContractSummary = typeof OutputContractSummarySchema.Type;
 const commandOutputModes = (
   capabilities: CommandCapabilities,
 ): ReadonlyArray<"query" | "preview" | "apply"> => {
-  const effects = [capabilities.effect, ...(capabilities.modes ?? []).map((mode) => mode.effect)];
+  const { effect, preview } = capabilities;
   return [
-    ...(effects.includes("none") ? ["query" as const] : []),
-    ...(capabilities.preview ? ["preview" as const] : []),
-    ...(effects.some((effect) => effect !== "none") ? ["apply" as const] : []),
+    ...(effect === "none" || typeof effect === "object" ? ["query" as const] : []),
+    ...(preview ? ["preview" as const] : []),
+    ...(effect !== "none" ? ["apply" as const] : []),
   ];
 };
 
-const commandEffects = (capabilities: CommandCapabilities): string =>
-  [
-    capabilities.effect === "none"
-      ? "Default: read only."
-      : `Default: changes ${capabilities.effect}.`,
-    ...(capabilities.preview ? ["--preview: assess without applying."] : []),
-    ...(capabilities.modes ?? []).map(
-      (mode) => `${mode.flag}: ${mode.effect === "none" ? "read only" : `changes ${mode.effect}`}.`,
-    ),
+const commandEffects = ({ effect, preview }: CommandCapabilities): string => {
+  const conditional = typeof effect === "object";
+  return [
+    effect === "none" || conditional ? "Default: read only." : `Default: changes ${effect}.`,
+    ...(conditional ? [`--${effect.when}: changes ${effect.changes}.`] : []),
+    ...(preview
+      ? [`${conditional ? `--${effect.when} ` : ""}--preview: assess without applying.`]
+      : []),
   ].join(" ");
+};
 
 /** One register supplies human help, machine help, and focused discovery. */
 export const outputContractSummary = (

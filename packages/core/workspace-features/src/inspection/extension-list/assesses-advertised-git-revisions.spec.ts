@@ -7,29 +7,35 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
-import * as Path from "effect/Path";
+import { defineSpecification } from "@agentxm/specification-metadata";
 import * as Schema from "effect/Schema";
-import * as FetchHttpClient from "effect/http/FetchHttpClient";
-import * as HttpClient from "effect/http/HttpClient";
 import { decodeExtensionNameSync } from "@agentxm/extension-model/unstable/extensions";
 import { TreeIntegritySchema, type LockEntry } from "@agentxm/workspace-kernel/workspace-state";
 import { WorkspaceReadTest } from "@agentxm/workspace-kernel/workspace-state/testing";
-import { CodingAgentRepositoryLive } from "@agentxm/workspace-kernel/projection/live";
-import { ArtifactHttpClient } from "@agentxm/workspace-kernel/sources";
-import {
-  SourceHostProvidersLive,
-  WorkspaceCatalogLive,
-} from "@agentxm/workspace-kernel/sources/live";
-import {
-  AxmSkillCandidateGateLive,
-  RegistryResolutionPolicyLive,
-} from "@agentxm/workspace-kernel/resolution/live";
 import { serveBareRepository } from "../../testing/git-repositories.js";
 import { writeLocalSkillPackage } from "../../testing/local-packages.js";
 import { decodeHandleSync } from "@agentxm/extension-model/unstable/extensions/handle";
 import { OfflineHttpClient, RegistryClientFactoryTest } from "@agentxm/registry-client/testing";
 import type { InventoryEntry } from "../inventory-document.js";
 import { assessExtensionListItems } from "./assessment.js";
+
+export const specification = defineSpecification({
+  requirement: "cli/list/assesses-advertised-git-revisions",
+  title: "Git currency compares advertised branch tips without acquiring content",
+  statement:
+    "When checking Git currency, AXM shall report movement of the selected branch or default HEAD by comparing its advertised commit with the accepted commit, even when a package tree is unchanged. This describes a resolution change only. Tags and commits remain pinned. An unavailable or unadvertised branch shall leave currency unknown. Inspection shall not check out package content.",
+  class: "functional",
+  role: "interface",
+  goals: ["workspace-intent-fidelity", "machine-automation"],
+  boundary: "platform",
+  boundaryRationale:
+    "A real local Git daemon advertises distinct branches, package trees and a tag to the production Git transport.",
+  methods: ["example"],
+  derivedFrom: ["cli/update/advances-resolution-within-intent"],
+  supersedes: [],
+  assumptions: [],
+  openQuestions: [],
+});
 
 const treeIntegrity = Schema.decodeUnknownSync(TreeIntegritySchema)(
   `sha256-tree-v2:${"0".repeat(64)}`,
@@ -61,6 +67,7 @@ const serveSkillRepository = Effect.acquireRelease(
       tree: (name: string) => git(["rev-parse", `${ref}:vendor/${name}`]),
     });
     const main = revision("main");
+    git(["tag", "v1.0.0"]);
     git(["checkout", "--quiet", "-b", "other"]);
     writeLocalSkillPackage(source, { name: "alpha", description: "Changed alpha." });
     git(["add", "."]);
@@ -106,7 +113,7 @@ const acceptedEntry = (repository: ServedSkillRepository, accepted: AcceptedGitS
 
 /**
  * Assess the accepted Git skills against the served repository through the
- * live source providers.
+ * Git transport. No acquisition provider is supplied.
  */
 const assessGitSkills = (entries: Readonly<Record<string, AcceptedGitSkill>>) =>
   Effect.gen(function* () {
@@ -124,59 +131,37 @@ const assessGitSkills = (entries: Readonly<Record<string, AcceptedGitSkill>>) =>
           ),
         ),
     });
-    const workspace = WorkspaceCatalogLive.pipe(
-      Layer.provideMerge(CodingAgentRepositoryLive),
-      Layer.provideMerge(
-        WorkspaceReadTest({
-          baseDir: "/tmp",
-          runtimeDir: "/tmp/.axm",
-          settings: { agents: ["claude-code"] },
-        }),
-      ),
-      Layer.provideMerge(RegistryClientFactoryTest(OfflineHttpClient)),
-      Layer.provide(NodeServices.layer),
-    );
-    const sources = SourceHostProvidersLive.pipe(
-      Layer.provide(
-        Layer.mergeAll(
-          workspace,
-          AxmSkillCandidateGateLive,
-          RegistryResolutionPolicyLive,
-          Layer.succeed(
-            ArtifactHttpClient,
-            HttpClient.make(() => Effect.die("Unexpected HTTP artifact request")),
-          ),
-          Layer.succeed(FileSystem.FileSystem, measured),
-          Layer.succeed(Path.Path, yield* Path.Path),
-        ),
-      ),
-    );
+    const workspace = WorkspaceReadTest({
+      baseDir: "/tmp",
+      runtimeDir: "/tmp/.axm",
+      settings: { agents: ["claude-code"] },
+    });
     const items = Object.entries(entries).map(([name, accepted]): InventoryEntry => ({
       item: {
         scope: "project",
         type: "skill",
         name,
-        classification: { kind: "lifecycle", lifecycle: "configured" },
+        management: "configured",
         installed: true,
         enabled: true,
-        agents: [],
+        configuredAgents: [],
+        observedAgents: [],
         origins: [],
         paths: [],
         agentOutcomes: [],
       },
       record: acceptedEntry(repository, accepted),
     }));
-    const assessed = yield* Effect.scoped(assessExtensionListItems(items, "outdated")).pipe(
+    const assessed = yield* assessExtensionListItems(items, "outdated").pipe(
       Effect.provideService(FileSystem.FileSystem, measured),
-      Effect.provide(Layer.mergeAll(workspace, sources, FetchHttpClient.layer, NodeServices.layer)),
+      Effect.provide(Layer.mergeAll(workspace, RegistryClientFactoryTest(OfflineHttpClient))),
     );
     return {
       checkouts: checkouts.length,
-      retained: checkouts.filter((directory) => fs.existsSync(directory)),
       states: Object.fromEntries(
         assessed.map(({ item, assessment }) => [
           item.name,
-          assessment.reason === undefined
+          !("reason" in assessment)
             ? assessment.state
             : `${assessment.state}: ${assessment.reason}`,
         ]),
@@ -184,30 +169,30 @@ const assessGitSkills = (entries: Readonly<Record<string, AcceptedGitSkill>>) =>
     };
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
 
-describe("list --outdated Git checkouts", () => {
-  it.effect("checks out each revision of one repository separately", () =>
+describe("list --outdated Git revision evidence", () => {
+  it.effect("compares commits without fetching trees, even when only a sibling changed", () =>
     Effect.gen(function* () {
       const outcome = yield* assessGitSkills({
         alpha: { name: "alpha", revision: "other", resolvedFrom: "main" },
-        beta: { name: "beta", revision: "main", resolvedFrom: "main" },
+        beta: { name: "beta", revision: "other", resolvedFrom: "main" },
         gamma: { name: "gamma", revision: "main", resolvedFrom: "main" },
       });
-      expect(outcome.states).toEqual({ alpha: "changed", beta: "current", gamma: "current" });
-      expect(outcome.checkouts).toBe(2);
-      expect(outcome.retained).toEqual([]);
+      expect(outcome.states).toEqual({ alpha: "changed", beta: "changed", gamma: "current" });
+      expect(outcome.checkouts).toBe(0);
     }),
   );
 
-  it.effect("reports a failing checkout as unknown without affecting other entries", () =>
+  it.effect("separates an unadvertised branch from pinned and default selections", () =>
     Effect.gen(function* () {
       const outcome = yield* assessGitSkills({
         alpha: { name: "alpha", revision: "missing", resolvedFrom: "main" },
+        beta: { name: "beta", revision: "v1.0.0", resolvedFrom: "main" },
         gamma: { name: "gamma", resolvedFrom: "main" },
       });
+      expect(outcome.states["beta"]).toMatch(/^not-applicable:/);
       expect(outcome.states["gamma"]).toBe("current");
       expect(outcome.states["alpha"]).toMatch(/^unknown: /);
-      expect(outcome.checkouts).toBe(2);
-      expect(outcome.retained).toEqual([]);
+      expect(outcome.checkouts).toBe(0);
     }),
   );
 });

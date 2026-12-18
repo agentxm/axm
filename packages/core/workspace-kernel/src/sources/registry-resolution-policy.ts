@@ -20,22 +20,24 @@ import type {
 } from "@agentxm/extension-model/unstable/sources/source-host-provider";
 import type { ExtensionIndex } from "@agentxm/registry-protocol/unstable/registry/schema";
 
+/** The official AXM skill's CLI compatibility is only available in its package. */
+export const requiresAxmSkillProbe = (options: NamedRegistryFindOptions): boolean =>
+  options.type === "skill" && options.owner === "@agentxm" && options.name === "axm";
+
 /**
  * Decisions the registry provider delegates to the resolution policy.
  *
  * @experimental This API is unstable and may change without notice.
  */
 export interface RegistryResolutionPolicyService {
-  /** Decide which version of a visible index a named request selects. */
-  readonly decideNamedVersion: (
+  /** One index decision, including the order for optional archive probes. */
+  readonly assess: (
     index: ExtensionIndex,
     options: NamedRegistryFindOptions,
-  ) => NamedRegistryVersionDecision;
-  /** Ordered candidates to verify one by one when selection depends on archive content. */
-  readonly namedCandidates: (
-    index: ExtensionIndex,
-    options: NamedRegistryFindOptions,
-  ) => ReadonlyArray<NamedRegistryCandidate>;
+  ) => {
+    readonly decision: NamedRegistryVersionDecision;
+    readonly probeCandidates?: ReadonlyArray<NamedRegistryCandidate>;
+  };
 }
 
 /**

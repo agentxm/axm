@@ -1,4 +1,5 @@
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import { afterEach } from "vitest";
@@ -16,7 +17,7 @@ export const specification = defineSpecification({
   requirement: "cli/uninstall/is-idempotent",
   title: "Uninstalling an extension the workspace does not desire is a safe no-op",
   statement:
-    "When uninstall targets an extension the workspace does not desire, whether never installed, already uninstalled, or an inline MCP server whose removal is repeated, it shall report a no-op and shall change no configuration, resolution, canonical content, or agent projection.",
+    "When uninstall targets an extension the workspace does not desire, whether never installed, already uninstalled, or an inline MCP server whose removal is repeated, it shall report a no-op and shall change no configuration, resolution, canonical content, or agent projection. Equivalent literal selectors shall name the same local subject in the no-op result.",
   class: "functional",
   role: "experience",
   goals: ["safe-repetition"],
@@ -112,6 +113,7 @@ describe("Uninstall of an absent extension is safe to repeat", () => {
           const candidate = yield* UninstallExtensions.prepare(removal);
           expect(candidate.type).toBe(settles.type);
           expect(candidate.names).toEqual(settles.names);
+          expect(Option.getOrThrow(candidate.literalName)).toBe(settles.names[0]);
           const preview = yield* UninstallExtensions.previewOrApply(
             candidate,
             previewPlanExecution,

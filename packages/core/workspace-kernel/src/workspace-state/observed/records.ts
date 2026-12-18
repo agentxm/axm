@@ -20,21 +20,16 @@ export const ExtensionInventoryLifecycleSchema = Schema.Literals([
   "undeclared",
   "unmanaged",
 ]);
-export type ExtensionInventoryLifecycle = typeof ExtensionInventoryLifecycleSchema.Type;
-const ExtensionInventoryClassificationSchema = Schema.Struct({
-  kind: Schema.Literal("lifecycle"),
-  lifecycle: ExtensionInventoryLifecycleSchema,
-});
-
+type ExtensionInventoryLifecycle = typeof ExtensionInventoryLifecycleSchema.Type;
 export const WorkspaceRecordRowSchema = Schema.Struct({
   scope: Schema.Literals(["project", "user"]),
   type: ExtensionTypeSchema,
   name: Schema.String,
-  classification: ExtensionInventoryClassificationSchema,
+  management: ExtensionInventoryLifecycleSchema,
   enabled: Schema.NullOr(Schema.Boolean),
   installed: Schema.NullOr(Schema.Boolean),
-  configuredAgents: Schema.optionalKey(Schema.Array(Schema.String)),
-  observedAgents: Schema.optionalKey(Schema.Array(Schema.String)),
+  configuredAgents: Schema.Array(Schema.String),
+  observedAgents: Schema.Array(Schema.String),
   sharedMcpLocations: Schema.optionalKey(Schema.Array(NativeLocationOutcomeSchema)),
   observationDiagnostics: Schema.optionalKey(
     Schema.Array(
@@ -45,7 +40,6 @@ export const WorkspaceRecordRowSchema = Schema.Struct({
       }),
     ),
   ),
-  agents: Schema.Array(Schema.String),
   origins: Schema.Array(Schema.String),
   paths: Schema.Array(Schema.String),
   source: Schema.optionalKey(Schema.String),
@@ -53,25 +47,18 @@ export const WorkspaceRecordRowSchema = Schema.Struct({
 
 export type WorkspaceRecordRow = typeof WorkspaceRecordRowSchema.Type;
 export type ConfiguredRecordRow = WorkspaceRecordRow & {
-  readonly classification: { readonly kind: "lifecycle"; readonly lifecycle: "configured" };
+  readonly management: "configured";
   readonly enabled: boolean;
 };
-export type InstalledRecordRow = WorkspaceRecordRow & {
-  readonly classification: {
-    readonly kind: "lifecycle";
-    readonly lifecycle: "configured" | "implicit";
-  };
+type DesiredRecordRow = WorkspaceRecordRow & {
+  readonly management: "configured" | "implicit";
 };
 
-const isConfiguredRecordRow = (row: WorkspaceRecordRow): row is ConfiguredRecordRow =>
-  row.classification.lifecycle === "configured" && typeof row.enabled === "boolean";
-const isInstalledRecordRow = (row: WorkspaceRecordRow): row is InstalledRecordRow =>
-  row.classification.lifecycle === "configured" || row.classification.lifecycle === "implicit";
+export const isDesiredRecordRow = (row: WorkspaceRecordRow): row is DesiredRecordRow =>
+  row.management === "configured" || row.management === "implicit";
 
-const configuredRecordRows = (rows: ReadonlyArray<WorkspaceRecordRow>) =>
-  rows.filter(isConfiguredRecordRow);
-const installedRecordRows = (rows: ReadonlyArray<WorkspaceRecordRow>) =>
-  rows.filter(isInstalledRecordRow);
+const isConfiguredRecordRow = (row: WorkspaceRecordRow): row is ConfiguredRecordRow =>
+  row.management === "configured" && typeof row.enabled === "boolean";
 
 const recordRowsByName = <R extends { readonly name: string }>(
   rows: ReadonlyArray<R>,
@@ -82,10 +69,10 @@ const recordRowsByName = <R extends { readonly name: string }>(
 };
 /** Index explicitly configured inventory rows by name. Supply rows for one extension type. */
 export const configuredRowsByName = (rows: ReadonlyArray<WorkspaceRecordRow>) =>
-  recordRowsByName(configuredRecordRows(rows));
-/** Index explicit and implicit installations by name within one extension type. */
-export const installedRowsByName = (rows: ReadonlyArray<WorkspaceRecordRow>) =>
-  recordRowsByName(installedRecordRows(rows));
+  recordRowsByName(rows.filter(isConfiguredRecordRow));
+/** Index direct and Pack-reachable declarations by name within one extension type. */
+export const desiredRowsByName = (rows: ReadonlyArray<WorkspaceRecordRow>) =>
+  recordRowsByName(rows.filter(isDesiredRecordRow));
 
 const priority: Readonly<globalThis.Record<ExtensionInventoryLifecycle, number>> = {
   configured: 0,
@@ -101,66 +88,40 @@ const sorted = (values: ReadonlySet<string>): ReadonlyArray<string> =>
 export const aggregateWorkspaceRecords = (
   candidates: ReadonlyArray<WorkspaceRecordRow>,
 ): ReadonlyArray<WorkspaceRecordRow> => {
-  const byKey = new Map<
-    string,
-    {
-      row: WorkspaceRecordRow;
-      agents: Set<string>;
-      origins: Set<string>;
-      paths: Set<string>;
-    }
-  >();
-  for (const candidate of candidates) {
-    const key = `${candidate.scope}:${candidate.type}:${candidate.name}`;
-    const existing = byKey.get(key);
-    if (existing === undefined) {
-      byKey.set(key, {
-        row: candidate,
-        agents: new Set(candidate.agents),
-        origins: new Set(candidate.origins),
-        paths: new Set(candidate.paths),
-      });
-      continue;
-    }
-    const shared = [
-      ...(existing.row.sharedMcpLocations ?? []),
-      ...(candidate.sharedMcpLocations ?? []),
-    ];
-    const installed =
-      existing.row.installed === true || candidate.installed === true
-        ? true
-        : existing.row.installed === null || candidate.installed === null
-          ? null
-          : false;
-    if (
-      priority[candidate.classification.lifecycle] < priority[existing.row.classification.lifecycle]
-    ) {
-      existing.row = candidate;
-    }
-    existing.row = {
-      ...existing.row,
-      ...(shared.length > 0 ? { sharedMcpLocations: combineNativeLocationOutcomes(shared) } : {}),
-      installed,
-      configuredAgents: [
-        ...new Set([
-          ...(existing.row.configuredAgents ?? []),
-          ...(candidate.configuredAgents ?? []),
-        ]),
-      ],
-      observedAgents: [
-        ...new Set([...(existing.row.observedAgents ?? []), ...(candidate.observedAgents ?? [])]),
-      ],
-    };
-    for (const agent of candidate.agents) existing.agents.add(agent);
-    for (const origin of candidate.origins) existing.origins.add(origin);
-    for (const path of candidate.paths) existing.paths.add(path);
+  const byKey = new Map<string, Array<WorkspaceRecordRow>>();
+  for (const row of candidates) {
+    const key = JSON.stringify([row.scope, row.type, row.name]);
+    const group = byKey.get(key);
+    if (group === undefined) byKey.set(key, [row]);
+    else group.push(row);
   }
-  return Array.from(byKey.values())
-    .map(({ row, agents, origins, paths }) => ({
-      ...row,
-      agents: sorted(agents),
-      origins: sorted(origins),
-      paths: sorted(paths),
-    }))
-    .sort((left, right) => left.name.localeCompare(right.name));
+
+  return Array.from(byKey.values(), (group) => {
+    // Management priority chooses the declaration. Every occurrence contributes
+    // evidence even if a different declaration won, including singleton groups.
+    const owner = group.reduce((best, row) =>
+      priority[row.management] < priority[best.management] ? row : best,
+    );
+    const distinct = (field: "observedAgents" | "configuredAgents" | "origins" | "paths") =>
+      sorted(new Set(group.flatMap((row) => row[field])));
+    const shared = group.flatMap((row) => row.sharedMcpLocations ?? []);
+    return {
+      ...owner,
+      installed: group.some((row) => row.installed === true)
+        ? true
+        : group.some((row) => row.installed === null)
+          ? null
+          : false,
+      observedAgents: distinct("observedAgents"),
+      configuredAgents: distinct("configuredAgents"),
+      origins: distinct("origins"),
+      paths: distinct("paths"),
+      ...(shared.length === 0 ? {} : { sharedMcpLocations: combineNativeLocationOutcomes(shared) }),
+    };
+  }).sort(
+    (left, right) =>
+      left.name.localeCompare(right.name) ||
+      left.type.localeCompare(right.type) ||
+      left.scope.localeCompare(right.scope),
+  );
 };

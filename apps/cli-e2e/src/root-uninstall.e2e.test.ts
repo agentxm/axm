@@ -181,6 +181,7 @@ describe("axm uninstall", () => {
             outcome,
             result: {
               contract: "plan-result-v4",
+              message: `Nothing to uninstall for skills/${name}`,
               counts: { total: 1, unchanged: 1, committed: 0 },
               units: [{ proposal: "unchanged", state: "unchanged" }],
             },

@@ -4,17 +4,7 @@ import * as Effect from "effect/Effect";
 import { defineSpecification } from "@agentxm/specification-metadata";
 
 import { AUTHORING_TYPES, makeAuthoredExtensionFixture, makeInspectionFixture } from "./testing.js";
-import {
-  ListKnowledge,
-  listMcpServers,
-  listRules,
-  listHooks,
-  listPacks,
-  listSkills,
-  listSubagents,
-  type TypeListRow,
-  type TypeListRequest,
-} from "./index.js";
+import { listByType } from "./index.js";
 
 export const specification = defineSpecification({
   requirement: "cli/type-list-agent-filters-match-any-selected-agent",
@@ -57,22 +47,21 @@ describe("Agent-selected inventories", () => {
         settings: { agents: ["claude-code", "cursor"] },
         files,
       });
-      const read = (agents: ReadonlyArray<string>) =>
-        type === "skill" ? listSkills({ agents }) : listSubagents({ agents });
-      const names = (rows: ReadonlyArray<TypeListRow>) => rows.map((row) => row.name);
+      const read = (agents: ReadonlyArray<string>) => listByType({ type, agents });
+      const names = (rows: ReadonlyArray<{ readonly name: string }>) => rows.map((row) => row.name);
       return fixture
         .provide(
           Effect.gen(function* () {
             const claude = yield* read(["claude-code"]);
-            expect(names(claude.rows)).toContain("claude-only");
-            expect(names(claude.rows)).not.toContain("cursor-only");
+            expect(names(claude.items)).toContain("claude-only");
+            expect(names(claude.items)).not.toContain("cursor-only");
             const either = yield* read(["claude-code", "cursor"]);
-            expect(names(either.rows)).toEqual(
+            expect(names(either.items)).toEqual(
               expect.arrayContaining(["claude-only", "cursor-only"]),
             );
             const none = yield* read(["not-an-observed-agent"]);
-            expect(none.rows).toEqual([]);
-            expect(none.inventory.count).toBe(0);
+            expect(none.items).toEqual([]);
+            expect(none.count).toBe(0);
           }),
         )
         .pipe(Effect.provide(NativePlatformTest), Effect.ensuring(Effect.sync(fixture.cleanup)));
@@ -83,39 +72,22 @@ describe("Every typed inventory filters configured consumers", () => {
   for (const type of AUTHORING_TYPES)
     it.effect(type, () => {
       const fixture = makeAuthoredExtensionFixture(type);
-      const read = (agents: TypeListRequest["agents"]) => {
-        switch (type) {
-          case "skill":
-            return listSkills({ agents });
-          case "subagent":
-            return listSubagents({ agents });
-          case "rule":
-            return listRules({ agents });
-          case "hook":
-            return listHooks({ agents });
-          case "pack":
-            return listPacks({ agents });
-          case "mcp-server":
-            return listMcpServers({ agents });
-          case "knowledge":
-            return ListKnowledge.query({ agents });
-        }
-      };
+      const read = (agents: ReadonlyArray<string> | undefined) => listByType({ type, agents });
       return fixture
         .provide(
           Effect.gen(function* () {
             const before = fixture.snapshot();
-            expect((yield* read(undefined)).rows.map((row) => row.name)).toEqual(["example"]);
-            expect((yield* read([])).rows.map((row) => row.name)).toEqual(["example"]);
-            expect((yield* read(["claude-code"])).rows.map((row) => row.name)).toEqual(["example"]);
-            expect((yield* read(["codex", "claude-code"])).rows.map((row) => row.name)).toEqual([
+            expect((yield* read(undefined)).items.map((row) => row.name)).toEqual(["example"]);
+            expect((yield* read([])).items.map((row) => row.name)).toEqual(["example"]);
+            expect((yield* read(["claude-code"])).items.map((row) => row.name)).toEqual([
+              "example",
+            ]);
+            expect((yield* read(["codex", "claude-code"])).items.map((row) => row.name)).toEqual([
               "example",
             ]);
             const excluded = yield* read(["codex"]);
-            expect(excluded.rows).toEqual([]);
-            expect(
-              "inventory" in excluded ? excluded.inventory.count : excluded.document.count,
-            ).toBe(0);
+            expect(excluded.items).toEqual([]);
+            expect(excluded.count).toBe(0);
             expect(fixture.requests).toEqual([]);
             expect(fixture.snapshot()).toEqual(before);
           }),

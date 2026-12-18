@@ -20,7 +20,7 @@ const version = loadVersion();
 const host = `${process.platform}-${process.arch}`;
 
 const fail = async (code: "usage" | "internal", detail: string) => {
-  const { resolveFormatFromArgv } = await import("./cli-runtime/resolve-format.js");
+  const { startupControls } = await import("./cli-flags/startup-controls.js");
   const title = code === "usage" ? "Unsupported AXM platform" : "Incomplete AXM installation";
   process.exitCode = code === "usage" ? 2 : 10;
   // Only a broken installation needs the error renderer. The success path
@@ -29,7 +29,7 @@ const fail = async (code: "usage" | "internal", detail: string) => {
   const Effect = await import("effect/Effect");
   const envelope = { ok: false, code, title, detail } satisfies JsonErrorEnvelope;
   const output =
-    resolveFormatFromArgv(args) === "json"
+    startupControls(args).format === "json"
       ? writeOutput(process.stdout, "stdout", `${JSON.stringify(envelope)}\n`)
       : writeOutput(process.stderr, "stderr", `${title}. ${detail}\n`);
   // eslint-disable-next-line no-restricted-syntax -- The npm process owns delivery when there is no child to run.

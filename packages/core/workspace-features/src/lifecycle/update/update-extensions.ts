@@ -49,10 +49,7 @@ import {
   SkillManager,
   SubagentManager,
 } from "@agentxm/workspace-kernel/materialization";
-import {
-  parseSourceQualifiedRegistrySourcePatternParts,
-  decodeExtensionNameSync,
-} from "@agentxm/extension-model/unstable/extensions";
+import { decodeExtensionNameSync } from "@agentxm/extension-model/unstable/extensions";
 import type {
   ReleaseAgeEvaluation,
   ReleaseAgeEvidence,
@@ -68,6 +65,7 @@ import {
   acceptedPackDependencyResolver,
   acceptedConfiguredResolution,
   requireAcceptedRegistryContent,
+  evaluationForDesiredNode,
   makeConfiguredReleaseAgeEvaluation,
   releaseAgeRecord,
   releaseAgeRecords,
@@ -92,7 +90,6 @@ import {
 import {
   SourceHostProviders,
   WorkspaceCatalog,
-  resolveSource,
   type SourceResolutionFailure,
 } from "@agentxm/workspace-kernel/sources";
 import {
@@ -111,10 +108,12 @@ import {
   type ConfiguredAgentOutcomesProvider,
   type DesiredStateGraph,
   type LockfileValidationError,
-  desiredPackageKey,
+  desiredNodesForFqn,
+  type DesiredExtensionNode,
 } from "@agentxm/workspace-kernel/workspace-state";
 import type { WorkspaceTransactionScope } from "@agentxm/workspace-kernel/settlement";
 
+import type { RegistrySource } from "@agentxm/extension-model/unstable/sources/types";
 import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 
 import {
@@ -168,8 +167,6 @@ interface TargetedUpdateRequest {
 interface ConfiguredUpdateRequest {
   readonly kind: "configured";
   readonly reinstall?: boolean;
-  /** Restrict the sweep to one extension type. */
-  readonly type: Option.Option<WorkspaceUpdatableType>;
   /**
    * A selector to resolve against the type's configured entries; omit to
    * sweep every entry. Resolving it is part of settling the request, so a
@@ -305,7 +302,7 @@ type PrepareUpdateRequirements =
 
 /** The subject every release-age record about one targeted update names. */
 const releaseAgeSubject = (intent: RootUpdateIntent, currentVersion?: string) => ({
-  target: intent.target,
+  target: intent.fqn,
   requestedRange: Option.getOrUndefined(intent.versionRange),
   currentVersion,
 });
@@ -321,30 +318,21 @@ const TARGETED_UPDATE_HELD_RELEASE_POLICY: HeldReleasePolicy = "preserve-or-bloc
 // Desired-state facts a targeted update is decided against
 // -----------------------------------------------------------------------------
 
-const desiredNodeForIntent = (graph: DesiredStateGraph, intent: RootUpdateIntent) =>
-  graph.nodes.find((node) => {
-    if (node.type !== intent.type) return false;
-    if (desiredPackageKey(node.identity) === intent.target) return true;
-    if (node.type !== "mcp-server" || node.source === undefined) return false;
-    const parsed = parseSourceQualifiedRegistrySourcePatternParts(node.source);
-    return (
-      parsed?.name !== undefined &&
-      `${parsed.owner}/${parsed.type}/${parsed.name}` === intent.target
-    );
-  });
+/** The request bound to its one declaration or shared MCP source. */
+interface BoundUpdate extends RootUpdateIntent {
+  readonly desired: DesiredExtensionNode;
+  readonly graph: DesiredStateGraph;
+}
 
 /**
  * The version a held release would preserve: the accepted one, when it is
  * still usable, still the same package, and still inside the requested range.
  * A Pack preserves only when its whole member closure is usable too.
  */
-const preservableRegistryVersion = Effect.fnUntraced(function* (intent: RootUpdateIntent) {
-  const graph = yield* DesiredStateReader.graph;
+const preservableRegistryVersion = Effect.fnUntraced(function* (intent: BoundUpdate) {
+  const { graph, desired } = intent;
   // Preserving the current graph means keeping a graph that is whole.
   if (!desiredStateSettled(graph)) return Option.none<string>();
-
-  const desired = desiredNodeForIntent(graph, intent);
-  if (desired === undefined) return Option.none<string>();
 
   const canonical = yield* usableAcceptedCanonical({
     type: intent.type,
@@ -366,9 +354,7 @@ const preservableRegistryVersion = Effect.fnUntraced(function* (intent: RootUpda
       (node) =>
         node !== desired &&
         ((node.type === "pack" && node.name === intent.name) ||
-          node.origins.some(
-            (origin) => origin.type === "pack" && origin.pack.fqn === intent.target,
-          )),
+          node.origins.some((origin) => origin.type === "pack" && origin.pack.fqn === intent.fqn)),
     );
     const usable = yield* Effect.forEach(graphNodes, (node) =>
       usableAcceptedCanonical({ type: node.type, name: node.name }).pipe(Effect.map(Option.isSome)),
@@ -380,12 +366,8 @@ const preservableRegistryVersion = Effect.fnUntraced(function* (intent: RootUpda
 });
 
 /** The accepted version a resolution must not fall below, when there is one. */
-const acceptedRegistryFloor = Effect.fnUntraced(function* (intent: RootUpdateIntent) {
-  const graph = yield* DesiredStateReader.graph;
-  const desired = desiredNodeForIntent(graph, intent);
-  if (desired === undefined) {
-    return Option.none<{ readonly version: string; readonly publisherBindingId: string }>();
-  }
+const acceptedRegistryFloor = Effect.fnUntraced(function* (intent: BoundUpdate) {
+  const { desired } = intent;
   const accepted = yield* acceptedResolutionRef({
     type: intent.type,
     name: desired.name,
@@ -407,7 +389,7 @@ const acceptedRegistryFloor = Effect.fnUntraced(function* (intent: RootUpdateInt
  * installing the version its source now offers.
  */
 const planResolvedTarget = Effect.fnUntraced(function* (args: {
-  readonly intent: RootUpdateIntent;
+  readonly intent: BoundUpdate;
   readonly reinstall: boolean;
   readonly ref: ExtensionRef;
   readonly versionRange: Option.Option<VersionRange>;
@@ -418,7 +400,7 @@ const planResolvedTarget = Effect.fnUntraced(function* (args: {
     Effect.fail(
       installRefused({
         category: "internal",
-        detail: `Registry resolved ${intent.target} as ${ref.type}, expected ${intent.type}`,
+        detail: `Registry resolved ${intent.fqn} as ${ref.type}, expected ${intent.type}`,
       }),
     );
 
@@ -452,9 +434,8 @@ const planResolvedTarget = Effect.fnUntraced(function* (args: {
     case "mcp-server": {
       if (ref.type !== "mcp-server") return yield* mismatch();
 
-      const graph = yield* DesiredStateReader.graph;
-      const desired = desiredNodeForIntent(graph, intent);
-      const localName = decodeExtensionNameSync(desired?.name ?? ref.server.name);
+      const { graph, desired } = intent;
+      const localName = decodeExtensionNameSync(desired.name);
       const conversion = yield* StepFailureConversion;
       const sourceKey = yield* settleMcpSourceIdentityFor(graph, ref, localName).pipe(
         Effect.mapError((cause) =>
@@ -518,9 +499,9 @@ const blockedCandidate = (context: TargetedUpdatePublicContext): BlockedUpdateCa
  */
 const blockedUndesiredPack = (intent: RootUpdateIntent): BlockedUpdateCandidate => ({
   outcome: "blocked",
-  name: `Update ${intent.target}`,
-  detail: `${intent.target} is not desired by this workspace`,
-  subject: intent.target,
+  name: `Update ${intent.fqn}`,
+  detail: `${intent.fqn} is not desired by this workspace`,
+  subject: intent.fqn,
   subjectType: intent.type,
   blockingClass: "precondition-unmet",
   reference: "not-desired",
@@ -528,7 +509,7 @@ const blockedUndesiredPack = (intent: RootUpdateIntent): BlockedUpdateCandidate 
 
 /** The outcome a held release settles into: preserve, or block with evidence. */
 const heldCandidate = Effect.fnUntraced(function* (args: {
-  readonly intent: RootUpdateIntent;
+  readonly intent: BoundUpdate;
   readonly evidence: ReleaseAgeEvidence;
   readonly evaluatedAt: string;
   readonly context?: TargetedUpdatePublicContext;
@@ -547,8 +528,8 @@ const heldCandidate = Effect.fnUntraced(function* (args: {
   if (Option.isSome(currentVersion)) {
     return {
       outcome: "preserved",
-      name: `Update ${args.intent.target}`,
-      description: `Preserve ${args.intent.target} until its selected release is eligible`,
+      name: `Update ${args.intent.fqn}`,
+      description: `Preserve ${args.intent.fqn} until its selected release is eligible`,
       subjectType: args.intent.type,
       releaseAge,
       ...(args.context === undefined ? {} : { targetedContext: args.context }),
@@ -556,9 +537,9 @@ const heldCandidate = Effect.fnUntraced(function* (args: {
   }
   return {
     outcome: "blocked",
-    name: `Update ${args.intent.target}`,
-    detail: `${args.intent.target}'s selected release is held by the minimum release age until ${args.evidence.eligibleAt}`,
-    subject: args.intent.target,
+    name: `Update ${args.intent.fqn}`,
+    detail: `${args.intent.fqn}'s selected release is held by the minimum release age until ${args.evidence.eligibleAt}`,
+    subject: args.intent.fqn,
     subjectType: args.intent.type,
     blockingClass: "policy-excluded",
     reference: "release-age-held",
@@ -569,47 +550,65 @@ const heldCandidate = Effect.fnUntraced(function* (args: {
 
 /** Settle a request that names one extension by its Registry identity. */
 const prepareTargeted = Effect.fnUntraced(function* (request: TargetedUpdateRequest) {
-  const intent = yield* Effect.fromResult(resolveRootUpdateIntent(request.source));
-
+  const target = yield* Effect.fromResult(resolveRootUpdateIntent(request.source));
+  const graph = yield* DesiredStateReader.graph;
+  const matches = desiredNodesForFqn(graph, target.fqn);
+  const [desired] = matches;
   let targetedContext: TargetedUpdateContext | undefined;
-  if (intent.type === "pack") {
-    const graph = yield* DesiredStateReader.graph;
-    if (desiredNodeForIntent(graph, intent) === undefined) {
-      return blockedUndesiredPack(intent);
-    }
+  if (target.type === "pack") {
+    if (desired === undefined) return blockedUndesiredPack(target);
+    if (matches.length > 1)
+      return yield* installRefused({
+        category: "conflict",
+        detail: `${target.fqn} identifies multiple Pack declarations.`,
+      });
   } else {
     targetedContext = yield* resolveTargetedUpdateContext({
-      target: { type: intent.type, name: intent.name, fqn: intent.target },
-      ...(Option.isNone(intent.versionRange) ? {} : { explicitRange: intent.versionRange.value }),
+      target: { type: target.type, name: target.name, fqn: target.fqn },
+      ...(Option.isNone(target.versionRange) ? {} : { explicitRange: target.versionRange.value }),
     });
     if (targetedContext.public.blocker !== undefined) {
       return blockedCandidate(targetedContext.public);
     }
   }
 
-  const releaseAgeEvaluation = yield* makeConfiguredReleaseAgeEvaluation();
-  const evaluatedAtText = DateTime.formatIso(releaseAgeEvaluation.evaluatedAt);
-  const source = yield* resolveSource(intent.source);
-  if (source.type !== "registry") {
+  // A root FQN names an existing configured binding. Resolving it again
+  // as an install source would silently substitute the default Registry.
+  if (
+    desired?.identity.authority !== "registry" ||
+    desired.identity.registry.endpoint === undefined
+  ) {
     return yield* installRefused({
-      category: "usage",
-      detail: "Root update requires a Registry FQN",
+      category: "conflict",
+      detail: `${target.fqn} is not bound to a configured Registry endpoint.`,
     });
   }
+  const intent: BoundUpdate = { ...target, desired, graph };
+  const { endpoint, sourceName } = desired.identity.registry;
+  const source: RegistrySource = {
+    type: "registry",
+    name: sourceName ?? endpoint.href,
+    location: endpoint,
+    owner: Option.some(intent.owner),
+  };
+  const releaseAgeEvaluation = evaluationForDesiredNode(
+    yield* makeConfiguredReleaseAgeEvaluation(),
+    desired,
+  );
+  const evaluatedAtText = DateTime.formatIso(releaseAgeEvaluation.evaluatedAt);
   const providers = yield* SourceHostProviders;
   const accepted = yield* acceptedRegistryFloor(intent);
-  const desired = desiredNodeForIntent(yield* DesiredStateReader.graph, intent);
   const durableRange = Option.orElse(intent.versionRange, () =>
     Option.fromUndefinedOr(
-      desired?.origins.find((origin) => origin.type === "settings")?.constraint,
+      desired.origins.find((origin) => origin.type === "settings")?.constraint,
     ).pipe(Option.map(decodeVersionRangeSync)),
   );
   const current = request.reinstall
     ? Option.map(
         yield* acceptedConfiguredResolution({
           type: intent.type,
-          name: desired?.name ?? intent.name,
-          ...(desired === undefined ? {} : { desired }),
+          name: desired.name,
+          desired,
           forceCanonical: true,
         }),
         ({ ref }) => ref,
@@ -674,7 +673,6 @@ const prepareTargeted = Effect.fnUntraced(function* (request: TargetedUpdateRequ
     !request.reinstall &&
     targetedContext !== undefined &&
     targetedContext.fingerprint === targetedContext.expectedFinalFingerprint &&
-    desired !== undefined &&
     intent.type === selected.ref.type
       ? yield* unchangedResolution({
           ref: selected.ref,
@@ -689,7 +687,7 @@ const prepareTargeted = Effect.fnUntraced(function* (request: TargetedUpdateRequ
   const plan: Plan<UpdateRequirements> = Option.isSome(unchanged)
     ? {
         _tag: "Plan",
-        name: `Update ${intent.target}`,
+        name: `Update ${intent.fqn}`,
         description: Option.none(),
         presentation: updatePresentation(intent.type),
         jobs: [
@@ -698,8 +696,8 @@ const prepareTargeted = Effect.fnUntraced(function* (request: TargetedUpdateRequ
             steps: [
               {
                 ...buildUnchangedUpdateStep(unchanged.value),
-                key: intent.target,
-                label: intent.target,
+                key: intent.fqn,
+                label: intent.fqn,
               },
             ],
           },
@@ -710,8 +708,8 @@ const prepareTargeted = Effect.fnUntraced(function* (request: TargetedUpdateRequ
           plan: yield* prepareAcquisitionPlan(
             {
               _tag: "Plan",
-              name: `Update ${intent.target}`,
-              description: Option.some(`Update pack-derived member ${intent.target}`),
+              name: `Update ${intent.fqn}`,
+              description: Option.some(`Update pack-derived member ${intent.fqn}`),
               jobs: [
                 {
                   concurrency: 1,
@@ -772,14 +770,14 @@ const requirePackMemberRef = (
     ? Effect.fail(
         installRefused({
           category: "internal",
-          detail: `Registry resolved ${intent.target} as an unexpected pack`,
+          detail: `Registry resolved ${intent.fqn} as an unexpected pack`,
         }),
       )
     : ref.type !== intent.type
       ? Effect.fail(
           installRefused({
             category: "internal",
-            detail: `Registry resolved ${intent.target} as ${ref.type}, expected ${intent.type}`,
+            detail: `Registry resolved ${intent.fqn} as ${ref.type}, expected ${intent.type}`,
           }),
         )
       : Effect.succeed(ref);
@@ -790,7 +788,7 @@ const requirePackMemberRef = (
  * targeted update never widens the intent the workspace expressed.
  */
 const planTargetedDirect = Effect.fnUntraced(function* (args: {
-  readonly intent: RootUpdateIntent;
+  readonly intent: BoundUpdate;
   readonly durableRange: Option.Option<VersionRange>;
   readonly reinstall: boolean;
   readonly ref: ExtensionRef;
@@ -811,7 +809,7 @@ const planTargetedDirect = Effect.fnUntraced(function* (args: {
   if (context === undefined) {
     return {
       ...settled,
-      name: `Update ${intent.target}`,
+      name: `Update ${intent.fqn}`,
       presentation: updatePresentation(intent.type),
     } satisfies Plan<UpdateRequirements>;
   }
@@ -856,22 +854,20 @@ const configuredAgentOperations = (
   });
 
 const prepareConfigured = Effect.fnUntraced(function* (request: ConfiguredUpdateRequest) {
+  const type = Option.fromUndefinedOr(request.selector?.resourceType);
   const nothingToAdvance = (message: string) =>
     ({
       outcome: "nothing-configured",
       message,
-      subjectType: Option.getOrElse(request.type, (): UpdateSubjectType => "mixed"),
+      subjectType: Option.getOrElse(type, (): UpdateSubjectType => "mixed"),
       planDescription: request.planDescription,
     }) satisfies NothingConfiguredUpdateCandidate;
 
-  const selection =
-    request.selector === undefined
-      ? ({ _tag: "All" } as const)
-      : yield* resolveConfiguredUpdateSelection(request.selector);
+  const selection = yield* resolveConfiguredUpdateSelection(request.selector);
   if (selection._tag === "NoMatch") return nothingToAdvance(selection.message);
   const names = selection._tag === "Names" ? selection.names : undefined;
   const result = yield* buildWorkspaceUpdatePlan({
-    type: request.type,
+    type,
     planName: request.planName,
     planDescription: request.planDescription,
     reinstall: request.reinstall === true,
@@ -887,11 +883,11 @@ const prepareConfigured = Effect.fnUntraced(function* (request: ConfiguredUpdate
   // interactive-only condition here as on the install routes.
   const plan = yield* prepareAcquisitionPlan(result.plan, request.reinstall === true);
   const execution = yield* prepareExecutionCandidate(plan, {
-    configuredAgentOperations: configuredAgentOperations(plan, request.type, names),
+    configuredAgentOperations: configuredAgentOperations(plan, type, names),
   });
   return {
     outcome: "planned",
-    subjectType: Option.getOrElse(request.type, (): UpdateSubjectType => "mixed"),
+    subjectType: Option.getOrElse(type, (): UpdateSubjectType => "mixed"),
     execution,
     skillCandidates: request.reinstall === true ? yield* collectSkillAcquisitions(plan, false) : [],
     ...(names === undefined ? {} : { selectedNames: names }),

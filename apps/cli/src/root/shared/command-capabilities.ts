@@ -16,7 +16,11 @@
  */
 
 import * as Context from "effect/Context";
-import { Param, Command } from "effect/cli";
+import * as Effect from "effect/Effect";
+import * as Predicate from "effect/Predicate";
+import type { OperationMode } from "@agentxm/workspace-kernel/operations";
+import { annotateInvocationTrace } from "../../cli-runtime/trace-invocation.js";
+import { Param, Command, CliError } from "effect/cli";
 
 import { previewFlag, yesFlag } from "../../cli-flags/index.js";
 
@@ -37,12 +41,6 @@ export type CommandInputResolution =
 /** An interactive-only trust condition a route can meet while applying. */
 export type CommandTrustCondition = "publisher-change";
 
-/** An executable mode a flag switches a command into. */
-export interface CommandMode {
-  readonly flag: string;
-  readonly effect: CommandEffect;
-}
-
 export interface CommandCapabilities {
   /** The command assesses its intended change without applying it under `--preview`. */
   readonly preview: boolean;
@@ -54,10 +52,9 @@ export interface CommandCapabilities {
   /** Trust conditions the command can meet; each requires interactive approval. */
   readonly trust: ReadonlyArray<CommandTrustCondition>;
   readonly inputs: CommandInputResolution;
-  /** The persistent state the default invocation changes when it applies. */
-  readonly effect: CommandEffect;
-  /** Flags that switch the default invocation into a different effect. */
-  readonly modes?: ReadonlyArray<CommandMode>;
+  /** A conditional effect leaves the default invocation read-only. */
+  readonly effect:
+    CommandEffect | { readonly when: string; readonly changes: Exclude<CommandEffect, "none"> };
 }
 
 /**
@@ -70,14 +67,40 @@ export const CommandCapabilitiesAnnotation: Context.Reference<CommandCapabilitie
     defaultValue: () => undefined,
   });
 
+/** Only accepted command inputs can select an execution mode. */
+export class SelectedCommandMode extends Context.Service<SelectedCommandMode, OperationMode>()(
+  "axm.sh/cli/SelectedCommandMode",
+) {}
+
+const enabled = (input: unknown, key: string) =>
+  Predicate.hasProperty(input, key) && input[key] === true;
+
 export const withCommandCapabilities =
   (capabilities: CommandCapabilities) =>
   <Name extends string, Input, ContextInput, E, R>(
     self: Command.Command<Name, Input, ContextInput, E, R>,
-  ): Command.Command<Name, Input, ContextInput, E, R> =>
-    Command.annotate(self, CommandCapabilitiesAnnotation, capabilities).pipe(
-      Command.provideSync(CommandCapabilitiesAnnotation, capabilities),
-    );
+  ) => {
+    const { effect, preview } = capabilities;
+    const conditional = typeof effect === "object";
+    const changes = (input: Input) =>
+      conditional ? enabled(input, effect.when) : effect !== "none";
+    const previews = (input: Input) => preview && enabled(input, "preview");
+    const declared = Command.annotate(self, CommandCapabilitiesAnnotation, capabilities);
+    const validated =
+      conditional && preview
+        ? Command.validate(declared, (input) =>
+            previews(input) && !changes(input)
+              ? Effect.fail(
+                  new CliError.ValidationError({ message: `--preview requires --${effect.when}` }),
+                )
+              : Effect.void,
+          )
+        : declared;
+    return Command.provideEffect(validated, SelectedCommandMode, (input) => {
+      const mode = previews(input) ? "preview" : changes(input) ? "apply" : "query";
+      return annotateInvocationTrace({ "axm.operation.mode": mode }).pipe(Effect.as(mode));
+    });
+  };
 
 const readCommandCapabilities = (command: Command.Command.Any): CommandCapabilities | undefined =>
   Context.get(command.annotations, CommandCapabilitiesAnnotation);
@@ -107,7 +130,6 @@ export const directWriteCapabilities = (
   effect: Exclude<CommandEffect, "none">,
   options: {
     readonly inputs?: CommandInputResolution;
-    readonly modes?: ReadonlyArray<CommandMode>;
   } = {},
 ): CommandCapabilities => ({
   preview: false,
@@ -115,7 +137,6 @@ export const directWriteCapabilities = (
   trust: [],
   inputs: options.inputs ?? "explicit",
   effect,
-  ...(options.modes === undefined ? {} : { modes: options.modes }),
 });
 
 /** A command that assesses under `--preview` and confirms nothing in advance. */

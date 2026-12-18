@@ -4,17 +4,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import { ExtensionListItemSchema } from "./inventory-document.js";
-import {
-  ExtensionInventoryDocumentSchema,
-  ListExtensions,
-  ListKnowledge,
-  listSkills,
-  listSubagents,
-  listRules,
-  listHooks,
-  listPacks,
-  listMcpServers,
-} from "./index.js";
+import { ExtensionInventoryDocumentSchema, ListExtensions, listByType } from "./index.js";
 import {
   AUTHORING_TYPES,
   makeAuthoredExtensionFixture,
@@ -26,7 +16,7 @@ export const specification = defineSpecification({
   requirement: "cli/inventories/use-one-item-and-envelope-contract",
   title: "Extension inventories share item identity, source, and management fields",
   statement:
-    "Root and typed extension inventories shall share a schema-backed item core identifying type, local name, scope, optional fully qualified identity and version, flat management, installation, activation, structured source, separate configured and observed agent associations, and explicit inspection state with detailed findings only when requested, and an envelope with filter, selected and total counts, and management counts, while retaining type-specific facts and omitting superseded identity, classification, source-type, and internal-origin fields.",
+    "Root and typed extension inventories shall share a schema-backed item core identifying type, local name, scope, optional fully qualified identity and version, flat management, installation, activation, structured source, distinct logical agent identities for each of the configured and observed associations irrespective of discovery multiplicity, and explicit inspection state with detailed findings only when requested, and an envelope with filter, selected and total counts, and management counts, while retaining type-specific facts and omitting superseded identity, classification, source-type, and internal-origin fields.",
   class: "functional",
   role: "interface",
   goals: ["workspace-intent-fidelity", "machine-automation"],
@@ -44,30 +34,11 @@ describe("Shared inventory contract", () => {
   for (const type of AUTHORING_TYPES) {
     it.effect(`root and ${type} lists share their core`, () => {
       const fixture = makeAuthoredExtensionFixture(type);
-      const readTyped = () =>
-        Effect.gen(function* () {
-          switch (type) {
-            case "skill":
-              return (yield* listSkills({})).document;
-            case "subagent":
-              return (yield* listSubagents({})).document;
-            case "rule":
-              return (yield* listRules({})).document;
-            case "hook":
-              return (yield* listHooks({})).document;
-            case "pack":
-              return (yield* listPacks({})).document;
-            case "mcp-server":
-              return (yield* listMcpServers({})).document;
-            case "knowledge":
-              return (yield* ListKnowledge.query({})).document;
-          }
-        });
       return fixture
         .provide(
           Effect.gen(function* () {
-            const root = (yield* ListExtensions.query({ filter: "all" })).document;
-            const typed = yield* readTyped();
+            const root = yield* ListExtensions.query({ filter: "all" });
+            const typed = yield* listByType({ type });
             for (const document of [root, typed]) {
               expect(
                 Schema.decodeUnknownSync(ExtensionInventoryDocumentSchema)(document),
@@ -103,7 +74,7 @@ describe("Shared inventory contract", () => {
                   expect(item).not.toHaveProperty(oldKey);
               }
             }
-            expect(typed.items[0]?.fqn).toBe(root.items[0]?.fqn);
+            expect(Schema.decodeUnknownSync(ExtensionInventoryDocumentSchema)(root)).toEqual(typed);
             expect(fixture.requests).toEqual([]);
           }),
         )
@@ -128,7 +99,7 @@ describe("Shared inventory contract", () => {
       return fixture
         .provide(
           Effect.gen(function* () {
-            const { document } = yield* listSkills({});
+            const document = yield* listByType({ type: "skill" });
             expect(document.items).toEqual([
               expect.objectContaining({
                 name: "review",

@@ -12,11 +12,15 @@
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import {
+  forgeCloneUrl,
   isForgePrefix,
+  parseForgeBrowserUrl,
   parseForgeCoordinate,
   type ForgeCoordinate,
   type ForgePrefix,
 } from "./forge-grammar.js";
+import type { GitSource, HttpSource, LocalSource } from "./types.js";
+import { httpSourceKind } from "./http-artifact.js";
 import type { VersionRange } from "../version-constraints/version-constraints.js";
 import type { ExtensionName, ExtensionType, ExtensionTypePlural } from "../extensions/common.js";
 import type { Handle } from "../extensions/handle.js";
@@ -68,7 +72,7 @@ type SlashPattern = {
 type FilePathPattern = { readonly pattern: "file-path-pattern"; readonly path: string };
 
 /** A shorthand prefixed input: `<prefix>:...` where prefix is a known source provider. */
-export type ShorthandInput = {
+type ShorthandInput = {
   readonly pattern: "shorthand-input";
   readonly prefix: ForgePrefix;
   readonly remainingInput: string;
@@ -222,4 +226,123 @@ export const parseInputPattern = (input: string): Option.Option<InputParseResult
   }
 
   return Option.none();
+};
+
+/** Self-describing source locators need no workspace or Registry lookup. */
+export type ExternalLocatorPattern = Extract<
+  InputPattern,
+  {
+    readonly pattern:
+      "shorthand-input" | "slash-pattern" | "git-scp-address" | "url-input" | "file-path-pattern";
+  }
+>;
+
+const decodeFragment = Option.liftThrowable(decodeURIComponent);
+
+const fragmentRef = (fragment: string): Option.Option<string> => {
+  const raw = fragment.startsWith("#") ? fragment.slice(1) : fragment;
+  return raw === "" ? Option.none() : Option.orElseSome(decodeFragment(raw), () => raw);
+};
+
+const forgeSource = (coordinate: ForgeCoordinate): GitSource => ({
+  type: "git",
+  url: forgeCloneUrl(coordinate),
+  ref: coordinate.ref,
+  subPath: coordinate.subPath,
+});
+
+const parseUrl = Option.liftThrowable((href: string) => new URL(href));
+
+const urlSource = (url: URL): Result.Result<GitSource | HttpSource, string> => {
+  if (!url.hostname || !["https:", "ssh:", "git:"].includes(url.protocol))
+    return Result.fail(`Unsupported Git clone URL "${url.href}": expected https, ssh, or git`);
+  const bare = new URL(url.href);
+  bare.hash = "";
+  const kind = httpSourceKind(url);
+  if (kind !== undefined) {
+    const fragment = url.hash.slice(1);
+    if (fragment === "") return Result.succeed({ type: "http", url: bare, kind });
+    if (
+      !fragment.startsWith("skill=") &&
+      !(kind === "archive" && fragment.startsWith("extension="))
+    )
+      return Result.fail(
+        kind === "archive"
+          ? "HTTP archive fragments must select extension=<name-or-path>"
+          : "HTTP source fragments must select skill=<name>",
+      );
+    const entry = decodeFragment(fragment.slice(fragment.indexOf("=") + 1));
+    if (Option.isNone(entry)) return Result.fail("Invalid HTTP extension selector");
+    if (entry.value === "") return Result.fail("HTTP extension selector cannot be empty");
+    return Result.succeed({ type: "http", url: bare, kind, entry: entry.value });
+  }
+  if (url.hash.startsWith("#axm:")) {
+    const selection = new URLSearchParams(url.hash.slice("#axm:".length));
+    const path = selection.get("path");
+    const ref = selection.get("ref");
+    if (
+      path === null ||
+      /^[A-Za-z]:/u.test(path) ||
+      path.includes("\\") ||
+      path.split("/").some((part) => part === "" || part === "." || part === "..") ||
+      selection.getAll("path").length !== 1 ||
+      selection.getAll("ref").length > 1 ||
+      ref === "" ||
+      [...selection.keys()].some((key) => key !== "path" && key !== "ref")
+    )
+      return Result.fail("Invalid repository-relative Git package selector");
+    return Result.succeed({
+      type: "git",
+      url: bare,
+      subPath: Option.some(path),
+      ref: Option.fromNullishOr(ref),
+    });
+  }
+  const parsed = parseForgeBrowserUrl(url);
+  return Result.succeed(
+    Option.isSome(parsed)
+      ? {
+          ...forgeSource(parsed.value),
+          ref: Option.orElse(parsed.value.ref, () => fragmentRef(url.hash)),
+        }
+      : { type: "git", url: bare, ref: fragmentRef(url.hash), subPath: Option.none() },
+  );
+};
+
+/**
+ * Decode a self-describing locator once, retaining all fields that narrow
+ * package selection. Transport access checks belong to the acquiring host.
+ */
+export const parseExternalLocator = (
+  pattern: ExternalLocatorPattern,
+): Result.Result<GitSource | HttpSource | LocalSource, string> => {
+  switch (pattern.pattern) {
+    case "shorthand-input": {
+      const parsed = parseForgeCoordinate(pattern.prefix, pattern.remainingInput);
+      return Result.isSuccess(parsed)
+        ? Result.succeed(forgeSource(parsed.success))
+        : Result.fail(
+            `Invalid provider shorthand "${pattern.prefix}:${pattern.remainingInput}": ${parsed.failure.reason}`,
+          );
+    }
+    case "slash-pattern":
+      return Result.succeed(forgeSource(pattern.coordinate));
+    case "git-scp-address": {
+      const index = pattern.path.lastIndexOf("#");
+      const path = index < 0 ? pattern.path : pattern.path.slice(0, index);
+      const url = parseUrl(`ssh://${pattern.user}@${pattern.host}/${path}`);
+      return Option.isNone(url)
+        ? Result.fail("Invalid SCP-style Git address")
+        : Result.succeed({
+            type: "git",
+            url: url.value,
+            ref: index < 0 ? Option.none() : fragmentRef(pattern.path.slice(index + 1)),
+            subPath: Option.none(),
+          });
+    }
+    case "url-input":
+      return urlSource(pattern.url);
+    case "file-path-pattern":
+      return Result.succeed({ type: "local", path: pattern.path });
+  }
 };

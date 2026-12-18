@@ -29,7 +29,7 @@ import {
   OperationRefused,
 } from "@agentxm/workspace-kernel/operations";
 import { HttpArtifactSnapshotSchema } from "@agentxm/extension-model/unstable/sources/http-artifact";
-import { selectAcrossSourceTypes, selectInstallRefs } from "./selection.js";
+import { selectAcrossSourceTypes, selectInstallNames, selectInstallRefs } from "./selection.js";
 import { decodeRegistryEndpointSync } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
 
 const localRef = (value: string) => {
@@ -116,6 +116,29 @@ const source = "/fixture/source";
 const unattended = { all: false, nonInteractive: true } as const;
 
 describe("install source selection", () => {
+  it.effect("deduplicates selectors in request order when the locator names no package", () =>
+    Effect.gen(function* () {
+      const names = yield* selectInstallNames("skill", undefined, ["review", "draft-*", "review"]);
+      expect(names).toEqual(["review", "draft-*"]);
+    }),
+  );
+
+  it.effect(
+    "selectors can confirm a named package once or exclude it, without adding siblings",
+    () =>
+      Effect.gen(function* () {
+        const select = (selectors: ReadonlyArray<string>) =>
+          selectInstallNames("skill", "review", selectors);
+        expect(yield* select([])).toEqual(["review"]);
+        expect(yield* select(["draft", "rev*", "*ew"])).toEqual(["review"]);
+        const failure = yield* Effect.flip(select(["draft", "inspect-*"]));
+        expect(failure).toMatchObject({
+          category: "not_found",
+          detail: expect.stringContaining("review"),
+        });
+      }),
+  );
+
   it.effect("selects native MCP declarations by their upstream name or exact package path", () =>
     Effect.gen(function* () {
       const local = {

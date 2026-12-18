@@ -95,6 +95,7 @@ import {
   SettingsParseError,
   SettingsWriteError,
   RuntimeIgnoreWriteError,
+  InstallationPresenceUnknown,
   SubagentScanFailed,
   SupersededCanonicalRemovalFailed,
   SymlinkCreationError,
@@ -425,6 +426,9 @@ const representatives: Representatives = {
   ],
   WorkspaceSourceInvalid: [
     new WorkspaceSourceInvalid({ source: "workspace:x", detail: "missing manifest" }),
+  ],
+  InstallationPresenceUnknown: [
+    new InstallationPresenceUnknown({ type: "skill", extensionName: "review" }),
   ],
   SubagentScanFailed: [new SubagentScanFailed({ agentName: "claude-code", cause: ioCause })],
   MaterializedTreeInvalid: [

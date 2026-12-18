@@ -1,9 +1,7 @@
-export type { OutputFormat } from "./output-mode.js";
 export { LogEventSchema } from "../screen/machine-events.js";
 export { JsonErrorEnvelopeSchema } from "./json-envelope.js";
 export { toJsonHelpDoc, type JsonHelpDoc } from "./json-help-doc.js";
 export { processOutcome } from "./process-outcome.js";
-export { hasExplicitJsonFlag, hasPlainFlag, resolveFormatFromArgv } from "./resolve-format.js";
 export { classifyError } from "./handle-error.js";
 export { ResolvePlanInteractionLive } from "./resolve-plan-interaction-live.js";
 export { InstallSelectionLive } from "./extension-selection-interaction-live.js";

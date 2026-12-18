@@ -40,21 +40,20 @@ export const targetedUpdateRequest = (args: {
 /** `axm <type> update`: sweep the configured entries, optionally narrowed. */
 export const configuredUpdateRequest = (args: {
   readonly type?: WorkspaceUpdatableType;
-  /** `--name` filters the sweep is narrowed by; requires `type`. */
+  /** Positional filters narrow the sweep within one type. */
   readonly nameFilters?: ReadonlyArray<string>;
   readonly planName?: string;
   readonly planDescription?: string;
   readonly reinstall?: boolean;
 }): UpdateRequest => ({
   kind: "configured",
-  type: Option.fromUndefinedOr(args.type),
-  ...(args.nameFilters === undefined || args.type === undefined
+  ...(args.type === undefined
     ? {}
     : {
         selector: {
           resourceType: args.type,
           source: Option.none<string>(),
-          nameFilters: args.nameFilters,
+          nameFilters: args.nameFilters ?? [],
         },
       }),
   planName: args.planName ?? "Update extensions",

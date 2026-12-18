@@ -89,12 +89,14 @@ for (const [filter, state] of [
         Effect.gen(function* () {
           const before = fixture.snapshot();
           const result = yield* ListExtensions.query({ filter });
-          expect(result.document).toMatchObject({
+          expect(result).toMatchObject({
             filter,
             count: state.matches.includes(filter) ? 1 : 0,
             coverage: { eligible: 1, checked: 1, unknown: 0, notApplicable: 0 },
           });
-          for (const item of result.document.items) {
+          for (const item of result.items) {
+            if (item.assessment.state !== "archived" && item.assessment.state !== "deprecated")
+              throw new Error("Expected an assessed lifecycle match");
             if (state.archived) {
               expect(item.assessment.archival?.message).toBe(archival.message);
               expect(
@@ -134,15 +136,19 @@ it.effect(
       .provide(
         Effect.gen(function* () {
           const [archived, deprecated] = yield* evaluate;
-          expect(archived.items[0]?.assessment.archival?.message).toBe(archival.message);
-          expect(deprecated.items[0]?.assessment.deprecation?.message).toBe(deprecation.message);
+          expect(archived.items).toMatchObject([
+            { assessment: { archival: { message: archival.message } } },
+          ]);
+          expect(deprecated.items).toMatchObject([
+            { assessment: { deprecation: { message: deprecation.message } } },
+          ]);
           expect(fixture.requests).toHaveLength(1);
           fixture.publish({ versions, deprecation });
           const [available, stillDeprecated] = yield* evaluate;
           expect(available.items).toEqual([]);
-          expect(stillDeprecated.items[0]?.assessment.deprecation?.message).toBe(
-            deprecation.message,
-          );
+          expect(stillDeprecated.items).toMatchObject([
+            { assessment: { deprecation: { message: deprecation.message } } },
+          ]);
           expect(fixture.requests).toHaveLength(2);
         }),
       )

@@ -48,7 +48,8 @@ import type {
 } from "@agentxm/extension-model/unstable/sources/types";
 import { acquiredExtensionDisplayPath, type ExtensionPathSource } from "./extension-paths.js";
 import { acquiredRootDisplayPath } from "./display-paths.js";
-import { canonicalSourceLocator } from "./source-locator.js";
+import { gitDeclarationContains } from "@agentxm/extension-model/unstable/sources/forge-grammar";
+import { canonicalSourceLocator, decodeSourceLocator } from "./source-locator.js";
 import type { LockEntryByType } from "./entry-accessors.js";
 
 /** Failure of the caller-supplied configured-source lookup. */
@@ -676,24 +677,13 @@ export const lockEntryToSourceParams = (entry: LockEntry): SourceParams => {
 
 /** Whether a declaration locator denotes the accepted source, however the locator spells it. */
 export const lockEntryMatchesSourceLocator = (entry: LockEntry, locator: string): boolean => {
-  const canonical = canonicalSourceLocator(locator);
-  if (printSourceParams(lockEntryToSourceParams(entry)) === canonical) return true;
-  if (!isGitLockEntry(entry)) return false;
-  // A declaration can select a named member from any containing source view.
-  // Keep repository and revision exact while comparing the accepted path's ancestors.
-  const segments = (entry.source.path ?? "")
-    .split("/")
-    .filter((part) => part !== "" && part !== ".");
-  return Array.from({ length: segments.length + 1 }, (_, length) =>
-    length === 0 ? Option.none<string>() : Option.some(segments.slice(0, length).join("/")),
-  ).some(
-    (subPath) =>
-      printSourceParams({
-        type: "git",
-        url: entry.source.url,
-        ref: Option.fromUndefinedOr(entry.source.revision),
-        subPath,
-      }) === canonical,
+  if (!isGitLockEntry(entry))
+    return printSourceParams(lockEntryToSourceParams(entry)) === canonicalSourceLocator(locator);
+  const declared = decodeSourceLocator(locator);
+  return (
+    Option.isSome(declared) &&
+    declared.value.type === "git" &&
+    gitDeclarationContains(declared.value, lockEntrySource(entry))
   );
 };
 

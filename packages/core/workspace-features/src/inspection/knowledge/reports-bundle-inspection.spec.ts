@@ -19,7 +19,7 @@ export const specification = defineSpecification({
   boundary: "platform",
   methods: ["example"],
   derivedFrom: [
-    "packages/core/workspace-features/src/inspection/knowledge/list-knowledge.ts",
+    "packages/core/workspace-features/src/inspection/inventory-document.ts",
     "apps/cli-e2e/src/knowledge.e2e.test.ts",
   ],
   supersedes: [],

@@ -62,7 +62,7 @@ import { makeExtensionConstraintInvariantFact } from "@agentxm/workspace-kernel/
 import {
   evaluateSourceAuthority,
   type HeldReleasePolicy,
-  type PackMemberRangeResolver,
+  type PackMemberSelection,
   type SourceAuthorityBlockedFact,
   type WorkspacePackDependencyResolver,
 } from "@agentxm/workspace-kernel/resolution";
@@ -435,31 +435,36 @@ const packMemberEffectiveConstraint = (
   ]);
 };
 
-const packMemberRangeResolver =
-  (pack: PackRef, graph: DesiredStateGraph): PackMemberRangeResolver =>
-  ({ type, name, declared }) =>
-    Result.map(packMemberEffectiveConstraint(pack, graph, { type, name, declared }), (effective) =>
-      Option.getOrElse(effective.range, () => declared),
-    );
+/** Establish the complete member selection before looking up any release. */
+const selectPackMembers = (pack: PackRef, graph: DesiredStateGraph) => {
+  const conflicts: DesiredConstraintConflict[] = [];
+  const members = new Map<string, PackMemberSelection>();
+  for (const [fqn, declaration] of Object.entries(pack.pack.dependencies)) {
+    const member = parseExtensionFqnParts(fqn);
+    if (member === undefined || member.type === "pack") continue;
+    const declared = packMemberVersionRange(declaration);
+    const effective = packMemberEffectiveConstraint(pack, graph, {
+      type: member.type,
+      name: member.name,
+      declared,
+    });
+    if (Result.isFailure(effective)) {
+      conflicts.push(effective.failure);
+    } else {
+      members.set(fqn, {
+        range: Option.getOrElse(effective.success.range, () => declared),
+        node: graph.nodes.find((node) => node.type === member.type && node.name === member.name),
+      });
+    }
+  }
+  return { conflicts, members };
+};
 
 /** Every declared member of this Pack whose effective constraint is a conflict. */
 export const packMemberConflicts = (
   pack: PackRef,
   graph: DesiredStateGraph,
-): ReadonlyArray<DesiredConstraintConflict> => {
-  const memberRange = packMemberRangeResolver(pack, graph);
-  return Object.entries(pack.pack.dependencies).flatMap(([fqn, declaration]) => {
-    const member = parseExtensionFqnParts(fqn);
-    if (member === undefined || member.type === "pack") return [];
-    const selected = memberRange({
-      type: member.type,
-      owner: member.owner,
-      name: member.name,
-      declared: packMemberVersionRange(declaration),
-    });
-    return Result.isFailure(selected) ? [selected.failure] : [];
-  });
-};
+): ReadonlyArray<DesiredConstraintConflict> => selectPackMembers(pack, graph).conflicts;
 
 /**
  * Whether a release the minimum release age holds back may preserve the
@@ -595,7 +600,7 @@ const selectWithinAuthority = Effect.fnUntraced(function* (
   // Members are selected within the proposed graph's effective constraints;
   // a member no version can satisfy blocks the Pack before anything resolves.
   const proposedGraph = intent.desiredGraph ?? (yield* readProposedGraph([intent.packToInstall]));
-  const conflicts = packMemberConflicts(intent.packToInstall, proposedGraph);
+  const { conflicts, members } = selectPackMembers(intent.packToInstall, proposedGraph);
   if (conflicts.length > 0) {
     return { kind: "constraint-blocked", conflicts } satisfies PackGraphSelection;
   }
@@ -605,7 +610,7 @@ const selectWithinAuthority = Effect.fnUntraced(function* (
     sources,
     releaseAgeEvaluation: intent.releaseAgeEvaluation,
     workspaceResolver: authority.workspaceResolver,
-    memberRange: packMemberRangeResolver(intent.packToInstall, proposedGraph),
+    members,
     ...(intent.dependencyResolver === undefined
       ? {}
       : { dependencyResolver: intent.dependencyResolver }),

@@ -12,6 +12,7 @@ import {
   type ProjectionOutputPostureValue,
 } from "@agentxm/workspace-kernel/projection";
 import { ReleaseAgePosture } from "@agentxm/workspace-kernel/resolution";
+import { TraceInvocation } from "../cli-runtime/trace-invocation.js";
 import { OperationExitLive } from "../cli-runtime/index.js";
 import { runCommand } from "../app.js";
 import * as runtime from "../runtime.js";
@@ -121,14 +122,20 @@ it.live.each(routes)("dispatches each independent policy through $route", ({ rou
         ];
         // A domain refusal is evidence only for dispatch. Owned behavioral specifications
         // exercise the real holdback, replacement and deletion decisions separately.
-        const result = yield* runCommand(argv, true).pipe(
+        const modes = new Set<string>();
+        const result = yield* runCommand(argv).pipe(
           Effect.result,
+          Effect.provideService(TraceInvocation, (facts) => {
+            const mode = facts["axm.operation.mode"];
+            if (mode !== undefined && mode !== "unresolved") modes.add(mode);
+          }),
           Effect.provide(Layer.mergeAll(screen.layer, TelemetryClientTest, OperationExitLive)),
           Effect.provideService(
             ConfigProvider.ConfigProvider,
             ConfigProvider.fromEnv({ env: { AXM_USER_HOME: home.applicationHome } }),
           ),
         );
+        expect([...modes], argv.join(" ")).toEqual(["preview"]);
         if (result._tag === "Success") {
           const wire = Schema.decodeUnknownSync(
             Schema.fromJsonString(Schema.Struct({ ok: Schema.Boolean })),

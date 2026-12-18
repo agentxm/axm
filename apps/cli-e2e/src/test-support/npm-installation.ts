@@ -21,8 +21,8 @@ export const stageNpmInstallation = (root: string, binary: string) => {
     "dist/src/npm-launcher.js",
     "dist/src/version.js",
     "dist/src/screen/streams.js",
-    "dist/src/cli-runtime/resolve-format.js",
-    "dist/src/cli-flags/argv-boolean.js",
+    "dist/src/cli-flags/startup-controls.js",
+    "dist/src/cli-flags/resolve-verbosity.js",
   ]) {
     const to = path.join(wrapper, file);
     fs.mkdirSync(path.dirname(to), { recursive: true });

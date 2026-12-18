@@ -520,70 +520,75 @@ layer(NodeServices.layer, { excludeTestServices: true })((it) => {
   });
 
   describe("LocalRegistryClient.discoverPackages", () => {
-    /** Helper to create an index with packages on the latest version. */
-    const makeCompatibleIndex = (
-      overrides: TestIndexOverrides & {
-        packages?: ReadonlyArray<CompanionPackage>;
-      },
-    ): ExtensionIndex => {
-      const { packages, ...rest } = overrides;
-      return makeIndex({
-        ...rest,
-        versions: [
-          makeVersionEntry({
-            ...(packages ? { packages } : {}),
-          }),
-        ],
-      });
-    };
-
-    it.effect("package and extension attestations produce official result", () => {
-      const registryRoot = makeRegistryDir();
-      const nextSkillDir = nodePath.join(registryRoot, "extensions", "@vercel", "skills", "nextjs");
-
-      return Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        yield* fs.makeDirectory(nextSkillDir, { recursive: true });
-        yield* fs.writeFileString(
-          nodePath.join(nextSkillDir, "index.json"),
-          JSON.stringify(
-            makeCompatibleIndex({
-              owner: "@vercel",
-              name: "nextjs",
-              description: "Next.js support",
-              packages: [companionPackage("pkg:npm/next")],
-            }),
-          ),
+    it.effect(
+      "both attestations use the same matching release behind withdrawn and incompatible releases",
+      () => {
+        const registryRoot = makeRegistryDir();
+        const nextSkillDir = nodePath.join(
+          registryRoot,
+          "extensions",
+          "@vercel",
+          "skills",
+          "nextjs",
         );
 
-        const client = yield* makeLocalClient(registryRoot);
-        const result = yield* client.discoverPackages({
-          packages: [
-            {
-              purl: makeDetectedPackage("npm", "next"),
-              version: "14.0.0",
-              declaredExtensions: [
-                agentExtensionRecommendation({
-                  ref: "@vercel/skills/nextjs",
-                  versionRange: "^1.0.0",
-                }),
-              ],
-            },
-          ],
-        });
+        return Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          yield* fs.makeDirectory(nextSkillDir, { recursive: true });
+          yield* fs.writeFileString(
+            nodePath.join(nextSkillDir, "index.json"),
+            JSON.stringify(
+              makeIndex({
+                owner: "@vercel",
+                name: "nextjs",
+                description: "Next.js support",
+                versions: [
+                  {
+                    ...makeVersionEntry({ version: "1.1.0" }),
+                    yankedAt: DateTime.makeUnsafe("2025-01-02T00:00:00Z"),
+                  },
+                  makeVersionEntry({ version: "2.0.0" }),
+                  makeVersionEntry({
+                    version: "1.0.0",
+                    packages: [companionPackage("pkg:npm/next")],
+                  }),
+                ],
+              }),
+            ),
+          );
 
-        expect(result.results).toHaveLength(1);
-        expect(at(result.results, 0).extensions).toHaveLength(1);
-        expect(at(at(result.results, 0).extensions, 0).official).toBe(true);
-        expect(at(at(result.results, 0).extensions, 0).attestedBy).toEqual([
-          "package",
-          "extension",
-        ]);
-      }).pipe(
-        Effect.ensuring(
-          Effect.sync(() => rmSync(registryRoot, { recursive: true })).pipe(Effect.ignore),
-        ),
-      );
-    });
+          const client = yield* makeLocalClient(registryRoot);
+          const result = yield* client.discoverPackages({
+            packages: [
+              {
+                purl: makeDetectedPackage("npm", "next"),
+                version: "14.0.0",
+                declaredExtensions: [
+                  agentExtensionRecommendation({
+                    ref: "@vercel/skills/nextjs",
+                    versionRange: "^1.0.0",
+                  }),
+                ],
+              },
+            ],
+          });
+
+          expect(result.results).toHaveLength(1);
+          expect(at(result.results, 0).extensions).toHaveLength(1);
+          expect(at(at(result.results, 0).extensions, 0)).toMatchObject({
+            official: true,
+            extension: { resolution: { type: "registry", version: "1.0.0" } },
+          });
+          expect(at(at(result.results, 0).extensions, 0).attestedBy).toEqual([
+            "package",
+            "extension",
+          ]);
+        }).pipe(
+          Effect.ensuring(
+            Effect.sync(() => rmSync(registryRoot, { recursive: true })).pipe(Effect.ignore),
+          ),
+        );
+      },
+    );
   });
 });

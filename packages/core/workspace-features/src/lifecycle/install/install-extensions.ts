@@ -119,6 +119,7 @@ import {
 } from "@agentxm/workspace-kernel/sources";
 import {
   selectAcrossSourceTypes,
+  selectInstallNames,
   selectInstallRefs,
   type InstallSelectionFailure,
   type InstallSelectionRequest,
@@ -258,7 +259,6 @@ const combineTypePlans = (
 const parseSourceInstallRequest = (
   type: SourceInstallType,
   source: string,
-  names: ReadonlyArray<string>,
 ): Effect.Effect<
   ParsedInstallRequest,
   OperationRefused | Config.ConfigError,
@@ -267,7 +267,7 @@ const parseSourceInstallRequest = (
   switch (type) {
     case "skill":
     case "subagent":
-      return parseLocatorInstallRequest(type, { source, names });
+      return parseLocatorInstallRequest(type, source);
     case "hook":
     case "rule":
     case "knowledge":
@@ -312,8 +312,14 @@ const openSourceInstall = <T extends SourceInstallType>(
   request: InstallExtensionsRequest,
 ) =>
   Effect.gen(function* () {
-    const parsedSource = yield* parseSourceInstallRequest(type, source, selectors);
-    const names = selectors.length > 0 ? selectors : parsedSource.names;
+    const parsedSource = yield* parseSourceInstallRequest(type, source);
+    const names = yield* selectInstallNames(type, parsedSource.names[0], selectors).pipe(
+      // A missing source takes precedence over a mismatched selector. Keep
+      // the existence probe deferred on successful, already satisfied repeats.
+      Effect.tapError(() =>
+        parsedSource.probe === undefined ? Effect.void : Effect.asVoid(parsedSource.probe),
+      ),
+    );
     const parsed = { ...parsedSource, names };
     const selection = installSelection(type, source, names, request);
     const { discovered, resolveSelected } = yield* openInstallCandidates(
@@ -380,8 +386,11 @@ const openTypeChoice = (
           ...(request.nativeOauth === undefined ? {} : { nativeOauth: request.nativeOauth }),
         });
         const sourceRequest = yield* resolveMcpServerSourceRequest(parsed);
-        const implicitSelectors = Option.toArray(parsed.serverName);
-        const effectiveSelectors = selectors.length > 0 ? selectors : implicitSelectors;
+        const effectiveSelectors = yield* selectInstallNames(
+          type,
+          Option.getOrUndefined(parsed.serverName),
+          selectors,
+        );
         const selectedNames =
           effectiveSelectors.length > 0
             ? effectiveSelectors
@@ -423,8 +432,11 @@ const openTypeChoice = (
       case "pack": {
         const parsed = yield* parsePackInstallRequest(source);
         const sourceRequest = yield* resolvePackSourceRequest(parsed);
-        const effectiveSelectors =
-          selectors.length > 0 ? selectors : Option.toArray(sourceRequest.packName);
+        const effectiveSelectors = yield* selectInstallNames(
+          type,
+          Option.getOrUndefined(sourceRequest.packName),
+          selectors,
+        );
         const selection = installSelection(type, source, effectiveSelectors, request);
         const { discovered, resolveSelected, accepted } = yield* openInstallCandidates(
           selection,
@@ -822,6 +834,17 @@ const selectInstallExtensions: (
         ),
     });
 
+    if (
+      type !== "locator" &&
+      installableExtensionTypes.some(
+        (candidate) =>
+          candidate !== type && installSelectorsFor(request.selectors, candidate).length > 0,
+      )
+    )
+      return yield* installRefused({
+        category: "usage",
+        detail: `The selected ${type} source cannot be combined with selectors for another extension type.`,
+      });
     const hasMcpOnlyInput =
       Option.isSome(request.localName) ||
       request.bind.length > 0 ||

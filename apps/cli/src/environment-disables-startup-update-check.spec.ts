@@ -103,20 +103,23 @@ describe("Startup update suppression", () => {
             return yield* (yield* client.get("https://command.example.test/required-operation"))
               .text;
           });
-          const response = yield* withUpdateCheck(command, {
-            localVersion: "1.0.0",
-            inputs: {
-              args: ["list"],
-              isJsonOutput: json,
-              isNonInteractive: nonInteractive,
-              isStderrTTY: tty,
-              isAgentSession: agent,
+          const response = yield* withUpdateCheck(
+            (start) =>
+              start({
+                route: ["list"],
+                isJsonOutput: json,
+                isNonInteractive: nonInteractive,
+                isStderrTTY: tty,
+                isAgentSession: agent,
+              }).pipe(Effect.andThen(command)),
+            {
+              localVersion: "1.0.0",
+              printNotification: (message) =>
+                Effect.sync(() => {
+                  notices.push(message);
+                }),
             },
-            printNotification: (message) =>
-              Effect.sync(() => {
-                notices.push(message);
-              }),
-          });
+          );
           if (disabled) expect(notices).toEqual([]);
           else expect(notices).toEqual([expect.stringContaining("2.0.0")]);
           expect(response).toBe("command response");
@@ -155,16 +158,17 @@ describe("Startup update suppression", () => {
           ),
         ),
       );
-      yield* withUpdateCheck(command, {
-        localVersion: "1.0.0",
-        inputs: {
-          args: ["list"],
-          isJsonOutput: false,
-          isNonInteractive: false,
-          isStderrTTY: true,
-          isAgentSession: false,
-        },
-      }).pipe(Effect.provide(servicesFor(home, "0", http)));
+      yield* withUpdateCheck(
+        (start) =>
+          start({
+            route: ["list"],
+            isJsonOutput: false,
+            isNonInteractive: false,
+            isStderrTTY: true,
+            isAgentSession: false,
+          }).pipe(Effect.andThen(command)),
+        { localVersion: "1.0.0" },
+      ).pipe(Effect.provide(servicesFor(home, "0", http)));
       expect(requests).toEqual(["https://releases.axm.sh/latest.txt"]);
       expect(carriedAuthorization).toEqual([false]);
       expect(released).toBe(false);

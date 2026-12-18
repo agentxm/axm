@@ -163,8 +163,8 @@ export interface BuildLintWorkspaceArgs {
    */
   readonly displayRoot?: string;
   /**
-   * The desired-state graph, which alone decides Pack membership and member
-   * activation. Without it the view holds only directly declared rows.
+   * The desired-state graph binds MCP source aliases and determines Pack membership
+   * and activation. If it is unreadable, no MCP package is attributed by name.
    */
   readonly desiredState?: DesiredStateGraph;
   /** The caller's one assessment of the official AXM skill for this run. */
@@ -246,6 +246,7 @@ export const buildLintWorkspace = (
       workspaceRoot: args.workspaceRoot,
       readModel,
       members,
+      desiredState: args.desiredState,
       scope: args.scope,
       inspectKnowledge: args.inspectKnowledge ?? inspectKnowledgePackage,
       defersExtensionRules: args.defersExtensionRules ?? (() => false),
@@ -436,6 +437,7 @@ const makeProjectionOutputAccessors = (args: {
 // -----------------------------------------------------------------------------
 
 interface BuildLintWorkspaceViewArgs {
+  readonly desiredState: DesiredStateGraph | undefined;
   readonly selectsPackage: (type: ExtensionType, name: string) => boolean;
   readonly platform: {
     readonly fs: FileSystem.FileSystem;
@@ -506,10 +508,7 @@ const buildLintWorkspaceView = (
           model.subagents.installed,
           model.subagents.packMemberRows(args.members("subagent")),
         ),
-        withMembers(
-          model.mcpServers.installed,
-          model.mcpServers.packMemberRows(args.members("mcp-server")),
-        ),
+        model.mcpServers.connections(args.desiredState).pipe(Effect.map((rows) => rows.installed)),
         withMembers(model.hooks.installed, model.hooks.packMemberRows(args.members("hook"))),
         withMembers(model.rules.installed, model.rules.packMemberRows(args.members("rule"))),
         withMembers(
@@ -1121,7 +1120,12 @@ const mcpServerPackageRoot = (
   if (Option.isSome(resolved)) {
     return args.platform.path.resolve(
       args.workspaceRoot,
-      acquiredPackageDisplayRoot(args.scope, resolved.value.lockEntry, "mcps", mcpServer.key.name),
+      acquiredPackageDisplayRoot(
+        args.scope,
+        resolved.value.lockEntry,
+        "mcps",
+        resolved.value.lockEntry.identity.name,
+      ),
     );
   }
 

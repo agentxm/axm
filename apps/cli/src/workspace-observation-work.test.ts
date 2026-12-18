@@ -69,17 +69,14 @@ it.live(
           (spy) => Effect.sync(() => spy.mockRestore()),
         );
         const invoke = (argv: ReadonlyArray<string>) =>
-          runCommand(
-            [
-              "-C",
-              home.invoking,
-              "--json",
-              "--non-interactive",
-              ...(argv.includes("--verbose") ? [] : ["--quiet"]),
-              ...argv,
-            ],
-            true,
-          ).pipe(
+          runCommand([
+            "-C",
+            home.invoking,
+            "--json",
+            "--non-interactive",
+            ...(argv.includes("--verbose") ? [] : ["--quiet"]),
+            ...argv,
+          ]).pipe(
             Effect.provide(Layer.merge(screen.layer, TelemetryClientTest)),
             Effect.provideService(
               ConfigProvider.ConfigProvider,

@@ -47,7 +47,7 @@ export const handleList = Effect.fn("List.handle")(function* (args: ListHandlerA
         : args.archived
           ? "archived"
           : "all";
-  const result = yield* withLiveOperation(
+  const document = yield* withLiveOperation(
     { name: "List extensions", mode: "query" },
     observeUnit(
       {
@@ -63,7 +63,6 @@ export const handleList = Effect.fn("List.handle")(function* (args: ListHandlerA
       }).pipe(Effect.mapError(inspectionFailureToAppError)),
     ),
   );
-  const { document } = result;
   const { human, suggestions } = yield* inventoryOutput(document, {
     types: [...new Set(args.types)],
     byPack: args.byPack === true,
@@ -84,7 +83,7 @@ const listConfig = {
   ),
   outdated: Flag.Boolean("outdated").pipe(
     Param.withDescription(
-      "List available updates and installations whose update status is unknown",
+      "List available updates, releases held by minimum age and unknown update status",
     ),
     Param.withDefault(false),
   ),

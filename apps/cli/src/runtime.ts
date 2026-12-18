@@ -20,7 +20,7 @@ import {
 import { UpdateCheckCacheLive } from "./cli-runtime/update-cache.js";
 import { CliUpgradeObservationLive } from "./cli-runtime/upgrade-observation.js";
 import { recordingConfigurationFailure } from "./cli-runtime/configuration-failure.js";
-import { CommandCapabilitiesAnnotation } from "./root/shared/command-capabilities.js";
+import { SelectedCommandMode } from "./root/shared/command-capabilities.js";
 import { CommandRoute } from "./cli-runtime/command-route.js";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
@@ -34,7 +34,8 @@ import * as Logger from "effect/Logger";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import { CliConfig, Flag, GlobalFlag } from "effect/cli";
+import { CliConfig } from "effect/cli";
+import { cliBuiltIns } from "./cli-flags/startup-controls.js";
 
 import { AppError, makeAppError } from "./app-error/index.js";
 
@@ -398,26 +399,24 @@ export const makeRegistryContextLayer = (
     }),
   );
 
-const runtimeBaseLayer = Layer.mergeAll(
-  versionedNodeServices,
-  NativeEntryRemovalLive,
-  makeAxmSkillCompatibilityPolicyLayer(loadVersion()),
-  // Browser and clipboard work use the same invocation-owned process observer.
-  Layer.provide(DeviceLoginInteractionLive, observedNodeServices),
+export const cliConfigLayer = CliConfig.layer({ builtIns: cliBuiltIns });
+
+// The parser, terminal diagnostics and optional telemetry share one process
+// scope. Registry, artifact, login and workspace services belong to dispatch.
+export const processLayer = Layer.mergeAll(
+  observedNodeServices,
+  AxmHttpClientLayer,
+  cliConfigLayer,
   Logger.layer([], { mergeWithExisting: false }),
 );
 
-const versionGlobalFlag = GlobalFlag.Action({
-  flag: Flag.Boolean("version").pipe(
-    Flag.withDescription("Show version information"),
-    Flag.withDefault(false),
-  ),
-  run: GlobalFlag.Version.run,
-});
+const commandServices = Layer.merge(
+  makeAxmSkillCompatibilityPolicyLayer(loadVersion()),
+  Layer.provide(DeviceLoginInteractionLive, observedNodeServices),
+);
 
-export const cliConfigLayer = CliConfig.layer({ builtIns: [GlobalFlag.Help, versionGlobalFlag] });
-
-export const baseLayer = Layer.mergeAll(runtimeBaseLayer, PlatformLayer, cliConfigLayer);
+/** Full platform for tests that enter directly at a command boundary. */
+export const baseLayer = Layer.mergeAll(processLayer, PlatformLayer, commandServices);
 
 /**
  * The self-update capability's environment-backed services. The startup
@@ -425,10 +424,7 @@ export const baseLayer = Layer.mergeAll(runtimeBaseLayer, PlatformLayer, cliConf
  * the `upgrade` command additionally drives an installer through a
  * subprocess and records what it installed.
  */
-export const startupUpdateCheckLayer = Layer.provide(
-  Layer.mergeAll(UpdateCheckCacheLive, LatestReleaseCheckLive),
-  PlatformLayer,
-);
+export const startupUpdateCheckLayer = Layer.merge(UpdateCheckCacheLive, LatestReleaseCheckLive);
 
 export const selfUpdateLayer = Layer.provideMerge(
   Layer.mergeAll(UpgradePreparationLive, PackageInstallationLive, ScriptInstallationLive),
@@ -534,10 +530,7 @@ export const withWorkspace =
   <A, R>(program: Effect.Effect<A, ExpectedCliError, R>) =>
     Effect.gen(function* () {
       const executionDirectory = yield* ExecutionDirectory;
-      const capabilities = yield* CommandCapabilitiesAnnotation;
-      const readOnly =
-        capabilities?.effect === "none" &&
-        !capabilities.modes?.some((mode) => mode.effect !== "none");
+      const readOnly = Option.contains(yield* Effect.serviceOption(SelectedCommandMode), "query");
       const configured = typeof options === "string" ? { scope: options } : options;
       const resolved = {
         ...configured,
@@ -654,6 +647,7 @@ export const withRuntime =
       );
 
       const invocationLayer = appLayer.pipe(
+        Layer.provideMerge(commandServices),
         Layer.provideMerge(registryAccessLayer),
         Layer.provideMerge(WorkloadCredentialsLayer),
         Layer.provideMerge(

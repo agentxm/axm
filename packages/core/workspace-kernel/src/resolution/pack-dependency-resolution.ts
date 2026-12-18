@@ -9,7 +9,6 @@
 
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as Result from "effect/Result";
 import * as Scope from "effect/Scope";
 
 import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
@@ -38,10 +37,7 @@ import {
   type SourceHostProvidersService,
   type SourceResolutionFailure,
 } from "../sources/index.js";
-import {
-  desiredStateProblemText,
-  type DesiredConstraintConflict,
-} from "../workspace-state/index.js";
+import type { DesiredExtensionNode } from "../workspace-state/index.js";
 
 import {
   AcceptedPackMemberIncompatible,
@@ -54,7 +50,8 @@ import {
   type PackDependencyResolutionFailure,
 } from "./errors.js";
 import {
-  releaseAgeExemptionForIdentity,
+  evaluationForDesiredNode,
+  evaluationForPackMembers,
   releaseAgeRecord,
   releaseAgeRecords,
 } from "./release-age-policy.js";
@@ -113,39 +110,11 @@ export type WorkspacePackDependencyResolver<E = never, R = never> = (args: {
   readonly root: string;
 }) => Effect.Effect<WorkspacePackDependencyResolution, E, R>;
 
-/**
- * The range a declared member is selected within. Planners answer with the
- * desired-state graph's effective constraint for the member, of which this
- * Pack's declared range is one contributor, so a Pack never selects a member
- * version another contributor excludes; a conflict refuses the Pack.
- */
-export type PackMemberRangeResolver = (member: {
-  readonly type: SupportedPackDependencyType;
-  readonly owner: Handle;
-  readonly name: ExtensionName;
-  readonly declared: VersionRange;
-}) => Result.Result<VersionRange, DesiredConstraintConflict>;
-
-const memberSelectionRange = (
-  memberRange: PackMemberRangeResolver | undefined,
-  fqn: string,
-  declared: VersionRange,
-): Effect.Effect<VersionRange, PackDependencyConflict> => {
-  if (memberRange === undefined) return Effect.succeed(declared);
-  const parsed = parseFqnOrThrow(fqn);
-  if (parsed.type === "pack") return Effect.succeed(declared);
-  const selected = memberRange({
-    type: parsed.type,
-    owner: parsed.owner,
-    name: parsed.name,
-    declared,
-  });
-  return Result.isSuccess(selected)
-    ? Effect.succeed(selected.success)
-    : Effect.fail(
-        new PackDependencyConflict({ detail: desiredStateProblemText(selected.failure) }),
-      );
-};
+/** A member's precomputed range and the routes authorizing its age policy. */
+export interface PackMemberSelection {
+  readonly range: VersionRange;
+  readonly node: DesiredExtensionNode | undefined;
+}
 
 /** Resolve a Pack member from an already-authorized immutable candidate. */
 export type PackDependencyRefResolver<E = never, R = never> = (args: {
@@ -564,20 +533,16 @@ export const resolvePackDependenciesWithReleaseAge = <E = never, R = never>(
   sourceOverride?: RegistrySource,
   workspaceResolver?: WorkspacePackDependencyResolver<E, R>,
   dependencyResolver?: PackDependencyRefResolver<E, R>,
-  memberRange?: PackMemberRangeResolver,
+  members?: ReadonlyMap<string, PackMemberSelection>,
 ): Effect.Effect<ReleaseAgeAwarePackDependencyResolution, PackDependencyResolutionError | E, R> =>
   Effect.gen(function* () {
-    const packExemption =
+    const dependencyEvaluation =
       pack.refType === "registry"
-        ? releaseAgeExemptionForIdentity(evaluation, {
+        ? evaluationForPackMembers(evaluation, {
             owner: pack.owner,
             type: "pack",
             name: pack.pack.name,
           })
-        : undefined;
-    const dependencyEvaluation =
-      packExemption?.bypassCause === "exclude"
-        ? { ...evaluation, grantedExemption: packExemption }
         : evaluation;
     const dependencies = partitionDependencies(pack.pack.dependencies);
     if (dependencies.unsupported.length > 0) {
@@ -625,24 +590,24 @@ export const resolvePackDependenciesWithReleaseAge = <E = never, R = never>(
     ];
     const resolveMembers = Effect.forEach(
       entries,
-      (entry) =>
-        memberSelectionRange(memberRange, entry.fqn, entry.constraint).pipe(
-          Effect.flatMap((constraint) =>
-            resolveDependencyRefWithReleaseAge(
-              pack,
-              entry.type,
-              entry.fqn,
-              constraint,
-              sources,
-              dependencyEvaluation,
-              entry.source === undefined
-                ? sourceOverride
-                : explicitRegistrySource(entry.source, parseFqnOrThrow(entry.fqn).owner),
-              workspaceResolver,
-              dependencyResolver,
-            ),
-          ),
-        ),
+      (entry) => {
+        const member = members?.get(entry.fqn);
+        return resolveDependencyRefWithReleaseAge(
+          pack,
+          entry.type,
+          entry.fqn,
+          member?.range ?? entry.constraint,
+          sources,
+          member?.node === undefined
+            ? dependencyEvaluation
+            : evaluationForDesiredNode(evaluation, member.node),
+          entry.source === undefined
+            ? sourceOverride
+            : explicitRegistrySource(entry.source, parseFqnOrThrow(entry.fqn).owner),
+          workspaceResolver,
+          dependencyResolver,
+        );
+      },
       { concurrency: 16 },
     );
     // Members restored from accepted state fetch each accepted commit or

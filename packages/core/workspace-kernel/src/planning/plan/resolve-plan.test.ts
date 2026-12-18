@@ -373,6 +373,17 @@ describe("previewOrApply", () => {
             {
               proposal: "updated" as const,
               readiness: "ready",
+              // Preflight observed the planned unit. Only postflight lacks evidence.
+              agentOutcomes: [
+                {
+                  extensionType: "skill",
+                  name: "code-review",
+                  agentId: "claude-code",
+                  outcome: "projected",
+                  reasonCode: "planned-native-unit",
+                  reason: "Install the selected Skill",
+                },
+              ],
               label: "code-review",
               run: Effect.succeed({
                 disposition: "committed" as const,

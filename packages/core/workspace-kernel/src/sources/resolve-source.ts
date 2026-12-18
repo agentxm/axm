@@ -1,4 +1,3 @@
-import { httpSourceKind } from "@agentxm/extension-model/unstable/sources/http-artifact";
 import { validateArtifactUrl } from "./http-download.js";
 /**
  * Source resolution: classifies input via parseInputPattern, then routes
@@ -25,21 +24,11 @@ import * as Option from "effect/Option";
 import type { RegistryClientFactory } from "@agentxm/registry-client";
 
 import {
-  forgeCloneUrl,
-  parseForgeBrowserUrl,
-  parseForgeCoordinate,
-  type ForgeCoordinate,
-} from "@agentxm/extension-model/unstable/sources/forge-grammar";
-import {
   parseInputPattern,
-  type InputParseResult,
-  type ShorthandInput,
+  parseExternalLocator,
+  type ExternalLocatorPattern,
 } from "@agentxm/extension-model/unstable/sources/parser";
-import type {
-  GitSource,
-  RegistrySource,
-  Source,
-} from "@agentxm/extension-model/unstable/sources/types";
+import type { RegistrySource, Source } from "@agentxm/extension-model/unstable/sources/types";
 import type { Handle } from "@agentxm/extension-model/unstable/extensions/handle";
 import {
   type ExtensionName,
@@ -55,191 +44,16 @@ import {
   type SourceResolutionFailure,
 } from "./errors.js";
 import { WorkspaceCatalog } from "./workspace-catalog.js";
-import { refFromFragment, refFromUrlHash, stripUrlHash } from "./url-fragment.js";
 
-// -----------------------------------------------------------------------------
-// Constants
-// -----------------------------------------------------------------------------
-
-const isGitCloneProtocol = (url: URL): boolean =>
-  url.protocol === "https:" || url.protocol === "ssh:" || url.protocol === "git:";
-
-const genericGitSourceFromUrl = (
-  url: URL,
-  subPath: Option.Option<string> = Option.none(),
-): GitSource => ({
-  type: "git",
-  url: stripUrlHash(url),
-  ref: refFromUrlHash(url),
-  subPath,
+/** Resolve Git, HTTP and path locators without consulting workspace identities. */
+export const resolveExternalLocator = Effect.fnUntraced(function* (
+  pattern: ExternalLocatorPattern,
+) {
+  const parsed = parseExternalLocator(pattern);
+  if (Result.isFailure(parsed)) return yield* new SourceSyntaxInvalid({ detail: parsed.failure });
+  if (parsed.success.type === "http") yield* validateArtifactUrl(parsed.success.url);
+  return parsed.success;
 });
-
-const gitSourceFromForgeCoordinate = (coordinate: ForgeCoordinate): GitSource => ({
-  type: "git",
-  url: forgeCloneUrl(coordinate),
-  ref: coordinate.ref,
-  subPath: coordinate.subPath,
-});
-
-const splitScpPathRef = (scp: {
-  readonly user: string;
-  readonly host: string;
-  readonly path: string;
-}) => {
-  const refIndex = scp.path.lastIndexOf("#");
-  if (refIndex < 0) {
-    return {
-      scp,
-      ref: Option.none<string>(),
-      cloneUrl: new URL(`ssh://${scp.user}@${scp.host}/${scp.path}`),
-    };
-  }
-
-  const path = scp.path.slice(0, refIndex);
-  const rawRef = scp.path.slice(refIndex + 1);
-  const ref = refFromFragment(rawRef);
-
-  return {
-    scp: { ...scp, path },
-    ref,
-    cloneUrl: new URL(`ssh://${scp.user}@${scp.host}/${path}`),
-  };
-};
-
-// -----------------------------------------------------------------------------
-// Helpers
-// -----------------------------------------------------------------------------
-
-/** Parse shorthand input using the model's forge grammar. */
-const parseShorthandForSource = (
-  shorthand: ShorthandInput,
-): Effect.Effect<GitSource, SourceSyntaxInvalid> => {
-  const input = `${shorthand.prefix}:${shorthand.remainingInput}`;
-  const parsed = parseForgeCoordinate(shorthand.prefix, shorthand.remainingInput);
-  return Result.isSuccess(parsed)
-    ? Effect.succeed(gitSourceFromForgeCoordinate(parsed.success))
-    : Effect.fail(
-        new SourceSyntaxInvalid({
-          detail: `Invalid provider shorthand "${input}": ${parsed.failure.reason}`,
-        }),
-      );
-};
-
-// -----------------------------------------------------------------------------
-// URL routing
-// -----------------------------------------------------------------------------
-
-/**
- * Normalize known public forge browser URLs, then accept any supported clone
- * URL as a generic Git source.
- */
-export const routeUrlInput = (url: URL, _input: string) =>
-  Effect.gen(function* () {
-    if (!url.hostname || !isGitCloneProtocol(url)) {
-      return yield* new SourceSyntaxInvalid({
-        detail: `Unsupported Git clone URL "${url.href}": expected https, ssh, or git`,
-      });
-    }
-
-    const kind = httpSourceKind(url);
-    if (kind !== undefined) {
-      yield* validateArtifactUrl(url);
-      const fragment = url.hash.slice(1);
-      if (
-        fragment !== "" &&
-        !fragment.startsWith("skill=") &&
-        !(kind === "archive" && fragment.startsWith("extension="))
-      )
-        return yield* new SourceSyntaxInvalid({
-          detail:
-            kind === "archive"
-              ? "HTTP archive fragments must select extension=<name-or-path>"
-              : "HTTP source fragments must select skill=<name>",
-        });
-      const entry =
-        fragment === ""
-          ? undefined
-          : yield* Effect.try({
-              try: () => decodeURIComponent(fragment.slice(fragment.indexOf("=") + 1)),
-              catch: () => new SourceSyntaxInvalid({ detail: "Invalid HTTP extension selector" }),
-            });
-      if (entry === "")
-        return yield* new SourceSyntaxInvalid({
-          detail: "HTTP extension selector cannot be empty",
-        });
-      return {
-        type: "http" as const,
-        url: stripUrlHash(url),
-        kind,
-        ...(entry === undefined ? {} : { entry }),
-      };
-    }
-    if (url.hash.startsWith("#axm:")) {
-      const selection = new URLSearchParams(url.hash.slice(5));
-      const selectedPath = selection.get("path");
-      const selectedRef = selection.get("ref");
-      if (
-        selectedPath === null ||
-        selectedPath === "" ||
-        selectedPath.startsWith("/") ||
-        /^[A-Za-z]:/u.test(selectedPath) ||
-        selectedPath.includes("\\") ||
-        selectedPath.split("/").some((part) => part === "" || part === "." || part === "..") ||
-        selection.getAll("path").length !== 1 ||
-        selection.getAll("ref").length > 1 ||
-        selectedRef === "" ||
-        [...selection.keys()].some((key) => key !== "path" && key !== "ref")
-      )
-        return yield* new SourceSyntaxInvalid({
-          detail: "Invalid repository-relative Git package selector",
-        });
-      return {
-        type: "git" as const,
-        url: stripUrlHash(url),
-        subPath: Option.some(selectedPath),
-        ref: Option.fromNullishOr(selectedRef),
-      };
-    }
-    const parsed = parseForgeBrowserUrl(url);
-    return Option.isSome(parsed)
-      ? {
-          ...gitSourceFromForgeCoordinate(parsed.value),
-          ref: Option.orElse(parsed.value.ref, () => refFromUrlHash(url)),
-        }
-      : genericGitSourceFromUrl(url);
-  });
-
-// -----------------------------------------------------------------------------
-// SCP routing
-// -----------------------------------------------------------------------------
-
-/**
- * Normalize an SCP-style Git address into an SSH clone URL.
- */
-export const routeScpInput = (
-  scp: { readonly user: string; readonly host: string; readonly path: string },
-  _input: string,
-) => {
-  const scpParts = splitScpPathRef(scp);
-  return Effect.succeed({
-    ...genericGitSourceFromUrl(scpParts.cloneUrl),
-    ref: scpParts.ref,
-  });
-};
-
-// -----------------------------------------------------------------------------
-// Shorthand routing
-// -----------------------------------------------------------------------------
-
-/**
- * Route a built-in forge shorthand such as `github:owner/repo`.
- */
-export const resolveShorthandInputSource = (parseResult: InputParseResult<ShorthandInput>) =>
-  parseShorthandForSource(parseResult.pattern);
-
-// -----------------------------------------------------------------------------
-// Simple pattern routing
-// -----------------------------------------------------------------------------
 
 /** Route NameInput through the complete desired extension graph. */
 const routeNameInput = (
@@ -319,18 +133,6 @@ const routeRegistryInput = (
     } satisfies RegistrySource;
   });
 
-/** Route bare owner/repository input through the built-in GitHub sugar. */
-export const resolveSlashInputSource = (
-  pattern: {
-    readonly coordinate: ForgeCoordinate;
-  },
-  _input: string,
-) => Effect.succeed(gitSourceFromForgeCoordinate(pattern.coordinate));
-
-// -----------------------------------------------------------------------------
-// Main resolver
-// -----------------------------------------------------------------------------
-
 /**
  * Resolve a source string into a fully resolved `Source`.
  *
@@ -369,22 +171,17 @@ export const resolveSource = (
     const pattern = parsed.pattern;
     switch (pattern.pattern) {
       case "url-input":
-        return yield* routeUrlInput(pattern.url, parsed.originalInput);
       case "git-scp-address":
-        return yield* routeScpInput(pattern, parsed.originalInput);
       case "shorthand-input":
-        return yield* resolveShorthandInputSource({
-          pattern,
-          originalInput: parsed.originalInput,
-        });
+      case "slash-pattern":
+      case "file-path-pattern":
+        return yield* resolveExternalLocator(pattern);
       case "name-input":
         return yield* routeNameInput(
           pattern.name,
           parsed.originalInput,
           options?.expectedType ?? "skill",
         );
-      case "file-path-pattern":
-        return { type: "local" as const, path: pattern.path };
       case "registry-pattern-input":
         return yield* routeRegistryInput(
           {
@@ -396,8 +193,6 @@ export const resolveSource = (
           },
           parsed.originalInput,
         );
-      case "slash-pattern":
-        return yield* resolveSlashInputSource(pattern, parsed.originalInput);
       case "glob-input":
         return yield* new SourceSyntaxInvalid({
           detail: "Glob patterns are not supported where a single source is expected",

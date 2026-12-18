@@ -119,7 +119,7 @@ describe("Non-terminal human output", () => {
    * failure after the Output has written it.
    */
   const invoke = (argv: ReadonlyArray<string>, streams: RecordingStreams) =>
-    runCommand(argv, false).pipe(
+    runCommand(argv).pipe(
       Effect.catch((error) => {
         if (!CliError.isCliError(error) || error._tag !== "ShowHelp") return Effect.fail(error);
         const classified = classifyError(error, "text");

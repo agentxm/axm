@@ -38,10 +38,14 @@ it.live.each(installableExtensionTypes)(
         );
         const screen = makeTestScreen();
         const run = (words: ReadonlyArray<string>) =>
-          runCommand(
-            ["-C", fixture.invoking, "--json", "--non-interactive", "--quiet", ...words],
-            true,
-          ).pipe(
+          runCommand([
+            "-C",
+            fixture.invoking,
+            "--json",
+            "--non-interactive",
+            "--quiet",
+            ...words,
+          ]).pipe(
             Effect.provide(Layer.merge(screen.layer, TelemetryClientTest)),
             Effect.provideService(
               ConfigProvider.ConfigProvider,
@@ -90,7 +94,6 @@ it.live.each(installableExtensionTypes)(
         expect(update).toHaveBeenCalledTimes(1);
         expect(update.mock.calls[0]?.[0]).toMatchObject({
           kind: "configured",
-          type: Option.some(type),
           reinstall: true,
           selector: { resourceType: type, source: Option.some(source), nameFilters: ["selected"] },
         });

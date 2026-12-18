@@ -362,17 +362,13 @@ const allocations = [
   allocation("configuration", "AdoptMcpServers", pair, ["mcps adopt"], [writes]),
   allocation("configuration", "ConfigureHook", pair, ["hooks configure"], [writes]),
   allocation("inspection", "ListExtensions", ["query"], all("list"), [inventory]),
-  ...(
-    [
-      ["listHooks", "hooks"],
-      ["listMcpServers", "mcps"],
-      ["listPacks", "packs"],
-      ["listRules", "rules"],
-      ["listSkills", "skills"],
-      ["listSubagents", "subagents"],
-    ] as const
-  ).map(([name, kind]) => allocation("inspection", name, [""], [kind + " list"], [inventory])),
-  allocation("inspection", "ListKnowledge", ["query"], ["knowledge list"], [inventory]),
+  allocation(
+    "inspection",
+    "listByType",
+    [""],
+    all("list").filter((route) => route !== "list"),
+    [inventory],
+  ),
   allocation("inspection", "RenderSubagent", ["query"], ["subagents show"], [inspected]),
   allocation("inspection", "LocalInspection", ["query"], all("show"), [inspected]),
   allocation("inspection", "checkLocal", [""], all("check"), [inspected, "projection-invariants"]),

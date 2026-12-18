@@ -60,19 +60,29 @@ layer(ProjectionRowsTest())("classifyTargetedUpdate", (it) => {
     Effect.gen(function* () {
       const context = yield* classifyTargetedUpdate({
         target,
-        graph: graph([
-          node([
-            {
-              type: "pack",
-              pack: { authority: "registry", fqn: "@acme/packs/toolkit" },
-              source: "workspace",
-              constraint: "^1.0.0",
-              enabled: true,
-            },
+        graph: {
+          ...graph([
+            node([
+              {
+                type: "pack",
+                pack: { authority: "workspace", fqn: "@acme/packs/toolkit" },
+                source: "workspace",
+                sourceAuthority: { authority: "workspace", fqn: "@acme/packs/toolkit" },
+                constraint: "^1.0.0",
+                enabled: true,
+              },
+            ]),
           ]),
-        ]),
-        configuredPacks: { toolkit: { source: "workspace", enabled: true } },
-        configuredOwner: "@acme",
+          packMembership: [
+            {
+              settingsName: "toolkit",
+              pack: "@acme/packs/toolkit",
+              enabled: true,
+              routes: "active",
+              declared: { status: "known", members: [target] },
+            },
+          ],
+        },
       });
 
       expect(context.public).toMatchObject({
@@ -90,7 +100,7 @@ layer(ProjectionRowsTest())("classifyTargetedUpdate", (it) => {
         beta: { source: "@acme/packs/beta", enabled: false },
       };
       const graph = yield* sharedMemberGraph(SHARED_MEMBER_PIN.inside, { packs });
-      const context = yield* classifyTargetedUpdate({ target, graph, configuredPacks: packs });
+      const context = yield* classifyTargetedUpdate({ target, graph });
       expect(context.public.packs).toMatchObject([
         { fqn: "@acme/packs/alpha", configuredName: "alpha", source: "registry" },
       ]);
@@ -112,7 +122,6 @@ layer(ProjectionRowsTest())("classifyTargetedUpdate", (it) => {
             },
           ],
         ),
-        configuredPacks: {},
       });
 
       expect(context.public.blocker).toBe("incomplete-graph");
@@ -128,7 +137,6 @@ layer(ProjectionRowsTest())("targeted update fingerprints", (it) => {
           target: { type: "skill", name: SHARED_MEMBER.name, fqn: SHARED_MEMBER.fqn },
           graph,
           ...(explicitRange === undefined ? {} : { explicitRange }),
-          configuredPacks: {},
         }),
       ),
     );

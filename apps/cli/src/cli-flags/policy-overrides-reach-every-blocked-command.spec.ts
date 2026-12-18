@@ -236,7 +236,7 @@ const blockedForms: ReadonlyArray<{
     fixture: heldNewerRelease,
     run: (workspace) =>
       handleWorkspaceUpdate({
-        type: Option.some("skill"),
+        selector: { resourceType: "skill", source: Option.none(), nameFilters: [] },
         planName: "Update skills",
         planDescription: Option.some("Update configured skills"),
         flags: { preview: false },

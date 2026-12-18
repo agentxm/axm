@@ -84,7 +84,6 @@ const updateSuggestions =
   };
 
 export interface WorkspaceUpdateHandlerArgs {
-  readonly type: Option.Option<WorkspaceUpdatableType>;
   readonly planName: string;
   readonly planDescription: Option.Option<string>;
   readonly flags: WorkspaceUpdateFlags;
@@ -101,7 +100,7 @@ export const handleWorkspaceUpdate = (args: WorkspaceUpdateHandlerArgs) =>
       declaredAtomicity: WORKSPACE_UPDATE_ATOMICITY,
       presentation: operationPresentation(
         { imperative: "update", past: "Updated", gerund: "Updating" },
-        Option.getOrUndefined(args.type),
+        args.selector?.resourceType,
       ),
     },
     handleWorkspaceUpdateBody(args).pipe(
@@ -115,7 +114,6 @@ const handleWorkspaceUpdateBody = Effect.fn("Update.handleConfigured")(function*
   const candidate = yield* UpdateExtensions.prepare({
     kind: "configured",
     reinstall: args.flags.reinstall === true,
-    type: args.type,
     planName: args.planName,
     planDescription: args.planDescription,
     ...(args.selector === undefined ? {} : { selector: args.selector }),
@@ -159,7 +157,11 @@ const handleWorkspaceUpdateBody = Effect.fn("Update.handleConfigured")(function*
   yield* emitOperationResolution(resolution, {
     context: { subjectType: candidate.subjectType, sourceKind: "workspace" },
     recovery,
-    suggestions: updateSuggestions({ type: args.type, recovery, constraintRefused }),
+    suggestions: updateSuggestions({
+      type: Option.fromUndefinedOr(args.selector?.resourceType),
+      recovery,
+      constraintRefused,
+    }),
   });
   return resolution;
 });

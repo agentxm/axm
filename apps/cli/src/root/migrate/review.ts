@@ -48,7 +48,7 @@ const inventory = Effect.gen(function* () {
     });
   }
   return items.flatMap((item) =>
-    item.fqn && item.assessment.deprecation
+    item.fqn && "deprecation" in item.assessment
       ? [{ extensionRef: item.fqn, deprecation: item.assessment.deprecation }]
       : [],
   );

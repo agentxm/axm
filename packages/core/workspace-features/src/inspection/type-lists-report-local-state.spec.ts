@@ -22,14 +22,7 @@ import { writeLocalSubagentPackage } from "../testing/local-packages.js";
 
 import { makeAuthoredExtensionFixture, makeInspectionFixture } from "./testing.js";
 import { installRegistryPack, makeInstalledWorkspace } from "./test-support/installed-workspace.js";
-import {
-  LocalInspection,
-  listHooks,
-  listPacks,
-  listRules,
-  listSkills,
-  listSubagents,
-} from "./index.js";
+import { LocalInspection, listByType } from "./index.js";
 
 export const specification = defineSpecification({
   requirement: "cli/type-lists-report-local-state",
@@ -54,40 +47,27 @@ export const specification = defineSpecification({
 });
 
 describe("Type-specific inventory", () => {
-  // One authored package of each type the per-type inventories cover. An
-  // authored package is configured and physically present, so every row must
-  // report the configured lifecycle, an observed installation, and the paths
-  // the package occupies.
-  const rows = [
-    { type: "skill", read: () => listSkills({}) },
-    { type: "subagent", read: () => listSubagents({}) },
-    { type: "rule", read: () => listRules({}) },
-    { type: "hook", read: () => listHooks({}) },
-    { type: "pack", read: () => listPacks({}) },
-  ] as const;
-
-  for (const row of rows)
-    it.effect(row.type, () => {
-      const fixture = makeAuthoredExtensionFixture(row.type);
+  for (const type of ["skill", "subagent", "rule", "hook", "pack"] as const)
+    it.effect(type, () => {
+      const fixture = makeAuthoredExtensionFixture(type);
       return fixture
         .provide(
           Effect.gen(function* () {
-            const { inventory } = yield* row.read();
+            const inventory = yield* listByType({ type });
             expect(inventory).toMatchObject({
               count: 1,
-              configuredCount: 1,
-              installedCount: 1,
+              managementCounts: { configured: 1 },
               items: [
                 {
                   name: "example",
-                  type: row.type,
-                  classification: { kind: "lifecycle", lifecycle: "configured" },
+                  type,
+                  management: "configured",
                   installed: true,
                   enabled: true,
                 },
               ],
             });
-            expect(inventory.items[0]?.paths.length).toBeGreaterThan(0);
+            expect(inventory.items[0]?.source.kind).toBe("workspace");
           }),
         )
         .pipe(Effect.provide(NativePlatformTest), Effect.ensuring(Effect.sync(fixture.cleanup)));
@@ -100,11 +80,10 @@ describe("Type-specific inventory", () => {
     return fixture
       .provide(
         Effect.gen(function* () {
-          const { inventory } = yield* listSkills({});
+          const inventory = yield* listByType({ type: "skill" });
           expect(inventory).toMatchObject({
             count: 1,
-            configuredCount: 1,
-            installedCount: 0,
+            managementCounts: { configured: 1 },
             items: [{ name: "absent", enabled: false, installed: false }],
           });
         }),
@@ -171,14 +150,18 @@ describe("Type-specific inventory", () => {
       .provide(
         Effect.gen(function* () {
           yield* installRegistryPack({ name: "toolkit", source: "test:@acme/packs/toolkit" });
-          const { inventory, rows: packRows } = yield* listPacks({});
+          const inventory = yield* listByType({ type: "pack" });
+          const packRows = inventory.items;
           expect(inventory.count).toBe(1);
           expect(packRows).toEqual([
             expect.objectContaining({
               name: "toolkit",
               owner: "@acme",
               version: "2.3.4",
-              source: "test:@acme/packs/toolkit",
+              source: expect.objectContaining({
+                kind: "registry",
+                locator: "test:@acme/packs/toolkit",
+              }),
             }),
           ]);
           expect(inventory.items[0]?.installed).toBe(true);

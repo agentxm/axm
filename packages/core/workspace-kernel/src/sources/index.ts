@@ -29,7 +29,8 @@ export {
   pinGitLocatorSelection,
   withSharedGitDiscoveryCheckouts,
 } from "./providers/git.js";
-export { type GitRemoteRefs, withSharedAcceptedSourceAcquisitions } from "./shared-acquisitions.js";
+export { assessGitSelector } from "./git/selector.js";
+export { withSharedAcceptedSourceAcquisitions } from "./shared-acquisitions.js";
 export { bindHttpPackageRef } from "./providers/http.js";
 export { createLocalSourceHostProvider } from "./providers/local.js";
 export { createRemoteRegistrySourceHostProvider } from "./providers/registry/host-provider.js";
@@ -49,16 +50,14 @@ export {
 } from "./axm-skill-gate.js";
 
 // Registry resolution policy port (implemented by the composition root)
-export { RegistryResolutionPolicy } from "./registry-resolution-policy.js";
+export {
+  RegistryResolutionPolicy,
+  requiresAxmSkillProbe,
+  type RegistryResolutionPolicyService,
+} from "./registry-resolution-policy.js";
 
 // Source resolver
-export {
-  resolveSource,
-  resolveShorthandInputSource,
-  resolveSlashInputSource,
-  routeUrlInput,
-  routeScpInput,
-} from "./resolve-source.js";
+export { resolveSource, resolveExternalLocator } from "./resolve-source.js";
 export {
   resolveIdentifier,
   resolveInstalledIdentifierNameOrInput,

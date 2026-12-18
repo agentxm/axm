@@ -116,7 +116,7 @@ describe("Workspace inventory leftover reachability", () => {
           });
           const inventory = yield* records.getExtensionInventory("skill", {});
           const listed = inventory.items
-            .filter((item) => item.classification.lifecycle === "leftover")
+            .filter((item) => item.management === "leftover")
             .map((item) => item.name)
             .sort();
           const observed = installRoot.leftovers
@@ -125,7 +125,6 @@ describe("Workspace inventory leftover reachability", () => {
             .sort();
           expect(listed).toEqual(observed);
           expect(listed).toEqual(row.expected);
-          expect(inventory.leftoverCount).toBe(installRoot.leftovers.length);
         }),
       )
       .pipe(Effect.provide(NodeServices.layer));

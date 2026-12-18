@@ -5,6 +5,7 @@ import { resolveKnowledgeInstructionEntry } from "@agentxm/workspace-kernel/proj
 import * as Schema from "effect/Schema";
 import {
   ExtensionTypeSchema,
+  parseExtensionFqnParts,
   extensionTypeToPlural,
 } from "@agentxm/extension-model/unstable/extensions";
 import { printSourceParams } from "@agentxm/extension-model/unstable/sources/printer";
@@ -28,14 +29,16 @@ import {
   ExtensionInventoryLifecycleSchema,
   desiredIdentityFqn,
   formatDesiredIdentity,
-  inspectWorkspaceKnowledgePackage,
   lockEntryToSourceParams,
+  isRegistryLockEntry,
   lockEntryVersion,
   type DesiredExtensionNode,
   type ExtensionInventory,
   type ExtensionInventoryRow,
   type LockEntry,
 } from "@agentxm/workspace-kernel/workspace-state";
+
+import { inspectKnowledgeContents } from "./inventory-inspection.js";
 
 /** Acquisition authority, distinct from workspace management and native placement. */
 const ExtensionListSourceSchema = Schema.Union([
@@ -53,6 +56,11 @@ const ExtensionListSourceSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("unknown"), locator: Schema.optionalKey(Schema.String) }),
 ]);
 export type ExtensionListSource = typeof ExtensionListSourceSchema.Type;
+
+export const InventoryAgentsSchema = Schema.Struct({
+  configured: ExtensionInventoryRowSchema.fields.configuredAgents.check(Schema.isUnique()),
+  observed: ExtensionInventoryRowSchema.fields.observedAgents.check(Schema.isUnique()),
+});
 
 const InstructionEntrySchema = Schema.Struct({
   included: Schema.Boolean,
@@ -83,8 +91,7 @@ const InspectionSchema = Schema.Union([
   }),
 ]);
 
-export const ExtensionListItemSchema = Schema.Struct({
-  type: ExtensionTypeSchema,
+const inventoryFields = {
   name: Schema.String,
   scope: ExtensionInventoryRowSchema.fields.scope,
   fqn: Schema.optionalKey(Schema.String),
@@ -97,10 +104,7 @@ export const ExtensionListItemSchema = Schema.Struct({
   enabled: Schema.NullOr(Schema.Boolean),
   version: Schema.optionalKey(Schema.String),
   source: ExtensionListSourceSchema,
-  agents: Schema.Struct({
-    configured: Schema.Array(Schema.String),
-    observed: Schema.Array(Schema.String),
-  }),
+  agents: InventoryAgentsSchema,
   inspection: InspectionSchema,
   observationDiagnostics: ExtensionInventoryRowSchema.fields.observationDiagnostics,
   sourceRoot: Schema.optionalKey(Schema.String),
@@ -108,7 +112,26 @@ export const ExtensionListItemSchema = Schema.Struct({
   // Sourced Rule/Hook and Pack inventory facts extend the common core.
   locked: Schema.optionalKey(Schema.Boolean),
   owner: Schema.optionalKey(Schema.String),
-});
+} as const;
+
+export const ExtensionListItemSchema = Schema.Union([
+  Schema.Struct({
+    ...inventoryFields,
+    type: Schema.Literals(ExtensionTypeSchema.literals.filter((type) => type !== "mcp-server")),
+  }),
+  Schema.Struct({
+    ...inventoryFields,
+    type: Schema.Literal("mcp-server"),
+    localName: Schema.String,
+    resolution: Schema.NullOr(
+      Schema.Struct({
+        kind: Schema.Literal("registry"),
+        version: Schema.String,
+        integrity: Schema.String,
+      }),
+    ),
+  }),
+]);
 export type ExtensionListItem = typeof ExtensionListItemSchema.Type;
 
 export const ExtensionInventoryDocumentFields = {
@@ -123,7 +146,14 @@ export const ExtensionInventoryDocumentFields = {
     undeclared: Schema.Number,
     unmanaged: Schema.Number,
   }),
-  nativeLocationCounts: ExtensionInventorySchema.fields.nativeLocationCounts,
+  nativeLocationCounts: Schema.optionalKey(
+    Schema.Struct({
+      units: Schema.Number,
+      physicalLocations: Schema.Number,
+      configuredConsumers: Schema.Number,
+      unverifiedExtensions: Schema.Number,
+    }),
+  ),
   nativeLocations: Schema.optionalKey(Schema.Array(NativeLocationRecordSchema)),
   nativeReaderDeclarations: Schema.optionalKey(Schema.Array(NativeReaderDeclarationSchema)),
 } as const;
@@ -142,8 +172,8 @@ const inventoryEnvelope = (
   nativeLocations?: ReadonlyArray<NativeLocationRecord>,
   nativeReaderDeclarations?: ReadonlyArray<NativeReaderDeclaration>,
 ) => {
-  const countManagement = (management: ExtensionListItem["management"]) =>
-    items.filter((item) => item.management === management).length;
+  const managementCounts = { configured: 0, implicit: 0, leftover: 0, undeclared: 0, unmanaged: 0 };
+  for (const item of items) managementCounts[item.management]++;
   const selectedRefs = new Set(
     items.flatMap((item) =>
       "nativeLocationRefs" in item.inspection ? (item.inspection.nativeLocationRefs ?? []) : [],
@@ -156,13 +186,7 @@ const inventoryEnvelope = (
     ...(observationDiagnostics === undefined ? {} : { observationDiagnostics }),
     count: items.length,
     totalCount,
-    managementCounts: {
-      configured: countManagement("configured"),
-      implicit: countManagement("implicit"),
-      leftover: countManagement("leftover"),
-      undeclared: countManagement("undeclared"),
-      unmanaged: countManagement("unmanaged"),
-    },
+    managementCounts,
     ...(items.some(
       (item) =>
         "nativeLocationRefs" in item.inspection && item.inspection.nativeLocationRefs !== undefined,
@@ -225,8 +249,8 @@ const sourceFor = (
         }
       : { kind: locked.source.type, locator };
   }
-  if (row.classification.lifecycle === "undeclared") return { kind: "workspace" };
-  if (row.classification.lifecycle === "unmanaged") return { kind: "unmanaged" };
+  if (row.management === "undeclared") return { kind: "workspace" };
+  if (row.management === "unmanaged") return { kind: "unmanaged" };
   return { kind: "unknown", ...(row.source === undefined ? {} : { locator: row.source }) };
 };
 
@@ -262,7 +286,7 @@ export const projectInventoryDocument = Effect.fnUntraced(function* (
   const settings = yield* SettingsReader;
   const location = yield* WorkspaceLocation;
   const path = yield* Path.Path;
-  const configuredAgents = yield* settings.configuredAgents;
+  const desired = new Map(graph.nodes.map((node) => [`${node.type}:${node.name}`, node]));
   const nativeLocations = createNativeLocationTable();
   // Count the whole pack even when the inventory selects only some types or assessments.
   const memberCounts = new Map(
@@ -277,9 +301,7 @@ export const projectInventoryDocument = Effect.fnUntraced(function* (
   );
   const items = yield* Effect.forEach(selected, ({ item: row, record: locked }) =>
     Effect.gen(function* () {
-      const node = graph.nodes.find(
-        (candidate) => candidate.type === row.type && candidate.name === row.name,
-      );
+      const node = desired.get(`${row.type}:${row.name}`);
       const packOrigins = [
         ...new Set(
           node?.origins.flatMap((origin) => (origin.type === "pack" ? [origin.pack.fqn] : [])),
@@ -291,16 +313,21 @@ export const projectInventoryDocument = Effect.fnUntraced(function* (
             ? undefined
             : `${locked.identity.owner}/${extensionTypeToPlural[row.type]}/${locked.identity.name}`
           : Option.getOrUndefined(desiredIdentityFqn(node.identity));
-      const version =
-        locked === undefined ? row.version : (lockEntryVersion(locked) ?? row.version);
+      const owner =
+        row.type === "pack"
+          ? (locked?.identity.owner ??
+            (fqn === undefined ? undefined : parseExtensionFqnParts(fqn)?.owner))
+          : undefined;
+      const version = locked === undefined ? undefined : lockEntryVersion(locked);
+      const locations = row.nativeLocations ?? row.sharedMcpLocations;
       let inspection: ExtensionListItem["inspection"] =
         row.inspectionState === undefined
           ? {
               state: "not-requested",
-              ...(row.nativeLocations === undefined
+              ...(locations === undefined
                 ? {}
                 : {
-                    nativeLocationRefs: nativeLocations.add(row.nativeLocations, "observation"),
+                    nativeLocationRefs: nativeLocations.add(locations, "observation"),
                   }),
             }
           : row.inspectionState === "not-applicable"
@@ -309,10 +336,10 @@ export const projectInventoryDocument = Effect.fnUntraced(function* (
                 state: row.inspectionState,
                 agentOutcomes: row.agentOutcomes,
                 diagnostics: row.inspectionDiagnostics ?? [],
-                ...(row.nativeLocations === undefined
+                ...(locations === undefined
                   ? {}
                   : {
-                      nativeLocationRefs: nativeLocations.add(row.nativeLocations, "observation"),
+                      nativeLocationRefs: nativeLocations.add(locations, "observation"),
                     }),
                 ...(row.duplicateDiscoveries === undefined
                   ? {}
@@ -321,7 +348,9 @@ export const projectInventoryDocument = Effect.fnUntraced(function* (
       let knowledge: Pick<ExtensionListItem, "sourceRoot" | "instructionEntry"> = {};
       if (row.type === "knowledge") {
         const packageRoot =
-          row.paths[0] === undefined ? undefined : path.resolve(location.baseDir, row.paths[0]);
+          row.paths.length !== 1 || row.paths[0] === undefined
+            ? undefined
+            : path.resolve(location.baseDir, row.paths[0]);
         const read =
           packageRoot === undefined || row.installed !== true
             ? undefined
@@ -330,7 +359,7 @@ export const projectInventoryDocument = Effect.fnUntraced(function* (
                   Effect.map(({ manifest }) => ({ manifest, inspection: undefined })),
                   Effect.result,
                 )
-              : yield* inspectWorkspaceKnowledgePackage(packageRoot).pipe(Effect.result);
+              : yield* inspectKnowledgeContents(packageRoot);
         const bundle = read?._tag === "Success" ? read.success : undefined;
         if (inspection.state === "complete" || inspection.state === "partial") {
           inspection =
@@ -348,10 +377,7 @@ export const projectInventoryDocument = Effect.fnUntraced(function* (
                   ...(bundle?.inspection === undefined
                     ? {}
                     : {
-                        knowledge: {
-                          concepts: bundle.inspection.concepts.length,
-                          diagnostics: bundle.inspection.diagnostics.length,
-                        },
+                        knowledge: bundle.inspection,
                       }),
                 };
         }
@@ -378,37 +404,50 @@ export const projectInventoryDocument = Effect.fnUntraced(function* (
               }),
         };
       }
-      return {
-        type: row.type,
+      const core = {
         name: row.name,
         scope: row.scope,
         ...(fqn === undefined ? {} : { fqn }),
-        management: row.classification.lifecycle,
+        management: row.management,
         ...(packOrigins.length === 0 ? {} : { packOrigins }),
         ...(row.type === "pack"
           ? { activeMemberCount: fqn === undefined ? null : (memberCounts.get(fqn) ?? null) }
           : {}),
         installed: row.installed,
         enabled: row.enabled,
-        ...(version === undefined || version === "n/a" ? {} : { version }),
+        ...(version === undefined ? {} : { version }),
         source: sourceFor(row, node, locked),
         agents: {
-          configured: row.configuredAgents ?? (node === undefined ? [] : configuredAgents),
-          observed: row.observedAgents ?? [],
+          configured: row.configuredAgents,
+          observed: row.observedAgents,
         },
         inspection,
         ...knowledge,
         ...(row.observationDiagnostics === undefined
           ? {}
           : { observationDiagnostics: row.observationDiagnostics }),
-        ...(row.locked === undefined ? {} : { locked: row.locked }),
-        ...(row.owner === undefined || row.owner === "n/a" ? {} : { owner: row.owner }),
+        ...(row.type === "hook" || row.type === "rule" ? { locked: locked !== undefined } : {}),
+        ...(owner === undefined ? {} : { owner }),
+      };
+      if (row.type !== "mcp-server") return { ...core, type: row.type } satisfies ExtensionListItem;
+      return {
+        ...core,
+        type: row.type,
+        localName: row.name,
+        resolution:
+          locked !== undefined && isRegistryLockEntry(locked)
+            ? {
+                kind: "registry",
+                version: locked.resolved.version,
+                integrity: locked.resolved.integrity,
+              }
+            : null,
       } satisfies ExtensionListItem;
     }),
   );
   return inventoryEnvelope(
     items,
-    inventory.count,
+    inventory.items.length,
     filter,
     inventory.observationDiagnostics,
     nativeLocations.records(),

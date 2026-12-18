@@ -64,12 +64,12 @@ describe("Cross-type local inventory", () => {
               types: ["skill", "rule"],
             });
             const packOrigins = ["@acme/packs/audit", "@acme/packs/team"];
-            expect(members.document.items).toMatchObject([
+            expect(members.items).toMatchObject([
               { name: "style", management: "implicit", packOrigins },
               { name: "review", management: "configured", packOrigins },
             ]);
             const packs = yield* ListExtensions.query({ filter: "all", types: ["pack"] });
-            expect(packs.document.items).toMatchObject([
+            expect(packs.items).toMatchObject([
               { name: "audit", activeMemberCount: 2 },
               { name: "disabled", activeMemberCount: 0 },
               { name: "missing", activeMemberCount: null },
@@ -108,33 +108,30 @@ describe("Cross-type local inventory", () => {
       .provide(
         Effect.gen(function* () {
           const all = yield* ListExtensions.query({ filter: "all" });
-          expect(all.document).toMatchObject({
+          expect(all).toMatchObject({
             filter: "all",
             count: expected.length,
             totalCount: expected.length,
           });
-          expect(all.document.items.map((item) => item.type).sort()).toEqual(
+          expect(all.items.map((item) => item.type).sort()).toEqual(
             expected.map((item) => item.type).sort(),
           );
           const selectedTypes = yield* ListExtensions.query({
             types: ["skill", "hook", "skill"],
             filter: "all",
           });
-          expect(selectedTypes.document.count).toBe(2);
-          expect(selectedTypes.document.items.map((item) => item.type).sort()).toEqual([
-            "hook",
-            "skill",
-          ]);
+          expect(selectedTypes.count).toBe(2);
+          expect(selectedTypes.items.map((item) => item.type).sort()).toEqual(["hook", "skill"]);
           for (const row of expected) {
-            expect(all.document.items.find((item) => item.type === row.type)).toMatchObject({
+            expect(all.items.find((item) => item.type === row.type)).toMatchObject({
               ...row,
               name: "example",
               management: "configured",
               installed: false,
             });
             const selected = yield* ListExtensions.query({ types: [row.type], filter: "all" });
-            expect(selected.document.count).toBe(1);
-            expect(selected.document.items).toEqual([
+            expect(selected.count).toBe(1);
+            expect(selected.items).toEqual([
               expect.objectContaining({
                 ...row,
                 name: "example",

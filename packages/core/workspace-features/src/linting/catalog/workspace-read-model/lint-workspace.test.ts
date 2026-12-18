@@ -1,3 +1,5 @@
+import { decodeHandleSync } from "@agentxm/extension-model/unstable/extensions";
+import { McpSourceKey, DesiredStateReader } from "@agentxm/workspace-kernel/workspace-state";
 import { decodeAbsolutePathSync } from "@agentxm/extension-model/unstable/path-types";
 import { WorkspaceFileWriteLocksLive } from "@agentxm/workspace-kernel/settlement/live";
 import * as ConfigProvider from "effect/ConfigProvider";
@@ -9,6 +11,7 @@ import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import {
   buildFixture,
+  makeRegistryMcpServerLockEntry,
   makeWorkspaceReadModel,
   WorkspaceReadModelTest,
   WorkspaceStateTest,
@@ -68,6 +71,8 @@ const manifestFixtures = {
 };
 
 const settings = {
+  defaultRegistry: "test",
+  sources: [{ name: "test", type: "registry", location: "https://registry.agentxm.ai" }],
   owner: "@acme",
   skills: { "bad-skill": "@acme/skills/bad-skill@1.0.0" },
   subagents: { "bad-subagent": "@acme/subagents/bad-subagent@1.0.0" },
@@ -75,6 +80,10 @@ const settings = {
   packs: { "bad-pack": "@acme/packs/bad-pack@1.0.0" },
 };
 
+const mcp = makeRegistryMcpServerLockEntry({
+  owner: decodeHandleSync("@acme"),
+  name: "bad-mcp",
+});
 const lockfile = {
   lockfileVersion: 1,
   skills: {
@@ -89,18 +98,7 @@ const lockfile = {
       treeIntegrity,
     },
   },
-  mcpServers: {
-    "bad-mcp": {
-      source: { type: "registry", url: "https://registry.agentxm.ai" },
-      identity: { owner: "@acme", name: "bad-mcp" },
-      resolved: {
-        version: "1.0.0",
-        integrity: `sha512-${"A".repeat(86)}==`,
-        publisherBindingId: "hbnd_test",
-      },
-      treeIntegrity,
-    },
-  },
+  mcpServers: { [McpSourceKey.fromLockEntry(mcp)]: mcp },
 };
 
 const fixture: FixtureSpec = {
@@ -121,7 +119,7 @@ const fixture: FixtureSpec = {
         contents: manifestFixtures.subagent,
       },
       "agentxm/@acme/subagents/bad-subagent/src/bad-subagent.md": "# Bad subagent\n",
-      "agentxm/@acme/mcps/bad-mcp/mcp.json": {
+      "registry.agentxm.ai/@acme/mcps/bad-mcp/mcp.json": {
         _tag: "valid",
         contents: manifestFixtures.mcpServer,
       },
@@ -136,13 +134,40 @@ const fixture: FixtureSpec = {
   },
 };
 
+const stateFor = (deps: Effect.Success<ReturnType<typeof buildFixture>>) =>
+  WorkspaceStateTest({
+    scope: "project",
+    projectRoot: decodeAbsolutePathSync(deps.workspaceRoot),
+    allowUninitialized: true,
+  }).pipe(
+    Layer.provide(WorkspaceFileWriteLocksLive),
+    Layer.provide(
+      Layer.mergeAll(
+        Layer.succeed(FileSystem.FileSystem, deps.fs),
+        Layer.succeed(Path.Path, deps.path),
+        ConfigProvider.layer(ConfigProvider.fromUnknown({ AXM_USER_HOME: deps.userHome })),
+      ),
+    ),
+  );
+
 const buildAndEvaluate = (spec: FixtureSpec) =>
   Effect.gen(function* () {
     const deps = yield* buildFixture(spec);
+    const desiredState = yield* DesiredStateReader.graph.pipe(Effect.provide(stateFor(deps)));
+    const readModel = yield* makeWorkspaceReadModel("project").pipe(
+      Effect.provide(WorkspaceReadModelTest(spec)),
+    );
+    const connections = yield* readModel.mcpServers.connections(desiredState);
+    expect(connections.installed).toMatchObject([
+      {
+        key: { name: "bad-mcp" },
+        resolved: { _tag: "Some" },
+        actual: [{ origin: { _tag: "canonical-axm-mcp-server" } }],
+      },
+    ]);
     const lintWorkspace = yield* buildLintWorkspace({
-      readModel: yield* makeWorkspaceReadModel("project").pipe(
-        Effect.provide(WorkspaceReadModelTest(spec)),
-      ),
+      desiredState,
+      readModel,
       nativeDirectoryInputs: { skillsDirectoryOverrides: {} },
       platform: { fs: deps.fs, path: deps.path },
       workspaceRoot: deps.workspaceRoot,
@@ -175,20 +200,6 @@ it.layer(noNativeRemoval)("buildLintWorkspace manifest JSON population", (it) =>
   it.effect("evaluates selected package catalogs", () =>
     Effect.gen(function* () {
       const deps = yield* buildFixture(fixture);
-      const state = WorkspaceStateTest({
-        scope: "project",
-        projectRoot: decodeAbsolutePathSync(deps.workspaceRoot),
-        allowUninitialized: true,
-      }).pipe(
-        Layer.provide(WorkspaceFileWriteLocksLive),
-        Layer.provide(
-          Layer.mergeAll(
-            Layer.succeed(FileSystem.FileSystem, deps.fs),
-            Layer.succeed(Path.Path, deps.path),
-            ConfigProvider.layer(ConfigProvider.fromUnknown({ AXM_USER_HOME: deps.userHome })),
-          ),
-        ),
-      );
       const result = yield* lintSelectedSubjects({
         nativeDirectoryInputs: { skillsDirectoryOverrides: {} },
         platform: { fs: deps.fs, path: deps.path },
@@ -199,7 +210,7 @@ it.layer(noNativeRemoval)("buildLintWorkspace manifest JSON population", (it) =>
           { type: "skill", name: "bad-skill" },
           { type: "pack", name: "bad-pack" },
         ],
-      }).pipe(Effect.provide(state));
+      }).pipe(Effect.provide(stateFor(deps)));
       expect(result.findings.some(({ ruleId }) => ruleId === "skill/manifest-schema-valid")).toBe(
         true,
       );

@@ -12,6 +12,7 @@ import { workspaceQuery } from "@agentxm/workspace-kernel/workspace-state";
 
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import * as Tuple from "effect/Tuple";
 
 import { zipWith } from "effect/Array";
 import {
@@ -30,10 +31,9 @@ import {
   type ExtensionAssessment,
 } from "./assessment.js";
 
-const AssessedExtensionListItemSchema = Schema.Struct({
-  ...ExtensionListItemSchema.fields,
-  assessment: ExtensionAssessmentSchema,
-});
+const AssessedExtensionListItemSchema = ExtensionListItemSchema.mapMembers(
+  Tuple.map(Schema.fieldsAssign({ assessment: ExtensionAssessmentSchema })),
+);
 
 /** Applicable subjects partition into checked and unknown; all others are not applicable. */
 const CoverageSchema = Schema.Struct({
@@ -58,8 +58,9 @@ export interface ListExtensionsRequest {
 }
 
 /**
- * An update is available when the assessment found a newer matching release
- * (`available`) or a moved source revision (`changed`).
+ * A held release still establishes that the installation is behind.
+ * It carries its own state and eligibility time, distinct from an update
+ * the configured policy permits now.
  */
 const matchesFilter = (assessment: ExtensionAssessment, filter: ExtensionListFilter): boolean => {
   if (assessment.state === "unknown") return true;
@@ -67,40 +68,41 @@ const matchesFilter = (assessment: ExtensionAssessment, filter: ExtensionListFil
     case "all":
       return true;
     case "outdated":
-      return assessment.state === "available" || assessment.state === "changed";
+      return (
+        assessment.state === "available" ||
+        assessment.state === "held" ||
+        assessment.state === "changed"
+      );
     case "deprecated":
-      return assessment.deprecation !== undefined;
+      return "deprecation" in assessment;
     case "archived":
-      return assessment.archival !== undefined;
+      return "archival" in assessment;
     case "lifecycle":
-      return assessment.deprecation !== undefined || assessment.archival !== undefined;
+      return "deprecation" in assessment || "archival" in assessment;
   }
 };
 
-/** An installed extension counts as checked once its assessment reached a verdict. */
-const checkedStates: ReadonlyArray<ExtensionAssessment["state"]> = [
-  "current",
-  "available",
-  "changed",
-  "active",
-  "deprecated",
-  "archived",
-];
-
-const coverageFor = (items: ReadonlyArray<{ readonly assessment: ExtensionAssessment }>) => ({
-  eligible: items.filter(
-    (item) => checkedStates.includes(item.assessment.state) || item.assessment.state === "unknown",
-  ).length,
-  checked: items.filter((item) => checkedStates.includes(item.assessment.state)).length,
-  unknown: items.filter((item) => item.assessment.state === "unknown").length,
-  notApplicable: items.filter((item) => item.assessment.state === "not-applicable").length,
-});
-
-interface ListExtensionsResult {
-  readonly document: ExtensionListDocument;
-  /** The kept items with their full assessments, for rendering. */
-  readonly items: ExtensionListDocument["items"];
-}
+/** Count each logical subject exactly once, before filtering the visible rows. */
+const coverageFor = (items: ReadonlyArray<{ readonly assessment: ExtensionAssessment }>) => {
+  let checked = 0;
+  let unknown = 0;
+  let notApplicable = 0;
+  for (const { assessment } of items) {
+    switch (assessment.state) {
+      case "not-checked":
+        break;
+      case "unknown":
+        unknown++;
+        break;
+      case "not-applicable":
+        notApplicable++;
+        break;
+      default:
+        checked++;
+    }
+  }
+  return { eligible: checked + unknown, checked, unknown, notApplicable };
+};
 
 /**
  * Read the local inventory in one workspace view. Only a filter other than `all` requests
@@ -120,7 +122,7 @@ export const ListExtensions = {
     const assessed =
       request.filter === "all"
         ? entries.map((entry) => ({ ...entry, assessment: { state: "not-checked" } as const }))
-        : yield* Effect.scoped(assessExtensionListItems(entries, request.filter));
+        : yield* assessExtensionListItems(entries, request.filter);
     const selected = assessed.filter(({ assessment }) => matchesFilter(assessment, request.filter));
     const core = yield* projectInventoryDocument(raw, selected, request.filter);
     const items: ExtensionListDocument["items"] = zipWith(
@@ -128,13 +130,11 @@ export const ListExtensions = {
       selected,
       (item, { assessment }) => ({ ...item, assessment }),
     );
-    return {
-      document: {
-        ...core,
-        items,
-        ...(request.filter === "all" ? {} : { coverage: coverageFor(assessed) }),
-      },
+    const document: ExtensionListDocument = {
+      ...core,
       items,
-    } satisfies ListExtensionsResult;
+      ...(request.filter === "all" ? {} : { coverage: coverageFor(assessed) }),
+    };
+    return document;
   }, workspaceQuery),
 };

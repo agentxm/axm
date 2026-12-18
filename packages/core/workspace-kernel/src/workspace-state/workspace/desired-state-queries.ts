@@ -10,6 +10,8 @@ import * as Effect from "effect/Effect";
  * @experimental This API is unstable and may change without notice.
  */
 
+import * as Option from "effect/Option";
+import { desiredIdentityFqn } from "./desired-identity.js";
 import { makeSelectedSourceHash } from "./rendered-files.js";
 import type { ExtensionType } from "@agentxm/extension-model/unstable/extensions/common";
 import type {
@@ -20,6 +22,14 @@ import type {
 } from "./desired-state-graph.js";
 
 const desiredStateHash = makeSelectedSourceHash("axm.hash.desired-state");
+
+/**
+ * All local subjects of a qualified package. A caller selecting one local
+ * declaration must reject ambiguity. A source-wide operation can instead
+ * select all aliases with a common authority.
+ */
+export const desiredNodesForFqn = (graph: Pick<DesiredStateGraph, "nodes">, fqn: string) =>
+  graph.nodes.filter((node) => Option.contains(desiredIdentityFqn(node.identity), fqn));
 
 /** What one problem is about: a configured Pack, or one desired extension. */
 export type DesiredProblemSubject =

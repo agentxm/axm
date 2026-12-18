@@ -11,6 +11,7 @@ import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
 import {
   DesiredStateReader,
+  desiredNodesForFqn,
   WorkspaceLocation,
   LockfileReader,
   observeInstallRoot,
@@ -56,6 +57,17 @@ export const typedUninstallSelector = (
   selector: string,
 ): Result.Result<TypedUninstallSelector, OperationRefused> => {
   const trimmed = selector.trim();
+  if (
+    !trimmed ||
+    ((trimmed.includes("@") || trimmed.includes("/")) &&
+      parseExtensionFqnParts(trimmed) === undefined)
+  )
+    return Result.fail(
+      installRefused({
+        category: "validation",
+        detail: `Expected a ${type} name, glob or unversioned identity, received ${trimmed}`,
+      }),
+    );
   if (trimmed.includes("*")) return Result.succeed({ selector: trimmed, subject: undefined });
   const fqn = parseExtensionFqnParts(trimmed);
   if (fqn === undefined)
@@ -84,17 +96,38 @@ const readFailed = (cause: unknown) =>
   });
 
 /**
- * Fail when no desired route reaches the subject while an installed package
- * for it sits in the install root.
+ * Bind a literal to one local declaration before handing its name to the
+ * kind planner. Never discard an explicit owner to make a name match.
  */
-export const refuseUndesiredInstalledTarget = Effect.fnUntraced(function* (
-  subject: UninstallSubject,
-) {
+export const resolveUninstallName = Effect.fnUntraced(function* (subject: UninstallSubject) {
+  const graph = yield* DesiredStateReader.graph.pipe(Effect.mapError(readFailed));
+  const identity =
+    subject.owner === undefined
+      ? subject.name
+      : `${subject.owner}/${toExtensionTypePlural(subject.type)}/${subject.name}`;
+  const local = graph.nodes.find(
+    (node) => node.type === subject.type && node.name === subject.name,
+  );
+  if (subject.owner === undefined) {
+    if (local !== undefined) return local.name;
+  } else {
+    const matches = desiredNodesForFqn(graph, identity);
+    if (matches.length > 1)
+      return yield* installRefused({
+        category: "conflict",
+        detail: `${identity} names multiple local declarations. Select one by its local name.`,
+      });
+    const [match] = matches;
+    if (match !== undefined) return match.name;
+    if (local !== undefined)
+      return yield* installRefused({
+        category: "conflict",
+        detail: `The configured ${subject.type} "${subject.name}" does not identify ${identity}.`,
+      });
+  }
+
   const location = yield* WorkspaceLocation;
   const layout = yield* Ref.get(location.layout);
-
-  const graph = yield* DesiredStateReader.graph.pipe(Effect.mapError(readFailed));
-  if (graph.nodes.some((node) => node.type === subject.type && node.name === subject.name)) return;
   const inventory = yield* observeInstallRoot({
     layout: layout,
     graph,
@@ -106,11 +139,7 @@ export const refuseUndesiredInstalledTarget = Effect.fnUntraced(function* (
       entry.name === subject.name &&
       (subject.owner === undefined || entry.owner === subject.owner),
   );
-  if (!installed) return;
-  const identity =
-    subject.owner === undefined
-      ? subject.name
-      : `${subject.owner}/${toExtensionTypePlural(subject.type)}/${subject.name}`;
+  if (!installed) return subject.name;
   return yield* installRefused({
     category: "conflict",
     title: "Extension is not configured",

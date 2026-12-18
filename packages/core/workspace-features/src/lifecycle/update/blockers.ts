@@ -54,7 +54,7 @@ export const blockerDetail = (context: TargetedUpdatePublicContext): string => {
     case "bundled-source":
       return `${context.target.fqn} uses the skill embedded in this AXM executable and cannot be advanced from the Registry`;
     case "source-authority":
-      return `${context.target.fqn} is workspace-authored and cannot be replaced from the Registry`;
+      return `${context.target.fqn} does not identify one Registry source shared by its declarations`;
     case "stale-plan":
       return TARGETED_UPDATE_STALE_DETAIL;
   }

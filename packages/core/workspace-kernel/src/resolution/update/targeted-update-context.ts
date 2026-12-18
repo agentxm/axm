@@ -21,31 +21,26 @@
  */
 
 import * as Effect from "effect/Effect";
-import type * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
-import type * as Path from "effect/Path";
 import * as Result from "effect/Result";
 
-import { isWorkspaceSourceLocator } from "@agentxm/extension-model/unstable/sources/workspace";
-import { parseSourceQualifiedRegistrySourcePatternParts } from "@agentxm/extension-model/unstable/extensions";
+import { sameRegistryEndpoint } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
 import type { InstallableExtensionType } from "@agentxm/extension-model/unstable/extensions/installable-types";
 import { SETTINGS_FILENAME } from "@agentxm/extension-model/unstable/workspace-files";
 import type {
-  Settings,
   DesiredExtensionOrigin,
   DesiredNodeIdentity,
   DesiredSourceAuthority,
   DesiredStateGraph,
   WorkspaceLockfileReadFailure,
-  WorkspaceSettingsReadFailure,
   WorkspaceStateReadFailure,
 } from "../../workspace-state/index.js";
 import {
   DesiredStateReader,
   LockfileReader,
-  SettingsReader,
   makeSelectedSourceHash,
-  desiredPackageKey,
+  desiredNodesForFqn,
+  sameSourceIdentity,
   desiredStateProblemText,
   effectiveDesiredConstraint,
 } from "../../workspace-state/index.js";
@@ -75,15 +70,15 @@ export interface TargetedUpdatePublicContext {
   readonly activation: "enabled" | "disabled";
   readonly authority: TargetedUpdateAuthority;
   readonly direct?: {
-    readonly source: "bundled" | "inline" | "registry" | "workspace";
+    readonly source: DesiredNodeIdentity["authority"];
     readonly enabled: boolean;
     readonly constraint?: string;
   };
   readonly packs: ReadonlyArray<{
     readonly fqn: string;
     readonly configuredName?: string;
-    readonly source?: "registry" | "workspace";
-    readonly memberSource: "registry" | "workspace";
+    readonly source: DesiredSourceAuthority["authority"];
+    readonly memberSource: DesiredSourceAuthority["authority"] | "unresolved";
     readonly constraint: string;
     readonly enabled: boolean;
   }>;
@@ -119,18 +114,7 @@ interface ClassifyTargetedUpdateArgs {
   readonly target: TargetedUpdateTarget;
   readonly explicitRange?: string;
   readonly graph: DesiredStateGraph;
-  readonly configuredPacks: NonNullable<Settings["packs"]>;
-  readonly configuredOwner?: string;
 }
-
-const registryFqnFromSource = (source: string | undefined): string | undefined => {
-  if (source === undefined) return undefined;
-  const parsed = parseSourceQualifiedRegistrySourcePatternParts(source);
-  return parsed?.name === undefined ? undefined : `${parsed.owner}/${parsed.type}/${parsed.name}`;
-};
-
-const sourceAuthority = (source: string): "registry" | "workspace" =>
-  isWorkspaceSourceLocator(source) ? "workspace" : "registry";
 
 const blockedEffects = {
   settings: "unchanged",
@@ -201,15 +185,8 @@ export const classifyTargetedUpdate = (
   args: ClassifyTargetedUpdateArgs,
 ): Effect.Effect<TargetedUpdateContext, WorkspaceLockfileReadFailure, LockfileReader> =>
   Effect.gen(function* () {
-    const node = args.graph.nodes.find(
-      (candidate) =>
-        candidate.type === args.target.type &&
-        (desiredPackageKey(candidate.identity) === args.target.fqn ||
-          (candidate.type === "mcp-server" &&
-            (candidate.identity.authority === "inline"
-              ? candidate.name === args.target.name
-              : registryFqnFromSource(candidate.source) === args.target.fqn))),
-    );
+    const matches = desiredNodesForFqn(args.graph, args.target.fqn);
+    const [node] = matches;
     const targetProblems = args.graph.problems.filter(
       (problem) =>
         (problem.type === "projection-collision" || problem.type === "constraint-conflict") &&
@@ -223,7 +200,6 @@ export const classifyTargetedUpdate = (
         targetProblems.includes(problem),
     );
     const directOrigin = node?.origins.find((origin) => origin.type === "settings");
-    const bundled = node?.identity.authority === "bundled";
     const packOrigins = (node?.origins ?? [])
       .filter(
         (origin): origin is Extract<DesiredExtensionOrigin, { readonly type: "pack" }> =>
@@ -238,40 +214,22 @@ export const classifyTargetedUpdate = (
         : packOrigins.length === 0
           ? "direct-only"
           : "combined";
-    // Membership and activation come from the graph. Settings supply only
-    // the declaration's name and source, in the same order as inventory.
-    const declarations = Object.entries(args.configuredPacks).sort(([a], [b]) =>
-      a.localeCompare(b),
-    );
     const packs = packOrigins.map((origin) => {
-      const configured = declarations.find(([name, { source }]) => {
-        if (source === "registry" || isWorkspaceSourceLocator(source))
-          return (
-            args.configuredOwner !== undefined &&
-            `${args.configuredOwner}/packs/${name}` === origin.pack.fqn
-          );
-        return registryFqnFromSource(source) === origin.pack.fqn;
-      });
+      const configured = args.graph.packMembership.find((entry) => entry.pack === origin.pack.fqn);
       return {
         fqn: origin.pack.fqn,
-        ...(configured === undefined
-          ? {}
-          : { configuredName: configured[0], source: sourceAuthority(configured[1].source) }),
-        memberSource: sourceAuthority(origin.source),
+        ...(configured === undefined ? {} : { configuredName: configured.settingsName }),
+        source: origin.pack.authority,
+        memberSource: origin.sourceAuthority?.authority ?? UNRESOLVED,
         constraint: origin.constraint,
         enabled: origin.enabled,
-      };
+      } satisfies TargetedUpdatePublicContext["packs"][number];
     });
     const direct: TargetedUpdatePublicContext["direct"] =
-      directOrigin === undefined
+      directOrigin === undefined || node === undefined
         ? undefined
         : {
-            source:
-              directOrigin.source === undefined
-                ? "inline"
-                : bundled
-                  ? "bundled"
-                  : sourceAuthority(directOrigin.source),
+            source: node.identity.authority,
             enabled: directOrigin.enabled,
             ...(directOrigin.constraint === undefined
               ? {}
@@ -311,9 +269,19 @@ export const classifyTargetedUpdate = (
     } else if (direct?.source === "bundled") {
       blocker = "bundled-source";
     } else if (
-      direct?.source === "inline" ||
-      direct?.source === "workspace" ||
-      packOrigins.some((origin) => isWorkspaceSourceLocator(origin.source))
+      node.identity.authority !== "registry" ||
+      matches.some(
+        (candidate) =>
+          candidate !== node &&
+          (node.type !== "mcp-server" || !sameSourceIdentity(node.identity, candidate.identity)),
+      ) ||
+      packOrigins.some(
+        ({ sourceAuthority }) =>
+          sourceAuthority?.authority !== "registry" ||
+          node.identity.authority !== "registry" ||
+          node.identity.registry.endpoint === undefined ||
+          !sameRegistryEndpoint(sourceAuthority.endpoint, node.identity.registry.endpoint),
+      )
     ) {
       blocker = "source-authority";
     } else if (ownership === "pack-only" && args.explicitRange !== undefined) {
@@ -359,9 +327,7 @@ export const classifyTargetedUpdate = (
     const lockfile = yield* LockfileReader;
     const packEvidence = yield* Effect.forEach(packs, ({ fqn }) =>
       Effect.gen(function* () {
-        const owner = args.graph.nodes.find(
-          (candidate) => candidate.type === "pack" && desiredPackageKey(candidate.identity) === fqn,
-        );
+        const [owner] = desiredNodesForFqn(args.graph, fqn);
         const accepted =
           owner === undefined ? Option.none() : yield* lockfile.entry("pack", owner.name);
         return { fqn, accepted: Option.getOrUndefined(accepted) ?? "absent" };
@@ -388,8 +354,7 @@ export const classifyTargetedUpdate = (
   });
 
 /** Everything the classifier reads before it can answer. */
-export type TargetedUpdateContextFailure =
-  WorkspaceStateReadFailure | WorkspaceSettingsReadFailure | WorkspaceLockfileReadFailure;
+export type TargetedUpdateContextFailure = WorkspaceStateReadFailure | WorkspaceLockfileReadFailure;
 
 /** Read the current ownership facts afresh at each transaction boundary. */
 export const resolveTargetedUpdateContext: (args: {
@@ -398,15 +363,7 @@ export const resolveTargetedUpdateContext: (args: {
 }) => Effect.Effect<
   TargetedUpdateContext,
   TargetedUpdateContextFailure,
-  DesiredStateReader | FileSystem.FileSystem | LockfileReader | Path.Path | SettingsReader
+  DesiredStateReader | LockfileReader
 > = Effect.fn("TargetedUpdate.resolveContext")(function* (args) {
-  const settings = yield* SettingsReader;
-  const { graph, inputs } = yield* DesiredStateReader.evaluation;
-  const configuredOwner = yield* settings.owner;
-  return yield* classifyTargetedUpdate({
-    ...args,
-    graph,
-    configuredPacks: inputs.settings.packs ?? {},
-    ...(Option.isNone(configuredOwner) ? {} : { configuredOwner: configuredOwner.value }),
-  });
+  return yield* classifyTargetedUpdate({ ...args, graph: yield* DesiredStateReader.graph });
 });

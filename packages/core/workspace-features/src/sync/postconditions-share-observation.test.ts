@@ -363,7 +363,7 @@ describe("Post-write verification outcomes", () => {
         const rows = yield* records.rows("skill");
         expect(rows.find((row) => row.name === "alias")).toMatchObject({
           paths: alias?.paths,
-          classification: { lifecycle: "unmanaged" },
+          management: "unmanaged",
         });
         expect(probedUnselected).toBe(true);
         expect(rows.some((row) => row.name === "native")).toBe(true);

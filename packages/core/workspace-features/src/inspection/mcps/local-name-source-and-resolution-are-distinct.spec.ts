@@ -5,9 +5,11 @@ import * as Effect from "effect/Effect";
 import { defineSpecification } from "@agentxm/specification-metadata";
 
 import { decodeHandleSync } from "@agentxm/extension-model/unstable/extensions";
+import { decodeVersionSync } from "@agentxm/extension-model/unstable/version-constraints";
+import { McpSourceKey, WorkspaceRecords } from "@agentxm/workspace-kernel/workspace-state";
 import { makeRegistryMcpServerLockEntry } from "@agentxm/workspace-kernel/workspace-state/testing";
 
-import { listMcpServers } from "../type-list/type-lists.js";
+import { listByType } from "../type-list/type-lists.js";
 import { inspectionRegistryUrl, makeInspectionFixture } from "../testing.js";
 import { decodeRegistryEndpointSync } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
 
@@ -15,7 +17,7 @@ export const specification = defineSpecification({
   requirement: "cli/mcps/list/local-name-source-and-resolution-are-distinct",
   title: "The machine MCP inventory distinguishes local connection identity from source resolution",
   statement:
-    "When MCP servers are listed in machine output, AXM shall report each connection's local name, its source, and its accepted resolution as distinct fields, so that connections sharing one source remain individually identifiable, and show --all shall report every configured agent's outcome for the connection — naming an agent that cannot represent it as unsupported rather than omitting it.",
+    "When MCP servers are listed in machine output, AXM shall report each connection's local name, its source, and its accepted resolution as distinct fields, so that connections sharing one source remain individually identifiable. Canonical package observations shall count only for connections bound to the observed source, even when another Registry publishes the same qualified name. Show --all shall report every configured agent's outcome for the connection — naming an agent that cannot represent it as unsupported rather than omitting it.",
   class: "functional",
   role: "interface",
   goals: ["workspace-intent-fidelity", "actionable-diagnostics", "agent-interoperability"],
@@ -24,7 +26,7 @@ export const specification = defineSpecification({
   boundary: "platform",
   methods: ["example", "contract"],
   derivedFrom: [
-    "packages/core/workspace-features/src/inspection/type-list/mcp-servers.ts",
+    "packages/core/workspace-features/src/inspection/inventory-document.ts",
     // The reconciliation half of the every-agent rule — what actually reaches
     // each agent's native configuration — is cli/mcps/projects-to-every-configured-agent.
     "cli/mcps/projects-to-every-configured-agent",
@@ -35,7 +37,6 @@ export const specification = defineSpecification({
 });
 
 /** Both connections share one accepted resolution, keyed by the shared identity. */
-const sharedIdentity = `registry:${encodeURIComponent(inspectionRegistryUrl)}:@acme/mcps/context`;
 const acceptedResolution = makeRegistryMcpServerLockEntry({
   owner: decodeHandleSync("@acme"),
   name: "context",
@@ -43,37 +44,74 @@ const acceptedResolution = makeRegistryMcpServerLockEntry({
 });
 
 describe("List locally named MCP connections as a machine document", () => {
-  it.effect("emits discriminated local, source, and resolution fields", () => {
-    // Two local connections accept the same published MCP server.
+  it.effect("shares a canonical package only among connections bound to its Registry", () => {
+    const other = decodeRegistryEndpointSync("https://other.example.test");
+    const separateResolution = makeRegistryMcpServerLockEntry({
+      owner: decodeHandleSync("@acme"),
+      name: "context",
+      endpoint: other,
+      resolvedVersion: decodeVersionSync("2.0.0"),
+    });
+    const packageRoot = `agent_extensions/${new URL(inspectionRegistryUrl).hostname}/@acme/mcps/context`;
+    // Only the shared resolution has material. No native config can mask a
+    // mistaken attribution of that tree to the same package on another host.
     const fixture = makeInspectionFixture({
       settings: {
-        defaultRegistry: "test",
-        sources: [{ name: "test", type: "registry", location: inspectionRegistryUrl }],
+        defaultRegistry: "other",
+        sources: [
+          { name: "test", type: "registry", location: inspectionRegistryUrl },
+          { name: "other", type: "registry", location: other.href },
+        ],
         mcpServers: {
           "work-context": { source: "test:@acme/mcps/context", enabled: true },
           "personal-context": { source: "test:@acme/mcps/context", enabled: true },
+          "other-context": { source: "@acme/mcps/context", enabled: true },
         },
       },
-      lockfile: { mcpServers: { [sharedIdentity]: acceptedResolution } },
+      lockfile: {
+        mcpServers: {
+          [McpSourceKey.fromLockEntry(acceptedResolution)]: acceptedResolution,
+          [McpSourceKey.fromLockEntry(separateResolution)]: separateResolution,
+        },
+      },
+      files: {
+        [packageRoot + "/mcp.json"]: JSON.stringify({
+          owner: "@acme",
+          type: "mcp-server",
+          name: "context",
+          version: "1.0.0",
+          server: { name: "io.acme/context", description: "Context server", version: "1.0.0" },
+        }),
+      },
     });
     return fixture
       .provide(
         Effect.gen(function* () {
-          const { document } = yield* listMcpServers({});
-          expect(document.count).toBe(2);
-          expect(document.items.map((item) => item.localName).sort()).toEqual([
+          const document = yield* listByType({ type: "mcp-server" });
+          expect(document.count).toBe(3);
+          const rows = yield* (yield* WorkspaceRecords).rows("mcp-server");
+          expect(rows).toMatchObject([
+            { name: "other-context", installed: false, paths: [] },
+            { name: "personal-context", installed: true, paths: [packageRoot] },
+            { name: "work-context", installed: true, paths: [packageRoot] },
+          ]);
+          const connections = document.items.filter((item) => item.type === "mcp-server");
+          expect(connections.map((item) => item.localName).sort()).toEqual([
+            "other-context",
             "personal-context",
             "work-context",
           ]);
-          for (const item of document.items) {
+          for (const item of connections) {
+            const shared = item.localName !== "other-context";
+            expect(item.installed).toBe(shared);
             expect(item.source).toMatchObject({
               kind: "registry",
-              locator: "test:@acme/mcps/context",
+              locator: shared ? "test:@acme/mcps/context" : "@acme/mcps/context",
               identity: expect.stringContaining("@acme/mcps/context"),
             });
             expect(item.resolution).toMatchObject({
               kind: "registry",
-              version: "1.0.0",
+              version: shared ? "1.0.0" : "2.0.0",
               integrity: `sha512-${"A".repeat(86)}==`,
             });
           }
@@ -133,7 +171,7 @@ describe("Report every configured agent's outcome for a connection", () => {
         return fixture
           .provide(
             Effect.gen(function* () {
-              const { document } = yield* listMcpServers({});
+              const document = yield* listByType({ type: "mcp-server" });
               const [item] = document.items;
               expect(item?.agents.observed).toEqual(["codex"]);
               expect(document.nativeLocations).toMatchObject([

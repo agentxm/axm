@@ -18,7 +18,7 @@ import {
   type WorkspaceLayout,
   type WorkspaceLocationService,
   acquiredExtensionDisplayPathFromLockEntry,
-  installedRowsByName,
+  desiredRowsByName,
   sanitizeName,
   type SkillExtensionTarget,
   type SkillLockEntry,
@@ -46,7 +46,6 @@ import {
   type InstallStepRequirements,
   type ResolveInstallRequirements,
 } from "@agentxm/workspace-kernel/reconciliation";
-import { resolveInstalledIdentifierNameOrInput } from "@agentxm/workspace-kernel/sources";
 import {
   type JobStepArtifactTarget,
   type Plan,
@@ -109,7 +108,7 @@ export const parseSkillUninstallRequest: (
         cause,
       }),
     ),
-    Effect.map(installedRowsByName),
+    Effect.map(desiredRowsByName),
   );
   const installedNames = Object.keys(installedSkills);
   const matched = expandGlob(selector, installedNames);
@@ -118,24 +117,7 @@ export const parseSkillUninstallRequest: (
     return { targets: [] } satisfies SkillUninstallIntent;
   }
 
-  const names =
-    matched.length > 0
-      ? matched
-      : [
-          yield* resolveInstalledIdentifierNameOrInput({
-            input: selector,
-            resourceType: "skill",
-          }).pipe(
-            Effect.mapError((cause) =>
-              installRefused({
-                category: "not_found",
-                detail: `Skill "${selector}" could not be resolved`,
-                cause,
-              }),
-            ),
-          ),
-        ];
-
+  const names = matched.length > 0 ? matched : [selector];
   return {
     targets: names.map((name): SkillExtensionTarget => ({ type: "skill", name })),
   } satisfies SkillUninstallIntent;

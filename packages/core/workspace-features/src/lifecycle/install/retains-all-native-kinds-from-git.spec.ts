@@ -21,7 +21,7 @@ export const specification = defineSpecification({
   requirement: "cli/install/retains-all-native-kinds-from-git",
   title: "Every native extension kind retains its Git package at the source address",
   statement:
-    "Installing any of the seven native extension kinds from Git shall retain its complete package at the source host, repository, and package path. Distinct native kinds co-located at one package root shall share one accepted snapshot and retained directory in project and user scopes, preserve existing selections when adding another kind, and remove the package only after its final selected consumer is removed.",
+    "Installing any of the seven native extension kinds from Git shall retain its complete package at the source host, repository, and package path. Reusing a retained snapshot shall respect an explicitly requested Git ref and shall not select components outside the requested path. Distinct native kinds co-located at one package root shall share one accepted snapshot and retained directory in project and user scopes, preserve existing selections when adding another kind, and remove the package only after its final selected consumer is removed.",
   class: "functional",
   role: "experience",
   goals: ["extension-adoption", "workspace-intent-fidelity", "trustworthy-distribution"],

@@ -356,7 +356,18 @@ describe("extension activation lifecycle", () => {
       expect(listed.exitCode, listed.stdout + listed.stderr).toBe(0);
       const inventory: unknown = JSON.parse(listed.stdout);
       expect(inventory).toMatchObject({
-        result: { items: [{ name: "context", enabled: true, status: "enabled" }] },
+        result: {
+          items: [
+            {
+              name: "context",
+              localName: "context",
+              enabled: true,
+              management: "configured",
+              source: { kind: "inline" },
+              resolution: null,
+            },
+          ],
+        },
       });
     } finally {
       temp.cleanup();

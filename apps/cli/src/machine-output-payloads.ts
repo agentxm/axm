@@ -48,8 +48,6 @@ import {
   LocalInspectionDocumentSchema,
   LocalCheckDocumentSchema,
   SubagentRenderResultSchema,
-  KnowledgeListQueryResultSchema,
-  McpServerListQueryResultSchema,
   ViewDocumentSchema,
   ViewFieldValueSchema,
 } from "@agentxm/workspace-features/inspection";
@@ -82,12 +80,10 @@ export const resultPayloadSchemas = payloads({
   "local-check": LocalCheckDocumentSchema,
   "release-verification": ReleaseVerificationDocumentSchema,
   "local-inspection": LocalInspectionDocumentSchema,
-  "mcp-inventory": McpServerListQueryResultSchema,
   "subagent-show": Schema.Union([LocalInspectionDocumentSchema, SubagentRenderResultSchema]),
   "registry-transition": RegistryTransitionSchema,
   "help-topic": Schema.Union([HelpIndexResultSchema, HelpTopicResultSchema]),
   "knowledge-lint": KnowledgeLintQueryResultSchema,
-  "knowledge-list": KnowledgeListQueryResultSchema,
   "knowledge-concept-get": Schema.Union([
     KnowledgeConceptGetOutputSchema,
     KnowledgeConceptCorpusChangingFailureSchema,

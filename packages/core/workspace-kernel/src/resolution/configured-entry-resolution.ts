@@ -57,12 +57,8 @@ const readConfiguredReleaseAgeEvaluation = (evaluatedAt: DateTime.Utc) =>
     const settings = yield* SettingsReader;
     const minimumReleaseAge = yield* parseMinimumReleaseAge(yield* settings.minimumReleaseAge);
     const exclude = yield* settings.minimumReleaseAgeExclude;
-    return {
-      minimumReleaseAge,
-      evaluatedAt,
-      mode,
-      exclude,
-    } satisfies ReleaseAgeEvaluation;
+    const evaluation: ReleaseAgeEvaluation = { minimumReleaseAge, evaluatedAt, mode, exclude };
+    return evaluation;
   });
 
 // Nested preparations, including each replacement in a migration, use the

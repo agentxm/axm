@@ -81,7 +81,7 @@ export interface ConfiguredAgentOutcomesRequest {
   readonly rows: ReadonlyArray<{
     readonly name: string;
     readonly targetState: "enabled" | "disabled" | "absent";
-    readonly installed: boolean;
+    readonly installed: boolean | null;
     readonly paths?: ReadonlyArray<string>;
     readonly observedAgentIds?: ReadonlyArray<string>;
     /**

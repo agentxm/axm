@@ -1,5 +1,5 @@
 import { NetworkDisabled } from "@agentxm/host-primitives";
-import { offlineFromArgv } from "./offline.js";
+import { startupControls } from "../cli-flags/startup-controls.js";
 import * as Effect from "effect/Effect";
 import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";
@@ -8,8 +8,6 @@ import { handleError } from "./handle-error.js";
 import { isProcessOutcome, isProcessFailure } from "./process-outcome.js";
 import type { OperationExit } from "./operation-exit.js";
 import { withGracefulShutdown } from "./graceful-shutdown.js";
-import { resolveVerbosityFromArgv } from "../cli-flags/resolve-verbosity.js";
-import { resolveFormatFromArgv } from "./resolve-format.js";
 import { withLocalTracing } from "./local-tracing.js";
 import { annotateInvocationTrace } from "./trace-invocation.js";
 import { appErrorCodeForExit } from "../app-error/index.js";
@@ -19,16 +17,15 @@ import { appErrorCodeForExit } from "../app-error/index.js";
  * adapter only selects the fallback Output used when bootstrap itself fails.
  */
 export const runCliMain = async <A, E>(
-  execute: (args: ReadonlyArray<string>) => Effect.Effect<A, E, OperationExit>,
+  execute: (startup: ReturnType<typeof startupControls>) => Effect.Effect<A, E, OperationExit>,
   options?: {
     readonly args?: ReadonlyArray<string> | undefined;
     readonly traceCommandRoutes?: ReadonlyArray<string>;
     readonly version?: string;
   },
 ): Promise<void> => {
-  const args = options?.args ?? process.argv.slice(2);
-  const format = resolveFormatFromArgv(args);
-  const verbosity = resolveVerbosityFromArgv(args);
+  const startup = startupControls(options?.args ?? process.argv.slice(2));
+  const { format, verbosity } = startup;
   const detail = { verbose: verbosity === "verbose", debug: verbosity === "debug" };
   const invocation = Effect.gen(function* () {
     // Bootstrap failures precede command parsing and have no accepted route/mode.
@@ -37,7 +34,7 @@ export const runCliMain = async <A, E>(
       "axm.operation.mode": "unresolved",
     });
     const executed = yield* Effect.exit(
-      Effect.suspend(() => execute(args)).pipe(
+      Effect.suspend(() => execute(startup)).pipe(
         Effect.withSpan("axm.cli.execution", {}, { captureStackTrace: false }),
       ),
     );
@@ -90,7 +87,7 @@ export const runCliMain = async <A, E>(
         version: options?.version,
       }),
       format,
-    ).pipe(Effect.provideService(NetworkDisabled, offlineFromArgv(args))),
+    ).pipe(Effect.provideService(NetworkDisabled, startup.offline)),
   );
   if (outcome.exitCode !== 0 || ("terminate" in outcome && outcome.terminate)) {
     process.exit(outcome.exitCode);

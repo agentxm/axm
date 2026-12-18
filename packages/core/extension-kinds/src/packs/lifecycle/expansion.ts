@@ -19,7 +19,7 @@ import {
   type AcceptedPackMemberIncompatible,
   type PackDependencyRefResolver,
   type PackDependencyResolutionFailure,
-  type PackMemberRangeResolver,
+  type PackMemberSelection,
   type ReleaseAgeAwarePackDependencyResolution,
   type SourceAuthorityBlocked,
   type WorkspacePackDependencyResolver,
@@ -58,7 +58,7 @@ export const expandPackInstallRefsWithReleaseAge = <E = never, R = never>(args: 
   readonly releaseAgeEvaluation: ReleaseAgeEvaluation;
   readonly workspaceResolver?: WorkspacePackDependencyResolver<E, R>;
   readonly dependencyResolver?: PackDependencyRefResolver<E, R>;
-  readonly memberRange?: PackMemberRangeResolver;
+  readonly members: ReadonlyMap<string, PackMemberSelection>;
 }): Effect.Effect<ReleaseAgeAwarePackExpansion, PackExpansionError | E, R> =>
   Effect.gen(function* () {
     const resolved = yield* resolvePackDependenciesWithReleaseAge(
@@ -68,7 +68,7 @@ export const expandPackInstallRefsWithReleaseAge = <E = never, R = never>(args: 
       undefined,
       args.workspaceResolver,
       args.dependencyResolver,
-      args.memberRange,
+      args.members,
     );
     if (resolved.kind === "policy_held") return resolved;
     const dependencies = resolved.dependencies.dependencyRefs.filter((ref) =>

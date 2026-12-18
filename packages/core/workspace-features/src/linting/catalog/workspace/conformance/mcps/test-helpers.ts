@@ -71,24 +71,28 @@ const mcpAgentDriftContext = (
             ...context.workspace,
             mcpServers: {
               ...context.workspace.mcpServers,
-              installed: Effect.succeed([
-                installedDemo({
-                  ...(args.activation === undefined ? {} : { activation: args.activation }),
-                  actual: {
-                    key: demoKey,
-                    origin: args.shared
-                      ? { _tag: "workspace-mcp-config" }
-                      : {
-                          _tag: "agent-mcp-config",
-                          agentId: args.actualAgentId ?? "cursor",
-                        },
-                    contentRoot: null,
-                    packageRoot: null,
-                    configFile: args.shared ? ".mcp.json" : "/workspace/.cursor/mcp.json",
-                    config: args.actualConfig ?? managedDemoConfig("python"),
-                  },
+              connections: () =>
+                Effect.succeed({
+                  unmanaged: [],
+                  installed: [
+                    installedDemo({
+                      ...(args.activation === undefined ? {} : { activation: args.activation }),
+                      actual: {
+                        key: demoKey,
+                        origin: args.shared
+                          ? { _tag: "workspace-mcp-config" }
+                          : {
+                              _tag: "agent-mcp-config",
+                              agentId: args.actualAgentId ?? "cursor",
+                            },
+                        contentRoot: null,
+                        packageRoot: null,
+                        configFile: args.shared ? ".mcp.json" : "/workspace/.cursor/mcp.json",
+                        config: args.actualConfig ?? managedDemoConfig("python"),
+                      },
+                    }),
+                  ],
                 }),
-              ]),
             },
           },
         }) satisfies WorkspaceRuleContext,

@@ -15,8 +15,9 @@ import { resolveUserHome } from "@agentxm/workspace-kernel/workspace-state";
 
 import { scopeFlag } from "../../cli-flags/scope-flag.js";
 import { previewFlag } from "../../cli-flags/index.js";
-import { makeAppError } from "../../app-error/index.js";
+import type { OperationMode } from "@agentxm/workspace-kernel/operations";
 import {
+  SelectedCommandMode,
   withCommandCapabilities,
   type CommandCapabilities,
 } from "../shared/command-capabilities.js";
@@ -54,15 +55,11 @@ export interface RunLintCommandArgs {
   readonly path: Option.Option<string>;
   readonly scope: WorkspaceScope;
   readonly strict: boolean;
-  readonly fix: boolean;
+  readonly mode: OperationMode;
   readonly view: LintView;
-  readonly preview: boolean;
 }
 
 export const runLintCommand = Effect.fn("Lint.command")(function* (args: RunLintCommandArgs) {
-  if (args.preview && !args.fix) {
-    return yield* makeAppError({ code: "usage", detail: "--preview requires --fix" });
-  }
   const executionDirectory = yield* ExecutionDirectory;
   const path = yield* Path.Path;
   const userHome = yield* resolveUserHome();
@@ -74,7 +71,7 @@ export const runLintCommand = Effect.fn("Lint.command")(function* (args: RunLint
     ...(Option.isSome(requestedPath) ? { path: requestedPath.value } : {}),
     scope: args.scope,
     view: args.view,
-    fix: args.fix,
+    fix: args.mode !== "query",
     cwd: executionDirectory.path,
     userHome,
   }).pipe(Effect.mapError(lintFailureToAppError));
@@ -83,7 +80,7 @@ export const runLintCommand = Effect.fn("Lint.command")(function* (args: RunLint
     selection,
     workspace: Option.getOrUndefined(args.path),
     strict: args.strict,
-    preview: args.preview,
+    mode: args.mode,
   }).pipe(
     // Lint reports a scope without settings as a finding rather than refusing to run.
     withWorkspace({
@@ -102,22 +99,19 @@ const lintCapabilities: CommandCapabilities = {
   preapproval: null,
   trust: [],
   inputs: "explicit",
-  effect: "none",
-  modes: [{ flag: "--fix", effect: "workspace" }],
+  effect: { when: "fix", changes: "workspace" },
 };
 
-export const lintCommand = Command.make(
-  "lint",
-  lintConfig,
-  ({ path, scope, strict, fix, staged, preview }) =>
+export const lintCommand = Command.make("lint", lintConfig, ({ path, scope, strict, staged }) =>
+  Effect.flatMap(SelectedCommandMode, (mode) =>
     runLintCommand({
       path,
       scope,
       strict,
-      fix,
-      preview,
+      mode,
       view: staged ? "git-index" : "filesystem",
-    }).pipe(withRuntime()),
+    }),
+  ).pipe(withRuntime()),
 ).pipe(
   withArgvTracking(lintConfig),
   withCommandCapabilities(lintCapabilities),

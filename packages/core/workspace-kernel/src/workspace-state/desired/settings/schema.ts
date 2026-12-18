@@ -990,11 +990,6 @@ const McpServerEntrySchema = McpServerEntryObjectSchema.pipe(
  */
 export type McpServerEntry = Schema.Schema.Type<typeof McpServerEntrySchema>;
 
-export const isSourcedMcpServerEntry = (
-  entry: McpServerEntry,
-): entry is McpServerEntry & { readonly source: string } =>
-  entry.kind !== "inline" && entry.kind !== "configuration";
-
 /**
  * MCP servers map - maps MCP server names to MCP server entries.
  *

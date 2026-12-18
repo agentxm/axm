@@ -14,7 +14,7 @@ import type * as Config from "effect/Config";
 import * as Option from "effect/Option";
 
 import { envOption } from "@agentxm/host-primitives";
-import { jsonFlag } from "./json-flag.js";
+import { jsonFlag } from "./startup-controls.js";
 import { isNonInteractive } from "./non-interactive.js";
 
 const isMachineOutput: Effect.Effect<boolean> = Effect.map(Effect.serviceOption(jsonFlag), (json) =>

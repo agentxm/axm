@@ -3,7 +3,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import { defineSpecification } from "@agentxm/specification-metadata";
 
-import { ListKnowledge } from "./list-knowledge.js";
+import { listByType } from "../type-list/type-lists.js";
 import { makeKnowledgeInventoryFixture } from "../testing.js";
 
 export const specification = defineSpecification({
@@ -19,7 +19,7 @@ export const specification = defineSpecification({
   boundary: "platform",
   methods: ["example"],
   derivedFrom: [
-    "packages/core/workspace-features/src/inspection/knowledge/list-knowledge.ts",
+    "packages/core/workspace-features/src/inspection/inventory-document.ts",
     "apps/cli/help/topics/knowledge.md",
     "packages/core/workspace-kernel/src/projection/knowledge/instruction-entry.test.ts",
   ],
@@ -131,7 +131,7 @@ describe("Knowledge instruction inclusion", () => {
       return fixture
         .provide(
           Effect.gen(function* () {
-            const { rows: items } = yield* ListKnowledge.query({});
+            const { items } = yield* listByType({ type: "knowledge" });
             expect(items.find((item) => item.name === "platform")?.instructionEntry).toEqual({
               included: row.included,
               reason: row.reason,

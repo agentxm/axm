@@ -3,7 +3,11 @@ import * as Effect from "effect/Effect";
 import { decodeHandleSync } from "@agentxm/extension-model/unstable/extensions/handle";
 import { decodeRegistryEndpointSync } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
 import { NativePlatformTest } from "@agentxm/workspace-kernel/locations/testing";
-import { LockfileReader, workspaceQuery } from "@agentxm/workspace-kernel/workspace-state";
+import {
+  LockfileReader,
+  SettingsReader,
+  workspaceQuery,
+} from "@agentxm/workspace-kernel/workspace-state";
 import { makeRegistrySkillLockEntry } from "@agentxm/workspace-kernel/workspace-state/testing";
 import {
   inspectionRegistryUrl,
@@ -60,8 +64,19 @@ describe("Registry assessment batching", () => {
           Effect.gen(function* () {
             const reader = yield* LockfileReader;
             const lookups: string[] = [];
+            let policyReads = 0;
             const list = (filter: "all" | "outdated") =>
               ListExtensions.query({ filter }).pipe(
+                Effect.updateService(SettingsReader, (settings) => ({
+                  ...settings,
+                  minimumReleaseAge: settings.minimumReleaseAge.pipe(
+                    Effect.tap(() =>
+                      Effect.sync(() => {
+                        policyReads++;
+                      }),
+                    ),
+                  ),
+                })),
                 Effect.provideService(LockfileReader, {
                   ...reader,
                   acceptedEntry: (type, name, options) => {
@@ -71,15 +86,17 @@ describe("Registry assessment batching", () => {
                 }),
               );
             const ordinary = yield* list("all");
-            expect(ordinary.document.count).toBe(count);
+            expect(ordinary.count).toBe(count);
             expect(fixture.requests).toHaveLength(0);
+            expect(policyReads).toBe(0);
             const ordinaryReads = lookups.splice(0);
             const result = yield* list("outdated");
+            expect(policyReads).toBe(1);
             expect([ordinaryReads.length, lookups.length]).toEqual([count, count]);
             expect(ordinaryReads.sort()).toEqual(names);
             expect(lookups.sort()).toEqual(names);
-            expect(result.document.count).toBe(count);
-            expect(result.document.coverage).toMatchObject({ checked: count, unknown: 0 });
+            expect(result.count).toBe(count);
+            expect(result.coverage).toMatchObject({ checked: count, unknown: 0 });
             // Records real client requests at the controlled HTTP port, not wire traffic.
             expect(fixture.requests.map((request) => request.selection?.items.length)).toEqual([
               100, 1,

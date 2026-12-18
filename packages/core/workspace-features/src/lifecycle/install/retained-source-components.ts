@@ -17,6 +17,10 @@ import {
   toExtensionTypePlural,
   type ExtensionType,
 } from "@agentxm/extension-model/unstable/extensions/common";
+import {
+  gitRepositoryKey,
+  gitViewContains,
+} from "@agentxm/extension-model/unstable/sources/forge-grammar";
 import type { GitSource, Source } from "@agentxm/extension-model/unstable/sources/types";
 import {
   WorkspaceLocation,
@@ -74,25 +78,20 @@ const findRetainedGitComponents = (source: GitSource, type: ExtensionType) =>
     );
     const seen = new Set<string>();
     const refs: ExtensionRef[] = [];
+    const repository = gitRepositoryKey(source.url);
     const requestedRoot = Option.getOrElse(source.subPath, () => ".");
     for (const binding of retainedPackageBindings(lock)) {
       const entry = binding.entry;
       if (
         entry.source.type !== "git" ||
         !("commit" in entry.resolved) ||
-        entry.source.url.href !== source.url.href ||
+        gitRepositoryKey(entry.source.url) !== repository ||
+        (Option.isSome(source.ref) && source.ref.value !== entry.source.revision) ||
         seen.has(binding.packageKey)
       )
         continue;
       const root = entry.source.distribution?.packageRoot ?? entry.source.path ?? ".";
-      if (
-        root !== "." &&
-        requestedRoot !== "." &&
-        root !== requestedRoot &&
-        !root.startsWith(`${requestedRoot}/`) &&
-        !requestedRoot.startsWith(`${root}/`)
-      )
-        continue;
+      if (!gitViewContains(requestedRoot, root) && !gitViewContains(root, requestedRoot)) continue;
       seen.add(binding.packageKey);
       const canonical = computeExtensionPathsForLayout(
         path.join,
@@ -114,6 +113,9 @@ const findRetainedGitComponents = (source: GitSource, type: ExtensionType) =>
             path.relative(canonical, fromFileLocation(ref.location)).split(path.sep).join("/") ||
             ".";
           if (component !== (ref.distribution?.componentPath ?? ".")) continue;
+          const sourcePath =
+            component === "." ? root : root === "." ? component : `${root}/${component}`;
+          if (!gitViewContains(requestedRoot, sourcePath)) continue;
           refs.push({
             ...ref,
             refType: "git-hosted",
@@ -123,8 +125,7 @@ const findRetainedGitComponents = (source: GitSource, type: ExtensionType) =>
               ref: Option.fromUndefinedOr(entry.source.revision),
               subPath: root === "." ? Option.none() : Option.some(root),
             },
-            sourcePath:
-              component === "." ? root : root === "." ? component : `${root}/${component}`,
+            sourcePath,
             gitCommitSha: entry.resolved.commit,
             gitTreeSha: entry.resolved.tree,
             ...(ref.distribution === undefined
@@ -155,7 +156,11 @@ const findRetainedGitComponents = (source: GitSource, type: ExtensionType) =>
         )
         .pipe(Effect.mapError((cause) => sourceResolutionRefused(cause)));
       for (const ref of found)
-        if (ref.refType === "git-hosted" && retainedPackageKeyForRef(ref) === binding.packageKey)
+        if (
+          ref.refType === "git-hosted" &&
+          retainedPackageKeyForRef(ref) === binding.packageKey &&
+          gitViewContains(requestedRoot, ref.sourcePath ?? root)
+        )
           refs.push({
             ...ref,
             source: { ...ref.source, ref: Option.fromUndefinedOr(entry.source.revision) },

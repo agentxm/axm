@@ -1,52 +1,46 @@
 /**
- * Resolving what a `<type> update` selector names.
- *
- * A person narrows a configured sweep with `--source` and repeated
- * positional names that may be exact
- * names or globs. Deciding which configured entries those name is update's
- * own question — it re-reads the configured entries, re-resolves their
- * declared sources, and compares origins — so it is settled here, beside the
- * sweep it narrows, rather than by whichever surface parsed the flags.
- *
- * A selector that matches nothing is a settled answer, not a failure: the
- * sweep reports it as nothing to advance, in the same shape as a workspace
- * with nothing configured.
+ * A typed update selects direct settings declarations before the planner
+ * expands a package's shared owners and dependencies.
  *
  * @experimental This API is unstable and may change without notice.
  */
 
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-
+import * as Path from "effect/Path";
 import {
   extensionTypeSentenceLabels,
   extensionTypePluralSentenceLabels,
-  parseSourceQualifiedRegistrySourcePatternParts,
+  parseExtensionFqnParts,
   toExtensionTypePlural,
 } from "@agentxm/extension-model/unstable/extensions";
-import { isCatalogExtensionType } from "@agentxm/extension-model/unstable/extension-types";
+import { expandGlobs } from "@agentxm/extension-model/unstable/extensions/name-patterns";
+import { parseInputPattern } from "@agentxm/extension-model/unstable/sources/parser";
+import { gitRepositoryKey } from "@agentxm/extension-model/unstable/sources/forge-grammar";
+import type {
+  GitSource,
+  HttpSource,
+  LocalSource,
+} from "@agentxm/extension-model/unstable/sources/types";
 import {
-  SourceHostProviders,
+  SourceSyntaxInvalid,
+  SourceHostNotConfigured,
+  resolveExternalLocator,
   resolveInstalledIdentifierNameOrInput,
-  resolveSource,
+  WorkspaceCatalog,
 } from "@agentxm/workspace-kernel/sources";
 import {
-  SettingsReader,
-  acquisitionConfiguredEntries,
+  DesiredStateReader,
+  sameSourceIdentity,
+  bindRegistrySource,
+  type DesiredNodeIdentity,
+  type DesiredExtensionNode,
 } from "@agentxm/workspace-kernel/workspace-state";
-
-import { expandGlobs } from "@agentxm/extension-model/unstable/extensions/name-patterns";
 import type { WorkspaceUpdatableType } from "./configured.js";
-
-/** The selector spelling reported when names match nothing. */
-const UPDATE_NAME_FILTER_LABEL = "name";
-
-/** Every type a selector can narrow: whatever a configured sweep can cover. */
-export type ConfiguredUpdateSelectorType = WorkspaceUpdatableType;
 
 /** What one `<type> update` invocation asked for, before it is resolved. */
 export interface ConfiguredUpdateSelector {
-  readonly resourceType: ConfiguredUpdateSelectorType;
+  readonly resourceType: WorkspaceUpdatableType;
   /** An exact source locator, never an installed-name selector. */
   readonly source: Option.Option<string>;
   /** Repeated positional names; exact names or globs over installed names. */
@@ -62,130 +56,175 @@ type ConfiguredUpdateSelection =
   /** The selector matched nothing, and this says which selector and why. */
   | { readonly _tag: "NoMatch"; readonly message: string };
 
-type SelectedEntry = readonly [name: string, source: string | undefined];
+type ExternalSource = GitSource | HttpSource | LocalSource;
 
-const sourceMatchesEntrySource = (sourceValue: string, entrySource: string | undefined) =>
-  Effect.gen(function* () {
-    if (entrySource === undefined) return false;
-    const requestedRegistry = parseSourceQualifiedRegistrySourcePatternParts(sourceValue);
-    const configuredRegistry = parseSourceQualifiedRegistrySourcePatternParts(entrySource);
-    if (requestedRegistry !== undefined || configuredRegistry !== undefined) {
-      if (requestedRegistry === undefined || configuredRegistry === undefined) return false;
-      // Both locators bind to the effective default Registry when unqualified,
-      // so the source recorded at install matches the source asked for now.
-      const settings = yield* SettingsReader;
-      const requestedSource = yield* settings.bindRegistrySource(requestedRegistry);
-      const configuredSource = yield* settings.bindRegistrySource(configuredRegistry);
-      return (
-        requestedSource.sourceName === configuredSource.sourceName &&
-        requestedRegistry.owner === configuredRegistry.owner &&
-        requestedRegistry.type === configuredRegistry.type &&
-        requestedRegistry.name === configuredRegistry.name
-      );
+/** Omitted fields select every declared view of the specified repository or archive. */
+const matchesExternal = (
+  requested: ExternalSource,
+  resolvePath: (value: string) => string,
+): ((declared: ExternalSource) => boolean) => {
+  switch (requested.type) {
+    case "git": {
+      const origin = gitRepositoryKey(requested.url);
+      return (declared) =>
+        declared.type === "git" &&
+        gitRepositoryKey(declared.url) === origin &&
+        (Option.isNone(requested.ref) || Option.contains(declared.ref, requested.ref.value)) &&
+        (Option.isNone(requested.subPath) ||
+          Option.contains(declared.subPath, requested.subPath.value));
     }
-    const sources = yield* SourceHostProviders;
-    const sourceArgResult = yield* Effect.result(resolveSource(sourceValue));
-    if (sourceArgResult._tag === "Failure") {
-      return false;
+    case "http":
+      return (declared) =>
+        declared.type === "http" &&
+        requested.url.href === declared.url.href &&
+        (requested.entry === undefined || requested.entry === declared.entry);
+    case "local": {
+      const target = resolvePath(requested.path);
+      return (declared) => declared.type === "local" && resolvePath(declared.path) === target;
     }
+  }
+};
 
-    const entrySourceResult = yield* Effect.result(resolveSource(entrySource));
-    if (entrySourceResult._tag === "Failure") {
-      return false;
-    }
-
-    return sources.origin(entrySourceResult.success) === sources.origin(sourceArgResult.success);
-  });
-
-const filterBySource = (entries: ReadonlyArray<SelectedEntry>, sourceValue: string) =>
-  Effect.gen(function* () {
-    const sourceMatches = yield* Effect.forEach(
-      entries,
-      (entry) =>
-        Effect.map(sourceMatchesEntrySource(sourceValue, entry[1]), (matches) =>
-          matches ? Option.some(entry) : Option.none<SelectedEntry>(),
-        ),
-      { concurrency: 16 },
-    );
-
-    return sourceMatches.filter(Option.isSome).map((match) => match.value);
-  });
-
-const filterByNameFilters = (
-  entries: ReadonlyArray<SelectedEntry>,
-  nameFilters: ReadonlyArray<string>,
-  resourceType: ConfiguredUpdateSelectorType,
-) =>
-  Effect.gen(function* () {
-    if (nameFilters.length === 0) {
-      return entries;
-    }
-
-    // A container has no per-type lock map of its own, so a bare name cannot
-    // be resolved to an installed identifier for it; the filter then matches
-    // the spelling the person gave, which is what identifier resolution
-    // returns for an unresolvable name anyway.
-    const resolvedNameFilters = yield* Effect.forEach(nameFilters, (name) =>
-      name.includes("*") || !isCatalogExtensionType(resourceType)
-        ? Effect.succeed(name)
-        : resolveInstalledIdentifierNameOrInput({
-            input: name,
-            resourceType,
-          }),
-    );
-    const allNames = entries.map(([name]) => name);
-    const matchedNames = expandGlobs(resolvedNameFilters, allNames);
-    const matchedSet = new Set(matchedNames);
-    return entries.filter(([name]) => matchedSet.has(name));
-  });
-
-/**
- * Resolve a selector against the type's configured, enabled entries.
- *
- * Returns `All` when no selector was given, so a workspace with nothing
- * configured still reports through the sweep's own "no configured …" message
- * rather than a selector no-op.
- */
-export const resolveConfiguredUpdateSelection = Effect.fnUntraced(function* (
-  selector: ConfiguredUpdateSelector,
+/** Bind the selector once to the same Registry and path context as the declarations. */
+const sourcePredicate = Effect.fnUntraced(function* (
+  value: string,
+  type: WorkspaceUpdatableType,
+  inputs: Effect.Success<typeof DesiredStateReader.evaluation>["inputs"],
 ) {
-  if (Option.isNone(selector.source) && selector.nameFilters.length === 0) {
+  const invalid = new SourceSyntaxInvalid({
+    detail: `--source requires an exact ${extensionTypeSentenceLabels[type]} source locator. Supply local names and globs as positional arguments.`,
+  });
+  const parsed = parseInputPattern(value.trim());
+  if (Option.isNone(parsed)) return yield* invalid;
+  const { pattern } = parsed.value;
+  switch (pattern.pattern) {
+    case "name-input":
+    case "glob-input":
+      return yield* invalid;
+    case "workspace-pattern-input": {
+      if (pattern.type !== type) return yield* invalid;
+      const fqn = `${pattern.owner}/${toExtensionTypePlural(type)}/${pattern.name}`;
+      return (identity: DesiredNodeIdentity) =>
+        Effect.succeed(sameSourceIdentity(identity, { authority: "workspace", fqn }));
+    }
+    case "registry-pattern-input": {
+      if (
+        !Option.contains(pattern.type, toExtensionTypePlural(type)) ||
+        Option.isNone(pattern.name) ||
+        Option.isSome(pattern.versionRange)
+      )
+        return yield* invalid;
+      const sourceName = bindRegistrySource(pattern.sourceName, inputs.defaultRegistry);
+      const endpoint = inputs.registryEndpoints[sourceName];
+      if (endpoint === undefined)
+        return yield* new SourceHostNotConfigured({
+          detail: `No Registry source named "${sourceName}" is configured`,
+        });
+      const fqn = `${pattern.owner}/${toExtensionTypePlural(type)}/${pattern.name.value}`;
+      const selected: DesiredNodeIdentity = {
+        authority: "registry",
+        fqn,
+        registry: { sourceName, endpoint },
+      };
+      return (identity: DesiredNodeIdentity) => {
+        if (
+          identity.authority === "registry" &&
+          identity.fqn === fqn &&
+          identity.registry.endpoint === undefined
+        )
+          return Effect.fail(
+            new SourceHostNotConfigured({ detail: `The Registry for ${fqn} is not configured` }),
+          );
+        return Effect.succeed(sameSourceIdentity(identity, selected));
+      };
+    }
+    default: {
+      const requested = yield* resolveExternalLocator(pattern);
+      const path = yield* Path.Path;
+      const root = (yield* WorkspaceCatalog).workspaceRoot;
+      const matches = matchesExternal(requested, (input) => path.resolve(root, input));
+      const match = (locator: string) => {
+        const candidate = parseInputPattern(locator);
+        if (Option.isNone(candidate))
+          return Effect.fail(
+            new SourceSyntaxInvalid({ detail: "Invalid configured external locator" }),
+          );
+        const declared = candidate.value.pattern;
+        switch (declared.pattern) {
+          case "glob-input":
+          case "name-input":
+          case "workspace-pattern-input":
+          case "registry-pattern-input":
+            return Effect.fail(
+              new SourceSyntaxInvalid({ detail: "Invalid configured external locator" }),
+            );
+          default:
+            return Effect.map(resolveExternalLocator(declared), matches);
+        }
+      };
+      return (identity: DesiredNodeIdentity) =>
+        "locator" in identity ? match(identity.locator) : Effect.succeed(false);
+    }
+  }
+});
+
+export const resolveConfiguredUpdateSelection = Effect.fnUntraced(function* (
+  selector: ConfiguredUpdateSelector | undefined,
+) {
+  if (
+    selector === undefined ||
+    (Option.isNone(selector.source) && selector.nameFilters.length === 0)
+  ) {
     return { _tag: "All" } satisfies ConfiguredUpdateSelection;
   }
-
-  const configured = yield* (yield* SettingsReader).entries(selector.resourceType);
-  const entries: ReadonlyArray<SelectedEntry> = acquisitionConfiguredEntries(configured)
-    .map(([name, entry]) => [name, entry.source] as const)
-    .sort(([a], [b]) => a.localeCompare(b));
-
-  const sourceValue = Option.getOrUndefined(selector.source);
-  const sourceFiltered =
-    sourceValue === undefined ? entries : yield* filterBySource(entries, sourceValue);
-
-  if (sourceValue !== undefined && sourceFiltered.length === 0) {
-    const label = extensionTypeSentenceLabels[selector.resourceType];
-    return {
-      _tag: "NoMatch",
-      message: `No installed ${label} matched "${sourceValue}" as a source.`,
-    } satisfies ConfiguredUpdateSelection;
+  const type = selector.resourceType;
+  const { inputs, graph } = yield* DesiredStateReader.evaluation;
+  const source = Option.getOrUndefined(selector.source);
+  const match = source === undefined ? undefined : yield* sourcePredicate(source, type, inputs);
+  const declarations: DesiredExtensionNode[] = [];
+  for (const node of graph.nodes) {
+    if (
+      node.type !== type ||
+      !node.enabled ||
+      !node.origins.some((origin) => origin.type === "settings" && origin.enabled)
+    )
+      continue;
+    if (match !== undefined && !(yield* match(node.identity))) continue;
+    declarations.push(node);
   }
-
-  const nameFiltered = yield* filterByNameFilters(
-    sourceFiltered,
-    selector.nameFilters,
-    selector.resourceType,
+  const names = new Set(declarations.map(({ name }) => name));
+  const selected = [...names].sort();
+  const filters = yield* Effect.forEach(
+    new Set(selector.nameFilters.map((input) => input.trim())),
+    (input) => {
+      if (
+        !input ||
+        ((input.includes("@") || input.includes("/")) &&
+          parseExtensionFqnParts(input)?.type !== type)
+      )
+        return Effect.fail(
+          new SourceSyntaxInvalid({ detail: `Invalid ${type} name or glob: "${input}"` }),
+        );
+      if (input.includes("*") || names.has(input)) return Effect.succeed(input);
+      return resolveInstalledIdentifierNameOrInput({
+        input,
+        resourceType: type,
+        declarations,
+      });
+    },
   );
-  if (selector.nameFilters.length > 0 && nameFiltered.length === 0) {
-    const pluralLabel =
-      extensionTypePluralSentenceLabels[toExtensionTypePlural(selector.resourceType)];
+  if (source !== undefined && selected.length === 0)
     return {
       _tag: "NoMatch",
-      message: `No installed ${pluralLabel} match the ${UPDATE_NAME_FILTER_LABEL} filter.`,
+      message: `No installed ${extensionTypeSentenceLabels[type]} matched "${source}" as a source.`,
     } satisfies ConfiguredUpdateSelection;
-  }
-
-  return {
-    _tag: "Names",
-    names: nameFiltered.map(([name]) => name),
-  } satisfies ConfiguredUpdateSelection;
+  if (filters.length === 0)
+    return { _tag: "Names", names: selected } satisfies ConfiguredUpdateSelection;
+  const matched = expandGlobs(filters, selected);
+  if (matched.length === 0)
+    return {
+      _tag: "NoMatch",
+      message: `No installed ${extensionTypePluralSentenceLabels[toExtensionTypePlural(type)]} match the name filter.`,
+    } satisfies ConfiguredUpdateSelection;
+  return { _tag: "Names", names: matched } satisfies ConfiguredUpdateSelection;
 });

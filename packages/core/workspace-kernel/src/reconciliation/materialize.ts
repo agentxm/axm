@@ -805,6 +805,8 @@ export const collectMaterializeSteps = (
       ),
     );
     const lockfileReader = yield* LockfileReader;
+    const inventoryFor = (node: DesiredExtensionNode) =>
+      inventories.get(node.type) ?? Effect.die("Missing inventory for selected extension type");
     // The handed observation of this node, when it stands in for observing it.
     const settledObservation = (node: DesiredExtensionNode) =>
       Effect.gen(function* () {
@@ -824,12 +826,10 @@ export const collectMaterializeSteps = (
           // A Rule or Knowledge subject the inventory does not list as
           // installed rematerializes, and nothing judges its tree again. A
           // failed inventory read is replayed where currency reads it.
-          const read = inventories.get(node.type);
-          const inventory = read === undefined ? undefined : yield* Effect.result(read);
+          const inventory = yield* Effect.result(inventoryFor(node));
           if (
-            inventory === undefined ||
             Result.isFailure(inventory) ||
-            installedInventoryItem(inventory.success, node) === undefined
+            (yield* installedInventoryItem(inventory.success, node)) === undefined
           )
             return Option.none<AcceptedCanonicalObservation>();
         }
@@ -959,7 +959,6 @@ export const collectMaterializeSteps = (
               location: toFileLocation(files.directory),
             } satisfies ExtensionRef;
           }
-          const inventoryRead = inventories.get(node.type);
           const subagentSourceRoot =
             ref.type !== "subagent"
               ? undefined
@@ -985,8 +984,7 @@ export const collectMaterializeSteps = (
           // currency from decoded native values, whatever route declared it.
           const materializationObservation = yield* observeMaterializationCurrency({
             location,
-            records,
-            ...(inventoryRead === undefined ? {} : { inventory: yield* inventoryRead }),
+            inventory: yield* inventoryFor(node),
             node,
             ...(node.type === "mcp-server"
               ? {

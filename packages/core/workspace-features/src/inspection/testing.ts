@@ -251,7 +251,11 @@ export const makeInspectionFixture = (options: InspectionFixtureOptions = {}) =>
 
 /** A published skill index, as the Registry returns it. */
 interface PublishedSkillIndex {
-  readonly versions: ReadonlyArray<{ readonly version: string; readonly published: string }>;
+  readonly versions: ReadonlyArray<{
+    readonly version: string;
+    readonly published: string;
+    readonly yankedAt?: string;
+  }>;
   readonly archival?: unknown;
   readonly deprecation?: unknown;
 }

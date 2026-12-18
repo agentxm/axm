@@ -58,6 +58,7 @@ import {
   packagesToPackageUrlParts,
   ExtensionIndexSchema,
   type ExtensionIndex,
+  type VersionEntry,
 } from "@agentxm/registry-protocol/unstable/registry/schema";
 import type { DiscoverPackagesResponse, DiscoveryExtensionResult } from "./discovery-response.js";
 import { purlMatch } from "./purl-match.js";
@@ -372,15 +373,11 @@ const extensionDeclarationToDiscoveryRef = (value: AgentExtensionRecommendation)
 
 const indexToExtensionResult = (
   index: ExtensionIndex,
+  release: VersionEntry,
   source: AgentExtensionSource,
   attestedBy: ReadonlyArray<"package" | "extension">,
   official: boolean,
-): DiscoveryExtensionResult | undefined => {
-  const [latestVersion] = index.versions;
-  if (latestVersion === undefined) {
-    return undefined;
-  }
-
+): DiscoveryExtensionResult => {
   const common = {
     ref: `${index.owner}/${toExtensionTypePlural(index.type)}/${index.name}`,
     resolved: true,
@@ -396,7 +393,7 @@ const indexToExtensionResult = (
           type: index.type,
           name: index.name,
           owner: index.owner,
-          resolution: { type: "registry", version: latestVersion.version },
+          resolution: { type: "registry", version: release.version },
         },
         official,
       };
@@ -461,10 +458,6 @@ const unresolvedExtensionResult = (
       };
   }
 };
-
-/** Parse an extension FQN string into owner/type/name parts. */
-const parseRef = (ref: string): { owner: string; type: ExtensionType; name: string } | undefined =>
-  parseExtensionFqnParts(ref);
 
 // Preserve the existing twenty-read policy, applied once per enumeration phase.
 // Nested traversals multiply that allowance; each phase below completes before
@@ -1138,60 +1131,63 @@ export const createLocalRegistryClient = (
       // Scan all extensions and read their index.json
       const allExtensions = yield* scanAllExtensions(fs, path, extensionsRoot);
 
+      // Both attestations must describe the same selectable release. Resolve
+      // each request once for this index snapshot, including empty selections.
+      const catalog = allExtensions.map((index) => {
+        const selections = new Map<string | undefined, VersionEntry | undefined>();
+        return {
+          index,
+          ref: `${index.owner}/${toExtensionTypePlural(index.type)}/${index.name}`,
+          select: (range: string | undefined) => {
+            if (!selections.has(range))
+              selections.set(
+                range,
+                Option.getOrUndefined(
+                  resolveVersionEntry(index.versions, Option.fromUndefinedOr(range)),
+                ),
+              );
+            return selections.get(range);
+          },
+        };
+      });
+
       const results = args.packages.map((pkg) => {
         const purl = encodePackageUrl(packageIdentity(pkg.purl));
         const entries = new Map<string, DiscoveryExtensionResult>();
+        const declarations = new Map(
+          pkg.declaredExtensions.flatMap((spec) => {
+            const declared = extensionDeclarationToDiscoveryRef(spec);
+            if (declared === undefined) return [];
+            entries.set(declared.ref, unresolvedExtensionResult(declared.ref, declared.source));
+            return [[declared.ref, declared] as const];
+          }),
+        );
 
-        for (const spec of pkg.declaredExtensions) {
-          const declared = extensionDeclarationToDiscoveryRef(spec);
-          if (declared === undefined) {
-            continue;
-          }
-          const parsed = parseRef(spec.ref);
-          const match =
-            parsed === undefined
-              ? undefined
-              : allExtensions.find(
-                  (ext) =>
-                    ext.owner === parsed.owner &&
-                    ext.type === parsed.type &&
-                    ext.name === parsed.name,
-                );
-          const resolved =
-            match === undefined
-              ? unresolvedExtensionResult(declared.ref, declared.source)
-              : indexToExtensionResult(match, declared.source, ["package"], false);
-          if (resolved !== undefined) {
-            entries.set(declared.ref, resolved);
-          }
-        }
-
-        for (const ext of allExtensions) {
-          const latestVersion = ext.versions[0];
-          if (latestVersion === undefined) {
-            continue;
-          }
-          const matchesPackage = packagesToPackageUrlParts(latestVersion.packages).some(
-            (declared) => purlMatch(pkg.purl, declared),
+        for (const { index, ref, select } of catalog) {
+          const declared = declarations.get(ref);
+          const release = select(declared?.versionRange);
+          if (release === undefined) continue;
+          const matches = packagesToPackageUrlParts(release.packages).some((candidate) =>
+            purlMatch(pkg.purl, candidate),
           );
-          if (!matchesPackage) {
-            continue;
-          }
-
-          const ref = `${ext.owner}/${toExtensionTypePlural(ext.type)}/${ext.name}`;
-          const existing = entries.get(ref);
-          const next = indexToExtensionResult(
-            ext,
-            existing?.source ?? {
-              type: "registry",
-              url: new URL(AGENTXM_REGISTRY_URL),
-            },
-            existing === undefined ? ["extension"] : ["package", "extension"],
-            existing !== undefined,
+          if (declared === undefined && !matches) continue;
+          entries.set(
+            ref,
+            indexToExtensionResult(
+              index,
+              release,
+              declared?.source ?? {
+                type: "registry",
+                url: new URL(AGENTXM_REGISTRY_URL),
+              },
+              declared === undefined
+                ? ["extension"]
+                : matches
+                  ? ["package", "extension"]
+                  : ["package"],
+              declared !== undefined && matches,
+            ),
           );
-          if (next !== undefined) {
-            entries.set(ref, next);
-          }
         }
 
         return {

@@ -19,6 +19,7 @@ describe("makeMcpServerExtensionsApi", () => {
     Effect.gen(function* () {
       const api = yield* makeMcpServerExtensionsApi({
         scope: "project",
+        canonicalPath: () => undefined,
         loaders: {
           settings: Effect.succeed(Option.none()),
           lockfile: Effect.succeed(Option.none()),

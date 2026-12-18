@@ -3,7 +3,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import { printSourceParams } from "@agentxm/extension-model/unstable/sources/printer";
-import { routeUrlInput } from "./index.js";
+import { resolveExternalLocator } from "./index.js";
 
 export const specification = defineSpecification({
   requirement: "sources/git/retained-package-paths-roundtrip",
@@ -38,7 +38,10 @@ describe("Generic Git package selectors", () => {
         ref: Option.fromUndefinedOr(ref),
       } as const;
       const printed = printSourceParams(input);
-      const resolved = yield* routeUrlInput(new URL(printed), printed);
+      const resolved = yield* resolveExternalLocator({
+        pattern: "url-input",
+        url: new URL(printed),
+      });
       expect(resolved).toEqual(input);
     }),
   );
@@ -52,7 +55,11 @@ describe("Generic Git package selectors", () => {
   ])("rejects malformed bounded selector %s", (query) =>
     Effect.gen(function* () {
       const input = `git://git.example.test/collection.git#axm:${query}`;
-      expect(yield* routeUrlInput(new URL(input), input).pipe(Effect.result)).toMatchObject({
+      expect(
+        yield* resolveExternalLocator({ pattern: "url-input", url: new URL(input) }).pipe(
+          Effect.result,
+        ),
+      ).toMatchObject({
         _tag: "Failure",
         failure: { _tag: "SourceSyntaxInvalid" },
       });

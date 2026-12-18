@@ -55,7 +55,7 @@ export const configuredAgentLifecycleOutcomes = (args: {
   readonly scope: WorkspaceScope;
   readonly state: ConfiguredAgentLifecycleState;
   readonly targetState: "enabled" | "disabled" | "absent";
-  readonly installed: boolean;
+  readonly installed: boolean | null;
   readonly observedAgentIds?: ReadonlyArray<string>;
 }): ReadonlyArray<ConfiguredAgentOutcome> => {
   const policy = EXTENSION_CONFIGURED_AGENT_POLICY[args.type];
@@ -119,6 +119,20 @@ export const configuredAgentLifecycleOutcomes = (args: {
     }
 
     const workspaceProjection = policy.kind === "workspace-capability";
+    if (
+      args.state === "current" &&
+      (args.installed === null ||
+        (args.installed && !workspaceProjection && args.observedAgentIds === undefined))
+    ) {
+      return {
+        extensionType: args.type,
+        name: args.name,
+        agentId,
+        outcome: "blocked",
+        reasonCode: "native-observation-unavailable",
+        reason: "Installation or native presence could not be verified.",
+      };
+    }
     if (
       args.state === "current" &&
       (!args.installed || (!workspaceProjection && !observed.has(agentId)))

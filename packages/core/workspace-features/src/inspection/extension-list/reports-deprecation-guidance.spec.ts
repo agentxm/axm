@@ -61,7 +61,7 @@ describe("Installation deprecation guidance", () => {
         .provide(
           Effect.gen(function* () {
             const result = yield* ListExtensions.query({ filter: "deprecated" });
-            expect(result.document).toMatchObject({
+            expect(result).toMatchObject({
               filter: "deprecated",
               count: 1,
               coverage: { eligible: 1, checked: 1, unknown: 0 },

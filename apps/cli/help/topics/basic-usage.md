@@ -30,6 +30,20 @@ Use `axm help` to see a list of topics on how to use AXM for your specific use c
 
 You will need to have an AgentXM.ai account to publish extensions to the registry or install private extensions.
 
+### Flags and arguments
+
+`axm update -jh`, `axm update -j -h` and `axm update --json --help` all
+request JSON help. Combine short switches in a cluster. An explicit value
+belongs to the last switch, so `-vj=false` enables verbose output and turns
+JSON off. Use `--` before positional values that begin with a dash.
+
+Boolean switches accept `true`, `yes`, `on`, `1`, `y` and the corresponding
+`false`, `no`, `off`, `0`, `n`. Use the negated form, such as `--no-json`,
+to turn a switch off. Supply each switch once. Repeating a single-value
+option, including a positive and negative spelling together, is a usage
+error. Help and version are actions triggered by their presence. Omit the
+action when you want to run the command.
+
 ### Management boundary
 
 AXM owns extension packages and lifecycle: canonical and workspace state,
@@ -178,6 +192,12 @@ Combine `--deprecated --archived` to find either lifecycle status, with each
 installation listed once. Lifecycle listings preserve separate `assessment.archival`
 and `assessment.deprecation` metadata in JSON, including replacement guidance
 when available. `--outdated` cannot be combined with either lifecycle flag.
+
+`--outdated` includes newer releases held by your release-age policy. A held
+row shows when the release becomes eligible. If another update is available
+now, AXM lists it separately from the holdback. Yanked versions do not count
+as available updates. An unknown row means AXM could not determine currency.
+Use `axm update --preview` to see the proposed changes.
 
 ### Project and user scope
 

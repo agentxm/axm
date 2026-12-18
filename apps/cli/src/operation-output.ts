@@ -430,7 +430,15 @@ const TargetedUpdateContextSchema = Schema.Struct({
   authority: Schema.Literals(["direct", "pack-aware", "blocked"] as const),
   direct: Schema.optional(
     Schema.Struct({
-      source: Schema.Literals(["bundled", "inline", "registry", "workspace"] as const),
+      source: Schema.Literals([
+        "bundled",
+        "inline",
+        "registry",
+        "workspace",
+        "git",
+        "http",
+        "path",
+      ] as const),
       enabled: Schema.Boolean,
       constraint: Schema.optional(Schema.String),
     }),
@@ -439,8 +447,15 @@ const TargetedUpdateContextSchema = Schema.Struct({
     Schema.Struct({
       fqn: Schema.String,
       configuredName: Schema.optional(Schema.String),
-      source: Schema.optional(Schema.Literals(["registry", "workspace"] as const)),
-      memberSource: Schema.Literals(["registry", "workspace"] as const),
+      source: Schema.Literals(["registry", "workspace", "git", "http", "path"] as const),
+      memberSource: Schema.Literals([
+        "registry",
+        "workspace",
+        "git",
+        "http",
+        "path",
+        "unresolved",
+      ] as const),
       constraint: Schema.String,
       enabled: Schema.Boolean,
     }),

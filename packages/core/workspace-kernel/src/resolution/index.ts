@@ -30,10 +30,12 @@ export {
   isVersionEntryEligibleAt,
   normalizeReleaseAgeRecords,
   parseMinimumReleaseAge,
+  evaluationForDesiredNode,
   releaseAgeExemptionForIdentity,
   releaseAgeRecord,
   releaseAgeRecords,
 } from "./release-age-policy.js";
+export { assessNamedRegistryVersions } from "./named-registry-resolution.js";
 // The operator's posture for one invocation.
 export { ReleaseAgePosture, type ReleaseAgePostureValue } from "./release-age-posture.js";
 
@@ -66,7 +68,7 @@ export {
 export {
   resolvePackDependenciesWithReleaseAge,
   type PackDependencyRefResolver,
-  type PackMemberRangeResolver,
+  type PackMemberSelection,
   type ReleaseAgeAwarePackDependencyResolution,
   type WorkspacePackDependencyResolver,
 } from "./pack-dependency-resolution.js";

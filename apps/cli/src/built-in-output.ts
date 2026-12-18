@@ -5,7 +5,7 @@ import * as Option from "effect/Option";
 import { CliOutput, type CliError, type HelpDoc } from "effect/cli";
 
 import { parameterHelpLine } from "./cli-parameters.js";
-import { toJsonHelpDoc, type JsonHelpDoc, type OutputFormat } from "./cli-runtime/index.js";
+import { toJsonHelpDoc, type JsonHelpDoc } from "./cli-runtime/index.js";
 import { LearnMore } from "./formatter.js";
 
 /** Effect lays out the command tree. AXM contributes parameter constraints and output discovery. */
@@ -48,7 +48,6 @@ export const presentBuiltInOutput = (
   event: CliOutput.Presenter.Event,
   options: {
     readonly helpRequest: CliError.ShowHelp | undefined;
-    readonly format: OutputFormat;
   },
 ): Effect.Effect<void, OutputWriteFailed, Output> =>
   Effect.gen(function* () {
@@ -57,16 +56,15 @@ export const presentBuiltInOutput = (
       event._tag === "InvalidInvocation" ||
       (options.helpRequest !== undefined && options.helpRequest.errors.length > 0);
     if (event._tag === "Version") {
-      const value =
-        options.format === "json"
-          ? JSON.stringify({ type: "version", name: event.name, version: event.version }, null, 2)
-          : event.version;
+      const value = screen.machine
+        ? JSON.stringify({ type: "version", name: event.name, version: event.version }, null, 2)
+        : event.version;
       return yield* writeResult(screen, value + "\n");
     }
     const document = toJsonHelpDoc(event.helpDoc, {
       learnMore: Context.get(event.helpDoc.annotations, LearnMore),
     });
-    if (options.format === "json") {
+    if (screen.machine) {
       if (!usageError) yield* writeResult(screen, JSON.stringify(document, null, 2) + "\n");
       return;
     }

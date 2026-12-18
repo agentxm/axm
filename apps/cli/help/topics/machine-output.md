@@ -211,6 +211,21 @@ perform detailed native inspection. `management` is `configured`, `implicit`,
 Discriminated source objects preserve acquisition authority and locator
 separately from local names. Explicit remote filters retain assessment coverage.
 
+In list and show, `agents.configured` and `agents.observed` each contain
+distinct agent IDs. Use native location records for physical evidence.
+In list, `installed: null` means presence is unknown. An inspection with
+`state: "not-requested"` makes no claim about native health.
+
+For Registry rows in `list --outdated`, `assessment.state` distinguishes
+`available`, `held` and `unknown`. `selectedVersion` identifies the permitted
+choice when one exists. `holdback.version` and `holdback.eligibleAt` explain
+a newer release under minimum age, even when another version is available.
+`latestStable` describes visible stable publication before constraints and
+age policy. An exemption describes the selection policy. Only an operation
+can admit the release. For Git branches, `changed` compares the
+accepted and advertised commits. The package files may be identical. Tags
+and commits stay pinned. This check reads remote refs without a checkout.
+
 `axm show <identity>`, type-specific `show`, `show --path <path>`, and `show --all`
 return `requests`, selected `items`, supporting identities, a canonical
 `nativeLocations` table, shared `nativeReaderDeclarations`, observation diagnostics,

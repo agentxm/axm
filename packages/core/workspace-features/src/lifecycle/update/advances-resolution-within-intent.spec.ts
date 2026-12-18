@@ -265,8 +265,10 @@ for (const { mode, spelling, range } of packUpdateRows)
 it.effect(
   "admits only the advancing release within an exempt Pack and retains evidence on repeat",
   () => {
-    const { workspace, registry, cleanup } = makeInstallWorld();
     const pack = "@acme/packs/toolkit";
+    const { workspace, registry, cleanup } = makeInstallWorld({
+      settings: { minimumReleaseAgeExclude: [pack] },
+    });
     const request = configuredUpdateRequest({});
     return workspace
       .provide(
@@ -286,6 +288,21 @@ it.effect(
           ]);
 
           const before = workspace.snapshot();
+          for (const memberRequest of [
+            targetedUpdateRequest({ source: FQN }),
+            configuredUpdateRequest({ type: "skill" }),
+          ]) {
+            const member = expectResolved(yield* previewUpdate(memberRequest));
+            expect(releaseAgeAdmissions(member), JSON.stringify(member)).toMatchObject([
+              {
+                target: FQN,
+                admission: "proposed",
+                candidateVersion: "1.1.0",
+                bypassCause: "exclude",
+                exemptionScope: "project",
+              },
+            ]);
+          }
           const preview = expectResolved(yield* previewUpdate(request));
           expect(releaseAgeAdmissions(preview)).toMatchObject([
             { target: pack, admission: "evaluated" },
@@ -304,7 +321,7 @@ it.effect(
             { target: pack, admission: "evaluated" },
             { target: FQN, admission: "evaluated" },
           ]);
-        }).pipe(Effect.provideService(ReleaseAgePosture, "ignore")),
+        }),
       )
       .pipe(Effect.provide(NodeServices.layer), Effect.ensuring(Effect.sync(cleanup)));
   },

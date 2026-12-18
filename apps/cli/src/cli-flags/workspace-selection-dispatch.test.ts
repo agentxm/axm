@@ -26,12 +26,7 @@ vi.mock("@agentxm/workspace-features/inspection", async (original) => {
   return {
     ...api,
     checkLocal: vi.fn(api.checkLocal),
-    listSkills: vi.fn(api.listSkills),
-    listSubagents: vi.fn(api.listSubagents),
-    listMcpServers: vi.fn(api.listMcpServers),
-    listHooks: vi.fn(api.listHooks),
-    listPacks: vi.fn(api.listPacks),
-    listRules: vi.fn(api.listRules),
+    listByType: vi.fn(api.listByType),
   };
 });
 
@@ -39,15 +34,6 @@ const rows = Object.entries(loadCommandInventory().routes).flatMap(([route, defi
   const flags = definition.flags.map((flag) => flag.name);
   return flags.includes("scope") ? [{ route, flags }] : [];
 });
-
-const lists = {
-  skills: "listSkills",
-  subagents: "listSubagents",
-  mcps: "listMcpServers",
-  hooks: "listHooks",
-  packs: "listPacks",
-  rules: "listRules",
-} as const;
 
 const selectors = (route: string, all: boolean) => {
   const words = route.split(" ");
@@ -143,16 +129,14 @@ it.live.each(rows)("binds selected workspace and subjects through $route", ({ ro
       );
       const check = vi.mocked(inspection.checkLocal);
       const show = vi.spyOn(inspection.LocalInspection, "query");
-      const knowledgeList = vi.spyOn(inspection.ListKnowledge, "query");
+      const typedList = vi.mocked(inspection.listByType);
       const handoff = vi.spyOn(HandoffSkills, "prepare");
       const apply = vi.spyOn(InstallExtensions, "previewOrApply");
       const installed = vi.spyOn(InstallExtensions, "prepare");
       const [group, operation] = route.split(" ");
       const verb = operation ?? group;
-      const list = Object.entries(lists).find(([name]) => name === group)?.[1];
-      const typedList = list === undefined ? undefined : vi.mocked(inspection[list]);
       const run = (argv: ReadonlyArray<string>) =>
-        runCommand(argv, true).pipe(
+        runCommand(argv).pipe(
           Effect.result,
           Effect.provide(Layer.mergeAll(screen.layer, TelemetryClientTest, OperationExitLive)),
           Effect.provideService(ConfigProvider.ConfigProvider, config),
@@ -192,12 +176,7 @@ it.live.each(rows)("binds selected workspace and subjects through $route", ({ ro
             all ? { kind: "all" } : { kind: "identities", identities: ["example"] },
           );
         } else if (verb === "list") {
-          expect(
-            (group === "knowledge"
-              ? knowledgeList.mock.calls[0]?.[0]
-              : typedList?.mock.calls[0]?.[0]
-            )?.agents,
-          ).toEqual([agent]);
+          expect(typedList.mock.calls[0]?.[0].agents).toEqual([agent]);
         } else if (verb === "install") {
           expect(installed.mock.calls[0]?.[0]).toMatchObject({ all, workspaceAgents: [agent] });
           apply.mockClear();

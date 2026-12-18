@@ -208,26 +208,20 @@ const reviewExposure = Effect.fnUntraced(function* (plan: Plan<unknown, unknown>
                 const current = yield* observeCurrent(
                   key,
                   Effect.gen(function* () {
-                    const accepted = ref.type === "hook" ? yield* lock.entries("hook") : undefined;
-                    const rows =
-                      accepted === undefined
-                        ? [
-                            {
-                              name,
-                              targetState: "enabled" as const,
-                              installed: Option.isSome(prior),
-                            },
-                          ]
-                        : priorGraph.nodes
-                            .filter(
-                              (node) =>
-                                node.type === "hook" && node.enabled && exposedHooks.has(node.name),
-                            )
-                            .map(({ name }) => ({
-                              name,
-                              targetState: "enabled" as const,
-                              installed: accepted[name] !== undefined,
-                            }));
+                    // Acceptance identifies the package. Only the native observer
+                    // can establish prior exposure to these agents.
+                    const subjects =
+                      ref.type === "hook"
+                        ? priorGraph.nodes.filter(
+                            (node) =>
+                              node.type === "hook" && node.enabled && exposedHooks.has(node.name),
+                          )
+                        : [{ name }];
+                    const rows = subjects.map(({ name }) => ({
+                      name,
+                      targetState: "enabled" as const,
+                      installed: null,
+                    }));
                     return yield* resolveConfiguredExtensionObservations(observer.value, {
                       type: ref.type,
                       state: "current",

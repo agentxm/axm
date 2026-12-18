@@ -20,6 +20,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
+import { canonicalPathForAcceptedExtension } from "../workspace/canonical-observation.js";
 import { currentWorkspaceReadPhase } from "../workspace/read-phase.js";
 import type { WorkspaceLayoutError } from "../workspace/errors.js";
 import { AgentPresenceProbe } from "../../agent-adapters/index.js";
@@ -298,6 +299,10 @@ const buildScope = Effect.fn("workspace.read-model.build-scope")(function* (deps
     scope,
     loaders,
     scanners: { canonical: canonicalScanner, mcpConfig: mcpConfigScanner },
+    canonicalPath: (node, entry) =>
+      Result.isFailure(layoutResult)
+        ? undefined
+        : canonicalPathForAcceptedExtension(path, layoutResult.success, node, entry),
   });
 
   const subagents = yield* makeSubagentExtensionsApi({

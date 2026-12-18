@@ -20,21 +20,7 @@ export {
   ListExtensions,
   type ExtensionListDocument,
 } from "./extension-list/list-extensions.js";
-export {
-  listHooks,
-  listMcpServers,
-  listPacks,
-  listRules,
-  listSkills,
-  listSubagents,
-  type PackListRow,
-  type SkillListRow,
-  type SourcedListRow,
-  type TypeListRequest,
-  type TypeListResult,
-} from "./type-list/type-lists.js";
-export type { TypeListRow } from "./type-list/type-list-row.js";
-export { McpServerListQueryResultSchema, type McpServerListRow } from "./type-list/mcp-servers.js";
+export { listByType } from "./type-list/type-lists.js";
 export { RenderSubagent, SubagentRenderResultSchema } from "./show/render-subagent.js";
 export {
   resolveViewHandle,
@@ -48,12 +34,6 @@ export {
   type ViewFieldValue,
   type ViewTargetRegistry,
 } from "./view/view-extension.js";
-export {
-  KnowledgeListQueryResultSchema,
-  ListKnowledge,
-  type KnowledgeListRow,
-} from "./knowledge/list-knowledge.js";
-
 export {
   ExtensionInventoryDocumentSchema,
   type ExtensionInventoryDocument,

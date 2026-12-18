@@ -18,7 +18,6 @@ import {
   type UninstallExtensionsRequest,
 } from "@agentxm/workspace-features/lifecycle";
 import type { InstallableExtensionType } from "@agentxm/extension-model/unstable/extensions/installable-types";
-import { isGlobPattern } from "@agentxm/extension-model/unstable/extensions/name-patterns";
 import {
   deriveOperationOutcome,
   operationPresentation,
@@ -59,28 +58,12 @@ const liveName = (type: Option.Option<InstallableExtensionType>): string =>
     onSome: (type) => `Uninstall ${extensionTypePresentation(type).noun.singular}`,
   });
 
-/**
- * What a removal says when it withdrew nothing. A literal name that was
- * already absent is named; a glob is a pattern, not an extension, so a glob
- * that matched nothing says only that nothing was removed.
- */
-const noOpMessage = (
-  type: InstallableExtensionType,
-  selector: string,
-  alreadyAbsent: boolean,
-): string => {
-  const { plural } = extensionTypePresentation(type).noun;
-  return alreadyAbsent && !isGlobPattern(selector)
-    ? `No ${plural} uninstalled; ${selector} is not installed`
-    : `No ${plural} uninstalled`;
-};
-
 const body = (args: UninstallCommandArgs) =>
   Effect.gen(function* () {
     const candidate = yield* UninstallExtensions.prepare(args.request).pipe(
       Effect.mapError(failureToAppError),
     );
-    const { inspect } = extensionTypePresentation(candidate.type);
+    const { inspect, route, noun } = extensionTypePresentation(candidate.type);
 
     const { execution, recovery } = yield* makePublicPositionalPlanInvocation(
       { preview: args.preview },
@@ -90,11 +73,6 @@ const body = (args: UninstallCommandArgs) =>
       Effect.mapError(failureToAppError),
     );
 
-    // A removal whose every unit found nothing to withdraw changed nothing,
-    // even though the plan had units to run.
-    const allUnitsAlreadyAbsent =
-      candidate.empty ||
-      (resolution.units.length > 0 && resolution.units.every((unit) => unit.state === "unchanged"));
     const retainedBy = [
       ...new Set(resolution.units.flatMap((unit) => unit.artifact?.retainedByPacks ?? [])),
     ];
@@ -105,7 +83,10 @@ const body = (args: UninstallCommandArgs) =>
       yield* emitOperationResolution(resolution, {
         context: { subjectType: candidate.type },
         recovery,
-        message: noOpMessage(candidate.type, candidate.selector, allUnitsAlreadyAbsent),
+        message: Option.match(candidate.literalName, {
+          onSome: (name) => `Nothing to uninstall for ${route}/${name}`,
+          onNone: () => `No ${noun.plural} uninstalled`,
+        }),
       });
       return;
     }

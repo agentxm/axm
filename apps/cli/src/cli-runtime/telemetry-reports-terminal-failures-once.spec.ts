@@ -307,9 +307,8 @@ describe("Terminal failure reporting", () => {
             path: Option.some(root),
             scope: "project",
             strict: false,
-            fix: false,
+            mode: "query",
             view: "filesystem",
-            preview: false,
           }),
           { command: "lint", format: "json" },
         ).pipe(
@@ -376,9 +375,8 @@ describe("Terminal failure reporting", () => {
             path: Option.some(root),
             scope: "project",
             strict: false,
-            fix: true,
+            mode: "apply",
             view: "git-index",
-            preview: false,
           }),
           { command: "lint", format: "json" },
         ).pipe(
@@ -540,7 +538,7 @@ describe("Terminal failure reporting", () => {
   it.effect("a usage error before any command runs is reported once, in the bootstrap phase", () =>
     Effect.gen(function* () {
       const reports = yield* reportsOf(
-        runCommand(["install", "--no-such-flag"], true).pipe(Effect.provide(baseLayer)),
+        runCommand(["install", "--no-such-flag", "--json"]).pipe(Effect.provide(baseLayer)),
       );
 
       expectOneReport(reports, {
@@ -557,7 +555,7 @@ describe("Terminal failure reporting", () => {
     () =>
       Effect.gen(function* () {
         const reports = yield* reportsOf(
-          runCommand(["help", "no-such-topic"], true).pipe(Effect.provide(baseLayer)),
+          runCommand(["help", "no-such-topic", "--json"]).pipe(Effect.provide(baseLayer)),
         );
 
         expectOneReport(reports, {

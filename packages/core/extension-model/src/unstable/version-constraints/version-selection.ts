@@ -17,11 +17,12 @@ import {
   isExactVersionRequest,
   normalizeVersionRequest,
   versionSatisfiesRequest,
-  type VersionEntryLike,
+  type Version,
 } from "./version-constraints.js";
 
 /** The release facts needed for selection, independent of index serialization. */
-export interface ReleasedVersion extends VersionEntryLike {
+export interface ReleasedVersion {
+  readonly version: Version;
   readonly yankedAt?: DateTime.Utc | undefined;
 }
 

@@ -50,7 +50,11 @@ import {
 import { ConfiguredAgentOutcomesUnavailable } from "./workspace/configured-agent-outcomes-provider.js";
 import type { WorkspaceStateReadFailure } from "./workspace/contracts.js";
 import { MaterializedTreeInvalid } from "./workspace/materialized-tree.js";
-import { SubagentScanFailed, WorkspaceRootEscape } from "./observed/errors.js";
+import {
+  InstallationPresenceUnknown,
+  SubagentScanFailed,
+  WorkspaceRootEscape,
+} from "./observed/errors.js";
 import {
   LockfileDecodeError,
   LockfileIoError,
@@ -241,6 +245,7 @@ type WorkspaceStateFailure =
   | SupersededCanonicalRemovalFailed
   | PackageContentHashFailed
   | WorkspaceSourceInvalid
+  | InstallationPresenceUnknown
   | SubagentScanFailed
   | MaterializedTreeInvalid
   | PathTraversalDetected
@@ -469,6 +474,12 @@ const workspaceStateFailureToStepFailure = (error: WorkspaceStateFailure): StepF
         recover: "Restore a valid canonical workspace package or update the settings source.",
         cause: error.cause,
       });
+    case "InstallationPresenceUnknown":
+      return makeStepFailure({
+        category: "conflict",
+        detail: `Cannot verify the presence of ${error.type} "${error.extensionName}".`,
+        recover: "Check local read permissions and run axm list again.",
+      });
     case "SubagentScanFailed":
       return makeStepFailure({
         category: "internal",
@@ -515,6 +526,7 @@ export const workspaceStateFailures = defineFailureFamily({
       SupersededCanonicalRemovalFailed,
       PackageContentHashFailed,
       WorkspaceSourceInvalid,
+      InstallationPresenceUnknown,
       SubagentScanFailed,
       MaterializedTreeInvalid,
       PathTraversalDetected,

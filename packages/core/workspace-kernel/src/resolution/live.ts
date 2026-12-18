@@ -27,10 +27,7 @@ import {
 } from "../sources/index.js";
 
 import { evaluateAxmSkillCandidate } from "./axm-skill-candidate.js";
-import {
-  decideNamedRegistryVersion,
-  namedRegistryCandidates,
-} from "./named-registry-resolution.js";
+import { assessNamedRegistryVersions } from "./named-registry-resolution.js";
 import {
   AXM_SKILL_BUNDLED_PREVIEW_COMMAND,
   formatAxmSkillCompatibilityTarget,
@@ -81,6 +78,5 @@ export const AxmSkillCandidateGateLive = Layer.succeed(AxmSkillCandidateGate, {
  * depends on archive content. One binding, so no fixture restates it.
  */
 export const RegistryResolutionPolicyLive = Layer.succeed(RegistryResolutionPolicy, {
-  decideNamedVersion: decideNamedRegistryVersion,
-  namedCandidates: namedRegistryCandidates,
+  assess: assessNamedRegistryVersions,
 });

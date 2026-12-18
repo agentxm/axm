@@ -40,23 +40,28 @@ export const withGitFixture = (
   owner: string,
   onFetch: () => void,
   use: (url: string) => Promise<void>,
+  packages: ReadonlyArray<{ readonly path: string; readonly name: string }> = [
+    { path: "skill", name: "git-before-lock" },
+  ],
 ) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const root = yield* fs.makeTempDirectoryScoped({ prefix: "axm-git-fixture-" });
     const source = path.join(root, "source");
-    const packageRoot = path.join(source, "skill");
     const bare = path.join(root, "review.git");
-    yield* fs.makeDirectory(path.join(packageRoot, "src"), { recursive: true });
-    yield* fs.writeFileString(
-      path.join(packageRoot, "skill.json"),
-      JSON.stringify({ owner, type: "skill", name: "git-before-lock", version: "1.0.0" }),
-    );
-    yield* fs.writeFileString(
-      path.join(packageRoot, "src", "SKILL.md"),
-      '---\nname: "git-before-lock"\ndescription: "Review source changes."\n---\n\n# Git before lock\n',
-    );
+    for (const entry of packages) {
+      const packageRoot = path.join(source, entry.path);
+      yield* fs.makeDirectory(path.join(packageRoot, "src"), { recursive: true });
+      yield* fs.writeFileString(
+        path.join(packageRoot, "skill.json"),
+        JSON.stringify({ owner, type: "skill", name: entry.name, version: "1.0.0" }),
+      );
+      yield* fs.writeFileString(
+        path.join(packageRoot, "src", "SKILL.md"),
+        `---\nname: "${entry.name}"\ndescription: "Review source changes."\n---\n\n# Git before lock\n`,
+      );
+    }
     const env = withoutLocalGitEnvironment(process.env);
     for (const args of [
       ["init", "--quiet", "--initial-branch=main"],

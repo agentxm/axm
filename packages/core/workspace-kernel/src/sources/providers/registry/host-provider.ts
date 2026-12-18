@@ -18,7 +18,10 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
-import * as semver from "semver";
+import {
+  isExactVersionRequest,
+  normalizeVersionRequest,
+} from "@agentxm/extension-model/unstable/version-constraints";
 
 import { HandleSchema, type Handle } from "@agentxm/extension-model/unstable/extensions/handle";
 import {
@@ -140,9 +143,6 @@ const needsIndexBackedResolution = (options: FindOptions): boolean =>
 const namedTarget = (options: NamedRegistryFindOptions): string =>
   `${options.owner}/${toExtensionTypePlural(options.type)}/${options.name}`;
 
-const isOfficialAxmSkill = (options: NamedRegistryFindOptions): boolean =>
-  options.type === "skill" && options.owner === "@agentxm" && options.name === "axm";
-
 /** The index entry a policy decision names; the decision came from this index. */
 const entryForVersion = (
   index: ExtensionIndex,
@@ -233,7 +233,7 @@ const resolveNamedFromClient = Effect.fnUntraced(function* (
   }
   const index = indexOption.value;
 
-  const decision = policy.decideNamedVersion(index, options);
+  const { decision, probeCandidates } = policy.assess(index, options);
   switch (decision.kind) {
     case "not_found":
       return { kind: "not_found", target } as const;
@@ -257,9 +257,9 @@ const resolveNamedFromClient = Effect.fnUntraced(function* (
       break;
   }
 
-  if (isOfficialAxmSkill(options)) {
-    const requested = Option.getOrElse(options.versionRange, () => "*");
-    const exactRequest = semver.valid(requested) === requested;
+  if (probeCandidates !== undefined) {
+    const requested = normalizeVersionRequest(options.versionRange);
+    const exactRequest = isExactVersionRequest(requested);
     const probeCandidate = (candidate: VersionEntry) =>
       probeAxmSkillCompatibility(client, source, index, candidate).pipe(
         Effect.map(Option.some),
@@ -271,7 +271,7 @@ const resolveNamedFromClient = Effect.fnUntraced(function* (
     let latestIncompatibility: string | null = null;
     let latestRecoveryAction: string | null = null;
     let latestRecoveryTarget: string | null = null;
-    for (const candidate of policy.namedCandidates(index, options)) {
+    for (const candidate of probeCandidates) {
       const entry = yield* entryForVersion(index, candidate.version, target);
       const probe = yield* probeCandidate(entry);
       if (Option.isNone(probe)) continue;

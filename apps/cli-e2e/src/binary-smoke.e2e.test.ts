@@ -6,6 +6,9 @@ import { createBinaryRunner, createTempDir } from "@agentxm/client-e2e-utils";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { resolveBinaryPath } from "@agentxm/test-support/distribution-targets";
+import { snapshotTree } from "@agentxm/test-support";
+import { writeMalformedWorkspaceState } from "./test-support/malformed-workspace-fixture.js";
+import { makeEnvironmentProcessFixture } from "./test-support/environment-process-fixture.js";
 import { getOutput } from "./test-helpers.js";
 
 /**
@@ -15,11 +18,14 @@ import { getOutput } from "./test-helpers.js";
 export const executionBinding = {
   requirements: [
     "system/compatibility/supported-platform-matrix",
+    "cli/startup-controls-conform-to-parser",
+    "cli/command-help-is-complete",
+    "cli/unknown-commands-remain-usage-errors",
     "cli/agents/remove/removes-membership-and-owned-outputs",
   ],
   boundary: "binary",
   rationale:
-    "Executes the compiled platform binary, proving startup and native Skill lifecycle on the selected filesystem, including case aliases, canonical-byte preservation, user-owned directory routing, remaining consumers, and the zero-agent shared policy.",
+    "Executes the compiled platform binary, proving startup flag equivalence on help and failed dispatch, and native Skill lifecycle on the selected filesystem, including case aliases, canonical-byte preservation, user-owned directory routing, remaining consumers, and the zero-agent shared policy.",
 } as const;
 
 const binaryPath = resolveBinaryPath(process.env);
@@ -68,6 +74,46 @@ describe("binary subject identity", () => {
 });
 
 describe("compiled binary smoke", () => {
+  it("honors machine output before dispatch and protects credential stdout", async () => {
+    const fixture = makeEnvironmentProcessFixture(runBinary);
+    onTestFinished(fixture.cleanup);
+    const invoke = (args: ReadonlyArray<string>) =>
+      fixture.run(args, { AXM_TELEMETRY: "0", AXM_TRACE: "0" });
+    writeMalformedWorkspaceState(fixture.invoking, fixture.applicationHome);
+    const before = snapshotTree(fixture.root);
+    const baseline = await invoke(["update", "-j", "-h"]);
+    expect(baseline.exitCode, baseline.stdout + baseline.stderr).toBe(0);
+    expect(JSON.parse(baseline.stdout)).toMatchObject({
+      type: "help",
+      usage: expect.stringContaining("axm update "),
+    });
+    for (const args of [
+      ["update", "-jh"],
+      ["-qj", "update", "--help"],
+      ["--json=true", "update", "-h"],
+    ]) {
+      const result = await invoke(args);
+      expect(result.exitCode, result.stdout + result.stderr).toBe(0);
+      expect(result.stdout).toBe(baseline.stdout);
+      expect(result.stderr).toBe(baseline.stderr);
+    }
+    expect(snapshotTree(fixture.root)).toEqual(before);
+    for (const args of [
+      ["unknown-command", "-jh"],
+      ["view", "-qj"],
+      ["lint", "--preview", "-qj"],
+      ["update", "-qj", "--unknown-flag"],
+    ]) {
+      const result = await invoke(args);
+      expect(result.exitCode, result.stdout + result.stderr).toBe(2);
+      expect(JSON.parse(result.stdout)).toMatchObject({ ok: false, code: "usage" });
+    }
+    const reserved = await invoke(["token", "show", "--plain", "-jh"]);
+    expect(reserved.exitCode).toBe(2);
+    expect(reserved.stdout).toBe("");
+    expect(reserved.stderr).toContain("--plain");
+  });
+
   it("preserves native case aliases and remaining Skill consumers", async () => {
     const parent = process.env["AXM_NATIVE_FIXTURE_PARENT"] ?? os.tmpdir();
     const temp = fs.mkdtempSync(path.join(parent, "axm-native-case-"));

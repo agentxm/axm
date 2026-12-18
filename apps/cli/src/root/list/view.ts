@@ -30,6 +30,7 @@ import {
   list,
   count,
   day,
+  moment,
   inventoryDoc,
   type FormatLine,
   type Lines,
@@ -77,7 +78,7 @@ interface ListTableRow {
 
 /** What `axm lint` reports on: an installation desired state no longer reaches, or one that is missing. */
 const lintExplains = (row: Pick<ListTableRow, "management" | "installed">): boolean =>
-  row.management === "leftover" || !row.installed;
+  row.management === "leftover" || row.installed === false;
 
 const needsAttention = (row: ListTableRow): boolean =>
   lintExplains(row) || row.state === "deprecated" || row.state === "archived";
@@ -161,6 +162,31 @@ const observedFact = (row: ListTableRow, verbose: boolean) => {
     : `Observed in ${count(row.observedCount, "agent")} (names with --verbose)`;
 };
 
+const assessmentText = (row: ListTableRow): string => {
+  const assessment = row.item.assessment;
+  if (assessment === undefined) return "not checked";
+  switch (assessment.state) {
+    case "not-checked":
+      return "not checked";
+    case "not-applicable":
+      return "not applicable";
+    case "held":
+      return `${assessment.holdback.version} held until ${moment(assessment.holdback.eligibleAt)}`;
+    case "available": {
+      const available = `${assessment.selectedVersion} available`;
+      if (assessment.holdback !== undefined)
+        return `${available}, ${assessment.holdback.version} held until ${moment(assessment.holdback.eligibleAt)}`;
+      return assessment.exemption === undefined
+        ? available
+        : `${available} by ${assessment.exemption.exemptionScope} exemption`;
+    }
+    case "changed":
+      return "source changed";
+    default:
+      return row.lifecycle || assessment.state;
+  }
+};
+
 const extensionListColumns = (
   verbose: boolean,
   type: InstallableExtensionType | undefined,
@@ -216,18 +242,7 @@ const extensionListColumns = (
       header: "Assessment",
       priority: "required",
       value: (row: ListTableRow) =>
-        attention(
-          row.state === "not-checked"
-            ? "not checked"
-            : row.state === "not-applicable"
-              ? "not applicable"
-              : row.state === "available"
-                ? "update available"
-                : row.state === "changed"
-                  ? "source changed"
-                  : row.lifecycle || row.state,
-          row.state === "deprecated" || row.state === "archived",
-        ),
+        attention(assessmentText(row), row.state === "deprecated" || row.state === "archived"),
     },
     { header: "Guidance", priority: "optional", value: (row: ListTableRow) => row.guidance },
   ] satisfies ReadonlyArray<ViewColumn<ListTableRow>>;
@@ -235,10 +250,9 @@ const extensionListColumns = (
 
 const guidanceFor = (item: ListItem): string => {
   if (item.assessment === undefined) return ABSENT;
-  if (item.assessment.state === "unknown")
-    return item.assessment.reason ?? "Assessment evidence is unavailable";
-  const deprecation = item.assessment.deprecation;
-  const archival = item.assessment.archival;
+  if (item.assessment.state === "unknown") return item.assessment.reason;
+  const deprecation = "deprecation" in item.assessment ? item.assessment.deprecation : undefined;
+  const archival = "archival" in item.assessment ? item.assessment.archival : undefined;
   return (
     [
       ...(archival === undefined
@@ -307,13 +321,13 @@ const toRow = (
   source: sourceText(item, verbose || item.type === "mcp-server"),
   state: item.assessment?.state ?? "not-checked",
   lifecycle: [
-    ...(item.assessment?.deprecation === undefined ? [] : ["deprecated"]),
-    ...(item.assessment?.archival === undefined ? [] : ["archived"]),
+    ...(item.assessment === undefined || !("deprecation" in item.assessment) ? [] : ["deprecated"]),
+    ...(item.assessment === undefined || !("archival" in item.assessment) ? [] : ["archived"]),
   ].join(", "),
   guidance: guidanceFor(item),
   configuredAgents: inventoryAgentNames(item.agents.configured),
   observedAgents: inventoryAgentNames(item.agents.observed),
-  observedCount: new Set(item.agents.observed).size,
+  observedCount: item.agents.observed.length,
 });
 
 const inventorySummary = (
@@ -321,6 +335,7 @@ const inventorySummary = (
   type: InstallableExtensionType | undefined,
 ): ReadonlyArray<Text> => {
   const flagged = rows.filter(needsAttention).length;
+  const uncertain = rows.filter((row) => row.installed === null).length;
   const enabled = rows.filter((row) => row.enabled === true).length;
   return [
     emphatic(
@@ -331,6 +346,7 @@ const inventorySummary = (
       : enabled === rows.length
         ? "All enabled"
         : `${String(enabled)} enabled`,
+    ...(uncertain === 0 ? [] : [`${String(uncertain)} with unknown presence`]),
   ];
 };
 

@@ -1,10 +1,12 @@
-/** Git selector movement policy used by configured update. */
+/** Git selector movement policy for resolution and metadata inspection. */
 
 import * as Semver from "semver";
 
-import type { GitRemoteRefs } from "@agentxm/workspace-kernel/sources";
+import * as Schema from "effect/Schema";
+import { GitObjectIdSchema } from "@agentxm/extension-model/unstable/sources/types";
+import type { GitRemoteRefs } from "../shared-acquisitions.js";
 
-export type GitSelectorAssessment =
+type GitSelectorAssessment =
   | { readonly kind: "branch"; readonly commit: string }
   | { readonly kind: "tag"; readonly newerTag?: string }
   | { readonly kind: "commit" }
@@ -37,5 +39,5 @@ export const assessGitSelector = (
   }
   const commit = Object.hasOwn(remote.branches, selector) ? remote.branches[selector] : undefined;
   if (commit !== undefined) return { kind: "branch", commit };
-  return /^[a-f0-9]{40}$/iu.test(selector) ? { kind: "commit" } : { kind: "unknown" };
+  return Schema.is(GitObjectIdSchema)(selector) ? { kind: "commit" } : { kind: "unknown" };
 };

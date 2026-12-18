@@ -215,17 +215,13 @@ export {
   reconcileKnowledgeDiscovery,
   type KnowledgeDiscoveryBundle,
 } from "./knowledge/discovery.js";
-export {
-  resolveKnowledgeInstructionEntry,
-  type KnowledgeInstructionEntryResolution,
-} from "./knowledge/instruction-entry.js";
+export { resolveKnowledgeInstructionEntry } from "./knowledge/instruction-entry.js";
 export {
   InstalledKnowledgeUnavailable,
   selectInstalledKnowledgeBundles,
 } from "./knowledge/installed-bundles.js";
 
 // MCP projection facts
-export type { McpInspectionError } from "./mcps/errors.js";
 export {
   currentMcpProjection,
   inspectDesiredMcpServer,

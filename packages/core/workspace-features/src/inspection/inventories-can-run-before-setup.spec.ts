@@ -5,7 +5,7 @@ import { defineSpecification } from "@agentxm/specification-metadata";
 
 import { ListExtensions } from "./extension-list/list-extensions.js";
 import { makeInspectionFixture } from "./testing.js";
-import { listMcpServers, listSkills } from "./type-list/type-lists.js";
+import { listByType } from "./type-list/type-lists.js";
 
 export const specification = defineSpecification({
   requirement: "cli/inventories-can-run-before-setup",
@@ -39,7 +39,7 @@ describe("Local inventory before setup", () => {
       .provide(
         Effect.gen(function* () {
           const result = yield* ListExtensions.query({ filter: "all" });
-          expect(result.document).toMatchObject({ items: [], count: 0, totalCount: 0 });
+          expect(result).toMatchObject({ items: [], count: 0, totalCount: 0 });
           expect(fixture.exists("axm.json")).toBe(false);
           expect(fixture.exists("axm.lock")).toBe(false);
         }),
@@ -56,15 +56,15 @@ describe("Local inventory before setup", () => {
     return fixture
       .provide(
         Effect.gen(function* () {
-          const { inventory } = yield* listSkills({});
+          const inventory = yield* listByType({ type: "skill" });
           expect(inventory).toMatchObject({
             count: 1,
-            unmanagedCount: 1,
-            installedCount: 1,
+            managementCounts: { unmanaged: 1 },
             items: [
               {
                 name: "native-only",
-                classification: { kind: "lifecycle", lifecycle: "unmanaged" },
+                management: "unmanaged",
+                installed: true,
               },
             ],
           });
@@ -83,7 +83,7 @@ describe("Local inventory before setup", () => {
     return fixture
       .provide(
         Effect.gen(function* () {
-          const { inventory } = yield* listMcpServers({});
+          const inventory = yield* listByType({ type: "mcp-server" });
           expect(inventory).toMatchObject({ items: [], count: 0 });
           expect(fixture.exists("axm.json")).toBe(false);
           expect(fixture.exists("axm.lock")).toBe(false);

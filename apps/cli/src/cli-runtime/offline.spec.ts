@@ -25,7 +25,8 @@ import {
   makeRegistryHttpClientLayer,
   makeArtifactHttpClientLayer,
 } from "../runtime.js";
-import { offlineFromArgv, offlineHttpClient } from "./offline.js";
+import { startupControls } from "../cli-flags/startup-controls.js";
+import { offlineHttpClient } from "./offline.js";
 
 it.effect(
   "offline refuses every composed HTTP transport and subprocess while retaining filesystem access",
@@ -98,10 +99,10 @@ it.effect("ordinary invocations retain HTTP dispatch", () =>
 );
 
 it("reads offline before startup and respects the argument terminator", () => {
-  expect(offlineFromArgv(["list", "--offline"])).toBe(true);
-  expect(offlineFromArgv(["list", "--offline=false"])).toBe(false);
-  expect(offlineFromArgv(["list", "--offline", "--no-offline"])).toBe(false);
-  expect(offlineFromArgv(["list", "--", "--offline"])).toBe(false);
+  expect(startupControls(["list", "--offline"]).offline).toBe(true);
+  expect(startupControls(["list", "--offline=false"]).offline).toBe(false);
+  expect(startupControls(["list", "--offline", "--no-offline"]).offline).toBe(false);
+  expect(startupControls(["list", "--", "--offline"]).offline).toBe(false);
 });
 
 export const specification = defineSpecification({
@@ -148,17 +149,18 @@ it.effect("offline suppresses release checks before cache or transport work", ()
   const unexpected = Effect.sync(() => {
     attempts += 1;
   }).pipe(Effect.andThen(Effect.die("Unexpected release work")));
-  return withUpdateCheck(Effect.succeed("local result"), {
-    localVersion: "1.0.0",
-    inputs: {
-      args: ["list", "--offline"],
-      isNonInteractive: false,
-      isJsonOutput: false,
-      isStderrTTY: true,
-      isAgentSession: false,
-      noUpdateCheckEnv: false,
-    },
-  }).pipe(
+  return withUpdateCheck(
+    (start) =>
+      start({
+        route: ["list"],
+        isNonInteractive: false,
+        isJsonOutput: false,
+        isStderrTTY: true,
+        isAgentSession: false,
+        noUpdateCheckEnv: false,
+      }).pipe(Effect.andThen(Effect.succeed("local result"))),
+    { localVersion: "1.0.0" },
+  ).pipe(
     Effect.provideService(UpdateCheckCache, { read: () => unexpected, write: () => unexpected }),
     Effect.provideService(LatestReleaseCheck, { check: () => unexpected }),
     Effect.provide(makeTestScreen().layer),

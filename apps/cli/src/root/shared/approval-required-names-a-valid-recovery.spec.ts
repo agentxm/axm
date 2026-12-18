@@ -195,7 +195,6 @@ describe("Approval-required recovery", () => {
         workspace.rendererState.results.splice(0);
 
         yield* handleWorkspaceUpdate({
-          type: Option.some("skill"),
           planName: "Update skills",
           planDescription: Option.some("Update configured skills"),
           flags: { preview: false },

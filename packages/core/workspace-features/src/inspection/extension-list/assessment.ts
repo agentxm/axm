@@ -1,4 +1,3 @@
-import { extensionRefName } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 import * as Effect from "effect/Effect";
 import { chunksOf } from "effect/Array";
 import { MAX_RESOLUTION_ITEMS } from "@agentxm/registry-protocol/unstable/registry/resolution-metadata";
@@ -9,79 +8,95 @@ import * as Schema from "effect/Schema";
 import * as semver from "semver";
 
 import * as Result from "effect/Result";
-import { extensionTypeToPlural } from "@agentxm/extension-model/unstable/extensions";
+import type { ReleaseAgeEvaluation } from "@agentxm/extension-model/unstable/extensions/release-age";
 import type { ExtensionInventoryDocument, InventoryEntry } from "../inventory-document.js";
 import { RegistryClientFactory, type RegistryClientFailure } from "@agentxm/registry-client";
 import { DeprecationViewSchema } from "@agentxm/extension-model/unstable/extensions/deprecation";
 import { ArchivalViewSchema } from "@agentxm/extension-model/unstable/extensions/archival";
+import { assessGitSelector, listRemoteRefs } from "@agentxm/workspace-kernel/sources";
 import {
-  resolveSource,
-  SourceHostProviders,
-  withSharedGitDiscoveryCheckouts,
-} from "@agentxm/workspace-kernel/sources";
-import { printSourceParams } from "@agentxm/extension-model/unstable/sources/printer";
-import {
-  lockEntryToSourceParams,
+  isRegistryLockEntry,
+  isGitLockEntry,
   type LockEntry,
   type ExtensionInventoryRow,
   DesiredStateReader,
   desiredStateProblemText,
-  effectiveDesiredConstraint,
-  type DesiredStateGraph,
+  desiredNodeKey,
+  type DesiredExtensionNode,
 } from "@agentxm/workspace-kernel/workspace-state";
 import { isWorkspaceSourceLocator } from "@agentxm/extension-model/unstable/sources/workspace";
-import { VersionSchema } from "@agentxm/extension-model/unstable/version-constraints";
-import { checkCurrency } from "../version-currency/check-currency.js";
+import {
+  assessNamedRegistryVersions,
+  evaluationForDesiredNode,
+  makeConfiguredReleaseAgePolicy,
+  ReleaseAgePosture,
+} from "@agentxm/workspace-kernel/resolution";
 import { WorkspaceInspectionFailed } from "../errors.js";
 import { kernelFailureToStepFailure } from "@agentxm/workspace-kernel/reconciliation";
 
 export type ExtensionListFilter = ExtensionInventoryDocument["filter"];
 
-const AssessmentStateSchema = Schema.Literals([
-  "not-checked",
-  "current",
-  "available",
-  "changed",
-  "active",
-  "deprecated",
-  "archived",
-  "unknown",
-  "not-applicable",
-] as const);
+const ageEvidence = {
+  version: Schema.String,
+  publishedAt: Schema.String,
+  eligibleAt: Schema.String,
+  minimumReleaseAgeSeconds: Schema.Number,
+};
+const heldRelease = Schema.Struct(ageEvidence);
+const currency = {
+  installedVersion: Schema.String,
+  constraint: Schema.optionalKey(Schema.String),
+  latestStable: Schema.optionalKey(Schema.String).annotate({
+    description: "Highest non-yanked stable release before workspace constraints and age policy.",
+  }),
+};
 
-export const ExtensionAssessmentSchema = Schema.Struct({
-  state: AssessmentStateSchema,
-  reason: Schema.optional(Schema.String),
-  installedVersion: Schema.optional(Schema.String),
-  constraint: Schema.optional(Schema.String),
-  latestMatching: Schema.optional(Schema.String),
-  latestAvailable: Schema.optional(Schema.String),
-  installedRevision: Schema.optional(Schema.String),
-  currentRevision: Schema.optional(Schema.String),
-  deprecation: Schema.optional(DeprecationViewSchema),
-  archival: Schema.optional(ArchivalViewSchema),
-});
+export const ExtensionAssessmentSchema = Schema.Union([
+  Schema.Struct({ state: Schema.Literal("not-checked") }),
+  Schema.Struct({
+    state: Schema.Literal("not-applicable"),
+    reason: Schema.optionalKey(Schema.String),
+  }),
+  Schema.Struct({
+    state: Schema.Literal("unknown"),
+    reason: Schema.String,
+    installedVersion: Schema.optionalKey(Schema.String),
+  }),
+  Schema.Struct({
+    state: Schema.Literals(["active", "deprecated", "archived"]),
+    deprecation: Schema.optionalKey(DeprecationViewSchema),
+    archival: Schema.optionalKey(ArchivalViewSchema),
+  }),
+  Schema.Struct({
+    state: Schema.Literals(["current", "changed"]),
+    installedRevision: Schema.String,
+    currentRevision: Schema.String,
+  }),
+  Schema.Struct({
+    ...currency,
+    state: Schema.Literal("held"),
+    holdback: heldRelease,
+    selectedVersion: Schema.optionalKey(Schema.String),
+  }),
+  Schema.Struct({
+    ...currency,
+    state: Schema.Literals(["current", "available"]),
+    selectedVersion: Schema.String,
+    holdback: Schema.optionalKey(heldRelease),
+    exemption: Schema.optionalKey(
+      Schema.Struct({
+        ...ageEvidence,
+        bypassCause: Schema.Literal("exclude"),
+        exemptionScope: Schema.Literals(["project", "user"]),
+      }),
+    ),
+  }),
+]);
 
 export type ExtensionAssessment = typeof ExtensionAssessmentSchema.Type;
 
 type RegistryAcceptedEntry = Extract<LockEntry, { readonly source: { readonly type: "registry" } }>;
 type GitAcceptedEntry = Extract<LockEntry, { readonly source: { readonly type: "git" } }>;
-
-const isRegistryAcceptedEntry = (entry: LockEntry): entry is RegistryAcceptedEntry =>
-  entry.source.type === "registry";
-const isGitAcceptedEntry = (entry: LockEntry): entry is GitAcceptedEntry =>
-  entry.source.type === "git";
-
-const decodeInstalledVersion = (value: string, ref: string) =>
-  Schema.decodeUnknownEffect(VersionSchema)(value).pipe(
-    Effect.mapError(
-      () =>
-        new WorkspaceInspectionFailed({
-          category: "validation",
-          detail: `Accepted version for ${ref} is invalid`,
-        }),
-    ),
-  );
 
 type RegistryMetadataResult = Result.Result<
   Option.Option<ExtensionIndex>,
@@ -92,8 +107,9 @@ const registryAssessment = Effect.fn("Workspace.registryExtensionAssessment")(fu
   item: ExtensionInventoryRow,
   filter: Exclude<ExtensionListFilter, "all">,
   record: RegistryAcceptedEntry,
-  graph: DesiredStateGraph,
+  node: DesiredExtensionNode | undefined,
   observed: RegistryMetadataResult,
+  evaluation: Effect.Effect<ReleaseAgeEvaluation, WorkspaceInspectionFailed>,
 ) {
   if (Result.isFailure(observed))
     return {
@@ -115,14 +131,17 @@ const registryAssessment = Effect.fn("Workspace.registryExtensionAssessment")(fu
       ...(deprecation === null ? {} : { deprecation }),
     } satisfies ExtensionAssessment;
   }
-  const installedVersion = yield* decodeInstalledVersion(
-    record.resolved.version,
-    `${record.identity.owner}/${extensionTypeToPlural[item.type]}/${record.identity.name}`,
-  );
+  const installedVersion = record.resolved.version;
   // Currency is judged within the range the desired-state graph owns for the
   // extension: every direct declaration and Pack that constrains it, never
   // the range one declaring route happens to carry.
-  const effective = effectiveDesiredConstraint(graph, { type: item.type, name: item.name });
+  if (node === undefined)
+    return {
+      state: "unknown",
+      reason: "No desired version request could be established",
+      installedVersion,
+    } satisfies ExtensionAssessment;
+  const effective = node.constraint;
   if (Result.isFailure(effective)) {
     return {
       state: "unknown",
@@ -131,82 +150,108 @@ const registryAssessment = Effect.fn("Workspace.registryExtensionAssessment")(fu
     } satisfies ExtensionAssessment;
   }
   const constraint = effective.success.range;
-  const currency = checkCurrency(installedVersion, constraint, index.value);
-  const updateAvailable = Option.exists(currency.latestMatching, (latestMatching) =>
-    semver.gt(latestMatching, installedVersion),
-  );
-  return {
-    state: updateAvailable ? "available" : "current",
+  const { decision, probeCandidates } = assessNamedRegistryVersions(index.value, {
+    type: item.type,
+    name: record.identity.name,
+    owner: record.identity.owner,
+    accepted: record.resolved,
+    versionRange: constraint,
+    releaseAgeEvaluation: evaluationForDesiredNode(yield* evaluation, node),
+  });
+  const base = {
     installedVersion,
-    ...Option.match(constraint, {
-      onNone: () => ({}),
-      onSome: (value) => ({ constraint: value }),
-    }),
-    ...Option.match(currency.latestMatching, {
-      onNone: () => ({}),
-      onSome: (value) => ({ latestMatching: value }),
-    }),
-    latestAvailable: currency.latestAvailable,
-  } satisfies ExtensionAssessment;
+    ...(Option.isSome(constraint) ? { constraint: constraint.value } : {}),
+  };
+  switch (decision.kind) {
+    case "not_found":
+    case "version_unsatisfied":
+      return {
+        ...base,
+        state: "unknown",
+        reason: "No visible Registry release satisfies the effective version request",
+      } satisfies ExtensionAssessment;
+    case "policy_held":
+      return semver.compareBuild(decision.candidate.version, installedVersion) > 0
+        ? ({ ...base, state: "held", holdback: decision.candidate } satisfies ExtensionAssessment)
+        : ({
+            ...base,
+            state: "unknown",
+            reason: "No eligible release matches the accepted version",
+          } satisfies ExtensionAssessment);
+    case "selected":
+    case "exempted": {
+      const selection = {
+        ...base,
+        selectedVersion: decision.version,
+        ...(decision.newestVisible === undefined ? {} : { latestStable: decision.newestVisible }),
+      };
+      const holdback = decision.kind === "selected" ? decision.newerHeld : undefined;
+      if (semver.compareBuild(decision.version, installedVersion) > 0) {
+        if (probeCandidates !== undefined)
+          return {
+            ...base,
+            state: "unknown",
+            reason: `Release ${decision.version} needs an AXM CLI compatibility check during update.`,
+          } satisfies ExtensionAssessment;
+        return {
+          ...selection,
+          state: "available",
+          ...(holdback === undefined ? {} : { holdback }),
+          ...(decision.kind === "exempted" && decision.exemption.bypassCause === "exclude"
+            ? { exemption: { ...decision.bypassed, ...decision.exemption } }
+            : {}),
+        } satisfies ExtensionAssessment;
+      }
+      if (holdback !== undefined && semver.compareBuild(holdback.version, installedVersion) > 0)
+        return { ...selection, state: "held", holdback } satisfies ExtensionAssessment;
+      if (decision.version !== installedVersion)
+        return {
+          ...base,
+          state: "unknown",
+          reason: `Registry selects ${decision.version} instead of the accepted version`,
+        } satisfies ExtensionAssessment;
+      return { ...selection, state: "current" } satisfies ExtensionAssessment;
+    }
+  }
 });
 
 const gitAssessment = Effect.fn("Workspace.gitExtensionAssessment")(function* (
-  item: ExtensionInventoryRow,
   record: GitAcceptedEntry,
 ) {
-  const providers = yield* SourceHostProviders;
-  const source = yield* resolveSource(printSourceParams(lockEntryToSourceParams(record))).pipe(
-    Effect.result,
-  );
-  if (source._tag === "Failure") {
+  const remote = yield* listRemoteRefs(record.source.url.href).pipe(Effect.result);
+  if (Result.isFailure(remote))
     return {
       state: "unknown",
-      reason: kernelFailureToStepFailure(source.failure).detail,
+      reason: kernelFailureToStepFailure(remote.failure).detail,
     } satisfies ExtensionAssessment;
+  const selection = assessGitSelector(record.source.revision, remote.success);
+  switch (selection.kind) {
+    case "unknown":
+      return {
+        state: "unknown",
+        reason: "The recorded Git revision was not advertised",
+      } satisfies ExtensionAssessment;
+    case "tag":
+    case "commit":
+      return {
+        state: "not-applicable",
+        reason: "The accepted Git selector is pinned",
+      } satisfies ExtensionAssessment;
+    case "branch":
+      return {
+        state: selection.commit === record.resolved.commit ? "current" : "changed",
+        installedRevision: record.resolved.commit,
+        currentRevision: selection.commit,
+      } satisfies ExtensionAssessment;
   }
-  const refs = yield* providers
-    .find(source.success, {
-      names: [item.name],
-      type: item.type,
-      owner: Option.none(),
-      versionRange: Option.none(),
-    })
-    .pipe(Effect.result);
-  if (refs._tag === "Failure") {
-    return {
-      state: "unknown",
-      reason: kernelFailureToStepFailure(refs.failure).detail,
-    } satisfies ExtensionAssessment;
-  }
-  const match = refs.success.find(
-    (ref) => ref.type === item.type && extensionRefName(ref) === item.name,
-  );
-  if (match === undefined || match.refType !== "git-hosted") {
-    return {
-      state: "unknown",
-      reason: "Source revision could not be compared",
-    } satisfies ExtensionAssessment;
-  }
-  return {
-    state:
-      match.gitTreeSha === record.resolved.tree && match.gitCommitSha === record.resolved.commit
-        ? "current"
-        : "changed",
-    installedRevision: `${record.resolved.commit}:${record.resolved.tree}`,
-    currentRevision: `${match.gitCommitSha}:${match.gitTreeSha}`,
-  } satisfies ExtensionAssessment;
 });
 
 const localAssessment = (
   item: ExtensionInventoryRow,
   record: LockEntry | undefined,
-  graph: DesiredStateGraph,
+  node: DesiredExtensionNode | undefined,
 ): ExtensionAssessment | undefined => {
-  if (
-    graph.nodes.some(
-      (node) => node.type === item.type && node.name === item.name && node.authority === "inline",
-    )
-  )
+  if (node?.authority === "inline")
     return {
       state: "not-applicable",
       reason: "Inline configuration has no external release; use axm sync to reconcile it.",
@@ -218,13 +263,13 @@ const localAssessment = (
     } satisfies ExtensionAssessment;
   if (!item.installed) return { state: "not-applicable" } satisfies ExtensionAssessment;
   // Desired state does not reach these packages, so no accepted source applies.
-  if (item.classification.lifecycle === "leftover") {
+  if (item.management === "leftover") {
     return {
       state: "not-applicable",
       reason: "Installed package is not configured",
     } satisfies ExtensionAssessment;
   }
-  if (item.classification.lifecycle === "undeclared") {
+  if (item.management === "undeclared") {
     return {
       state: "not-applicable",
       reason: "Authored package is not declared",
@@ -242,22 +287,35 @@ const localAssessment = (
   return undefined;
 };
 
-const assessItems = Effect.fn("Workspace.assessExtensionListItems")(function* (
+export const assessExtensionListItems = Effect.fn("Workspace.assessExtensionListItems")(function* (
   entries: ReadonlyArray<InventoryEntry>,
   filter: Exclude<ExtensionListFilter, "all">,
 ) {
   const graph = yield* DesiredStateReader.graph;
-  const observations = entries.map(({ item, record }, position) => ({
-    item,
-    record,
-    position,
-    local: localAssessment(item, record, graph),
-  }));
+  const desired = new Map(graph.nodes.map((node) => [desiredNodeKey(node.type, node.name), node]));
+  const observations = entries.map(({ item, record }, position) => {
+    const node = desired.get(desiredNodeKey(item.type, item.name));
+    return { item, record, node, position, local: localAssessment(item, record, node) };
+  });
+  // This query reports the workspace policy as configured. A one-shot change
+  // to admission belongs to an operation. Read once, only on Registry demand.
+  const policy = yield* makeConfiguredReleaseAgePolicy().pipe(
+    Effect.provideService(ReleaseAgePosture, "enforce"),
+  );
+  const evaluation = policy.read.pipe(
+    Effect.mapError(
+      (cause) =>
+        new WorkspaceInspectionFailed({
+          category: "validation",
+          detail: kernelFailureToStepFailure(cause).detail,
+        }),
+    ),
+  );
   const factory = yield* RegistryClientFactory;
-  const assess = ({ item, record, local }: (typeof observations)[number]) => {
+  const assess = ({ record, local }: (typeof observations)[number]) => {
     if (local !== undefined) return Effect.succeed(local);
-    if (filter === "outdated" && record !== undefined && isGitAcceptedEntry(record))
-      return gitAssessment(item, record);
+    if (filter === "outdated" && record !== undefined && isGitLockEntry(record))
+      return gitAssessment(record);
     return Effect.succeed<ExtensionAssessment>({ state: "not-applicable" });
   };
   const results = yield* Effect.forEach(chunksOf(observations, MAX_RESOLUTION_ITEMS), (batch) =>
@@ -273,7 +331,7 @@ const assessItems = Effect.fn("Workspace.assessExtensionListItems")(function* (
         if (
           observation.local !== undefined ||
           record === undefined ||
-          !isRegistryAcceptedEntry(record)
+          !isRegistryLockEntry(record)
         ) {
           other.push(observation);
           continue;
@@ -300,7 +358,7 @@ const assessItems = Effect.fn("Workspace.assessExtensionListItems")(function* (
               ),
               Effect.result,
             );
-            return yield* Effect.forEach(group, ({ item, record, position }, index) =>
+            return yield* Effect.forEach(group, ({ item, record, node, position }, index) =>
               Effect.gen(function* () {
                 const observed = Result.isFailure(selected)
                   ? Result.fail(selected.failure)
@@ -311,7 +369,14 @@ const assessItems = Effect.fn("Workspace.assessExtensionListItems")(function* (
                   position,
                   item,
                   record,
-                  assessment: yield* registryAssessment(item, filter, record, graph, observed),
+                  assessment: yield* registryAssessment(
+                    item,
+                    filter,
+                    record,
+                    node,
+                    observed,
+                    evaluation,
+                  ),
                 };
               }),
             );
@@ -332,12 +397,3 @@ const assessItems = Effect.fn("Workspace.assessExtensionListItems")(function* (
   );
   return results.flat().sort((left, right) => left.position - right.position);
 });
-
-/**
- * Assess each listed item under the filter. Entries that accept one Git URL
- * and revision are compared against one shared discovery checkout.
- */
-export const assessExtensionListItems = (
-  items: ReadonlyArray<InventoryEntry>,
-  filter: Exclude<ExtensionListFilter, "all">,
-) => withSharedGitDiscoveryCheckouts(assessItems(items, filter));

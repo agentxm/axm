@@ -6,16 +6,12 @@ import * as PlatformError from "effect/PlatformError";
 import {
   ConfiguredAgentOutcomesProvider,
   workspaceQuery,
+  WorkspaceRecords,
+  isObservedInstalled,
 } from "@agentxm/workspace-kernel/workspace-state";
 import { defineSpecification } from "@agentxm/specification-metadata";
 
-import {
-  ListExtensions,
-  LocalInspection,
-  ListKnowledge,
-  listSkills,
-  listMcpServers,
-} from "../index.js";
+import { ListExtensions, LocalInspection, listByType } from "../index.js";
 import {
   makeAuthoredExtensionFixture,
   makeInspectionFixture,
@@ -28,7 +24,7 @@ export const specification = defineSpecification({
   requirement: "cli/list/ordinary-inventory-is-local",
   title: "Ordinary listings report local state without registry assessment",
   statement:
-    "When an ordinary inventory is requested, AXM shall report the local inventory without consulting remote sources, verifying native currency, or inspecting Knowledge document contents, with explicit not-requested inspection and not-checked remote assessment; current presence and configured or observed agent associations shall remain visible.",
+    "When an ordinary inventory is requested, AXM shall report the local inventory without consulting remote sources, verifying native currency, or inspecting Knowledge document contents, with explicit not-requested inspection and not-checked remote assessment; current presence and configured or observed agent associations shall remain visible. Unreadable presence shall remain unknown through inspection and shall not establish a missing installation or projection.",
   class: "functional",
   role: "experience",
   goals: ["workspace-intent-fidelity", "machine-automation", "actionable-diagnostics"],
@@ -78,8 +74,8 @@ describe("Local ordinary inventories", () => {
         const pair = (installed: boolean) =>
           workspaceQuery(
             Effect.gen(function* () {
-              const typed = yield* listSkills({});
-              expect(typed.inventory.items[0]).toMatchObject({ name: "example", installed });
+              const typed = yield* listByType({ type: "skill" });
+              expect(typed.items[0]).toMatchObject({ name: "example", installed });
               const inputReads = [...reads];
               const listings = [...directories];
               const all = yield* ListExtensions.query({ filter: "all", types: ["skill"] });
@@ -123,15 +119,15 @@ describe("Local ordinary inventories", () => {
       .provide(
         Effect.gen(function* () {
           const result = yield* ListExtensions.query({ filter: "all" });
-          expect(result.document).toMatchObject({
+          expect(result).toMatchObject({
             filter: "all",
             items: [{ name: "review", assessment: { state: "not-checked" } }],
           });
-          expect(result.document.items[0]?.assessment).toEqual({ state: "not-checked" });
-          expect(result.document.coverage).toBeUndefined();
+          expect(result.items[0]?.assessment).toEqual({ state: "not-checked" });
+          expect(result.coverage).toBeUndefined();
           expect(fixture.requests).toEqual([]);
           const typed = yield* ListExtensions.query({ filter: "all", types: ["skill"] });
-          expect(typed.document.items).toEqual(result.document.items);
+          expect(typed.items).toEqual(result.items);
           expect(fixture.requests).toEqual([]);
         }),
       )
@@ -149,8 +145,8 @@ describe("Lightweight inventory", () => {
         .provide(
           Effect.gen(function* () {
             const root = yield* ListExtensions.query({ filter: "all" });
-            const selected = type === "skill" ? yield* listSkills({}) : yield* listMcpServers({});
-            for (const document of [root.document, selected.document]) {
+            const selected = yield* listByType({ type });
+            for (const document of [root, selected]) {
               expect(document.items[0]).toMatchObject({
                 installed: true,
                 inspection: { state: "not-requested" },
@@ -239,10 +235,10 @@ describe("Lightweight inventory", () => {
         .provide(
           Effect.gen(function* () {
             const root = yield* ListExtensions.query({ filter: "all" });
-            const typed = yield* ListKnowledge.query({});
+            const typed = yield* listByType({ type: "knowledge" });
             expect(reads).toBe(0);
-            expect(root.document.items[0]?.inspection).toEqual({ state: "not-requested" });
-            expect(typed.rows[0]?.concepts).toBeUndefined();
+            expect(root.items[0]?.inspection).toEqual({ state: "not-requested" });
+            expect(typed.items[0]?.inspection).toEqual({ state: "not-requested" });
             const detailed = yield* LocalInspection.query({ selection: { kind: "all" } });
             expect(detailed.items[0]).toMatchObject({
               knowledge: { concepts: 2 },
@@ -266,7 +262,7 @@ describe("Lightweight inventory", () => {
     const fixture = makeInspectionFixture({
       settings: {
         owner: "@acme",
-        agents: [],
+        agents: ["claude-code"],
         skills: {
           healthy: { source: "workspace" },
           unreadable: { source: "workspace" },
@@ -299,9 +295,27 @@ describe("Lightweight inventory", () => {
       yield* fixture
         .provide(
           Effect.gen(function* () {
-            const { document } = yield* ListExtensions.query({ filter: "all" });
+            const document = yield* ListExtensions.query({ filter: "all" });
             expect(document.items.find((item) => item.name === "healthy")?.installed).toBe(true);
             expect(document.items.find((item) => item.name === "unreadable")?.installed).toBeNull();
+            const records = yield* WorkspaceRecords;
+            const failure = yield* Effect.flip(isObservedInstalled(records, "skill", "unreadable"));
+            expect(failure).toMatchObject({
+              _tag: "InstallationPresenceUnknown",
+              extensionName: "unreadable",
+            });
+            const detailed = yield* records.getExtensionInventory("skill", { details: true });
+            expect(detailed.items.find((item) => item.name === "unreadable")).toMatchObject({
+              installed: null,
+              inspectionState: "partial",
+              agentOutcomes: [
+                {
+                  agentId: "claude-code",
+                  outcome: "blocked",
+                  reasonCode: "native-observation-unavailable",
+                },
+              ],
+            });
             expect(document.observationDiagnostics).toContainEqual(
               expect.objectContaining({ path: blocked }),
             );

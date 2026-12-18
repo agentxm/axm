@@ -12,7 +12,12 @@ import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
-import { SourceNamespaceSchema, SourceRefSchema, SourceSubPathSchema } from "./types.js";
+import {
+  SourceNamespaceSchema,
+  SourceRefSchema,
+  SourceSubPathSchema,
+  type GitSource,
+} from "./types.js";
 
 /** @experimental */
 export const FORGE_PREFIXES = ["github", "gitlab", "bitbucket", "azurerepos"] as const;
@@ -303,3 +308,26 @@ export const parseForgeBrowserUrl = (url: URL): Option.Option<ForgeCoordinate> =
   } satisfies ForgeCoordinate;
   return validCoordinate(coordinate) ? Option.some(coordinate) : Option.none();
 };
+
+/** Canonical repository identity, independent of the selected package and revision. */
+export const gitRepositoryKey = (url: URL): string =>
+  Option.match(forgeCoordinateFromGitUrl(url, Option.none(), Option.none()), {
+    onSome: (coordinate) => forgeCloneUrl(coordinate).href,
+    onNone: () => url.href,
+  });
+
+/** A discovery root covers its descendants on segment boundaries. Exact package selection uses equality. */
+export const gitViewContains = (root: string, path: string) =>
+  root === "." || path === root || path.startsWith(`${root}/`);
+
+/**
+ * A Git declaration binds the exact revision, including an implicit default.
+ * The accepted package can be found anywhere within the declared source view.
+ */
+export const gitDeclarationContains = (declaration: GitSource, accepted: GitSource): boolean =>
+  gitRepositoryKey(declaration.url) === gitRepositoryKey(accepted.url) &&
+  Option.getOrUndefined(declaration.ref) === Option.getOrUndefined(accepted.ref) &&
+  gitViewContains(
+    Option.getOrElse(declaration.subPath, () => "."),
+    Option.getOrElse(accepted.subPath, () => "."),
+  );

@@ -982,7 +982,7 @@ Configured extensions realize correctly and completely for every configured codi
 - Supersedes: `cli/agents/membership-changes-realize-affected-outputs`
 - Assumptions: Claude Code declares its own project skills directory while Amp declares the shared `.agents/skills` directory, so one workspace can hold both a single-claimant and a shared agent surface.
 - Additional evidence: process via [`apps/cli-e2e/src/agent-membership.e2e.test.ts`](../apps/cli-e2e/src/agent-membership.e2e.test.ts) — Runs the built CLI end to end so agent membership preview, apply, and removal prove exit codes, JSON envelopes on stdout, per-agent artifacts on disk, and preserved user-authored native files that in-memory execution cannot observe.
-- Additional evidence: binary via [`apps/cli-e2e/src/binary-smoke.e2e.test.ts`](../apps/cli-e2e/src/binary-smoke.e2e.test.ts) — Executes the compiled platform binary, proving startup and native Skill lifecycle on the selected filesystem, including case aliases, canonical-byte preservation, user-owned directory routing, remaining consumers, and the zero-agent shared policy.
+- Additional evidence: binary via [`apps/cli-e2e/src/binary-smoke.e2e.test.ts`](../apps/cli-e2e/src/binary-smoke.e2e.test.ts) — Executes the compiled platform binary, proving startup flag equivalence on help and failed dispatch, and native Skill lifecycle on the selected filesystem, including case aliases, canonical-byte preservation, user-owned directory routing, remaining consumers, and the zero-agent shared policy.
 - Additional evidence: process via [`apps/cli-e2e/src/workspace-agent-selection.e2e.test.ts`](../apps/cli-e2e/src/workspace-agent-selection.e2e.test.ts) — Native agent detection, filtered answers and membership configuration are observed in the disposable selected workspace.
 - Source: [`apps/cli/src/root/agents/removes-membership-and-owned-outputs.spec.ts`](../apps/cli/src/root/agents/removes-membership-and-owned-outputs.spec.ts)
 
@@ -1810,7 +1810,7 @@ People and agents can find, install, update, and remove reusable extensions acro
 
 - Requirement: `cli/install/retains-all-native-kinds-from-git`
 - Owner: `workspace-features`
-- Statement: Installing any of the seven native extension kinds from Git shall retain its complete package at the source host, repository, and package path. Distinct native kinds co-located at one package root shall share one accepted snapshot and retained directory in project and user scopes, preserve existing selections when adding another kind, and remove the package only after its final selected consumer is removed.
+- Statement: Installing any of the seven native extension kinds from Git shall retain its complete package at the source host, repository, and package path. Reusing a retained snapshot shall respect an explicitly requested Git ref and shall not select components outside the requested path. Distinct native kinds co-located at one package root shall share one accepted snapshot and retained directory in project and user scopes, preserve existing selections when adding another kind, and remove the package only after its final selected consumer is removed.
 - Class: functional
 - Role: experience
 - Product goals: `extension-adoption`, `workspace-intent-fidelity`, `trustworthy-distribution`
@@ -1818,6 +1818,7 @@ People and agents can find, install, update, and remove reusable extensions acro
 - Boundary rationale: Real local Git transport, package files, desired state, accepted lock state, and native outputs exercise every extension kind through the lifecycle boundary.
 - Methods: example, decision-table
 - Derived from: `extension-discovery/all-manifest-kinds-from-git-and-path`
+- Additional evidence: process via [`apps/cli-e2e/src/update-source-selection.e2e.test.ts`](../apps/cli-e2e/src/update-source-selection.e2e.test.ts) — Compiled installation records two packages from a real Git repository. Preview and execution consume those declarations, with daemon requests counted for shared currency and empty selections.
 - Source: [`packages/core/workspace-features/src/lifecycle/install/retains-all-native-kinds-from-git.spec.ts`](../packages/core/workspace-features/src/lifecycle/install/retains-all-native-kinds-from-git.spec.ts)
 
 ##### Every native extension kind retains its HTTPS archive package at the source address
@@ -1838,7 +1839,7 @@ People and agents can find, install, update, and remove reusable extensions acro
 
 - Requirement: `cli/install/selects-requested-source-extensions`
 - Owner: `workspace-features`
-- Statement: For an installable source, a request that names one or more of its extensions shall install exactly the discovered extensions its names or patterns match, in source order, and shall fail as not found without installing anything when no name matches, with external skills also selectable by exact source-relative path, including distinct same-name candidates; a source shall offer the extensions it authors and not the packages it holds from other publishers, which shall remain installable by name; a request that selects all shall install, without opening a selection interaction, every offered Pack and every other offered extension that no Pack among them brings, across the types the request covers; a request that both names extensions and selects all, and an unattended request that does neither, shall fail as usage guidance; a request that leaves the choice open where a selection interaction is available shall ask once across every type the source offers; and an extension chosen both directly and through a Pack shall keep both routes as one unit. One policy decides this for every installable type.
+- Statement: For an installable source, a request that names one or more of its extensions shall install exactly the discovered extensions its names or patterns match, in source order, and shall fail as not found without installing anything when no name matches, with external skills also selectable by exact source-relative path, including distinct same-name candidates; a source shall offer the extensions it authors and not the packages it holds from other publishers, which shall remain installable by name; a request that selects all shall install, without opening a selection interaction, every offered Pack and every other offered extension that no Pack among them brings, across the types the request covers; a request that both names extensions and selects all, and an unattended request that does neither, shall fail as usage guidance; a request that leaves the choice open where a selection interaction is available shall ask once across every type the source offers; and an extension chosen both directly and through a Pack shall keep both routes as one unit. An exact package locator shall constrain name patterns to that package, without duplicate selections or expansion to another type. One policy decides this for every installable type.
 - Class: functional
 - Role: experience
 - Product goals: `extension-adoption`, `workspace-intent-fidelity`
@@ -1849,7 +1850,7 @@ People and agents can find, install, update, and remove reusable extensions acro
 - Supersedes: `cli/skills/install/selects-requested-source-skills`
 - Assumptions: Discovery decides which of a source's packages it offers and which it holds from other publishers, under extension-discovery/workspace-sources-offer-their-authored-roots; selection takes that standing as given.
 - Open questions: Must a request containing both matched and unmatched names install its matches, as it does today, or fail as a whole?
-- Limitation: The source populations are local native trees with unique and same-name skills, two uniquely named subagents, and one mixed local source holding a Pack, its member, a rule, and an acquired skill. These examples do not establish discovery or selection through remote Git/Registry providers, native ownership conflicts, invalid sibling packages, or an actual interactive terminal session, and the remaining installable types are covered by the shared policy's ordinary tests rather than by an example here. Retires when: Add distinct source-provider and interaction evidence when those selection conditions are allocated; keep unresolved selector policies explicit until decided.
+- Limitation: The source populations include a file Registry and local native trees with unique and same-name skills, two uniquely named subagents, and one mixed local source holding a Pack, its member, a rule, and an acquired skill. These examples do not establish discovery or selection through remote Git or HTTP Registry providers, native ownership conflicts, invalid sibling packages, or an actual interactive terminal session, and the remaining installable types are covered by the shared policy's ordinary tests rather than by an example here. Retires when: Add distinct source-provider and interaction evidence when those selection conditions are allocated; keep unresolved selector policies explicit until decided.
 - Additional evidence: process via [`apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts`](../apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts) — The public grammar creates packages on disk, selects exact candidates in two-package directories, and preserves authored bytes when imported, forked, or refused.
 - Source: [`packages/core/workspace-features/src/lifecycle/install/selects-requested-source-extensions.spec.ts`](../packages/core/workspace-features/src/lifecycle/install/selects-requested-source-extensions.spec.ts)
 
@@ -2226,6 +2227,7 @@ People and agents can discover concepts, commands, and contracts from the surfac
 - Methods: model, example
 - Derived from: `cli/command-help-is-complete-and-alias-free`, `apps/cli-e2e/src/help-ignores-workspace-state.e2e.test.ts`
 - Supersedes: `cli/command-help-is-complete-and-alias-free`
+- Additional evidence: binary via [`apps/cli-e2e/src/binary-smoke.e2e.test.ts`](../apps/cli-e2e/src/binary-smoke.e2e.test.ts) — Executes the compiled platform binary, proving startup flag equivalence on help and failed dispatch, and native Skill lifecycle on the selected filesystem, including case aliases, canonical-byte preservation, user-owned directory routing, remaining consumers, and the zero-agent shared policy.
 - Additional evidence: process via [`apps/cli-e2e/src/help-ignores-workspace-state.e2e.test.ts`](../apps/cli-e2e/src/help-ignores-workspace-state.e2e.test.ts) — A registered-tree walk cannot show what a help request does to a populated workspace; only a real invocation against malformed project and user state shows the reply arriving unchanged and nothing being written.
 - Source: [`apps/cli/src/command-help-is-complete.spec.ts`](../apps/cli/src/command-help-is-complete.spec.ts)
 
@@ -2558,7 +2560,7 @@ People and agents can discover concepts, commands, and contracts from the surfac
 - Boundary: platform; selection: per-change
 - Boundary rationale: Production workspace services execute over native temporary files and directories; the default examples observe their state and outcomes without a separate CLI process.
 - Methods: example
-- Derived from: `packages/core/workspace-features/src/inspection/knowledge/list-knowledge.ts`, `apps/cli/help/topics/knowledge.md`, `packages/core/workspace-kernel/src/projection/knowledge/instruction-entry.test.ts`
+- Derived from: `packages/core/workspace-features/src/inspection/inventory-document.ts`, `apps/cli/help/topics/knowledge.md`, `packages/core/workspace-kernel/src/projection/knowledge/instruction-entry.test.ts`
 - Additional evidence: process via [`apps/cli-e2e/src/knowledge.e2e.test.ts`](../apps/cli-e2e/src/knowledge.e2e.test.ts) — Exercises Knowledge argument parsing, source capture, versioned result documents, cursor continuation, conditional retrieval, and lifecycle visibility across real CLI processes.
 - Source: [`packages/core/workspace-features/src/inspection/knowledge/explains-instruction-entry-inclusion.spec.ts`](../packages/core/workspace-features/src/inspection/knowledge/explains-instruction-entry-inclusion.spec.ts)
 
@@ -2573,7 +2575,7 @@ People and agents can discover concepts, commands, and contracts from the surfac
 - Boundary: platform; selection: per-change
 - Boundary rationale: Production workspace services execute over native temporary files and directories; the default examples observe their state and outcomes without a separate CLI process.
 - Methods: example
-- Derived from: `packages/core/workspace-features/src/inspection/knowledge/list-knowledge.ts`, `apps/cli-e2e/src/knowledge.e2e.test.ts`
+- Derived from: `packages/core/workspace-features/src/inspection/inventory-document.ts`, `apps/cli-e2e/src/knowledge.e2e.test.ts`
 - Source: [`packages/core/workspace-features/src/inspection/knowledge/reports-bundle-inspection.spec.ts`](../packages/core/workspace-features/src/inspection/knowledge/reports-bundle-inspection.spec.ts)
 
 ##### Help and version flags do not make unknown commands valid
@@ -2587,6 +2589,7 @@ People and agents can discover concepts, commands, and contracts from the surfac
 - Boundary: memory; selection: per-change
 - Boundary rationale: The real command grammar and error classification are checked in process; built CLI exits and output channels are bound at apps/cli-e2e/src/unknown-command-help.e2e.test.ts.
 - Methods: example
+- Additional evidence: binary via [`apps/cli-e2e/src/binary-smoke.e2e.test.ts`](../apps/cli-e2e/src/binary-smoke.e2e.test.ts) — Executes the compiled platform binary, proving startup flag equivalence on help and failed dispatch, and native Skill lifecycle on the selected filesystem, including case aliases, canonical-byte preservation, user-owned directory routing, remaining consumers, and the zero-agent shared policy.
 - Additional evidence: process via [`apps/cli-e2e/src/unknown-command-help.e2e.test.ts`](../apps/cli-e2e/src/unknown-command-help.e2e.test.ts) — A built CLI invocation verifies the process exit code and human and JSON output channels.
 - Source: [`apps/cli/src/unknown-commands-remain-usage-errors.spec.ts`](../apps/cli/src/unknown-commands-remain-usage-errors.spec.ts)
 
@@ -3965,7 +3968,7 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 
 - Requirement: `cli/uninstall/is-idempotent`
 - Owner: `workspace-features`
-- Statement: When uninstall targets an extension the workspace does not desire, whether never installed, already uninstalled, or an inline MCP server whose removal is repeated, it shall report a no-op and shall change no configuration, resolution, canonical content, or agent projection.
+- Statement: When uninstall targets an extension the workspace does not desire, whether never installed, already uninstalled, or an inline MCP server whose removal is repeated, it shall report a no-op and shall change no configuration, resolution, canonical content, or agent projection. Equivalent literal selectors shall name the same local subject in the no-op result.
 - Class: functional
 - Role: experience
 - Product goals: `safe-repetition`
@@ -5151,15 +5154,15 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 
 - Requirement: `cli/list/assesses-updates-through-recorded-registry`
 - Owner: `workspace-features`
-- Statement: When listing outdated extensions, AXM shall assess installed extensions, including disabled installations, against their recorded Registry source and return those with a newer version that satisfies the extension’s effective constraint: the intersection of its direct declaration and every Pack that requires it.
+- Statement: When listing outdated extensions, AXM shall assess installed extensions, including disabled installations, against their recorded Registry metadata using the same effective direct and Pack constraints, withdrawal rules and configured age policy as update, reporting newer selectable versions as available and newer matching releases withheld by age with their eligibility time, without acquiring content or mutating the workspace.
 - Class: functional
 - Role: experience
 - Product goals: `workspace-intent-fidelity`, `machine-automation`, `actionable-diagnostics`
 - Boundary: platform; selection: per-change
 - Boundary rationale: Production inspection reads a native temporary workspace; real files, links and whole-tree snapshots establish inventory and read-only behavior.
-- Methods: example
-- Derived from: `apps/cli/src/root/list/command.test.ts`, `packages/core/workspace-features/src/inspection/extension-list/list-extensions.ts`
-- Open questions: Should Git update assessment treat a changed commit with an unchanged extension tree as an available update? Current code compares both identities; Registry version eligibility is the accepted scope of this requirement.
+- Methods: example, decision-table
+- Derived from: `cli/update/advances-resolution-within-intent`, `source-resolution/minimum-release-age-withholds-unaged-releases`
+- Additional evidence: process via [`apps/cli-e2e/src/http-registry.e2e.test.ts`](../apps/cli-e2e/src/http-registry.e2e.test.ts) — Publishes, installs, and updates over a real HTTP registry transport — bearer-token auth headers, PUT uploads, immutable version and holdback semantics, no upload when the authoritative preview does not admit every candidate, and registry-form locator resolution with file:// parity — plus release-age-gated advancement, explicit bypass, and no-op exit codes that the in-memory file-registry harness cannot observe.
 - Source: [`packages/core/workspace-features/src/inspection/extension-list/assesses-updates-through-recorded-registry.spec.ts`](../packages/core/workspace-features/src/inspection/extension-list/assesses-updates-through-recorded-registry.spec.ts)
 
 ##### List classifies content desired state does not explain
@@ -5210,7 +5213,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 
 - Requirement: `cli/list/human-inventory-states-each-row`
 - Owner: `cli`
-- Statement: Root and type-specific human inventories shall open with the selection count and shared agent display names, grouping by type when listing multiple types. They shall retain full extension identities and type-specific details. A type or agent selection with no matches shall name the selection and offer a broader inventory, while an uninitialized project shall offer initialization. Management shall name the contributing pack, qualifying ambiguous names by publisher, retaining direct declarations and summarizing additional packs as +N until expanded with --verbose. Pack rows shall show active member counts or identify unknown counts. With --by-pack, AXM shall group members under each contributing pack, separate direct-only declarations, and count shared items once in the summary. Each row shall identify management separately from missing, unknown, disabled or unexpected installations. A table with no such exceptions shall omit Status. Ordinary source labels shall name the registry without repeating the identity except where a local MCP connection must identify its source. Verbose output shall recover optional details hidden by terminal width. AXM shall offer bundled recovery for the missing bundled AXM skill and axm lint for other local problems it explains. An unpinned GitHub source may show its repository when the extension name identifies its subpath. Verbose output shall retain the complete locator.
+- Statement: Root and type-specific human inventories shall open with the selection count and shared agent display names, grouping by type when listing multiple types. They shall retain full extension identities and type-specific details. A type or agent selection with no matches shall name the selection and offer a broader inventory, while an uninitialized project shall offer initialization. Management shall name the contributing pack, qualifying ambiguous names by publisher, retaining direct declarations and summarizing additional packs as +N until expanded with --verbose. Pack rows shall show active member counts or identify unknown counts. With --by-pack, AXM shall group members under each contributing pack, separate direct-only declarations, and count shared items once in the summary. Each row shall identify management separately from missing, unknown, disabled or unexpected installations. Unknown presence alone shall neither count as detected drift nor prompt a repair. A table with no such exceptions shall omit Status. Ordinary source labels shall name the registry without repeating the identity except where a local MCP connection must identify its source. Verbose output shall recover optional details hidden by terminal width. AXM shall offer bundled recovery for the missing bundled AXM skill and axm lint for other local problems it explains. An unpinned GitHub source may show its repository when the extension name identifies its subpath. Verbose output shall retain the complete locator.
 - Class: functional
 - Role: experience
 - Product goals: `workspace-intent-fidelity`, `actionable-diagnostics`
@@ -5224,7 +5227,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 
 - Requirement: `cli/list/ordinary-inventory-is-local`
 - Owner: `workspace-features`
-- Statement: When an ordinary inventory is requested, AXM shall report the local inventory without consulting remote sources, verifying native currency, or inspecting Knowledge document contents, with explicit not-requested inspection and not-checked remote assessment; current presence and configured or observed agent associations shall remain visible.
+- Statement: When an ordinary inventory is requested, AXM shall report the local inventory without consulting remote sources, verifying native currency, or inspecting Knowledge document contents, with explicit not-requested inspection and not-checked remote assessment; current presence and configured or observed agent associations shall remain visible. Unreadable presence shall remain unknown through inspection and shall not establish a missing installation or projection.
 - Class: functional
 - Role: experience
 - Product goals: `workspace-intent-fidelity`, `machine-automation`, `actionable-diagnostics`
@@ -5235,6 +5238,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Supersedes: `cli/list/ordinary-inventory-identifies-deprecation`
 - Additional evidence: process via [`apps/cli-e2e/src/list-lifecycle.e2e.test.ts`](../apps/cli-e2e/src/list-lifecycle.e2e.test.ts) — The built CLI publishes and installs fixture packages in a file Registry, then observes combined lifecycle flags, separate JSON metadata, an invalid combination, workspace purity, and ordinary listing after the Registry is removed.
 - Additional evidence: process via [`apps/cli-e2e/src/local-inspection-without-registry.e2e.test.ts`](../apps/cli-e2e/src/local-inspection-without-registry.e2e.test.ts) — The compiled CLI inspects a real installed local Skill while its configured Registry returns 503 to every request. An independent HTTP journal stays empty for local inspection and observes an explicit remote-read control.
+- Additional evidence: process via [`apps/cli-e2e/src/logical-agent-inventory.e2e.test.ts`](../apps/cli-e2e/src/logical-agent-inventory.e2e.test.ts) — A Skill installed from a controlled Registry is visible through overlapping native discovery routes. Root and typed list and show must agree on distinct agents even after the Registry is removed.
 - Source: [`packages/core/workspace-features/src/inspection/extension-list/ordinary-inventory-is-local.spec.ts`](../packages/core/workspace-features/src/inspection/extension-list/ordinary-inventory-is-local.spec.ts)
 
 ##### List rejects incompatible remote filters
@@ -5269,7 +5273,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 
 - Requirement: `cli/list/reports-incomplete-assessment`
 - Owner: `workspace-features`
-- Statement: When requested Registry assessment cannot obtain current metadata, AXM shall retain the affected installation with an unknown assessment and its reason, count it as unknown in coverage, and preserve independently assessed results without presenting unavailable evidence as current or active. Coverage shall partition applicable subjects into checked and unknown; inline configuration has no external release and is not applicable. Filter summaries shall count confirmed matches separately from unknown results.
+- Statement: When requested Registry assessment cannot obtain current metadata or requires archive contents to establish compatibility, AXM shall retain the affected installation with an unknown assessment and its reason, count it as unknown in coverage, and preserve independently assessed results without presenting unavailable evidence as current or active. Coverage shall partition applicable subjects into checked and unknown; inline configuration has no external release and is not applicable. Filter summaries shall count confirmed matches separately from unknown results.
 - Class: functional
 - Role: experience
 - Product goals: `workspace-intent-fidelity`, `machine-automation`, `actionable-diagnostics`
@@ -5886,7 +5890,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 
 - Requirement: `cli/uninstall/refuses-undesired-target`
 - Owner: `workspace-features`
-- Statement: When a root or type uninstall names an identity that no desired route reaches while an installed package for it exists in the install root, it shall refuse as an unmet precondition before any change and tell the user that axm sync reconciles installed packages that are not configured; and every uninstall preview and result shall list as removed only paths that exist and are removed, and as updated only files whose content changes.
+- Statement: A root or typed uninstall shall preserve qualified identity through selection and shall never uninstall a different owner’s package by local name. When a root or type uninstall names an identity that no desired route reaches while an installed package for it exists in the install root, it shall refuse as an unmet precondition before any change and tell the user that axm sync reconciles installed packages that are not configured; and every uninstall preview and result shall list as removed only paths that exist and are removed, and as updated only files whose content changes.
 - Class: functional
 - Role: experience
 - Product goals: `workspace-intent-fidelity`, `safe-repetition`
@@ -6009,6 +6013,21 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Methods: example, decision-table
 - Source: [`packages/core/workspace-features/src/lifecycle/update/reinstall-reacquires-accepted-content.spec.ts`](../packages/core/workspace-features/src/lifecycle/update/reinstall-reacquires-accepted-content.spec.ts)
 
+##### Update selects configured declarations within a bound identity
+
+- Requirement: `cli/update/selects-configured-sources`
+- Owner: `workspace-features`
+- Statement: A typed update shall intersect its exact source selector with the union of distinct local names and globs, selecting only enabled direct declarations before expanding shared ownership and dependencies. It shall bind a selector once per invocation. Registry identity includes the effective endpoint and fully qualified name. A root update shall follow that bound endpoint and refuse to substitute another Registry or replace a non-Registry source. A Git selector shall match only the same repository and every specified package path and ref, with each omitted component unconstrained. Invalid or unbound selectors shall fail distinctly from a valid empty selection. Neither preview nor execution shall acquire or change unrelated packages.
+- Class: functional
+- Role: experience
+- Product goals: `workspace-intent-fidelity`, `safe-repetition`
+- Boundary: platform; selection: per-change
+- Boundary rationale: Production source resolution and the desired graph consume the settings of a temporary workspace, with a counted Registry binding.
+- Methods: decision-table, example
+- Derived from: `source-resolution/locator-grammar-is-stable`
+- Additional evidence: process via [`apps/cli-e2e/src/update-source-selection.e2e.test.ts`](../apps/cli-e2e/src/update-source-selection.e2e.test.ts) — Compiled installation records two packages from a real Git repository. Preview and execution consume those declarations, with daemon requests counted for shared currency and empty selections.
+- Source: [`packages/core/workspace-features/src/lifecycle/update/selector.spec.ts`](../packages/core/workspace-features/src/lifecycle/update/selector.spec.ts)
+
 ##### Visibility reconciliation applies repository intent at the observed Registry revision
 
 - Requirement: `cli/visibility/reconcile/applies-declared-repository-intent`
@@ -6039,7 +6058,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 
 - Requirement: `source-resolution/minimum-release-age-withholds-unaged-releases`
 - Owner: `workspace-kernel`
-- Statement: All release-age evaluations in one prepared candidate, including its child plans, shall use one cutoff. A resolution shall never let an exemption or a previously accepted version admit a release that its version request — `*` when absent — would not select, when it selects a release without an explicit version request it shall withhold a candidate that has not reached the configured minimum release age unless that candidate's identity matches a declared exemption, and every withheld and every exempted candidate shall be reported with its eligibility time and, when exempted, its exemption cause and scope.
+- Statement: All release-age evaluations in one prepared candidate, including its child plans, shall use one cutoff. A previously accepted release admitted by the request may remain selected while it ages under the same publisher binding and shall never be reported as its own holdback. A Registry Pack exclusion applies to the members resolved through that Pack. A resolution shall never let an exemption or a previously accepted version admit a release that its version request — `*` when absent — would not select, when it selects a release without an explicit version request it shall withhold a candidate that has not reached the configured minimum release age unless that candidate's identity matches a declared exemption, and every withheld and every exempted candidate shall be reported with its eligibility time and, when exempted, its exemption cause and scope.
 - Class: functional
 - Role: experience
 - Product goals: `workspace-intent-fidelity`, `trustworthy-distribution`
@@ -6305,7 +6324,7 @@ People and agents can understand invalid workspace state and recover it through 
 
 - Requirement: `cli/local-tracing-identifies-commands`
 - Owner: `cli`
-- Statement: An explicitly traced invocation shall identify the parser-validated command route, execution mode, and semantic outcome using the registered command vocabulary, including built-in and failing dispatch paths, without recording private operands.
+- Statement: An explicitly traced invocation shall identify the parser-validated command route, execution mode selected from parsed inputs, and semantic outcome using the registered command vocabulary, including built-in and failing dispatch paths, without recording private operands.
 - Class: functional
 - Role: interface
 - Product goals: `actionable-diagnostics`
@@ -7378,16 +7397,17 @@ Machine consumers can drive AgentXM surfaces non-interactively with complete, sc
 - Derived from: `cli/commands-use-selected-directory`
 - Source: [`apps/cli/src/root/share/selection-is-explicit.spec.ts`](../apps/cli/src/root/share/selection-is-explicit.spec.ts)
 
-##### Startup control readers honor the registered Boolean grammar
+##### Startup controls agree with Effect CLI before dispatch
 
 - Requirement: `cli/startup-controls-conform-to-parser`
 - Owner: `cli`
-- Statement: Before parsing, AXM's readers of JSON, diagnostic verbosity, credential export, offline mode, and unattended posture shall honor the registered Boolean vocabulary, including bare switches, explicit Boolean values, negation, and the option terminator, rather than interpreting an explicit false request as enabled. Startup diagnostic precedence shall agree with parsed diagnostic precedence.
+- Statement: AXM shall use the registered CLI grammar for JSON output, diagnostic precedence, credential stdout protection and offline posture, including clustered aliases, explicit Boolean values, negation and the option terminator, reserve credential stdout even on failure, and leave invalid or repeated arguments to the parser.
 - Class: functional
 - Role: interface
 - Product goals: `machine-automation`, `actionable-diagnostics`
 - Boundary: memory; selection: per-change
 - Methods: contract, decision-table
+- Additional evidence: binary via [`apps/cli-e2e/src/binary-smoke.e2e.test.ts`](../apps/cli-e2e/src/binary-smoke.e2e.test.ts) — Executes the compiled platform binary, proving startup flag equivalence on help and failed dispatch, and native Skill lifecycle on the selected filesystem, including case aliases, canonical-byte preservation, user-owned directory routing, remaining consumers, and the zero-agent shared policy.
 - Source: [`apps/cli/src/cli-flags/startup-controls-conform-to-parser.spec.ts`](../apps/cli/src/cli-flags/startup-controls-conform-to-parser.spec.ts)
 
 ##### Token output exposes the effective credential on request
@@ -7973,14 +7993,30 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 
 - Requirement: `cli/inventories/use-one-item-and-envelope-contract`
 - Owner: `workspace-features`
-- Statement: Root and typed extension inventories shall share a schema-backed item core identifying type, local name, scope, optional fully qualified identity and version, flat management, installation, activation, structured source, separate configured and observed agent associations, and explicit inspection state with detailed findings only when requested, and an envelope with filter, selected and total counts, and management counts, while retaining type-specific facts and omitting superseded identity, classification, source-type, and internal-origin fields.
+- Statement: Root and typed extension inventories shall share a schema-backed item core identifying type, local name, scope, optional fully qualified identity and version, flat management, installation, activation, structured source, distinct logical agent identities for each of the configured and observed associations irrespective of discovery multiplicity, and explicit inspection state with detailed findings only when requested, and an envelope with filter, selected and total counts, and management counts, while retaining type-specific facts and omitting superseded identity, classification, source-type, and internal-origin fields.
 - Class: functional
 - Role: interface
 - Product goals: `workspace-intent-fidelity`, `machine-automation`
 - Boundary: platform; selection: per-change
 - Boundary rationale: Production workspace services execute over native temporary files and directories; the default examples observe their state and outcomes without a separate CLI process.
 - Methods: decision-table, contract
+- Additional evidence: process via [`apps/cli-e2e/src/logical-agent-inventory.e2e.test.ts`](../apps/cli-e2e/src/logical-agent-inventory.e2e.test.ts) — A Skill installed from a controlled Registry is visible through overlapping native discovery routes. Root and typed list and show must agree on distinct agents even after the Registry is removed.
 - Source: [`packages/core/workspace-features/src/inspection/inventories-use-one-item-and-envelope-contract.spec.ts`](../packages/core/workspace-features/src/inspection/inventories-use-one-item-and-envelope-contract.spec.ts)
+
+##### Git currency compares advertised branch tips without acquiring content
+
+- Requirement: `cli/list/assesses-advertised-git-revisions`
+- Owner: `workspace-features`
+- Statement: When checking Git currency, AXM shall report movement of the selected branch or default HEAD by comparing its advertised commit with the accepted commit, even when a package tree is unchanged. This describes a resolution change only. Tags and commits remain pinned. An unavailable or unadvertised branch shall leave currency unknown. Inspection shall not check out package content.
+- Class: functional
+- Role: interface
+- Product goals: `workspace-intent-fidelity`, `machine-automation`
+- Boundary: platform; selection: per-change
+- Boundary rationale: A real local Git daemon advertises distinct branches, package trees and a tag to the production Git transport.
+- Methods: example
+- Derived from: `cli/update/advances-resolution-within-intent`
+- Additional evidence: process via [`apps/cli-e2e/src/update-source-selection.e2e.test.ts`](../apps/cli-e2e/src/update-source-selection.e2e.test.ts) — Compiled installation records two packages from a real Git repository. Preview and execution consume those declarations, with daemon requests counted for shared currency and empty selections.
+- Source: [`packages/core/workspace-features/src/inspection/extension-list/assesses-advertised-git-revisions.spec.ts`](../packages/core/workspace-features/src/inspection/extension-list/assesses-advertised-git-revisions.spec.ts)
 
 ##### Native MCP adoption preserves or refuses every invocation field
 
@@ -8067,14 +8103,14 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 
 - Requirement: `cli/mcps/list/local-name-source-and-resolution-are-distinct`
 - Owner: `workspace-features`
-- Statement: When MCP servers are listed in machine output, AXM shall report each connection's local name, its source, and its accepted resolution as distinct fields, so that connections sharing one source remain individually identifiable, and show --all shall report every configured agent's outcome for the connection — naming an agent that cannot represent it as unsupported rather than omitting it.
+- Statement: When MCP servers are listed in machine output, AXM shall report each connection's local name, its source, and its accepted resolution as distinct fields, so that connections sharing one source remain individually identifiable. Canonical package observations shall count only for connections bound to the observed source, even when another Registry publishes the same qualified name. Show --all shall report every configured agent's outcome for the connection — naming an agent that cannot represent it as unsupported rather than omitting it.
 - Class: functional
 - Role: interface
 - Product goals: `workspace-intent-fidelity`, `actionable-diagnostics`, `agent-interoperability`
 - Boundary: platform; selection: per-change
 - Boundary rationale: Production inspection reads a native temporary workspace; real files, links and whole-tree snapshots establish inventory and read-only behavior.
 - Methods: example, contract
-- Derived from: `packages/core/workspace-features/src/inspection/type-list/mcp-servers.ts`, `cli/mcps/projects-to-every-configured-agent`
+- Derived from: `packages/core/workspace-features/src/inspection/inventory-document.ts`, `cli/mcps/projects-to-every-configured-agent`
 - Source: [`packages/core/workspace-features/src/inspection/mcps/local-name-source-and-resolution-are-distinct.spec.ts`](../packages/core/workspace-features/src/inspection/mcps/local-name-source-and-resolution-are-distinct.spec.ts)
 
 ##### Native MCP projection refuses semantic loss
@@ -8705,7 +8741,7 @@ AXM works on every supported operating system, runtime, shell, and filesystem.
 - Bound evidence: `ci: binary-smoke` — Runs the compiled-binary smoke execution on every supported operating system and architecture for each canonical release commit, producing the exact binaries that release attaches.
 - Bound evidence: `ci: windows-workspace` — Runs affected Windows workspace checks for pull requests and merge groups, and full lifecycle checks for canonical release commits plus scheduled or manual assurance, on a real Windows runner.
 - Bound evidence: `publish: install-verify` — Runs the installer verification execution against the real release assets on every supported installer shell before the release workflow completes.
-- Additional evidence: binary via [`apps/cli-e2e/src/binary-smoke.e2e.test.ts`](../apps/cli-e2e/src/binary-smoke.e2e.test.ts) — Executes the compiled platform binary, proving startup and native Skill lifecycle on the selected filesystem, including case aliases, canonical-byte preservation, user-owned directory routing, remaining consumers, and the zero-agent shared policy.
+- Additional evidence: binary via [`apps/cli-e2e/src/binary-smoke.e2e.test.ts`](../apps/cli-e2e/src/binary-smoke.e2e.test.ts) — Executes the compiled platform binary, proving startup flag equivalence on help and failed dispatch, and native Skill lifecycle on the selected filesystem, including case aliases, canonical-byte preservation, user-owned directory routing, remaining consumers, and the zero-agent shared policy.
 - Additional evidence: installed via [`apps/cli-e2e/src/install-verification.e2e.test.ts`](../apps/cli-e2e/src/install-verification.e2e.test.ts) — Runs the installer scripts on the selected shell against a controlled layout or, when explicitly selected, the production distribution with latest and exact version selection. Checks checksum-specific rejection, custom destination placement, executable PATH and absolute-path guidance, and a working installed product. Profile and prior-binary preservation remain observations beyond the installation owner's current meaning.
 - Additional evidence: platform via [`apps/cli-e2e/src/windows/workspace-mutation.windows.e2e.test.ts`](../apps/cli-e2e/src/windows/workspace-mutation.windows.e2e.test.ts) — Exercises workspace mutation semantics on a real Windows filesystem, where path, symlink, and lock behavior differ from POSIX.
 - Source: [`scripts/supported-platform-matrix.spec.ts`](../scripts/supported-platform-matrix.spec.ts)

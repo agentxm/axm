@@ -297,6 +297,13 @@ Git locators may be a bare GitHub coordinate such as `owner/repo@v1.2.0`, a
 AXM resolves the selected revision to a commit when it first installs the
 package and records both that commit and the selected package tree.
 
+When filtering a typed update with `--source`, a repository alone matches
+all configured packages and refs in that repository. Specify a path to
+select just that package or a ref to require that ref. For example,
+`axm skills update --source 'https://github.com/acme/tools.git#axm:path=skills/review&ref=main' --preview`
+selects the review package on main. Positional names and globs narrow the
+selection further. Overlapping matches count once.
+
 AXM uses the Git credentials already available to the `git` process, including
 configured credential helpers and SSH agents. Terminal credential prompts are
 disabled. AXM does not manage, persist, forward, or print Git credentials.

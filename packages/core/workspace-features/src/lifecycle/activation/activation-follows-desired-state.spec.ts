@@ -936,7 +936,7 @@ describe("Activation follows desired state", () => {
             // The graph, the records, and the command agree the member is off,
             // so enabling it is a change rather than something already true.
             expect((yield* records.rows(type)).find((row) => row.name === name)).toMatchObject({
-              classification: { lifecycle: "implicit" },
+              management: "implicit",
               enabled: false,
             });
 
@@ -951,7 +951,7 @@ describe("Activation follows desired state", () => {
               graph.nodes.find((node) => node.type === type && node.name === name)?.enabled,
             ).toBe(true);
             expect((yield* records.rows(type)).find((row) => row.name === name)).toMatchObject({
-              classification: { lifecycle: "implicit" },
+              management: "implicit",
               enabled: true,
             });
             expect(workspace.exists(surface)).toBe(true);

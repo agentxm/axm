@@ -62,7 +62,7 @@ describe("Unexplained content classification", () => {
         Effect.gen(function* () {
           const all = yield* ListExtensions.query({ filter: "all" });
           const management = Object.fromEntries(
-            all.document.items.map((item) => [item.name, item.management]),
+            all.items.map((item) => [item.name, item.management]),
           );
           expect(management).toEqual({
             stale: "leftover",
@@ -70,7 +70,7 @@ describe("Unexplained content classification", () => {
             native: "unmanaged",
           });
           const states = Object.fromEntries(
-            all.document.items.map((item) => [item.name, item.assessment.state]),
+            all.items.map((item) => [item.name, item.assessment.state]),
           );
           expect(states).toEqual({
             stale: "not-checked",
@@ -82,7 +82,7 @@ describe("Unexplained content classification", () => {
             const assessed = yield* ListExtensions.query({ filter });
             // Only the native content remains unassessable; leftover and
             // undeclared packages are not applicable rather than unknown.
-            expect(assessed.document.coverage, filter).toEqual({
+            expect(assessed.coverage, filter).toEqual({
               eligible: 1,
               checked: 0,
               unknown: 1,
@@ -119,7 +119,7 @@ describe("Unexplained content classification", () => {
       .provide(
         Effect.gen(function* () {
           const all = yield* ListExtensions.query({ types: ["skill"], filter: "all" });
-          expect(all.document.items).toEqual([
+          expect(all.items).toEqual([
             expect.objectContaining({ name: "stale", management: "leftover" }),
           ]);
         }),

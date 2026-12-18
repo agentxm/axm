@@ -25,19 +25,18 @@ import { decodeRootRegistryFqn } from "../root-registry-fqn.js";
 
 /** One Registry identity a root update names, with the range it requested. */
 export interface RootUpdateIntent {
-  readonly source: string;
   readonly type: InstallableExtensionType;
   readonly owner: Handle;
   readonly name: ExtensionName;
   readonly versionRange: Option.Option<VersionRange>;
-  readonly target: string;
+  readonly fqn: string;
 }
 
 const rootUpdateRegistryOnlyHowToFix = (source: string): string => {
   const parsed = parseInputPattern(source);
 
   if (Option.isNone(parsed)) {
-    return "Use `axm update @<handle>/<plural-type>/<name>[@<version>]`. For path, URL, or git sources, use `axm skills update <source>` or `axm subagents update <source>` instead.";
+    return "Use `axm update @<handle>/<plural-type>/<name>[@<version>]`. For path, URL, or git sources, use `axm skills update --source <source>` or `axm subagents update --source <source>` instead.";
   }
 
   switch (parsed.value.pattern.pattern) {
@@ -46,7 +45,7 @@ const rootUpdateRegistryOnlyHowToFix = (source: string): string => {
     case "git-scp-address":
     case "shorthand-input":
     case "slash-pattern":
-      return `Root update only accepts registry FQNs. Use \`axm skills update ${source}\` or \`axm subagents update ${source}\` instead.`;
+      return `Root update only accepts registry FQNs. Use \`axm skills update --source ${source}\` or \`axm subagents update --source ${source}\` instead.`;
     case "name-input":
     case "glob-input":
       return `Root update only accepts registry FQNs. Use the matching per-type command instead: \`axm skills update ${source}\` or \`axm subagents update ${source}\`.`;
@@ -86,11 +85,10 @@ export const resolveRootUpdateIntent = (
   const { ref, type } = decoded.success;
 
   return Result.succeed({
-    source,
     type,
     owner: ref.owner,
     name: ref.name,
     versionRange: Option.fromUndefinedOr(ref.versionRange),
-    target: `${ref.owner}/${ref.type}/${ref.name}`,
+    fqn: `${ref.owner}/${ref.type}/${ref.name}`,
   });
 };

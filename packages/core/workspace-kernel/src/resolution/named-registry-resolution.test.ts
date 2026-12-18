@@ -11,10 +11,7 @@ import type {
   ExtensionIndex,
   VersionEntry,
 } from "@agentxm/registry-protocol/unstable/registry/schema";
-import {
-  decideNamedRegistryVersion,
-  namedRegistryCandidates,
-} from "./named-registry-resolution.js";
+import { assessNamedRegistryVersions } from "./named-registry-resolution.js";
 import { exactVersion, extensionName, handle } from "../workspace-state/testing.js";
 
 const makeVersionEntry = (overrides?: {
@@ -55,9 +52,9 @@ const heldEvidence = {
   minimumReleaseAgeSeconds: 86_400,
 };
 
-describe("decideNamedRegistryVersion", () => {
+describe("assessNamedRegistryVersions", () => {
   it("holds an under-age release named by an exact request", () => {
-    const decision = decideNamedRegistryVersion(
+    const { decision } = assessNamedRegistryVersions(
       makeIndex([makeVersionEntry({ version: "2.0.0", published: "2025-01-02T12:00:00Z" })]),
       { ...options, versionRange: Option.some("2.0.0") },
     );
@@ -65,7 +62,7 @@ describe("decideNamedRegistryVersion", () => {
   });
 
   it("preserves an accepted under-age version from the same publisher", () => {
-    const decision = decideNamedRegistryVersion(
+    const { decision } = assessNamedRegistryVersions(
       makeIndex([
         makeVersionEntry({ version: "1.0.0" }),
         makeVersionEntry({ version: "1.5.0", published: "2025-01-02T12:00:00Z" }),
@@ -79,7 +76,7 @@ describe("decideNamedRegistryVersion", () => {
   });
 
   it("does not trust an accepted version from a different publisher", () => {
-    const decision = decideNamedRegistryVersion(
+    const { decision } = assessNamedRegistryVersions(
       makeIndex([
         makeVersionEntry({ version: "1.0.0" }),
         makeVersionEntry({ version: "1.5.0", published: "2025-01-02T12:00:00Z" }),
@@ -92,7 +89,7 @@ describe("decideNamedRegistryVersion", () => {
   });
 });
 
-describe("namedRegistryCandidates", () => {
+describe("candidate order", () => {
   const index = makeIndex([
     makeVersionEntry({ version: "0.5.0" }),
     makeVersionEntry({ version: "1.0.0" }),
@@ -100,7 +97,13 @@ describe("namedRegistryCandidates", () => {
   ]);
 
   it("lists eligible candidates newest first, then the held candidates", () => {
-    expect(namedRegistryCandidates(index, options)).toEqual([
+    expect(assessNamedRegistryVersions(index, options).probeCandidates).toBeUndefined();
+    const official = { owner: handle("@agentxm"), name: extensionName("axm") };
+    const result = assessNamedRegistryVersions(
+      { ...index, ...official },
+      { ...options, ...official },
+    );
+    expect(result.probeCandidates).toEqual([
       { version: "1.0.0", outcome: { kind: "selected" } },
       { version: "0.5.0", outcome: { kind: "selected" } },
       { version: "2.0.0", outcome: { kind: "held", candidate: heldEvidence } },

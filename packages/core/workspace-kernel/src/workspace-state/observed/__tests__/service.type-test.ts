@@ -23,9 +23,9 @@ const _program = Effect.gen(function* () {
   yield* p.skills.installed;
   yield* p.skills.byName("example");
   yield* p.skills.declaredByName("example");
-  yield* p.mcpServers.installed;
-  yield* p.mcpServers.byName("example");
-  yield* p.mcpServers.declaredByName("example");
+  yield* p.mcpServers.connections(undefined);
+  yield* p.mcpServers.actual;
+  yield* p.mcpServers.declared;
   yield* p.subagents.installed;
   yield* p.subagents.byName("example");
   yield* p.subagents.declaredByName("example");

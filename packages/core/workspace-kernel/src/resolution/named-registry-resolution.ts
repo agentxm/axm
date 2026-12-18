@@ -1,146 +1,108 @@
 /**
- * Named Registry target resolution: the index-level decision and the ordered
- * candidates a provider may verify before selecting, under one release-age
- * evaluation and the caller's accepted identity.
- *
- * The provider that owns the index (`@agentxm/workspace-kernel/sources`) consumes
- * these through its `RegistryResolutionPolicy` port, so an integration never
- * carries selection policy of its own.
+ * One assessment of the recorded Registry index. Ordinary requests use the
+ * decision directly. A provider that must verify compatibility against package
+ * bytes walks the same candidates in priority order.
  *
  * @experimental This API is unstable and may change without notice.
  * @packageDocumentation
  */
 
 import * as Option from "effect/Option";
-
-import type {
-  NamedRegistryCandidate,
-  NamedRegistryFindOptions,
-  NamedRegistryVersionDecision,
-} from "@agentxm/extension-model/unstable/sources/source-host-provider";
-import type {
-  ExtensionIndex,
-  VersionEntry,
-} from "@agentxm/registry-protocol/unstable/registry/schema";
+import type { NamedRegistryCandidate } from "@agentxm/extension-model/unstable/sources/source-host-provider";
+import { requiresAxmSkillProbe, type RegistryResolutionPolicyService } from "../sources/index.js";
 import {
   isExactVersionRequest,
   normalizeVersionRequest,
 } from "@agentxm/extension-model/unstable/version-constraints";
-import { admittedReleases } from "@agentxm/extension-model/unstable/version-constraints/version-selection";
+import {
+  admittedReleases,
+  selectVersion,
+} from "@agentxm/extension-model/unstable/version-constraints/version-selection";
 import {
   isVersionEntryEligibleAt,
   releaseAgeEvidence,
   releaseAgeExemptionForIdentity,
 } from "./release-age-policy.js";
-import { resolveVersionEntryForReleaseAge } from "./version-resolution.js";
-
-/** The accepted version counts only when the Registry identity still matches. */
-const acceptedVersionFor = (
-  index: ExtensionIndex,
-  options: NamedRegistryFindOptions,
-): string | undefined =>
-  options.accepted?.publisherBindingId === index.publisherBindingId
-    ? options.accepted.version
-    : undefined;
 
 /**
- * Decide which version of a visible index a named request selects.
+ * Constraints and withdrawal status determine which releases the request can
+ * name. Age orders those candidates into selectable and held sets. An accepted
+ * release from the same publisher can remain selected while it ages, but only
+ * if the request still admits it. It cannot simultaneously be a holdback.
  */
-export const decideNamedRegistryVersion = (
-  index: ExtensionIndex,
-  options: NamedRegistryFindOptions,
-): NamedRegistryVersionDecision => {
-  const exemption = releaseAgeExemptionForIdentity(options.releaseAgeEvaluation, {
-    owner: index.owner,
-    type: index.type,
-    name: index.name,
-  });
-  const resolution = resolveVersionEntryForReleaseAge(
-    index.versions,
-    options.versionRange,
-    options.releaseAgeEvaluation,
-    exemption,
-    acceptedVersionFor(index, options),
-  );
-  const newestVisible = admittedReleases(index.versions, Option.none())[0]?.version;
-  const visible = newestVisible === undefined ? {} : { newestVisible };
-  switch (resolution.kind) {
-    case "version_unsatisfied":
-      return isExactVersionRequest(normalizeVersionRequest(options.versionRange))
-        ? { kind: "not_found" }
-        : {
-            kind: "version_unsatisfied",
-            requestedRange: normalizeVersionRequest(options.versionRange),
-          };
-    case "policy_held":
-      return {
-        kind: "policy_held",
-        ...(Option.isSome(options.versionRange)
-          ? { requestedRange: options.versionRange.value }
-          : {}),
-        candidate: resolution.candidate,
-      };
-    case "exempted":
-      return {
-        kind: "exempted",
-        version: resolution.version.version,
-        bypassed: resolution.bypassed,
-        exemption: resolution.exemption,
-        ...visible,
-      };
-    case "selected":
-      return {
-        kind: "selected",
-        version: resolution.version.version,
-        ...(resolution.newerHeld === undefined ? {} : { newerHeld: resolution.newerHeld }),
-        ...visible,
-      };
-  }
-};
-
-/**
- * Candidates a provider may verify one by one when selection depends on
- * archive content (the official AXM skill): selectable versions newest
- * first, then, when no exemption applies, the under-age versions that would
- * be held.
- */
-export const namedRegistryCandidates = (
-  index: ExtensionIndex,
-  options: NamedRegistryFindOptions,
-): ReadonlyArray<NamedRegistryCandidate> => {
-  const evaluation = options.releaseAgeEvaluation;
-  const exemption = releaseAgeExemptionForIdentity(evaluation, {
-    owner: index.owner,
-    type: index.type,
-    name: index.name,
-  });
-  const acceptedVersion = acceptedVersionFor(index, options);
+export const assessNamedRegistryVersions: RegistryResolutionPolicyService["assess"] = (
+  index,
+  options,
+) => {
+  const request = normalizeVersionRequest(options.versionRange);
   const matching = admittedReleases(index.versions, options.versionRange);
-  const eligible = (entry: VersionEntry) => isVersionEntryEligibleAt(entry, evaluation);
+  const newest = matching[0];
+  if (newest === undefined)
+    return {
+      decision: isExactVersionRequest(request)
+        ? { kind: "not_found" }
+        : { kind: "version_unsatisfied", requestedRange: request },
+    };
 
-  const selectable: ReadonlyArray<NamedRegistryCandidate> = matching
-    .filter(
-      (entry) => exemption !== undefined || entry.version === acceptedVersion || eligible(entry),
-    )
-    .map((entry) => ({
-      version: entry.version,
-      outcome:
-        exemption !== undefined && !eligible(entry)
-          ? {
-              kind: "exempted",
-              bypassed: releaseAgeEvidence(entry, evaluation),
-              exemption,
-            }
-          : { kind: "selected" },
-    }));
-  const held: ReadonlyArray<NamedRegistryCandidate> =
-    exemption === undefined
-      ? matching
-          .filter((entry) => !eligible(entry))
-          .map((entry) => ({
-            version: entry.version,
-            outcome: { kind: "held", candidate: releaseAgeEvidence(entry, evaluation) },
-          }))
-      : [];
-  return [...selectable, ...held];
+  const evaluation = options.releaseAgeEvaluation;
+  const exemption = releaseAgeExemptionForIdentity(evaluation, index);
+  const accepted =
+    options.accepted?.publisherBindingId === index.publisherBindingId
+      ? options.accepted.version
+      : undefined;
+  const probe = requiresAxmSkillProbe(options);
+  const selectable: NamedRegistryCandidate[] = [];
+  const held: NamedRegistryCandidate[] = [];
+  for (const entry of matching) {
+    const { version } = entry;
+    if (isVersionEntryEligibleAt(entry, evaluation)) {
+      selectable.push({ version, outcome: { kind: "selected" } });
+    } else if (exemption !== undefined) {
+      selectable.push({
+        version,
+        outcome: { kind: "exempted", bypassed: releaseAgeEvidence(entry, evaluation), exemption },
+      });
+    } else if (version === accepted) {
+      selectable.push({ version, outcome: { kind: "selected" } });
+    } else if (probe || entry === newest) {
+      held.push({
+        version,
+        outcome: { kind: "held", candidate: releaseAgeEvidence(entry, evaluation) },
+      });
+    }
+    // Only a compatibility probe can disqualify the highest selectable release.
+    if (!probe && selectable.length > 0) break;
+  }
+  const selected = selectable[0];
+  const firstHeld = held[0]?.outcome;
+  const newerHeld =
+    firstHeld?.kind === "held" && firstHeld.candidate.version === newest.version
+      ? firstHeld.candidate
+      : undefined;
+  if (selected === undefined)
+    return {
+      decision: {
+        kind: "policy_held",
+        ...(Option.isSome(options.versionRange) ? { requestedRange: request } : {}),
+        candidate: newerHeld ?? releaseAgeEvidence(newest, evaluation),
+      },
+    };
+
+  const newestVisible =
+    request === "*"
+      ? newest.version
+      : Option.getOrUndefined(selectVersion(index.versions))?.version;
+  const visible = newestVisible === undefined ? {} : { newestVisible };
+  return {
+    decision:
+      selected.outcome.kind === "exempted"
+        ? { ...selected.outcome, version: selected.version, ...visible }
+        : {
+            kind: "selected",
+            version: selected.version,
+            ...(newerHeld === undefined ? {} : { newerHeld }),
+            ...visible,
+          },
+    ...(probe ? { probeCandidates: [...selectable, ...held] } : {}),
+  };
 };

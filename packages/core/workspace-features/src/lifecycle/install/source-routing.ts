@@ -10,13 +10,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { extensionTypeToPlural } from "@agentxm/extension-model/unstable/extensions";
 import type { InputParseResult } from "@agentxm/extension-model/unstable/sources/parser";
-import type { Source } from "@agentxm/extension-model/unstable/sources/types";
-import {
-  resolveShorthandInputSource,
-  resolveSlashInputSource,
-  routeScpInput,
-  routeUrlInput,
-} from "@agentxm/workspace-kernel/sources";
+import { resolveExternalLocator } from "@agentxm/workspace-kernel/sources";
 
 import {
   resolveConfiguredRegistrySource,
@@ -56,31 +50,25 @@ export const resolveInstallSource = Effect.fnUntraced(function* (
         options: resolutionOptions,
       });
     case "shorthand-input":
-      return yield* resolveShorthandInputSource({
-        pattern,
-        originalInput: parseResult.originalInput,
-      });
     case "slash-pattern":
-      return yield* resolveSlashInputSource(pattern, parseResult.originalInput);
+    case "url-input":
+    case "file-path-pattern":
+      return yield* resolveExternalLocator(pattern);
     case "name-input":
       return yield* resolveDefaultRegistrySourceByName({
         name: pattern.name,
         extensionType: type,
         options: resolutionOptions,
       });
-    case "url-input":
-      return yield* routeUrlInput(pattern.url, parseResult.originalInput);
     case "git-scp-address":
       if (SCP_ADDRESS_ROUTED[type]) {
-        return yield* routeScpInput(pattern, parseResult.originalInput);
+        return yield* resolveExternalLocator(pattern);
       }
       return yield* installRefused({
         category: "usage",
         detail: `Input pattern "${pattern.pattern}" is not supported for ${type} installation`,
         recover: `Use a registry reference (e.g., @owner/${extensionTypeToPlural[type]}/name), a URL, or a shorthand (owner/repo) instead`,
       });
-    case "file-path-pattern":
-      return { type: "local", path: pattern.path } satisfies Source;
     case "workspace-pattern-input":
       return yield* installRefused({
         category: "conflict",

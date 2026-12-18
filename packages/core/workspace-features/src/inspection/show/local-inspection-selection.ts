@@ -108,9 +108,9 @@ export const inspectionIdentity = (args: {
           ? acceptedInspectionSource(args.accepted)
           : {
               authority:
-                args.row?.classification.lifecycle === "undeclared"
+                args.row?.management === "undeclared"
                   ? "workspace"
-                  : args.row?.classification.lifecycle === "unmanaged"
+                  : args.row?.management === "unmanaged"
                     ? "unmanaged"
                     : "unknown",
             },

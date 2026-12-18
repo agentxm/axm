@@ -102,6 +102,28 @@ lock rows and existing files do not make an extension or capability desired
 [specification catalog](../../../specifications/catalog.md) owns the
 lock-state obligation).
 
+### Local inventory
+
+Workspace records combine observations by scope, extension type and local
+name. The desired graph distinguishes direct and Pack ownership. An accepted
+resolution contributes source and version evidence. Neither a lock row nor a
+configured agent proves that a file exists or that an agent can use it.
+
+Each logical agent occurs once in each set of configured and observed agents.
+Multiple scanners, paths and native units can explain the same observation.
+Keep those locations and their reader declarations available independently.
+Agent filters use the union of configured and observed identities before
+detailed inspection. A potential reader alone does not establish observation.
+
+Root and typed lists project those records through one inventory contract.
+Count logical rows after selection and retain the total before assessment
+filters. Ordinary inventory stays local. A failed observation can leave
+presence unknown. Only a positive absence observation supports a missing
+content finding. Show and check retain subject-level evidence and coverage,
+including unresolved requests and competing claims that an inventory row
+cannot settle. Sync inspects the material and projections required to prove
+convergence.
+
 ## Authority across workspace surfaces
 
 AXM interacts with three distinct surfaces. Authority must be established on

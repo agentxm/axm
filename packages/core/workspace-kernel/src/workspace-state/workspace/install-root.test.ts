@@ -202,11 +202,7 @@ layer(NativePlatformTest, { excludeTestServices: true })("install-root inventory
       const review = path.join(root, folder, "review");
       const list = workspaceQuery(
         Effect.flatMap(WorkspaceRecords, (records) => records.getInventory({})),
-      ).pipe(
-        Effect.map(({ items }) =>
-          items.map(({ name, classification }) => [name, classification.lifecycle]),
-        ),
-      );
+      ).pipe(Effect.map(({ items }) => items.map(({ name, management }) => [name, management])));
       yield* Effect.gen(function* () {
         recorder.reset();
         expect(yield* list).toEqual([["review", "configured"]]);

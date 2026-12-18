@@ -4,6 +4,8 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import type { InstallableExtensionType } from "@agentxm/extension-model/unstable/extensions/installable-types";
 import type { InstallRootInventory } from "../workspace/install-root.js";
+import type { DesiredStateGraph } from "../workspace/desired-state-graph.js";
+import { packMemberBindings } from "../workspace/desired-pack-members.js";
 import type { RecordsRead } from "../workspace/read-contracts.js";
 import type { WorkspaceLayout } from "../workspace/layout.js";
 import type { LockfileReadError } from "../desired/lockfile/errors.js";
@@ -57,12 +59,13 @@ interface SubjectCells {
   >;
 }
 
-const subjectCells = (scoped: WorkspaceReadModel, type: InstallableExtensionType): SubjectCells => {
+const subjectCells = (
+  scoped: WorkspaceReadModel,
+  type: Exclude<InstallableExtensionType, "mcp-server">,
+): SubjectCells => {
   switch (type) {
     case "skill":
       return scoped.skills;
-    case "mcp-server":
-      return scoped.mcpServers;
     case "subagent":
       return scoped.subagents;
     case "rule":
@@ -94,7 +97,7 @@ const observations = (
   });
   return {
     ...(sharedMcpLocations.length === 0 ? {} : { sharedMcpLocations }),
-    agents: actuals.flatMap((actual) =>
+    observedAgents: actuals.flatMap((actual) =>
       "agentId" in actual.origin ? [actual.origin.agentId] : [],
     ),
     origins: actuals.map((actual) => actual.origin._tag),
@@ -150,7 +153,7 @@ export const projectWorkspaceRecords = (
   scoped: WorkspaceReadModel,
   type: InstallableExtensionType,
   deps: {
-    readonly bindings: ReadonlyArray<PackMemberBinding>;
+    readonly graph: DesiredStateGraph;
     readonly expectedPaths?: ReadonlyMap<string, string>;
     readonly installRoot: RecordsRead<InstallRootInventory>;
     readonly configuredAgents: ReadonlyArray<string>;
@@ -159,13 +162,22 @@ export const projectWorkspaceRecords = (
   },
 ): RecordsRead<ReadonlyArray<WorkspaceRecordRow>> =>
   Effect.gen(function* () {
-    const subject = subjectCells(scoped, type);
-    const direct = yield* subject.installed;
-    const members = yield* subject.packMemberRows(deps.bindings);
-    const unmanaged = yield* subject.unmanaged;
-    const memberNames = new Set(members.map((row) => row.key.name));
+    const { installed, unmanaged } = yield* type === "mcp-server"
+      ? scoped.mcpServers.connections(deps.graph)
+      : Effect.gen(function* () {
+          const subject = subjectCells(scoped, type);
+          const direct = yield* subject.installed;
+          const members = yield* subject.packMemberRows(
+            packMemberBindings(deps.graph, scoped.scope, type),
+          );
+          const memberNames = new Set(members.map((row) => row.key.name));
+          return {
+            installed: [...direct, ...members],
+            unmanaged: (yield* subject.unmanaged).filter((row) => !memberNames.has(row.key.name)),
+          };
+        });
     const candidates: Array<WorkspaceRecordRow> = [];
-    for (const row of [...direct, ...members]) {
+    for (const row of installed) {
       const observed = observations(row.actual, deps.relative, deps.configuredAgents);
       const directOrigin = row.installationOrigin._tag === "direct";
       const source = directOrigin ? row.installationOrigin.declared.entry.source : undefined;
@@ -173,17 +185,15 @@ export const projectWorkspaceRecords = (
         scope: row.key.scope,
         type,
         name: row.key.name,
-        classification: { kind: "lifecycle", lifecycle: directOrigin ? "configured" : "implicit" },
+        management: directOrigin ? "configured" : "implicit",
         enabled: row.activation === "enabled",
         installed: row.actual.length > 0,
         ...observed,
         configuredAgents: deps.configuredAgents,
-        observedAgents: observed.agents,
         ...(source === undefined ? {} : { source }),
       });
     }
     for (const row of unmanaged) {
-      if (memberNames.has(row.key.name)) continue;
       const lifecycle = unexplainedLifecycle(
         scoped.layout,
         row.key,
@@ -197,12 +207,11 @@ export const projectWorkspaceRecords = (
         scope: row.key.scope,
         type,
         name: row.key.name,
-        classification: { kind: "lifecycle", lifecycle: lifecycle.value },
+        management: lifecycle.value,
         enabled: null,
         installed: true,
         ...observed,
         configuredAgents: [],
-        observedAgents: observed.agents,
       });
     }
     const diagnostics = yield* scoped.diagnostics;

@@ -2,7 +2,7 @@ import { galleryModule } from "../test-support/gallery/fixture.js";
 import { inventoryDiagnosticsDoc, type InventoryItem } from "./inventory-view.js";
 import { listDoc } from "./list/view.js";
 
-const hook = (name: string, facts: Partial<InventoryItem>): InventoryItem => ({
+const hook = (name: string, facts: Partial<Omit<InventoryItem, "type">>): InventoryItem => ({
   name,
   type: "hook",
   scope: "project",

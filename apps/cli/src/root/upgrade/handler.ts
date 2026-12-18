@@ -80,7 +80,7 @@ const upgradeSuggestions = (
     ],
   };
   if (result.disposition === "previewed") {
-    return [{ description: "Perform the upgrade this preview resolved", invocation: upgrade }];
+    return [{ description: "Apply the previewed upgrade", invocation: upgrade }];
   }
   if (result.recovery.recommendedCommand !== null) {
     return [{ description: "Next safe action", cmd: result.recovery.recommendedCommand.display }];
@@ -93,14 +93,13 @@ const upgradeSuggestions = (
     case "formula-ahead-of-target":
       return [
         {
-          description:
-            "Reconcile the current Homebrew formula with the selected release before retrying",
+          description: "Check which AXM version Homebrew offers before retrying",
         },
       ];
     case "formula-query-failed":
       return [
         {
-          description: "Inspect the Homebrew formula response",
+          description: "Check which AXM version Homebrew offers",
           cmd: `brew info ${HOMEBREW_FORMULA}`,
         },
       ];
@@ -108,21 +107,19 @@ const upgradeSuggestions = (
     case "tap-query-failed":
     case "tap-preparation-failed":
     case "delegation-failed":
-      return [{ description: "Resolve the recorded Homebrew failure before retrying" }];
+      return [{ description: "Fix the Homebrew error before retrying" }];
     case "manager-version-unchanged":
     case "manager-version-mismatch":
       return [
         {
-          description: "Inspect Homebrew's installed and linked AXM state",
+          description: "Check which version of AXM Homebrew installed and linked",
           cmd: `brew info ${HOMEBREW_FORMULA}`,
         },
       ];
     case "path-version-unavailable":
     case "path-version-mismatch":
     case "manager-path-disagreement":
-      return [
-        { description: "Reconcile the AXM executable identities shown in verification evidence" },
-      ];
+      return [{ description: "Check which AXM executable your shell is using" }];
     case null:
       break;
   }
@@ -133,7 +130,7 @@ const upgradeSuggestions = (
   ) {
     return [
       {
-        description: "Verify CLI and official-skill compatibility",
+        description: "Check whether the official AXM skill matches this CLI version",
         invocation: { command: ["lint"], arguments: [] },
       },
     ];

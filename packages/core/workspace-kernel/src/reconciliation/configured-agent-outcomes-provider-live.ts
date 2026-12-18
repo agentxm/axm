@@ -151,10 +151,10 @@ export const ConfiguredAgentOutcomesProviderLive = Layer.effect(
               ? "no-applicable-native-unit"
               : "native-projection-not-current",
           reason: current
-            ? "Selected native units match desired content; runtime selection is unverified."
+            ? "The agent files match the configuration. AXM cannot confirm which files the agent uses."
             : units.length === 0
-              ? "No applicable native unit was observed for this agent."
-              : "Native units are missing, lack applicable authority, or differ from desired content.",
+              ? "No matching files or settings were found for this agent."
+              : "Agent files or settings are missing, outside AXM control, or different from the configuration.",
           nativeUnits: units.map(nativeUnitReference),
         };
       }),

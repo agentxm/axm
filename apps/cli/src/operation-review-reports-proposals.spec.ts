@@ -37,7 +37,7 @@ const operation = {
     imperative: "update",
     past: "Updated",
     gerund: "Updating",
-    unchanged: "No resolution changes",
+    unchanged: "Nothing to update",
   }),
 };
 const review = (...units: ReadonlyArray<ResolvedUnit<never>>) =>
@@ -55,7 +55,7 @@ const inline: ResolvedUnit<never> = {
   label: "mcps/inline",
   state: "ready",
   proposal: "not-applicable",
-  message: "Run axm sync to reconcile inline configuration",
+  message: "Run axm sync to apply inline settings",
 };
 
 describe("Review of a prepared update", () => {
@@ -112,7 +112,7 @@ describe("Review of a prepared update", () => {
     );
     expect(preview).toContain("preview only");
     for (const text of [preview, receipt]) {
-      expect(text).toContain("No resolution changes");
+      expect(text).toContain("Nothing to update");
       expect(text).toContain("1 unchanged");
       expect(text).not.toMatch(/pending|would update|up to date|skills\/authored/iu);
     }
@@ -141,8 +141,9 @@ describe("Review of a prepared update", () => {
       proposal: "unknown",
     });
     const text = paint(planDoc(candidate, { verbosity: "normal" }));
+    expect(text).toContain("Couldn't determine what would change");
     expect(text).toContain("unknown");
-    expect(text).not.toMatch(/Would update|No resolution changes/u);
+    expect(text).not.toMatch(/Would update|Nothing to update/u);
   });
 
   it("retains guidance for an inapplicable update through settlement", () => {
@@ -170,6 +171,6 @@ describe("Review of a prepared update", () => {
     const text = paint([...planDoc(candidate, { verbosity: "verbose" }), ...terminal]);
     expect(text.match(/Selection evidence/gu)).toHaveLength(1);
     expect(text.match(/skills\/authored/gu)).toHaveLength(1);
-    expect(text.match(/No resolution changes/gu)).toHaveLength(1);
+    expect(text.match(/Nothing to update/gu)).toHaveLength(1);
   });
 });

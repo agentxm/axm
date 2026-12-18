@@ -167,7 +167,7 @@ const cases: ReadonlyArray<{
       disposition: "restored",
       artifact: artifact("0.9.0"),
     },
-    reason: "interrupted in flight",
+    reason: "interrupted while running",
   },
   {
     name: "a unit the operation stopped before states what stopped it",
@@ -249,8 +249,10 @@ describe("An unsettled unit states its reason", () => {
       },
     ]);
     everywhere(resolution, (painted, where) => {
-      expect(painted, where).toContain(compact("Extensions that did not settle were restored."));
-      expect(painted, where).not.toContain(compact("effects were restored"));
+      expect(painted, where).toContain(
+        compact("Changes to extensions AXM couldn't update were rolled back."),
+      );
+      expect(painted, where).not.toContain(compact("changes were rolled back"));
     });
   });
 
@@ -261,7 +263,7 @@ describe("An unsettled unit states its reason", () => {
     ]);
     everywhere(resolution, (painted, where) => {
       expect(painted, where).toContain(compact("Nothing updated  all changes rolled back"));
-      expect(painted, where).not.toContain(compact("effects were restored"));
+      expect(painted, where).not.toContain(compact("changes were rolled back"));
     });
   });
 
@@ -305,9 +307,9 @@ describe("An unsettled unit states its reason", () => {
       } as ResolvedUnit<unknown>,
     ]);
     everywhere(resolution, (painted, where) => {
-      expect(painted, where).toContain(compact("Effects were restored."));
-      expect(painted, where).toContain(compact("Partial work was retained."));
-      expect(painted, where).not.toContain(compact("Every extension that did not settle:"));
+      expect(painted, where).toContain(compact("Changes were rolled back."));
+      expect(painted, where).toContain(compact("Some changes were kept."));
+      expect(painted, where).not.toContain(compact("Changes to extensions AXM couldn't update"));
     });
   });
 });

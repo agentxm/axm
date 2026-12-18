@@ -36,7 +36,7 @@ export const instructionsTargetStaleRule: AdvisoryRule<WorkspaceRuleContext> = {
           severity: "warning",
           message:
             `The AXM-owned ${item.agentName} instruction ${item.observedForm === "copy" ? "copy" : "symlink"} ` +
-            "is no longer desired by the current instruction configuration.",
+            "is no longer needed with the current settings.",
           location: { file: relativeToRoot(context.subject.root, item.targetFile) },
         });
       }

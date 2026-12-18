@@ -6,7 +6,7 @@ Interrupted
      Restored after interruption
  ↶   @acme/skills/triage
      2.0.1, rolled back
-     interrupted in flight
+     interrupted while running
  .   2 extensions not tried
      --verbose to list
 

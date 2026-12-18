@@ -391,7 +391,7 @@ const addPlan = <Requirements, Output>(
   _tag: "Plan",
   name: "Add coding agents",
   description: Option.some(
-    `Configure ${candidate.agentIds.join(", ")} and materialize installed extensions`,
+    `Configure ${candidate.agentIds.join(", ")} and sync installed extensions`,
   ),
   presentation: {
     verb: { imperative: "configure", past: "Configured", gerund: "Configuring" },
@@ -532,7 +532,7 @@ const prepareRemoveConfiguredAgents = (
     if (unresolved.length > 0) {
       return yield* configurationRefused({
         category: "validation",
-        detail: `Cannot safely clean agent projections while a configured Pack's routes are unresolved: ${unresolvedPackRoutesText(unresolved)}`,
+        detail: `Cannot safely remove agent files until AXM can identify the members of these packs: ${unresolvedPackRoutesText(unresolved)}`,
         suggestions: [
           {
             description: "Inspect workspace facts.",
@@ -585,7 +585,7 @@ const withdrawalPlan = <Requirements, Output>(
   _tag: "Plan",
   name: "Remove coding agents",
   description: Option.some(
-    `Remove ${candidate.agentIds.join(", ")} and clean up managed artifacts`,
+    `Remove ${candidate.agentIds.join(", ")} and clean up files managed by AXM`,
   ),
   presentation: {
     verb: { imperative: "remove", past: "Removed", gerund: "Removing" },

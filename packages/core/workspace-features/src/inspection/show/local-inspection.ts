@@ -606,14 +606,15 @@ export const LocalInspection = {
             reasons.push({
               kind: "pack-route",
               contributorRef,
-              detail: `Reached through ${origin.pack.fqn}.`,
+              detail: `Included by ${origin.pack.fqn}.`,
             });
           }
         }
         if (source === "workspace")
           reasons.push({
             kind: "authored-content",
-            detail: "Authored source remains independent of declarations.",
+            detail:
+              "Workspace source files are kept even when the extension is no longer configured.",
           });
         for (const other of candidates)
           if (other.id !== candidate.id && root !== undefined && other.canonicalPath === root)
@@ -626,7 +627,7 @@ export const LocalInspection = {
         let retentionCoverage = unknownRoutes.length === 0 ? complete : partial(routeReason);
         const competingReason =
           candidate.competingClaim === true
-            ? "A competing source identity is established, but its independent declaration and ownership facts are unavailable from the conflicted desired graph."
+            ? "Conflicting sources prevent AXM from confirming where this extension is configured or what requires it."
             : undefined;
         if (competingReason !== undefined) {
           retentionCoverage = partial(competingReason);
@@ -644,7 +645,7 @@ export const LocalInspection = {
             }),
           );
           if (Result.isFailure(references)) {
-            const reason = `Native package references could not be established: ${String(references.failure)}`;
+            const reason = `Could not check whether agent settings reference this package: ${String(references.failure)}`;
             retentionCoverage = partial(reason);
             reasons.push({ kind: "insufficient-evidence", detail: reason });
           } else
@@ -660,8 +661,8 @@ export const LocalInspection = {
                     };
               const detail =
                 reference.evidence === "structured-reference"
-                  ? "A native process configuration field explicitly references package content; this grants no ownership or runtime claim."
-                  : "Native configuration contains a conservative possible reference to executable package content; no exact registration is established.";
+                  ? "Agent settings reference this package directly. This does not confirm who manages it or whether it runs."
+                  : "Agent settings may reference an executable in this package. AXM could not confirm a registration.";
               const refs = native.add(
                 [
                   {
@@ -761,7 +762,7 @@ export const LocalInspection = {
           packProblems.length > 0
             ? partial(
                 packProblems.length === 0
-                  ? "Canonical content could not be fully observed."
+                  ? "Could not verify all package files."
                   : packProblems.map(desiredStateProblemText).join("; "),
               )
             : source === "inline"
@@ -786,7 +787,7 @@ export const LocalInspection = {
             : undefined;
         const memberFailure =
           memberEvidence !== undefined && Result.isFailure(memberEvidence)
-            ? `Pack member evidence could not be fully observed: ${String(memberEvidence.failure)}`
+            ? `Could not check all pack members: ${String(memberEvidence.failure)}`
             : undefined;
         if (memberFailure !== undefined) observationCoverage = partial(memberFailure);
         const pack: InspectionItem["pack"] =
@@ -945,7 +946,7 @@ export const LocalInspection = {
               ? notApplicable
               : row?.inspectionState === "complete"
                 ? complete
-                : partial("Native inspection is incomplete or unavailable."),
+                : partial("Could not verify all agent paths."),
           agents: {
             configured: row?.configuredAgents ?? [],
             observed: row?.observedAgents ?? [],

@@ -40,7 +40,7 @@ import {
 } from "@agentxm/workspace-kernel/resolution";
 
 export const TARGETED_UPDATE_STALE_DETAIL =
-  "The targeted update ownership context became stale before apply.";
+  "The workspace configuration changed before AXM could apply the update.";
 
 export const wrapTargetedUpdatePlan = (args: {
   readonly plan: Plan<InstallStepRequirements>;

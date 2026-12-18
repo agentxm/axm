@@ -88,7 +88,7 @@ describe("User outputs without settings", () => {
           ruleId: RULE_ID,
           severity: "warning",
           message:
-            "User-scope agent skill ~/.claude/skills/review links to its accepted canonical source, but the user workspace has no readable settings at ~/.axm/workspace/axm.json.",
+            "User-level skill ~/.claude/skills/review links to the source recorded by AXM, but the user workspace has no readable settings at ~/.axm/workspace/axm.json.",
           file: "~/.claude/skills/review",
         },
       ]);
@@ -120,7 +120,7 @@ describe("User outputs without settings", () => {
         expect(document.findings.map(({ message, location }) => [message, location?.file])).toEqual(
           [
             [
-              "User-scope agent subagent ~/.claude/agents/reviewer.md is declared at its native path, but the user workspace has no readable settings at ~/.axm/workspace/axm.json.",
+              "User-level subagent ~/.claude/agents/reviewer.md is configured at this path, but the user workspace has no readable settings at ~/.axm/workspace/axm.json.",
               "~/.claude/agents/reviewer.md",
             ],
           ],

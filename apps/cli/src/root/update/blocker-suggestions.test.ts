@@ -78,7 +78,7 @@ describe("targeted update blocker suggestions", () => {
       ),
     ).toEqual([
       {
-        description: "Reinstall the compatible skill embedded in this AXM executable",
+        description: "Reinstall the skill bundled with this version of AXM",
         cmd: "axm skills install --bundled --scope user @agentxm/skills/axm",
       },
     ]);

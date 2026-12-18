@@ -44,7 +44,7 @@ export const inspectionNavigation = Effect.fnUntraced(function* (
   const type = types?.length === 1 ? types[0] : undefined;
   const suggestions = yield* suggestionsForCurrentWorkspace([
     {
-      description: "Inspect available local entries",
+      description: "List local extensions",
       invocation: {
         command: type === undefined ? ["list"] : [extensionTypePresentation(type).route, "list"],
         arguments: [],
@@ -81,7 +81,9 @@ export const handleLocalInspection = Effect.fn("Show.handle")(function* (
 
 export const localShowConfig = {
   name: Argument.String("name").pipe(
-    Param.withDescription("Exact local name or identity; repeated operands retain their order"),
+    Param.withDescription(
+      "Exact local name or full extension name. Repeat to list several in order",
+    ),
     Argument.atLeast(0),
   ),
   path: Flag.String("path").pipe(
@@ -95,7 +97,7 @@ export const localShowConfig = {
   scope: scopeFlag,
   agent: agentFlag.pipe(
     Param.withDescription(
-      "Filter displayed agent outcomes while retaining ownership and retention facts",
+      "Filter agent status and still show who manages each extension and what requires it",
     ),
   ),
 };
@@ -158,12 +160,12 @@ export const makeLocalShowCommand = (type?: InstallableExtensionType) => {
     withArgvTracking(config),
     withCommandCapabilities(readOnlyCapabilities()),
     Command.withDescription(
-      "Inspect local identities, edit owners, native placement, and retention",
+      "See where extensions are installed, where to edit them, and what requires them",
     ),
     Command.withExamples([
       {
         command: `axm ${[...route, "show", "review"].join(" ")} --json`,
-        description: "Inspect an exact local subject",
+        description: "Inspect one local extension",
       },
       {
         command: `axm ${[...route, "show"].join(" ")} --all --json`,
@@ -171,7 +173,7 @@ export const makeLocalShowCommand = (type?: InstallableExtensionType) => {
       },
       {
         command: `axm ${[...route, "show"].join(" ")} --path AGENTS.md --json`,
-        description: "Explain known ownership units at a local path",
+        description: "Show what AXM manages at this path",
       },
     ]),
   );

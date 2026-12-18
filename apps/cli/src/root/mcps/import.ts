@@ -99,7 +99,7 @@ const importConfig = {
     Param.withDescription("Fully qualified extension name, such as @owner/mcps/name"),
   ),
   enable: Flag.Boolean("enable").pipe(
-    Param.withDescription("Enable and materialize the imported MCP package"),
+    Param.withDescription("Enable and sync the imported MCP package"),
     Param.withDefault(false),
   ),
   preview: previewCapabilityFlag(),

@@ -130,7 +130,7 @@ describe("The authoritative publish preflight", () => {
       expect(outcome.disposition._tag).toBe("Failed");
       expect(world.uploads).toEqual([]);
       expect(outcome.recovery).toEqual({
-        description: "Retry publish for the versions the preflight left pending",
+        description: "Retry publishing the remaining versions",
         remainingItems: ["@acme/skills/docs"],
         blockedDependents: [],
       });

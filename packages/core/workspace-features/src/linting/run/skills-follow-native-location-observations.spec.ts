@@ -60,7 +60,9 @@ describe("Skill lint uses native ownership and location obligations", () => {
       const result = yield* LintWorkspace.query(projectSelection(fixture), { strict: false });
       expect(result.outcome).toBe("fail");
       expect(result.document.findings).toHaveLength(1);
-      expect(result.document.findings[0]?.observed).toMatch(/shared Skill policy/u);
+      expect(result.document.findings[0]?.observed).toMatch(
+        /missing from the shared skills directory/u,
+      );
       expect(fixture.snapshot()).toEqual(before);
     }).pipe(Effect.provide(lintServices(fixture)));
   });
@@ -100,7 +102,10 @@ describe("Skill lint uses native ownership and location obligations", () => {
         return Effect.gen(function* () {
           const result = yield* LintWorkspace.query(projectSelection(fixture), { strict: false });
           expect(result.document.findings).toHaveLength(owned ? 1 : 0);
-          if (owned) expect(result.document.findings[0]?.observed).toMatch(/disabled.*owned/u);
+          if (owned)
+            expect(result.document.findings[0]?.observed).toMatch(
+              /disabled.*AXM-managed files remain/u,
+            );
           expect(fixture.snapshot()).toEqual(before);
         }).pipe(Effect.provide(lintServices(fixture)));
       },

@@ -68,12 +68,12 @@ export const makeLocalCheckCommand = (type?: InstallableExtensionType) => {
     ...localShowConfig,
     checks: Flag.String("checks").pipe(
       Param.withDescription(
-        "Comma-separated assessments: compatibility,ownership,lint,convergence; default: all",
+        "Choose compatibility, ownership, lint, convergence. Separate with commas. Default is all",
       ),
       Flag.optional,
     ),
     strict: Flag.Boolean("strict").pipe(
-      Param.withDescription("Fail the assessment on applicable warnings"),
+      Param.withDescription("Treat applicable warnings as failures"),
       Param.withDefault(false),
     ),
     ...(type === undefined
@@ -103,20 +103,20 @@ export const makeLocalCheckCommand = (type?: InstallableExtensionType) => {
     withArgvTracking(config),
     withCommandCapabilities(readOnlyCapabilities()),
     Command.withDescription(
-      "Assess selected local compatibility, ownership, lint, and convergence without repair or acquisition",
+      "Check compatibility, ownership, lint, and workspace sync (convergence) without downloading or changing files",
     ),
     Command.withExamples([
       {
         command: `axm ${[...route, "check", "review"].join(" ")} --json`,
-        description: "Assess an exact local subject and required contributors",
+        description: "Check a local extension and its contributors",
       },
       {
         command: `axm ${[...route, "check"].join(" ")} --all --checks lint --strict`,
-        description: "Assess local lint; warnings fail the verdict",
+        description: "Run local lint checks and fail on warnings",
       },
       {
         command: `axm ${[...route, "check"].join(" ")} --path AGENTS.md --json`,
-        description: "Assess known local owners of a path",
+        description: "Check extensions that manage this path",
       },
     ]),
   );

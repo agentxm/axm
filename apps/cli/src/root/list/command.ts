@@ -74,7 +74,7 @@ export const handleList = Effect.fn("List.handle")(function* (args: ListHandlerA
 const listConfig = {
   scope: scopeFlag,
   byPack: Flag.Boolean("by-pack").pipe(
-    Param.withDescription("Group the human inventory by contributing pack and direct declaration"),
+    Param.withDescription("Group extensions by pack and list direct installs separately"),
     Param.withDefault(false),
   ),
   type: Flag.Literals("type", [...installableExtensionTypes]).pipe(

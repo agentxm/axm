@@ -66,7 +66,7 @@ export const blockerSuggestions = (
     case "not-desired":
       return [
         {
-          description: "Install the extension to create direct workspace intent",
+          description: "Install the extension directly in this workspace",
           invocation: {
             command: ["install"],
             arguments: [requested],
@@ -76,7 +76,7 @@ export const blockerSuggestions = (
     case "disabled":
       return [
         {
-          description: "Enable the desired extension before updating it",
+          description: "Enable the extension before updating it",
           invocation: {
             command: [toExtensionTypePlural(context.target.type), "enable"],
             arguments: [recoveryPositional(publicRecoveryValue(context.target.name))],
@@ -86,7 +86,7 @@ export const blockerSuggestions = (
     case "pack-owned-constraint":
       return [
         {
-          description: "Rerun without a version range to preserve pack ownership",
+          description: "Omit the version range to use the pack's requirements",
           invocation: {
             command: ["update"],
             arguments: [recoveryPositional(publicRecoveryValue(context.target.fqn))],
@@ -96,7 +96,7 @@ export const blockerSuggestions = (
     case "incomplete-graph":
       return [
         {
-          description: "Preview workspace reconciliation",
+          description: "Preview what sync would change",
           invocation: { command: ["sync"], arguments: [recoverySwitch("--preview", true)] },
         },
       ];
@@ -104,7 +104,7 @@ export const blockerSuggestions = (
       return context.packs.map((pack) =>
         pack.source === "workspace"
           ? {
-              description: `Replace ${pack.fqn}'s authored member constraint`,
+              description: `Change the version range for this extension in ${pack.fqn}`,
               invocation: {
                 command: ["packs", "add"],
                 arguments: [
@@ -115,14 +115,14 @@ export const blockerSuggestions = (
             }
           : pack.source !== "registry"
             ? {
-                description: `Inspect the configured Pack ${pack.fqn}`,
+                description: `Check the requirements in ${pack.fqn}`,
                 invocation: {
                   command: ["packs", "show"],
                   arguments: [recoveryPositional(publicRecoveryValue(pack.fqn))],
                 },
               }
             : {
-                description: `Update ${pack.fqn} if its owner published a compatible constraint`,
+                description: `Update ${pack.fqn} if a newer release allows this version`,
                 invocation: {
                   command: ["update"],
                   arguments: [recoveryPositional(publicRecoveryValue(pack.fqn))],
@@ -132,7 +132,7 @@ export const blockerSuggestions = (
     case "bundled-source":
       return [
         {
-          description: "Reinstall the compatible skill embedded in this AXM executable",
+          description: "Reinstall the skill bundled with this version of AXM",
           invocation: {
             command: ["skills", "install"],
             arguments: [
@@ -145,7 +145,7 @@ export const blockerSuggestions = (
     case "source-authority":
       return [
         {
-          description: "Check the configured source and preview reconciliation",
+          description: "Check the configured source and preview what sync would change",
           invocation: {
             command: ["sync"],
             arguments: [
@@ -158,7 +158,7 @@ export const blockerSuggestions = (
     case "stale-plan":
       return [
         {
-          description: "Rerun the command to classify a fresh ownership context",
+          description: "Retry the update with the current workspace settings",
           invocation: {
             command: ["update"],
             arguments: [requested],

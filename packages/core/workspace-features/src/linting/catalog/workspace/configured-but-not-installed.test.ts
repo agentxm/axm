@@ -94,7 +94,7 @@ describe("workspace/configured-but-not-installed", () => {
           {
             ruleId: RULE_ID,
             message:
-              "skill 'disabled' is desired, but its canonical content is missing from agent_extensions.",
+              "skill 'disabled' is configured, but its files are missing from agent_extensions.",
           },
         ]);
       }),

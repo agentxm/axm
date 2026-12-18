@@ -22,13 +22,17 @@ const groupedCondition = (
 ): ReadonlyArray<FormatLine> =>
   lines.length === 0 ? [] : [conditionDoc({ tone, title, body: lines })];
 
-const coverageGaps = (result: LocalCheckDocument): ReadonlyArray<string> => {
+const checkName = (kind: LocalCheckDocument["checks"][number], detailed: boolean): string =>
+  kind === "convergence" ? (detailed ? "workspace sync (convergence)" : "workspace sync") : kind;
+
+const coverageGaps = (result: LocalCheckDocument, detailed: boolean): ReadonlyArray<string> => {
   const gaps = new Map<string, Array<string>>();
   for (const assessment of result.assessments) {
     if (assessment.coverage.state !== "incomplete") continue;
     for (const reason of assessment.coverage.reasons) {
       const checks = gaps.get(reason) ?? [];
-      if (!checks.includes(assessment.kind)) checks.push(assessment.kind);
+      const name = checkName(assessment.kind, detailed);
+      if (!checks.includes(name)) checks.push(name);
       gaps.set(reason, checks);
     }
   }
@@ -44,14 +48,15 @@ const compatibilityIssues = (result: LocalCheckDocument): ReadonlyArray<string> 
   ...result.compatibility.flatMap((entry) => [
     ...(entry.constraint.status === "conflict"
       ? [
-          `${entry.type}:${entry.name} has conflicting constraints (${entry.constraint.contributors.map((contributor) => `${contributor.range} at ${contributor.location}`).join("; ")})`,
+          `${entry.type}:${entry.name} has conflicting version requirements (${entry.constraint.contributors.map((contributor) => `${contributor.range} at ${contributor.location}`).join("; ")})`,
         ]
       : []),
-    ...(entry.observation !== undefined &&
-    entry.observation.status !== "usable" &&
-    entry.observation.status !== "not-applicable"
-      ? [`${entry.type}:${entry.name} is ${entry.observation.status}`]
-      : []),
+    // Other package problems are already explained under Incomplete checks.
+    ...(entry.observation?.status === "constraint-mismatch"
+      ? [`${entry.type}:${entry.name} doesn't match the required version range`]
+      : entry.observation?.status === "wrong-origin"
+        ? [`${entry.type}:${entry.name} doesn't match the configured package or source`]
+        : []),
   ]),
   ...(result.checks.includes("compatibility")
     ? result.inspection.items.flatMap((item) =>
@@ -92,19 +97,20 @@ export const localCheckDoc = (
   const assessed = result.assessments.filter((row) => row.coverage.state !== "not-requested");
   const allSatisfied =
     assessed.length > 0 && assessed.every((row) => row.conclusion === "satisfied");
-  const subjects = count(result.scope.subjects.length, "local subject");
+  const extensions = count(result.scope.subjects.length, "extension");
+  const checked = assessed.length > 0 && assessed.every((row) => row.coverage.state === "complete");
   const compact = !detailed && result.verdict.ok && allSatisfied;
   return [
     textFormat.headline({
       tone: result.verdict.ok ? "ok" : "warn",
       text: result.verdict.ok
         ? compact
-          ? `Passed ${list(assessed.map((row) => row.kind))}`
+          ? `Passed ${list(assessed.map((row) => checkName(row.kind, detailed)))}`
           : allSatisfied
-            ? "Selected checks satisfied"
+            ? "All selected checks passed"
             : "No issues requiring action"
         : "Selected checks need attention",
-      aside: factParts([subjects, NO_CHANGES_MADE]),
+      aside: factParts([`${extensions} ${checked ? "checked" : "in scope"}`, NO_CHANGES_MADE]),
     }),
     ...groupedCondition(
       "info",
@@ -119,35 +125,38 @@ export const localCheckDoc = (
         facts: [finding.ruleId],
       }),
     ),
-    ...groupedCondition("warn", "Some selections did not resolve", unresolvedSelections(result)),
+    ...groupedCondition("warn", "Couldn't identify some extensions", unresolvedSelections(result)),
     ...groupedCondition("warn", "Compatibility needs attention", compatibilityIssues(result)),
-    ...groupedCondition("warn", "Incomplete checks", coverageGaps(result)),
+    ...groupedCondition("warn", "Incomplete checks", coverageGaps(result, detailed)),
     ...(detailed
       ? tableDoc(result.scope.subjects, [
-          { header: "Subject", role: "name", value: (row) => `${row.type}:${row.name}` },
+          { header: "Extension", role: "name", value: (row) => `${row.type}:${row.name}` },
           {
             header: "Included because",
             priority: "required",
             value: (row) =>
               row.requested
                 ? "requested"
-                : row.includedBy.map((reason) => `${reason.kind}: ${reason.source}`).join("; "),
+                : row.includedBy
+                    .map((reason) => `${reason.kind.replaceAll("-", " ")}: ${reason.source}`)
+                    .join("; "),
           },
         ])
       : []),
     ...(compact
       ? []
       : tableDoc(detailed ? result.assessments : assessed, [
-          { header: "Check", role: "name", value: (row) => row.kind },
+          { header: "Check", role: "name", value: (row) => checkName(row.kind, detailed) },
           {
             header: "Coverage",
             priority: "required",
             value: (row) => row.coverage.state.replaceAll("-", " "),
           },
           {
-            header: "Conclusion",
+            header: "Result",
             priority: "required",
-            value: (row) => row.conclusion.replaceAll("-", " "),
+            value: (row) =>
+              row.conclusion === "satisfied" ? "passed" : row.conclusion.replaceAll("-", " "),
           },
         ])),
     ...suggestionsDoc(next),

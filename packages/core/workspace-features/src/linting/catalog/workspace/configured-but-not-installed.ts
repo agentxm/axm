@@ -43,8 +43,8 @@ const findingFor = (
     ruleId: RULE_ID,
     severity: "error",
     message: declaresWorkspaceSource(desired)
-      ? `${label} '${desired.name}' declares a workspace source, but its authored canonical package is missing from the configured authored root.`
-      : `${label} '${desired.name}' is desired, but its canonical content is missing from ${acquiredRootDisplayPath(scope)}.`,
+      ? `${label} '${desired.name}' uses a workspace source, but its package is missing from the configured source directory.`
+      : `${label} '${desired.name}' is configured, but its files are missing from ${acquiredRootDisplayPath(scope)}.`,
     location: { file: settingsDisplayPath(scope) },
   };
 };

@@ -376,7 +376,7 @@ export const installCommand = finishCommand(
     formatLearnMore([
       ["axm help getting-started", "Read setup and configuration guidance"],
       ["axm help basic-usage", "Read everyday extension commands"],
-      ["axm help workspace-state", "Understand locators and accepted resolutions"],
+      ["axm help workspace-state", "How AXM records extension sources and versions"],
     ]),
   ),
   // Root help only: the per-type install commands keep their own descriptions.

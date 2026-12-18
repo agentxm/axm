@@ -147,8 +147,8 @@ const MAX_AGENT_NAMES = 5;
 const observedFact = (row: ListTableRow, verbose: boolean) => {
   if (row.observedCount === 0) return undefined;
   return verbose || row.observedCount <= MAX_AGENT_NAMES
-    ? `Observed in ${row.observedAgents}`
-    : `Observed in ${count(row.observedCount, "agent")} (names with --verbose)`;
+    ? `Found in ${row.observedAgents}`
+    : `Found in ${count(row.observedCount, "agent")} (names with --verbose)`;
 };
 
 const assessmentText = (row: ListTableRow): string => {
@@ -216,7 +216,7 @@ const extensionListColumns = (
           : `Configured for ${row.configuredAgents}`,
     },
     {
-      header: mcp ? "Direct observations" : "Observed agents",
+      header: mcp ? "Found directly in" : "Found in",
       priority: "optional",
       value: (row: ListTableRow) =>
         compactObservations && row.observedCount > MAX_AGENT_NAMES
@@ -335,7 +335,7 @@ const inventorySummary = (
       : enabled === rows.length
         ? "All enabled"
         : `${String(enabled)} enabled`,
-    ...(uncertain === 0 ? [] : [`${String(uncertain)} with unknown presence`]),
+    ...(uncertain === 0 ? [] : [`${String(uncertain)} with unknown install status`]),
   ];
 };
 
@@ -539,7 +539,7 @@ export const listDoc = (
   const next = options.next ?? listSuggestions(options);
   const native = options.nativeLocationCounts;
   const columns = extensionListColumns(verbose, type, compactObservations).filter(({ header }) => {
-    if ((header === "Observed agents" || header === "Direct observations") && groupObservations)
+    if ((header === "Found in" || header === "Found directly in") && groupObservations)
       return false;
     if (header === "Assessment" || header === "Guidance") return options.filter !== "all";
     return true;
@@ -554,16 +554,16 @@ export const listDoc = (
         : inventoryDetails(type, options.items, options.nativeLocations, verbose)),
     ],
     summaryTail: [
-      ...(compactObservations ? ["Observed agent names with --verbose"] : []),
+      ...(compactObservations ? ["Show agent names with --verbose"] : []),
       ...(native === undefined || type === undefined
         ? []
         : [
-            count(native.units, "native unit"),
-            count(native.physicalLocations, "physical location"),
-            count(native.configuredConsumers, "configured consumer"),
+            count(native.units, "agent entry", "agent entries"),
+            count(native.physicalLocations, "path"),
+            count(native.configuredConsumers, "configured agent"),
             ...(native.unverifiedExtensions === 0
               ? []
-              : [`${String(native.unverifiedExtensions)} with unverified native locations`]),
+              : [`${String(native.unverifiedExtensions)} with unverified agent paths`]),
           ]),
     ],
     summary:

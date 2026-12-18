@@ -38,23 +38,23 @@ export const blockerDetail = (context: TargetedUpdatePublicContext): string => {
 
   switch (context.blocker) {
     case "not-desired":
-      return `${context.target.fqn} is not desired by this workspace`;
+      return `${context.target.fqn} is not configured in this workspace`;
     case "disabled":
-      return `${context.target.fqn} is effectively disabled`;
+      return `${context.target.fqn} is disabled in this workspace`;
     case "pack-owned-constraint":
-      return `${context.target.fqn} is pack-owned; a targeted version range would create direct intent`;
+      return `A pack supplies ${context.target.fqn}. Specifying a version range would add it to your workspace separately`;
     case "incomplete-graph":
       return withRelevantProblems(
-        `Pack membership is incomplete, so ownership of ${context.target.fqn} cannot be proven`,
+        `AXM couldn't determine which packs require ${context.target.fqn}`,
       );
     case "constraint-conflict":
       return withRelevantProblems(
-        `The desired constraints for ${context.target.fqn} have no compatible intersection`,
+        `No version of ${context.target.fqn} satisfies all the version requirements`,
       );
     case "bundled-source":
-      return `${context.target.fqn} uses the skill embedded in this AXM executable and cannot be advanced from the Registry`;
+      return `${context.target.fqn} is bundled with this version of AXM and can't be updated from the registry`;
     case "source-authority":
-      return `${context.target.fqn} does not identify one Registry source shared by its declarations`;
+      return `AXM couldn't identify a single registry source for ${context.target.fqn}`;
     case "stale-plan":
       return TARGETED_UPDATE_STALE_DETAIL;
   }

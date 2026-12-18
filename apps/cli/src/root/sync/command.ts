@@ -24,7 +24,7 @@ import { handleSync } from "./handler.js";
 
 const syncConfig = {
   target: Argument.String("extension").pipe(
-    Param.withDescription("Optional extension or pack root to reconcile"),
+    Param.withDescription("Extension or pack to sync, including its members"),
     Argument.optional,
   ),
   // Pack is a container, not a directly materialized extension. Explicit pack
@@ -37,7 +37,7 @@ const syncConfig = {
   scope: scopeFlag,
   preview: previewCapabilityFlag(),
   failOnChange: Flag.Boolean("fail-on-change").pipe(
-    Param.withDescription("Exit 1 when preview finds reconciliation work"),
+    Param.withDescription("Exit 1 if the preview finds changes"),
     Param.withDefault(false),
   ),
   ignoreReleaseAge: ignoreReleaseAgeFlag,
@@ -70,7 +70,7 @@ export const syncCommand = Command.make(
 ).pipe(
   withArgvTracking(syncConfig),
   withCommandCapabilities(previewableCapabilities("workspace")),
-  Command.withDescription("Materialize configured workspace files"),
+  Command.withDescription("Sync workspace files with your configuration"),
   Command.withExamples([
     {
       command: "axm sync",
@@ -78,19 +78,19 @@ export const syncCommand = Command.make(
     },
     {
       command: "axm sync --preview",
-      description: "Preview what would be materialized without writing files",
+      description: "See what would change without writing files",
     },
     {
       command: "axm sync --preview --fail-on-change",
-      description: "Fail CI when reconciliation would change managed state",
+      description: "Fail CI if syncing would make changes",
     },
     {
       command: "axm sync @acme/packs/frontend-tools --preview",
-      description: "Preview reconciliation for one pack and its members",
+      description: "Preview changes to one pack and its members",
     },
     {
       command: "axm sync --type skill",
-      description: "Reconcile only configured skills",
+      description: "Sync only configured skills",
     },
     {
       command: "axm sync --scope user",

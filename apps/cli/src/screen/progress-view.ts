@@ -1,4 +1,5 @@
 /** Semantic narration shared by terminals and pipes; measurements stay transient. */
+import type { OperationPresentation } from "@agentxm/workspace-kernel/operations";
 import * as textFormat from "./paint-text.js";
 import { type Lines, type Tone } from "./doc.js";
 import { factParts } from "./docs.js";
@@ -21,7 +22,11 @@ const incomplete = (unit: ProgressUnitState): boolean =>
   unit.status === "cancelled" ||
   unit.status === "interrupted";
 
-const phaseConclusion = (state: ProgressState, next: ProgressState): Lines => {
+const phaseConclusion = (
+  state: ProgressState,
+  next: ProgressState,
+  presentation?: OperationPresentation,
+): Lines => {
   if (state.phase === undefined) return [];
   const units = state.units.filter((unit) => unit.phase === state.phase);
   const problems = units.filter(incomplete).length;
@@ -29,7 +34,7 @@ const phaseConclusion = (state: ProgressState, next: ProgressState): Lines => {
   const stopped = next.settled?.outcome === "interrupted" || next.settled?.outcome === "cancelled";
   const unsuccessful =
     next.settled !== undefined && settledOutcomeTone(next.settled.outcome) !== "ok";
-  const activity = phaseLabel(state.phase);
+  const activity = phaseLabel(state.phase, presentation);
   return [
     textFormat.headline({
       tone: problems > 0 || unsuccessful ? "warn" : running ? "info" : "ok",
@@ -38,7 +43,7 @@ const phaseConclusion = (state: ProgressState, next: ProgressState): Lines => {
         : unsuccessful || problems > 0
           ? `Could not finish ${activity}`
           : running
-            ? `Leaving ${activity}; work continues`
+            ? `Still ${activity}`
             : `Finished ${activity}`,
       aside: factParts([
         units.length === 0
@@ -65,7 +70,11 @@ const failureKey = (unit: ProgressUnitState) => {
 };
 
 /** Continuous activity details are not promised permanent per-unit results. */
-export const progressActivity = (state: ProgressState, elapsedMs: number): Lines => {
+export const progressActivity = (
+  state: ProgressState,
+  elapsedMs: number,
+  presentation?: OperationPresentation,
+): Lines => {
   if (state.settled !== undefined || state.operation === undefined) return [];
   const time = duration(elapsedMs);
   const wait = state.waiting.at(-1);
@@ -88,7 +97,7 @@ export const progressActivity = (state: ProgressState, elapsedMs: number): Lines
   const activity =
     state.phase === undefined || state.phase === "apply"
       ? state.operation.name
-      : capitalized(phaseLabel(state.phase));
+      : capitalized(phaseLabel(state.phase, presentation));
   const retry = unit?.attempt === undefined ? undefined : retryAttempt(unit.attempt);
   const measure = unit?.measure === undefined ? undefined : progressMeasure(unit.measure);
   const text = [
@@ -107,6 +116,7 @@ export const progressTransitionDoc = (
   previous: ProgressState | undefined,
   next: ProgressState,
   options: {
+    readonly presentation?: OperationPresentation | undefined;
     readonly detailed?: boolean | undefined;
     readonly quiet?: boolean | undefined;
   } = {},
@@ -122,10 +132,10 @@ export const progressTransitionDoc = (
       previous?.phase !== undefined &&
       (next.phase !== previous.phase || settledNow)
     ) {
-      doc.push(...phaseConclusion(previous, next));
+      doc.push(...phaseConclusion(previous, next, options.presentation));
     }
     if (next.phase === "restoration" && next.phase !== previous?.phase && !settledNow) {
-      doc.push(textFormat.headline({ tone: "warn", text: "Restoring affected changes" }));
+      doc.push(textFormat.headline({ tone: "warn", text: capitalized(phaseLabel("restoration")) }));
     }
   }
   const priorUnits = new Map(previous?.units.map((unit) => [unit.id, unit]));

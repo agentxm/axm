@@ -18,6 +18,7 @@ import type { SuggestedAction } from "@agentxm/registry-protocol/unstable/sugges
 import {
   subscribeLossless,
   type OperationLifecycleService,
+  type OperationPresentation,
 } from "@agentxm/workspace-kernel/operations";
 
 import { promptAvailability, Verbosity } from "../cli-flags/index.js";
@@ -342,7 +343,11 @@ export const waitForHandoff = <A, E, R>(
   );
 };
 
-export const observeOperation = (out: Destination, lifecycle: OperationLifecycleService) =>
+export const observeOperation = (
+  out: Destination,
+  lifecycle: OperationLifecycleService,
+  presentation?: OperationPresentation,
+) =>
   Effect.gen(function* () {
     if (out.machine)
       return yield* subscribeLossless(lifecycle, (event) =>
@@ -359,7 +364,11 @@ export const observeOperation = (out: Destination, lifecycle: OperationLifecycle
         const next = reduceProgress(previous, event);
         yield* Ref.set(state, next);
         if (event._tag === "UnitProgress" && event.attempt === undefined) return;
-        const doc = progressTransitionDoc(previous, next, { detailed, quiet: out.quiet === true });
+        const doc = progressTransitionDoc(previous, next, {
+          detailed,
+          quiet: out.quiet === true,
+          presentation,
+        });
         if (doc.length > 0) yield* writeNote(out, doc).pipe(Effect.ignore);
       }),
     );
@@ -373,7 +382,7 @@ export const observeOperation = (out: Destination, lifecycle: OperationLifecycle
             Effect.gen(function* () {
               const current = yield* Ref.get(state);
               if (current.waiting.length > 0 || current.settled !== undefined) return;
-              const doc = progressActivity(current, Duration.toMillis(elapsed));
+              const doc = progressActivity(current, Duration.toMillis(elapsed), presentation);
               if (doc.length > 0)
                 yield* Effect.flatMap(render(out, doc, "stderr"), (text) =>
                   write(out, "stderr", text),

@@ -319,7 +319,7 @@ describe("Native artifact location outcomes", () => {
             {
               agentId: "codex",
               state: "unverified",
-              reason: expect.stringContaining("applicability is unverified"),
+              reason: expect.stringContaining("cannot confirm whether this agent reads the file"),
             },
           ],
         });
@@ -358,7 +358,7 @@ describe("Native artifact location outcomes", () => {
           {
             agentId: "opencode",
             state: "unverified",
-            reason: expect.stringContaining("applicability is unverified"),
+            reason: expect.stringContaining("cannot confirm whether this agent reads the file"),
           },
         ]),
       });

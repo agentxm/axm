@@ -142,9 +142,9 @@ const auditSection = (upgrade: UpgradeAssessmentResult): Lines => [
         : [{ label: "Homebrew formula", value: upgrade.details.observedFormulaVersion }]),
       ...(upgrade.details.homebrewFailure === null
         ? []
-        : [{ label: "Homebrew terminal reason", value: upgrade.details.homebrewFailure }]),
+        : [{ label: "Homebrew error", value: upgrade.details.homebrewFailure }]),
       ...(upgrade.disposition === "upgraded" || upgrade.disposition === "reinstalled"
-        ? [{ label: "Install metadata", value: "persisted" }]
+        ? [{ label: "Installation details", value: "saved" }]
         : []),
     ],
   }),

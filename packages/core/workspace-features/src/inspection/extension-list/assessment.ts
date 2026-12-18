@@ -254,7 +254,8 @@ const localAssessment = (
   if (node?.authority === "inline")
     return {
       state: "not-applicable",
-      reason: "Inline configuration has no external release; use axm sync to reconcile it.",
+      reason:
+        "This server is configured directly in the workspace. Run axm sync to apply its settings.",
     };
   if (item.installed === null)
     return {

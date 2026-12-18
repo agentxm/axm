@@ -62,7 +62,7 @@ export const specification = defineSpecification({
 const PACK = "reviews";
 /** The member every scenario loses: the shared fixture's Skill, under the same name. */
 const MEMBER = SHARED_MEMBER.name;
-const FACT = `skill '@acme/skills/${MEMBER}' has no accepted resolution`;
+const FACT = `skill '@acme/skills/${MEMBER}' has no matching lockfile entry`;
 
 /** Lint the sync fixture's project, reporting only its facts. */
 const lint = (workspace: SyncFixture) =>
@@ -301,7 +301,7 @@ describe("One fact per desired node", () => {
           );
           const findings = yield* connectionFindings;
           expect(findings).toHaveLength(1);
-          expect(findings[0]?.message).toContain("has no accepted resolution");
+          expect(findings[0]?.message).toContain("has no matching lockfile entry");
 
           yield* applySync();
 

@@ -25,14 +25,18 @@ export const skillsArtifactsCorrectRule: AdvisoryRule<WorkspaceRuleContext> = {
       });
       const observed = yield* Effect.result(context.nativeSkills);
       if (Result.isFailure(observed))
-        return [finding("Native Skill locations could not be verified for this workspace.")];
+        return [finding("AXM could not check the skill directories for this workspace.")];
       const deferred = yield* deferringNodes(context);
       return observed.success.flatMap(({ name, enabled, implicit, observation }) => {
         if (deferred.has(`skill:${name}`)) return [];
         const subject = `${implicit ? "Pack-provided skill" : "Skill"} '${name}'`;
         if (!enabled)
           return observation.nativeLocations.some((unit) => unit.ownership === "owned")
-            ? [finding(`${subject} is disabled, but owned native output is still present.`)]
+            ? [
+                finding(
+                  `${subject} is disabled, but AXM-managed files remain in an agent directory.`,
+                ),
+              ]
             : [];
         const missingPolicy = observation.nativeLocations.some(
           (unit) =>
@@ -43,8 +47,8 @@ export const skillsArtifactsCorrectRule: AdvisoryRule<WorkspaceRuleContext> = {
           .map((outcome) => outcome.agentId);
         if (missingPolicy || missingAgents.length > 0) {
           const reasons = [
-            ...(missingAgents.length > 0 ? [`declared agents: ${missingAgents.join(", ")}`] : []),
-            ...(missingPolicy ? ["the shared Skill policy location"] : []),
+            ...(missingAgents.length > 0 ? [missingAgents.join(", ")] : []),
+            ...(missingPolicy ? ["the shared skills directory"] : []),
           ];
           return [
             finding(`${subject} is enabled, but it is missing from ${reasons.join(" and ")}.`),
@@ -54,7 +58,7 @@ export const skillsArtifactsCorrectRule: AdvisoryRule<WorkspaceRuleContext> = {
           (unit) => unit.ownership === "owned" && unit.state === "blocked",
         );
         return ownedConflict
-          ? [finding(`${subject} has owned native output that differs from its canonical content.`)]
+          ? [finding(`${subject} has AXM-managed agent files that differ from its source.`)]
           : [];
       });
     }),

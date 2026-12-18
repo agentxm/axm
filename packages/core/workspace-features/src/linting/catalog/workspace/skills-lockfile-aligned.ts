@@ -55,7 +55,10 @@ export const skillsLockfileAlignedRule: AdvisoryRule<WorkspaceRuleContext> = {
             "not-reached",
         )
         .map(([name]) =>
-          finding(`Skill '${name}' has an accepted resolution but is not desired.`, lockfilePath),
+          finding(
+            `The current configuration no longer uses the lockfile entry for skill '${name}'.`,
+            lockfilePath,
+          ),
         );
       return [...unresolved, ...undesired];
     }),

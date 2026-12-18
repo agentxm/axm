@@ -138,13 +138,13 @@ export const observeInstructionNativeLocations = (args: {
               reason: claimants.some(
                 (reader) => reader.agentId === agentId && reader.condition !== undefined,
               )
-                ? `Native reader applicability is unverified: ${claimants
+                ? `AXM cannot confirm whether this agent reads the file: ${claimants
                     .filter(
                       (reader) => reader.agentId === agentId && reader.condition !== undefined,
                     )
                     .map((reader) => reader.condition)
                     .join("; ")}`
-                : "Native instruction content was observed; running-agent path selection and precedence are not observable.",
+                : "AXM cannot confirm which instruction files the agent reads or which take priority.",
             }),
           ),
           ...(item.health === "ok" ? {} : { reason: item.details }),
@@ -181,7 +181,7 @@ export const observeInstructionNativeLocations = (args: {
               {
                 agentId: reader.agentId,
                 state: "unverified",
-                reason: `Native reader applicability is unverified: ${reader.condition}`,
+                reason: `AXM cannot confirm whether this agent reads the file: ${reader.condition}`,
               },
             ],
           } satisfies NativeLocationOutcome;

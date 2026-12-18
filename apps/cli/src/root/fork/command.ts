@@ -78,7 +78,7 @@ const config = {
     Flag.optional,
   ),
   enable: Flag.Boolean("enable").pipe(
-    Param.withDescription("Enable and materialize a newly forked extension"),
+    Param.withDescription("Enable and sync a newly forked extension"),
     Param.withDefault(false),
   ),
   preview: previewCapabilityFlag(),

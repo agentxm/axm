@@ -232,7 +232,7 @@ export const instructionsTargetStaleConformance: WorkspaceRuleConformanceCase = 
   expectedFindings: [
     {
       message:
-        "The AXM-owned Gemini CLI instruction symlink is no longer desired by the current instruction configuration.",
+        "The AXM-owned Gemini CLI instruction symlink is no longer needed with the current settings.",
       location: { file: "docs/GEMINI.md" },
     },
   ],

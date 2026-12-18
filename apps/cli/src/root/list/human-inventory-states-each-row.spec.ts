@@ -70,13 +70,13 @@ describe("A person's inventory states each row", () => {
       }),
       { width: 180, colors: false },
     ).join("\n");
-    expect(text).toContain("1 with unknown presence");
+    expect(text).toContain("1 with unknown install status");
     expect(text).not.toMatch(/missing|needs attention|axm lint/u);
   });
 
   it("keeps management and exceptions distinct and counts only issues that need attention", () => {
     const text = paintText(doc, { width: 200, colors: false }).join("\n");
-    expect(text).toMatch(/^6 extensions · 2 need attention · 1 with unknown presence/u);
+    expect(text).toMatch(/^6 extensions · 2 need attention · 1 with unknown install status/u);
     expect(text).toMatch(/Skills \(5\)\s+Extension\s+Management\s+Version\s+Source\s+Status/u);
     expect(text).toContain("MCP Servers (1)");
     expect(text).not.toMatch(/\b(?:State|Type)\b/u);
@@ -230,7 +230,7 @@ describe("A person's inventory states each row", () => {
       item("@acme/skills/two", { agents, enabled: false }),
     ]);
     expect(skills).toContain(
-      "2 skills · 1 enabled\nConfigured for Claude Code and Codex\nObserved in Codex",
+      "2 skills · 1 enabled\nConfigured for Claude Code and Codex\nFound in Codex",
     );
     expect(skills).toMatch(/@acme\/skills\/one\s+via tools\s+1\.0\.0\s+company/u);
     expect(skills).toMatch(/@acme\/skills\/two\s+direct.*disabled/u);
@@ -268,11 +268,11 @@ describe("A person's inventory states each row", () => {
         colors: false,
         verbose,
       }).join("\n");
-    expect(render(false)).toMatch(/Source, Observed agents[\s\S]*--verbose/u);
+    expect(render(false)).toMatch(/Source, Found in[\s\S]*--verbose/u);
     const details = render(true);
     expect(details).toMatch(/Source\s+company/u);
-    expect(details).toMatch(/Observed agents\s+Claude Code/u);
-    expect(details).toMatch(/Observed agents\s+Codex/u);
+    expect(details).toMatch(/Found in\s+Claude Code/u);
+    expect(details).toMatch(/Found in\s+Codex/u);
     expect(details).not.toContain("--verbose");
   });
 
@@ -288,7 +288,7 @@ describe("A person's inventory states each row", () => {
       ],
     });
     const text = paintText(detailed, { width: 80, colors: false }).join("\n");
-    expect(text).toContain("Skills (2)\nObserved in Codex and Claude Code");
+    expect(text).toContain("Skills (2)\nFound in Codex and Claude Code");
     expect(text.match(/Claude Code/gu)).toHaveLength(1);
   });
 
@@ -307,7 +307,7 @@ describe("A person's inventory states each row", () => {
         width: "unbounded",
         colors: false,
       }).join("\n");
-    expect(render(false)).toContain("Skills (2)\nObserved in 6 agents (names with --verbose)");
+    expect(render(false)).toContain("Skills (2)\nFound in 6 agents (names with --verbose)");
     expect(render(true).match(/Claude Code/gu)).toHaveLength(1);
   });
 

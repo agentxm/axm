@@ -124,9 +124,7 @@ export const resolveInterruption = (
       ...unit,
       state: "interrupted",
       disposition: state.restoresOnFailure ? "restored" : "unknown",
-      message: state.restoresOnFailure
-        ? "interrupted while in flight; effects were restored"
-        : "interrupted while in flight; settlement was not observed",
+      message: "interrupted while running",
     }));
   const notStarted: ReadonlyArray<ResolvedUnit<unknown>> = state.plannedUnits
     .filter((unit) => !startedIds.has(unit.id) && !resolvedIds.has(unit.id))

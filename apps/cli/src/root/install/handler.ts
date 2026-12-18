@@ -68,14 +68,14 @@ const validateGrammar = (args: InstallHandlerArgs) =>
       return yield* makeAppError({
         code: "usage",
         detail: "An install source is required",
-        recover: "Supply a source, synchronize configured state, or acquire it again",
+        recover: "Specify an install source, sync configured extensions, or reinstall them",
         suggestions: [
           {
-            description: "Realize configured state",
+            description: "Sync configured extensions",
             invocation: { command: ["sync"], arguments: [] },
           },
           {
-            description: "Acquire configured extensions again",
+            description: "Reinstall configured extensions",
             invocation: { command: ["update"], arguments: [recoverySwitch("--reinstall", true)] },
           },
         ],

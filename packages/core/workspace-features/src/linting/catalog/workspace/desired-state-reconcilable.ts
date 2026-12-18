@@ -2,6 +2,7 @@ import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import {
   formatConstraintContributors,
+  formatDesiredIdentity,
   packManifestInvalidText,
   packManifestUnavailableText,
 } from "@agentxm/workspace-kernel/workspace-state";
@@ -27,7 +28,7 @@ export const desiredStateReconcilableRule: AdvisoryRule<WorkspaceRuleContext> = 
         kind: "advisory",
         ruleId: RULE_ID,
         severity: "error",
-        message: `Pack '${pack}' does not currently form a reconcilable desired-state route.${observed}`,
+        message: `AXM could not determine which extensions pack '${pack}' provides.${observed}`,
         location: { file: "axm.json" },
       });
       const extensionFinding = (message: string): AdvisoryFinding => ({
@@ -56,7 +57,7 @@ export const desiredStateReconcilableRule: AdvisoryRule<WorkspaceRuleContext> = 
             );
           case "projection-collision":
             return extensionFinding(
-              `${problem.extensionType} '${problem.name}' has competing desired identities: ${problem.identities.join(", ")}.`,
+              `${problem.extensionType} '${problem.name}' matches multiple packages (${problem.identities.map(formatDesiredIdentity).join(", ")}).`,
             );
           case "constraint-conflict":
             return extensionFinding(

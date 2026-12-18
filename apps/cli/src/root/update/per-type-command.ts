@@ -28,7 +28,7 @@ import {
 import { handleWorkspaceUpdate } from "./workspace-update-handler.js";
 
 export const updateDescription =
-  "Update selected extensions within their configured constraints. Exact pins stay fixed. Interactive updates offer to review deprecated extensions. An unchanged result covers only the selected resolution and intent. Use axm check for diagnostics and axm sync for reconciliation.";
+  "Update extensions within their configured version ranges. Exact pins stay fixed. Interactive updates offer to review deprecated extensions. An unchanged result covers only the selected sources, versions, and settings. Use axm check --all to inspect local files and axm sync to restore managed files.";
 
 export const makePerTypeUpdateCommand = (type: WorkspaceUpdatableType) => {
   const { route, noun, exampleName } = extensionTypePresentation(type);
@@ -90,7 +90,7 @@ export const makePerTypeUpdateCommand = (type: WorkspaceUpdatableType) => {
       },
       {
         command: `axm ${route} update --reinstall --preview`,
-        description: "Preview reacquisition of the locked content",
+        description: "Preview reinstalling the locked version",
       },
     ]),
   );

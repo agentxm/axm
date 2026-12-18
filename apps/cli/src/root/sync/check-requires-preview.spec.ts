@@ -78,7 +78,7 @@ describe("Sync checks require preview", () => {
       expect(error.detail).toBe("--fail-on-change requires --preview");
       expect(error.suggestions?.map(renderSuggestedAction)).toEqual([
         {
-          description: "Run the read-only convergence assertion",
+          description: "Check whether the workspace is in sync",
           cmd: "axm sync --preview --fail-on-change",
         },
       ]);

@@ -500,7 +500,7 @@ const blockedCandidate = (context: TargetedUpdatePublicContext): BlockedUpdateCa
 const blockedUndesiredPack = (intent: RootUpdateIntent): BlockedUpdateCandidate => ({
   outcome: "blocked",
   name: `Update ${intent.fqn}`,
-  detail: `${intent.fqn} is not desired by this workspace`,
+  detail: `${intent.fqn} is not configured in this workspace`,
   subject: intent.fqn,
   subjectType: intent.type,
   blockingClass: "precondition-unmet",

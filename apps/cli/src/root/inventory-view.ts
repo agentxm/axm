@@ -9,11 +9,11 @@ import {
   extensionHeading,
   type FormatLine,
   type Span,
-  agentOutcome,
   count,
   list,
   type ViewColumn,
 } from "../screen/index.js";
+import type { ConfiguredAgentOutcome } from "@agentxm/workspace-kernel/operations";
 import type { ExtensionInventoryDocument } from "@agentxm/workspace-features/inspection";
 import { agentDisplayName } from "../operation-view.js";
 
@@ -28,6 +28,16 @@ export type InventoryItem = ExtensionInventoryDocument["items"][number];
 
 export const inventoryAgentNames = (ids: ReadonlyArray<string>) =>
   list(ids.map(agentDisplayName)) || ABSENT;
+
+/** Inspection reports the current files, without implying an update or a runtime check. */
+export const inventoryAgentStatus: Readonly<Record<ConfiguredAgentOutcome["outcome"], string>> = {
+  projected: "configured",
+  current: "current",
+  "not-applicable": "not applicable",
+  unsupported: "unsupported",
+  blocked: "blocked",
+  failed: "needs attention",
+};
 
 interface Row {
   readonly item: InventoryItem;
@@ -73,10 +83,13 @@ export const inventoryDetails = (
   if (items.some((item) => outcomes({ item }).length > 0)) {
     const agentOutcomes = (row: Row) =>
       outcomes(row)
-        .map(({ agentId, outcome }) => `${agentDisplayName(agentId)}: ${agentOutcome(outcome)}`)
+        .map(
+          ({ agentId, outcome }) =>
+            `${agentDisplayName(agentId)}: ${inventoryAgentStatus[outcome]}`,
+        )
         .join(", ") || ABSENT;
     columns.push({
-      header: "Agent outcomes",
+      header: "Agent status",
       priority: "required",
       value: agentOutcomes,
       whenUniform: agentOutcomes,
@@ -84,7 +97,7 @@ export const inventoryDetails = (
     if (type === "hook") {
       columns.push(
         {
-          header: "Native implementation",
+          header: "Hook implementation",
           value: (row) =>
             outcomes(row)
               .map(
@@ -107,14 +120,22 @@ export const inventoryDetails = (
     }
   }
   if (type === "mcp-server") {
-    const projection = ({ item }: Row) =>
-      item.inspection.state === "not-requested"
-        ? "not checked"
-        : item.inspection.state.replaceAll("-", " ");
+    const configurationCheck = ({ item }: Row) => {
+      switch (item.inspection.state) {
+        case "not-requested":
+          return "not checked";
+        case "not-applicable":
+          return "not applicable";
+        case "complete":
+          return "checked";
+        case "partial":
+          return "partially checked";
+      }
+    };
     columns.push({
-      header: "Projection",
-      value: projection,
-      whenUniform: (row) => `Projection ${projection(row)}`,
+      header: "Agent configuration",
+      value: configurationCheck,
+      whenUniform: (row) => `Agent configuration ${configurationCheck(row)}`,
     });
     if (native?.length) {
       const locations = new Map(native.map((unit) => [unit.id, unit]));
@@ -125,15 +146,15 @@ export const inventoryDetails = (
             return unit === undefined
               ? []
               : [
-                  `${unit.address.path} (${unit.configuredConsumers.length > 0 ? inventoryAgentNames(unit.configuredConsumers) : "no configured readers"})`,
+                  `${unit.address.path} (${unit.configuredConsumers.length > 0 ? inventoryAgentNames(unit.configuredConsumers) : "no configured agents"})`,
                 ];
           })
           .join(", ") || ABSENT;
       columns.push({
-        header: "Shared files and configured readers",
+        header: "Shared files and configured agents",
         priority: "required",
         value: readers,
-        whenUniform: (row) => `Shared files and configured readers include ${readers(row)}`,
+        whenUniform: (row) => `Shared files and configured agents include ${readers(row)}`,
       });
     }
   }
@@ -172,7 +193,7 @@ export const inventoryDiagnosticsDoc = (
   return [
     conditionDoc({
       tone: "warn",
-      title: `${count(observed, label)} observed, ${issue}`,
+      title: `${count(observed, label)} found, ${issue}`,
       body: messages,
     }),
   ];

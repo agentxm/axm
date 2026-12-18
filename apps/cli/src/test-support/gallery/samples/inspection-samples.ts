@@ -62,9 +62,22 @@ const skillItem = (name: string, observed: "present" | "absent") => ({
   },
   nativeLocationRefs: [],
   duplicateDiscoveries: [],
-  nativeCoverage: { state: "partial", reasons: ["Native locations were not observed"] },
+  nativeCoverage: { state: "partial", reasons: ["Could not verify all agent paths"] },
   agents: { configured: ["claude-code", "codex"], observed: ["claude-code"] },
-  agentOutcomes: [],
+  agentOutcomes: [
+    {
+      agentId: "claude-code",
+      outcome: "current",
+      reasonCode: "verified-native-unit",
+      reason: "The skill files match the source.",
+    },
+    {
+      agentId: "codex",
+      outcome: "failed",
+      reasonCode: "projection-missing",
+      reason: "A required skill file is missing.",
+    },
+  ],
   runtime: { state: "not-checked" },
 });
 

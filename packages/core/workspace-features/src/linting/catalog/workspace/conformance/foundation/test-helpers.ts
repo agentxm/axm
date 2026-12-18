@@ -60,7 +60,7 @@ export const lockfileValidConformance: WorkspaceRuleConformanceCase = {
     }),
   expectedFindings: [
     {
-      message: "Accepted external-resolution state is missing for desired external content.",
+      message: "The lockfile required by the configured external extensions is missing.",
       location: { file: "axm.lock" },
     },
   ],

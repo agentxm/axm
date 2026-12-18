@@ -6,4 +6,4 @@
      Compatibility target          AXM CLI 0.54.0 + official AXM skill 0.54.0
 
 Next
-     axm lint   Verify CLI and official-skill compatibility
+     axm lint   Check whether the official AXM skill matches this CLI version

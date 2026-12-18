@@ -72,7 +72,7 @@ export const yesFlag = Flag.Boolean("yes").pipe(
 const OVERRIDE_FLAG_DECLARATIONS = {
   reinstall: {
     policy: "reinstall",
-    description: "Reinstall the accepted resolution without overwriting local changes",
+    description: "Reinstall from the lockfile without overwriting local changes",
   },
 
   "accept-warnings": {
@@ -95,7 +95,7 @@ const OVERRIDE_FLAG_DECLARATIONS = {
   },
   "discard-modified": {
     policy: "modified output",
-    description: "Delete projected files even when modified since AXM wrote them (modified output)",
+    description: "Delete files even if they changed since AXM wrote them (modified output)",
   },
 } as const satisfies Record<string, { readonly policy: string; readonly description: string }>;
 

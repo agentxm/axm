@@ -819,7 +819,7 @@ const instructionDetails = (
 };
 
 const STALE_TARGET_DETAILS =
-  "AXM-owned instruction file is no longer desired by the current plan; sync removes it.";
+  "The current settings no longer require this AXM-managed instruction file. Sync will remove it.";
 
 /**
  * Admitted referent bytes shared by the reads of one observation or one
@@ -1808,7 +1808,7 @@ const unsafeGitignoreRegionFailure = (filePath: string): InstructionMaintenanceF
     detail: `Instruction reconciliation found malformed AXM region fences: ${filePath}`,
     suggestions: [
       {
-        description: "Inspect instruction-file ownership and drift",
+        description: "Check who manages the instruction files and what changed",
         cmd: "axm instructions",
       },
     ],
@@ -2640,8 +2640,8 @@ const unownedTargetsFailure = (
     const replaceable = action === "overwrite" && files.length === blockers.length;
     const remedy =
       posture.replaceUnrecorded === false
-        ? `rerun with ${REPLACE_UNRECORDED_FLAG} to overwrite it, or move the file aside`
-        : "move the file aside to let AXM write it";
+        ? `Rerun with ${REPLACE_UNRECORDED_FLAG} to overwrite it, or move the file aside`
+        : "Move the file aside to let AXM write it";
     return Effect.fail(
       new InstructionMaintenanceFailed({
         category: "conflict",
@@ -2656,13 +2656,13 @@ const unownedTargetsFailure = (
         detail: replaceable
           ? `${blockers
               .map((item) => item.targetFile)
-              .join(", ")} exists with different content and has no recorded projection; ${remedy}`
-          : `Instruction ${action === "overwrite" ? "reconciliation would overwrite" : "cleanup would remove"} files with unknown ownership: ${blockers
+              .join(", ")} differs and AXM has no record of writing it. ${remedy}`
+          : `Sync would ${action} instruction files with unknown ownership: ${blockers
               .map((item) => item.targetFile)
               .join(", ")}`,
         suggestions: [
           {
-            description: "Inspect instruction-file ownership and drift",
+            description: "Check who manages the instruction files and what changed",
             cmd: "axm instructions",
           },
         ],

@@ -88,7 +88,7 @@ describe("Installed but not configured", () => {
           {
             ruleId: "workspace/installed-but-not-configured",
             severity: "warning",
-            message: `Installed skill '@acme/skills/stale' is not configured in project scope: canonical path ${ROOT}/stale, source directory registry.agentxm.ai, lock row present.`,
+            message: `Installed skill '@acme/skills/stale' is not configured in project scope. Installed at ${ROOT}/stale (source directory registry.agentxm.ai, listed in the lockfile).`,
             file: `${ROOT}/stale`,
           },
         ]);

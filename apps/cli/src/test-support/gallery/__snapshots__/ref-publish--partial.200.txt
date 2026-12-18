@@ -9,4 +9,4 @@ Partially published  1 published, 1 failed, 1 not tried, exit 8
  .   @acme/packs/review-kit        2.1.0     not tried   blocked by a dependency
 
 Next
-     axm publish @acme/subagents/reviewer @acme/packs/review-kit   Continue the failed items and their blocked dependents
+     axm publish @acme/subagents/reviewer @acme/packs/review-kit   Retry publishing the unfinished extensions and any that depend on them

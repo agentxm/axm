@@ -12,6 +12,10 @@ describe("human vocabulary", () => {
       claim: "Terminated",
       consequence: "partial work kept",
     });
+    expect(interruptionPhrase("SIGINT", "unknown")).toEqual({
+      claim: "Interrupted",
+      consequence: "couldn't confirm which changes were made",
+    });
     expect(verdictFacts(interruptionPhrase("SIGINT", "untouched"), ["exit 130"])).toEqual([
       "no changes made",
       "exit 130",

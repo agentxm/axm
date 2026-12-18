@@ -5,4 +5,4 @@
 
 Next
      axm skills list
-       Inspect available local entries
+       List local extensions

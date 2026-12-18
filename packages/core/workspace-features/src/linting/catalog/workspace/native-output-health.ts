@@ -30,7 +30,7 @@ export const nativeOutputLinksResolveRule: AdvisoryRule<WorkspaceRuleContext> = 
               kind: "advisory" as const,
               ruleId: "workspace/native-output-links-resolve",
               severity: "warning" as const,
-              message: `Native output link at ${file} has missing target '${concern.target}'.`,
+              message: `The link at ${file} points to '${concern.target}', which is missing.`,
               location: { file },
             },
           ];
@@ -55,7 +55,7 @@ export const nativeOutputsReadableRule: AdvisoryRule<WorkspaceRuleContext> = {
               kind: "advisory" as const,
               ruleId: "workspace/native-outputs-readable",
               severity: "warning" as const,
-              message: `Native output at ${file} could not be inspected (${concern.reason}).`,
+              message: `AXM could not inspect ${file} (${concern.reason}).`,
               location: { file },
             },
           ];

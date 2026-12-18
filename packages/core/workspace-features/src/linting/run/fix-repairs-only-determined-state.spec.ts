@@ -84,7 +84,7 @@ describe("Lint determined repairs", () => {
         if (!(failure instanceof InstructionMaintenanceFailed)) return;
         expect(failure.category).toBe("conflict");
         expect(failure.detail).toContain("CLAUDE.md");
-        expect(failure.detail).toMatch(/no recorded projection|unknown ownership/i);
+        expect(failure.detail).toMatch(/no record of writing|unknown ownership/i);
 
         expect(fs.lstatSync(nodePath.join(workspace.root, "CLAUDE.md")).isSymbolicLink()).toBe(
           false,

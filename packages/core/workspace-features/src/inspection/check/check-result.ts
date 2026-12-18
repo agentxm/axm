@@ -1,9 +1,23 @@
 import type * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
+import type { CanonicalObservationStatus } from "@agentxm/workspace-kernel/workspace-state";
 import { captureLocalCheck } from "./local-check.js";
 import { DEFAULT_CHECKS, type LocalCheckRequest } from "./check-selection.js";
 import { decideCheckVerdict, type CheckAssessment } from "./check-assessment.js";
 import { assessCheckOwnership } from "./ownership-assessment.js";
+
+// Keep the selected local name, including when several MCP connections share a source.
+const packageStatus: Readonly<Record<CanonicalObservationStatus, string>> = {
+  "not-applicable": "package check does not apply",
+  missing: "package is missing",
+  "missing-resolution": "no matching lockfile entry",
+  "constraint-mismatch": "version outside the required range",
+  "wrong-origin": "package or source differs from the configuration",
+  corrupt: "package is unreadable or invalid",
+  incomplete: "required files are missing or unreadable",
+  "materialization-mismatch": "files failed the integrity check against the lockfile",
+  usable: "package is usable",
+};
 
 /** Decisions consume captured evidence only; rendering must never trigger another observation. */
 export const assessCapturedCheck = (
@@ -66,7 +80,7 @@ export const assessCapturedCheck = (
         ...base,
         coverage: {
           state: "not-applicable",
-          reason: "Selected paths have no established AXM package or materialization owner.",
+          reason: "AXM could not identify a managed package or agent file at the selected paths.",
         },
         conclusion: "not-applicable",
       };
@@ -81,7 +95,7 @@ export const assessCapturedCheck = (
       const official = captured.officialCompatibility;
       if (official?._tag === "unavailable") reasons.push(official.detail);
       if (official?._tag === "canonical-state")
-        reasons.push(`Official AXM skill: ${official.status}`);
+        reasons.push(`Official AXM skill: ${packageStatus[official.status]}`);
       if (official?._tag === "assessed" && official.compatibility.status !== "compatible")
         attention = true;
       if (captured.compatibility === undefined) reasons.push("Compatibility was not assessed");
@@ -91,26 +105,24 @@ export const assessCapturedCheck = (
             (entry) => entry.type === subject.type && entry.name === subject.name,
           )
         ) {
-          reasons.push(
-            `Compatibility evidence was not observed for ${subject.type}:${subject.name}`,
-          );
+          reasons.push(`Could not check compatibility for ${subject.type}:${subject.name}`);
         }
       }
       for (const item of captured.compatibility ?? []) {
         if (Result.isFailure(item.constraint)) attention = true;
         if (Result.isFailure(item.observation)) {
-          reasons.push(`Canonical observation failed for ${item.type}:${item.name}`);
+          reasons.push(`Could not inspect the package for ${item.type}:${item.name}`);
         } else {
           const status = item.observation.success.status;
           if (status === "constraint-mismatch" || status === "wrong-origin") attention = true;
           else if (status !== "usable" && status !== "not-applicable") {
-            reasons.push(`${item.type}:${item.name}: ${status}`);
+            reasons.push(`${item.type}:${item.name}: ${packageStatus[status]}`);
           }
         }
       }
     } else if (kind === "lint") {
       if (captured.lint === undefined || Result.isFailure(captured.lint)) {
-        reasons.push("Selected package lint did not finish");
+        reasons.push("Lint did not finish for the selected packages");
       } else {
         attention = findings.some(({ severity }) => severity === "error");
         for (const subject of captured.scope.subjects) {
@@ -125,13 +137,13 @@ export const assessCapturedCheck = (
           );
           if (observed === undefined || !observed.observed)
             reasons.push(
-              `Package content was not observed for ${subject.type}:${subject.name}${observed?.manifestPath === undefined ? "" : ` at ${observed.manifestPath}`}. Inspect the package with axm show and restore readable content before checking again.`,
+              `Could not read the package for ${subject.type}:${subject.name}${observed?.manifestPath === undefined ? "" : ` at ${observed.manifestPath}`}. Inspect the package with axm show and restore readable content before checking again.`,
             );
         }
       }
     } else {
       if (captured.convergence === undefined || Result.isFailure(captured.convergence)) {
-        reasons.push("Local reconciliation assessment did not finish");
+        reasons.push("The workspace sync check did not finish");
       } else {
         reasons.push(
           ...captured.convergence.success.unassessed.map(
@@ -140,7 +152,7 @@ export const assessCapturedCheck = (
         );
         attention = captured.convergence.success.steps.length > 0;
         if (!captured.convergence.success.cleanupSafe)
-          reasons.push("Desired-state evidence is incomplete for cleanup");
+          reasons.push("AXM could not confirm which files are safe to remove");
       }
     }
     return {

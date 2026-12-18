@@ -1,4 +1,4 @@
- ▲   3 hooks observed, 1 file unreadable
+ ▲   3 hooks found, 1 file unreadable
      .codex/hooks.json: The file is not valid JSON
 
 3 hook extensions · 2 enabled

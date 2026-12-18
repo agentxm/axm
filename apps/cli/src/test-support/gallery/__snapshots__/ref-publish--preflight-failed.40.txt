@@ -4,7 +4,7 @@ uploaded  1 failed, exit 1
 
      Extension                  Plan
  ✖   @acme/skills/code-review   failed
-     candidate is invalid
+     package check failed
      skill.json is missing a required
      version.
 

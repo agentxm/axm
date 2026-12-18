@@ -19,7 +19,7 @@ import {
   type Lines,
   type Text,
 } from "../../screen/index.js";
-import { extensionTitle } from "../inventory-view.js";
+import { extensionTitle, inventoryAgentStatus } from "../inventory-view.js";
 
 /** A titled group of a detail page; the painter sets sibling groups apart. */
 const group = (title: Text, children: Lines): FormatLine => textFormat.section({ title, children });
@@ -42,22 +42,22 @@ const nativeAddress = (location: NativeLocationRecord): string => {
 const nativeDoc = (result: LocalInspectionDocument): Lines => [
   ...result.nativeReaderDeclarations.map((declaration) =>
     group(
-      `Native reader declaration ${declaration.id}`,
+      `Potential readers ${declaration.id}`,
       fieldsDoc(declaration, [
-        { label: "Potential readers", value: (row) => row.potentialReaders.join(", ") || ABSENT },
+        { label: "Agents", value: (row) => row.potentialReaders.join(", ") || ABSENT },
         {
           label: "Availability default",
           value: (row) =>
             row.availabilityDefault === undefined
-              ? "no shared observation declaration"
-              : `${row.availabilityDefault.state} for ${row.availabilityDefault.appliesTo === "potential-readers" ? "declared potential readers" : row.availabilityDefault.appliesTo.join(", ")}${row.availabilityDefault.reason === undefined ? "" : `: ${row.availabilityDefault.reason}`}`,
+              ? "no shared default"
+              : `${row.availabilityDefault.state} for ${row.availabilityDefault.appliesTo === "potential-readers" ? "potential readers" : row.availabilityDefault.appliesTo.join(", ")}${row.availabilityDefault.reason === undefined ? "" : `: ${row.availabilityDefault.reason}`}`,
         },
       ]),
     ),
   ),
   ...result.nativeLocations.map((location) =>
     group(
-      `Native location ${location.id}`,
+      `Agent entry ${location.id}`,
       fieldsDoc(location, [
         { label: "Address", value: nativeAddress },
         { label: "Scope", value: (row) => row.scope },
@@ -70,12 +70,12 @@ const nativeDoc = (result: LocalInspectionDocument): Lines => [
         { label: "State", value: (row) => row.state },
         { label: "Mechanism", value: (row) => row.mechanism ?? ABSENT },
         {
-          label: "Configured consumers",
+          label: "Configured agents",
           value: (row) => row.configuredConsumers.join(", ") || ABSENT,
         },
         {
-          label: "Reader declaration",
-          value: (row) => `${row.readerDeclarationRef}; availability is not implied`,
+          label: "Potential readers",
+          value: (row) => `${row.readerDeclarationRef} (does not confirm availability)`,
         },
         {
           label: "Availability",
@@ -85,7 +85,7 @@ const nativeDoc = (result: LocalInspectionDocument): Lines => [
                 (observation) =>
                   `${observation.agentId}: ${observation.state}${observation.reason === undefined ? "" : ` (${observation.reason})`}`,
               ),
-            ].join("; ") || "no explicit availability observations",
+            ].join("; ") || "no individual results",
         },
         { label: "Policy", value: (row) => row.policyReasons.join("; ") || ABSENT },
         { label: "Reason", value: (row) => row.reason ?? ABSENT },
@@ -191,13 +191,13 @@ const inspectionConditions = (result: LocalInspectionDocument): ReadonlyArray<Fo
 export const localInspectionDoc = (result: LocalInspectionDocument, detailed = false): Lines => {
   const next = suggestionsDoc(
     [...new Set(result.requests.flatMap((request) => request.navigation ?? []))].map((cmd) => ({
-      description: "Inspect available local entries",
+      description: "List local extensions",
       cmd,
     })),
   );
   const conditions = inspectionConditions(result);
   if (result.items.length === 0 && conditions.length === 0 && result.coverage.state === "complete")
-    return [...emptyDoc({ statement: "No local subjects found" }), ...next];
+    return [...emptyDoc({ statement: "No local extensions found" }), ...next];
   return [
     ...conditions,
     ...(result.coverage.state === "complete"
@@ -231,31 +231,35 @@ const stateDetails = (item: Subject): Lines =>
       value: ({ identity: { type } }) =>
         type === undefined ? "unmanaged" : [extensionLabel(type, type)],
     },
-    { label: "Source authority", value: (value) => value.identity.source.authority },
-    { label: "Desired", value: (value) => value.desired.state },
+    { label: "Source type", value: (value) => value.identity.source.authority },
     {
-      label: "Accepted",
-      value: (value) =>
-        `${value.accepted.state}${value.accepted.version === undefined ? "" : ` (${value.accepted.version})`}`,
+      label: "Configured",
+      value: ({ desired }) =>
+        desired.state === "reached" ? "yes" : desired.state === "not-reached" ? "no" : "unknown",
     },
     {
-      label: "Observed",
+      label: "Lockfile entry",
       value: (value) =>
-        `${value.observed.state}${value.observed.path === undefined ? "" : `: ${value.observed.path}`}`,
+        `${value.accepted.state.replaceAll("-", " ")}${value.accepted.version === undefined ? "" : ` (${value.accepted.version})`}`,
+    },
+    {
+      label: "Local files",
+      value: (value) =>
+        `${value.observed.state.replaceAll("-", " ")}${value.observed.path === undefined ? "" : `: ${value.observed.path}`}`,
     },
 
     {
       label: "Coverage",
       value: (value) =>
         [
-          { label: "Desired", coverage: value.desired.coverage },
-          { label: "Accepted", coverage: value.accepted.coverage },
-          { label: "Observed", coverage: value.observed.coverage },
-          { label: "Retention", coverage: value.retention.coverage },
+          { label: "Configuration", coverage: value.desired.coverage },
+          { label: "Lockfile entry", coverage: value.accepted.coverage },
+          { label: "Local files", coverage: value.observed.coverage },
+          { label: "Reasons to keep", coverage: value.retention.coverage },
         ]
           .map(
             ({ label, coverage }) =>
-              `${label}: ${coverage.state}${coverage.reasons.length === 0 ? "" : ` (${coverage.reasons.join("; ")})`}`,
+              `${label}: ${coverage.state.replaceAll("-", " ")}${coverage.reasons.length === 0 ? "" : ` (${coverage.reasons.join("; ")})`}`,
           )
           .join("; "),
     },
@@ -272,17 +276,22 @@ const agentResults = (item: Subject, detailed: boolean): Lines => {
   ) {
     return fieldsDoc(first, [
       {
-        label: "Agent outcome",
+        label: "Agent status",
         value: (row) =>
-          `${row.outcome.replaceAll("-", " ")} for ${list(item.agentOutcomes.map((agent) => agentDisplayName(agent.agentId)))}`,
+          `${list(item.agentOutcomes.map((agent) => agentDisplayName(agent.agentId)))}: ${inventoryAgentStatus[row.outcome]}`,
       },
       { label: "Reason", value: (row) => row.reason },
     ]);
   }
   return tableDoc(item.agentOutcomes, [
     { header: "Agent", role: "name", value: (row) => agentDisplayName(row.agentId) },
-    { header: "Outcome", priority: "required", value: (row) => row.outcome.replaceAll("-", " ") },
-    { header: "Reason", priority: "required", value: (row) => row.reason },
+    {
+      header: "Status",
+      priority: "required",
+      minWidth: 12,
+      value: (row) => inventoryAgentStatus[row.outcome],
+    },
+    { header: "Reason", priority: "required", minWidth: 18, value: (row) => row.reason },
   ]);
 };
 
@@ -294,7 +303,7 @@ const localInspectionGroups = (result: LocalInspectionDocument, detailed: boolea
           label: "Local content",
           value: ({ observed, accepted }) =>
             [
-              observed.state,
+              observed.state.replaceAll("-", " "),
               ...(observed.manifestVersion === undefined
                 ? []
                 : [`version ${observed.manifestVersion}`]),
@@ -305,13 +314,13 @@ const localInspectionGroups = (result: LocalInspectionDocument, detailed: boolea
             ].join(", "),
         },
         {
-          label: "Retained because",
+          label: "Kept because",
           value: (value) =>
-            value.retention.reasons.map((reason) => reason.detail).join("; ") ||
-            "no independent reason established by this inspection",
+            value.retention.reasons.map((reason) => reason.detail).join(" ") ||
+            "no independent reason found",
         },
         {
-          label: "Native coverage",
+          label: "Agent file checks",
           value: (value) =>
             `${value.nativeCoverage.state.replaceAll("-", " ")}${value.nativeCoverage.reasons.length === 0 ? "" : `: ${value.nativeCoverage.reasons.join("; ")}`}`,
         },
@@ -323,19 +332,19 @@ const localInspectionGroups = (result: LocalInspectionDocument, detailed: boolea
           value: (value) => list(value.agents.configured.map(agentDisplayName)) || ABSENT,
         },
         {
-          label: "Native locations",
+          label: "Agent paths",
           value: (value) =>
             value.nativeLocationRefs
               .map(
                 (id) =>
                   result.nativeLocations.find((location) => location.id === id)?.address.path ?? id,
               )
-              .join(", ") || "no native location established",
+              .join(", ") || "no paths confirmed",
         },
         {
           label: "Editing",
           value: (value) =>
-            `${value.editing.kind === "authoring-transition-required" ? "Requires an authoring transition" : value.editing.kind.replaceAll("-", " ")}${value.editing.address === undefined ? "" : `: ${value.editing.address.path}${value.editing.address.keys === undefined ? "" : ` (${value.editing.address.keys.join(" → ")})`}`}`,
+            `${value.editing.kind === "authoring-transition-required" ? "Adopt or fork the package in a project before editing" : value.editing.kind.replaceAll("-", " ")}${value.editing.address === undefined ? "" : `: ${value.editing.address.path}${value.editing.address.keys === undefined ? "" : ` (${value.editing.address.keys.join(" → ")})`}`}`,
         },
       ]),
       ...(item.duplicateDiscoveries.length === 0
@@ -343,10 +352,10 @@ const localInspectionGroups = (result: LocalInspectionDocument, detailed: boolea
         : [
             conditionDoc({
               tone: "warn",
-              title: "Duplicate discovery",
+              title: "Found in multiple locations",
               body: item.duplicateDiscoveries.map(
                 (duplicate) =>
-                  `${agentDisplayName(duplicate.agentId)} already discovers ${duplicate.nativeLocationRefs.length} native locations`,
+                  `${agentDisplayName(duplicate.agentId)} finds this extension in ${count(duplicate.nativeLocationRefs.length, "location")}`,
               ),
             }),
           ]),

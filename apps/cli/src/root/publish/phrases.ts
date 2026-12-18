@@ -61,11 +61,11 @@ export const publishPhase = (value: PublishPhase): string => {
     case "selection":
       return "selection";
     case "authoritative_preflight":
-      return "authoritative preflight";
+      return "publish checks";
     case "authorization":
       return "authorization";
     case "dependency_execution":
-      return "dependency execution";
+      return "dependency uploads";
     case "upload_execution":
       return "upload";
     default:
@@ -103,6 +103,20 @@ export const publishVisibilityOrigin = (
     }
   })();
   return `${disposition === "establish" ? "from" : "kept from"} ${from}`;
+};
+
+/** How an upload was confirmed after an inconclusive first attempt. */
+export const publishConfirmation = (value: "readback" | "replay" | "unresolved"): string => {
+  switch (value) {
+    case "readback":
+      return "confirmed by checking the published version in the registry";
+    case "replay":
+      return "confirmed after retrying the upload";
+    case "unresolved":
+      return "still unconfirmed after retrying the upload";
+    default:
+      return unreachable(value);
+  }
 };
 
 /** A Git revision as a person compares it: the short form Git itself prints. */
@@ -203,15 +217,15 @@ export const publishReason = (value: PublishReason): string => {
     case "authorization_failed":
       return "authorization failed";
     case "authoritative_preflight_failed":
-      return "authoritative preflight failed";
+      return "publish checks failed";
     case "dependency_unavailable":
       return "dependency unavailable";
     case "candidate_invalid":
-      return "candidate is invalid";
+      return "package check failed";
     case "stale_material":
-      return "source material changed";
+      return "workspace changed";
     case "publish_precondition_changed":
-      return "publish precondition changed";
+      return "a requirement for publishing changed";
     case "deleting":
       return "extension deletion is in progress";
     case "held":
@@ -221,9 +235,9 @@ export const publishReason = (value: PublishReason): string => {
     case "upload_failed":
       return "upload failed";
     case "integrity_conflict":
-      return "published content has different integrity";
+      return "published content doesn't match the local package";
     case "settlement_unresolved":
-      return "registry settlement could not be verified";
+      return "couldn't confirm whether this version was published";
     case "authorization_expired":
       return "authorization expired";
     case "blocked_by_dependency":
@@ -231,9 +245,9 @@ export const publishReason = (value: PublishReason): string => {
     case "interrupted":
       return "interrupted";
     case "blocked_by_preflight":
-      return "blocked by preflight";
+      return "blocked by publish checks";
     case "source_state_not_accepted":
-      return "source state was not accepted";
+      return "source changes need approval";
     default:
       return unreachable(value);
   }

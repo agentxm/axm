@@ -60,7 +60,7 @@ const handleSyncBody = Effect.fn("Sync.handle")(function* (args: HandleSyncArgs)
       detail: "--fail-on-change requires --preview",
       suggestions: [
         {
-          description: "Run the read-only convergence assertion",
+          description: "Check whether the workspace is in sync",
           invocation: {
             command: ["sync"],
             arguments: [
@@ -115,7 +115,7 @@ const handleSyncBody = Effect.fn("Sync.handle")(function* (args: HandleSyncArgs)
   const retry: OperationSuggestions = ({ unsettled }) =>
     unsettled.length === 0 || !retryCanHelp(unsettled)
       ? []
-      : [retrySuggestion("Reconcile the workspace again", recovery)];
+      : [retrySuggestion("Retry sync", recovery)];
   yield* emitOperationResolution(
     diverged ? { ...resolution, divergence: true } : resolution,
     diverged

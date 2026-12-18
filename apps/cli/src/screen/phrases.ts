@@ -67,7 +67,7 @@ export const NOT_TRIED = "not tried";
 export const ABSENT = "-";
 
 /** Why a row rolled back when the unit was still running as the operation stopped. */
-export const INTERRUPTED_IN_FLIGHT = "interrupted in flight";
+export const INTERRUPTED_IN_FLIGHT = "interrupted while running";
 
 /**
  * Why a row was never tried, when nothing more specific stopped it. A unit the
@@ -135,16 +135,18 @@ export const progressMeasure = (measure: {
 export const retryAttempt = (attempt: ProgressAttempt): string | undefined =>
   attempt.n <= 1 ? undefined : `retry ${String(attempt.n)} of ${String(attempt.of)}`;
 
+const UNKNOWN_CHANGES = "couldn't confirm which changes were made";
+
 export const disposition = (value: UnitDisposition): string => {
   switch (value) {
     case "restored":
-      return "effects were restored";
+      return "changes were rolled back";
     case "retained":
-      return "partial work was retained";
+      return "some changes were kept";
     case "untouched":
       return "no changes were made";
     case "unknown":
-      return "settlement was not observed";
+      return UNKNOWN_CHANGES;
     default:
       return unreachable(value);
   }
@@ -168,16 +170,16 @@ export const sharedDispositionStatement = (
   presentation: OperationPresentation,
   value: UnitDisposition,
 ): string => {
-  const subjects = capitalized(presentation.subject.plural);
+  const subjects = `${presentation.subject.plural} AXM couldn't ${presentation.verb.imperative}`;
   switch (value) {
     case "restored":
-      return `${subjects} that did not settle were restored.`;
+      return `Changes to ${subjects} were rolled back.`;
     case "retained":
-      return `${subjects} that did not settle kept their partial work.`;
+      return `Some changes to ${subjects} were kept.`;
     case "untouched":
-      return `${subjects} that did not settle were left unchanged.`;
+      return `No changes were made to ${subjects}.`;
     case "unknown":
-      return `AXM could not observe how the ${presentation.subject.plural} that did not settle were left.`;
+      return `Couldn't confirm which changes were made to ${subjects}.`;
     default:
       return unreachable(value);
   }
@@ -190,7 +192,7 @@ export const blockingClass = (value: BlockingClass): string => {
     case "override-required":
       return "an explicit override is required";
     case "precondition-unmet":
-      return "a precondition is not met";
+      return "a requirement hasn't been met";
     case "dependency-failed":
       return "a dependency failed";
     case "dependency-cycle":
@@ -252,7 +254,7 @@ export const interruptionPhrase = (
     case "untouched":
       return { claim, consequence: NO_CHANGES_MADE };
     case "unknown":
-      return { claim, consequence: "settlement unknown" };
+      return { claim, consequence: UNKNOWN_CHANGES };
     default:
       return unreachable(disposition);
   }
@@ -423,10 +425,12 @@ export const outcomeHeadline = (
   }
 };
 
-export const phaseLabel = (phase: OperationPhase): string => {
+export const phaseLabel = (phase: OperationPhase, presentation?: OperationPresentation): string => {
   switch (phase) {
     case "resolution":
-      return "resolving sources";
+      return presentation?.verb.imperative === "update"
+        ? "checking for updates"
+        : "checking sources";
     case "planning":
       return "planning";
     case "preview":
@@ -436,13 +440,13 @@ export const phaseLabel = (phase: OperationPhase): string => {
     case "validation":
       return "validating";
     case "acquisition":
-      return "acquiring content";
+      return "fetching content";
     case "apply":
       return "applying changes";
     case "verification":
       return "verifying agent output";
     case "restoration":
-      return "restoring affected changes";
+      return "rolling back changes";
     default:
       return unreachable(phase);
   }

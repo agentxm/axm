@@ -102,6 +102,7 @@ export interface OperationLifecycleArgs {
 }
 
 export interface LiveOperationArgs {
+  readonly presentation?: OperationPresentation;
   /** Operation name observers render; never a formatted phrase. */
   readonly name: string;
   readonly mode: OperationMode;
@@ -135,7 +136,7 @@ export const withLiveOperation = <A, E, R>(
         MAX_OPERATION_BUFFERED_ARCHIVE_BYTES,
       );
       const scratchBudget = yield* makeOperationScratchBudget(MAX_OPERATION_SCRATCH_BYTES);
-      yield* observeOperation(screen, lifecycle);
+      yield* observeOperation(screen, lifecycle, args.presentation);
       yield* observeLifecycleForTelemetry(lifecycle);
       yield* observeLifecycleForTracing(lifecycle);
       yield* lifecycle.publish((seq, atMs) => ({
@@ -220,6 +221,7 @@ export const withOperationLifecycle = <A, E, R>(
               {
                 name: args.planName,
                 mode: args.mode,
+                ...(args.presentation === undefined ? {} : { presentation: args.presentation }),
                 ...(args.productActivity === undefined
                   ? {}
                   : { productActivity: args.productActivity }),

@@ -83,7 +83,7 @@ describe("Targeted update of a bundled official skill", () => {
             expect(candidate.blockingClass, mode).toBe("policy-excluded");
             expect(candidate.reference, mode).toBe("bundled-source");
             expect(candidate.targetedContext?.blocker, mode).toBe("bundled-source");
-            expect(candidate.detail, mode).toContain("embedded in this AXM executable");
+            expect(candidate.detail, mode).toContain("bundled with this version of AXM");
 
             const resolution = yield* UpdateExtensions.previewOrApply(candidate, execution).pipe(
               Effect.map((result) => result.resolution),

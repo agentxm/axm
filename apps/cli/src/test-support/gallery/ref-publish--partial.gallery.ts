@@ -55,7 +55,7 @@ const refPublishPartial = publishFrame(
     exitCode: 8,
     suggestions: [
       {
-        description: "Continue the failed items and their blocked dependents",
+        description: "Retry publishing the unfinished extensions and any that depend on them",
         cmd: "axm publish @acme/subagents/reviewer @acme/packs/review-kit",
       },
     ],

@@ -1,5 +1,5 @@
 Partially updated  5 updated, 7 failed, 1 unchanged, exit 1
-Extensions that did not settle were restored.
+Changes to extensions AXM couldn't update were rolled back.
 
  ✖   3 extensions failed
      Registry timeout resolving each extension after three retries (30s each).

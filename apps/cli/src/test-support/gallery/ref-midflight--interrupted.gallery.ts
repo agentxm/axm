@@ -69,7 +69,7 @@ const refMidflightInterrupted = operationDoc(
         state: "interrupted",
         disposition: "restored",
         artifact: installed("2.0.1"),
-        message: "interrupted while in flight; effects were restored",
+        message: "interrupted while running",
       },
       notTried("@acme/subagents/reviewer", "0.9.0"),
       notTried("@acme/packs/review-kit", "2.1.0"),

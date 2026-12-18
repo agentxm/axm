@@ -1,22 +1,23 @@
  ▲   Selected checks need attention
-                    2 local subjects, no
-                    changes made
+                    2 extensions in
+                    scope, no changes
+                    made
 
  ●   Proposed sync changes
      @acme/skills/code-review: Reinstall
      the missing content
 
  ▲   Incomplete checks
-     convergence: The installed content
-     is missing
+     workspace sync: The installed
+     content is missing
 
-     compatibility
-     Coverage    complete
-     Conclusion  satisfied
+     Check            Coverage   Result
+     compatibility    complete   passed
 
-     convergence
-     Coverage    incomplete
-     Conclusion  attention required
+     workspace sync   incomple   attenti
+                      te         on
+                                 require
+                                 d
 
 Next
      axm sync --preview

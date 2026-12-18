@@ -32,23 +32,23 @@ const exportCommand = Command.make("export", exportConfig, ({ scope }) =>
   withArgvTracking(exportConfig),
   withCommandCapabilities(readOnlyCapabilities()),
   Command.withDescription(
-    "Export accepted external resolutions as an offline SBOM. Writes CycloneDX JSON directly to stdout; does not claim activation, complete runtime coverage, or authenticity.",
+    "Export external dependencies from the lockfile as an offline SBOM. Writes CycloneDX JSON directly to stdout. This does not verify authenticity, show which extensions are active, or cover every runtime dependency.",
   ),
   Command.withExamples([
     {
       command: "axm lock export --format cyclonedx",
-      description: "Export the project's accepted external resolutions",
+      description: "Export the project's locked dependencies",
     },
   ]),
 );
 
 export const lockCommand = Command.make("lock").pipe(
   withCommandCapabilities(groupCapabilities),
-  Command.withDescription("Inspect accepted external resolutions"),
+  Command.withDescription("Inspect external dependencies in the lockfile"),
   Command.withExamples([
     {
       command: "axm lock export --format cyclonedx",
-      description: "Export an accepted-resolution inventory",
+      description: "Export the list of locked dependencies",
     },
   ]),
   Command.withSubcommands([exportCommand]),

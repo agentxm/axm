@@ -150,7 +150,7 @@ export const agentsProjectionsStaleConformance: WorkspaceRuleConformanceCase = {
   violated: () => agentProjectionContext([staleAgentProjection]),
   expectedFindings: [
     {
-      message: "AXM-owned skill projection 'review' is no longer desired.",
+      message: "AXM installed skill 'review', but the current settings no longer require it here.",
       location: { file: "/workspace/.agents/skills/review" },
     },
   ],
@@ -495,7 +495,7 @@ export const knowledgeStateValidConformance: WorkspaceRuleConformanceCase = {
   expectedFindings: [
     {
       message:
-        "Knowledge bundle 'handbook' has canonical content without an accepted AXM ownership fact.",
+        "Knowledge bundle 'handbook' is present in the install directory, but AXM could not verify that it manages the bundle.",
       location: { file: "agent_extensions" },
     },
   ],
@@ -550,12 +550,12 @@ export const installedButNotConfiguredConformance: WorkspaceRuleConformanceCase 
   expectedFindings: [
     {
       message:
-        "Installed skill '@acme/skills/review' is not configured in project scope: canonical path agent_extensions/registry.agentxm.ai/@acme/skills/review, source directory agentxm, lock row present.",
+        "Installed skill '@acme/skills/review' is not configured in project scope. Installed at agent_extensions/registry.agentxm.ai/@acme/skills/review (source directory agentxm, listed in the lockfile).",
       location: { file: "agent_extensions/registry.agentxm.ai/@acme/skills/review" },
     },
     {
       message:
-        "Installed skill '@acme/skills/draft' is not configured in project scope: canonical path agent_extensions/registry.agentxm.ai/@acme/skills/draft, source directory agentxm, no lock row.",
+        "Installed skill '@acme/skills/draft' is not configured in project scope. Installed at agent_extensions/registry.agentxm.ai/@acme/skills/draft (source directory agentxm, no lockfile entry).",
       location: { file: "agent_extensions/registry.agentxm.ai/@acme/skills/draft" },
     },
   ],
@@ -708,7 +708,7 @@ export const nativeOutputLinksResolveConformance: WorkspaceRuleConformanceCase =
     }),
   expectedFindings: [
     {
-      message: "Native output link at .claude/skills/axm has missing target 'missing'.",
+      message: "The link at .claude/skills/axm points to 'missing', which is missing.",
       location: { file: ".claude/skills/axm" },
     },
   ],
@@ -734,7 +734,7 @@ export const nativeOutputsReadableConformance: WorkspaceRuleConformanceCase = {
     }),
   expectedFindings: [
     {
-      message: "Native output at .claude/skills/axm could not be inspected (unreadable).",
+      message: "AXM could not inspect .claude/skills/axm (unreadable).",
       location: { file: ".claude/skills/axm" },
     },
   ],
@@ -762,7 +762,7 @@ export const userOutputsHaveSettingsConformance: WorkspaceRuleConformanceCase = 
   expectedFindings: [
     {
       message:
-        "User-scope agent skill ~/.claude/skills/axm links to its accepted canonical source, but the user workspace has no readable settings at ~/.axm/workspace/axm.json.",
+        "User-level skill ~/.claude/skills/axm links to the source recorded by AXM, but the user workspace has no readable settings at ~/.axm/workspace/axm.json.",
       location: { file: "~/.claude/skills/axm" },
     },
   ],

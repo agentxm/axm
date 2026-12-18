@@ -8,7 +8,7 @@ import * as Option from "effect/Option";
 import type { JobStepResult, Plan } from "@agentxm/workspace-kernel/operations";
 
 export const inlineMcpNotApplicablePlan = (name: string): Plan<InstallStepRequirements> => {
-  const message = `${name} is inline workspace configuration; run axm sync to reconcile it`;
+  const message = `${name} is configured directly in the workspace. Run axm sync to apply its settings`;
   return {
     _tag: "Plan",
     name: "Skip inline MCP server update",

@@ -601,7 +601,7 @@ const prepare = Effect.fn("PublishExtensions.prepare")(function* (request: Publi
             ...result,
             status: "blocked",
             reason: "blocked_by_preflight",
-            message: "Not attempted because another selected extension failed preflight",
+            message: "Not attempted because another selected extension failed the publish checks",
             blockedBy:
               localPreflightFailureIds.length === 0
                 ? ["local-publication-preflight"]
@@ -627,7 +627,7 @@ const prepare = Effect.fn("PublishExtensions.prepare")(function* (request: Publi
       phase: "authoritative_preflight",
       status: "blocked",
       reason: "blocked_by_preflight",
-      message: "Not attempted because authoritative publish preflight failed",
+      message: "Not attempted because the registry checks failed",
       blockedBy: causalFindings.length === 0 ? ["authoritative-publication-set"] : causalFindings,
     };
   });
@@ -658,7 +658,7 @@ const prepare = Effect.fn("PublishExtensions.prepare")(function* (request: Publi
           ? {}
           : {
               recovery: {
-                description: "Retry publish for the versions the preflight left pending",
+                description: "Retry publishing the remaining versions",
                 remainingItems: pendingAfterRetryablePreflight,
                 blockedDependents: [],
               },
@@ -964,7 +964,7 @@ const previewOrApply = Effect.fn("PublishExtensions.previewOrApply")(function* (
                 ? {}
                 : {
                     recovery: {
-                      description: "Re-run publish for the items the interruption left unsettled.",
+                      description: "Retry publishing the unfinished extensions",
                       remainingItems: recoverySelection.remainingItems,
                       blockedDependents: recoverySelection.blockedDependents,
                     },
@@ -1128,7 +1128,7 @@ const previewOrApply = Effect.fn("PublishExtensions.previewOrApply")(function* (
           ...result,
           status: "blocked",
           reason: "stale_material",
-          message: "Workspace material changed after planning; no upload was attempted.",
+          message: "The workspace changed after planning. AXM didn't start the upload.",
         };
       }
       return { ...result, status: "pending" };
@@ -1149,7 +1149,7 @@ const previewOrApply = Effect.fn("PublishExtensions.previewOrApply")(function* (
           failure: publishRefused({
             category: planFailureCategory,
             detail: staleCandidate
-              ? "Workspace material changed after planning; no upload was attempted."
+              ? "The workspace changed after planning. AXM didn't start the upload."
               : (resolution.failure?.detail ??
                 planBlocking?.detail ??
                 `Publish execution did not start: ${planFailureReason}.`),
@@ -1167,9 +1167,9 @@ const previewOrApply = Effect.fn("PublishExtensions.previewOrApply")(function* (
               _tag: "Failed",
               failure: publishRefused({
                 category: "issues",
-                detail: `No publication was confirmed; ${unconfirmed.length} extension${
+                detail: `AXM couldn't confirm publication of ${unconfirmed.length} extension${
                   unconfirmed.length === 1 ? "" : "s"
-                } left unsettled. Re-run publish; versions the registry committed are reported as already published.`,
+                }. Retry publishing. AXM will skip versions that are already published.`,
               }),
             }
           : { _tag: "Completed" };
@@ -1188,7 +1188,7 @@ const previewOrApply = Effect.fn("PublishExtensions.previewOrApply")(function* (
     ...(applyExecuted && recoverySelection.remainingItems.length > 0
       ? {
           recovery: {
-            description: "Continue the failed items and their blocked dependents",
+            description: "Retry publishing the unfinished extensions and any that depend on them",
             remainingItems: recoverySelection.remainingItems,
             blockedDependents: recoverySelection.blockedDependents,
           },
@@ -1201,7 +1201,7 @@ const previewOrApply = Effect.fn("PublishExtensions.previewOrApply")(function* (
               ? publishRefused({
                   category: planFailureCategory,
                   detail: staleCandidate
-                    ? "Workspace material changed after planning; no upload was attempted."
+                    ? "The workspace changed after planning. AXM didn't start the upload."
                     : (planBlocking?.detail ??
                       `Publish execution did not start: ${planFailureReason}.`),
                 })

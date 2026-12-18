@@ -41,7 +41,7 @@ export const knowledgeStateValidRule: AdvisoryRule<WorkspaceRuleContext> = {
                     kind: "advisory",
                     ruleId: RULE_ID,
                     severity: "error",
-                    message: `Knowledge bundle '${key.name}' has canonical content without an accepted AXM ownership fact.`,
+                    message: `Knowledge bundle '${key.name}' is present in the install directory, but AXM could not verify that it manages the bundle.`,
                     location: { file: acquiredRootDisplayPath(context.subject.scope) },
                   },
                 ],

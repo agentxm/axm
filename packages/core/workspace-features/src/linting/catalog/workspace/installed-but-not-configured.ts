@@ -34,7 +34,7 @@ export const installedButNotConfiguredRule: AdvisoryRule<WorkspaceRuleContext> =
                 kind: "advisory",
                 ruleId: RULE_ID,
                 severity: "warning",
-                message: `Installed ${extensionTypeSentenceLabels[entry.type]} '${identityOf(entry)}' is not configured in ${context.subject.scope} scope: canonical path ${display}, source directory ${entry.sourceDirectory ?? "none"}, ${entry.lockKey === undefined ? "no lock row" : "lock row present"}.`,
+                message: `Installed ${extensionTypeSentenceLabels[entry.type]} '${identityOf(entry)}' is not configured in ${context.subject.scope} scope. Installed at ${display} (source directory ${entry.sourceDirectory ?? "none"}, ${entry.lockKey === undefined ? "no lockfile entry" : "listed in the lockfile"}).`,
                 location: { file: display },
               } satisfies LintFinding;
             }),

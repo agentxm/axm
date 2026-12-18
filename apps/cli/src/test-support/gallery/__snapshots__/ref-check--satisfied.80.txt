@@ -1,1 +1,2 @@
- ✔   Passed compatibility and convergence   2 local subjects, no changes made
+ ✔   Passed compatibility and workspace sync
+                                   2 extensions checked, no changes made

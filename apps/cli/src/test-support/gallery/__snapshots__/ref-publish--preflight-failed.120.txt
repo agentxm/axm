@@ -2,7 +2,7 @@ Previewing publish  as @acme, to agentxm
 Publish preview blocked. Nothing uploaded  1 failed, exit 1
 
      Extension                     Plan     Detail
- ✖   @acme/skills/code-review      failed   candidate is invalid
+ ✖   @acme/skills/code-review      failed   package check failed
      skill.json is missing a required version.
 
 Next

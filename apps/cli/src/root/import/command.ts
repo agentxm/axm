@@ -83,7 +83,7 @@ const config = {
   ),
   target: Argument.String("extension").pipe(Param.withDescription("New managed target FQN")),
   enable: Flag.Boolean("enable").pipe(
-    Param.withDescription("Enable and materialize a newly imported extension"),
+    Param.withDescription("Enable and sync a newly imported extension"),
     Param.withDefault(false),
   ),
   preview: previewCapabilityFlag(),

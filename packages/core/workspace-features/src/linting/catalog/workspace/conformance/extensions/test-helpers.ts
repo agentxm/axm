@@ -81,7 +81,7 @@ export const configuredButNotInstalledConformance: WorkspaceRuleConformanceCase 
   expectedFindings: [
     {
       message:
-        "subagent 'reviewer' is desired, but its canonical content is missing from agent_extensions.",
+        "subagent 'reviewer' is configured, but its files are missing from agent_extensions.",
       location: { file: "axm.json" },
     },
   ],
@@ -129,21 +129,19 @@ const skillLockContext = (accepted: boolean) =>
       _tag: "valid",
       contents: {
         lockfileVersion: 1,
-        skills: accepted
-          ? {
-              reviewer: {
-                source: { type: "registry", url: "https://registry.agentxm.ai" },
-                identity: { owner: "@acme", name: "reviewer" },
-                resolved: {
-                  version: "1.2.0",
-                  integrity:
-                    "sha512-HGv77902uHQzAecUTqf+Ly3EsqGd/XHbn2G7lW6D960PpL+umkRIN9/U2JaDQKuTqeBw0fy+JIHYRwGJ7GP6qw==",
-                  publisherBindingId: "hbnd_test",
-                },
-                treeIntegrity: `sha256-tree-v2:${"0".repeat(64)}`,
-              },
-            }
-          : {},
+        skills: {
+          [accepted ? "reviewer" : "old-reviewer"]: {
+            source: { type: "registry", url: "https://registry.agentxm.ai" },
+            identity: { owner: "@acme", name: "reviewer" },
+            resolved: {
+              version: "1.2.0",
+              integrity:
+                "sha512-HGv77902uHQzAecUTqf+Ly3EsqGd/XHbn2G7lW6D960PpL+umkRIN9/U2JaDQKuTqeBw0fy+JIHYRwGJ7GP6qw==",
+              publisherBindingId: "hbnd_test",
+            },
+            treeIntegrity: `sha256-tree-v2:${"0".repeat(64)}`,
+          },
+        },
       },
     },
   }).pipe(
@@ -172,7 +170,12 @@ export const skillsLockfileAlignedConformance: WorkspaceRuleConformanceCase = {
   violated: () => skillLockContext(false),
   expectedFindings: [
     {
-      message: "skill '@acme/skills/reviewer' has no accepted resolution.",
+      message: "skill '@acme/skills/reviewer' has no matching lockfile entry.",
+      location: { file: "axm.lock" },
+    },
+    {
+      message:
+        "The current configuration no longer uses the lockfile entry for skill 'old-reviewer'.",
       location: { file: "axm.lock" },
     },
   ],
@@ -212,7 +215,7 @@ export const skillsIntegrityValidConformance: WorkspaceRuleConformanceCase = {
   expectedFindings: [
     {
       message:
-        "Skill 'reviewer' has an accepted resolution, but its installed source directory is missing.",
+        "Skill 'reviewer' is in the lockfile, but its installed source directory is missing.",
       location: { file: "axm.lock" },
     },
   ],
@@ -263,7 +266,7 @@ export const skillsArtifactsCorrectConformance: WorkspaceRuleConformanceCase = {
   violated: () => skillArtifactsContext(false),
   expectedFindings: [
     {
-      message: "Skill 'reviewer' is enabled, but it is missing from declared agents: claude-code.",
+      message: "Skill 'reviewer' is enabled, but it is missing from claude-code.",
       location: { file: "axm.json" },
     },
   ],
@@ -358,7 +361,7 @@ export const packsDependenciesResolvedConformance: WorkspaceRuleConformanceCase 
   violated: () => packDependencyContext(false),
   expectedFindings: [
     {
-      message: "Pack-declared skill '@acme/skills/reviewer' has no accepted resolution.",
+      message: "Pack-declared skill '@acme/skills/reviewer' has no matching lockfile entry.",
       location: { file: "axm.lock" },
     },
   ],

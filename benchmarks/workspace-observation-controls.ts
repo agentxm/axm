@@ -94,7 +94,7 @@ export const controlScenarios = (
     verify: ({ fixture, stdout }) =>
       Effect.try(() => {
         if (
-          !stdout.includes("Existing Subagent file has no recorded projection") ||
+          !stdout.includes("AXM has no record of writing this subagent file") ||
           !stdout.includes(nativeSubagent) ||
           fs.readFileSync(path.join(fixture.workspace, nativeSubagent), "utf8") !==
             foreignSubagent ||

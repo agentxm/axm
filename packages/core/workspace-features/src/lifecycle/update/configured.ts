@@ -1369,7 +1369,7 @@ export const updatePresentation = (type?: WorkspaceUpdatableType) =>
       imperative: "update",
       past: "Updated",
       gerund: "Updating",
-      unchanged: "No resolution changes",
+      unchanged: "Nothing to update",
     },
     type,
   );

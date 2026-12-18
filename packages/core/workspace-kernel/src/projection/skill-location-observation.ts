@@ -159,8 +159,8 @@ export const observeConfiguredSkillLocations = (request: ConfiguredAgentOutcomes
               ...(!current && address.kind !== "absent"
                 ? {
                     reason: owned
-                      ? "The owned copy differs from its canonical source."
-                      : "This native entry is not owned by the configured Skill.",
+                      ? "The copy managed by AXM differs from its source."
+                      : "This entry does not belong to the configured skill.",
                   }
                 : {}),
             } satisfies Pick<NativeLocationOutcome, "ownership" | "proof" | "mechanism" | "reason">,
@@ -209,12 +209,12 @@ export const observeConfiguredSkillLocations = (request: ConfiguredAgentOutcomes
                 ? "native-location-unverified"
                 : "projection-missing",
           reason: blocked
-            ? "A required native Skill entry is unowned, or an owned entry differs from the canonical source."
+            ? "AXM cannot confirm it manages a required skill entry, or a managed entry differs from its source."
             : current
-              ? "Required and owned native Skill entries match the canonical source; runtime selection is unverified."
+              ? "The required and AXM-managed skill files match the source. AXM cannot confirm which copy the agent uses."
               : units.length === 0
-                ? "Native Skill availability is unverified: no concrete applicable location could be resolved for this agent and scope."
-                : "A required native Skill entry is missing.",
+                ? "AXM could not identify a skill location for this agent in this scope."
+                : "A required skill entry is missing from the agent directory.",
           nativeUnits: units.map(nativeUnitReference),
         };
       });

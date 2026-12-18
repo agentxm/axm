@@ -21,7 +21,7 @@ export const agentsProjectionsStaleRule: AdvisoryRule<WorkspaceRuleContext> = {
               kind: "advisory",
               ruleId: RULE_ID,
               severity: "warning",
-              message: `AXM-owned ${output.extensionType} projection '${output.entryName}' is no longer desired.`,
+              message: `AXM installed ${output.extensionType} '${output.entryName}', but the current settings no longer require it here.`,
               location: { file: output.path },
             })),
           ),

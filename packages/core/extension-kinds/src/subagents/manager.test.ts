@@ -265,7 +265,7 @@ describe("SubagentManager", () => {
             .materializeInstall({ ref: makeLocalSubagentRef("planner", sourceDir) })
             .pipe(Effect.flip);
           expect(describeTestFailure(error)).toContain(
-            `Existing Subagent file has no recorded projection: ${native}`,
+            `AXM has no record of writing this subagent file: ${native}`,
           );
           expect(nodeFs.existsSync(nodePath.join(projectDir, "agent_extensions"))).toBe(false);
           expect(nodeFs.readFileSync(native, "utf8")).toBe(foreign);
@@ -891,7 +891,7 @@ describe("SubagentManager", () => {
           .pipe(Effect.provideService(FileSystem.FileSystem, fileSystem), Effect.flip);
         expect(loads).toBeGreaterThanOrEqual(2);
         expect(describeTestFailure(error)).toContain(
-          `Existing Subagent file has no recorded projection: ${native}`,
+          `AXM has no record of writing this subagent file: ${native}`,
         );
         expect(nodeFs.readFileSync(native, "utf8")).toBe(foreign);
         expect((yield* accepted.projectionRows("subagents")).size).toBe(0);

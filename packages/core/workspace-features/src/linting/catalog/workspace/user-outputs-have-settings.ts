@@ -8,10 +8,10 @@ import { outputTypeLabel, userDisplayPath } from "./helpers/agent-scope-display.
 const RULE_ID = "workspace/user-outputs-have-settings";
 
 const proofText: Record<AgentOutputOwnershipProof, string> = {
-  "canonical-source-link": "links to its accepted canonical source",
-  "copied-directory-receipt": "matches its recorded managed directory",
-  "declared-native-path": "is declared at its native path",
-  "effective-native-declaration": "has an effective AXM native declaration",
+  "canonical-source-link": "links to the source recorded by AXM",
+  "copied-directory-receipt": "matches the directory recorded by AXM",
+  "declared-native-path": "is configured at this path",
+  "effective-native-declaration": "is configured by AXM",
 };
 
 export const userOutputsHaveSettingsRule: AdvisoryRule<WorkspaceRuleContext> = {
@@ -34,7 +34,7 @@ export const userOutputsHaveSettingsRule: AdvisoryRule<WorkspaceRuleContext> = {
                       kind: "advisory",
                       ruleId: RULE_ID,
                       severity: "warning",
-                      message: `User-scope agent ${outputTypeLabel(output.extensionType)} ${display} ${proofText[output.proof]}, but the user workspace has no readable settings at ${userDisplayPath(user.home, user.settingsPath)}.`,
+                      message: `User-level ${outputTypeLabel(output.extensionType)} ${display} ${proofText[output.proof]}, but the user workspace has no readable settings at ${userDisplayPath(user.home, user.settingsPath)}.`,
                       location: { file: display },
                     } satisfies LintFinding,
                   ];

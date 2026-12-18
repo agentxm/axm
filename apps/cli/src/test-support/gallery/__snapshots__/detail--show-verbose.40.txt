@@ -2,33 +2,44 @@
 
      Local content
        present, version 1.4.0
-     Retained because
-       Declared directly in axm.json
-     Native coverage
-       partial: Native locations were
-       not observed
+     Kept because   Declared directly in
+                    axm.json
+     Agent file checks
+       partial: Could not verify all
+       agent paths
      Runtime        not checked
      Scope          project
      Source
        https://registry.agentxm.ai
      Configured agents
        Claude Code and Codex
-     Native locations
-       no native location established
+     Agent paths    no paths confirmed
      Editing        unavailable
 
      Local name     code-review
      Type           skill
-     Source authority
-       registry
-     Desired        reached
-     Accepted       present (1.4.0)
-     Observed       present:
+     Source type    registry
+     Configured     yes
+     Lockfile entry
+       present (1.4.0)
+     Local files    present:
                     agent_extensions/
                     registry.agentxm.ai/
                     @acme/skills/
                     code-review
-     Coverage       Desired: complete;
-                    Accepted: complete;
-                    Observed: complete;
-                    Retention: complete
+     Coverage       Configuration:
+                    complete; Lockfile
+                    entry: complete;
+                    Local files:
+                    complete; Reasons to
+                    keep: complete
+
+          Claude Code
+          Status  current
+          Reason  The skill files match
+                  the source.
+
+          Codex
+          Status  needs attention
+          Reason  A required skill file
+                  is missing.

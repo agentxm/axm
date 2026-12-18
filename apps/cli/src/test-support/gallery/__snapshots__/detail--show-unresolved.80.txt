@@ -2,4 +2,4 @@
      No installed extension has that name
 
 Next
-     axm skills list   Inspect available local entries
+     axm skills list   List local extensions

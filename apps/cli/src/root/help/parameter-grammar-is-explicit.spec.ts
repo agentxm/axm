@@ -35,7 +35,7 @@ describe("Explicit parameter grammar", () => {
           ["disable", `Name or FQN of the ${noun.singular} to disable`],
           ["uninstall", `Name or glob of the ${noun.singular} to uninstall`],
           ["update", "Installed name or glob; omit to update all"],
-          ["show", "Exact local name or identity; repeated operands retain their order"],
+          ["show", "Exact local name or full extension name. Repeat to list several in order"],
         ]) {
           expect(
             files.get(`axm ${route} ${verb}`)?.args?.find(({ name }) => name === "name")

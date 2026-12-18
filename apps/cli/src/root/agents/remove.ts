@@ -38,7 +38,7 @@ const handleAgentsRemoveBody = Effect.fn("Agents.remove")(function* (args: Agent
   if (candidate._tag === "Unchanged") {
     yield* emitNoOpOutcome({
       planName: PLAN_NAME,
-      planDescription: `Remove ${args.ids.join(", ")} and clean up managed artifacts`,
+      planDescription: `Remove ${args.ids.join(", ")} and clean up files managed by AXM`,
       message: candidate.message,
     });
     return;
@@ -94,7 +94,7 @@ export const removeCommand = Command.make(
   withArgvTracking(removeConfig),
   withCommandCapabilities(previewableCapabilities("workspace")),
   Command.withDescription(
-    "Remove coding-agent membership and owned files; retain native MCP and Hook registrations",
+    "Remove agents and their AXM-managed files. Keep existing MCP and hook registrations",
   ),
   Command.withExamples([
     { command: "axm agents remove cursor", description: "Remove Cursor from this workspace" },

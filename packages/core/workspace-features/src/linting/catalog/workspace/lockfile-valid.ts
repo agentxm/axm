@@ -36,10 +36,7 @@ export const lockfileValidRule: AdvisoryRule<WorkspaceRuleContext> = {
       if (Result.isFailure(lockfileResult)) {
         if (lockfileResult.failure._tag === "LockfileDecodeError") {
           return lockfileResult.failure.issues.map((issue) =>
-            finding(
-              `The accepted external-resolution lockfile does not match the current schema: ${issue}`,
-              lockfilePath,
-            ),
+            finding(`The lockfile does not match the current schema. ${issue}`, lockfilePath),
           );
         }
         if (lockfileResult.failure._tag === "LockfileVersionUnsupported") {
@@ -48,14 +45,14 @@ export const lockfileValidRule: AdvisoryRule<WorkspaceRuleContext> = {
           const file = path.slice(Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1);
           return [
             finding(
-              `The accepted external-resolution lockfile uses version ${observedVersion}, but this AXM supports version ${supportedVersion}.`,
+              `The lockfile uses version ${observedVersion}. AXM expects version ${supportedVersion}.`,
               workspaceFileDisplayPath(context.subject.scope, file),
             ),
           ];
         }
         return [
           finding(
-            `The accepted external-resolution lockfile is unreadable: ${lockfileResult.failure._tag}`,
+            `AXM could not read the lockfile (${lockfileResult.failure._tag}).`,
             lockfilePath,
           ),
         ];
@@ -72,7 +69,7 @@ export const lockfileValidRule: AdvisoryRule<WorkspaceRuleContext> = {
         ) {
           return [
             finding(
-              "Accepted external-resolution state is missing for desired external content.",
+              "The lockfile required by the configured external extensions is missing.",
               lockfilePath,
             ),
           ];
@@ -96,7 +93,7 @@ export const lockfileValidRule: AdvisoryRule<WorkspaceRuleContext> = {
       )
         ? [
             finding(
-              "Accepted external-resolution state is missing for desired external content.",
+              "The lockfile required by the configured external extensions is missing.",
               lockfilePath,
             ),
           ]

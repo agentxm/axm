@@ -148,7 +148,7 @@ export const syncRecoveryIdentifiers = [
 
 export const SYNC_PLAN_NAME = "Sync workspace";
 export const SYNC_PLAN_DESCRIPTION =
-  "Workspace-wide materialization from settings and on-disk extension content";
+  "Sync workspace files with your settings and installed extensions";
 export const SYNC_PRESENTATION: OperationPresentation = {
   verb: { imperative: "sync", past: "Synced", gerund: "Syncing" },
   subject: { singular: "workspace item", plural: "workspace items" },
@@ -624,7 +624,7 @@ export const collectCleanupPlan: (args: {
       Effect.mapError((cause) =>
         syncRefused({
           category: "internal",
-          detail: "Cannot establish native output ownership",
+          detail: "Cannot determine who manages the agent files",
           cause,
         }),
       ),
@@ -673,7 +673,7 @@ export const collectCleanupPlan: (args: {
     Effect.mapError((cause) =>
       syncRefused({
         category: "conflict",
-        detail: "Cannot verify retained native outputs",
+        detail: "Cannot verify the agent files that would be kept",
         cause,
       }),
     ),
@@ -743,8 +743,8 @@ export const collectCleanupPlan: (args: {
           ...(result.warnings.length === 0 ? {} : { warnings: result.warnings }),
           message:
             removedPaths.length === 0
-              ? "Retained native entries required by remaining consumers or policy"
-              : `Removed ${count(removedPaths.length, "stale managed agent projection")}`,
+              ? "Kept entries required by other agents or workspace policy"
+              : `Removed ${count(removedPaths.length, "obsolete agent file")}`,
           artifact: {
             path: removedPaths[0] ?? previewPaths[0] ?? "stale managed agent projections",
             scope: location.scope,
@@ -858,7 +858,7 @@ export const collectHooksStep = Effect.fn("Sync.collectHooksStep")(function* (ar
           : yield* manager.configuredAgentOutcomes("current");
       return {
         result: "success",
-        message: "Reconciled managed native hook entries",
+        message: "Synced agent hook settings",
         artifact: {
           ...artifact,
           change: nativeObservation.nativeLocations?.some(isNativeMutation)
@@ -967,7 +967,7 @@ export const collectInstructionPlan = Effect.fn("Sync.collectInstructionPlan")(f
         Effect.mapError(args.adapter.toStepFailure),
         Effect.map((observation): JobStepResult => ({
           result: "success",
-          message: "Reconciled the managed Rules region",
+          message: "Synced the rules section managed by AXM",
           artifact: {
             ...artifact,
             ...(observation.nativeLocations === undefined
@@ -1212,7 +1212,7 @@ export const collectInstructionPlan = Effect.fn("Sync.collectInstructionPlan")(f
       Effect.mapError(args.adapter.toStepFailure),
       Effect.map((nativeLocations): JobStepResult => ({
         result: "success",
-        message: "Reconciled canonical instructions, aliases, and gitignore entries",
+        message: "Synced instruction files, links, and .gitignore entries",
         // Region rewrites are flagged in the preview only; a replaced
         // whole-file copy loses the edit outright, so it is also a warning.
         ...warningsField(replacedModifiedWarnings(instructionTargets)),
@@ -1410,7 +1410,7 @@ export const makeSyncPlan = <R>({
         toStepFailure: (failure) =>
           failure._tag === "StepFailure" ? failure : adapter.toStepFailure(failure),
         label: steps.map((step) => step.label).join("; "),
-        message: "Reconciled dependent workspace state",
+        message: "Synced related workspace changes",
         acceptedResolutions: acceptedWriter.withBatch,
         artifact: {
           path: artifacts[0]?.path ?? settingsDisplayPath(scope),

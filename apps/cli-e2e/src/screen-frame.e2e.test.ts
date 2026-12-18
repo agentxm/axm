@@ -23,7 +23,7 @@ const expectHistory = (text: string) => {
     previous = position;
   }
   expect(normalized).toContain("warning stayed whole");
-  expect(normalized).not.toContain("Finished resolving sources");
+  expect(normalized).not.toContain("Finished checking sources");
   expect(normalized).toContain("Frame result complete");
 };
 

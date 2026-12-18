@@ -468,7 +468,7 @@
           {
             "name": "update",
             "aliases": [],
-            "description": "Update selected extensions within their configured constraints. Exact pins stay fixed. Interactive updates offer to review deprecated extensions. An unchanged result covers only the selected resolution and intent. Use axm check for diagnostics and axm sync for reconciliation.",
+            "description": "Update extensions within their configured version ranges. Exact pins stay fixed. Interactive updates offer to review deprecated extensions. An unchanged result covers only the selected sources, versions, and settings. Use axm check --all to inspect local files and axm sync to restore managed files.",
             "arguments": [
               {
                 "name": "name",
@@ -501,7 +501,7 @@
                 "aliases": [],
                 "type": "boolean",
                 "required": false,
-                "description": "Reinstall the accepted resolution without overwriting local changes",
+                "description": "Reinstall from the lockfile without overwriting local changes",
                 "default": false
               },
               {
@@ -533,7 +533,7 @@
                 "aliases": [],
                 "type": "boolean",
                 "required": false,
-                "description": "Delete projected files even when modified since AXM wrote them (modified output)",
+                "description": "Delete files even if they changed since AXM wrote them (modified output)",
                 "default": false
               }
             ],
@@ -550,7 +550,7 @@
               },
               {
                 "command": "axm skills update --reinstall --preview",
-                "description": "Preview reacquisition of the locked content"
+                "description": "Preview reinstalling the locked version"
               }
             ],
             "subcommands": []
@@ -591,7 +591,7 @@
                 "aliases": [],
                 "type": "boolean",
                 "required": false,
-                "description": "Delete projected files even when modified since AXM wrote them (modified output)",
+                "description": "Delete files even if they changed since AXM wrote them (modified output)",
                 "default": false
               }
             ],
@@ -628,7 +628,7 @@
                 "aliases": [],
                 "type": "choice",
                 "required": false,
-                "description": "Show only skills observed by or configured for any of these coding agents",
+                "description": "Show only skills found in or configured for any of these coding agents",
                 "variadic": { "min": 0 },
                 "choices": [
                   { "value": "adal" },
@@ -718,14 +718,14 @@
           {
             "name": "show",
             "aliases": [],
-            "description": "Inspect local identities, edit owners, native placement, and retention",
+            "description": "See where extensions are installed, where to edit them, and what requires them",
             "arguments": [
               {
                 "name": "name",
                 "aliases": [],
                 "type": "string",
                 "required": false,
-                "description": "Exact local name or identity; repeated operands retain their order",
+                "description": "Exact local name or full extension name. Repeat to list several in order",
                 "variadic": { "min": 0 }
               }
             ],
@@ -760,7 +760,7 @@
                 "aliases": [],
                 "type": "choice",
                 "required": false,
-                "description": "Filter displayed agent outcomes while retaining ownership and retention facts",
+                "description": "Filter agent status and still show who manages each extension and what requires it",
                 "variadic": { "min": 0 },
                 "choices": [
                   { "value": "adal" },
@@ -837,7 +837,7 @@
             "examples": [
               {
                 "command": "axm skills show review --json",
-                "description": "Inspect an exact local subject"
+                "description": "Inspect one local extension"
               },
               {
                 "command": "axm skills show --all --json",
@@ -845,7 +845,7 @@
               },
               {
                 "command": "axm skills show --path AGENTS.md --json",
-                "description": "Explain known ownership units at a local path"
+                "description": "Show what AXM manages at this path"
               }
             ],
             "subcommands": []
@@ -853,14 +853,14 @@
           {
             "name": "check",
             "aliases": [],
-            "description": "Assess selected local compatibility, ownership, lint, and convergence without repair or acquisition",
+            "description": "Check compatibility, ownership, lint, and workspace sync (convergence) without downloading or changing files",
             "arguments": [
               {
                 "name": "name",
                 "aliases": [],
                 "type": "string",
                 "required": false,
-                "description": "Exact local name or identity; repeated operands retain their order",
+                "description": "Exact local name or full extension name. Repeat to list several in order",
                 "variadic": { "min": 0 }
               }
             ],
@@ -895,7 +895,7 @@
                 "aliases": [],
                 "type": "choice",
                 "required": false,
-                "description": "Filter displayed agent outcomes while retaining ownership and retention facts",
+                "description": "Filter agent status and still show who manages each extension and what requires it",
                 "variadic": { "min": 0 },
                 "choices": [
                   { "value": "adal" },
@@ -972,14 +972,14 @@
                 "aliases": [],
                 "type": "string",
                 "required": false,
-                "description": "Comma-separated assessments: compatibility,ownership,lint,convergence; default: all"
+                "description": "Choose compatibility, ownership, lint, convergence. Separate with commas. Default is all"
               },
               {
                 "name": "strict",
                 "aliases": [],
                 "type": "boolean",
                 "required": false,
-                "description": "Fail the assessment on applicable warnings",
+                "description": "Treat applicable warnings as failures",
                 "default": false
               }
             ],
@@ -987,15 +987,15 @@
             "examples": [
               {
                 "command": "axm skills check review --json",
-                "description": "Assess an exact local subject and required contributors"
+                "description": "Check a local extension and its contributors"
               },
               {
                 "command": "axm skills check --all --checks lint --strict",
-                "description": "Assess local lint; warnings fail the verdict"
+                "description": "Run local lint checks and fail on warnings"
               },
               {
                 "command": "axm skills check --path AGENTS.md --json",
-                "description": "Assess known local owners of a path"
+                "description": "Check extensions that manage this path"
               }
             ],
             "subcommands": []
@@ -1094,7 +1094,7 @@
                 "aliases": [],
                 "type": "boolean",
                 "required": false,
-                "description": "Delete projected files even when modified since AXM wrote them (modified output)",
+                "description": "Delete files even if they changed since AXM wrote them (modified output)",
                 "default": false
               }
             ],
@@ -1315,7 +1315,7 @@
                 "aliases": [],
                 "type": "boolean",
                 "required": false,
-                "description": "Enable and materialize a newly imported extension",
+                "description": "Enable and sync a newly imported extension",
                 "default": false
               },
               {
@@ -1633,7 +1633,7 @@
           {
             "name": "update",
             "aliases": [],
-            "description": "Update selected extensions within their configured constraints. Exact pins stay fixed. Interactive updates offer to review deprecated extensions. An unchanged result covers only the selected resolution and intent. Use axm check for diagnostics and axm sync for reconciliation.",
+            "description": "Update extensions within their configured version ranges. Exact pins stay fixed. Interactive updates offer to review deprecated extensions. An unchanged result covers only the selected sources, versions, and settings. Use axm check --all to inspect local files and axm sync to restore managed files.",
             "arguments": [
               {
                 "name": "name",
@@ -1666,7 +1666,7 @@
                 "aliases": [],
                 "type": "boolean",
                 "required": false,
-                "description": "Reinstall the accepted resolution without overwriting local changes",
+                "description": "Reinstall from the lockfile without overwriting local changes",
                 "default": false
               },
               {
@@ -1698,7 +1698,7 @@
                 "aliases": [],
                 "type": "boolean",
                 "required": false,
-                "description": "Delete projected files even when modified since AXM wrote them (modified output)",
+                "description": "Delete files even if they changed since AXM wrote them (modified output)",
                 "default": false
               }
             ],
@@ -1715,7 +1715,7 @@
               },
               {
                 "command": "axm mcps update --reinstall --preview",
-                "description": "Preview reacquisition of the locked content"
+                "description": "Preview reinstalling the locked version"
               }
             ],
             "subcommands": []
@@ -1756,7 +1756,7 @@
                 "aliases": [],
                 "type": "boolean",
                 "required": false,
-                "description": "Delete projected files even when modified since AXM wrote them (modified output)",
+                "description": "Delete files even if they changed since AXM wrote them (modified output)",
                 "default": false
               }
             ],
@@ -1793,7 +1793,7 @@
                 "aliases": [],
                 "type": "choice",
                 "required": false,
-                "description": "Show only MCP servers observed by or configured for any of these coding agents",
+                "description": "Show only MCP servers found in or configured for any of these coding agents",
                 "variadic": { "min": 0 },
                 "choices": [
                   { "value": "adal" },
@@ -1883,14 +1883,14 @@
           {
             "name": "show",
             "aliases": [],
-            "description": "Inspect local identities, edit owners, native placement, and retention",
+            "description": "See where extensions are installed, where to edit them, and what requires them",
             "arguments": [
               {
                 "name": "name",
                 "aliases": [],
                 "type": "string",
                 "required": false,
-                "description": "Exact local name or identity; repeated operands retain their order",
+                "description": "Exact local name or full extension name. Repeat to list several in order",
                 "variadic": { "min": 0 }
               }
             ],
@@ -1925,7 +1925,7 @@
                 "aliases": [],
                 "type": "choice",
                 "required": false,
-                "description": "Filter displayed agent outcomes while retaining ownership and retention facts",
+                "description": "Filter agent status and still show who manages each extension and what requires it",
                 "variadic": { "min": 0 },
                 "choices": [
                   { "value": "adal" },
@@ -2002,7 +2002,7 @@
             "examples": [
               {
                 "command": "axm mcps show review --json",
-                "description": "Inspect an exact local subject"
+                "description": "Inspect one local extension"
               },
               {
                 "command": "axm mcps show --all --json",
@@ -2010,7 +2010,7 @@
               },
               {
                 "command": "axm mcps show --path AGENTS.md --json",
-                "description": "Explain known ownership units at a local path"
+                "description": "Show what AXM manages at this path"
               }
             ],
             "subcommands": []
@@ -2018,14 +2018,14 @@
           {
             "name": "check",
             "aliases": [],
-            "description": "Assess selected local compatibility, ownership, lint, and convergence without repair or acquisition",
+            "description": "Check compatibility, ownership, lint, and workspace sync (convergence) without downloading or changing files",
             "arguments": [
               {
                 "name": "name",
                 "aliases": [],
                 "type": "string",
                 "required": false,
-                "description": "Exact local name or identity; repeated operands retain their order",
+                "description": "Exact local name or full extension name. Repeat to list several in order",
                 "variadic": { "min": 0 }
               }
             ],
@@ -2060,7 +2060,7 @@
                 "aliases": [],
                 "type": "choice",
                 "required": false,
-                "description": "Filter displayed agent outcomes while retaining ownership and retention facts",
+                "description": "Filter agent status and still show who manages each extension and what requires it",
                 "variadic": { "min": 0 },
                 "choices": [
                   { "value": "adal" },
@@ -2137,14 +2137,14 @@
                 "aliases": [],
                 "type": "string",
                 "required": false,
-                "description": "Comma-separated assessments: compatibility,ownership,lint,convergence; default: all"
+                "description": "Choose compatibility, ownership, lint, convergence. Separate with commas. Default is all"
               },
               {
                 "name": "strict",
                 "aliases": [],
                 "type": "boolean",
                 "required": false,
-                "description": "Fail the assessment on applicable warnings",
+                "description": "Treat applicable warnings as failures",
                 "default": false
               }
             ],
@@ -2152,15 +2152,15 @@
             "examples": [
               {
                 "command": "axm mcps check review --json",
-                "description": "Assess an exact local subject and required contributors"
+                "description": "Check a local extension and its contributors"
               },
               {
                 "command": "axm mcps check --all --checks lint --strict",
-                "description": "Assess local lint; warnings fail the verdict"
+                "description": "Run local lint checks and fail on warnings"
               },
               {
                 "command": "axm mcps check --path AGENTS.md --json",
-                "description": "Assess known local owners of a path"
+                "description": "Check extensions that manage this path"
               }
             ],
             "subcommands": []
@@ -2259,7 +2259,7 @@
                 "aliases": [],
                 "type": "boolean",
                 "required": false,
-                "description": "Delete projected files even when modified since AXM wrote them (modified output)",
+                "description": "Delete files even if they changed since AXM wrote them (modified output)",
                 "default": false
               }
             ],
@@ -2529,7 +2529,7 @@
                 "aliases": [],
                 "type": "boolean",
                 "required": false,
-                "description": "Enable and materialize the imported MCP package",
+                "description": "Enable and sync the imported MCP package",
                 "default": false
               },
               {
@@ -2813,7 +2813,7 @@
           {
             "name": "update",
             "aliases": [],
-            "description": "Update selected extensions within their configured constraints. Exact pins stay fixed. Interactive updates offer to review deprecated extensions. An unchanged result covers only the selected resolution and intent. Use axm check for diagnostics and axm sync for reconciliation.",
+            "description": "Update extensions within their configured version ranges. Exact pins stay fixed. Interactive updates offer to review deprecated extensions. An unchanged result covers only the selected sources, versions, and settings. Use axm check --all to inspect local files and axm sync to restore managed files.",
             "arguments": [
               {
                 "name": "name",
@@ -2846,7 +2846,7 @@
                 "aliases": [],
                 "type": "boolean",
                 "required": false,
-                "description": "Reinstall the accepted resolution without overwriting local changes",
+                "description": "Reinstall from the lockfile without overwriting local changes",
                 "default": false
               },
               {
@@ -2878,7 +2878,7 @@
                 "aliases": [],
                 "type": "boolean",
                 "required": false,
-                "description": "Delete projected files even when modified since AXM wrote them (modified output)",
+                "description": "Delete files even if they changed since AXM wrote them (modified output)",
                 "default": false
               }
             ],
@@ -2895,7 +2895,7 @@
               },
               {
                 "command": "axm subagents update --reinstall --preview",
-                "description": "Preview reacquisition of the locked content"
+                "description": "Preview reinstalling the locked version"
               }
             ],
             "subcommands": []
@@ -2936,7 +2936,7 @@
                 "aliases": [],
                 "type": "boolean",
                 "required": false,
-                "description": "Delete projected files even when modified since AXM wrote them (modified output)",
+                "description": "Delete files even if they changed since AXM wrote them (modified output)",
                 "default": false
               }
             ],
@@ -2973,7 +2973,7 @@
                 "aliases": [],
                 "type": "choice",
                 "required": false,
-                "description": "Show only subagents observed by or configured for any of these coding agents",
+                "description": "Show only subagents found in or configured for any of these coding agents",
                 "variadic": { "min": 0 },
                 "choices": [
                   { "value": "adal" },
@@ -3070,7 +3070,7 @@
                 "aliases": [],
                 "type": "string",
                 "required": false,
-                "description": "Exact local name or identity; repeated operands retain their order",
+                "description": "Exact local name or full extension name. Repeat to list several in order",
                 "variadic": { "min": 0 }
               }
             ],
@@ -3105,7 +3105,7 @@
                 "aliases": [],
                 "type": "choice",
                 "required": false,
-                "description": "Filter displayed agent outcomes while retaining ownership and retention facts",
+                "description": "Filter agent status and still show who manages each extension and what requires it",
                 "variadic": { "min": 0 },
                 "choices": [
                   { "value": "adal" },
@@ -3274,14 +3274,14 @@
           {
             "name": "check",
             "aliases": [],
-            "description": "Assess selected local compatibility, ownership, lint, and convergence without repair or acquisition",
+            "description": "Check compatibility, ownership, lint, and workspace sync (convergence) without downloading or changing files",
             "arguments": [
               {
                 "name": "name",
                 "aliases": [],
                 "type": "string",
                 "required": false,
-                "description": "Exact local name or identity; repeated operands retain their order",
+                "description": "Exact local name or full extension name. Repeat to list several in order",
                 "variadic": { "min": 0 }
               }
             ],
@@ -3316,7 +3316,7 @@
                 "aliases": [],
                 "type": "choice",
                 "required": false,
-                "description": "Filter displayed agent outcomes while retaining ownership and retention facts",
+                "description": "Filter agent status and still show who manages each extension and what requires it",
                 "variadic": { "min": 0 },
                 "choices": [
                   { "value": "adal" },
@@ -3393,14 +3393,14 @@
                 "aliases": [],
                 "type": "string",
                 "required": false,
-                "description": "Comma-separated assessments: compatibility,ownership,lint,convergence; default: all"
+                "description": "Choose compatibility, ownership, lint, convergence. Separate with commas. Default is all"
               },
               {
                 "name": "strict",
                 "aliases": [],
                 "type": "boolean",
                 "required": false,
-                "description": "Fail the assessment on applicable warnings",
+                "description": "Treat applicable warnings as failures",
                 "default": false
               }
             ],
@@ -3408,15 +3408,15 @@
             "examples": [
               {
                 "command": "axm subagents check review --json",
-                "description": "Assess an exact local subject and required contributors"
+                "description": "Check a local extension and its contributors"
               },
               {
                 "command": "axm subagents check --all --checks lint --strict",
-                "description": "Assess local lint; warnings fail the verdict"
+                "description": "Run local lint checks and fail on warnings"
               },
               {
                 "command": "axm subagents check --path AGENTS.md --json",
-                "description": "Assess known local owners of a path"
+                "description": "Check extensions that manage this path"
               }
             ],
             "subcommands": []
@@ -3515,7 +3515,7 @@
                 "aliases": [],
                 "type": "boolean",
                 "required": false,
-                "description": "Delete projected files even when modified since AXM wrote them (modified output)",
+                "description": "Delete files even if they changed since AXM wrote them (modified output)",
                 "default": false
               }
             ],
@@ -3609,7 +3609,7 @@
                 "aliases": [],
                 "type": "boolean",
                 "required": false,
-                "description": "Enable and materialize a newly imported extension",
+                "description": "Enable and sync a newly imported extension",
                 "default": false
               },
               {
@@ -3959,7 +3959,7 @@
           {
             "name": "update",
             "aliases": [],
-            "description": "Update selected extensions within their configured constraints. Exact pins stay fixed. Interactive updates offer to review deprecated extensions. An unchanged result covers only the selected resolution and intent. Use axm check for diagnostics and axm sync for reconciliation.",
+            "description": "Update extensions within their configured version ranges. Exact pins stay fixed. Interactive updates offer to review deprecated extensions. An unchanged result covers only the selected sources, versions, and settings. Use axm check --all to inspect local files and axm sync to restore managed files.",
             "arguments": [
               {
                 "name": "name",
@@ -3992,7 +3992,7 @@
                 "aliases": [],
                 "type": "boolean",
                 "required": false,
-                "description": "Reinstall the accepted resolution without overwriting local changes",
+                "description": "Reinstall from the lockfile without overwriting local changes",
                 "default": false
               },
               {
@@ -4024,7 +4024,7 @@
                 "aliases": [],
                 "type": "boolean",
                 "required": false,
-                "description": "Delete projected files even when modified since AXM wrote them (modified output)",
+                "description": "Delete files even if they changed since AXM wrote them (modified output)",
                 "default": false
               }
             ],
@@ -4041,7 +4041,7 @@
               },
               {
                 "command": "axm rules update --reinstall --preview",
-                "description": "Preview reacquisition of the locked content"
+                "description": "Preview reinstalling the locked version"
               }
             ],
             "subcommands": []
@@ -4082,7 +4082,7 @@
                 "aliases": [],
                 "type": "boolean",
                 "required": false,
-                "description": "Delete projected files even when modified since AXM wrote them (modified output)",
+                "description": "Delete files even if they changed since AXM wrote them (modified output)",
                 "default": false
               }
             ],
@@ -4119,7 +4119,7 @@
                 "aliases": [],
                 "type": "choice",
                 "required": false,
-                "description": "Show only rules observed by or configured for any of these coding agents",
+                "description": "Show only rules found in or configured for any of these coding agents",
                 "variadic": { "min": 0 },
                 "choices": [
                   { "value": "adal" },
@@ -4206,14 +4206,14 @@
           {
             "name": "show",
             "aliases": [],
-            "description": "Inspect local identities, edit owners, native placement, and retention",
+            "description": "See where extensions are installed, where to edit them, and what requires them",
             "arguments": [
               {
                 "name": "name",
                 "aliases": [],
                 "type": "string",
                 "required": false,
-                "description": "Exact local name or identity; repeated operands retain their order",
+                "description": "Exact local name or full extension name. Repeat to list several in order",
                 "variadic": { "min": 0 }
               }
             ],
@@ -4248,7 +4248,7 @@
                 "aliases": [],
                 "type": "choice",
                 "required": false,
-                "description": "Filter displayed agent outcomes while retaining ownership and retention facts",
+                "description": "Filter agent status and still show who manages each extension and what requires it",
                 "variadic": { "min": 0 },
                 "choices": [
                   { "value": "adal" },
@@ -4325,7 +4325,7 @@
             "examples": [
               {
                 "command": "axm rules show review --json",
-                "description": "Inspect an exact local subject"
+                "description": "Inspect one local extension"
               },
               {
                 "command": "axm rules show --all --json",
@@ -4333,7 +4333,7 @@
               },
               {
                 "command": "axm rules show --path AGENTS.md --json",
-                "description": "Explain known ownership units at a local path"
+                "description": "Show what AXM manages at this path"
               }
             ],
             "subcommands": []
@@ -4341,14 +4341,14 @@
           {
             "name": "check",
             "aliases": [],
-            "description": "Assess selected local compatibility, ownership, lint, and convergence without repair or acquisition",
+            "description": "Check compatibility, ownership, lint, and workspace sync (convergence) without downloading or changing files",
             "arguments": [
               {
                 "name": "name",
                 "aliases": [],
                 "type": "string",
                 "required": false,
-                "description": "Exact local name or identity; repeated operands retain their order",
+                "description": "Exact local name or full extension name. Repeat to list several in order",
                 "variadic": { "min": 0 }
               }
             ],
@@ -4383,7 +4383,7 @@
                 "aliases": [],
                 "type": "choice",
                 "required": false,
-                "description": "Filter displayed agent outcomes while retaining ownership and retention facts",
+                "description": "Filter agent status and still show who manages each extension and what requires it",
                 "variadic": { "min": 0 },
                 "choices": [
                   { "value": "adal" },
@@ -4460,14 +4460,14 @@
                 "aliases": [],
                 "type": "string",
                 "required": false,
-                "description": "Comma-separated assessments: compatibility,ownership,lint,convergence; default: all"
+                "description": "Choose compatibility, ownership, lint, convergence. Separate with commas. Default is all"
               },
               {
                 "name": "strict",
                 "aliases": [],
                 "type": "boolean",
                 "required": false,
-                "description": "Fail the assessment on applicable warnings",
+                "description": "Treat applicable warnings as failures",
                 "default": false
               }
             ],
@@ -4475,15 +4475,15 @@
             "examples": [
               {
                 "command": "axm rules check review --json",
-                "description": "Assess an exact local subject and required contributors"
+                "description": "Check a local extension and its contributors"
               },
               {
                 "command": "axm rules check --all --checks lint --strict",
-                "description": "Assess local lint; warnings fail the verdict"
+                "description": "Run local lint checks and fail on warnings"
               },
               {
                 "command": "axm rules check --path AGENTS.md --json",
-                "description": "Assess known local owners of a path"
+                "description": "Check extensions that manage this path"
               }
             ],
             "subcommands": []
@@ -4582,7 +4582,7 @@
                 "aliases": [],
                 "type": "boolean",
                 "required": false,
-                "description": "Delete projected files even when modified since AXM wrote them (modified output)",
+                "description": "Delete files even if they changed since AXM wrote them (modified output)",
                 "default": false
               }
             ],
@@ -4916,7 +4916,7 @@
           {
             "name": "update",
             "aliases": [],
-            "description": "Update selected extensions within their configured constraints. Exact pins stay fixed. Interactive updates offer to review deprecated extensions. An unchanged result covers only the selected resolution and intent. Use axm check for diagnostics and axm sync for reconciliation.",
+            "description": "Update extensions within their configured version ranges. Exact pins stay fixed. Interactive updates offer to review deprecated extensions. An unchanged result covers only the selected sources, versions, and settings. Use axm check --all to inspect local files and axm sync to restore managed files.",
             "arguments": [
               {
                 "name": "name",
@@ -4949,7 +4949,7 @@
                 "aliases": [],
                 "type": "boolean",
                 "required": false,
-                "description": "Reinstall the accepted resolution without overwriting local changes",
+                "description": "Reinstall from the lockfile without overwriting local changes",
                 "default": false
               },
               {
@@ -4981,7 +4981,7 @@
                 "aliases": [],
                 "type": "boolean",
                 "required": false,
-                "description": "Delete projected files even when modified since AXM wrote them (modified output)",
+                "description": "Delete files even if they changed since AXM wrote them (modified output)",
                 "default": false
               }
             ],
@@ -4998,7 +4998,7 @@
               },
               {
                 "command": "axm hooks update --reinstall --preview",
-                "description": "Preview reacquisition of the locked content"
+                "description": "Preview reinstalling the locked version"
               }
             ],
             "subcommands": []
@@ -5039,7 +5039,7 @@
                 "aliases": [],
                 "type": "boolean",
                 "required": false,
-                "description": "Delete projected files even when modified since AXM wrote them (modified output)",
+                "description": "Delete files even if they changed since AXM wrote them (modified output)",
                 "default": false
               }
             ],
@@ -5076,7 +5076,7 @@
                 "aliases": [],
                 "type": "choice",
                 "required": false,
-                "description": "Show only hook extensions observed by or configured for any of these coding agents",
+                "description": "Show only hook extensions found in or configured for any of these coding agents",
                 "variadic": { "min": 0 },
                 "choices": [
                   { "value": "adal" },
@@ -5166,14 +5166,14 @@
           {
             "name": "show",
             "aliases": [],
-            "description": "Inspect local identities, edit owners, native placement, and retention",
+            "description": "See where extensions are installed, where to edit them, and what requires them",
             "arguments": [
               {
                 "name": "name",
                 "aliases": [],
                 "type": "string",
                 "required": false,
-                "description": "Exact local name or identity; repeated operands retain their order",
+                "description": "Exact local name or full extension name. Repeat to list several in order",
                 "variadic": { "min": 0 }
               }
             ],
@@ -5208,7 +5208,7 @@
                 "aliases": [],
                 "type": "choice",
                 "required": false,
-                "description": "Filter displayed agent outcomes while retaining ownership and retention facts",
+                "description": "Filter agent status and still show who manages each extension and what requires it",
                 "variadic": { "min": 0 },
                 "choices": [
                   { "value": "adal" },
@@ -5285,7 +5285,7 @@
             "examples": [
               {
                 "command": "axm hooks show review --json",
-                "description": "Inspect an exact local subject"
+                "description": "Inspect one local extension"
               },
               {
                 "command": "axm hooks show --all --json",
@@ -5293,7 +5293,7 @@
               },
               {
                 "command": "axm hooks show --path AGENTS.md --json",
-                "description": "Explain known ownership units at a local path"
+                "description": "Show what AXM manages at this path"
               }
             ],
             "subcommands": []
@@ -5301,14 +5301,14 @@
           {
             "name": "check",
             "aliases": [],
-            "description": "Assess selected local compatibility, ownership, lint, and convergence without repair or acquisition",
+            "description": "Check compatibility, ownership, lint, and workspace sync (convergence) without downloading or changing files",
             "arguments": [
               {
                 "name": "name",
                 "aliases": [],
                 "type": "string",
                 "required": false,
-                "description": "Exact local name or identity; repeated operands retain their order",
+                "description": "Exact local name or full extension name. Repeat to list several in order",
                 "variadic": { "min": 0 }
               }
             ],
@@ -5343,7 +5343,7 @@
                 "aliases": [],
                 "type": "choice",
                 "required": false,
-                "description": "Filter displayed agent outcomes while retaining ownership and retention facts",
+                "description": "Filter agent status and still show who manages each extension and what requires it",
                 "variadic": { "min": 0 },
                 "choices": [
                   { "value": "adal" },
@@ -5420,14 +5420,14 @@
                 "aliases": [],
                 "type": "string",
                 "required": false,
-                "description": "Comma-separated assessments: compatibility,ownership,lint,convergence; default: all"
+                "description": "Choose compatibility, ownership, lint, convergence. Separate with commas. Default is all"
               },
               {
                 "name": "strict",
                 "aliases": [],
                 "type": "boolean",
                 "required": false,
-                "description": "Fail the assessment on applicable warnings",
+                "description": "Treat applicable warnings as failures",
                 "default": false
               }
             ],
@@ -5435,15 +5435,15 @@
             "examples": [
               {
                 "command": "axm hooks check review --json",
-                "description": "Assess an exact local subject and required contributors"
+                "description": "Check a local extension and its contributors"
               },
               {
                 "command": "axm hooks check --all --checks lint --strict",
-                "description": "Assess local lint; warnings fail the verdict"
+                "description": "Run local lint checks and fail on warnings"
               },
               {
                 "command": "axm hooks check --path AGENTS.md --json",
-                "description": "Assess known local owners of a path"
+                "description": "Check extensions that manage this path"
               }
             ],
             "subcommands": []
@@ -5545,7 +5545,7 @@
                 "aliases": [],
                 "type": "boolean",
                 "required": false,
-                "description": "Delete projected files even when modified since AXM wrote them (modified output)",
+                "description": "Delete files even if they changed since AXM wrote them (modified output)",
                 "default": false
               }
             ],
@@ -6139,7 +6139,7 @@
           {
             "name": "update",
             "aliases": [],
-            "description": "Update selected extensions within their configured constraints. Exact pins stay fixed. Interactive updates offer to review deprecated extensions. An unchanged result covers only the selected resolution and intent. Use axm check for diagnostics and axm sync for reconciliation.",
+            "description": "Update extensions within their configured version ranges. Exact pins stay fixed. Interactive updates offer to review deprecated extensions. An unchanged result covers only the selected sources, versions, and settings. Use axm check --all to inspect local files and axm sync to restore managed files.",
             "arguments": [
               {
                 "name": "name",
@@ -6172,7 +6172,7 @@
                 "aliases": [],
                 "type": "boolean",
                 "required": false,
-                "description": "Reinstall the accepted resolution without overwriting local changes",
+                "description": "Reinstall from the lockfile without overwriting local changes",
                 "default": false
               },
               {
@@ -6204,7 +6204,7 @@
                 "aliases": [],
                 "type": "boolean",
                 "required": false,
-                "description": "Delete projected files even when modified since AXM wrote them (modified output)",
+                "description": "Delete files even if they changed since AXM wrote them (modified output)",
                 "default": false
               }
             ],
@@ -6224,7 +6224,7 @@
               },
               {
                 "command": "axm knowledge update --reinstall --preview",
-                "description": "Preview reacquisition of the locked content"
+                "description": "Preview reinstalling the locked version"
               }
             ],
             "subcommands": []
@@ -6265,7 +6265,7 @@
                 "aliases": [],
                 "type": "boolean",
                 "required": false,
-                "description": "Delete projected files even when modified since AXM wrote them (modified output)",
+                "description": "Delete files even if they changed since AXM wrote them (modified output)",
                 "default": false
               }
             ],
@@ -6302,7 +6302,7 @@
                 "aliases": [],
                 "type": "choice",
                 "required": false,
-                "description": "Show only knowledge bundles observed by or configured for any of these coding agents",
+                "description": "Show only knowledge bundles found in or configured for any of these coding agents",
                 "variadic": { "min": 0 },
                 "choices": [
                   { "value": "adal" },
@@ -6395,14 +6395,14 @@
           {
             "name": "show",
             "aliases": [],
-            "description": "Inspect local identities, edit owners, native placement, and retention",
+            "description": "See where extensions are installed, where to edit them, and what requires them",
             "arguments": [
               {
                 "name": "name",
                 "aliases": [],
                 "type": "string",
                 "required": false,
-                "description": "Exact local name or identity; repeated operands retain their order",
+                "description": "Exact local name or full extension name. Repeat to list several in order",
                 "variadic": { "min": 0 }
               }
             ],
@@ -6437,7 +6437,7 @@
                 "aliases": [],
                 "type": "choice",
                 "required": false,
-                "description": "Filter displayed agent outcomes while retaining ownership and retention facts",
+                "description": "Filter agent status and still show who manages each extension and what requires it",
                 "variadic": { "min": 0 },
                 "choices": [
                   { "value": "adal" },
@@ -6514,7 +6514,7 @@
             "examples": [
               {
                 "command": "axm knowledge show review --json",
-                "description": "Inspect an exact local subject"
+                "description": "Inspect one local extension"
               },
               {
                 "command": "axm knowledge show --all --json",
@@ -6522,7 +6522,7 @@
               },
               {
                 "command": "axm knowledge show --path AGENTS.md --json",
-                "description": "Explain known ownership units at a local path"
+                "description": "Show what AXM manages at this path"
               }
             ],
             "subcommands": []
@@ -6530,14 +6530,14 @@
           {
             "name": "check",
             "aliases": [],
-            "description": "Assess selected local compatibility, ownership, lint, and convergence without repair or acquisition",
+            "description": "Check compatibility, ownership, lint, and workspace sync (convergence) without downloading or changing files",
             "arguments": [
               {
                 "name": "name",
                 "aliases": [],
                 "type": "string",
                 "required": false,
-                "description": "Exact local name or identity; repeated operands retain their order",
+                "description": "Exact local name or full extension name. Repeat to list several in order",
                 "variadic": { "min": 0 }
               }
             ],
@@ -6572,7 +6572,7 @@
                 "aliases": [],
                 "type": "choice",
                 "required": false,
-                "description": "Filter displayed agent outcomes while retaining ownership and retention facts",
+                "description": "Filter agent status and still show who manages each extension and what requires it",
                 "variadic": { "min": 0 },
                 "choices": [
                   { "value": "adal" },
@@ -6649,14 +6649,14 @@
                 "aliases": [],
                 "type": "string",
                 "required": false,
-                "description": "Comma-separated assessments: compatibility,ownership,lint,convergence; default: all"
+                "description": "Choose compatibility, ownership, lint, convergence. Separate with commas. Default is all"
               },
               {
                 "name": "strict",
                 "aliases": [],
                 "type": "boolean",
                 "required": false,
-                "description": "Fail the assessment on applicable warnings",
+                "description": "Treat applicable warnings as failures",
                 "default": false
               }
             ],
@@ -6664,15 +6664,15 @@
             "examples": [
               {
                 "command": "axm knowledge check review --json",
-                "description": "Assess an exact local subject and required contributors"
+                "description": "Check a local extension and its contributors"
               },
               {
                 "command": "axm knowledge check --all --checks lint --strict",
-                "description": "Assess local lint; warnings fail the verdict"
+                "description": "Run local lint checks and fail on warnings"
               },
               {
                 "command": "axm knowledge check --path AGENTS.md --json",
-                "description": "Assess known local owners of a path"
+                "description": "Check extensions that manage this path"
               }
             ],
             "subcommands": []
@@ -6774,7 +6774,7 @@
                 "aliases": [],
                 "type": "boolean",
                 "required": false,
-                "description": "Delete projected files even when modified since AXM wrote them (modified output)",
+                "description": "Delete files even if they changed since AXM wrote them (modified output)",
                 "default": false
               }
             ],
@@ -7473,7 +7473,7 @@
           {
             "name": "update",
             "aliases": [],
-            "description": "Update selected extensions within their configured constraints. Exact pins stay fixed. Interactive updates offer to review deprecated extensions. An unchanged result covers only the selected resolution and intent. Use axm check for diagnostics and axm sync for reconciliation.",
+            "description": "Update extensions within their configured version ranges. Exact pins stay fixed. Interactive updates offer to review deprecated extensions. An unchanged result covers only the selected sources, versions, and settings. Use axm check --all to inspect local files and axm sync to restore managed files.",
             "arguments": [
               {
                 "name": "name",
@@ -7506,7 +7506,7 @@
                 "aliases": [],
                 "type": "boolean",
                 "required": false,
-                "description": "Reinstall the accepted resolution without overwriting local changes",
+                "description": "Reinstall from the lockfile without overwriting local changes",
                 "default": false
               },
               {
@@ -7538,7 +7538,7 @@
                 "aliases": [],
                 "type": "boolean",
                 "required": false,
-                "description": "Delete projected files even when modified since AXM wrote them (modified output)",
+                "description": "Delete files even if they changed since AXM wrote them (modified output)",
                 "default": false
               }
             ],
@@ -7555,7 +7555,7 @@
               },
               {
                 "command": "axm packs update --reinstall --preview",
-                "description": "Preview reacquisition of the locked content"
+                "description": "Preview reinstalling the locked version"
               }
             ],
             "subcommands": []
@@ -7596,7 +7596,7 @@
                 "aliases": [],
                 "type": "boolean",
                 "required": false,
-                "description": "Delete projected files even when modified since AXM wrote them (modified output)",
+                "description": "Delete files even if they changed since AXM wrote them (modified output)",
                 "default": false
               }
             ],
@@ -7633,7 +7633,7 @@
                 "aliases": [],
                 "type": "choice",
                 "required": false,
-                "description": "Show only packs observed by or configured for any of these coding agents",
+                "description": "Show only packs found in or configured for any of these coding agents",
                 "variadic": { "min": 0 },
                 "choices": [
                   { "value": "adal" },
@@ -7720,14 +7720,14 @@
           {
             "name": "show",
             "aliases": [],
-            "description": "Inspect local identities, edit owners, native placement, and retention",
+            "description": "See where extensions are installed, where to edit them, and what requires them",
             "arguments": [
               {
                 "name": "name",
                 "aliases": [],
                 "type": "string",
                 "required": false,
-                "description": "Exact local name or identity; repeated operands retain their order",
+                "description": "Exact local name or full extension name. Repeat to list several in order",
                 "variadic": { "min": 0 }
               }
             ],
@@ -7762,7 +7762,7 @@
                 "aliases": [],
                 "type": "choice",
                 "required": false,
-                "description": "Filter displayed agent outcomes while retaining ownership and retention facts",
+                "description": "Filter agent status and still show who manages each extension and what requires it",
                 "variadic": { "min": 0 },
                 "choices": [
                   { "value": "adal" },
@@ -7839,7 +7839,7 @@
             "examples": [
               {
                 "command": "axm packs show review --json",
-                "description": "Inspect an exact local subject"
+                "description": "Inspect one local extension"
               },
               {
                 "command": "axm packs show --all --json",
@@ -7847,7 +7847,7 @@
               },
               {
                 "command": "axm packs show --path AGENTS.md --json",
-                "description": "Explain known ownership units at a local path"
+                "description": "Show what AXM manages at this path"
               }
             ],
             "subcommands": []
@@ -7855,14 +7855,14 @@
           {
             "name": "check",
             "aliases": [],
-            "description": "Assess selected local compatibility, ownership, lint, and convergence without repair or acquisition",
+            "description": "Check compatibility, ownership, lint, and workspace sync (convergence) without downloading or changing files",
             "arguments": [
               {
                 "name": "name",
                 "aliases": [],
                 "type": "string",
                 "required": false,
-                "description": "Exact local name or identity; repeated operands retain their order",
+                "description": "Exact local name or full extension name. Repeat to list several in order",
                 "variadic": { "min": 0 }
               }
             ],
@@ -7897,7 +7897,7 @@
                 "aliases": [],
                 "type": "choice",
                 "required": false,
-                "description": "Filter displayed agent outcomes while retaining ownership and retention facts",
+                "description": "Filter agent status and still show who manages each extension and what requires it",
                 "variadic": { "min": 0 },
                 "choices": [
                   { "value": "adal" },
@@ -7974,14 +7974,14 @@
                 "aliases": [],
                 "type": "string",
                 "required": false,
-                "description": "Comma-separated assessments: compatibility,ownership,lint,convergence; default: all"
+                "description": "Choose compatibility, ownership, lint, convergence. Separate with commas. Default is all"
               },
               {
                 "name": "strict",
                 "aliases": [],
                 "type": "boolean",
                 "required": false,
-                "description": "Fail the assessment on applicable warnings",
+                "description": "Treat applicable warnings as failures",
                 "default": false
               }
             ],
@@ -7989,15 +7989,15 @@
             "examples": [
               {
                 "command": "axm packs check review --json",
-                "description": "Assess an exact local subject and required contributors"
+                "description": "Check a local extension and its contributors"
               },
               {
                 "command": "axm packs check --all --checks lint --strict",
-                "description": "Assess local lint; warnings fail the verdict"
+                "description": "Run local lint checks and fail on warnings"
               },
               {
                 "command": "axm packs check --path AGENTS.md --json",
-                "description": "Assess known local owners of a path"
+                "description": "Check extensions that manage this path"
               }
             ],
             "subcommands": []
@@ -8096,7 +8096,7 @@
                 "aliases": [],
                 "type": "boolean",
                 "required": false,
-                "description": "Delete projected files even when modified since AXM wrote them (modified output)",
+                "description": "Delete files even if they changed since AXM wrote them (modified output)",
                 "default": false
               }
             ],
@@ -8597,7 +8597,7 @@
       {
         "name": "update",
         "aliases": [],
-        "description": "Update selected extensions within their configured constraints. Exact pins stay fixed. Interactive updates offer to review deprecated extensions. An unchanged result covers only the selected resolution and intent. Use axm check for diagnostics and axm sync for reconciliation.",
+        "description": "Update extensions within their configured version ranges. Exact pins stay fixed. Interactive updates offer to review deprecated extensions. An unchanged result covers only the selected sources, versions, and settings. Use axm check --all to inspect local files and axm sync to restore managed files.",
         "arguments": [
           {
             "name": "extension",
@@ -8622,7 +8622,7 @@
             "aliases": [],
             "type": "boolean",
             "required": false,
-            "description": "Reinstall the accepted resolution without overwriting local changes",
+            "description": "Reinstall from the lockfile without overwriting local changes",
             "default": false
           },
           {
@@ -8654,7 +8654,7 @@
             "aliases": [],
             "type": "boolean",
             "required": false,
-            "description": "Delete projected files even when modified since AXM wrote them (modified output)",
+            "description": "Delete files even if they changed since AXM wrote them (modified output)",
             "default": false
           }
         ],
@@ -8719,7 +8719,7 @@
             "aliases": [],
             "type": "boolean",
             "required": false,
-            "description": "Delete projected files even when modified since AXM wrote them (modified output)",
+            "description": "Delete files even if they changed since AXM wrote them (modified output)",
             "default": false
           }
         ],
@@ -8837,7 +8837,7 @@
             "aliases": [],
             "type": "boolean",
             "required": false,
-            "description": "Delete projected files even when modified since AXM wrote them (modified output)",
+            "description": "Delete files even if they changed since AXM wrote them (modified output)",
             "default": false
           }
         ],
@@ -8944,7 +8944,7 @@
             "aliases": [],
             "type": "boolean",
             "required": false,
-            "description": "Group the human inventory by contributing pack and direct declaration",
+            "description": "Group extensions by pack and list direct installs separately",
             "default": false
           },
           {
@@ -9014,14 +9014,14 @@
       {
         "name": "show",
         "aliases": [],
-        "description": "Inspect local identities, edit owners, native placement, and retention",
+        "description": "See where extensions are installed, where to edit them, and what requires them",
         "arguments": [
           {
             "name": "name",
             "aliases": [],
             "type": "string",
             "required": false,
-            "description": "Exact local name or identity; repeated operands retain their order",
+            "description": "Exact local name or full extension name. Repeat to list several in order",
             "variadic": { "min": 0 }
           }
         ],
@@ -9056,7 +9056,7 @@
             "aliases": [],
             "type": "choice",
             "required": false,
-            "description": "Filter displayed agent outcomes while retaining ownership and retention facts",
+            "description": "Filter agent status and still show who manages each extension and what requires it",
             "variadic": { "min": 0 },
             "choices": [
               { "value": "adal" },
@@ -9148,14 +9148,14 @@
         ],
         "globalOptions": [],
         "examples": [
-          { "command": "axm show review --json", "description": "Inspect an exact local subject" },
+          { "command": "axm show review --json", "description": "Inspect one local extension" },
           {
             "command": "axm show --all --json",
             "description": "Inspect the complete local inventory"
           },
           {
             "command": "axm show --path AGENTS.md --json",
-            "description": "Explain known ownership units at a local path"
+            "description": "Show what AXM manages at this path"
           }
         ],
         "subcommands": []
@@ -9163,14 +9163,14 @@
       {
         "name": "check",
         "aliases": [],
-        "description": "Assess selected local compatibility, ownership, lint, and convergence without repair or acquisition",
+        "description": "Check compatibility, ownership, lint, and workspace sync (convergence) without downloading or changing files",
         "arguments": [
           {
             "name": "name",
             "aliases": [],
             "type": "string",
             "required": false,
-            "description": "Exact local name or identity; repeated operands retain their order",
+            "description": "Exact local name or full extension name. Repeat to list several in order",
             "variadic": { "min": 0 }
           }
         ],
@@ -9205,7 +9205,7 @@
             "aliases": [],
             "type": "choice",
             "required": false,
-            "description": "Filter displayed agent outcomes while retaining ownership and retention facts",
+            "description": "Filter agent status and still show who manages each extension and what requires it",
             "variadic": { "min": 0 },
             "choices": [
               { "value": "adal" },
@@ -9282,14 +9282,14 @@
             "aliases": [],
             "type": "string",
             "required": false,
-            "description": "Comma-separated assessments: compatibility,ownership,lint,convergence; default: all"
+            "description": "Choose compatibility, ownership, lint, convergence. Separate with commas. Default is all"
           },
           {
             "name": "strict",
             "aliases": [],
             "type": "boolean",
             "required": false,
-            "description": "Fail the assessment on applicable warnings",
+            "description": "Treat applicable warnings as failures",
             "default": false
           },
           {
@@ -9314,15 +9314,15 @@
         "examples": [
           {
             "command": "axm check review --json",
-            "description": "Assess an exact local subject and required contributors"
+            "description": "Check a local extension and its contributors"
           },
           {
             "command": "axm check --all --checks lint --strict",
-            "description": "Assess local lint; warnings fail the verdict"
+            "description": "Run local lint checks and fail on warnings"
           },
           {
             "command": "axm check --path AGENTS.md --json",
-            "description": "Assess known local owners of a path"
+            "description": "Check extensions that manage this path"
           }
         ],
         "subcommands": []
@@ -9370,21 +9370,21 @@
       {
         "name": "lock",
         "aliases": [],
-        "description": "Inspect accepted external resolutions",
+        "description": "Inspect external dependencies in the lockfile",
         "arguments": [],
         "options": [],
         "globalOptions": [],
         "examples": [
           {
             "command": "axm lock export --format cyclonedx",
-            "description": "Export an accepted-resolution inventory"
+            "description": "Export the list of locked dependencies"
           }
         ],
         "subcommands": [
           {
             "name": "export",
             "aliases": [],
-            "description": "Export accepted external resolutions as an offline SBOM. Writes CycloneDX JSON directly to stdout; does not claim activation, complete runtime coverage, or authenticity.",
+            "description": "Export external dependencies from the lockfile as an offline SBOM. Writes CycloneDX JSON directly to stdout. This does not verify authenticity, show which extensions are active, or cover every runtime dependency.",
             "arguments": [],
             "options": [
               {
@@ -9409,7 +9409,7 @@
             "examples": [
               {
                 "command": "axm lock export --format cyclonedx",
-                "description": "Export the project's accepted external resolutions"
+                "description": "Export the project's locked dependencies"
               }
             ],
             "subcommands": []
@@ -9524,7 +9524,7 @@
             "aliases": [],
             "type": "boolean",
             "required": false,
-            "description": "Enable and materialize a newly forked extension",
+            "description": "Enable and sync a newly forked extension",
             "default": false
           },
           {
@@ -10341,14 +10341,14 @@
       {
         "name": "sync",
         "aliases": [],
-        "description": "Materialize configured workspace files",
+        "description": "Sync workspace files with your configuration",
         "arguments": [
           {
             "name": "extension",
             "aliases": [],
             "type": "string",
             "required": false,
-            "description": "Optional extension or pack root to reconcile"
+            "description": "Extension or pack to sync, including its members"
           }
         ],
         "options": [
@@ -10390,7 +10390,7 @@
             "aliases": [],
             "type": "boolean",
             "required": false,
-            "description": "Exit 1 when preview finds reconciliation work",
+            "description": "Exit 1 if the preview finds changes",
             "default": false
           },
           {
@@ -10414,7 +10414,7 @@
             "aliases": [],
             "type": "boolean",
             "required": false,
-            "description": "Delete projected files even when modified since AXM wrote them (modified output)",
+            "description": "Delete files even if they changed since AXM wrote them (modified output)",
             "default": false
           }
         ],
@@ -10423,17 +10423,17 @@
           { "command": "axm sync", "description": "Rebuild managed workspace files" },
           {
             "command": "axm sync --preview",
-            "description": "Preview what would be materialized without writing files"
+            "description": "See what would change without writing files"
           },
           {
             "command": "axm sync --preview --fail-on-change",
-            "description": "Fail CI when reconciliation would change managed state"
+            "description": "Fail CI if syncing would make changes"
           },
           {
             "command": "axm sync @acme/packs/frontend-tools --preview",
-            "description": "Preview reconciliation for one pack and its members"
+            "description": "Preview changes to one pack and its members"
           },
-          { "command": "axm sync --type skill", "description": "Reconcile only configured skills" },
+          { "command": "axm sync --type skill", "description": "Sync only configured skills" },
           { "command": "axm sync --scope user", "description": "Sync the user-scope workspace" },
           { "command": "axm sync --json", "description": "Emit the sync result as JSON" }
         ],
@@ -10510,7 +10510,7 @@
           {
             "name": "add",
             "aliases": [],
-            "description": "Configure coding-agent harnesses and materialize installed extensions",
+            "description": "Configure coding agents and sync installed extensions",
             "arguments": [
               {
                 "name": "id",
@@ -10589,7 +10589,7 @@
           {
             "name": "remove",
             "aliases": [],
-            "description": "Remove coding-agent membership and owned files; retain native MCP and Hook registrations",
+            "description": "Remove agents and their AXM-managed files. Keep existing MCP and hook registrations",
             "arguments": [
               {
                 "name": "id",
@@ -10631,7 +10631,7 @@
                 "aliases": [],
                 "type": "boolean",
                 "required": false,
-                "description": "Delete projected files even when modified since AXM wrote them (modified output)",
+                "description": "Delete files even if they changed since AXM wrote them (modified output)",
                 "default": false
               }
             ],
@@ -10773,7 +10773,7 @@
                 "aliases": [],
                 "type": "boolean",
                 "required": false,
-                "description": "Delete projected files even when modified since AXM wrote them (modified output)",
+                "description": "Delete files even if they changed since AXM wrote them (modified output)",
                 "default": false
               }
             ],
@@ -10815,7 +10815,7 @@
                 "aliases": [],
                 "type": "boolean",
                 "required": false,
-                "description": "Delete projected files even when modified since AXM wrote them (modified output)",
+                "description": "Delete files even if they changed since AXM wrote them (modified output)",
                 "default": false
               }
             ],

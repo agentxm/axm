@@ -92,14 +92,14 @@ describe("Terminal milestones", () => {
         operationDoc(
           anOperation({
             name: "Update selected skills",
-            verb: { ...updateVerb, unchanged: "No resolution changes" },
+            verb: { ...updateVerb, unchanged: "Nothing to update" },
             units,
           }),
           { verbosity: "normal" },
         ),
       );
     const current = receipt(selected);
-    expect(current).toMatch(/✨ +No resolution changes/u);
+    expect(current).toMatch(/✨ +Nothing to update/u);
     expect(current).not.toMatch(/✔|up to date/iu);
     expect(receipt({ ...selected, warnings: ["Review the pinned version"] })).not.toContain("✨");
     expect(receipt(selected, aUnit("skills/other", { state: "skipped" }))).not.toContain("✨");

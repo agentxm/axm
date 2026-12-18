@@ -313,7 +313,7 @@ const nativeLocationsDoc = (
               ? "warn"
               : "dim",
           text: redactCredentialText(
-            `${address}: ${state}${location.reason === undefined ? "" : `; ${location.reason}`}${detailed && aliases.length > 0 ? `; aliases ${aliases.join(", ")}` : ""}${availability.length > 0 ? `; ${availability.join("; ")}` : ""}`,
+            `${address}: ${state}${location.reason === undefined ? "" : `; ${cellReason(location.reason)}`}${detailed && aliases.length > 0 ? `; aliases ${aliases.join(", ")}` : ""}${availability.length > 0 ? `; ${availability.join("; ")}` : ""}`,
           ),
         });
       }),
@@ -385,7 +385,7 @@ const packClaim = (
   if (artifact.retainedByPacks !== undefined) {
     if (changes.direct === 0)
       return `${phase === "settled" ? "Kept" : `${prefix} keep`} ${unit.label}`;
-    return `${phase === "settled" ? "Removed" : `${prefix} remove`} the direct declaration for ${unit.label}`;
+    return `${phase === "settled" ? "Removed" : `${prefix} remove`} ${unit.label} from your direct dependencies`;
   }
   if (changes.direct === 0) return undefined;
   if (artifact.packMembership !== undefined) {
@@ -498,7 +498,7 @@ const sourceSwitchChildren = (artifact: JobStepArtifact | undefined): Lines => {
     }),
     textFormat.paragraph({
       tone: "dim",
-      text: `Projections: ${sourceSwitch.projections.detail}`,
+      text: `Agent files: ${sourceSwitch.projections.detail}`,
     }),
     textFormat.paragraph({
       tone: "dim",
@@ -1932,7 +1932,7 @@ export const planDoc = (
     errors > 0 && summary.changing === 0
       ? `${capitalized(presentation.verb.imperative)} ${unitState(states.failed > 0 ? "failed" : "blocked")}`
       : summary.unknown > 0 && summary.changing === 0
-        ? "Proposed changes unknown"
+        ? "Couldn't determine what would change"
         : summary.skipped + summary.notApplicable === units.length
           ? `Nothing to ${presentation.verb.imperative}`
           : (packClaim(presentation, units, mode, { direct: summary.changing, members }) ??

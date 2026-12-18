@@ -244,10 +244,11 @@ const renderAuthoringFailureDetails = (error: AuthoringFamilyFailure): StepFailu
       return makeStepFailure({
         category: "conflict",
         detail: `Cannot add dependencies while pack ${error.packFqn} is invalid.`,
-        recover: "Inspect the pack drift, then explicitly accept or restore the current content.",
+        recover:
+          "Review the changes to the pack, then accept them or restore the previous content.",
         suggestions: [
           {
-            description: "Preview workspace reconciliation",
+            description: "Preview what sync would change",
             invocation: {
               command: ["sync"],
               arguments: [

@@ -104,7 +104,10 @@ export default galleryModule(
   {
     name: "record--upgrade",
     doc: upgradeView(assessment(false), "normal", [
-      { description: "Verify CLI and official-skill compatibility", cmd: "axm lint" },
+      {
+        description: "Check whether the official AXM skill matches this CLI version",
+        cmd: "axm lint",
+      },
     ]),
   },
   {

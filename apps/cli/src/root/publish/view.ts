@@ -31,6 +31,7 @@ import {
 } from "../../screen/index.js";
 import {
   ALREADY_PUBLISHED,
+  publishConfirmation,
   publishDisposition,
   publishOutcome,
   publishParticipation,
@@ -225,7 +226,7 @@ const evidenceOf = (
     ...(item.cause?.requestId === undefined ? [] : [dim(`request ${item.cause.requestId}`)]),
     ...(item.settlement === undefined || item.settlement === "response"
       ? []
-      : [dim(`settled by ${item.settlement}`)]),
+      : [dim(publishConfirmation(item.settlement))]),
     ...(archive === undefined
       ? []
       : [

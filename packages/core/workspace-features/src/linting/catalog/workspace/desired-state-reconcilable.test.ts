@@ -87,7 +87,7 @@ describe("workspace/desired-state-reconcilable canonical modifications", () => {
       expect(findings[0]).toMatchObject({
         severity: "error",
         message:
-          "skill '@test/skills/installed-skill' differs from its accepted materialized package-tree integrity.",
+          "skill '@test/skills/installed-skill' failed the file integrity check against the lockfile.",
       });
     });
   });

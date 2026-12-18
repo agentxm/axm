@@ -568,7 +568,7 @@ export const withSourceSwitches = <R, O>(
                 },
           projections: {
             effect: "reconcile",
-            detail: "Reconcile the extension's configured-agent projections from the target source",
+            detail: "Sync this extension from the new source for configured agents",
           },
           guarantees: {
             gained: afterGuarantees.filter((value) => !beforeGuarantees.includes(value)),

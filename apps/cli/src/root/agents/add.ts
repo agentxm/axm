@@ -67,7 +67,7 @@ const handleAgentsAddBody = Effect.fn("Agents.add")(function* (args: AgentsAddAr
   if (candidate._tag === "Unchanged") {
     yield* emitNoOpOutcome({
       planName: PLAN_NAME,
-      planDescription: "Configure coding agents and materialize installed extensions",
+      planDescription: "Configure coding agents and sync installed extensions",
       message: candidate.message,
       ...(candidate.retiredDetected.length === 0
         ? {}
@@ -92,7 +92,7 @@ const handleAgentsAddBody = Effect.fn("Agents.add")(function* (args: AgentsAddAr
   // extensions for the resulting membership; the configuration feature
   // applies them inside the membership closure.
   const materialize = observeUnit(
-    { id: "materialization", label: "installed extension materialization" },
+    { id: "materialization", label: "syncing installed extensions" },
     SyncWorkspace.planMaterialization({
       selection: { target: Option.none(), types: [] },
       configuredAgents: candidate.configuredAgents,
@@ -147,7 +147,7 @@ export const addCommand = Command.make(
 ).pipe(
   withArgvTracking(addConfig),
   withCommandCapabilities(previewableCapabilities("workspace")),
-  Command.withDescription("Configure coding-agent harnesses and materialize installed extensions"),
+  Command.withDescription("Configure coding agents and sync installed extensions"),
   Command.withExamples([
     { command: "axm agents add cursor", description: "Add Cursor to this workspace" },
     {

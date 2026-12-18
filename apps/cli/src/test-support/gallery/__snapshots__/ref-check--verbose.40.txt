@@ -1,19 +1,20 @@
- ✔   Selected checks satisfied
-                    2 local subjects, no
-                    changes made
+ ✔   All selected checks passed
+                    2 extensions
+                    checked, no changes
+                    made
 
      skill:code-review
      Included because  requested
 
      skill:triage
-     Included because  pack-member:
+     Included because  pack member:
                        @acme/packs/
                        review-kit
 
      compatibility
-     Coverage    complete
-     Conclusion  satisfied
+     Coverage  complete
+     Result    passed
 
-     convergence
-     Coverage    complete
-     Conclusion  satisfied
+     workspace sync (convergence)
+     Coverage  complete
+     Result    passed

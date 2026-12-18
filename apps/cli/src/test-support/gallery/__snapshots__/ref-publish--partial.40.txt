@@ -17,5 +17,6 @@ Partially published
 
 Next
      axm publish @acme/subagents/reviewer @acme/packs/review-kit
-       Continue the failed items and
-       their blocked dependents
+       Retry publishing the unfinished
+       extensions and any that depend on
+       them

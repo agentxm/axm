@@ -52,7 +52,7 @@ export const sourceEndpointsAlignedConformance: WorkspaceRuleConformanceCase = {
   expectedFindings: [
     {
       message:
-        "Accepted resolution 'skill:react-router' was resolved from registry https://registry.example.test, but source 'company' now binds it to registry https://registry.changed.test. Use an explicit source transition before syncing.",
+        "The lockfile lists registry https://registry.example.test for 'skill:react-router', but source 'company' now points to https://registry.changed.test. Switch sources explicitly before syncing.",
       location: { file: "axm.json" },
     },
   ],
@@ -110,7 +110,7 @@ export const desiredStateReconcilableConformance: WorkspaceRuleConformanceCase =
     }),
   expectedFindings: [
     {
-      message: "skill '@test/skills/installed-skill' has canonical state corrupt.",
+      message: "skill '@test/skills/installed-skill' is unreadable or invalid.",
       location: { file: "/workspace/skills/installed-skill" },
     },
   ],

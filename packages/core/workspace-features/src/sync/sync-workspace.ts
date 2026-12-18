@@ -469,7 +469,7 @@ const prepareSyncWorkspace = (
     const scopeLabel = scopeLabelFor(selection);
     const planName = scoped ? `Sync ${scopeLabel}` : SYNC_PLAN_NAME;
     const planDescription = scoped
-      ? `Scoped materialization for ${scopeLabel}`
+      ? `Sync workspace files for ${scopeLabel}`
       : SYNC_PLAN_DESCRIPTION;
     // The words every command uses for an operation with nothing to do.
     const upToDateMessage = scoped ? `Nothing to sync for ${scopeLabel}` : "Nothing to sync";

@@ -369,8 +369,8 @@ export const SubagentManagerLive = Layer.effect(
             _tag: "conflict",
             reason:
               args.posture.replaceUnrecorded === false
-                ? `Existing Subagent file has no recorded projection: ${args.destination}; rerun with ${REPLACE_UNRECORDED_FLAG} to overwrite it`
-                : `Existing Subagent file has no recorded projection: ${args.destination}; move it aside to let AXM write it`,
+                ? `AXM has no record of writing this subagent file: ${args.destination}; rerun with ${REPLACE_UNRECORDED_FLAG} to overwrite it`
+                : `AXM has no record of writing this subagent file: ${args.destination}; move it aside to let AXM write it`,
           }
         : { _tag: action };
     };

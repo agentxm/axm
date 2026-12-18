@@ -132,7 +132,7 @@ const planDetail = (detail: SetupPlanDetail): string => {
         : `${agents}. Sync from ${detail.instructionFiles.fileName}`;
     }
     case "gitignore":
-      return "AXM runtime and package transaction artifacts";
+      return "Ignore local AXM files and temporary package files";
     case "instructionSource":
       return detail.deferred
         ? "Sync enabled. Waiting for content"
@@ -141,12 +141,12 @@ const planDetail = (detail: SetupPlanDetail): string => {
           : `seeded from ${detail.seededFrom}`;
     case "instructionTarget":
       return detail.seededAlias
-        ? `${detail.agentName}: replace seeded source with alias`
+        ? `${detail.agentName}: link to the new instruction source`
         : detail.blocked
-          ? `${detail.agentName}: differs and has no recorded projection; rerun with --replace-unrecorded to overwrite it`
+          ? `${detail.agentName}: file differs and AXM has no record of writing it. Rerun with --replace-unrecorded to overwrite it`
           : detail.agentName;
     case "missingInstructionConvention":
-      return "no instruction convention";
+      return "no standard instruction file";
     case "bundledSkill":
       return detail.reason ?? "bundled AXM skill";
     case "acceptedResolution":

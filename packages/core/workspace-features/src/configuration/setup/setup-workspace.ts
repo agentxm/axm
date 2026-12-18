@@ -777,7 +777,7 @@ const reportSetupWorkspace = (
         label: "Instruction files",
         status: stepStatus(resolvedStatus, instructionTargets),
         message: instructionBlocked
-          ? "An instruction target differs and has no recorded projection"
+          ? "An instruction file differs and AXM has no record of writing it"
           : instructionDeferred
             ? "Enabled, no instruction content yet"
             : instructions.enabled === false

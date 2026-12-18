@@ -57,7 +57,7 @@ const integrityFinding = (name: string, reason: string, lockfilePath: string): A
   kind: "advisory",
   ruleId: RULE_ID,
   severity: "error",
-  message: `Skill '${name}' has an accepted resolution, but ${reason}.`,
+  message: `Skill '${name}' is in the lockfile, but ${reason}.`,
   location: { file: lockfilePath },
 });
 

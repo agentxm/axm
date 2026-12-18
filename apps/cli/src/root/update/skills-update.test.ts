@@ -76,7 +76,7 @@ describe("configured update routes", () => {
           );
           const stdout = workspace.streams?.lines("stdout").join("\n") ?? "";
           if (kind === "human") {
-            expect(stdout).toContain("No resolution changes");
+            expect(stdout).toContain("Nothing to update");
             expect(stdout).toContain("3 unchanged");
             expect(stdout).not.toMatch(/pending|would update|already (current|up to date)/iu);
             continue;
@@ -135,7 +135,7 @@ describe("configured update routes", () => {
         const stdout = workspace.streams?.lines("stdout").join("\n") ?? "";
         expect(workspace.exists(link)).toBe(false);
         if (kind === "human") {
-          expect(stdout).toContain("No resolution changes");
+          expect(stdout).toContain("Nothing to update");
           expect(stdout).not.toMatch(/already (current|up to date)/iu);
         } else {
           const { outcome, result } = yield* Schema.decodeUnknownEffect(

@@ -130,7 +130,7 @@ const neverRetain: UninstallRetentionPolicy = {
 };
 
 const reconcileSuggestion = (packIdentity: string) => ({
-  description: "Preview workspace reconciliation before unpacking.",
+  description: "Preview what sync would change before unpacking.",
   invocation: {
     command: ["sync"],
     arguments: [

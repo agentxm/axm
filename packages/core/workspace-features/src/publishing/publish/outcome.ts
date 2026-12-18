@@ -55,7 +55,7 @@ export const unresolvedPublishResult = (
   status: "unknown",
   settlement: "unresolved",
   message:
-    "The Registry may have committed this version, but bounded readback and one exact replay could not prove the outcome.",
+    "AXM retried the upload once and checked the registry. This version may already be published.",
 });
 
 /**
@@ -140,7 +140,7 @@ export const interruptedPublishResults = (
         status: "unknown",
         reason: "interrupted",
         message:
-          "The upload was dispatched but no response was recorded; the registry may have committed this version. Re-run publish; a version the registry committed is reported as already published.",
+          "AXM sent the upload but recorded no response. Retry publishing. AXM will skip versions that are already published.",
       };
     }
     return {
@@ -148,7 +148,7 @@ export const interruptedPublishResults = (
       phase: "upload_execution",
       status: "pending",
       reason: "interrupted",
-      message: "Interrupted before the upload was dispatched.",
+      message: "Interrupted before the upload started.",
     };
   });
 };

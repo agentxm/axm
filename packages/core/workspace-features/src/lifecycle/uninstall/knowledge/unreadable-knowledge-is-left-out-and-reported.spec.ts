@@ -141,7 +141,7 @@ describe("An unreadable Knowledge bundle", () => {
         "other-notes was left out of AGENTS.md because its package is invalid: knowledge '",
       );
       expect(report).toContain(
-        "differs from its accepted materialized package-tree integrity. Fix the file and run `axm sync`.",
+        "failed the file integrity check against the lockfile. Fix the file and run `axm sync`.",
       );
       expect(workspace.readFile("AGENTS.md")).not.toContain("other-notes");
     }).pipe(Effect.provide(NodeServices.layer)),

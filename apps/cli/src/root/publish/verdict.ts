@@ -182,9 +182,9 @@ export const publishVerdictOf = (
   if (unconfirmed.length > 0) {
     return {
       tone: "error",
-      verdict: `Publish did not confirm ${count(unconfirmed.length, "extension")}`,
+      verdict: `Couldn't confirm publication of ${count(unconfirmed.length, "extension")}`,
       aside: problemAside,
-      reason: "Retry publication. The registry will skip any version it already committed.",
+      reason: "Retry publishing. AXM will skip versions that are already published.",
     };
   }
   if (existing.length > 0) {

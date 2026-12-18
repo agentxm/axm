@@ -113,7 +113,7 @@ const projection = (
             return decision._tag === "conflict"
               ? {
                   _tag: "conflict",
-                  reason: `Existing Subagent file has no recorded projection: ${filePath}`,
+                  reason: `AXM has no record of writing this subagent file: ${filePath}`,
                 }
               : decision._tag === "write"
                 ? { _tag: "write" }

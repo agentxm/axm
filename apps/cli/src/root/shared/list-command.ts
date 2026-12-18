@@ -94,7 +94,7 @@ export const makePerTypeListCommand = (type: InstallableExtensionType) => {
     scope,
     agent: agentFlag.pipe(
       Param.withDescription(
-        `Show only ${noun.plural} observed by or configured for any of these coding agents`,
+        `Show only ${noun.plural} found in or configured for any of these coding agents`,
       ),
     ),
   } as const;

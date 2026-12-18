@@ -13,5 +13,5 @@
 
 Next
      axm lint
-       Verify CLI and official-skill
-       compatibility
+       Check whether the official AXM
+       skill matches this CLI version

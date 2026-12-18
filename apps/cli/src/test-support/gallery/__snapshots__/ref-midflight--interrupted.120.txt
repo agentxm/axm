@@ -4,7 +4,7 @@ Interrupted  2 rolled back, 2 not tried, exit 130
  ↶   @acme/skills/code-review      1.4.0     rolled back
      Restored after interruption
  ↶   @acme/skills/triage           2.0.1     rolled back
-     interrupted in flight
+     interrupted while running
  .   2 extensions not tried  --verbose to list
 
 Next

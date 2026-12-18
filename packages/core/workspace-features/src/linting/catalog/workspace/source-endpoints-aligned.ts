@@ -47,11 +47,10 @@ const registryMismatch = (
   if (bound === undefined || accepted.type !== "registry") return [];
   if (sameRegistryEndpoint(bound, accepted.url)) return [];
   const sourceName = node.identity.registry.sourceName;
-  const binding =
-    sourceName === undefined ? "its declared Registry endpoint" : `source '${sourceName}'`;
+  const binding = sourceName === undefined ? "its configured registry" : `source '${sourceName}'`;
   return [
     finding(
-      `Accepted resolution '${node.type}:${node.name}' was resolved from registry ${accepted.url.href}, but ${binding} now binds it to registry ${bound.href}. Use an explicit source transition before syncing.`,
+      `The lockfile lists registry ${accepted.url.href} for '${node.type}:${node.name}', but ${binding} now points to ${bound.href}. Switch sources explicitly before syncing.`,
       settingsPath,
     ),
   ];
@@ -77,7 +76,7 @@ const gitHostMismatch = (
   if (configured.location.href === lockedHost) return [];
   return [
     finding(
-      `Accepted resolution '${node.type}:${node.name}' binds source '${prefix.value}' to ${configured.type} ${lockedHost}, but the configured source now resolves to ${configured.type} ${configured.location.href}. Use an explicit source transition before syncing.`,
+      `The lockfile lists host ${lockedHost} for '${node.type}:${node.name}', but source '${prefix.value}' now points to ${configured.type} ${configured.location.href}. Switch sources explicitly before syncing.`,
       settingsPath,
     ),
   ];

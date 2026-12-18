@@ -29,10 +29,20 @@ export const canonicalObservationFactText = (
         makeExtensionConstraintInvariantFact(desired, observation),
       );
     case "missing-resolution":
-      return `${subject} has no accepted resolution`;
+      return `${subject} has no matching lockfile entry`;
     case "materialization-mismatch":
-      return `${subject} differs from its accepted materialized package-tree integrity`;
-    default:
-      return `${subject} has canonical state ${observation.status}`;
+      return `${subject} failed the file integrity check against the lockfile`;
+    case "missing":
+      return `${subject} is missing`;
+    case "wrong-origin":
+      return `${subject} does not match the configured package or source`;
+    case "corrupt":
+      return `${subject} is unreadable or invalid`;
+    case "incomplete":
+      return `${subject} has missing or unreadable files`;
+    case "usable":
+      return `${subject} is usable`;
+    case "not-applicable":
+      return `${subject} does not require a package check`;
   }
 };

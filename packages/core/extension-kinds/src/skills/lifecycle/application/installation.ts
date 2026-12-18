@@ -6,7 +6,7 @@ import {
   VersionSchema,
   type VersionRange,
 } from "@agentxm/extension-model/unstable/version-constraints";
-import { gitHostedSkillArtifactSource } from "./artifact.js";
+import { gitHostedSkillArtifactSource, skillVersion } from "./artifact.js";
 
 /** The change the reconciliation recipe classified for one install. */
 export type InstallChange = "created" | "updated" | "unchanged";
@@ -111,7 +111,14 @@ export const prepareSkillInstallation = <E, Preparation, Execution, NativeLocati
         }) as const,
     );
     const delivery = unsupported.length === 0 ? {} : { agentOutputStatuses: unsupported };
-    const version = ref.refType === "registry" ? ref.version : undefined;
+    // Preview and apply name the same versions, so a row reads the same in both.
+    const version = skillVersion(ref);
+    const versions = {
+      ...(version === undefined ? {} : { version }),
+      ...(before.previousVersion !== undefined && before.previousVersion !== version
+        ? { previousVersion: before.previousVersion }
+        : {}),
+    };
     return {
       warnings,
       blocker: before.blocker,
@@ -122,6 +129,7 @@ export const prepareSkillInstallation = <E, Preparation, Execution, NativeLocati
         ...delivery,
         targets,
         change: before.installed ? ("updated" as const) : ("created" as const),
+        ...versions,
         ...(before.nativeLocations === undefined
           ? {}
           : { nativeLocations: before.nativeLocations }),
@@ -144,10 +152,7 @@ export const prepareSkillInstallation = <E, Preparation, Execution, NativeLocati
             agents: before.agents,
             ...delivery,
             ...(nativeLocations === undefined ? {} : { nativeLocations }),
-            ...(version === undefined ? {} : { version }),
-            ...(before.previousVersion !== undefined && before.previousVersion !== version
-              ? { previousVersion: before.previousVersion }
-              : {}),
+            ...versions,
             fileCount: content.fileCount,
             ...(targets.length === 0
               ? {}

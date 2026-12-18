@@ -991,6 +991,15 @@ describe("update of a skill that follows a Git branch", () => {
       const { remote, workspace } = yield* installedFromBranch();
       remote.advance();
 
+      // A Git source has no release version, so its row names the commits.
+      const preview = expectResolved(
+        yield* workspace.provide(previewUpdate(configuredUpdateRequest({}))),
+      );
+      const advancing = preview.units.find((unit) => unit.proposal === "updated");
+      expect(advancing?.artifact?.previousVersion).toBe(remote.acceptedCommit.slice(0, 7));
+      expect(advancing?.artifact?.version).toMatch(/^[0-9a-f]{7}$/u);
+      expect(advancing?.artifact?.version).not.toBe(advancing?.artifact?.previousVersion);
+
       const { operationResult, acquired, discoveries } =
         yield* workspace.provide(acquiringUpdate());
 

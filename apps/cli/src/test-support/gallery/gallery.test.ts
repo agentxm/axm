@@ -80,8 +80,11 @@ describe("terminal design gallery", () => {
       for (const line of lines) {
         const width = terminal.columns;
         if (displayWidth(line) > width) {
-          // A stacked identifier may follow a row mark and indentation.
-          const id = /^(?:[+~=.-]|[▲✔✖↶])?\s*(@[^\s/]+\/[^\s]+)$/u.exec(line.trim())?.[1];
+          // A stacked identifier may follow a row mark, indentation, and the
+          // tree connector that hangs a member from its parent.
+          const id = /^(?:[+~=.-]|[▲✔✖↶])?\s*(?:[├└]\s|[|`]-)?(@[^\s/]+\/[^\s]+)$/u.exec(
+            line.trim(),
+          )?.[1];
           const diagnosticId = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u.test(line.trim());
           if (id === undefined && !diagnosticId && !verbatim.includes(line.trim()))
             expect(line.trim(), label).toMatch(/^(?:axm |https?:\/\/)/u);

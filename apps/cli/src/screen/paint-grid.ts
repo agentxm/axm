@@ -117,6 +117,8 @@ interface PaintedCell {
   readonly align: "left" | "right";
   /** Cells the content is indented by inside the column, on every line. */
   readonly lead?: number;
+  /** The tree connector that fills the end of the lead, first line then the rest. */
+  readonly branch?: { readonly first: string; readonly rest: string };
 }
 
 /** Paint one row of cells (possibly several lines) behind a first-line prefix. */
@@ -128,7 +130,14 @@ const paintCells = (
   const painted = cells.map((cell) => {
     const lead = cell.lead ?? 0;
     const lines = paintLines(cell.text, remaining(cell.width, lead), style, options.tone);
-    return lead === 0 ? lines : lines.map((line) => `${spaces(lead)}${line}`);
+    if (lead === 0) return lines;
+    const branch = cell.branch;
+    if (branch === undefined) return lines.map((line) => `${spaces(lead)}${line}`);
+    const space = spaces(lead - displayWidth(branch.first));
+    return lines.map(
+      (line, index) =>
+        `${space}${paintValue(index === 0 ? branch.first : branch.rest, style, "dim")}${line}`,
+    );
   });
   const height = Math.max(1, ...painted.map((lines) => lines.length));
   const rest = spaces(displayWidth(options.first));
@@ -280,6 +289,28 @@ const DEPTH_INDENT = 2;
 
 /** Cells a nested row's name is indented by, inside the name column. */
 const depthLead = (row: LedgerRow): number => Math.max(0, row.depth ?? 0) * DEPTH_INDENT;
+
+/**
+ * The connector a nested row's name hangs from: a branch, or the last branch
+ * where no later row shares its parent. A row whose own rows follow it keeps
+ * the trunk beside its wrapped lines.
+ */
+const treeBranch = (
+  rows: ReadonlyArray<LedgerRow>,
+  index: number,
+  glyphs: Glyphs,
+): PaintedCell["branch"] => {
+  const depth = rows[index]?.depth ?? 0;
+  if (depth === 0) return undefined;
+  const later = rows.slice(index + 1);
+  const end = later.findIndex((row) => (row.depth ?? 0) < depth);
+  const last = !(end === -1 ? later : later.slice(0, end)).some(
+    (row) => (row.depth ?? 0) === depth,
+  );
+  return last
+    ? { first: glyphs.tree.last, rest: spaces(DEPTH_INDENT) }
+    : { first: glyphs.tree.branch, rest: glyphs.tree.trunk };
+};
 
 /**
  * A ledger column as the layout engine sees it. The `name` column is required
@@ -450,7 +481,8 @@ export const paintLedger = (
   if (layout._tag !== "grid") {
     // Stacked: the mark and the name on one line, the rest dim beneath it.
     return [
-      ...node.rows.flatMap((row) => {
+      ...node.rows.flatMap((row, index) => {
+        const branch = treeBranch(node.rows, index, glyphs);
         // A stacked row keeps every value it has, optional columns included:
         // there is no narrower layout left for one of them to move to.
         const rest = node.columns
@@ -460,7 +492,11 @@ export const paintLedger = (
           // The mark stays in the gutter; only the name moves under its parent.
           ...paintPrefixed(stackedName(cellAt(row.cells, 0)), style, {
             indent,
-            first: `${gutter(markGlyph(row.mark, style))}${spaces(depthLead(row))}`,
+            first: `${gutter(markGlyph(row.mark, style))}${
+              branch === undefined
+                ? spaces(depthLead(row))
+                : `${spaces(depthLead(row) - displayWidth(branch.first))}${paintValue(branch.first, style, "dim")}`
+            }`,
           }),
           ...(rest.length === 0
             ? []
@@ -481,11 +517,13 @@ export const paintLedger = (
   }
   const headers = node.columns.map((column) => column.header);
   const headerCells = gridCells(layout, headers);
-  const rowCells = (row: LedgerRow): ReadonlyArray<PaintedCell> => {
+  const rowCells = (row: LedgerRow, index: number): ReadonlyArray<PaintedCell> => {
     const cells = gridCells(layout, row.cells);
     const lead = depthLead(row);
     const [name, ...rest] = cells;
-    return lead === 0 || name === undefined ? cells : [{ ...name, lead }, ...rest];
+    if (lead === 0 || name === undefined) return cells;
+    const branch = treeBranch(node.rows, index, glyphs);
+    return [{ ...name, lead, ...(branch === undefined ? {} : { branch }) }, ...rest];
   };
   return [
     ...(headerCells.some((header) => plain(header.text).length > 0)
@@ -495,8 +533,8 @@ export const paintLedger = (
           tone: "dim",
         })
       : []),
-    ...node.rows.flatMap((row) => [
-      ...paintCells(rowCells(row), style, {
+    ...node.rows.flatMap((row, index) => [
+      ...paintCells(rowCells(row, index), style, {
         indent,
         first: gutter(markGlyph(row.mark, style)),
       }),

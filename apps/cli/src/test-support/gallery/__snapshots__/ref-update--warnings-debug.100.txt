@@ -7,11 +7,11 @@ Updated 4 extensions
                                                                 registry.agentxm.ai/@acme/knowledge/
                                                                 development
  ~   @acme/packs/maintenance       0.3.0            updated
- ~     skills/prune                0.2.2            updated     3 files, agent_extensions/
+ ~   ├ skills/prune                0.2.2            updated     agent_extensions/
                                                                 registry.agentxm.ai/skills/prune
- ~     skills/simplify             0.2.1            updated     3 files, agent_extensions/
+ ~   ├ skills/simplify             0.2.1            updated     agent_extensions/
                                                                 registry.agentxm.ai/skills/simplify
- =     rules/complexity            0.1.0            unchanged   3 files, agent_extensions/
+ =   └ rules/complexity            0.1.0            unchanged   agent_extensions/
                                                                 registry.agentxm.ai/rules/complexity
 
  ▲   4 deprecated extensions

@@ -34,21 +34,30 @@ export const registrySourcePath = (ref: ExtensionRef, scope: JobStepArtifact["sc
         ref.name,
       );
 
-/** The artifact one acquired pack member reports, around the classified change. */
+/**
+ * The artifact one acquired pack member reports, around the classified change.
+ * The version it leaves is the accepted one its planner read, stated only when
+ * the change moves it.
+ */
 export const registrySourceArtifact = (args: {
   readonly ref: ExtensionRef;
   readonly scope: JobStepArtifact["scope"];
   readonly change: ArtifactChange;
+  readonly previousVersion?: string | undefined;
 }): JobStepArtifact => {
   const sourcePath = registrySourcePath(args.ref, args.scope);
+  const version =
+    args.ref.refType === "registry" || args.ref.refType === "workspace"
+      ? args.ref.version
+      : undefined;
   return {
     path: sourcePath,
     scope: args.scope,
-    ...(args.ref.refType === "registry" || args.ref.refType === "workspace"
-      ? { version: args.ref.version }
-      : {}),
+    ...(version === undefined ? {} : { version }),
+    ...(args.previousVersion === undefined || args.previousVersion === version
+      ? {}
+      : { previousVersion: args.previousVersion }),
     change: args.change,
-    fileCount: 1,
     targets: [{ path: sourcePath, change: args.change }],
   };
 };

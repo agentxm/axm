@@ -1005,6 +1005,28 @@ export const planPackInstall: (
           : "created";
       return { ref, change };
     });
+
+    const { packageSources, acceptedContent } = yield* Effect.fromResult(inspection);
+
+    const { previousMembers, dropped: unresolvedDroppedTargets } = yield* packMemberWithdrawals({
+      pack: intent.packToInstall,
+      graph,
+      refs,
+    });
+    // A row that advances names the version it leaves: the accepted one, read
+    // from the same lock entries that decide which members the Pack drops.
+    const acceptedVersion = (ref: ExtensionRef) =>
+      ref.refType === "registry" || ref.refType === "workspace" ? ref.version : undefined;
+    const previousPackVersion = Option.match(acceptedPackRef, {
+      onNone: () => undefined,
+      onSome: acceptedVersion,
+    });
+    const previousVersions = new Map(
+      previousMembers.flatMap(({ ref }) => {
+        const version = acceptedVersion(ref);
+        return version === undefined ? [] : [[`${ref.type}:${ref.name}`, version] as const];
+      }),
+    );
     const installSteps = yield* Effect.forEach(
       sources,
       ({
@@ -1026,7 +1048,12 @@ export const planPackInstall: (
           ? Effect.succeed(
               buildInstallOperation(packManager, {
                 toStepFailure: conversion.toStepFailure,
-                plannedArtifact: registrySourceArtifact({ ref, scope: location.scope, change }),
+                plannedArtifact: registrySourceArtifact({
+                  ref,
+                  scope: location.scope,
+                  change,
+                  previousVersion: previousPackVersion,
+                }),
                 ref,
                 nativeInsertionEligible:
                   desiredReachability(graph, targetFromRef(ref)).decision === "not-reached",
@@ -1038,12 +1065,20 @@ export const planPackInstall: (
                   (intent.selectedUpdate !== undefined &&
                     (ref.refType === "local" || ref.refType === "git-hosted")),
                 buildArtifact: ({ change }) =>
-                  Effect.succeed(registrySourceArtifact({ ref, scope: location.scope, change })),
+                  Effect.succeed(
+                    registrySourceArtifact({
+                      ref,
+                      scope: location.scope,
+                      change,
+                      previousVersion: previousPackVersion,
+                    }),
+                  ),
               }),
             )
           : buildPackMemberStep({
               ref,
               change,
+              previousVersion: previousVersions.get(`${ref.type}:${extensionRefName(ref)}`),
               force: intent.forceCanonical === true,
               authorizeDistributionSelection: true,
               nativeInsertionEligible:
@@ -1054,14 +1089,6 @@ export const planPackInstall: (
             }),
       { concurrency: 1 },
     );
-
-    const { packageSources, acceptedContent } = yield* Effect.fromResult(inspection);
-
-    const { previousMembers, dropped: unresolvedDroppedTargets } = yield* packMemberWithdrawals({
-      pack: intent.packToInstall,
-      graph,
-      refs,
-    });
     const droppedTargets = yield* Effect.forEach(
       unresolvedDroppedTargets,
       (dropped) =>
@@ -1190,11 +1217,6 @@ export const planPackInstall: (
       packRef?.refType === "registry" || packRef?.refType === "workspace"
         ? packRef.version
         : undefined;
-    const previousPackVersion = Option.match(acceptedPackRef, {
-      onNone: () => undefined,
-      onSome: (ref) =>
-        ref.refType === "registry" || ref.refType === "workspace" ? ref.version : undefined,
-    });
     const graphStep = yield* buildReconciliationClosure({
       toStepFailure: conversion.toStepFailure,
       label: packIdentity,

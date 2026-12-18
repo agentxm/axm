@@ -28,3 +28,17 @@ export const gitHostedSkillArtifactSource = (ref: SkillExtensionRef) => {
     gitTreeHash,
   };
 };
+
+/** A Git commit as a reader names it, where a release would show its version. */
+export const shortRevision = (commit: string): string => commit.slice(0, 7);
+
+/**
+ * What a skill row names as the version it reaches: the release a registry
+ * selected, or the commit a Git source resolved to.
+ */
+export const skillVersion = (ref: SkillExtensionRef): string | undefined =>
+  ref.refType === "registry"
+    ? ref.version
+    : ref.refType === "git-hosted"
+      ? shortRevision(ref.gitCommitSha)
+      : undefined;

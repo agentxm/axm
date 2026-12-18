@@ -74,18 +74,23 @@ export const anArtifact = (
 
 /**
  * One child a committed closure settled, keyed by its step as the kernel keys
- * it and named by its label: a pack member and the version it reached.
+ * it and named by its label: a pack member, the version it reached, and the
+ * version it left where it advanced. Like the kernel's, it counts no files.
  */
 export const aPackMember = (
   key: string,
   name: string,
   change: JobStepArtifact["change"],
   version: string,
+  previousVersion?: string,
 ): NonNullable<JobStepArtifact["members"]>[number] => ({
   id: key,
   label: name,
   changed: change !== "unchanged",
-  artifact: anArtifact(name, change, { version, fileCount: 3 }),
+  artifact: anArtifact(name, change, {
+    version,
+    ...(previousVersion === undefined ? {} : { previousVersion }),
+  }),
 });
 
 /** A failure a producer reported: its category, its sentence, and the routes it suggests. */

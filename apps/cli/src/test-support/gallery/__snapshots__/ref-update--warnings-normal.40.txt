@@ -5,9 +5,9 @@ Updated 4 extensions
      2.3.0 → 2.4.0, updated
  ~   @acme/packs/maintenance
      0.3.0, updated
- ~     skills/prune
+ ~   ├ skills/prune
        0.2.2, updated
- ~     skills/simplify
+ ~   └ skills/simplify
        0.2.1, updated
 
  ▲   4 deprecated extensions

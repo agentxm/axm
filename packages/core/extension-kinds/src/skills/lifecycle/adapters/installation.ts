@@ -17,6 +17,7 @@ import {
   LockfileReader,
   SettingsReader,
   WorkspaceLocation,
+  isGitLockEntry,
   lockEntryVersion,
 } from "@agentxm/workspace-kernel/workspace-state";
 
@@ -44,6 +45,7 @@ import {
   CodingAgentRepository,
 } from "@agentxm/workspace-kernel/projection";
 import { installRefused, type OperationRefused } from "@agentxm/workspace-kernel/operations";
+import { shortRevision } from "../application/artifact.js";
 import type {
   SkillInstallationFacts,
   SkillInstallationInspection,
@@ -204,7 +206,9 @@ const inspect = (ref: SkillExtensionRef, retiringEntries?: ReadonlySet<string>) 
       .pipe(Effect.catch(() => Effect.succeed(Option.none())));
     const previousVersion = Option.match(previousLockEntry, {
       onNone: () => undefined,
-      onSome: lockEntryVersion,
+      onSome: (entry) =>
+        lockEntryVersion(entry) ??
+        (isGitLockEntry(entry) ? shortRevision(entry.resolved.commit) : undefined),
     });
     const { skillSrcPath } = yield* paths.skillDir(ref.skill.name, ref);
     const configuredAgents = yield* agentRepo.getMaterializationAgents();

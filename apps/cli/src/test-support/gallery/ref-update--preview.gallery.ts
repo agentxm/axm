@@ -27,12 +27,11 @@ const inlineServer = (name: string): UnitResult<unknown> => ({
 
 /**
  * `axm update --preview` over a workspace with a pack whose new release adds
- * members and advances others, a skill whose agent files are out of date,
- * and servers set up directly in settings. Rows are the changes, a pack's
- * additions before its updates; unchanged units are counted on the verdict,
- * the servers the update does not apply to are counted beneath the ledger
- * with their reason, and `Next` applies the preview with the check apply
- * still makes.
+ * members and advances others, a skill that follows a Git branch, and servers
+ * set up directly in settings. Rows are the changes, a pack's additions
+ * before its updates, each with the version or commit it leaves; unchanged
+ * units and the servers the update does not apply to are counted beneath the
+ * ledger, and `Next` applies the preview with the check apply still makes.
  */
 const preview: OperationResult<unknown> = makeOperationResult({
   name: "Update configured extensions",
@@ -48,7 +47,12 @@ const preview: OperationResult<unknown> = makeOperationResult({
       state: "ready",
       proposal: "updated",
       artifact: {
-        ...anArtifact("skills/react-router", "updated", { agents }),
+        // A Git source names the commits it moves between.
+        ...anArtifact("skills/react-router", "updated", {
+          version: "0cdfce8",
+          previousVersion: "954972d",
+          agents,
+        }),
         targets: [".agents", ".claude", ".opencode", ".cursor"].map((root) => ({
           path: `${root}/skills/react-router`,
           change: "updated" as const,
@@ -66,9 +70,9 @@ const preview: OperationResult<unknown> = makeOperationResult({
       artifact: {
         ...anArtifact(pack, "updated", { version: "0.6.0", previousVersion: "0.4.0", agents }),
         members: [
-          aPackMember("pack:@acme/maintenance", pack, "updated", "0.6.0"),
-          aPackMember("skill:align", "skills/align", "updated", "0.2.0"),
-          aPackMember("skill:prune", "skills/prune", "updated", "0.3.0"),
+          aPackMember("pack:@acme/maintenance", pack, "updated", "0.6.0", "0.4.0"),
+          aPackMember("skill:align", "skills/align", "updated", "0.2.0", "0.1.2"),
+          aPackMember("skill:prune", "skills/prune", "updated", "0.3.0", "0.2.2"),
           aPackMember("skill:reconcile", "skills/reconcile", "created", "0.2.0"),
           aPackMember("rule:complexity", "rules/complexity", "unchanged", "0.1.2"),
           aPackMember("skill:generalize", "skills/generalize", "created", "0.2.0"),

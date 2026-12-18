@@ -71,6 +71,8 @@ export interface PackMemberStepArgs {
   /** Reconcile this derived member without a containing Pack projection pass. */
   readonly standalone?: boolean;
   readonly ref: PackMemberRef;
+  /** The accepted version this member leaves, when its planner read one. */
+  readonly previousVersion?: string | undefined;
   readonly authorizeDistributionSelection?: boolean;
   readonly nativeInsertionEligible?: boolean;
   /**
@@ -88,6 +90,7 @@ const memberPresentation = (args: {
   readonly ref: ExtensionRef;
   readonly scope: JobStepArtifact["scope"];
   readonly change: JobStepArtifact["change"];
+  readonly previousVersion?: string | undefined;
   readonly observation: Effect.Effect<
     MaterializationObservation,
     ExtensionManagerFailure,
@@ -120,7 +123,13 @@ export const buildPackMemberStep: (
 > = Effect.fn("Reconciliation.buildPackMemberStep")(function* (args: PackMemberStepArgs) {
   const location = yield* WorkspaceLocation;
   const { ref, toStepFailure } = args;
-  const planned = registrySourceArtifact({ ref, scope: location.scope, change: args.change });
+  const { previousVersion } = args;
+  const planned = registrySourceArtifact({
+    ref,
+    scope: location.scope,
+    change: args.change,
+    previousVersion,
+  });
   const common = {
     plannedArtifact: planned,
     toStepFailure,
@@ -132,7 +141,7 @@ export const buildPackMemberStep: (
   } as const;
   // Shared aggregate observations belong after every contributor is materialized.
   const canonical = ({ change }: { readonly change: JobStepArtifact["change"] }) =>
-    Effect.succeed(registrySourceArtifact({ ref, scope: location.scope, change }));
+    Effect.succeed(registrySourceArtifact({ ref, scope: location.scope, change, previousVersion }));
   const materialized = ({
     change,
     materialization,
@@ -144,6 +153,7 @@ export const buildPackMemberStep: (
       ref,
       scope: location.scope,
       change,
+      previousVersion,
       observation: Effect.succeed(
         Option.match(materialization, {
           onNone: () => NO_MATERIALIZATION_OBSERVATION,

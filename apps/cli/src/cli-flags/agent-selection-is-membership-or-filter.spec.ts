@@ -29,6 +29,7 @@ export const specification = defineSpecification({
   derivedFrom: [
     "axm init --agent",
     "axm install --agent",
+    "axm list --agent",
     "axm skills list --agent",
     "axm subagents list --agent",
     "cli/sync/realizes-desired-state",
@@ -49,6 +50,7 @@ export const specification = defineSpecification({
 const AGENT_SELECTION_COMMANDS = [
   "axm init",
   "axm install",
+  "axm list",
   "axm show",
   "axm check",
   "axm skills handoff",
@@ -137,6 +139,7 @@ describe("Unsupported agent identifiers", () => {
       args: ["init", "--yes", "--scope", "project", "--non-interactive", "--agent", "bogus"],
     },
     { command: "axm install", args: ["install", "./skills", "--agent", "bogus"] },
+    { command: "axm list", args: ["list", "--outdated", "--agent", "bogus"] },
     { command: "axm show", args: ["show", "example", "--agent", "bogus"] },
     { command: "axm check", args: ["check", "example", "--agent", "bogus"] },
     { command: "axm skills list", args: ["skills", "list", "--agent", "bogus"] },

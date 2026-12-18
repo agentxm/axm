@@ -53,6 +53,8 @@ export type ExtensionListDocument = typeof ExtensionListDocumentSchema.Type;
 export interface ListExtensionsRequest {
   /** Restrict the inventory to these extension types, combined as a union. */
   readonly types?: ReadonlyArray<InstallableExtensionType>;
+  /** Keep entries configured for or observed by any selected agent before assessment. */
+  readonly agents?: ReadonlyArray<string>;
   /** Which extensions the answer keeps; lifecycle is the union of deprecated and archived. */
   readonly filter: ExtensionListFilter;
 }
@@ -117,7 +119,10 @@ const coverageFor = (items: ReadonlyArray<{ readonly assessment: ExtensionAssess
  */
 export const ListExtensions = {
   query: Effect.fn("ListExtensions.query")(function* (request: ListExtensionsRequest) {
-    const raw = yield* (yield* WorkspaceRecords).getInventory({ types: request.types ?? [] });
+    const raw = yield* (yield* WorkspaceRecords).getInventory({
+      types: request.types ?? [],
+      agents: request.agents ?? [],
+    });
     const entries = yield* inventoryEntries(raw);
     const assessed =
       request.filter === "all"

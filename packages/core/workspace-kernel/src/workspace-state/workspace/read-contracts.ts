@@ -177,9 +177,10 @@ export interface DesiredStateReaderService {
 }
 
 export interface WorkspaceRecordsService {
-  /** Inventory across every installable extension type, or a selected set of types. */
+  /** Inventory across the selected types, restricted to configured or observed agents. */
   readonly getInventory: (options: {
     readonly types?: ReadonlyArray<InstallableExtensionType>;
+    readonly agents?: ReadonlyArray<string>;
   }) => RecordsRead<ExtensionInventory>;
   /** Physical inventory and associations; native currency requires explicit details. */
   readonly getExtensionInventory: (

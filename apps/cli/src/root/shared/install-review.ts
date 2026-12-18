@@ -1,5 +1,11 @@
+import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import {
+  extensionTypeLabels,
+  extensionTypePluralLabels,
+  extensionTypeToPlural,
+} from "@agentxm/extension-model/unstable/extensions";
 import { redactCredentialText } from "@agentxm/host-primitives";
 import {
   credentialFreeLocatorRecoveryValue,
@@ -40,19 +46,32 @@ export const PendingInstall = Context.Reference<InstallReview | undefined>("axm/
   defaultValue: () => undefined,
 });
 
-export const skillLimitations = (plan: Plan<unknown, unknown>) => {
-  const unavailable = new Set(
-    plan.jobs.flatMap((job) =>
-      job.steps.flatMap((step) =>
-        (step.agentOutputStatuses ?? step.artifact?.agentOutputStatuses ?? [])
-          .filter((agent) => agent.extensionType === "skill" && agent.outcome === "unsupported")
-          .map((agent) => agentDisplayName(agent.agentId)),
-      ),
+/** Agents may support different subsets of a type. Group only identical limitations. */
+export const installLimitations = (plan: Plan<unknown, unknown>): Lines => {
+  const statuses = plan.jobs.flatMap((job) =>
+    job.steps.flatMap(
+      (step) => step.agentOutputStatuses ?? step.artifact?.agentOutputStatuses ?? [],
     ),
   );
-  return unavailable.size > 0
-    ? headlineDoc("warn", `Skills unavailable for ${list([...unavailable])}`)
-    : [];
+  return Object.values(Arr.groupBy(statuses, (status) => status.extensionType)).flatMap((group) => {
+    const unsupported = group.filter((status) => status.outcome === "unsupported");
+    if (unsupported.length === 0) return [];
+    const type = group[0].extensionType;
+    const plural = extensionTypePluralLabels[extensionTypeToPlural[type]];
+    const names = new Set(group.map((status) => status.name));
+    const byAgent = Arr.groupBy(unsupported, (status) => status.agentId);
+    const bySubject = Arr.groupBy(Object.values(byAgent), (outcomes) => {
+      const affected = [...new Set(outcomes.map((status) => status.name))].sort();
+      if (affected.length === names.size) return plural;
+      return `${affected.length === 1 ? extensionTypeLabels[type] : plural} ${list(affected)}`;
+    });
+    return Object.entries(bySubject).flatMap(([subject, agents]) =>
+      headlineDoc(
+        "warn",
+        `${subject} unavailable for ${list(agents.map(([first]) => agentDisplayName(first.agentId)))}`,
+      ),
+    );
+  });
 };
 
 interface InstallSelection {
@@ -110,6 +129,6 @@ export const reviewInstallPlan = (plan: Plan<unknown, unknown>, selection: Insta
     return [
       ...installationSummaryDoc(selection, paths),
       ...[...warnings].flatMap((warning) => headlineDoc("warn", warning)),
-      ...skillLimitations(plan),
+      ...installLimitations(plan),
     ];
   });

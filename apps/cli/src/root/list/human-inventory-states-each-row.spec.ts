@@ -252,6 +252,21 @@ describe("A person's inventory states each row", () => {
       /No hook extensions match Claude Code[\s\S]+axm hooks list/u,
     );
     expect(render("no-workspace")).toMatch(/No AXM workspace[\s\S]+axm init/u);
+    const byAgent = paintText(
+      listDoc({ filter: "all", items: [], agents: ["codex"], emptyState: "empty-project" }),
+      { width: "unbounded", colors: false },
+    ).join("\n");
+    expect(byAgent).toMatch(/No extensions match Codex[\s\S]+axm list/u);
+    expect(byAgent).not.toMatch(/No extensions installed|axm discover/u);
+    const multipleTypes = paintText(
+      listDoc({ filter: "all", items: [], agents: ["codex"], types: ["skill", "rule"] }),
+      { width: "unbounded", colors: false },
+    ).join("\n");
+    expect(multipleTypes).toContain("axm list --type skill --type rule");
+    const assessment = listDoc({ filter: "outdated", items: [], agents: ["codex"] });
+    expect(paintText(assessment, { width: 80, colors: false }).join("\n")).toContain(
+      "No outdated extensions found for Codex",
+    );
     const empty = listDoc({ filter: "all", items: [], emptyState: "empty-project" });
     expect(paintText(empty, { width: 80, colors: false }).join("\n")).toMatch(
       /axm discover\s+Find your first extension/u,

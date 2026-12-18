@@ -234,7 +234,7 @@ export const makeWorkspaceRecords = (
             );
           const warnings = yield* diagnostics;
           return {
-            ...inventoryFor(items),
+            ...inventoryFor(items, options.agents),
             ...(warnings.length === 0 ? {} : { observationDiagnostics: warnings }),
           };
         }),

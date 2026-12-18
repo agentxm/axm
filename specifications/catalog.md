@@ -1764,7 +1764,7 @@ People and agents can find, install, update, and remove reusable extensions acro
 
 - Requirement: `cli/install/first-install-establishes-minimal-state`
 - Owner: `cli-e2e`
-- Statement: An explicit source install into an uninitialized scope where no prompt can open, or under preview, shall establish the explicit or project-detected agent configuration and selected extension in the same operation, without Registry authentication, bundled extras, instruction synchronization, or a recorded instruction-management choice. With no explicit or detected agents it shall refuse without writing state and permit retry with --agent where no prompt can open; a preview where one can shall ask which agents to configure after the person has selected what to install, shall not ask when that selection is cancelled or finds nothing to install, and shall write no state when the question is cancelled. Its report shall name native destinations accurately and, when a project install brings Rules or Knowledge while the instruction-management choice is unrecorded, shall name the command that settles it. Preview, malformed existing settings or resolution locks, and an unowned native collision shall preserve existing content without accepting partial workspace state.
+- Statement: An explicit source install into an uninitialized scope where no prompt can open, or under preview, shall establish the explicit or project-detected agent configuration and selected extension in the same operation, without Registry authentication, bundled extras, instruction synchronization, or a recorded instruction-management choice. With no explicit or detected agents it shall refuse without writing state and permit retry with --agent where no prompt can open; a preview where one can shall ask which agents to configure after the person has selected what to install, shall not ask when that selection is cancelled or finds nothing to install, and shall write no state when the question is cancelled. Its report shall name native destinations accurately and, when a project install brings active Rules or Knowledge directly or through a Pack while the instruction-management choice is unrecorded, shall name the command that settles it. Preview, malformed existing settings or resolution locks, and an unowned native collision shall preserve existing content without accepting partial workspace state.
 - Class: functional
 - Role: experience
 - Product goals: `extension-adoption`, `workspace-intent-fidelity`, `safe-repetition`
@@ -1779,7 +1779,7 @@ People and agents can find, install, update, and remove reusable extensions acro
 
 - Requirement: `cli/install/first-install-sets-up-the-workspace`
 - Owner: `cli`
-- Statement: Where a prompt can open, an install applied into an uninitialized scope shall, after the person has selected what to install, offer compatible agents for a skill install when none were named, ask in one project instruction choice whether and from which file to manage instructions, summarize the selected extensions, source, configured agents and planned destinations separately from the workspace changes, and show the bundled AXM skill in the setup plan. On approval AXM shall install the bundled skill within the setup transaction before installing the selected extensions. A cancelled or empty selection shall ask nothing further, and a cancelled question or declined plan shall write no state. For new skills AXM shall identify unavailable agents before approval and report the resulting delivery and a relevant inspection command.
+- Statement: Where a prompt can open, an install applied into an uninitialized scope shall, after the person has selected what to install, offer compatible agents for a skill install when none were named, ask in one project instruction choice whether and from which file to manage instructions, summarize the selected extensions, source, configured agents and planned destinations separately from the workspace changes, and show the bundled AXM skill in the setup plan. Before approval AXM shall group the unsupported agent outputs identified by the plan for each extension type, naming the affected agents and, when only some extensions of a type are unsupported, the affected extensions. On approval AXM shall install the bundled skill within the setup transaction before installing the selected extensions. A cancelled or empty selection shall ask nothing further, and a cancelled question or declined plan shall write no state. For new skills AXM shall report the resulting delivery and a relevant inspection command.
 - Class: functional
 - Role: experience
 - Product goals: `extension-adoption`, `workspace-intent-fidelity`
@@ -4774,7 +4774,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Product goals: `workspace-intent-fidelity`, `agent-interoperability`, `actionable-diagnostics`
 - Boundary: memory; selection: per-change
 - Methods: contract, example
-- Derived from: `axm init --agent`, `axm install --agent`, `axm skills list --agent`, `axm subagents list --agent`, `cli/sync/realizes-desired-state`, `cli/agents/membership-changes-realize-affected-outputs`
+- Derived from: `axm init --agent`, `axm install --agent`, `axm list --agent`, `axm skills list --agent`, `axm subagents list --agent`, `cli/sync/realizes-desired-state`, `cli/agents/membership-changes-realize-affected-outputs`
 - Assumptions: The agent catalog shipped with the CLI is the only source of supported agent identifiers, so an identifier outside it can be refused without consulting the workspace.
 - Additional evidence: process via [`apps/cli-e2e/src/typed-inspection-agent-filters.e2e.test.ts`](../apps/cli-e2e/src/typed-inspection-agent-filters.e2e.test.ts) — Runs the real subagent show parser and runtime to prove inspection filters cannot be combined with rendering, and that the usage error precedes workspace validation without writes.
 - Source: [`apps/cli/src/cli-flags/agent-selection-is-membership-or-filter.spec.ts`](../apps/cli/src/cli-flags/agent-selection-is-membership-or-filter.spec.ts)
@@ -5234,7 +5234,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Boundary rationale: Production inventory and Registry decoding inspect a temporary workspace through a recorded Registry port; a decision table covers independent and overlapping lifecycle states and verifies the workspace remains unchanged.
 - Methods: decision-table
 - Derived from: `cli/list/reports-deprecation-guidance`, `cli/list/ordinary-inventory-is-local`
-- Additional evidence: process via [`apps/cli-e2e/src/list-lifecycle.e2e.test.ts`](../apps/cli-e2e/src/list-lifecycle.e2e.test.ts) — The built CLI publishes and installs fixture packages in a file Registry, then observes combined lifecycle flags, separate JSON metadata, an invalid combination, workspace purity, and ordinary listing after the Registry is removed.
+- Additional evidence: process via [`apps/cli-e2e/src/list-lifecycle.e2e.test.ts`](../apps/cli-e2e/src/list-lifecycle.e2e.test.ts) — The built CLI publishes and installs fixture packages in a file Registry, then observes combined lifecycle and agent filters, separate JSON metadata, an invalid combination, workspace purity, and ordinary listing after the Registry is removed.
 - Source: [`packages/core/workspace-features/src/inspection/extension-list/filters-registry-lifecycle.spec.ts`](../packages/core/workspace-features/src/inspection/extension-list/filters-registry-lifecycle.spec.ts)
 
 ##### Human inventories report local state without assessment columns
@@ -5279,7 +5279,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Methods: example
 - Derived from: `apps/cli/src/root/list/command.test.ts`, `packages/core/workspace-features/src/inspection/extension-list/list-extensions.ts`
 - Supersedes: `cli/list/ordinary-inventory-identifies-deprecation`
-- Additional evidence: process via [`apps/cli-e2e/src/list-lifecycle.e2e.test.ts`](../apps/cli-e2e/src/list-lifecycle.e2e.test.ts) — The built CLI publishes and installs fixture packages in a file Registry, then observes combined lifecycle flags, separate JSON metadata, an invalid combination, workspace purity, and ordinary listing after the Registry is removed.
+- Additional evidence: process via [`apps/cli-e2e/src/list-lifecycle.e2e.test.ts`](../apps/cli-e2e/src/list-lifecycle.e2e.test.ts) — The built CLI publishes and installs fixture packages in a file Registry, then observes combined lifecycle and agent filters, separate JSON metadata, an invalid combination, workspace purity, and ordinary listing after the Registry is removed.
 - Additional evidence: process via [`apps/cli-e2e/src/local-inspection-without-registry.e2e.test.ts`](../apps/cli-e2e/src/local-inspection-without-registry.e2e.test.ts) — The compiled CLI inspects a real installed local Skill while its configured Registry returns 503 to every request. An independent HTTP journal stays empty for local inspection and observes an explicit remote-read control.
 - Additional evidence: process via [`apps/cli-e2e/src/logical-agent-inventory.e2e.test.ts`](../apps/cli-e2e/src/logical-agent-inventory.e2e.test.ts) — A Skill installed from a controlled Registry is visible through overlapping native discovery routes. Root and typed list and show must agree on distinct agents even after the Registry is removed.
 - Source: [`packages/core/workspace-features/src/inspection/extension-list/ordinary-inventory-is-local.spec.ts`](../packages/core/workspace-features/src/inspection/extension-list/ordinary-inventory-is-local.spec.ts)
@@ -5295,7 +5295,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Boundary: memory; selection: per-change
 - Methods: example
 - Derived from: `apps/cli/src/root/list/command.test.ts`, `apps/cli/src/root/list/command.ts`
-- Additional evidence: process via [`apps/cli-e2e/src/list-lifecycle.e2e.test.ts`](../apps/cli-e2e/src/list-lifecycle.e2e.test.ts) — The built CLI publishes and installs fixture packages in a file Registry, then observes combined lifecycle flags, separate JSON metadata, an invalid combination, workspace purity, and ordinary listing after the Registry is removed.
+- Additional evidence: process via [`apps/cli-e2e/src/list-lifecycle.e2e.test.ts`](../apps/cli-e2e/src/list-lifecycle.e2e.test.ts) — The built CLI publishes and installs fixture packages in a file Registry, then observes combined lifecycle and agent filters, separate JSON metadata, an invalid combination, workspace purity, and ordinary listing after the Registry is removed.
 - Source: [`apps/cli/src/root/list/rejects-incompatible-filters.spec.ts`](../apps/cli/src/root/list/rejects-incompatible-filters.spec.ts)
 
 ##### Deprecation listings report available replacement guidance
@@ -5331,7 +5331,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 
 - Requirement: `cli/list/reports-the-cross-type-inventory`
 - Owner: `workspace-features`
-- Statement: When listing extensions, AXM shall report the current local inventory across all extension types or the union of explicitly selected types without duplicates, including configured extensions that are disabled or missing. List items shall report management as direct for a direct declaration or pack for a member supplied only by packs, identify each distinct active pack that supplies the extension in either case, and count each item once under its management category. Pack items shall report the active member count across the full workspace independently of list filters, zero for dormant packs and null for unavailable membership.
+- Statement: When listing extensions, AXM shall report the current local inventory matching any requested agent filter across all extension types or the union of explicitly selected types without duplicates, including configured extensions that are disabled or missing. List items shall report management as direct for a direct declaration or pack for a member supplied only by packs, identify each distinct active pack that supplies the extension in either case, and count each item once under its management category. Pack items shall report the active member count across the full workspace independently of list filters, zero for dormant packs and null for unavailable membership.
 - Class: functional
 - Role: experience
 - Product goals: `workspace-intent-fidelity`, `machine-automation`, `actionable-diagnostics`
@@ -5891,7 +5891,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 
 - Requirement: `cli/type-list-agent-filters-match-any-selected-agent`
 - Owner: `workspace-features`
-- Statement: When filtering any typed inventory by agents, AXM shall include entries observed by or configured for any selected agent and exclude entries associated with none of them.
+- Statement: When filtering a root or typed inventory by agents, AXM shall retain only entries of the selected types observed by or configured for any selected agent, applying that selection before source assessment and coverage counts.
 - Class: functional
 - Role: experience
 - Product goals: `workspace-intent-fidelity`, `machine-automation`, `actionable-diagnostics`
@@ -5899,6 +5899,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Boundary rationale: Production workspace services execute over native temporary files and directories; the default examples observe their state and outcomes without a separate CLI process.
 - Methods: example
 - Derived from: `apps/cli/src/root/skills/list.test.ts`, `apps/cli/src/root/subagents/list/handler.test.ts`
+- Additional evidence: process via [`apps/cli-e2e/src/list-lifecycle.e2e.test.ts`](../apps/cli-e2e/src/list-lifecycle.e2e.test.ts) — The built CLI publishes and installs fixture packages in a file Registry, then observes combined lifecycle and agent filters, separate JSON metadata, an invalid combination, workspace purity, and ordinary listing after the Registry is removed.
 - Source: [`packages/core/workspace-features/src/inspection/type-list-agent-filters-match-any-selected-agent.spec.ts`](../packages/core/workspace-features/src/inspection/type-list-agent-filters-match-any-selected-agent.spec.ts)
 
 ##### Typed inspection filters outcomes and identifies unconfigured agents

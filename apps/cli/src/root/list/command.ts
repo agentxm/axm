@@ -19,13 +19,14 @@ import {
 } from "@agentxm/workspace-features/inspection";
 
 import { inspectionFailureToAppError } from "../../feature-errors.js";
-import { inventoryOutput } from "../shared/list-command.js";
+import { inventoryAgentFlag, inventoryOutput } from "../shared/list-command.js";
 import { scopeFlag } from "../../cli-flags/scope-flag.js";
 import { withRuntime, withWorkspace } from "../../runtime.js";
 
 export interface ListHandlerArgs {
   readonly byPack?: boolean;
   readonly types: ReadonlyArray<InstallableExtensionType>;
+  readonly agents?: ReadonlyArray<string>;
   readonly outdated: boolean;
   readonly deprecated: boolean;
   readonly archived: boolean;
@@ -47,6 +48,10 @@ export const handleList = Effect.fn("List.handle")(function* (args: ListHandlerA
         : args.archived
           ? "archived"
           : "all";
+  const selection = {
+    types: [...new Set(args.types)],
+    agents: [...new Set(args.agents)],
+  };
   const document = yield* withLiveOperation(
     { name: "List extensions", mode: "query" },
     observeUnit(
@@ -57,14 +62,13 @@ export const handleList = Effect.fn("List.handle")(function* (args: ListHandlerA
             ? "inventory"
             : `${filter === "outdated" ? "update" : "lifecycle"} status`,
       },
-      ListExtensions.query({
-        types: args.types,
-        filter,
-      }).pipe(Effect.mapError(inspectionFailureToAppError)),
+      ListExtensions.query({ ...selection, filter }).pipe(
+        Effect.mapError(inspectionFailureToAppError),
+      ),
     ),
   );
   const { human, suggestions } = yield* inventoryOutput(document, {
-    types: [...new Set(args.types)],
+    ...selection,
     byPack: args.byPack === true,
     ...(document.coverage === undefined ? {} : { coverage: document.coverage }),
   });
@@ -73,6 +77,7 @@ export const handleList = Effect.fn("List.handle")(function* (args: ListHandlerA
 
 const listConfig = {
   scope: scopeFlag,
+  agent: inventoryAgentFlag("extensions"),
   byPack: Flag.Boolean("by-pack").pipe(
     Param.withDescription("Group extensions by pack and list direct installs separately"),
     Param.withDefault(false),
@@ -100,8 +105,8 @@ const listConfig = {
 export const listCommand = Command.make(
   "list",
   listConfig,
-  ({ scope, type, byPack, outdated, deprecated, archived }) =>
-    handleList({ types: type, byPack, outdated, deprecated, archived }).pipe(
+  ({ scope, type, agent, byPack, outdated, deprecated, archived }) =>
+    handleList({ types: type, agents: agent, byPack, outdated, deprecated, archived }).pipe(
       withWorkspace({ scope, allowUninitialized: true }),
       withRuntime(),
     ),
@@ -114,6 +119,10 @@ export const listCommand = Command.make(
     { command: "axm list", description: "List the local project inventory" },
     { command: "axm list --by-pack", description: "See which extensions each pack contributes" },
     { command: "axm list --type skill", description: "List only skills" },
+    {
+      command: "axm list --agent codex --outdated",
+      description: "Check for updates to extensions found in or configured for Codex",
+    },
     { command: "axm list --outdated", description: "Check installed extensions for updates" },
     { command: "axm list --deprecated", description: "Check for deprecated extensions" },
     { command: "axm list --archived", description: "Check for archived extensions" },

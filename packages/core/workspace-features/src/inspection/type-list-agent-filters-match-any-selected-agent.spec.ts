@@ -1,16 +1,22 @@
 import { NativePlatformTest } from "@agentxm/workspace-kernel/locations/testing";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as TestClock from "effect/testing/TestClock";
 import { defineSpecification } from "@agentxm/specification-metadata";
 
-import { AUTHORING_TYPES, makeAuthoredExtensionFixture, makeInspectionFixture } from "./testing.js";
-import { listByType } from "./index.js";
+import {
+  AUTHORING_TYPES,
+  makeAuthoredExtensionFixture,
+  makeInspectionFixture,
+  makeInstalledSkillFixture,
+} from "./testing.js";
+import { ListExtensions, listByType } from "./index.js";
 
 export const specification = defineSpecification({
   requirement: "cli/type-list-agent-filters-match-any-selected-agent",
   title: "Agent filters match any selected agent",
   statement:
-    "When filtering any typed inventory by agents, AXM shall include entries observed by or configured for any selected agent and exclude entries associated with none of them.",
+    "When filtering a root or typed inventory by agents, AXM shall retain only entries of the selected types observed by or configured for any selected agent, applying that selection before source assessment and coverage counts.",
   class: "functional",
   role: "experience",
   goals: ["workspace-intent-fidelity", "machine-automation", "actionable-diagnostics"],
@@ -31,6 +37,63 @@ const document = (name: string) =>
   `---\nname: ${name}\ndescription: Fixture guidance\n---\n# ${name}\n`;
 
 describe("Agent-selected inventories", () => {
+  it.effect("intersects the selected agents and types across the local inventory", () => {
+    const fixture = makeInspectionFixture({
+      settings: {
+        agents: ["claude-code", "cursor"],
+        rules: { style: { source: "@acme/rules/style", enabled: false } },
+      },
+      files: {
+        ".claude/skills/review/SKILL.md": document("review"),
+        ".cursor/skills/format/SKILL.md": document("format"),
+        ".claude/agents/triage.md": document("triage"),
+      },
+    });
+    return fixture
+      .provide(
+        Effect.gen(function* () {
+          const claude = yield* ListExtensions.query({ filter: "all", agents: ["claude-code"] });
+          expect(claude.items.map(({ name }) => name).sort()).toEqual([
+            "review",
+            "style",
+            "triage",
+          ]);
+          const skills = yield* ListExtensions.query({
+            filter: "all",
+            agents: ["claude-code", "cursor"],
+            types: ["skill"],
+          });
+          expect(skills.items.map(({ name }) => name).sort()).toEqual(["format", "review"]);
+          expect(fixture.requests).toEqual([]);
+        }),
+      )
+      .pipe(Effect.provide(NativePlatformTest), Effect.ensuring(Effect.sync(fixture.cleanup)));
+  });
+
+  it.effect("excludes unrelated installations before requesting or counting updates", () => {
+    const fixture = makeInstalledSkillFixture();
+    return fixture
+      .provide(
+        Effect.gen(function* () {
+          yield* TestClock.setTime(Date.parse("2026-03-03T12:00:00Z"));
+          const excluded = yield* ListExtensions.query({ filter: "outdated", agents: ["codex"] });
+          expect(excluded).toMatchObject({
+            items: [],
+            totalCount: 0,
+            coverage: { eligible: 0, checked: 0, unknown: 0, notApplicable: 0 },
+          });
+          expect(fixture.requests).toEqual([]);
+          const included = yield* ListExtensions.query({
+            filter: "outdated",
+            agents: ["codex", "claude-code"],
+          });
+          expect(included).toMatchObject({ totalCount: 1, coverage: { eligible: 1, checked: 1 } });
+          expect(fixture.requests).toHaveLength(1);
+        }),
+      )
+      .pipe(Effect.provide(NativePlatformTest), Effect.ensuring(Effect.sync(fixture.cleanup)));
+  });
+
   for (const type of ["skill", "subagent"] as const)
     it.effect(type, () => {
       const files =

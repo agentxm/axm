@@ -18,6 +18,7 @@ import type { KnowledgeExtensionRef } from "@agentxm/extension-model/unstable/ex
 import type { RuleExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/rule";
 import {
   DesiredStateReader,
+  settingsEntries,
   SettingsReader,
   WorkspaceLocation,
   type DesiredStateGraph,
@@ -195,7 +196,7 @@ export const planInstructionContributorInstall = <
       options: nativeProjection,
       scope: location.scope,
     });
-    const configuredAgents = yield* SettingsReader.configuredAgents.pipe(
+    const settings = yield* SettingsReader.use((reader) => reader.settings).pipe(
       Effect.mapError((cause) =>
         installRefused({
           category: "validation",
@@ -204,6 +205,7 @@ export const planInstructionContributorInstall = <
         }),
       ),
     );
+    const entries = settingsEntries[args.type].entries(settings);
     const memberSteps = yield* Effect.forEach(intent.refs, ({ ref, versionRange }) =>
       Effect.gen(function* () {
         const name = extensionRefName(ref);
@@ -239,11 +241,11 @@ export const planInstructionContributorInstall = <
           name,
           contributor: formatFqn({ owner: ref.owner, type: ref.type, name: ref.name }),
           observations: prepared,
-          agentIds: configuredAgents,
+          agentIds: settings.agents ?? [],
           scope: location.scope,
         });
         const firstLocation = nativeLocations[0];
-        return buildInstallOperation(manager, {
+        const step = buildInstallOperation(manager, {
           plannedArtifact: {
             ...(ref.refType === "registry" ? { version: ref.version } : {}),
             path:
@@ -267,6 +269,8 @@ export const planInstructionContributorInstall = <
               ...args.buildArtifact({ ref, change, observation, scope: location.scope }),
             })),
         });
+        // A direct declaration preserves an explicit activation preference.
+        return { ...step, contributesInstructions: entries[name]?.enabled !== false };
       }),
     );
     return {

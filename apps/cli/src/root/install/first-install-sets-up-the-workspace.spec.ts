@@ -1,6 +1,8 @@
 import * as fs from "node:fs";
+import * as path from "node:path";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import { defineSpecification } from "@agentxm/specification-metadata";
 
 import { useFirstInstallProject } from "../../test-support/first-install-harness.js";
@@ -12,7 +14,7 @@ export const specification = defineSpecification({
   requirement: "cli/install/first-install-sets-up-the-workspace",
   title: "A first install a person can answer sets the workspace up",
   statement:
-    "Where a prompt can open, an install applied into an uninitialized scope shall, after the person has selected what to install, offer compatible agents for a skill install when none were named, ask in one project instruction choice whether and from which file to manage instructions, summarize the selected extensions, source, configured agents and planned destinations separately from the workspace changes, and show the bundled AXM skill in the setup plan. On approval AXM shall install the bundled skill within the setup transaction before installing the selected extensions. A cancelled or empty selection shall ask nothing further, and a cancelled question or declined plan shall write no state. For new skills AXM shall identify unavailable agents before approval and report the resulting delivery and a relevant inspection command.",
+    "Where a prompt can open, an install applied into an uninitialized scope shall, after the person has selected what to install, offer compatible agents for a skill install when none were named, ask in one project instruction choice whether and from which file to manage instructions, summarize the selected extensions, source, configured agents and planned destinations separately from the workspace changes, and show the bundled AXM skill in the setup plan. Before approval AXM shall group the unsupported agent outputs identified by the plan for each extension type, naming the affected agents and, when only some extensions of a type are unsupported, the affected extensions. On approval AXM shall install the bundled skill within the setup transaction before installing the selected extensions. A cancelled or empty selection shall ask nothing further, and a cancelled question or declined plan shall write no state. For new skills AXM shall report the resulting delivery and a relevant inspection command.",
   class: "functional",
   role: "experience",
   goals: ["extension-adoption", "workspace-intent-fidelity"],
@@ -128,6 +130,49 @@ describe("First install where a person can answer", () => {
         expect(fs.existsSync(".augment/skills/review/SKILL.md")).toBe(true);
         expect(fs.existsSync(".codemaker/skills/review")).toBe(false);
       }),
+  );
+
+  it.effect("distinguishes partial subagent support in a mixed install before approval", () =>
+    Effect.gen(function* () {
+      const source = writeSource(["review", "triage"]);
+      for (const name of ["planner", "writer"]) {
+        const root = path.join(source, name);
+        fs.mkdirSync(root);
+        const native = name === "planner";
+        fs.writeFileSync(
+          path.join(root, "subagent.json"),
+          JSON.stringify({
+            owner: "@acme",
+            type: "subagent",
+            name,
+            version: "1.0.0",
+            ...(native
+              ? { implementations: { codex: { kind: "native", source: "planner.toml" } } }
+              : { description: "Write a report", core: { instructions: "core.md" } }),
+          }),
+        );
+        if (native)
+          fs.writeFileSync(
+            path.join(root, "planner.toml"),
+            'name = "planner"\ndescription = "Plan"\ndeveloper_instructions = "Plan changes"\n',
+          );
+        else fs.writeFileSync(path.join(root, "core.md"), "Write a report.\n");
+      }
+      const screen = makeTestScreen({ interactive: true });
+      screen.state.script.keys.push(["up", "enter"], ["n"]);
+      const failure = yield* install(
+        source,
+        screen,
+        setUpFirstUse({ scope: "project", agents: ["codex", "claude-code", "codemaker"] }),
+        { type: Option.none(), selectors: {}, all: true },
+      ).pipe(Effect.flip);
+      expect(failure).toMatchObject({ _tag: "WorkspaceInitializationCancelled" });
+      const review = rendered(screen.state).split("Set up project and install")[0];
+      expect(review).toContain("Subagent planner unavailable for Claude Code");
+      expect(review).not.toContain("Subagents unavailable for Claude Code");
+      expect(review).toContain("Subagents unavailable for Codemaker");
+      expect(review?.match(/Skills unavailable for Codemaker/gu)).toHaveLength(1);
+    }),
   );
 
   it.effect("lets the person leave unreadable instructions alone or stop before setup", () =>

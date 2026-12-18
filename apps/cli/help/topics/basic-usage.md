@@ -133,6 +133,9 @@ Use `axm list` for the fast, local inventory across all extension types. It comb
 accepted identity and version from the lockfile with current presence and agent
 associations. Run `axm list --by-pack` to see which extensions each pack supplies.
 A typed list such as `axm skills list` shows the same relationships for one type.
+Use `axm list --agent codex` to see extensions found in or configured for Codex.
+Repeat `--agent` to match any named agent. Combine it with `--type` to narrow the
+inventory or with `--outdated` to check only matching extensions for updates.
 If the table hides columns, add `--verbose` to see them at the same terminal width.
 
 Use `axm show <name>` or a type's `show <name>` command for editing

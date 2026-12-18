@@ -373,6 +373,9 @@ export const buildReconciliationClosure = <E, R>(
         ? { proposal: "unknown" as const }
         : { artifact: plannedArtifact }),
       ...(packageSources.length === 0 ? {} : { packageSources }),
+      ...(runnableChildren.some(({ step }) => step.contributesInstructions)
+        ? { contributesInstructions: true }
+        : {}),
       ...(exposureRefs.length === 0 ? {} : { exposureRefs }),
       ...(executionPreferences.length === 0 ? {} : { executionPreferences }),
       run,

@@ -13,10 +13,11 @@ export const executionBinding = defineExecutionBinding({
     "cli/list/filters-registry-lifecycle",
     "cli/list/ordinary-inventory-is-local",
     "cli/list/rejects-incompatible-filters",
+    "cli/type-list-agent-filters-match-any-selected-agent",
   ],
   boundary: "process",
   rationale:
-    "The built CLI publishes and installs fixture packages in a file Registry, then observes combined lifecycle flags, separate JSON metadata, an invalid combination, workspace purity, and ordinary listing after the Registry is removed.",
+    "The built CLI publishes and installs fixture packages in a file Registry, then observes combined lifecycle and agent filters, separate JSON metadata, an invalid combination, workspace purity, and ordinary listing after the Registry is removed.",
 });
 
 const LifecycleDocument = Schema.Struct({
@@ -118,6 +119,11 @@ it("lists archived and deprecated installations as a union", async () => {
       archival,
       deprecation,
     });
+    // Codex observes the shared Skills even without a configured agent. The Rule is absent there.
+    const filtered = await fixture.run(["list", "--agent", "codex", "--archived", "--json"]);
+    expect(filtered.exitCode, filtered.stdout + filtered.stderr).toBe(0);
+    const { result: archived } = decodeLifecycleResult(JSON.parse(filtered.stdout));
+    expect(archived.items.map((item) => item.name)).toEqual(["both"]);
     const invalid = await fixture.run(["list", "--outdated", "--archived", "--json"]);
     expect(invalid.exitCode).toBe(2);
     const error: unknown = JSON.parse(invalid.stdout);

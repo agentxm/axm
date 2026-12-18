@@ -44,12 +44,14 @@ import {
   WorkspaceLocation,
   acceptedLockedCanonicalPath,
   acceptedLockedResolutionRef,
+  desiredNodeKey,
   desiredReachability,
   capturedManifestFor,
   acceptedCanonicalOwnership,
   desiredMcpSourceKey,
   McpSourceKey,
   type DesiredStateGraph,
+  type ExtensionTarget,
 } from "@agentxm/workspace-kernel/workspace-state";
 
 import * as Option from "effect/Option";
@@ -112,7 +114,7 @@ import {
 } from "@agentxm/workspace-kernel/projection";
 import { validatePackGraphPostcondition } from "../graph-transition.js";
 import { exclusiveMemberWithdrawal } from "../member-withdrawal.js";
-import { packMemberWithdrawals, type PackDependencyTarget } from "./dropped-members.js";
+import { packMemberWithdrawals } from "./dropped-members.js";
 import {
   requireUnchangedWorkspaceAuthority,
   selectPackGraphCapturing,
@@ -834,6 +836,13 @@ export const planPackInstall: (
       ),
     );
     const proposedRefs = intent.projectionRefs ?? refs;
+    // The proposed graph resolves activation preferences once for all consumers.
+    // A fresh member the graph does not yet hold has no postcondition on activation.
+    const activation = new Map(
+      proposedGraph.nodes.map(({ type, name, enabled }) => [desiredNodeKey(type, name), enabled]),
+    );
+    const expectedMemberActivation = ({ type, name }: ExtensionTarget) =>
+      activation.get(desiredNodeKey(type, name));
     // Eligibility belongs to the adding Pack. Preflight includes enabled
     // contributors from the complete proposal, including neighboring Packs.
     const projection = <T extends "hook" | "rule" | "knowledge">(type: T) => {
@@ -841,10 +850,7 @@ export const planPackInstall: (
       const options = installProjectionOptions(graph, priorNativeAuthority, additions);
       const contributors = proposedRefs.filter(
         (ref): ref is Extract<ExtensionRef, { type: T }> =>
-          ref.type === type &&
-          proposedGraph.nodes.find(
-            (node) => node.type === type && node.name === extensionRefName(ref),
-          )?.enabled !== false,
+          ref.type === type && expectedMemberActivation(targetFromRef(ref)) !== false,
       );
       return {
         options,
@@ -955,6 +961,9 @@ export const planPackInstall: (
       (node) => node.type === "pack" && node.name === intent.packToInstall.pack.name,
     );
     const preservedPackActivation = currentPackNode?.enabled ?? true;
+    // A fresh member absent from the proposed graph inherits the Pack's activation.
+    const memberEnabled = (ref: ExtensionRef) =>
+      expectedMemberActivation(targetFromRef(ref)) ?? preservedPackActivation;
 
     const acceptedPackRef = yield* acceptedLockedResolutionRef({
       type: "pack",
@@ -1040,10 +1049,7 @@ export const planPackInstall: (
               nativeInsertionEligible:
                 desiredReachability(graph, targetFromRef(ref)).decision === "not-reached",
               strictAgentSync: true,
-              desiredEnabled:
-                proposedGraph.nodes.find(
-                  (node) => node.type === ref.type && node.name === targetFromRef(ref).name,
-                )?.enabled ?? preservedPackActivation,
+              desiredEnabled: memberEnabled(ref),
               toStepFailure: conversion.toStepFailure,
             }),
       { concurrency: 1 },
@@ -1141,14 +1147,6 @@ export const planPackInstall: (
     );
 
     const resolvedTargets = refs.map(targetFromRef);
-    // The desired-state graph alone decides a member's activation, so the
-    // postcondition expects what the proposed graph already settled: an
-    // activation preference survives a Pack replacement because the graph binds
-    // it, not because this planner recomputes it. A member the proposed graph
-    // does not hold yet — a fresh install — gets no activation expectation.
-    const expectedMemberActivation = (target: PackDependencyTarget): boolean | undefined =>
-      proposedGraph.nodes.find((node) => node.type === target.type && node.name === target.name)
-        ?.enabled;
     const artifactTargets: ReadonlyArray<JobStepArtifactTarget> = [
       ...sources.map(({ ref, change }) => ({
         path: registrySourcePath(ref, location.scope),
@@ -1266,6 +1264,9 @@ export const planPackInstall: (
               ...graphStep,
               subjects: [{ type: "pack", name: intent.packToInstall.pack.name }],
               packageSources,
+              contributesInstructions: refs.some(
+                (ref) => (ref.type === "rule" || ref.type === "knowledge") && memberEnabled(ref),
+              ),
               ...(acceptedContent.length === 0 ? {} : { acceptedContent }),
               exposureRefs: [
                 ...refs.filter(

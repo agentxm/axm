@@ -5,7 +5,7 @@ import { CONFIGURABLE_AGENT_IDS } from "@agentxm/extension-model/unstable/agent-
  * Catalog-validated coding-agent selection. Repeatable; an identifier outside
  * the supported agent catalog is rejected by the parser before any handler
  * runs. Agent selection means workspace membership (setup, first install, or
- * first handoff) or filtering typed list/show inspection; commands re-describe the flag for
+ * first handoff) or filtering read-only inspection. Commands re-describe the flag for
  * their own meaning. No command narrows a single extension to a subset of
  * configured agents.
  */

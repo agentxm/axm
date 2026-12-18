@@ -24,26 +24,12 @@ import {
   acceptedLockedResolutionRef,
   isRequiredByAnotherOrigin,
   type DesiredStateGraph,
-  type HookExtensionTarget,
-  type KnowledgeExtensionTarget,
-  type McpServerExtensionTarget,
-  type RuleExtensionTarget,
-  type SkillExtensionTarget,
-  type SubagentExtensionTarget,
 } from "@agentxm/workspace-kernel/workspace-state";
-
-/** A member a Pack may declare: every installable type but a Pack. */
-export type PackDependencyTarget =
-  | SkillExtensionTarget
-  | McpServerExtensionTarget
-  | SubagentExtensionTarget
-  | RuleExtensionTarget
-  | HookExtensionTarget
-  | KnowledgeExtensionTarget;
+import type { PackMemberTarget } from "../member-withdrawal.js";
 
 /** One accepted member a Pack transition withdraws. */
 interface DroppedPackDependency {
-  readonly target: PackDependencyTarget;
+  readonly target: PackMemberTarget;
   /** The accepted version the member leaves, when its source has one. */
   readonly previousVersion?: string;
 }

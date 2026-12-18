@@ -129,6 +129,7 @@ it.live.each(rows)("binds selected workspace and subjects through $route", ({ ro
       );
       const check = vi.mocked(inspection.checkLocal);
       const show = vi.spyOn(inspection.LocalInspection, "query");
+      const list = vi.spyOn(inspection.ListExtensions, "query");
       const typedList = vi.mocked(inspection.listByType);
       const handoff = vi.spyOn(HandoffSkills, "prepare");
       const apply = vi.spyOn(InstallExtensions, "previewOrApply");
@@ -176,7 +177,8 @@ it.live.each(rows)("binds selected workspace and subjects through $route", ({ ro
             all ? { kind: "all" } : { kind: "identities", identities: ["example"] },
           );
         } else if (verb === "list") {
-          expect(typedList.mock.calls[0]?.[0].agents).toEqual([agent]);
+          const input = route === "list" ? list.mock.calls[0]?.[0] : typedList.mock.calls[0]?.[0];
+          expect(input?.agents).toEqual([agent]);
         } else if (verb === "install") {
           expect(installed.mock.calls[0]?.[0]).toMatchObject({ all, workspaceAgents: [agent] });
           apply.mockClear();

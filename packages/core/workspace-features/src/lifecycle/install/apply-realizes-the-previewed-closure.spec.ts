@@ -12,6 +12,7 @@ import { afterEach, expectTypeOf } from "vitest";
 import { deriveOperationOutcome, previewPlanExecution } from "@agentxm/workspace-kernel/operations";
 import { preapprovedPlanExecution } from "@agentxm/workspace-kernel/planning/testing";
 import { InstallExtensions } from "../index.js";
+import { applyActivation } from "../activation/test-helpers.js";
 import { defineSpecification } from "@agentxm/specification-metadata";
 
 import {
@@ -148,6 +149,48 @@ describe("Install apply realizes the previewed closure", () => {
         .pipe(Effect.provide(NodeServices.layer));
     },
   );
+
+  it.effect("instruction setup follows active Pack members in preview and apply", () => {
+    const { workspace, registry, cleanup } = makeInstallWorld();
+    cleanups.push(cleanup);
+    registry.writeKnowledge("handbook", [{ version: "1.0.0", body: "Team handbook." }]);
+    registry.writeSkill("review", [{ version: "1.0.0", body: "Review changes." }]);
+    const skills = { "@acme/skills/review": "^1.0.0" };
+    const kit = {
+      version: "1.0.0",
+      dependencies: { ...skills, "@acme/knowledge/handbook": "^1.0.0" },
+    };
+    registry.writePack("kit", [kit]);
+    const prepare = (source: string) =>
+      InstallExtensions.prepare(installRequest({ subject: { kind: "source", source } }));
+    return workspace
+      .provide(
+        Effect.gen(function* () {
+          const first = yield* prepare("@acme/packs/kit");
+          const preview = yield* InstallExtensions.previewOrApply(first, previewPlanExecution);
+          expect(preview.instructionFilesPending).toBe(true);
+          const installed = yield* InstallExtensions.previewOrApply(
+            first,
+            preapprovedPlanExecution,
+          );
+          expect(deriveOperationOutcome(installed.operationResult)).toBe("applied");
+          expect(installed.instructionFilesPending).toBe(true);
+          const pending = (source: string) =>
+            prepare(source).pipe(
+              Effect.flatMap((candidate) =>
+                InstallExtensions.previewOrApply(candidate, previewPlanExecution),
+              ),
+              Effect.map((result) => result.instructionFilesPending),
+            );
+          expect(yield* pending("@acme/packs/kit")).toBe(true);
+          registry.writePack("kit", [kit, { version: "1.1.0", dependencies: skills }]);
+          expect(yield* pending("@acme/packs/kit@1.1.0")).toBe(false);
+          yield* applyActivation({ type: "knowledge", name: "handbook", enabled: false });
+          expect(yield* pending("@acme/packs/kit@1.0.0")).toBe(false);
+        }),
+      )
+      .pipe(Effect.provide(NodeServices.layer));
+  });
 
   it.effect(
     "an install preview reads instruction status only on demand and shares it across consumers",

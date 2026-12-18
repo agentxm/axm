@@ -56,6 +56,7 @@ export const repeatedFlagControls = [
   control("mcps add", "arg", ["first", "second"], ["parser-fixture"]),
   control("mcps add", "header-env", ["X-One=ONE", "X-Two=TWO"], ["parser-fixture"]),
   control("mcps adopt", "name"),
+  control("list", "agent", ["claude-code", "codex"], ["--type", "skill", "--outdated"]),
   control("show", "agent", ["claude-code", "codex"], ["parser-fixture"]),
   control("show", "type", ["skill", "rule"], ["parser-fixture"]),
   control("show", "path", [".agents/skills/one", ".mcp.json"]),

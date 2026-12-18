@@ -207,7 +207,8 @@ Every root and typed extension list uses the same inventory envelope:
 `filter`, `items[]`, `count`, `totalCount`, and `managementCounts`.
 `nativeLocationCounts` is present when native locations were observed; root
 lifecycle filters also include assessment `coverage`. Counts describe the
-selected items; `totalCount` precedes the lifecycle filter.
+selected items. Type and agent filters apply before `totalCount` and assessment
+`coverage` are computed. The lifecycle filter then narrows the reported items.
 
 Inventory items carry identity, scope, management, installed/enabled state,
 source, and separate configured/observed agent sets. Ordinary listing does not
@@ -219,7 +220,8 @@ Discriminated source objects preserve acquisition authority and locator
 separately from local names. Explicit remote filters retain assessment coverage.
 
 In list and show, `agents.configured` and `agents.observed` each contain
-distinct agent IDs. Use native location records for physical evidence.
+distinct agent IDs. In list, `--agent` selects matching items and retains both
+complete sets for each match. Use native location records for physical evidence.
 For MCP connections, `show` separates configuration validity, the
 `outputCheck` against the agent's settings, and runtime readiness.
 A match can still require the user to sign in. The `runtime` value

@@ -420,24 +420,33 @@ const noMatches = (options: ListOptions): EmptyResult => {
   const agents = options.agents ?? [];
   const plural =
     list(types.map((type) => extensionTypePresentation(type).noun.plural)) || "extensions";
+  const selectedAgents = agents.length > 0 ? inventoryAgentNames(agents) : undefined;
   if (options.filter !== "all") {
     const unknown = options.coverage?.unknown ?? 0;
+    const forAgents = selectedAgents === undefined ? "" : ` for ${selectedAgents}`;
     return {
-      statement: `No ${options.filter === "lifecycle" ? "deprecated or archived" : options.filter} ${plural} found`,
+      statement: `No ${options.filter === "lifecycle" ? "deprecated or archived" : options.filter} ${plural} found${forAgents}`,
       facts: [unknown > 0 ? `${String(unknown)} could not be assessed` : undefined],
     };
   }
-  if (options.emptyState === "no-workspace" || types.length === 0)
+  if (options.emptyState === "no-workspace" || (types.length === 0 && selectedAgents === undefined))
     return emptyInventory(options.emptyState ?? "empty-project");
-  const type = types[0];
-  if (agents.length > 0 && type !== undefined) {
-    const { route } = extensionTypePresentation(type);
+  if (selectedAgents !== undefined) {
+    const type = types.length === 1 ? types[0] : undefined;
     return {
-      statement: `No ${plural} match ${inventoryAgentNames(agents)}`,
+      statement: `No ${plural} match ${selectedAgents}`,
       next: [
         {
           description: `Show all ${plural}`,
-          invocation: { command: [route, "list"], arguments: [] },
+          invocation:
+            type === undefined
+              ? {
+                  command: ["list"],
+                  arguments: types.map((value) =>
+                    recoveryOption("--type", publicRecoveryValue(value)),
+                  ),
+                }
+              : { command: [extensionTypePresentation(type).route, "list"], arguments: [] },
         },
       ],
     };

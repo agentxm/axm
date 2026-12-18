@@ -37,6 +37,7 @@ import {
 import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 import {
   operationPresentation,
+  unitIdOf,
   type OperationResult,
   type Plan,
   type PlanExecution,
@@ -1072,10 +1073,22 @@ interface InstallExtensionsResult extends InstallSettlement {
   readonly instructionFilesPending: boolean;
 }
 
-const instructionFilesPendingFor = (types: ReadonlyArray<InstallableExtensionType>) =>
+const instructionFilesPendingFor = (plan: Plan<unknown>, result: OperationResult) =>
   Effect.gen(function* () {
-    if (!types.some((type) => type === "knowledge" || type === "rule")) return false;
     if ((yield* WorkspaceLocation).scope !== "project") return false;
+    const contributors = new Set(
+      plan.jobs.flatMap(({ steps }) =>
+        steps.flatMap((step) => (step.contributesInstructions ? [unitIdOf(step)] : [])),
+      ),
+    );
+    const active = result.units.some(
+      ({ id, state }) =>
+        contributors.has(id) &&
+        (state === "committed" ||
+          state === "unchanged" ||
+          (result.mode === "preview" && state === "ready")),
+    );
+    if (!active) return false;
     return yield* workspaceQuery(
       Effect.flatMap(SettingsReader, (settings) => settings.instructionsConfig).pipe(
         Effect.map(Option.isNone),
@@ -1124,7 +1137,12 @@ function previewOrApplyInstallExtensions(
       operationResult,
       installedSkills,
       ...(details.instructionStatus
-        ? { instructionFilesPending: yield* instructionFilesPendingFor(candidate.types) }
+        ? {
+            instructionFilesPending: yield* instructionFilesPendingFor(
+              candidate.execution.plan,
+              operationResult,
+            ),
+          }
         : {}),
     };
   });

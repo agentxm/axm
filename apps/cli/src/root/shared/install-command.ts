@@ -24,7 +24,7 @@ import { configurationRefused } from "@agentxm/workspace-features/configuration"
 import {
   PendingInstall,
   publicInstallSource,
-  skillLimitations,
+  installLimitations,
   reviewInstallPlan,
 } from "./install-review.js";
 
@@ -135,7 +135,7 @@ const complete = <R, E, PrepareR>(
     yield* showDiagnostics(candidate);
     const screen = yield* Output;
     if (!args.preview && !args.firstInstall && !screen.quiet && !screen.machine) {
-      const limitations = skillLimitations(candidate.execution.plan);
+      const limitations = installLimitations(candidate.execution.plan);
       if (limitations.length > 0) yield* writeNote(screen, limitations);
     }
 

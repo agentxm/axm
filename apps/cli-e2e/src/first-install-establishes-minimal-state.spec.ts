@@ -8,7 +8,7 @@ export const specification = defineSpecification({
   requirement: "cli/install/first-install-establishes-minimal-state",
   title: "An unattended first install establishes only selected management state",
   statement:
-    "An explicit source install into an uninitialized scope where no prompt can open, or under preview, shall establish the explicit or project-detected agent configuration and selected extension in the same operation, without Registry authentication, bundled extras, instruction synchronization, or a recorded instruction-management choice. With no explicit or detected agents it shall refuse without writing state and permit retry with --agent where no prompt can open; a preview where one can shall ask which agents to configure after the person has selected what to install, shall not ask when that selection is cancelled or finds nothing to install, and shall write no state when the question is cancelled. Its report shall name native destinations accurately and, when a project install brings Rules or Knowledge while the instruction-management choice is unrecorded, shall name the command that settles it. Preview, malformed existing settings or resolution locks, and an unowned native collision shall preserve existing content without accepting partial workspace state.",
+    "An explicit source install into an uninitialized scope where no prompt can open, or under preview, shall establish the explicit or project-detected agent configuration and selected extension in the same operation, without Registry authentication, bundled extras, instruction synchronization, or a recorded instruction-management choice. With no explicit or detected agents it shall refuse without writing state and permit retry with --agent where no prompt can open; a preview where one can shall ask which agents to configure after the person has selected what to install, shall not ask when that selection is cancelled or finds nothing to install, and shall write no state when the question is cancelled. Its report shall name native destinations accurately and, when a project install brings active Rules or Knowledge directly or through a Pack while the instruction-management choice is unrecorded, shall name the command that settles it. Preview, malformed existing settings or resolution locks, and an unowned native collision shall preserve existing content without accepting partial workspace state.",
   class: "functional",
   role: "experience",
   goals: ["extension-adoption", "workspace-intent-fidelity", "safe-repetition"],
@@ -155,6 +155,11 @@ describe("First install", () => {
       const skill = await fixture.run(["install", writeSource(fixture.root), ...args]);
       expect(skill.exitCode, skill.stdout + skill.stderr).toBe(0);
       expect(skill.stdout).not.toContain("Instruction files are not set up");
+      const disabled = await fixture.run(["knowledge", "disable", "handbook", "--non-interactive"]);
+      expect(disabled.exitCode, disabled.stdout + disabled.stderr).toBe(0);
+      const repeat = await fixture.run(["install", source, ...args]);
+      expect(repeat.exitCode, repeat.stdout + repeat.stderr).toBe(0);
+      expect(repeat.stdout).not.toContain("Instruction files are not set up");
     } finally {
       fixture.cleanup();
     }

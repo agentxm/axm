@@ -17,7 +17,7 @@ import { decodeAbsolutePathSync } from "@agentxm/extension-model/unstable/path-t
 import { ReleaseAgePosture } from "@agentxm/workspace-kernel/resolution";
 import { layer as coreWorkspaceLayer } from "@agentxm/workspace-kernel/workspace-state/live";
 
-import { handleInstall } from "../root/install/handler.js";
+import { handleInstall, type InstallHandlerArgs } from "../root/install/handler.js";
 import type { FirstInstall } from "../root/shared/install-command.js";
 import { WorkspaceInitializationInteractionLive } from "../workspace-initialization-interaction-live.js";
 import type { makeTestScreen } from "./test-screen.js";
@@ -63,11 +63,16 @@ export const useFirstInstallProject = () => {
     return source;
   };
 
-  /** Install skills from the source, establishing the workspace as given once selected. */
+  /** Establish the workspace after the requested selection, defaulting to the skill picker. */
   const install = <R>(
     source: string,
     screen: ReturnType<typeof makeTestScreen>,
     establish: FirstInstall<R>["establish"],
+    selection: Pick<InstallHandlerArgs, "type" | "selectors" | "all"> = {
+      type: Option.some("skill"),
+      selectors: { skill: [] },
+      all: false,
+    },
   ) => {
     const context = makeWorkspaceLifecycleTestContext({
       flags: { nonInteractive: false },
@@ -82,10 +87,8 @@ export const useFirstInstallProject = () => {
     });
     return handleInstall(
       {
-        type: Option.some("skill"),
+        ...selection,
         source: Option.some(source),
-        selectors: { skill: [] },
-        all: false,
         preview: false,
         bind: [],
         bindEnv: [],

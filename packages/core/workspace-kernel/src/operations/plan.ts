@@ -361,6 +361,8 @@ export interface AcceptedContentObservation {
 }
 
 interface PlannedStepCommon {
+  /** This selection contributes an active Rule or Knowledge bundle, even on a no-op install. */
+  readonly contributesInstructions?: boolean;
   /** An instruction projection or constraint gate with no component of its own. */
   readonly requiresInstructionReadiness?: true;
   /** Workspace identities acted on by this step. A shared output has no subject of its own. */

@@ -66,6 +66,13 @@ export const inventoryOutput = Effect.fn("List.output")(function* (
   return { human, suggestions };
 });
 
+export const inventoryAgentFlag = (plural: string) =>
+  agentFlag.pipe(
+    Param.withDescription(
+      `Show only ${plural} found in or configured for any of these coding agents`,
+    ),
+  );
+
 export const makePerTypeListCommand = (type: InstallableExtensionType) => {
   const { route, noun } = extensionTypePresentation(type);
   const handler = Effect.fn(`${route}.list`)(function* (
@@ -92,11 +99,7 @@ export const makePerTypeListCommand = (type: InstallableExtensionType) => {
 
   const config = {
     scope,
-    agent: agentFlag.pipe(
-      Param.withDescription(
-        `Show only ${noun.plural} found in or configured for any of these coding agents`,
-      ),
-    ),
+    agent: inventoryAgentFlag(noun.plural),
   } as const;
   const command = Command.make("list", config, ({ scope, agent }) =>
     handler({ agents: agent }).pipe(

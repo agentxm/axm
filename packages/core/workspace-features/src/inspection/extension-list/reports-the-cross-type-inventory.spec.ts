@@ -10,7 +10,7 @@ export const specification = defineSpecification({
   requirement: "cli/list/reports-the-cross-type-inventory",
   title: "List reports the current inventory across extension types",
   statement:
-    "When listing extensions, AXM shall report the current local inventory across all extension types or the union of explicitly selected types without duplicates, including configured extensions that are disabled or missing. List items shall report management as direct for a direct declaration or pack for a member supplied only by packs, identify each distinct active pack that supplies the extension in either case, and count each item once under its management category. Pack items shall report the active member count across the full workspace independently of list filters, zero for dormant packs and null for unavailable membership.",
+    "When listing extensions, AXM shall report the current local inventory matching any requested agent filter across all extension types or the union of explicitly selected types without duplicates, including configured extensions that are disabled or missing. List items shall report management as direct for a direct declaration or pack for a member supplied only by packs, identify each distinct active pack that supplies the extension in either case, and count each item once under its management category. Pack items shall report the active member count across the full workspace independently of list filters, zero for dormant packs and null for unavailable membership.",
   class: "functional",
   role: "experience",
   goals: ["workspace-intent-fidelity", "machine-automation", "actionable-diagnostics"],
@@ -41,6 +41,7 @@ describe("Cross-type local inventory", () => {
         });
       const fixture = makeInspectionFixture({
         settings: {
+          agents: ["claude-code"],
           owner: "@acme",
           defaultRegistry: "test",
           sources: [{ name: "test", type: "registry", location: inspectionRegistryUrl }],
@@ -69,7 +70,11 @@ describe("Cross-type local inventory", () => {
               { name: "style", management: "pack", packOrigins },
               { name: "review", management: "direct", packOrigins },
             ]);
-            const packs = yield* ListExtensions.query({ filter: "all", types: ["pack"] });
+            const packs = yield* ListExtensions.query({
+              filter: "all",
+              types: ["pack"],
+              agents: ["claude-code"],
+            });
             expect(packs.items).toMatchObject([
               { name: "audit", activeMemberCount: 2 },
               { name: "disabled", activeMemberCount: 0 },

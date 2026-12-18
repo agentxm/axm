@@ -1,11 +1,16 @@
 import * as textFormat from "./paint-text.js";
 import { checkDelivery, observeOperation, writeNote } from "./index.js";
 import { describe, expect, it } from "@effect/vitest";
+import * as TestClock from "effect/testing/TestClock";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
 import { defineSpecification } from "@agentxm/specification-metadata";
-import { makeOperationLifecycle, type OperationEvent } from "@agentxm/workspace-kernel/operations";
+import {
+  makeOperationLifecycle,
+  operationPresentation,
+  type OperationEvent,
+} from "@agentxm/workspace-kernel/operations";
 import { Output, outputState } from "./output.js";
 import { makeTestOutputStreams } from "./streams.js";
 import { progressTransitionDoc } from "./progress-view.js";
@@ -76,7 +81,7 @@ const history: ReadonlyArray<OperationEvent> = [
 ];
 
 describe("Committed CLI history", () => {
-  for (const columns of [20, 80, 200]) {
+  for (const columns of [20, 40, 80, 200]) {
     it.effect(
       `retains reasons and notes after a long operation at ${String(columns)} columns`,
       () => {
@@ -97,10 +102,17 @@ describe("Committed CLI history", () => {
             name: "Updating extensions",
             mode: "apply",
           });
-          yield* observeOperation(screen, lifecycle);
+          yield* observeOperation(
+            screen,
+            lifecycle,
+            operationPresentation({ imperative: "update", past: "Updated", gerund: "Updating" }),
+          );
           yield* writeNote(screen, [textFormat.paragraph({ text: "Review context remains" })]);
-          for (const event of history)
+          for (const event of history) {
             yield* lifecycle.publish((seq, atMs) => ({ ...event, seq, atMs }));
+            if (event._tag === "PhaseStarted") yield* TestClock.adjust(625);
+          }
+          expect(streams.state.stderr.join("")).toContain("\r\u001b[K");
           yield* lifecycle.settle("partial");
           yield* lifecycle.drained.await;
           yield* checkDelivery(screen);

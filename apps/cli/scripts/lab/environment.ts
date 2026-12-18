@@ -16,6 +16,7 @@ export const fixtureEnvironment = (
       "COLORTERM",
       "COLORFGBG",
       "AXM_THEME",
+      "AXM_NO_ANIMATION",
       "AXM_EMOJI",
       "SystemRoot",
     ].map((key) => [key, parent[key]]),

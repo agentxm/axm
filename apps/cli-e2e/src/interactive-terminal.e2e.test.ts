@@ -164,17 +164,15 @@ describe.skipIf(!ptyIsSupported)("axm prompts under a pseudo-terminal", () => {
     expect(before).toContain(".claude/skills/");
     // A slower install can emit progress before the receipt.
     expect(result.transcript).toMatch(/install 2 skills\?[^\n]*yes\n\n[^\n]/u);
-    expect(result.transcript).toContain(
-      [
-        "Installed 2 skills for Claude Code",
-        "     draft and review",
-        "     .agents/skills/",
-        "     .claude/skills/",
-        "",
-        "Next",
-      ].join("\n"),
-    );
-    expect(result.transcript).toContain("axm skills list");
+    const receipt = result.transcript.split("Installed 2 skills for Claude Code")[1];
+    expect(receipt).toMatch(/\+\s+skills\/draft\s+installed/u);
+    expect(receipt).toMatch(/\+\s+skills\/review\s+installed/u);
+    expect(receipt).toContain(".agents/skills/");
+    expect(receipt).toContain(".claude/skills/");
+    expect(receipt).not.toMatch(/Next|axm skills list/u);
+    for (const name of ["draft", "review"]) {
+      expect(fs.existsSync(path.join(cwd, ".claude/skills", name, "SKILL.md"))).toBe(true);
+    }
     expect(fs.existsSync(path.join(cwd, ".claude/skills/axm/SKILL.md"))).toBe(true);
     for (const args of [["lint"], ["sync", "--preview"]]) {
       const check = await runCli(args, { cwd, env: { HOME: home, AXM_USER_HOME: home } });

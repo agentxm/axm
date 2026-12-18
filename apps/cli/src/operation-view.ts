@@ -59,6 +59,7 @@ import {
   type LedgerColumn,
   type LedgerFold,
   type LedgerRow,
+  type Text,
   type Tone,
 } from "./screen/index.js";
 import {
@@ -76,6 +77,7 @@ import {
   summarizeProposals,
   operationNativeLocations,
   defaultOperationPresentation,
+  type CommandInvocation,
   deriveOperationOutcome,
   settledUnitNativeLocations,
   presentationOf,
@@ -90,6 +92,8 @@ import {
 } from "@agentxm/workspace-kernel/operations";
 
 import { redactCredentialText } from "@agentxm/host-primitives";
+import * as Ref from "effect/Ref";
+import { OperationInvocation } from "./cli-runtime/operation-invocation.js";
 import * as Option from "effect/Option";
 import * as Effect from "effect/Effect";
 
@@ -330,14 +334,14 @@ const nativeLocationsDoc = (
  * not settle — the version still installed, because that is the fact a reader
  * acts on. Units without version evidence leave the cell empty.
  */
-const versionCell = (artifact: JobStepArtifact | undefined): string => {
+const versionCell = (artifact: JobStepArtifact | undefined): Text => {
   const version =
     artifact?.version === undefined || artifact.version.length === 0 ? undefined : artifact.version;
   const previous =
     artifact?.previousVersion === undefined || artifact.previousVersion.length === 0
       ? undefined
       : artifact.previousVersion;
-  if (version === undefined) return previous ?? ABSENT;
+  if (version === undefined) return previous === undefined ? ABSENT : "from " + previous;
   return versionMove(previous, version);
 };
 
@@ -408,6 +412,12 @@ const packClaim = (
   return undefined;
 };
 
+const sharedMember = (name: string, owner: string): LedgerRow => ({
+  depth: 1,
+  mark: "info",
+  cells: [extensionName(name, "auto"), "", "shared", "with " + owner],
+});
+
 /** The pack opens a group. Its members say which packages stay in use. */
 const withdrawalRows = (
   artifact: JobStepArtifact,
@@ -416,6 +426,7 @@ const withdrawalRows = (
 ): ReadonlyArray<LedgerRow> => {
   const remove = settled ? "removed" : "remove";
   const packs = artifact.packWithdrawal ?? [];
+  const owners = new Map<string, string>();
   return packs.flatMap((pack, index): ReadonlyArray<LedgerRow> => [
     {
       mark: "remove",
@@ -436,11 +447,12 @@ const withdrawalRows = (
           }
         : {}),
     },
-    ...pack.removedMembers.map((name): LedgerRow => ({
-      depth: 1,
-      mark: "remove",
-      cells: [extensionName(name, "auto"), "", remove, ""],
-    })),
+    ...pack.removedMembers.map((name): LedgerRow => {
+      const owner = owners.get(name);
+      if (owner) return sharedMember(name, owner);
+      owners.set(name, pack.pack);
+      return { depth: 1, mark: "remove", cells: [extensionName(name, "auto"), "", remove, ""] };
+    }),
     ...pack.retainedMembers.map((name): LedgerRow => ({
       depth: 1,
       mark: "unchanged",
@@ -563,13 +575,20 @@ const transitionDoc = (
       previous.source.locator !== proposed.source.locator ||
       previous.version !== proposed.version);
   const applied = unit.state === "committed";
+  const repair =
+    previous !== null &&
+    (change.observedReason === "stale-projection" || !different) &&
+    ["missing", "corrupt", "incomplete", "materialization-mismatch", "stale-projection"].includes(
+      change.observedReason,
+    );
   const facts = [
     different && previous !== null
       ? `Previously ${from} ${previous.version ?? "(version unknown)"}`
       : undefined,
     `${applied ? "From" : "Requested"} ${to}${applied && unit.artifact?.version === proposed.version ? "" : ` ${proposed.version ?? "(version unknown)"}`}`,
     downgrade === true ? "Downgrade" : downgrade === null ? "Versions not comparable" : undefined,
-    detailed ? transitionReasons[change.observedReason] : undefined,
+    repair ? (applied ? "Repaired" : "Repair") : undefined,
+    detailed || repair ? transitionReasons[change.observedReason] : undefined,
   ];
   return [textFormat.paragraph({ tone: downgrade === true ? "warn" : "dim", text: joined(facts) })];
 };
@@ -764,11 +783,16 @@ const sharedReasons = (
         ],
         children: group.map((row) => {
           const name = plain(row.cells[0] ?? "");
-          const version = plain(row.cells[1] ?? "");
+          const version = row.cells[1] ?? "";
           return textFormat.paragraph({
             text: [
               { text: name, kind: "identifier" },
-              { text: version === "" || version === ABSENT ? "" : " " + version },
+              ...(version === "" || version === ABSENT
+                ? []
+                : [
+                    { text: " " },
+                    ...(typeof version === "string" ? [{ text: version }] : version),
+                  ]),
             ],
           });
         }),
@@ -855,12 +879,16 @@ const withMemberRows = (
   detailed: boolean,
   phase: "plan" | "result",
   saidOnce: SaidOnce,
+  owners: Map<string, string>,
 ): ReadonlyArray<LedgerRow> => {
   const members = nestedMembers(unit).filter((member) => detailed || member.changed);
   if (members.length === 0) return [row];
   return [
     { ...row, cells: row.cells.map((cell, index) => (index === DETAIL_COLUMN ? "" : cell)) },
     ...members.map((member): LedgerRow => {
+      const owner = owners.get(member.id);
+      if (owner && member.changed) return sharedMember(member.label, owner);
+      if (member.changed) owners.set(member.id, unit.label);
       const change = member.changed ? member.artifact.change : "unchanged";
       return {
         depth: 1,
@@ -868,7 +896,11 @@ const withMemberRows = (
         cells: [
           extensionName(member.label, "auto"),
           versionCell(member.artifact),
-          phase === "plan" ? plannedArtifactChange(change) : artifactChange(change),
+          phase === "plan"
+            ? plannedArtifactChange(change)
+            : change === "created"
+              ? "installed"
+              : artifactChange(change),
           detailCell(member.artifact, [], saidOnce),
         ],
       };
@@ -888,14 +920,45 @@ const resultRows = (
   presentation: OperationPresentation,
   dispositionSaidOnce: boolean,
   saidOnce: SaidOnce = onEveryRow,
+  owners = new Map<string, string>(),
 ): ReadonlyArray<LedgerRow> => {
   const settlement = settlementOf(unit, mode);
   if (settlement._tag === "changed" && settlement.artifact.packWithdrawal !== undefined)
     return withdrawalRows(settlement.artifact, true, detailed);
   const row = resultRow(unit, settlement, detailed, presentation, dispositionSaidOnce, saidOnce);
   return settlement._tag === "changed"
-    ? withMemberRows(row, unit, detailed, "result", saidOnce)
+    ? withMemberRows(row, unit, detailed, "result", saidOnce, owners)
     : [row];
+};
+
+/** The command names the user's action even when its artifact is a settings edit. */
+const changeStatus = (
+  change: JobStepArtifact["change"],
+  artifact: JobStepArtifact | undefined,
+  presentation: OperationPresentation,
+  settled: boolean,
+) => {
+  const verb = presentation.verb.imperative;
+  if (verb === "uninstall" && change === "updated" && !artifact?.packMembership) {
+    return {
+      mark: artifactChangeMark("removed"),
+      word: artifact?.retainedByPacks
+        ? settled
+          ? "unregistered"
+          : "unregister"
+        : settled
+          ? "removed"
+          : "remove",
+    };
+  }
+  const mark = artifactChangeMark(change);
+  if (verb === "reinstall" && (change === "updated" || change === "created"))
+    return { mark, word: settled ? "reinstalled" : "reinstall" };
+  if (change === "created") {
+    if (!settled && presentation.verb.create) return { mark, word: presentation.verb.create };
+    if (settled && (verb === "install" || verb === "sync")) return { mark, word: "installed" };
+  }
+  return { mark, word: settled ? artifactChange(change) : plannedArtifactChange(change) };
 };
 
 const resultRow = (
@@ -910,15 +973,19 @@ const resultRow = (
   const version = versionCell(unit.artifact);
   const row = ((): LedgerRow => {
     switch (settlement._tag) {
-      case "changed":
+      case "changed": {
+        const { mark, word } = changeStatus(
+          settlement.artifact.change,
+          settlement.artifact,
+          presentation,
+          true,
+        );
         return {
-          mark: artifactChangeMark(settlement.artifact.change),
-          // An artifact's change already says what happened, so its own
-          // message would only repeat the status column.
+          mark,
           cells: [
             name,
             version,
-            artifactChange(settlement.artifact.change),
+            word,
             detailCell(
               settlement.artifact,
               [unit.disposition === undefined ? undefined : disposition(unit.disposition)],
@@ -926,6 +993,7 @@ const resultRow = (
             ),
           ],
         };
+      }
       case "not-applicable":
         return { mark: "info", cells: [name, version, statusWord(settlement), unit.message ?? ""] };
       case "not-tried":
@@ -977,20 +1045,37 @@ const planStatus = (
     case "skipped":
       return { mark: unitStateChange("skipped"), word: unitState("skipped") };
     default:
-      return {
-        mark: artifactChangeMark(proposal),
-        word:
-          proposal === "created" && presentation.verb.create !== undefined
-            ? presentation.verb.create
-            : plannedArtifactChange(proposal),
-      };
+      return changeStatus(proposal, unit.artifact, presentation, false);
   }
+};
+
+const sharedSkillPaths = (units: ReadonlyArray<UnitResult<unknown>>) => {
+  if (
+    units.length < 2 ||
+    !units.every(
+      (unit) =>
+        unit.state === "ready" && unit.proposal === "created" && unit.label.startsWith("skills/"),
+    )
+  )
+    return [];
+  const names = units.map((unit) => unit.label.slice("skills/".length));
+  const paths: string[] = [];
+  for (const [index, unit] of units.entries()) {
+    if (!unit.artifact) return [];
+    const targets = artifactTargetPaths(unit.artifact);
+    if (!targets.every((path) => path.endsWith("/" + names[index]))) return [];
+    paths.push(...targets);
+  }
+  const destinations = installationPaths(names, paths);
+  return destinations.length < new Set(paths).size ? destinations : [];
 };
 
 const planRows = (
   unit: UnitResult<unknown>,
   presentation: OperationPresentation,
   detailed: boolean,
+  destinations: ReadonlyArray<string>,
+  owners: Map<string, string>,
 ): ReadonlyArray<LedgerRow> => {
   const { artifact } = unit;
   const changing = unit.state === "ready" && proposesChange(unit.proposal);
@@ -1013,14 +1098,26 @@ const planRows = (
         detailCell(
           artifact,
           [artifact === undefined && unit.state === "ready" ? unit.message : undefined],
-          !detailed && artifact?.retainedByPacks !== undefined ? "omit" : onEveryRow,
+          !detailed && artifact?.retainedByPacks !== undefined
+            ? "omit"
+            : !detailed && changing && artifact !== undefined && reason === undefined
+              ? (path) =>
+                  (destinations.some((directory) => path.startsWith(directory)) ||
+                    (presentation.verb.imperative === "sync" &&
+                      path.startsWith("agent_extensions/") &&
+                      !artifact.targets?.length)) &&
+                  !regionModified(artifact, path) &&
+                  !artifact.targets?.some(
+                    (target) => target.path === path && target.lastWrite === "modified",
+                  )
+              : onEveryRow,
         ),
       ],
       ...(reason === undefined ? {} : { reason }),
     },
     rowChildren(unit, detailed),
   );
-  return changing ? withMemberRows(row, unit, detailed, "plan", onEveryRow) : [row];
+  return changing ? withMemberRows(row, unit, detailed, "plan", onEveryRow, owners) : [row];
 };
 
 /**
@@ -1053,18 +1150,6 @@ interface FoldGroup {
   readonly count: number;
   readonly noun: string;
 }
-
-const foldGroups = (
-  presentation: OperationPresentation,
-  groups: ReadonlyArray<{ readonly count: number; readonly state: UnitState }>,
-): ReadonlyArray<FoldGroup> =>
-  groups
-    .filter((group) => group.count > 0)
-    .map((group) => ({
-      mark: "unchanged",
-      count: group.count,
-      noun: `${subjectNoun(presentation, group.count)} ${unitState(group.state)}`,
-    }));
 
 /**
  * The units an operation never reached, counted on one line. Where another
@@ -1313,9 +1398,8 @@ export const installDestinations = (
   ];
 };
 
-/** Compact receipts for new skills with the same observed delivery. Retain the
- * full ledger for version changes, mixed outcomes and other row details. */
-const skillInstallReceipt = (
+/** Summarize only destinations shared by all the newly delivered skills. */
+const skillPlacement = (
   units: ReadonlyArray<UnitResult<unknown>>,
   rows: ReadonlyArray<LedgerRow>,
   locations: ReadonlyArray<NativeLocationOutcome>,
@@ -1354,7 +1438,6 @@ const skillInstallReceipt = (
       artifact.agents.length !== agents.length ||
       !artifact.agents.every((id) => agents.includes(id)) ||
       row?.mark !== "create" ||
-      row.cells[1] !== ABSENT ||
       row.cells[DETAIL_COLUMN] !== "" ||
       row.reason !== undefined ||
       (row.children?.length ?? 0) !== unsupported.length ||
@@ -1364,7 +1447,7 @@ const skillInstallReceipt = (
       return undefined;
     names.push(unit.label.slice("skills/".length));
   }
-  const subject = names.length === 1 ? names[0] : count(names.length, "skill");
+  const subject = count(names.length, "skill");
   const audience =
     limited.length > 0
       ? `${String(delivered.length)} of ${count(delivered.length + limited.length, "configured agent")}`
@@ -1375,7 +1458,6 @@ const skillInstallReceipt = (
   return {
     claim: `Installed ${subject} ${delivered.length ? `for ${audience}` : "in the workspace"}`,
     body: [
-      ...(names.length > 1 ? [textFormat.paragraph({ text: list(names), inset: "line" })] : []),
       ...(limited.length > 0
         ? [
             ...(delivered.length
@@ -1523,7 +1605,29 @@ const titleCoverage = (
   };
 };
 
+/** The command owns the request to reacquire. Equal versions alone do not establish it. */
+const reviewPresentation = (
+  presentation: OperationPresentation,
+  invocation?: CommandInvocation,
+): OperationPresentation => {
+  return presentation.verb.imperative === "update" &&
+    invocation?.arguments.some(
+      (arg) => arg._tag === "Switch" && arg.flag === "--reinstall" && arg.enabled,
+    )
+    ? {
+        ...presentation,
+        verb: {
+          ...presentation.verb,
+          imperative: "reinstall",
+          past: "Reinstalled",
+          gerund: "Reinstalling",
+        },
+      }
+    : presentation;
+};
+
 export interface OperationDocOptions {
+  readonly invocation?: CommandInvocation;
   readonly verbosity: VerbosityLevel;
   readonly message?: string;
   /**
@@ -1576,7 +1680,10 @@ export const operationDoc = (
     ];
   }
   const counts = countUnitStates(operationResult.units);
-  const presentation = operationResult.presentation ?? defaultOperationPresentation;
+  const presentation = reviewPresentation(
+    operationResult.presentation ?? defaultOperationPresentation,
+    options.invocation,
+  );
   const unchanged = unchangedByFailure(operationResult.units, operationResult.mode, outcome);
   const members = changedMemberCount(operationResult.units, "committed");
   const specificClaim =
@@ -1603,8 +1710,7 @@ export const operationDoc = (
               : outcomeHeadline(presentation, outcome, counts);
   const { detailed, quiet } = ledgerViewPolicy(options.verbosity);
   const compact =
-    !detailed &&
-    (presentation.verb.imperative === "update" || presentation.verb.imperative === "install");
+    !detailed && ["update", "install", "reinstall"].includes(presentation.verb.imperative);
   const exceptions = (unit: UnitResult<unknown>) =>
     (unit.agentOutputStatuses ?? unit.artifact?.agentOutputStatuses ?? []).filter(
       ({ outcome }) => outcome === "failed" || outcome === "blocked" || outcome === "unsupported",
@@ -1634,7 +1740,7 @@ export const operationDoc = (
       needsAttention(unit) ||
       (unit.state !== "unchanged" &&
         unit.state !== "skipped" &&
-        (!quiet || unit.state !== "committed")),
+        (!quiet || unit.state !== "committed" || outcome === "interrupted")),
   );
   const coverage = operationAgentCoverage(operationResult);
   // Where every unsettled unit was left in the same state, the verdict says so
@@ -1667,7 +1773,14 @@ export const operationDoc = (
   // A reader who asked for detail gets every location with its state on a
   // line of its own, so only the plain view gathers destinations off the rows.
   const atDestination = nativeLocationPath(nativeLocations);
-  const saidOnce = compact || quiet ? "omit" : detailed ? onEveryRow : atDestination;
+  const saidOnce =
+    quiet ||
+    (compact &&
+      (nativeLocations.length > 0 || presentation.verb.imperative !== "install" || members > 0))
+      ? "omit"
+      : detailed
+        ? onEveryRow
+        : atDestination;
   // Where a row already says what stopped the operation, or the operation was
   // interrupted, the units it never reached are counted rather than listed.
   const stopExplained =
@@ -1681,6 +1794,7 @@ export const operationDoc = (
       ? []
       : visible.filter((unit) => settlementOf(unit, operationResult.mode)._tag === "not-tried");
   const active = visible.filter((unit) => !untried.includes(unit));
+  const owners = new Map<string, string>();
   const shared = sharedReasons(
     active
       .filter((unit) => !secondary(unit))
@@ -1697,6 +1811,7 @@ export const operationDoc = (
           presentation,
           dispositionSaidOnce,
           saidOnce,
+          owners,
         ),
       ),
     presentation,
@@ -1763,18 +1878,19 @@ export const operationDoc = (
             : [scopePhrase(where.scope, options.project)]),
           ...(where.agents === undefined || compact ? [] : [`for ${list(where.agents)}`]),
         ];
-  const shortInstall =
+  const placement =
     !quiet &&
     compact &&
     outcome === "applied" &&
     presentation.verb.imperative === "install" &&
     options.message === undefined &&
     members === 0
-      ? skillInstallReceipt(visible, shared.rows, nativeLocations, limitedAgents)
+      ? skillPlacement(visible, shared.rows, nativeLocations, limitedAgents)
       : undefined;
-  // Compact receipts already include their destinations.
+  // Shared placements already name their destinations. Keep the observed native
+  // paths for other changes, even when compact rows omit storage details.
   const destinations =
-    quiet || detailed || shortInstall !== undefined || presentation.verb.imperative === "update"
+    quiet || detailed || placement !== undefined
       ? []
       : [
           ...new Set(
@@ -1806,7 +1922,8 @@ export const operationDoc = (
   const details = {
     body: [
       ...shared.conditions,
-      ...(shortInstall?.body ?? ledger),
+      ...ledger,
+      ...(placement?.body ?? []),
       ...nativeLocationsDoc(
         nativeLocations,
         detailed,
@@ -1874,34 +1991,21 @@ export const operationDoc = (
           ]),
     ],
   };
-  // Unchanged resolution only describes the selection, never the health of
-  // every agent. Keep the producer's exact claim and any warnings in view.
-  const current =
-    !quiet &&
-    outcome === "no-op" &&
-    presentation.verb.imperative === "update" &&
-    options.message === undefined &&
-    counts.total > 0 &&
-    counts.unchanged === counts.total &&
-    limitedAgents.length === 0 &&
-    details.conditions.length === 0;
-
   return operationResultDoc({
     verdictFirst: true,
     ...details,
     verdict: verdictDoc({
-      ledger: shortInstall === undefined && ledger.length > 0,
+      ledger: ledger.length > 0,
       tone:
         limitedAgents.length > 0 && headlineTone(outcome) === "ok" ? "warn" : headlineTone(outcome),
-      verdict: shortInstall?.claim ?? verdict.claim,
-      ...(current ? { moment: "current" } : {}),
+      verdict: placement?.claim ?? verdict.claim,
       aside: verdictFacts(
         outcome === "interrupted" && verdictSaysRestored && counts.rolledBack > 0
           ? { claim: verdict.claim }
           : verdict,
         [
           ...aside,
-          ...(limitedAgents.length > 0 && !shortInstall
+          ...(limitedAgents.length > 0 && !placement
             ? [`delivery limited for ${list(limitedAgents.map(agentDisplayName))}`]
             : []),
           ...context,
@@ -1944,7 +2048,7 @@ export const verdictDoc = (verdict: {
   readonly ledger: boolean;
   readonly tone: Tone;
   readonly verdict: string;
-  readonly moment?: "current" | "published";
+  readonly moment?: "published";
   readonly aside: ReadonlyArray<string>;
   readonly reason?: string;
   readonly blocked?: true;
@@ -1978,6 +2082,7 @@ export const verdictDoc = (verdict: {
 export const planDoc = (
   review: OperationResult<unknown>,
   options: {
+    readonly invocation?: CommandInvocation;
     readonly verbosity: VerbosityLevel;
     readonly workspace?: WorkspaceScoping;
   },
@@ -1994,7 +2099,7 @@ export const planDoc = (
   );
   const detailed = (mode === "apply" && gated) || ledgerViewPolicy(options.verbosity).detailed;
   if (mode === "apply" && !detailed) return [];
-  const presentation = presentationOf(review);
+  const presentation = reviewPresentation(presentationOf(review), options.invocation);
   const summary = summarizeProposals(units);
   const states = countUnitStates(units);
   const errors = states.blocked + states.failed;
@@ -2033,6 +2138,7 @@ export const planDoc = (
     ...(mode === "preview" && where.agents !== undefined ? [`for ${list(where.agents)}`] : []),
     ...(changeCounts.length > 1 ? changeCounts : []),
     summary.unchanged === 0 ? undefined : `${String(summary.unchanged)} ${unitState("unchanged")}`,
+    listed.length > 0 && listed.length < units.length ? FOLD_HINT : undefined,
     summary.skipped === 0 ? undefined : `${String(summary.skipped)} ${unitState("skipped")}`,
     summary.notApplicable === 0 ? undefined : `${String(summary.notApplicable)} ${NOT_APPLICABLE}`,
     summary.unknown === 0 ? undefined : `${String(summary.unknown)} unknown`,
@@ -2044,12 +2150,13 @@ export const planDoc = (
         : NO_CHANGES_MADE
       : undefined,
   ]);
+  const destinations =
+    !detailed && presentation.verb.imperative === "install" ? sharedSkillPaths(listed) : [];
+  const owners = new Map<string, string>();
   const ledger = foldedLedger(
     ledgerColumns(presentation, "Plan"),
-    listed.flatMap((unit) => planRows(unit, presentation, detailed)),
-    listed.length === 0
-      ? []
-      : foldGroups(presentation, [{ count: units.length - listed.length, state: "unchanged" }]),
+    listed.flatMap((unit) => planRows(unit, presentation, detailed, destinations, owners)),
+    [],
   );
   const claim =
     errors > 0 && summary.changing === 0
@@ -2075,6 +2182,7 @@ export const planDoc = (
             onSome: (description): Lines => [textFormat.paragraph({ text: description })],
           })),
       ...ledger,
+      ...installDestinations([], destinations),
       ...nativeLocationsDoc(
         combineNativeLocationOutcomes(
           units.flatMap((unit) => settledUnitNativeLocations(unit, "preview")),
@@ -2116,7 +2224,12 @@ export const presentPlan = (review: OperationResult<unknown>) =>
     const screen = yield* Output;
     if (screen.machine) return;
     const verbosity = yield* Verbosity;
+    const store = yield* Effect.serviceOption(OperationInvocation);
+    const invocation = Option.isSome(store)
+      ? yield* Ref.get(store.value)
+      : Option.none<CommandInvocation>();
     const doc = planDoc(review, {
+      ...(Option.isSome(invocation) ? { invocation: invocation.value } : {}),
       workspace: yield* currentWorkspaceScoping,
       verbosity: verbosity.level,
     });

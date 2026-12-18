@@ -81,8 +81,10 @@ width and style when the result is written.
 - Use text and shapes to distinguish success, warning and failure. Color
   reinforces meaning. A monochrome prompt can underline the focused choice.
   Use ASCII symbols on request or when the locale requires them.
-- Keep progress static. No spinner, cursor motion or reserved rows are needed
-  outside a question. The lab viewer has its own navigation controls.
+- Use at most one transient activity line on stderr for slow installs, updates,
+  syncs and uninstalls. Leave the last cell free. Clear the line before a
+  question, message or result. Preserve retry notices, waits and failures as
+  ordinary lines. AXM_NO_ANIMATION=1 selects occasional static updates.
 
 ## Review and terminal support
 

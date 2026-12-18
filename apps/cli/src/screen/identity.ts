@@ -37,7 +37,6 @@ const moments = {
   welcome: { icon: "👋" },
   initialized: { icon: "🎉" },
   published: { icon: "🚀" },
-  current: { icon: "✨" },
 };
 export const decorations = { ...families, ...moments };
 

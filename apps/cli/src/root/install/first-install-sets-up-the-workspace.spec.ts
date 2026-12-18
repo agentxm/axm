@@ -71,8 +71,9 @@ describe("First install where a person can answer", () => {
       expect(review).toContain("bundled AXM skill");
       expect(fs.existsSync(".claude/skills/axm/SKILL.md")).toBe(true);
       expect(output).toContain("Selected Claude Code");
-      expect(output).toContain("Installed review for Claude Code");
-      expect(output).toContain("axm skills show review");
+      expect(output).toContain("Installed 1 skill for Claude Code");
+      expect(output).toMatch(/\+\s+skills\/review\s+installed/u);
+      expect(output).not.toContain("axm skills show review");
       const settings: unknown = JSON.parse(fs.readFileSync("axm.json", "utf8"));
       expect(settings).toMatchObject({
         agents: ["claude-code"],
@@ -125,7 +126,7 @@ describe("First install where a person can answer", () => {
         expect(output.split("Set up project and install review?")[0]).toContain(
           "Skills unavailable for Codemaker",
         );
-        expect(output).toContain("Installed review for 1 of 2 configured agents");
+        expect(output).toContain("Installed 1 skill for 1 of 2 configured agents");
         expect(output).toContain("axm agents list");
         expect(fs.existsSync(".augment/skills/review/SKILL.md")).toBe(true);
         expect(fs.existsSync(".codemaker/skills/review")).toBe(false);

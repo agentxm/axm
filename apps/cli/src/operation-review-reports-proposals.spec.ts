@@ -15,7 +15,7 @@ export const specification = defineSpecification({
   requirement: "cli/operation-review-reports-proposals",
   title: "Preview and approval report the proposed changes and their limits",
   statement:
-    "Human review before approval and in preview shall count only proposed material changes to eligible units, identify unknown, skipped, inapplicable and blocked work distinctly, and limit claims about unchanged resolutions to the evidence available.",
+    "Human review before approval and in preview shall count only proposed material changes to eligible units, identify unknown, skipped, inapplicable and blocked work distinctly, and limit claims about unchanged resolutions to the evidence available. Preview and successful application shall identify each changed extension in the same order with its action, known version transition and applicable destination.",
   class: "functional",
   role: "experience",
   goals: ["workspace-intent-fidelity", "actionable-diagnostics"],
@@ -59,6 +59,75 @@ const inline: UnitResult<never> = {
 };
 
 describe("Review of a prepared update", () => {
+  it("names reacquisition only when the classified update requested it", () => {
+    const unit: UnitResult<never> = {
+      ...steady,
+      proposal: "updated",
+      artifact: {
+        change: "updated",
+        scope: "project",
+        path: ".agents/skills/authored",
+        previousVersion: "1.2.0",
+        version: "1.2.0",
+      },
+    };
+    const candidate = review(unit);
+    const options = {
+      verbosity: "normal",
+      invocation: {
+        command: ["skills", "update"],
+        arguments: [{ _tag: "Switch", flag: "--reinstall", enabled: true }],
+      },
+    } as const;
+    const preview = paint(planDoc(candidate, options));
+    const receipt = paint(
+      operationDoc(
+        { ...candidate, mode: "apply", units: [{ ...unit, state: "committed" }] },
+        options,
+      ),
+    );
+    expect(preview).toMatch(/Would reinstall[\s\S]*1\.2\.0\s+reinstall/u);
+    expect(receipt).toMatch(/Reinstalled[\s\S]*1\.2\.0\s+reinstalled/u);
+    expect(paint(planDoc(candidate, { verbosity: "normal" }))).not.toMatch(/reinstall/iu);
+    for (const text of [preview, receipt]) expect(text.match(/1\.2\.0/gu)).toHaveLength(1);
+  });
+  it("carries the signed identities and versions from preview into the receipt", () => {
+    const units = ["review", "triage"].map((name): UnitResult<never> => ({
+      ...steady,
+      id: "skill:" + name,
+      label: "skills/" + name,
+      proposal: "updated",
+      artifact: {
+        change: "updated",
+        scope: "project",
+        path: "agent_extensions/" + name,
+        previousVersion: "1.1.0",
+        version: name === "review" ? "1.2.0" : "1.1.0",
+      },
+    }));
+    const candidate = review(...units);
+    const preview = paint(planDoc(candidate, { verbosity: "normal" }));
+    const receipt = paint(
+      operationDoc(
+        {
+          ...candidate,
+          mode: "apply",
+          units: units.map((unit) => ({ ...unit, state: "committed" })),
+        },
+        { verbosity: "normal" },
+      ),
+    );
+    for (const text of [preview, receipt]) {
+      expect(text.match(/~\s+skills\/\w+/gu)?.map((row) => row.replace(/\s+/gu, " "))).toEqual([
+        "~ skills/review",
+        "~ skills/triage",
+      ]);
+      expect(text).toContain("1.1.0 -> 1.2.0");
+      expect(text.match(/1\.1\.0/gu)).toHaveLength(2);
+    }
+    expect(preview).toContain("no changes made");
+    expect(receipt).not.toContain("no changes made");
+  });
   it.each(["preview", "apply"] as const)("separates intent from eligibility during %s", (mode) => {
     const candidate = review(
       steady,

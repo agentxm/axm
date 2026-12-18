@@ -216,11 +216,11 @@ uses truecolor only with a truecolor signal and a recognized background
 in `COLORFGBG`. It never pauses for a terminal query. `FORCE_COLOR=1` and
 `FORCE_COLOR=2` limit AXM to ANSI colors. A theme never enables disabled color.
 
-Progress uses static lines. Short operations usually show only the result.
-Use `--verbose` to see each phase and the work it performed. `--quiet` keeps
-warnings, required actions and failures visible. These display settings leave
-JSON unchanged. You can remove `AXM_NO_ANIMATION` from your environment
-because progress is always static.
+On a capable terminal, a slow install, update, sync or uninstall can show one
+moving line on stderr. Set `AXM_NO_ANIMATION=1` for occasional static updates.
+Questions still work. Short operations usually show only the result.
+Use `--verbose` for phase detail. `--quiet` keeps warnings, required actions
+and failures visible. These display settings leave JSON unchanged.
 
 ## Variable reference
 
@@ -244,6 +244,7 @@ shown below. Standard environment inputs retain their own conventions.
 | `AXM_DEBUG`                                | stable automation | On/off; disabled by default                                                                                                          | Enables debug diagnostics unless quiet mode is selected; takes precedence over verbose mode.                                                                                                                                                                                                      |
 | `AXM_ASCII`                                | stable automation | On/off; disabled by default                                                                                                          | Selects ASCII display symbols in human output while preserving content; JSON mode is unaffected. See locale and terminal inputs above.                                                                                                                                                            |
 | `AXM_EMOJI`                                | stable automation | `0` or `false` disables decoration                                                                                                   | Omit decorative emoji without disabling color or text symbols.                                                                                                                                                                                                                                    |
+| `AXM_NO_ANIMATION`                         | stable automation | 1 or true enables static updates                                                                                                     | Replace moving progress with occasional observations on eligible terminals.                                                                                                                                                                                                                       |
 | `AXM_THEME`                                | stable automation | `dark`, `light`, `ansi` or automatic by default                                                                                      | Select text colors for a terminal background.                                                                                                                                                                                                                                                     |
 | `COLORTERM`                                | standard input    | `truecolor` or `24bit`                                                                                                               | Indicates RGB support, as does `FORCE_COLOR=3`.                                                                                                                                                                                                                                                   |
 | `COLORFGBG`                                | standard input    | Terminal color indices                                                                                                               | A final index of 0 suggests dark, 7 or 15 light. Other values keep the ANSI palette.                                                                                                                                                                                                              |

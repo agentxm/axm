@@ -7,6 +7,8 @@ import * as Path from "effect/Path";
 import { displayWidth, stripTerminalFormatting } from "../../screen/width.js";
 import { paintText } from "../../screen/paint-text.js";
 import { asciiGlyphs } from "../../screen/glyphs.js";
+import { planDoc } from "../../operation-view.js";
+import { mixedSyncPlan } from "./samples/sync-records.js";
 import { loadGallery } from "./discover.js";
 import {
   checkWidthsOf,
@@ -32,6 +34,33 @@ const cases = gallery.flatMap((fixture) => {
 const snapshotDirectory = new URL("./__snapshots__/", import.meta.url);
 
 describe("terminal design gallery", () => {
+  it.each([
+    [40, 15],
+    [80, 9],
+    [120, 9],
+  ] as const)("keeps the four-change preview within its budget at %i columns", (width, limit) => {
+    const render = (verbosity: "normal" | "verbose") =>
+      paintText(planDoc(mixedSyncPlan, { verbosity }), { width, colors: false }).join("\n").trim();
+    const normal = render("normal");
+    expect(normal.split("\n").length).toBeLessThanOrEqual(limit);
+    expect(normal.match(/12 unchanged/gu)).toHaveLength(1);
+    expect(normal.match(/--verbose/gu)).toHaveLength(1);
+    expect(normal).not.toContain("agent_extensions/");
+    for (const fact of [
+      "in this project",
+      "no changes made",
+      "2 installs",
+      "1 update",
+      "1 removal",
+      "2 files",
+      "1.9.4 → 2.0.1",
+      ...mixedSyncPlan.units.slice(0, 4).map((unit) => unit.label),
+    ])
+      expect(normal.replace(/\s+/gu, " ")).toContain(fact);
+    const full = render("verbose");
+    for (const unit of mixedSyncPlan.units) expect(full).toContain(unit.label);
+    expect(full).toMatch(/agent_extensions\/\s*github/u);
+  });
   it.each(cases)(
     "paints $label within the terminal",
     async ({ fixture, terminal, label, snapshot }) => {

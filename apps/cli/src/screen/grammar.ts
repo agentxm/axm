@@ -1,3 +1,4 @@
+import type { Text } from "./doc.js";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 
@@ -55,11 +56,13 @@ export const fragment = (description: string): string => {
 
 /**
  * A version a unit moved between, as every ledger, record, and message says
- * it: `1.9.4 to 2.0.1`. Where both ends are the same, or only one is known,
+ * it: `1.9.4 → 2.0.1`. Where both ends are the same, or only one is known,
  * the one version stands alone.
  */
-export const versionMove = (from: string | undefined, to: string | undefined): string =>
-  from === undefined || to === undefined || from === to ? (to ?? from ?? "") : `${from} to ${to}`;
+export const versionMove = (from: string | undefined, to: string | undefined): Text =>
+  from === undefined || to === undefined || from === to
+    ? (to ?? from ?? "")
+    : [{ text: from }, { text: " -> ", arrow: true }, { text: to }];
 
 /** The first letter raised, for a phrase that opens a line. */
 export const capitalized = (value: string): string =>

@@ -100,6 +100,8 @@ const decorated = (
   width: PaintWidth,
   tone?: Tone,
 ): PaintText => {
+  if (typeof value !== "string" && style.glyphs !== asciiGlyphs && value.some((span) => span.arrow))
+    value = value.map((span) => (span.arrow ? { ...span, text: " → " } : span));
   if (
     !style.emoji ||
     typeof value === "string" ||

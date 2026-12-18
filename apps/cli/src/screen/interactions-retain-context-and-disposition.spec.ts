@@ -17,6 +17,8 @@ import {
   InstallSelectionInteraction,
   ResolvePlanInteraction,
   makeOperationResult,
+  makeOperationLifecycle,
+  operationPresentation,
   releaseAgeAdmissions,
 } from "@agentxm/workspace-kernel/operations";
 import { InstallSelectionLive } from "../cli-runtime/extension-selection-interaction-live.js";
@@ -24,7 +26,7 @@ import { ResolvePlanInteractionLive } from "../cli-runtime/resolve-plan-interact
 
 import { TestFlagsLayer } from "../cli-flags/index.js";
 import { asciiGlyphs, unicodeGlyphs } from "./glyphs.js";
-import { Output, outputState } from "./output.js";
+import { Output, outputState, observeOperation } from "./output.js";
 import { makeTestOutputStreams } from "./streams.js";
 
 import {
@@ -52,11 +54,12 @@ const harness = ({
   quiet = false,
   columns = 80,
   rows = 4,
+  open = false,
   colors = false,
   glyphs = unicodeGlyphs,
 } = {}) =>
   Effect.gen(function* () {
-    const terminal = yield* TestTerminal.make();
+    const terminal = yield* TestTerminal.make({ open });
     const streams = makeTestOutputStreams({
       stdoutIsTTY: true,
       stderrIsTTY: true,
@@ -298,6 +301,57 @@ describe("durable interactions", () => {
       }),
     );
   }
+
+  it.effect(
+    "clears the live line, queues a note and drains while a native question owns input",
+    () =>
+      Effect.gen(function* () {
+        const h = yield* harness({ open: true });
+        yield* Effect.gen(function* () {
+          const screen = yield* Output;
+          const lifecycle = yield* makeOperationLifecycle({ name: "Sync", mode: "apply" });
+          yield* observeOperation(
+            screen,
+            lifecycle,
+            operationPresentation({ imperative: "sync", gerund: "Syncing", past: "Synced" }),
+          );
+          yield* lifecycle.publish((seq, atMs) => ({
+            _tag: "OperationStarted",
+            operationId: "sync",
+            name: "Sync",
+            mode: "apply",
+            seq,
+            atMs,
+          }));
+          yield* TestClock.adjust(500);
+          const bytes = () => h.streams.state.stderr.join("");
+          expect(bytes()).toContain("Sync");
+          const question = yield* ask(
+            screen,
+            Prompt.Confirm({ message: "Apply?", initial: false }),
+            { message: "Apply?" },
+          ).pipe(Effect.forkChild);
+          yield* TestClock.adjust(1);
+          const held = bytes();
+          expect(held).toContain("\r\u001b[K");
+          expect(held).toContain("Apply?");
+          const note = yield* writeNote(screen, "Retained note\n").pipe(Effect.forkChild);
+          yield* TestClock.adjust(2000);
+          expect(bytes()).toBe(held);
+          yield* lifecycle.settle("completed");
+          yield* lifecycle.drained.await;
+          expect(bytes()).toBe(held);
+          yield* h.terminal.inputKey("y");
+          expect(yield* Fiber.join(question)).toBe(true);
+          yield* Fiber.join(note);
+          yield* TestClock.adjust(1000);
+          const terminal = yield* makeTerminalReplay({ convertEol: true });
+          yield* replayBytes(terminal, bytes());
+          expect(terminalTranscript(terminal)).toMatch(/Apply\?.*yes[\s\S]*Retained note/iu);
+          expect(terminalTranscript(terminal)).not.toContain("Sync");
+        }).pipe(Effect.provide(h.layer), Effect.scoped);
+      }),
+  );
 
   it.effect("serializes concurrent questions and records both answers", () =>
     Effect.gen(function* () {

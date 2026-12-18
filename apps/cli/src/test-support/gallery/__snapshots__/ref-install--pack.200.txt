@@ -1,9 +1,6 @@
 Installed 1 pack and 2 members
 
      Extension                                         Version   Status
- +   @acme/packs/review-kit                            2.1.0     created
- +     @acme-enterprise/subagents/incident-commander   2.0.3     created
- +     @acme/skills/incident-review                    2.0.0     created
-
-Next
-     axm packs show review-kit   Inspect this pack
+ +   @acme/packs/review-kit                            2.1.0     installed
+ +     @acme-enterprise/subagents/incident-commander   2.0.3     installed
+ +     @acme/skills/incident-review                    2.0.0     installed

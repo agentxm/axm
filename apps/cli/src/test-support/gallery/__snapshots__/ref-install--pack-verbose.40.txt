@@ -3,15 +3,15 @@ Installed 1 pack and 2 members
   and Codex
 
  +   @acme/packs/review-kit
-     2.1.0, created
+     2.1.0, installed
  +     @acme-enterprise/subagents/incident-commander
-       2.0.3, created, 3 files,
+       2.0.3, installed, 3 files,
        agent_extensions/
        registry.agentxm.ai/
        @acme-enterprise/subagents/
        incident-commander
  +     @acme/skills/incident-review
-       2.0.0, created, 3 files,
+       2.0.0, installed, 3 files,
        agent_extensions/
        registry.agentxm.ai/@acme/skills/
        incident-review
@@ -20,7 +20,3 @@ Installed 1 pack and 2 members
        agent_extensions/
        registry.agentxm.ai/@acme/
        knowledge/runbooks
-
-Next
-     axm packs show review-kit
-       Inspect this pack

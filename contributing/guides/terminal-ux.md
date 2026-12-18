@@ -224,7 +224,10 @@ Use `pnpm run lab play retry --speed 0.25` to stretch the gaps between events
 or `--speed 4` to shorten them. Only the events change pace. The screen uses
 real time, so speeding up a replay can hide progress that appears at normal
 speed. Keep stderr attached to a capable terminal to see activity. The human
-observer checks around 1.5, 4.5, 10.5 and 22.5 seconds after it starts.
+observer can show one transient stderr line after 500 ms, refreshing at most
+eight times per second. Watch a measured transfer hold for two seconds, then
+increase. Inspect intermediate frames before the result clears the line.
+With AXM_NO_ANIMATION=1, the static observer checks around 1.5, 4.5, 10.5 and 22.5 seconds after it starts.
 These are opportunities, so a question, a wait or an unchanged task can
 leave a gap. One later elapsed reminder is enough for unmeasured work.
 A resumed measurement can appear between checks. The schedule ends

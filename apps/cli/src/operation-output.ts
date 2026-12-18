@@ -1197,6 +1197,7 @@ export const emitOperationResult = (
       PlanPayloadSchema,
       () => {
         return operationDoc(operationResult, {
+          ...(options?.recovery ? { invocation: options.recovery } : {}),
           verbosity: verbosity.level,
           ...(suggestions === undefined ? {} : { suggestions }),
           workspace,

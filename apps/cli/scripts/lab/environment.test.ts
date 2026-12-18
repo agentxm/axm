@@ -16,6 +16,7 @@ it("keeps terminal preferences and excludes host agents, credentials, proxies an
     GIT_DIR: "host",
     TERM: "screen",
     AXM_THEME: "dark",
+    AXM_NO_ANIMATION: "1",
     FORCE_COLOR: "1",
   };
   const env = fixtureEnvironment("isolated", { ascii: true, plain: true }, parent);
@@ -26,6 +27,7 @@ it("keeps terminal preferences and excludes host agents, credentials, proxies an
     PATH: path.join("isolated", "bin"),
     TERM: "screen",
     AXM_THEME: "dark",
+    AXM_NO_ANIMATION: "1",
     AXM_ASCII: "1",
     NO_COLOR: "1",
     AXM_TELEMETRY: "0",

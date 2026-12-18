@@ -14,12 +14,14 @@ import * as Schema from "effect/Schema";
 import {
   OperationEventSchema,
   makeOperationLifecycle,
+  operationPresentation,
   type OperationEvent,
 } from "@agentxm/workspace-kernel/operations";
 
 import { Output, cliOutput } from "../../src/screen/output.js";
 import { duration } from "../../src/screen/grammar.js";
 import { liveUpdateRecording } from "../../src/test-support/gallery/samples/operation-stress.js";
+import { installVerb, updateVerb } from "../../src/test-support/gallery/samples/builders.js";
 import { timedRecordings } from "../../src/test-support/gallery/samples/timed-operations.js";
 
 /** The gap between events of a log that records none, at speed 1. */
@@ -114,7 +116,13 @@ export const playRecording = (name: string, events: ReadonlyArray<OperationEvent
       const gaps = gapsOf(operation);
       yield* Effect.scoped(
         Effect.gen(function* () {
-          yield* observeOperation(screen, lifecycle);
+          const presentation =
+            name === "live-update" || name === "partial-failure"
+              ? operationPresentation(updateVerb)
+              : Object.hasOwn(timedRecordings, name)
+                ? operationPresentation(installVerb)
+                : undefined;
+          yield* observeOperation(screen, lifecycle, presentation);
           for (const [index, event] of operation.entries()) {
             const gap = gaps[index] ?? 0;
             if (gap > 0) yield* Effect.sleep(Duration.millis(gap / speed));

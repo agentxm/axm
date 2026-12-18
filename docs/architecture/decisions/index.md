@@ -35,7 +35,7 @@ specifications, never in these records.
   shared language follows input roles and state ownership, with common parameter
   metadata, published schema families, and explicit exceptions
 - [CLI live-event contract](cli-live-event-contract.md) — Long-running AXM operations publish one schema-backed lifecycle event stream that the human progress observer, the machine event writer, and telemetry consume independently.
-- [CLI ledger grammar and application-owned prompts](cli-ledger-grammar-and-application-owned-prompts.md) — Effect CLI owns prompts and help. Static progress and width-aware result lines preserve scrollback. The amendment supersedes the original application-owned interaction model.
+- [CLI ledger grammar and application-owned prompts](cli-ledger-grammar-and-application-owned-prompts.md) — Effect CLI owns prompts and help. One transient activity line and width-aware results preserve scrollback. The amendment supersedes the original application-owned interaction model.
 - [CLI result shapes and one grammar](cli-result-shapes-and-one-grammar.md) — Shared wording, predictable result shapes and pure feature views, amended to use ordinary lines and Effect prompts.
 - [MCP local names are connection identity, not source identity](mcp-local-connection-identity.md) —
   MCP local names identify connections and native projections, while source

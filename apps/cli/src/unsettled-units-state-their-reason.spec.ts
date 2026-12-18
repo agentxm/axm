@@ -3,6 +3,7 @@ import * as Option from "effect/Option";
 
 import {
   makeOperationResult,
+  makeInterruptionResult,
   materializationTransitionLabel,
   operationPresentation,
   type JobStepArtifact,
@@ -247,7 +248,7 @@ describe("An unsettled unit states its reason", () => {
       for (const fact of [
         "triage",
         "The registry refused access.",
-        "Changes were rolled back.",
+        "Changes for this item were rolled back.",
         "@acme/skills/triage",
         "2.1.0",
         "1.0.0",
@@ -282,6 +283,62 @@ describe("An unsettled unit states its reason", () => {
       expect(painted, where).toContain(compact("protected source"));
     });
   });
+
+  it.each([true, false])(
+    "preserves the earlier commit when interrupting apply (restoring=%s)",
+    (restoresOnFailure) => {
+      const result = makeInterruptionResult(
+        { mode: "apply", planName: "Sync", replayCommand: "axm sync" },
+        Option.some({
+          name: "Sync",
+          description: Option.none(),
+          mode: "apply",
+          candidateId: "sync",
+          atomicity: { declared: "closure-atomic", applied: "closure-atomic" },
+          phase: "apply",
+          startedUnitIds: ["review", "triage"],
+          plannedUnits: ["review", "triage", "later"].map((id): UnitResult<unknown> => ({
+            id,
+            label: id,
+            state: "ready",
+            proposal: "created",
+          })),
+          completedSteps: [
+            {
+              key: "review",
+              label: "review",
+              proposal: "created",
+              result: {
+                result: "success",
+                message: "Installed review",
+                artifact: { scope: "project", path: ".agents/skills/review", change: "created" },
+              },
+            },
+          ],
+          restoresOnFailure,
+        }),
+        "SIGINT",
+        [],
+      );
+      expect(result.recovery?.retained).toEqual([".agents/skills/review"]);
+      everywhere(result, (painted, where) => {
+        for (const fact of [
+          "Interrupted",
+          "exit 130",
+          "review",
+          "triage",
+          "later",
+          "1 not tried",
+          restoresOnFailure ? "partial work kept" : "couldn't confirm which changes were made",
+        ])
+          expect(painted, where).toContain(compact(fact));
+        expect(painted, where).not.toMatch(/allchangesrolledback|resume|nothingchanged/iu);
+        expect(painted, where).toContain(
+          compact(restoresOnFailure ? "rolled back" : "interrupted while running"),
+        );
+      });
+    },
+  );
 
   it("names interrupted work without claiming that unverified destinations exist", () => {
     const result = makeOperationResult({
@@ -423,7 +480,7 @@ describe("An unsettled unit states its reason", () => {
       } as UnitResult<unknown>,
     ]);
     everywhere(operationResult, (painted, where) => {
-      expect(painted, where).toContain(compact("Changes were rolled back."));
+      expect(painted, where).toContain(compact("Changes for this item were rolled back."));
       expect(painted, where).toContain(compact("Some changes were kept."));
       expect(painted, where).not.toContain(compact("Changes to extensions AXM couldn't update"));
     });

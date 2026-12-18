@@ -155,6 +155,7 @@ export const disposition = (value: UnitDisposition): string => {
  * producer already finished its own sentence.
  */
 export const dispositionStatement = (value: UnitDisposition): string => {
+  if (value === "restored") return "Changes for this item were rolled back.";
   return `${capitalized(disposition(value))}.`;
 };
 

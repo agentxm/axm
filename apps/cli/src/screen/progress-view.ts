@@ -1,7 +1,10 @@
 /** Semantic narration shared by terminals and pipes; measurements stay transient. */
 import type { OperationPresentation } from "@agentxm/workspace-kernel/operations";
 import * as textFormat from "./paint-text.js";
-import { type Lines, type Text, type Tone } from "./doc.js";
+import { plain, type Lines, type Text, type Tone } from "./doc.js";
+import { displayWidth, truncateLine } from "./width.js";
+import { asciiGlyphs, type Glyphs } from "./glyphs.js";
+import { paintValue, resolveStyle, type PaintStyle } from "./paint-kit.js";
 import { factParts } from "./docs.js";
 import { extensionName } from "./identity.js";
 import { capitalized, count, duration } from "./grammar.js";
@@ -109,6 +112,78 @@ const workCounts = (state: ProgressState) => {
   ];
 };
 
+const activityName = (state: ProgressState, presentation?: OperationPresentation) =>
+  state.phase === "apply" && presentation
+    ? `${presentation.verb.gerund} ${presentation.subject.plural}`
+    : state.phase === undefined || state.phase === "apply"
+      ? (state.operation?.name ?? "")
+      : state.phase === "planning" && state.operation?.mode === "preview"
+        ? "Preparing a preview"
+        : capitalized(phaseLabel(state.phase, presentation));
+
+/** The last cell stays free so a full meter cannot trigger automatic wrap. */
+export const liveActivity = (
+  state: ProgressState,
+  presentation: OperationPresentation | undefined,
+  change: ActivitySample["change"],
+  width: number,
+  style: PaintStyle & { readonly glyphs: Glyphs },
+  frame: number,
+): string => {
+  const unit = activeUnit(state);
+  const measure = unit?.measure;
+  const ascii = style.glyphs === asciiGlyphs;
+  const spinner = ascii ? "|/-\\" : "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏";
+  const available = width - 1;
+  const safe = (value: string) => value.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, " ");
+  const clip = (value: string, cells: number) =>
+    truncateLine(safe(value), cells, ascii ? "..." : "…");
+  const ink = (value: string) => paintValue(value, resolveStyle(style), "info");
+  const name = unit?.label;
+  const task =
+    state.phase === "acquisition" && name
+      ? "Fetching " + name
+      : state.phase === "apply" && name
+        ? (presentation?.verb.gerund ?? "Working on") + " " + name
+        : activityName(state, presentation);
+  if (!measure || (unit?.attempt && unit.attempt.n > 1 && measure.done === 0)) {
+    const facts = workCounts(state)
+      .filter((part) => part !== undefined)
+      .map(plain)
+      .join(style.glyphs.separator);
+    const label = facts && displayWidth(task + facts) + 5 <= available ? task + "  " + facts : task;
+    return ink(spinner.charAt(frame % spinner.length)) + "  " + clip(label, available - 3);
+  }
+  const amount = progressMeasure(measure);
+  const label = change === "unchanged" ? "Still at" : change === "resumed" ? "Moving again" : task;
+  const extra = change === "observed" || !name ? "" : "  " + safe(name);
+  const room = available - displayWidth(amount) - 2;
+  if (room < 4) return clip(amount, available);
+  const title = clip(label, room);
+  const spare = room - displayWidth(title);
+  const total = measure.total;
+  if (
+    change === "observed" &&
+    total !== undefined &&
+    total > 0 &&
+    measure.done >= 0 &&
+    measure.done <= total &&
+    spare >= 10
+  ) {
+    const size = Math.min(16, spare - 2);
+    const fill = Math.floor((size * measure.done) / total);
+    return (
+      title +
+      "  " +
+      ink((ascii ? "#" : "━").repeat(fill)) +
+      (ascii ? "-" : "─").repeat(size - fill) +
+      "  " +
+      amount
+    );
+  }
+  return title + "  " + amount + (displayWidth(extra) <= spare ? extra : "");
+};
+
 export const progressActivity = (
   state: ProgressState,
   elapsedMs: number,
@@ -125,14 +200,7 @@ export const progressActivity = (
     unit?.measure === undefined || (retry && unit.measure.done === 0)
       ? undefined
       : progressMeasure(unit.measure);
-  const activity =
-    state.phase === "apply" && presentation
-      ? `${presentation.verb.gerund} ${presentation.subject.plural}`
-      : state.phase === undefined || state.phase === "apply"
-        ? state.operation.name
-        : state.phase === "planning" && state.operation.mode === "preview"
-          ? "Preparing a preview"
-          : capitalized(phaseLabel(state.phase, presentation));
+  const activity = activityName(state, presentation);
   const info = (text: Text, ...facts: ReadonlyArray<Text | undefined>) => [
     textFormat.headline({ tone: "info", text, aside: factParts(facts) }),
   ];

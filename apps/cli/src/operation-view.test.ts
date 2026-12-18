@@ -152,7 +152,9 @@ describe("a preview with unchanged units", () => {
     expect(text).toContain("retiring");
     expect(text).toContain("@acme/skills/retiring is deprecated: No longer maintained.");
     expect(text).not.toMatch(/steady/u);
-    expect(text).toMatch(/1 extension unchanged/u);
+    expect(text.match(/2 unchanged/gu)).toHaveLength(1);
+    expect(text).toContain("--verbose to list");
+    expect(text).toMatch(/retiring\s+1\.0\.0\s+unchanged/u);
   });
 
   it("keeps each migration command intact in a narrow preview", () => {

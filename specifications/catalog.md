@@ -849,7 +849,7 @@ People and agents can understand invalid workspace state and recover it through 
 
 - Requirement: `cli/activity-reports-observed-work`
 - Owner: `cli`
-- Statement: AXM shall describe observed work, waits, retries and exceptions promptly, count only coherent groups without implying durable changes, and limit timed activity to slow work on eligible human terminals with bounded samples, at most one elapsed reminder per unmeasured task, comparisons only within an uninterrupted measurement and attempt, priority for questions and waits, and completed delivery before the result.
+- Statement: AXM shall describe observed work, waits, retries and exceptions promptly, count only coherent groups without implying durable changes, and limit timed activity to slow work on eligible human terminals with bounded static samples or one transient line starting at 500 ms and redrawn at most eight times per second, at most one elapsed reminder per unmeasured task, comparisons only within an uninterrupted measurement and attempt, priority for questions and waits, and completed delivery before the result.
 - Class: human-factors
 - Role: experience
 - Product goals: `actionable-diagnostics`
@@ -890,7 +890,7 @@ People and agents can understand invalid workspace state and recover it through 
 
 - Requirement: `cli/milestones-reflect-outcomes`
 - Owner: `cli`
-- Statement: With emoji enabled, AXM shall greet a person starting interactive workspace setup and reserve celebratory marks for confirmed new workspaces, newly published releases and unchanged update selections, withholding them from quiet output, previews, warnings and incomplete outcomes.
+- Statement: With emoji enabled, AXM shall greet a person starting interactive workspace setup and reserve celebratory marks for confirmed new workspaces and newly published releases, withholding them from quiet output, previews, warnings and incomplete outcomes.
 - Class: human-factors
 - Role: experience
 - Product goals: `actionable-diagnostics`
@@ -2255,7 +2255,7 @@ People and agents can find, install, update, and remove reusable extensions acro
 
 - Requirement: `cli/terminal-decoration-follows-the-destination`
 - Owner: `cli`
-- Statement: AXM shall decorate human headings on color terminals with the terminal palette or a selected light or dark truecolor palette, adding emoji only in Unicode output outside CI and quiet mode unless disabled independently with AXM_EMOJI.
+- Statement: AXM shall decorate human headings on color terminals with the terminal palette or a selected light or dark truecolor palette, adding emoji only in Unicode output outside CI and quiet mode unless disabled independently with AXM_EMOJI. AXM_NO_ANIMATION shall disable transient drawing independently of prompts, color and static observations.
 - Class: human-factors
 - Role: experience
 - Product goals: `extension-adoption`, `actionable-diagnostics`
@@ -5540,7 +5540,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 
 - Requirement: `cli/operation-review-reports-proposals`
 - Owner: `cli`
-- Statement: Human review before approval and in preview shall count only proposed material changes to eligible units, identify unknown, skipped, inapplicable and blocked work distinctly, and limit claims about unchanged resolutions to the evidence available.
+- Statement: Human review before approval and in preview shall count only proposed material changes to eligible units, identify unknown, skipped, inapplicable and blocked work distinctly, and limit claims about unchanged resolutions to the evidence available. Preview and successful application shall identify each changed extension in the same order with its action, known version transition and applicable destination.
 - Class: functional
 - Role: experience
 - Product goals: `workspace-intent-fidelity`, `actionable-diagnostics`

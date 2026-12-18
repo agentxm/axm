@@ -9,6 +9,7 @@
  * presentation table, so the root and typed forms of one removal read the same.
  */
 
+import { Output } from "../../screen/index.js";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { Param, Argument, Command } from "effect/cli";
@@ -73,6 +74,7 @@ const body = (args: UninstallCommandArgs) =>
       Effect.mapError(failureToAppError),
     );
 
+    const screen = yield* Output;
     const retainedBy = [
       ...new Set(operationResult.units.flatMap((unit) => unit.artifact?.retainedByPacks ?? [])),
     ];
@@ -100,7 +102,9 @@ const body = (args: UninstallCommandArgs) =>
         unsettled.length === 0 || !retryCanHelp(unsettled)
           ? retainedBy.length > 0
             ? retainedBy.map((pack) => inspectExtension("pack", pack))
-            : [inspect]
+            : screen.machine
+              ? [inspect]
+              : []
           : [retrySuggestion("Try removing what is left again", recovery), inspect],
     });
   });

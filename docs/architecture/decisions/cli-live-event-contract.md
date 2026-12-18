@@ -89,8 +89,15 @@ this record owns the choice and its rationale.
 A single sample could make a transfer that paused early look further along
 than one advancing steadily. The observer now uses one scoped Effect schedule
 per eligible human operation. Its first delay lets fast commands finish
-quietly. Increasing delays and a finite number of checks keep scrollback
-bounded even when a producer reports thousands of measurements. Clock time
+quietly. For install, update, sync and uninstall, draw one transient stderr
+line after 500 ms and wait at least 125 ms after each acknowledged draw.
+Read the latest reduced facts on each tick. Two seconds without a change
+in a displayed unfinished amount can show a pause. Only a subsequent increase
+can show renewed movement. A total permits a proportional meter rounded down.
+
+AXM_NO_ANIMATION=1 preserves the four static opportunities at approximately
+1.5, 4.5, 10.5 and 22.5 seconds. Other commands retain that schedule.
+Neither path queues frames or delays completion to display a minimum frame. Clock time
 starts at observer attachment. It says nothing about process launch time or
 the duration of a particular request.
 

@@ -57,6 +57,7 @@ const outputPolicy = (env: NodeJS.ProcessEnv) =>
       },
       glyphs: ascii ? asciiGlyphs : unicodeGlyphs,
       interactive: stderr.canPrompt,
+      motion: !axmBooleanEnabled(env["AXM_NO_ANIMATION"]),
       activity: stderr.canAnimate && !ciEnabled(env["CI"]),
     };
   }).pipe(Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnvRecord(env)));
@@ -74,6 +75,7 @@ export const terminalPolicy = Effect.all({
   LANG: variable("LANG"),
   AXM_ASCII: variable("AXM_ASCII"),
   AXM_EMOJI: variable("AXM_EMOJI"),
+  AXM_NO_ANIMATION: variable("AXM_NO_ANIMATION"),
   AXM_THEME: variable("AXM_THEME"),
   COLORFGBG: variable("COLORFGBG"),
   COLORTERM: variable("COLORTERM"),
@@ -87,6 +89,7 @@ export const terminalPolicy = Effect.all({
       emoji: false,
       glyphs: asciiGlyphs,
       interactive: false,
+      motion: false,
       activity: false,
     }),
   ),

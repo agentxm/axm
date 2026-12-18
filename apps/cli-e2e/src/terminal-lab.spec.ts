@@ -77,62 +77,82 @@ describe("Live terminal lab", () => {
     expect(result.stdout).toContain("stderr · valid JSON lines");
     expect(result.stdout).toContain("retry observed · capture complete");
   });
-  it.skipIf(!ptyIsSupported)(
-    "recovers only the missing projection and resets the next picker run",
-    async ({ signal }) => {
-      const root = createTempDir("axm-picker-");
-      try {
-        const enter = { send: Keys.enter.sequence };
-        const down = { send: Keys.down.sequence };
-        const result = await runInTestScope(
-          runUnderPtyEffect(
-            { runtime: "binary", path: "bun" },
-            ["--conditions=axm-source", entry],
-            {
-              cwd: root.path,
-              env: isolatedCliEnvironment({
-                HOME: root.path,
-                AXM_USER_HOME: root.path,
-                TMPDIR: root.path,
-                TERM: "xterm-256color",
-              }),
-              actions: [
-                { awaiting: "Choose an example" },
-                { send: "sync-partial" },
-                enter,
-                { awaiting: "Recover here" },
-                down,
-                enter,
-                { awaiting: "Repeat fresh" },
-                down,
-                enter,
-                { awaiting: "Recover here" },
-                enter,
-                { awaiting: "Repeat fresh" },
-                enter,
-                { awaiting: "Choose an example" },
-                { send: Keys.interrupt.sequence },
-              ],
-            },
-          ),
-          signal,
-        );
-        expect(result.timedOut).toBe(false);
-        expect(result.actions.every((a) => a.matched)).toBe(true);
-        expect(result.transcript.match(/\+ \.agents\/skills\/review/gu)).toHaveLength(2);
-        expect(result.transcript.match(/\+ \.agents\/skills\/triage/gu)).toHaveLength(1);
-        expect(result.transcript).toContain("triage fetched on recovery");
-        expect(result.transcript).toContain("registry read access");
-        expect(result.transcript).not.toMatch(
-          /previous source=|proposed version=|exact-content authorization/u,
-        );
-        expect(result.transcript.match(/denial observed/gu)).toHaveLength(2);
-        expect(fs.readdirSync(root.path).filter((name) => name.startsWith("axm-lab-"))).toEqual([]);
-      } finally {
-        root.cleanup();
-      }
-    },
-  );
+  for (const name of ["sync-partial", "sync-interrupt"])
+    it.skipIf(!ptyIsSupported)(
+      "recovers only missing projections and resets the next picker run for " + name,
+      async ({ signal }) => {
+        const root = createTempDir("axm-picker-");
+        try {
+          const enter = { send: Keys.enter.sequence };
+          const down = { send: Keys.down.sequence };
+          const result = await runInTestScope(
+            runUnderPtyEffect(
+              { runtime: "binary", path: "bun" },
+              ["--conditions=axm-source", entry],
+              {
+                cwd: root.path,
+                env: isolatedCliEnvironment({
+                  HOME: root.path,
+                  AXM_USER_HOME: root.path,
+                  TMPDIR: root.path,
+                  TERM: "xterm-256color",
+                }),
+                actions: [
+                  { awaiting: "Choose an example" },
+                  { send: name },
+                  enter,
+                  { awaiting: "Recover here" },
+                  down,
+                  enter,
+                  { awaiting: "Repeat fresh" },
+                  down,
+                  enter,
+                  { awaiting: "Recover here" },
+                  enter,
+                  { awaiting: "Repeat fresh" },
+                  enter,
+                  { awaiting: "Choose an example" },
+                  { send: Keys.interrupt.sequence },
+                ],
+              },
+            ),
+            signal,
+          );
+          expect(result.timedOut).toBe(false);
+          expect(result.actions.every((a) => a.matched)).toBe(true);
+          const [first, second] = result.transcript.split("recovery in same project");
+          expect(second).toContain("triage fetched on recovery");
+          expect(second).toMatch(/AXM\s+exit 0/u);
+          expect(second).toContain("+ .agents/skills/triage");
+          expect(first).not.toContain("+ .agents/skills/triage");
+          if (name === "sync-partial") {
+            expect(first).toMatch(/AXM\s+exit 1\b/u);
+            expect(first).toContain("+ axm.lock");
+            expect(first).toContain("+ .agents/skills/review");
+            expect(second?.split("Repeat fresh")[0]).not.toMatch(/[+~-] \.agents\/skills\/review/u);
+            expect(result.transcript.match(/\+ \.agents\/skills\/review/gu)).toHaveLength(2);
+            expect(result.transcript).toContain("registry read access");
+            expect(result.transcript.match(/denial observed/gu)).toHaveLength(2);
+          } else {
+            expect(first).toMatch(/AXM\s+exit 130/u);
+            expect(first).toMatch(/Protected workspace\s+Unchanged/u);
+            expect(second).toContain("+ axm.lock");
+            expect(second).toContain("+ .agents/skills/review");
+            expect(result.transcript.match(/archive held/gu)).toHaveLength(2);
+          }
+          expect(result.transcript.match(/\+ \.agents\/skills\/triage/gu)).toHaveLength(1);
+          expect(result.transcript).toContain("triage fetched on recovery");
+          expect(result.transcript).not.toMatch(
+            /previous source=|proposed version=|exact-content authorization/u,
+          );
+          expect(fs.readdirSync(root.path).filter((name) => name.startsWith("axm-lab-"))).toEqual(
+            [],
+          );
+        } finally {
+          root.cleanup();
+        }
+      },
+    );
 
   it.skipIf(!ptyIsSupported)(
     "interrupts a real transfer on Ctrl+C before applying changes",

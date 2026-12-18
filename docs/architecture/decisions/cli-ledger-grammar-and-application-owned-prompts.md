@@ -1,7 +1,7 @@
 ---
 type: Decision
 status: stable
-description: Effect CLI owns prompts and help. Static progress and width-aware result lines preserve scrollback. The amendment supersedes the original application-owned interaction model.
+description: Effect CLI owns prompts and help. One transient activity line and width-aware results preserve scrollback. The amendment supersedes the original application-owned interaction model.
 depends-on:
   - ./cli-output-view-model-and-terminal-ownership.md
   - ./cli-live-event-contract.md
@@ -15,7 +15,16 @@ depends-on:
 
 Use Effect CLI for command descriptions, help layout, terminal capabilities,
 display width and prompts. Use Effect Stdio and Terminal for output and input.
-Print progress as ordinary lines. Use the feature's typed result for a lazy
+Print durable progress as ordinary lines. The existing observer can redraw
+one unterminated line on stderr between them. The diagnostic permit gives
+questions and retained messages exclusive use of the terminal. A resize
+that could have wrapped the line ends motion for this operation. Avoid
+reaching into scrollback to erase an uncertain row.
+
+Use signed rows in preview, review and successful receipts. State common
+destinations once and distinguish a shared member reference from an
+additional change. Keep meaningful actions, omit routine inspection from
+human success and reserve celebration for setup and publishing. Use the feature's typed result for a lazy
 human view or a schema-backed machine document.
 
 This change supersedes the custom document tree, Screen service, live frame

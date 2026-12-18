@@ -198,9 +198,9 @@ const complete = <R, E, PrepareR>(
           description: "Review configured agents",
           invocation: { command: ["agents", "list"], arguments: [] },
         });
-      } else if (single !== undefined) {
+      } else if (screen.machine && single !== undefined) {
         suggestions.push(inspectExtension(single.type, single.name));
-      } else if (type !== undefined) {
+      } else if (screen.machine && type !== undefined) {
         suggestions.push(extensionTypePresentation(type).inspect);
       }
     }

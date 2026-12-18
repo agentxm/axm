@@ -23,7 +23,7 @@ export const specification = defineSpecification({
   requirement: "cli/milestones-reflect-outcomes",
   title: "Friendly terminal milestones reflect the actual outcome",
   statement:
-    "With emoji enabled, AXM shall greet a person starting interactive workspace setup and reserve celebratory marks for confirmed new workspaces, newly published releases and unchanged update selections, withholding them from quiet output, previews, warnings and incomplete outcomes.",
+    "With emoji enabled, AXM shall greet a person starting interactive workspace setup and reserve celebratory marks for confirmed new workspaces and newly published releases, withholding them from quiet output, previews, warnings and incomplete outcomes.",
   class: "human-factors",
   role: "experience",
   goals: ["actionable-diagnostics"],
@@ -99,8 +99,8 @@ describe("Terminal milestones", () => {
         ),
       );
     const current = receipt(selected);
-    expect(current).toMatch(/✨ +Nothing to update/u);
-    expect(current).not.toMatch(/✔|up to date/iu);
+    expect(current).toMatch(/^\s*✔ +Nothing to update[^\n]*1 unchanged$/u);
+    expect(current).not.toMatch(/✨|up to date/iu);
     expect(receipt({ ...selected, warnings: ["Review the pinned version"] })).not.toContain("✨");
     expect(receipt(selected, aUnit("skills/other", { state: "skipped" }))).not.toContain("✨");
     expect(receipt()).not.toContain("✨");

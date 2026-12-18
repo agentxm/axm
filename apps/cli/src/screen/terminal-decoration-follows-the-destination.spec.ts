@@ -10,7 +10,7 @@ export const specification = defineSpecification({
   requirement: "cli/terminal-decoration-follows-the-destination",
   title: "Decoration respects each destination and the user's terminal preferences",
   statement:
-    "AXM shall decorate human headings on color terminals with the terminal palette or a selected light or dark truecolor palette, adding emoji only in Unicode output outside CI and quiet mode unless disabled independently with AXM_EMOJI.",
+    "AXM shall decorate human headings on color terminals with the terminal palette or a selected light or dark truecolor palette, adding emoji only in Unicode output outside CI and quiet mode unless disabled independently with AXM_EMOJI. AXM_NO_ANIMATION shall disable transient drawing independently of prompts, color and static observations.",
   class: "human-factors",
   role: "experience",
   goals: ["extension-adoption", "actionable-diagnostics"],
@@ -29,6 +29,7 @@ export const specification = defineSpecification({
 
 const doc = [paragraph({ text: [extensionHeading("pack", "Packs")] })];
 const samples = [
+  { env: { AXM_NO_ANIMATION: "1" }, color: "ansi", emoji: true },
   { env: {}, color: "ansi", emoji: true },
   { env: { COLORTERM: "truecolor" }, color: "ansi", emoji: true },
   { env: { COLORTERM: "truecolor", COLORFGBG: "15;0" }, color: "dark", emoji: true },
@@ -50,6 +51,7 @@ describe("Terminal decorations", () => {
       const streams = makeRecordingStreams({ stderrIsTTY: true });
       return Effect.gen(function* () {
         const out = yield* Output;
+        expect(out.motion).toBe(!("AXM_NO_ANIMATION" in env));
         yield* writeResult(out, doc);
         yield* writeNote(out, doc);
         expect(streams.lines("stdout")).toEqual(["Packs"]);

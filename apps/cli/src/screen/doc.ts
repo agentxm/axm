@@ -3,7 +3,7 @@ import type { InstallableExtensionType } from "@agentxm/extension-model/unstable
 import type { SuggestedAction } from "@agentxm/registry-protocol/unstable/suggested-action";
 
 export type Tone = "neutral" | "ok" | "warn" | "error" | "info" | "dim";
-export type Moment = "welcome" | "initialized" | "published" | "current";
+export type Moment = "welcome" | "initialized" | "published";
 
 /** A tone that carries a status glyph; `neutral` and `dim` carry none. */
 export type Status = Exclude<Tone, "neutral" | "dim">;
@@ -33,6 +33,7 @@ export type Mark = Change | Status | LiveMark;
 type SpanKind = "command" | "url" | "identifier" | "path";
 
 export interface Span {
+  readonly arrow?: boolean;
   readonly text: string;
   readonly kind?: SpanKind;
   readonly tone?: Tone;

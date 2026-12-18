@@ -5,7 +5,7 @@ import * as Layer from "effect/Layer";
 import * as Stdio from "effect/Stdio";
 import * as TestClock from "effect/testing/TestClock";
 import { observeOperation, Output, outputState } from "./output.js";
-import { makeTestOutputStreams, outputSink } from "./streams.js";
+import { checkDelivery, makeTestOutputStreams, outputSink, OutputWriteFailed } from "./streams.js";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import {
   makeOperationLifecycle,
@@ -13,14 +13,16 @@ import {
   type OperationEvent,
 } from "@agentxm/workspace-kernel/operations";
 import { initialProgress, reduceProgress, type ProgressState } from "./progress.js";
-import { progressActivity, progressTransitionDoc } from "./progress-view.js";
+import { asciiGlyphs, unicodeGlyphs } from "./glyphs.js";
+import { displayWidth } from "./width.js";
+import { liveActivity, progressActivity, progressTransitionDoc } from "./progress-view.js";
 import { paintText } from "./paint-text.js";
 
 export const specification = defineSpecification({
   requirement: "cli/activity-reports-observed-work",
   title: "Activity describes observed work without inventing progress",
   statement:
-    "AXM shall describe observed work, waits, retries and exceptions promptly, count only coherent groups without implying durable changes, and limit timed activity to slow work on eligible human terminals with bounded samples, at most one elapsed reminder per unmeasured task, comparisons only within an uninterrupted measurement and attempt, priority for questions and waits, and completed delivery before the result.",
+    "AXM shall describe observed work, waits, retries and exceptions promptly, count only coherent groups without implying durable changes, and limit timed activity to slow work on eligible human terminals with bounded static samples or one transient line starting at 500 ms and redrawn at most eight times per second, at most one elapsed reminder per unmeasured task, comparisons only within an uninterrupted measurement and attempt, priority for questions and waits, and completed delivery before the result.",
   class: "human-factors",
   role: "experience",
   goals: ["actionable-diagnostics"],
@@ -61,6 +63,49 @@ const paint = (state: ProgressState) =>
   }).join("\n");
 
 describe("truthful operation activity", () => {
+  it("keeps real amounts, safe labels and incomplete meters within one row", () => {
+    const active = start.reduce(reduceProgress, initialProgress);
+    const frame = (width: number, done: number, total?: number, ascii = false) => {
+      const state = reduceProgress(active, {
+        _tag: "UnitProgress",
+        seq: 4,
+        atMs: 4,
+        unitId: "download-a",
+        unit: "bytes",
+        done,
+        ...(total === undefined ? {} : { total }),
+      });
+      return liveActivity(
+        state,
+        undefined,
+        "observed",
+        width,
+        { width, colors: false, glyphs: ascii ? asciiGlyphs : unicodeGlyphs },
+        0,
+      );
+    };
+    expect(frame(80, 1_999_999, 2_000_000)).toMatch(/━{15}─ +1999999 \/ 2000000 B/u);
+    expect(frame(80, 301, 502, true)).toMatch(/#{9}-{7} +301 \/ 502 B/u);
+    expect(frame(40, 301)).toBe("Fetching review  301 B");
+    const long = {
+      ...active,
+      units: active.units.map((unit) => ({ ...unit, label: "界👩‍💻\r\n\u001b[2J".repeat(20) })),
+    };
+    for (const width of [20, 40, 80]) {
+      const label = liveActivity(
+        long,
+        undefined,
+        "observed",
+        width,
+        { width, colors: false, glyphs: unicodeGlyphs },
+        0,
+      );
+      expect(displayWidth(label)).toBeLessThan(width);
+      expect(label).not.toContain("\u001b");
+      expect(label).not.toMatch(/[\r\n]/u);
+    }
+  });
+
   it("describes an update check without promising updates for other commands", () => {
     const state: ProgressState = {
       ...initialProgress,
@@ -223,16 +268,24 @@ const observeDownload = Effect.fnUntraced(function* (
   options: {
     readonly quiet?: boolean;
     readonly tty?: boolean;
+    readonly live?: boolean;
+    readonly motion?: boolean;
     readonly hold?: Latch.Latch;
+    readonly fail?: boolean;
   } = {},
 ) {
   const streams = makeTestOutputStreams({ stderrIsTTY: options.tty ?? true, columns: 40 });
   const output = yield* Output.pipe(
-    Effect.provide(Layer.provide(outputState({ quiet: options.quiet ?? false }), streams.layer)),
+    Effect.provide(
+      Layer.provide(
+        outputState({ quiet: options.quiet ?? false, motion: options.motion ?? true }),
+        streams.layer,
+      ),
+    ),
   );
   const hold = options.hold;
   const screen =
-    hold === undefined
+    hold === undefined && !options.fail
       ? output
       : {
           ...output,
@@ -240,18 +293,26 @@ const observeDownload = Effect.fnUntraced(function* (
             ...output.stdio,
             stderr: () =>
               outputSink((text) =>
-                hold.await.pipe(
-                  Effect.andThen(
-                    Effect.sync(() => {
-                      streams.state.stderr.push(text);
-                    }),
-                  ),
-                ),
+                hold === undefined
+                  ? Effect.fail(new OutputWriteFailed({ channel: "stderr", reason: "EPIPE" }))
+                  : hold.await.pipe(
+                      Effect.andThen(
+                        Effect.sync(() => {
+                          streams.state.stderr.push(text);
+                        }),
+                      ),
+                    ),
               ),
           }),
         };
   const lifecycle = yield* makeOperationLifecycle({ name: "Install skill", mode: "apply" });
-  yield* observeOperation(screen, lifecycle);
+  yield* observeOperation(
+    screen,
+    lifecycle,
+    options.live
+      ? operationPresentation({ imperative: "install", past: "Installed", gerund: "Installing" })
+      : undefined,
+  );
   for (const event of start) yield* lifecycle.publish((seq, atMs) => ({ ...event, seq, atMs }));
   const report = (done: number, total = 502, attempt?: number) =>
     lifecycle.publish((seq, atMs) => ({
@@ -268,6 +329,145 @@ const observeDownload = Effect.fnUntraced(function* (
 });
 
 describe("Bounded activity in a terminal", () => {
+  it.effect(
+    "moves after half a second, skips occupied ticks and drains without a final frame",
+    () =>
+      Effect.gen(function* () {
+        const quick = yield* observeDownload({ live: true });
+        yield* TestClock.adjust(300);
+        yield* quick.lifecycle.settle("completed");
+        yield* quick.lifecycle.drained.await;
+        const { screen, lines, lifecycle } = yield* observeDownload({ live: true });
+        yield* TestClock.adjust(499);
+        expect(lines).toEqual([]);
+        yield* TestClock.adjust(1);
+        expect(lines[0]).toContain("Fetching review");
+        yield* TestClock.adjust(124);
+        expect(lines).toHaveLength(1);
+        yield* TestClock.adjust(1);
+        expect(lines[1]).toContain("Fetching review");
+        expect(lines[1]).not.toBe(lines[0]);
+        yield* screen.diagnostic.withPermit(TestClock.adjust(1000));
+        expect(lines).toHaveLength(2);
+        yield* TestClock.adjust(125);
+        expect(lines).toHaveLength(3);
+        yield* lifecycle.settle("completed");
+        yield* lifecycle.drained.await;
+        yield* TestClock.adjust("1 minute");
+        expect(lines).toHaveLength(4);
+        expect(lines.at(-1)).toBe("\r\u001b[K");
+        expect(lines.join("")).not.toMatch(/[\n%]/u);
+        expect(quick.lines).toEqual([]);
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "coalesces reports, shows a two-second pause and acknowledges a real increase once",
+    () =>
+      Effect.gen(function* () {
+        const { report, lines } = yield* observeDownload({ live: true });
+        yield* report(301);
+        yield* TestClock.adjust(500);
+        expect(lines[0]).toContain("301 / 502 B");
+        yield* TestClock.adjust(1999);
+        expect(lines).toHaveLength(1);
+        yield* TestClock.adjust(1);
+        expect(lines[1]).toContain("Still at");
+        yield* report(301);
+        yield* TestClock.adjust(2000);
+        expect(lines).toHaveLength(2);
+        yield* report(351);
+        yield* TestClock.adjust(125);
+        expect(lines[2]).toMatch(/Moving again\s+351 \/ 502 B/u);
+        yield* report(351);
+        yield* TestClock.adjust(1000);
+        expect(lines.join("").match(/Moving again/gu)).toHaveLength(1);
+        yield* report(12, 900);
+        yield* TestClock.adjust(125);
+        expect(lines.at(-1)).toContain("12 / 900 B");
+        expect(lines.at(-1)).not.toMatch(/Moving again|Still at/u);
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect("keeps the static schedule when motion is disabled", () =>
+    Effect.gen(function* () {
+      const { lines, report } = yield* observeDownload({ live: true, motion: false });
+      yield* report(301);
+      yield* TestClock.adjust(1499);
+      expect(lines).toEqual([]);
+      yield* TestClock.adjust(1);
+      expect(lines[0]).toContain("301 / 502 B");
+      yield* TestClock.adjust("1 minute");
+      expect(lines.length).toBeLessThanOrEqual(4);
+      expect(lines.join("")).not.toContain("\r");
+      expect(lines.join("")).not.toContain("\u001b");
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("preserves a broken pipe during an interrupted paint", () =>
+    Effect.gen(function* () {
+      const { lines, lifecycle, screen } = yield* observeDownload({ live: true, fail: true });
+      yield* TestClock.adjust(500);
+      yield* lifecycle.settle("interrupted");
+      yield* lifecycle.drained.await;
+      expect(yield* Effect.flip(checkDelivery(screen))).toMatchObject({
+        channel: "stderr",
+        reason: "EPIPE",
+      });
+      yield* TestClock.adjust("1 minute");
+      expect(lines).toEqual([]);
+    }).pipe(Effect.scoped),
+  );
+  it.effect("stops drawing and records typed delivery failure for a wedged sink", () =>
+    Effect.gen(function* () {
+      const hold = yield* Latch.make(false);
+      const { lines, lifecycle, screen } = yield* observeDownload({ live: true, hold });
+      yield* TestClock.adjust(500);
+      yield* lifecycle.settle("completed");
+      yield* TestClock.adjust(5000);
+      expect(lifecycle.drained.isOpen()).toBe(true);
+      expect(yield* Effect.flip(checkDelivery(screen))).toMatchObject({
+        channel: "stderr",
+        reason: "Unknown",
+      });
+      yield* hold.open;
+      yield* TestClock.adjust("1 minute");
+      expect(lines).toEqual([]);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("keeps a burst and a steady transfer on the same draw schedule", () =>
+    Effect.gen(function* () {
+      const burst = yield* observeDownload({ live: true });
+      const steady = yield* observeDownload({ live: true });
+      for (let step = 1; step <= 5; step++) {
+        for (let n = 0; n < 2000; n++) yield* burst.report(step * 60);
+        yield* steady.report(step * 60);
+        yield* TestClock.adjust(600);
+      }
+      expect(burst.lines).toEqual(steady.lines);
+      expect(steady.lines).toHaveLength(5);
+      expect(steady.lines.join("")).not.toMatch(/Still at|Moving again|\n/u);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("drains a held redraw before clearing it and releasing settlement", () =>
+    Effect.gen(function* () {
+      const hold = yield* Latch.make(false);
+      const { lines, lifecycle } = yield* observeDownload({ live: true, hold });
+      yield* TestClock.adjust(500);
+      yield* lifecycle.settle("interrupted");
+      yield* TestClock.adjust(100);
+      expect(lifecycle.drained.isOpen()).toBe(false);
+      expect(lines).toEqual([]);
+      yield* hold.open;
+      yield* lifecycle.drained.await;
+      yield* TestClock.adjust("1 minute");
+      expect(lines).toHaveLength(2);
+      expect(lines.at(-1)).toBe("\r\u001b[K");
+    }).pipe(Effect.scoped),
+  );
+
   it.effect("distinguishes steady work, an unchanged amount and renewed movement once", () =>
     Effect.gen(function* () {
       const { report, lines, lifecycle } = yield* observeDownload();

@@ -37,12 +37,14 @@ import * as Clock from "effect/Clock";
 import * as Fiber from "effect/Fiber";
 import * as Schedule from "effect/Schedule";
 import * as Duration from "effect/Duration";
-import { progressActivity, progressTransitionDoc } from "./progress-view.js";
+import { displayWidth } from "./width.js";
+import { liveActivity, progressActivity, progressTransitionDoc } from "./progress-view.js";
 
 import { encodeMachineEvent, instructionEvent, logEvent, progressEvent } from "./machine-events.js";
 
 import type { Glyphs } from "./glyphs.js";
 import {
+  activeUnit,
   initialProgress,
   reduceProgress,
   sampleActivity,
@@ -56,7 +58,7 @@ import {
   checkDelivery,
   type Channels,
   CredentialDeliveryFailed,
-  type OutputWriteFailed,
+  OutputWriteFailed,
 } from "./streams.js";
 import { terminalPolicy } from "./output-policy.js";
 
@@ -103,6 +105,8 @@ interface Destination extends Channels {
   readonly machine: boolean;
   readonly interactive: boolean;
   readonly activity: boolean;
+  readonly motion: boolean;
+  readonly live: Ref.Ref<string>;
   readonly quiet: boolean;
   readonly colors: { readonly stdout: boolean; readonly stderr: boolean };
   readonly palette: Palette;
@@ -128,6 +132,7 @@ export const outputState = (options: {
   readonly machine?: boolean;
   readonly interactive?: boolean;
   readonly activity?: boolean;
+  readonly motion?: boolean;
   readonly quiet?: boolean;
   readonly colors?: Destination["colors"];
   readonly palette?: Palette;
@@ -148,6 +153,8 @@ export const outputState = (options: {
         stdio,
         machine,
         interactive: options.interactive ?? true,
+        motion: options.motion ?? true,
+        live: yield* Ref.make(""),
         activity: stderrIsTTY && (options.activity ?? true),
         quiet: options.quiet === true,
         colors,
@@ -195,6 +202,40 @@ export const canPrompt = (out: Destination) =>
     return facts.stderrIsTTY && facts.columns >= 20 && facts.rows >= 4;
   });
 
+// All live writes share the diagnostic permit. Bound acknowledgement below
+// the completion drain deadline, including the final erase on a failed TTY.
+const writeActivity = (out: Destination, bytes: string) =>
+  write(out, "stderr", bytes).pipe(
+    Effect.interruptible,
+    Effect.timeoutOrElse({
+      duration: "4 seconds",
+      orElse: () =>
+        Ref.update(out.failures, (failures) => ({
+          ...failures,
+          stderr: new OutputWriteFailed({ channel: "stderr", reason: "Unknown" }),
+        })),
+    }),
+    Effect.uninterruptible,
+    Effect.ignore,
+  );
+
+const clearActivity = (out: Destination) =>
+  Effect.gen(function* () {
+    const line = yield* Ref.getAndSet(out.live, "");
+    if (!line) return;
+    // A resize may already have reflowed the old row. Never erase history.
+    const columns = (yield* out.facts).columns;
+    yield* writeActivity(out, displayWidth(line) >= columns ? "\n" : "\r\u001b[K");
+  });
+
+const finishActivity = (out: Destination) =>
+  Effect.flatMap(Ref.get(out.live), (line) =>
+    line ? out.diagnostic.withPermit(clearActivity(out)) : Effect.void,
+  );
+
+const foreground = <A, E, R>(out: Destination, task: Effect.Effect<A, E, R>) =>
+  out.diagnostic.withPermit(Effect.andThen(clearActivity(out), task));
+
 const askPrompt =
   (multiSelect: boolean) =>
   <A>(out: Destination, prompt: Prompt.Prompt<A>, guard: InteractiveGuard) =>
@@ -212,7 +253,8 @@ const askPrompt =
         const intro = picker
           ? write(out, "stderr", (out.quiet ? "" : "\n") + picker.help)
           : Effect.void;
-        return yield* out.diagnostic.withPermit(
+        return yield* foreground(
+          out,
           intro.pipe(
             Effect.andThen(
               runPrompt(prompt, out.terminal.value, out, out.facts, out.promptTheme, picker),
@@ -274,18 +316,22 @@ export const writeResult = (
   content: Lines | string,
 ): Effect.Effect<void, OutputWriteFailed> => {
   if (typeof content === "string")
-    return out.machine ? writeJson(out, content) : write(out, "stdout", content);
+    return out.machine ? writeJson(out, content) : foreground(out, write(out, "stdout", content));
   if (out.machine) return Effect.void;
-  return Effect.flatMap(render(out, content, "stdout"), (text) => write(out, "stdout", text));
+  return foreground(
+    out,
+    Effect.flatMap(render(out, content, "stdout"), (text) => write(out, "stdout", text)),
+  );
 };
 
 export const writeNote = (
   out: Destination,
   content: Lines | string,
 ): Effect.Effect<void, OutputWriteFailed> => {
-  if (typeof content === "string") return out.diagnostic.withPermit(write(out, "stderr", content));
+  if (typeof content === "string") return foreground(out, write(out, "stderr", content));
   if (out.machine) return Effect.void;
-  return out.diagnostic.withPermit(
+  return foreground(
+    out,
     Effect.flatMap(render(out, content, "stderr"), (text) => write(out, "stderr", text)),
   );
 };
@@ -320,7 +366,7 @@ export const writeInstruction = (out: Destination, doc: Lines) =>
 
 export const writeCredential = (out: Destination, content: string) =>
   checkDelivery(out).pipe(
-    Effect.andThen(write(out, "stdout", content)),
+    Effect.andThen(foreground(out, write(out, "stdout", content))),
     Effect.mapError((cause) => new CredentialDeliveryFailed({ cause })),
   );
 
@@ -390,13 +436,77 @@ export const observeOperation = (
           yield* write(out, "stderr", text);
         }).pipe(Effect.uninterruptible, Effect.ignore),
       );
-    const timer =
-      out.activity && !out.quiet
-        ? yield* sample().pipe(
-            Effect.schedule(Schedule.exponential("1500 millis").pipe(Schedule.upTo({ times: 4 }))),
-            Effect.forkScoped,
-          )
-        : undefined;
+    const timed = out.activity && !out.quiet;
+    const animate =
+      presentation !== undefined &&
+      ["install", "update", "sync", "uninstall"].includes(presentation.verb.imperative);
+    const initial = timed && animate && out.motion ? yield* out.facts : undefined;
+    const live = initial !== undefined && initial.columns >= 20 && initial.rows >= 4;
+    let frame = 0;
+    let changedAt = 0;
+    let resumedUntil = 0;
+    let fallback = false;
+    const tick = out.diagnostic.withPermitsIfAvailable(1)(
+      Effect.gen(function* () {
+        if ((yield* Ref.get(out.failures)).stderr) return;
+        const current = yield* Ref.get(state);
+        if (!current.operation || current.settled || (yield* lifecycle.settled)) return;
+        const { columns, rows } = yield* out.facts;
+        const before = yield* Ref.get(out.live);
+        if (columns < 20 || rows < 4 || displayWidth(before) >= columns) {
+          fallback = true;
+          yield* clearActivity(out);
+          return;
+        }
+        if (current.waiting.length) return yield* clearActivity(out);
+        const unit = activeUnit(current);
+        const measure = unit?.measure;
+        const now = Duration.toMillis(Duration.nanos((yield* Clock.monotonicTimeNanos) - started));
+        const prior = before ? last?.unit?.measure : undefined;
+        if (!prior || !measure || measure.done !== prior.done) {
+          if (prior && measure && last?.change === "unchanged" && measure.done > prior.done)
+            resumedUntil = now + 1000;
+          else resumedUntil = 0;
+          changedAt = now;
+        }
+        const change =
+          measure && measure.done !== measure.total && now - changedAt >= 2000
+            ? "unchanged"
+            : now < resumedUntil
+              ? "resumed"
+              : "observed";
+        last = { unit, change };
+        const line = liveActivity(
+          current,
+          presentation,
+          change,
+          columns,
+          yield* outputStyle(out, "stderr"),
+          frame++,
+        );
+        if (line === before) return;
+        yield* Ref.set(out.live, line);
+        yield* writeActivity(out, "\r" + line + "\u001b[K");
+      }),
+    );
+    const staticChecks = sample().pipe(
+      Effect.schedule(Schedule.exponential("1500 millis").pipe(Schedule.upTo({ times: 4 }))),
+    );
+    const activity = live
+      ? Effect.gen(function* () {
+          yield* Effect.sleep("500 millis");
+          while (!fallback && !(yield* lifecycle.settled)) {
+            yield* tick;
+            if (!fallback) yield* Effect.sleep("125 millis");
+          }
+          if (fallback) {
+            last = undefined;
+            yield* staticChecks;
+          }
+        })
+      : staticChecks;
+    if (live) yield* Effect.addFinalizer(() => finishActivity(out));
+    const timer = timed ? yield* Effect.forkScoped(activity) : undefined;
     yield* subscribeLossless(lifecycle, (event) =>
       Effect.gen(function* () {
         const previous = yield* Ref.get(state);
@@ -407,6 +517,7 @@ export const observeOperation = (
           if (last?.unit?.id === event.unitId) {
             if (!continuesMeasurement(prior, event)) last = undefined;
             else if (
+              (!live || fallback) &&
               last.change === "unchanged" &&
               event.done > (last.unit.measure?.done ?? event.done)
             ) {
@@ -419,9 +530,13 @@ export const observeOperation = (
             return;
         } else {
           last = undefined;
+          if (live && event._tag === "Waiting") yield* finishActivity(out);
           // Drain an acknowledged sample before releasing the lossless latch,
           // even if the observer's scope outlives the operation.
-          if (event._tag === "OperationSettled" && timer) yield* Fiber.interrupt(timer);
+          if (event._tag === "OperationSettled" && timer) {
+            yield* Fiber.interrupt(timer);
+            if (live) yield* finishActivity(out);
+          }
         }
         const doc = progressTransitionDoc(previous, next, {
           detailed,

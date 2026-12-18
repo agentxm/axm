@@ -128,6 +128,8 @@ describe("Pack operations", () => {
     expect(preview).toContain("Would update 2 packs and 1 member");
     expect(receipt).toContain("Updated 2 packs and 1 member");
     for (const text of [preview, receipt]) {
+      expect(text.match(/2\.0\.0/gu)).toHaveLength(1);
+      expect(text).toMatch(/shared\s+with @acme\/packs\/team/u);
       expect(text).toContain("@acme/packs/team");
       expect(text).toContain("@acme/packs/tools");
       expect(text).toContain("@acme/skills/review");
@@ -160,7 +162,8 @@ describe("Pack operations", () => {
     for (const text of [preview, receipt]) {
       expect(text).toContain("@acme/packs/team");
       expect(text).toContain("@acme/packs/tools");
-      expect(text).toContain("@acme/rules/style");
+      expect(text.match(/@acme\/rules\/style\s+remove(?:d)?\b/gu)).toHaveLength(1);
+      expect(text).toMatch(/@acme\/rules\/style\s+shared\s+with @acme\/packs\/team/u);
       expect(text).toMatch(/@acme\/skills\/review\s+(?:keep|kept)/u);
     }
   });

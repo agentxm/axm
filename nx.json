@@ -102,7 +102,6 @@
     },
     "test": {
       "cache": true,
-      "inputs": ["...", { "env": "AXM_WORKSPACE_OPERATION_COVERAGE" }],
       "dependsOn": ["specification-metadata:build", "^build"],
       "outputs": ["{workspaceRoot}/test-results/{projectName}"]
     },

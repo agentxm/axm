@@ -11,7 +11,6 @@ export type MixedFixture = Effect.Success<ReturnType<typeof startMixedWorkspaceF
 const kinds = ["skills", "mcps", "subagents", "rules", "hooks", "knowledge", "packs"] as const;
 const discoveryId = (kind: (typeof kinds)[number]) =>
   kind === "skills" ? "update/discover-one" : "update/discover-one-" + kind;
-export const singleChangeDiscoveryIds = kinds.map(discoveryId);
 const approve = "--accept-execution-changes";
 export interface Scenario {
   readonly id: string;

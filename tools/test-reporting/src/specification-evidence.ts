@@ -69,7 +69,6 @@ const EvidenceRunSchema = Schema.Struct({
   finishedAt: Schema.NonEmptyString,
   inputs: InputSnapshot,
   inputsStable: Schema.Boolean,
-  functionCoverageDigest: Schema.optionalKey(Schema.NonEmptyString),
   environment: Schema.Struct({
     node: Schema.NonEmptyString,
     platform: Schema.NonEmptyString,

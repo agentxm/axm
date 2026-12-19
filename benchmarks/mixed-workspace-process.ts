@@ -17,16 +17,13 @@ export interface Workspace {
 }
 
 export const runMixedCli = Effect.fnUntraced(function* (
-  subject: { binary: string } | { checkout: string; transpilerCache: string },
+  subject: { readonly binary: string },
   fixture: Workspace,
   args: readonly string[],
   trace?: { readonly receipt: string; readonly revision: string },
   options?: { readonly json?: boolean; readonly environment?: Readonly<Record<string, string>> },
 ) {
-  const argv =
-    "binary" in subject
-      ? [...args]
-      : ["--conditions=axm-source", path.join(subject.checkout, "apps/cli/src/main.ts"), ...args];
+  const argv = [...args];
   if (options !== undefined || args.length !== 1 || args[0] !== "--version") {
     if (options?.json !== false) argv.push("--json");
     argv.push("--non-interactive");
@@ -47,9 +44,6 @@ export const runMixedCli = Effect.fnUntraced(function* (
     CI: "1",
     AXM_NO_UPDATE_CHECK: "1",
     AXM_TELEMETRY: "0",
-    ...("checkout" in subject
-      ? { BUN_RUNTIME_TRANSPILER_CACHE_PATH: subject.transpilerCache }
-      : {}),
     ...options?.environment,
   };
   if (trace) {
@@ -62,7 +56,7 @@ export const runMixedCli = Effect.fnUntraced(function* (
       env["AXM_TRACE_API_KEY"] = process.env["AXM_TRACE_API_KEY"];
   }
   const { code, exitMs, stdout, stderr } = yield* measureProcess({
-    command: "binary" in subject ? subject.binary : process.execPath,
+    command: subject.binary,
     args: argv,
     cwd: fixture.workspace,
     env,
@@ -76,15 +70,6 @@ export const runMixedCli = Effect.fnUntraced(function* (
     stderr: stderr.toString("utf8"),
   };
 });
-
-export const runSource = (
-  checkout: string,
-  fixture: Workspace,
-  args: readonly string[],
-  transpilerCache: string,
-  trace?: { readonly receipt: string; readonly revision: string },
-  options?: { readonly json?: boolean; readonly environment?: Readonly<Record<string, string>> },
-) => runMixedCli({ checkout, transpilerCache }, fixture, args, trace, options);
 
 export const jsonFile = (file: string, value: unknown) =>
   fs.writeFileSync(file, JSON.stringify(value, null, 2) + "\n");

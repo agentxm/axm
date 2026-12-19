@@ -47,7 +47,7 @@ when both designs meet the elapsed-time target.
   Knowledge, and Packs. Configure one agent and include two overlapping Packs with
   exclusive members and a shared Skill. Repeat the single-change cases at 25 extensions.
   Keep the target package, its payload, and the requested change identical at both widths.
-  [Mixed-workspace fixture](../benchmarks/evidence/mixed-workspace/README.md)
+  [Mixed-workspace fixture](../benchmarks/mixed-workspace-fixture.ts)
 - For direct loopback, set `AXM_BENCH_ARCHIVE_DELAY_MS=0`. For moderate Registry latency,
   keep that delay at zero and route all Registry traffic through the `typical` proxy
   profile (50 ms in each direction, zero jitter, unlimited bandwidth). Use the same
@@ -94,9 +94,9 @@ Seq receiver running. For a matched untraced network control, select moderate
 cases and set `AXM_SCORECARD_NETWORK_CONTROL=1`. It runs the identical workload
 through the baseline proxy. Both diagnostic modes write unscored observations.
 
-The [compiled findings report](../benchmarks/evidence/cli-quality/README.md) records the first full scorecard and matched network controls.
+The [compiled findings report](https://github.com/agentxm/axm/blob/14cccdf8f4774ddb2994caac71c07a44e89609d7/benchmarks/evidence/cli-quality/README.md) records the first full scorecard and matched network controls.
 
-The source campaign remains available for historical revision comparisons and
-the compiled network campaign for controlled network experiments.
-[Mixed campaign](../benchmarks/evidence/mixed-workspace/README.md),
-[compiled network campaign](../devops/tools/toxiproxy.md#repeat-the-operation-matrix).
+The [source campaign](https://github.com/agentxm/axm/blob/14cccdf8f4774ddb2994caac71c07a44e89609d7/benchmarks/evidence/mixed-workspace/README.md) is retired; its
+results above remain for historical comparison. Use the
+[compiled network campaign](../devops/tools/toxiproxy.md#repeat-the-operation-matrix)
+for controlled network experiments.

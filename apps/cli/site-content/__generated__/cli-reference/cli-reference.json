@@ -9929,32 +9929,20 @@
             "required": false,
             "description": "Emit package metadata with the Git source locator for the tag at HEAD",
             "choices": [
-              { "value": "bazel" },
               { "value": "cargo" },
               { "value": "cocoapods" },
               { "value": "composer" },
-              { "value": "conan" },
               { "value": "conda" },
-              { "value": "cpan" },
-              { "value": "cran" },
               { "value": "docker" },
               { "value": "gem" },
               { "value": "golang" },
-              { "value": "hackage" },
               { "value": "hex" },
-              { "value": "huggingface" },
-              { "value": "jsr" },
-              { "value": "julia" },
-              { "value": "luarocks" },
               { "value": "maven" },
-              { "value": "mojo" },
               { "value": "npm" },
               { "value": "nuget" },
-              { "value": "opam" },
               { "value": "pub" },
               { "value": "pypi" },
-              { "value": "swift" },
-              { "value": "zig" }
+              { "value": "swift" }
             ]
           }
         ],

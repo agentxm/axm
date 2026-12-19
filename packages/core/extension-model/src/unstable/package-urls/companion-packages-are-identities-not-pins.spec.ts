@@ -50,7 +50,7 @@ describe("Companion package identities", () => {
 
   it.effect("a version-bearing companion declaration is refused as a whole", () =>
     Effect.gen(function* () {
-      const failure = yield* decodeCompanion({ purl: "pkg:cran/tinyflags@0.1.0" }).pipe(
+      const failure = yield* decodeCompanion({ purl: "pkg:pypi/tinyflags@0.1.0" }).pipe(
         Effect.flip,
       );
       expect(String(failure)).toContain("identities, not pins");

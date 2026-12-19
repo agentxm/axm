@@ -43,32 +43,20 @@ const SharedExtensionSchema = Schema.Struct({
  * Package metadata formats accepted by the sharing query.
  */
 export const packageMetadataEcosystems = [
-  "bazel",
   "cargo",
   "cocoapods",
   "composer",
-  "conan",
   "conda",
-  "cpan",
-  "cran",
   "docker",
   "gem",
   "golang",
-  "hackage",
   "hex",
-  "huggingface",
-  "jsr",
-  "julia",
-  "luarocks",
   "maven",
-  "mojo",
   "npm",
   "nuget",
-  "opam",
   "pub",
   "pypi",
   "swift",
-  "zig",
 ] as const;
 
 const PackageMetadataEcosystemSchema = Schema.Literals(packageMetadataEcosystems);
@@ -105,18 +93,14 @@ interface RecommendationEntry {
 }
 
 const sidecarLocations: Partial<Record<PackageMetadataEcosystem, string>> = {
-  bazel: "agent-extensions.json in the package runfiles",
   cocoapods: "agent-extensions.json at the pod root",
   conda: "share/agent-extensions/<package>/agent-extensions.json",
   golang: "agent-extensions.json at the module root",
   hex: "agent-extensions.json at the package root",
-  luarocks: "agent-extensions.json at the rock root",
   maven: "src/main/resources/META-INF/agent-extensions.json",
-  mojo: "agent-extensions.json at the package root",
   nuget: "agent-extensions.json at the package root",
   pypi: "agent-extensions.json package data via the [agentExtensions] entry-point group",
   swift: "agent-extensions.json at the package root",
-  zig: "agent-extensions.json at the package root",
 };
 
 const tomlString = (value: string): string => JSON.stringify(value);
@@ -154,10 +138,9 @@ const renderPackageMetadata = (
   const compactEntries = JSON.stringify(entries);
   switch (ecosystem) {
     case "npm":
-    case "jsr":
       return {
         ecosystem,
-        location: ecosystem === "npm" ? "package.json" : "deno.json",
+        location: "package.json",
         tag,
         content: `${JSON.stringify({ agentExtensions: entries }, undefined, 2)}\n`,
       };
@@ -175,40 +158,12 @@ const renderPackageMetadata = (
         tag,
         content: `[package.metadata]\nagentExtensions = [${entries.map(tomlEntry).join(", ")}]\n`,
       };
-    case "julia":
-      return {
-        ecosystem,
-        location: "Project.toml agentExtensions",
-        tag,
-        content: `agentExtensions = [${entries.map(tomlEntry).join(", ")}]\n`,
-      };
-    case "conan":
     case "pub":
-    case "huggingface":
       return {
         ecosystem,
-        location:
-          ecosystem === "conan"
-            ? "conandata.yml"
-            : ecosystem === "pub"
-              ? "pubspec.yaml"
-              : "model-card YAML frontmatter",
+        location: "pubspec.yaml",
         tag,
         content: YAML.stringify({ agentExtensions: entries }),
-      };
-    case "cpan":
-      return {
-        ecosystem,
-        location: "META.json x_agent_extensions",
-        tag,
-        content: `${JSON.stringify({ x_agent_extensions: entries }, undefined, 2)}\n`,
-      };
-    case "cran":
-      return {
-        ecosystem,
-        location: "DESCRIPTION Config/agentExtensions",
-        tag,
-        content: `Config/agentExtensions: ${compactEntries}\n`,
       };
     case "gem":
       return {
@@ -216,15 +171,6 @@ const renderPackageMetadata = (
         location: 'gemspec spec.metadata["agent_extensions"]',
         tag,
         content: `spec.metadata["agent_extensions"] = ${JSON.stringify(compactEntries)}\n`,
-      };
-    case "hackage":
-    case "opam":
-      return {
-        ecosystem,
-        location:
-          ecosystem === "hackage" ? ".cabal x-agent-extensions" : ".opam x-agent-extensions",
-        tag,
-        content: `x-agent-extensions: ${compactEntries}\n`,
       };
     case "docker":
       return {

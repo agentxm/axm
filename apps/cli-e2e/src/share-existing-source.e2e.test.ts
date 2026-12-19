@@ -72,27 +72,22 @@ it("shares the selected ecosystem's metadata pinned to the tag at HEAD", async (
     ]) {
       execFileSync("git", args, { cwd: root, stdio: "ignore" });
     }
-    for (const [ecosystem, location] of [
-      ["npm", "package.json"],
-      ["jsr", "deno.json"],
-    ] as const) {
-      const output = await fixture.run([
-        "share",
-        "--ecosystem",
-        ecosystem,
-        "--json",
-        "--non-interactive",
-      ]);
-      expect(output.exitCode, output.stdout + output.stderr).toBe(0);
-      const metadata = JSON.parse(output.stdout).result.packageMetadata;
-      expect(metadata).toMatchObject({ ecosystem, location, tag: "v1.2.3" });
-      expect(JSON.parse(metadata.content)).toEqual({
-        agentExtensions: [
-          { ref: "@acme/skills/review", source: { type: "git", url, revision: "v1.2.3" } },
-        ],
-      });
-      expect(fs.existsSync(path.join(root, location))).toBe(false);
-    }
+    const output = await fixture.run([
+      "share",
+      "--ecosystem",
+      "npm",
+      "--json",
+      "--non-interactive",
+    ]);
+    expect(output.exitCode, output.stdout + output.stderr).toBe(0);
+    const metadata = JSON.parse(output.stdout).result.packageMetadata;
+    expect(metadata).toMatchObject({ ecosystem: "npm", location: "package.json", tag: "v1.2.3" });
+    expect(JSON.parse(metadata.content)).toEqual({
+      agentExtensions: [
+        { ref: "@acme/skills/review", source: { type: "git", url, revision: "v1.2.3" } },
+      ],
+    });
+    expect(fs.existsSync(path.join(root, "package.json"))).toBe(false);
     expect(execFileSync("git", ["status", "--porcelain"], { cwd: root, encoding: "utf8" })).toBe(
       "",
     );

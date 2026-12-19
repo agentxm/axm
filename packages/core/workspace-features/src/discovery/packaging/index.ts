@@ -18,22 +18,6 @@ import { dockerDetector, dockerReader } from "./docker.js";
 import { cocoapodsDetector, cocoapodsReader } from "./cocoapods.js";
 import { condaDetector, condaReader } from "./conda.js";
 
-// Tier 4
-import { conanDetector, conanReader } from "./conan.js";
-import { cranDetector, cranReader } from "./cran.js";
-import { huggingfaceReader } from "./huggingface.js";
-import { cpanDetector, cpanReader } from "./cpan.js";
-import { hackageDetector, hackageReader } from "./hackage.js";
-import { juliaDetector, juliaReader } from "./julia.js";
-import { luarocksDetector, luarocksReader } from "./luarocks.js";
-import { opamDetector, opamReader } from "./opam.js";
-import { bazelDetector, bazelReader } from "./bazel.js";
-
-// Tier 5
-import { zigDetector, zigReader } from "./zig.js";
-import { jsrDetector, denoReader } from "./jsr.js";
-import { mojoDetector, mojoReader } from "./mojo.js";
-
 import type { PackageDetector, PackageReader } from "./types.js";
 
 /**
@@ -59,19 +43,6 @@ export const packageDetectors: ReadonlyArray<PackageDetector> = [
   dockerDetector,
   cocoapodsDetector,
   condaDetector,
-  // Tier 4
-  conanDetector,
-  cranDetector,
-  cpanDetector,
-  hackageDetector,
-  juliaDetector,
-  luarocksDetector,
-  opamDetector,
-  bazelDetector,
-  // Tier 5
-  zigDetector,
-  jsrDetector,
-  mojoDetector,
 ];
 
 /**
@@ -97,18 +68,4 @@ export const packageReaders: ReadonlyArray<PackageReader> = [
   dockerReader,
   cocoapodsReader,
   condaReader,
-  // Tier 4
-  conanReader,
-  cranReader,
-  huggingfaceReader,
-  cpanReader,
-  hackageReader,
-  juliaReader,
-  luarocksReader,
-  opamReader,
-  bazelReader,
-  // Tier 5
-  zigReader,
-  denoReader,
-  mojoReader,
 ];

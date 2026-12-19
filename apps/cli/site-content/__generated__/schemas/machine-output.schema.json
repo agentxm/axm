@@ -12929,32 +12929,20 @@
                 "ecosystem": {
                   "type": "string",
                   "enum": [
-                    "bazel",
                     "cargo",
                     "cocoapods",
                     "composer",
-                    "conan",
                     "conda",
-                    "cpan",
-                    "cran",
                     "docker",
                     "gem",
                     "golang",
-                    "hackage",
                     "hex",
-                    "huggingface",
-                    "jsr",
-                    "julia",
-                    "luarocks",
                     "maven",
-                    "mojo",
                     "npm",
                     "nuget",
-                    "opam",
                     "pub",
                     "pypi",
-                    "swift",
-                    "zig"
+                    "swift"
                   ]
                 },
                 "location": { "type": "string" },

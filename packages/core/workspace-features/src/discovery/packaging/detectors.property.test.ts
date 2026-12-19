@@ -26,19 +26,6 @@ const manifestNames = [
   "Podfile",
   "environment.yml",
   "meta.yaml",
-  "conanfile.txt",
-  "DESCRIPTION",
-  "cpanfile",
-  "sample.cabal",
-  "Project.toml",
-  "sample.rockspec",
-  "sample.opam",
-  "dune-project",
-  "MODULE.bazel",
-  "build.zig.zon",
-  "deno.json",
-  "jsr.json",
-  "pixi.toml",
 ] as const;
 
 describe("package detectors", () => {

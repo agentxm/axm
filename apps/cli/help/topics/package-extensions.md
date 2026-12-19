@@ -70,32 +70,20 @@ Use the package format's standard custom-metadata point when it preserves the po
 
 | Package format                | Metadata location                                                                 |
 | ----------------------------- | --------------------------------------------------------------------------------- |
-| Bazel                         | `agent-extensions.json` in package runfiles                                       |
 | Cargo (Rust)                  | `package.metadata.agentExtensions` in `Cargo.toml`                                |
 | CocoaPods (Swift)             | `agent-extensions.json` at the pod root, retained with `preserve_paths`           |
 | Composer (PHP)                | `extra.agentExtensions` in `composer.json`                                        |
-| Conan (C++)                   | top-level `agentExtensions` in `conandata.yml`                                    |
 | Conda                         | `share/agent-extensions/<package>/agent-extensions.json`                          |
-| CPAN (Perl)                   | `x_agent_extensions` in `META.json`                                               |
-| CRAN (R)                      | `Config/agentExtensions` in `DESCRIPTION`, as a single-line JSON array            |
 | Docker / OCI                  | JSON array in the `org.agentextensions.recommendations` image label               |
 | Go modules                    | `agent-extensions.json` at the module root                                        |
-| Hackage (Haskell)             | JSON array in the `x-agent-extensions` `.cabal` custom field                      |
 | Hex (Elixir)                  | `agent-extensions.json` at the package root                                       |
-| Hugging Face                  | top-level `agentExtensions` in model-card YAML frontmatter                        |
-| JSR (Deno / TypeScript)       | top-level `agentExtensions` in `deno.json`                                        |
-| Julia (General)               | top-level `agentExtensions` in `Project.toml`                                     |
-| LuaRocks (Lua)                | `agent-extensions.json` at the rock root, shipped with package data               |
 | Maven (Java / Kotlin / Scala) | `agent-extensions.json` under `src/main/resources/META-INF/`                      |
-| Mojo / Pixi                   | `agent-extensions.json` at the package root                                       |
 | npm (JavaScript)              | top-level `agentExtensions` in `package.json`                                     |
 | NuGet (.NET C# / F#)          | `agent-extensions.json` at the package root                                       |
-| opam (OCaml)                  | JSON array in the `x-agent-extensions` custom field                               |
 | Pub (Dart)                    | top-level `agentExtensions` in `pubspec.yaml`                                     |
 | PyPI (Python)                 | `agent-extensions.json` package data named by the `[agentExtensions]` entry point |
 | RubyGems (Ruby)               | JSON array string in `spec.metadata["agent_extensions"]`                          |
 | SwiftPM (Swift)               | `agent-extensions.json` at the package root                                       |
-| Zig                           | `agent-extensions.json` at the package root, listed in `.paths`                   |
 
 For working library and consumer fixtures for every format, see [agentxm/polyglot-examples](https://github.com/agentxm/polyglot-examples).
 

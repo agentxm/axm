@@ -253,11 +253,14 @@ describe("Share workspace", () => {
             const npm = yield* ShareWorkspace.query({ ecosystem: "npm" });
             expect(counts()).toEqual({ remote: 1, availability: 1, tag: 1 });
             expect(parses()).toBe(1);
-            const jsr = yield* ShareWorkspace.query({ ecosystem: "jsr" });
+            const composer = yield* ShareWorkspace.query({ ecosystem: "composer" });
             expect(counts()).toEqual({ remote: 1, availability: 1, tag: 1 });
             expect(parses()).toBe(1);
             expect(npm.packageMetadata).toMatchObject({ location: "package.json", tag: "v1.2.3" });
-            expect(jsr.packageMetadata).toMatchObject({ location: "deno.json", tag: "v1.2.3" });
+            expect(composer.packageMetadata).toMatchObject({
+              location: "composer.json extra.agentExtensions",
+              tag: "v1.2.3",
+            });
           }),
         ).pipe(Effect.provide(layer));
         git(root, ["tag", "-d", "v1.2.3"]);

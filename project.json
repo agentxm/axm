@@ -326,6 +326,7 @@
             "@types/semver",
             "@typescript-eslint/parser",
             "@typescript/native",
+            "@vitest/coverage-v8",
             "dependency-cruiser",
             "effect",
             "eslint",

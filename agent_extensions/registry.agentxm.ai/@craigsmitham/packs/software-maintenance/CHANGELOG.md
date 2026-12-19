@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.0
+
+Adds `codify` (>=0.1.0) to reduce reliance on contributors remembering
+instructions. It looks for unnecessary steps, ways to prevent mistakes
+by design, and opportunities to automate required behavior or checks.
+It preserves guidance that supports discovery, recovery, and judgment.
+
+The pack now includes eleven explicitly invoked skills and the existing
+rule. You can also install `codify` independently.
+
 ## 0.6.0
 
 Restores `reconcile` (>=0.2.0) for finding, correcting, and preventing

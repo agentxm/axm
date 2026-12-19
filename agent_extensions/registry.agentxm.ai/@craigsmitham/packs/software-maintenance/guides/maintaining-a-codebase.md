@@ -71,6 +71,7 @@ for an assessment, return that dependency and the evidence for it here.
 | Active failure or material exposure | Stabilize or apply the necessary refresh first. | Immediate mitigation may leave diagnosis and durable correction open. |
 | Relevant checks are unreliable | Establish sufficient trustworthy feedback before substantial restructuring. | A small preparatory change may be needed to make the behavior testable. |
 | Code, tests, and instructions disagree | Reconcile what they promise for the same version and use case before changing behavior. | Different versions or audiences may legitimately need different guidance. |
+| A missed instruction causes recurring errors | Establish what the instruction protects, then codify the obligation where the system can prevent or detect the omission. | A check that rejects valid exceptions may cost more than the omissions. |
 | A subsystem can be retired | Resolve obligations and consumers, then prune before investing in improvement. | Retained consumers may require a limited migration or boundary change first. |
 | A supported dependency supplies a replacement capability | Refresh, then simplify the integration and remove superseded machinery. | Adoption and support costs may outweigh the substitution. |
 | An unnecessary integration drives an upgrade | Prune or simplify first, then reconsider the remaining refresh. | External consumers may still need the integration. |

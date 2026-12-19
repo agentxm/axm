@@ -79,16 +79,17 @@ dependencies = [
 [[package]]
 id = "registry.agentxm.ai/@craigsmitham/packs/software-maintenance"
 source = { registry = "https://registry.agentxm.ai" }
-version = "0.6.0"
-archive = "sha512-JigYyjoSvg2NCHmZqEsZoztPwsGUBJHU2jHCvm2HKnfAWhxLYJBiS/YKk8W2MX7pRODJ4CE4UbD/OCmzBA8URg=="
+version = "0.7.0"
+archive = "sha512-MDw0TQ71+1yNj8U7pYMUcATjgHFz2n4fDD0ltuOJ5KAY2nqM5yGRqHoTi85e/Maoer0svWJ1bAbl3FmLGzIUCQ=="
 publisher = "hbnd_01ks5vvdf0fx08m9gcaq7y2wv7"
-tree = "sha256-tree-v2:c288ef7fbc729c4897091f1086ec4d3cde6d9b008d2df6a8b1ec8fadcf2aaa89"
-manifest-version = "0.6.0"
-manifest-identity = "89895d7ae818db37f39ce3f330a6540ba198d1665fdb1674228248186edcd4c1"
+tree = "sha256-tree-v2:c23bf842f577acd49a8079f2f123498d718558f8802f44f3a9cf0fe238c75e1c"
+manifest-version = "0.7.0"
+manifest-identity = "b72237a4b6ff8c5575d1d317dfb472c55b7baf030ea4a0949def991145e84a2b"
 dependencies = [
   { name = "@craigsmitham/rules/minimize-conceptual-complexity", range = "^0.1.0" },
   { name = "@craigsmitham/skills/align", range = ">=0.2.0" },
   { name = "@craigsmitham/skills/assess", range = ">=0.2.0" },
+  { name = "@craigsmitham/skills/codify", range = ">=0.1.0" },
   { name = "@craigsmitham/skills/generalize", range = ">=0.2.0" },
   { name = "@craigsmitham/skills/improve", range = ">=0.3.0" },
   { name = "@craigsmitham/skills/modularize", range = ">=0.3.0" },
@@ -130,6 +131,14 @@ version = "0.2.0"
 archive = "sha512-Cg3uNOCadcf3QsU/DK7X7t77iIsnsAEwK+F4cEt3aWoYdl0BbSfOE/NyhUMZsOyObTuZinPlE8HqFNDbXKfbhw=="
 publisher = "hbnd_01ks5vvdf0fx08m9gcaq7y2wv7"
 tree = "sha256-tree-v2:ce4015ac8b7d59768f7dfddd802d6ee5d7e5b5c4a86a005368abbf715c994925"
+
+[[package]]
+id = "registry.agentxm.ai/@craigsmitham/skills/codify"
+source = { registry = "https://registry.agentxm.ai" }
+version = "0.1.0"
+archive = "sha512-086b9ct+un78squ+E2sU3UY8WjcSmEXaUJoTozo2xXp9J8jQHo1ZZrly7LJZSNgciflDFUpwgPbW+Jo35CN2Mw=="
+publisher = "hbnd_01ks5vvdf0fx08m9gcaq7y2wv7"
+tree = "sha256-tree-v2:1e8bcc9756233ef4e19b606556e1234cb91b387495bbb266f57f64d75bca7f0c"
 
 [[package]]
 id = "registry.agentxm.ai/@craigsmitham/skills/delivery"
@@ -262,6 +271,7 @@ tree = "sha256-tree-v2:40edb8fe635b530a3ecad1ee9e61a684a6cc64b8e0e37bd1032e6b2df
 [skills]
 align = { package = "registry.agentxm.ai/@craigsmitham/skills/align", name = "@craigsmitham/skills/align" }
 assess = { package = "registry.agentxm.ai/@craigsmitham/skills/assess", name = "@craigsmitham/skills/assess" }
+codify = { package = "registry.agentxm.ai/@craigsmitham/skills/codify", name = "@craigsmitham/skills/codify" }
 delivery = { package = "registry.agentxm.ai/@craigsmitham/skills/delivery", name = "@craigsmitham/skills/delivery" }
 devops-docs = { package = "registry.agentxm.ai/@craigsmitham/skills/devops-docs", name = "@craigsmitham/skills/devops-docs" }
 docs = { package = "registry.agentxm.ai/@craigsmitham/skills/docs", name = "@craigsmitham/skills/docs" }

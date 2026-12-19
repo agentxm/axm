@@ -1,6 +1,6 @@
 # Software maintenance
 
-A standing rule to minimize conceptual complexity and ten explicitly invoked skills for software maintenance.
+A standing rule to minimize conceptual complexity and eleven explicitly invoked skills for software maintenance.
 
 Keep software dependable, supportable, understandable, and economical to change
 by selecting worthwhile maintenance, preserving live obligations, and verifying
@@ -36,6 +36,7 @@ All skill identities are under `@craigsmitham/skills/`.
 | `assess` | You want to know how well something serves its purpose. | A read-only judgment of quality grounded in evidence, including strengths, weaknesses, and worthwhile improvements. |
 | `align` | A reference has changed or code has drifted from it. | Verified conformance to requirements and fidelity to the intent of guidance, with permitted choices preserved and discrepancies visible. |
 | `reconcile` | Related parts disagree and you need to determine which should change. | Agreement on shared facts and behavior, with intentional differences preserved and unresolved conflicts visible. |
+| `codify` | A missed comment, agent instruction, or checklist item can cause an error. | Fewer steps to remember, with required behavior built into the design, automated, or mechanically checked. |
 | `stabilize` | Behavior, tests, builds, or environments are unreliable or materially weak. | Dependable behavior and trustworthy feedback under the conditions that exposed the weakness. |
 | `refresh` | Dependencies, platforms, toolchains, or external contracts are changing. | A supportable configuration that preserves compatibility throughout migration and recovery. |
 | `prune` | Elements no longer justify their continued presence. | Less upkeep for a system that still supports required uses, including recovery. |
@@ -48,6 +49,11 @@ Use `align` when a known requirement governs the change. Use `reconcile`
 when the schema, examples, and implementation disagree and any of them
 could be wrong. If they already agree but updating them takes too much
 work, use `simplify`.
+
+For example, if the API schema and client disagree, use `reconcile` to
+establish which behavior consumers should get. If they agree today only
+because contributors remember to regenerate the client, use `codify` to
+make that step automatic or catch stale output.
 
 Stabilization restores dependable behavior or feedback. Improvement advances a
 selected quality. Refresh responds to an evolving environment. Pruning removes
@@ -74,6 +80,7 @@ The other skills support both kinds of request.
 | --- | --- |
 | `Where does our API need to $align with the published error contract?` | `$align our API error responses with the published contract` |
 | `Where do our API schema and examples disagree? Use $reconcile to investigate.` | `$reconcile pagination across the v2 API, schema, tests, and docs` |
+| `Where could we $codify the instructions in AGENTS.md?` | `$codify client regeneration while preserving offline use` |
 | `Where could we $stabilize our build and test pipeline?` | `$stabilize the intermittent failures in our build and test pipeline` |
 | `What opportunities do we have to $refresh our runtime and dependencies?` | `$refresh our runtime and dependencies to a compatible supported configuration` |
 | `What could we safely $prune from our legacy import pipeline?` | `$prune the retired importer and its exclusive supporting machinery` |
@@ -117,7 +124,7 @@ skills' behavioral effectiveness or guarantee codebase health.
 Use `reuse` to adopt an existing capability and `spot-sprawl` to assess
 avoidable maintenance burden. Both are available separately.
 
-Version 0.6.0 restores `reconcile` for detecting and correcting drift. See the
+Version 0.7.0 adds `codify` to reduce reliance on written instructions. See the
 [changelog](CHANGELOG.md) for exact membership and retention instructions.
 Existing direct installations can retain companion skills independently of
 pack membership. The discipline packs and their knowledge remain separately

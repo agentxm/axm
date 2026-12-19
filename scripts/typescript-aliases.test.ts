@@ -34,7 +34,7 @@ describe("workspace TypeScript aliases", () => {
     const entries: Partial<Record<string, unknown>> = { ...catalog };
 
     // `tsc` is the native TypeScript 7 compiler.
-    expect(entries["@typescript/native"]).toMatch(/^npm:typescript@\^7\./);
+    expect(entries["@typescript/native"]).toMatch(/^npm:typescript@\^?7\./);
     // `require("typescript")` resolves to the TypeScript 6 compatibility
     // package until the recorded TypeScript 7.1 exit condition is met.
     expect(entries["typescript"]).toMatch(/^npm:@typescript\/typescript6@/);

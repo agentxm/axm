@@ -30,7 +30,7 @@ consumer:
 A deliberate dual alias in the pnpm catalog:
 
 - `tsc` is TypeScript 7, the native compiler, aliased as `@typescript/native`
-  (currently `npm:typescript@^7.0.2`), patched by `@effect/tsgo` — applied by
+  (currently `npm:typescript@7.0.2`), patched by `@effect/tsgo` — applied by
   the repository `prepare` script — so it enforces the
   `@effect/language-service` diagnostics. Every `typecheck` target runs on it,
   including the root `axm` project's `tsc -p scripts/tsconfig.json --noEmit`.
@@ -115,6 +115,14 @@ record when TypeScript 7.1 (or a later release) removes the need for the
 compatibility split, allowing the repository to collapse to a single
 TypeScript dependency; the superseding change removes the catalog pin, this
 record, and the tooling test that enforces it together.
+
+TypeScript 7.1 has shipped without meeting the exit condition: typescript-eslint
+still requires a `typescript` peer below 6.1 and offers TypeScript 7.1 only as an
+experimental backend, so the compatibility split remains. The native compiler
+stays on 7.0.2 until a 7.1 release fixes
+[microsoft/TypeScript#65601](https://github.com/microsoft/TypeScript/issues/65601),
+which reports TS2883 for inferred types reached through symlinked workspace
+packages.
 
 Reconsider earlier when any of the following occurs:
 

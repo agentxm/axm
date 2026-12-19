@@ -44,7 +44,8 @@
           "effect/Terminal"
         ],
         "diagnosticSeverity": {
-          "preferSchemaOverJson": "off",
+          "globalJson": "off",
+          "globalJsonInEffect": "off",
           "unnecessaryFailYieldableError": "warning",
           "multipleEffectProvide": "warning",
           "deterministicKeys": "error",

@@ -26,6 +26,9 @@ updates:
       # These ignores also require manual security remediation.
       - dependency-name: effect
       - dependency-name: "@effect/*"
+      # pnpm-workspace.yaml records why TypeScript 7.1 waits.
+      - dependency-name: "@typescript/native"
+        versions: [">=7.1"]
       # Types must not describe a newer runtime than the declared Node floor.
       - dependency-name: "@types/node"
         versions: [">=25"]

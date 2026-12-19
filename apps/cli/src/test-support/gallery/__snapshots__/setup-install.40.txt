@@ -15,7 +15,6 @@ Enter Continue · Esc Cancel
 (recommended)
 
      Installation summary
-
      Skill         code-review
      Source        mattpocock/skills
      Agent         Antigravity App
@@ -23,7 +22,6 @@ Enter Continue · Esc Cancel
                    code-review
 
      Workspace changes
-
  +   axm.json    Configure Antigravity
                  App
  +   axm.lock    Lock extension versions

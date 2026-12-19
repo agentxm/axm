@@ -2,4 +2,5 @@
      Registry timeout resolving @acme/knowledge/agent-engineering after three
      retries (30s each). Check registry status before retrying.
 
- ●   Update extensions             6 of 12 finished, 1 unsuccessful
+ ●   Update extensions
+     6 of 12 finished, 1 unsuccessful

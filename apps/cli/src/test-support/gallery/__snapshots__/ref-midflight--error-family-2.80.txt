@@ -1,17 +1,19 @@
- ✖   Invalid skill name            validation, exit 9
-
+ ✖   Invalid skill name
+     validation, exit 9
      Name                          "Code Review!"
 
 Next
      Use a name like code-review. Use lowercase letters, numbers and internal
      hyphens only (max 64 characters).
 
- ✖   Unrecognized flag --staged    usage, exit 2
+ ✖   Unrecognized flag --staged
+     usage, exit 2
 
 Next
      axm list --help   See the flags the command takes
 
- ✖   Internal error                internal, exit 10
+ ✖   Internal error
+     internal, exit 10
      AXM stopped unexpectedly. Use --debug for technical details.
 
      Diagnostic ID                 43b978a0-4a40-4e2c-9d2d-333b8382ba22

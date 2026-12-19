@@ -99,7 +99,7 @@ describe("Terminal milestones", () => {
         ),
       );
     const current = receipt(selected);
-    expect(current).toMatch(/^\s*✔ +Nothing to update[^\n]*1 unchanged$/u);
+    expect(current).toMatch(/^\s*✔ +Nothing to update\n +1 unchanged$/u);
     expect(current).not.toMatch(/✨|up to date/iu);
     expect(receipt({ ...selected, warnings: ["Review the pinned version"] })).not.toContain("✨");
     expect(receipt(selected, aUnit("skills/other", { state: "skipped" }))).not.toContain("✨");

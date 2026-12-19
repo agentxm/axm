@@ -7,8 +7,8 @@ import { emphatic, normalizeSuggestions } from "./presenter-helpers.js";
 
 export const paragraphDoc = (message: Text): Lines => [textFormat.paragraph({ text: message })];
 
-export const headingDoc = (title: string): Lines => [
-  textFormat.paragraph({ text: emphatic(title), inset: "line" }),
+export const headingDoc = (title: string, body: Lines = []): Lines => [
+  textFormat.captioned(textFormat.paragraph({ text: emphatic(title), inset: "line" }), body),
 ];
 
 export const detailDoc = (text: string): Lines => [

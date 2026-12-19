@@ -5,17 +5,25 @@ Would install 2 and update 4 extensions
 
  ~   skills/react-router
      954972d → 0cdfce8, update
+
  ~   @acme/packs/maintenance
-     0.4.0 → 0.6.0, update
+     0.4.0 → 0.6.0, update ▲
  +   ├ skills/generalize
-       0.2.0, install
+       0.2.0, install ▲
  +   ├ skills/reconcile
        0.2.0, install
  ~   ├ skills/align
        0.1.2 → 0.2.0, update
  ~   └ skills/prune
        0.2.2 → 0.3.0, update
+
  =   2 unchanged  --verbose to list
+
+ ▲   2 releases would use a project
+     exception to the 24h minimum
+     release age
+     Normally eligible 22 Sep 2026 16:44
+     UTC
 
 Next
      axm update

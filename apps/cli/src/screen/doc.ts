@@ -66,7 +66,7 @@ export type PaintText = string | ReadonlyArray<PaintSpan>;
 export interface HeadlineOptions {
   readonly tone: Tone;
   readonly text: Text;
-  /** Facts joined by the active glyph set's separator at the value column. */
+  /** Supporting facts beneath the headline, joined by the active glyph set's separator. */
   readonly aside?: ReadonlyArray<SummaryPart>;
   /** A settled verdict following a ledger; its rows already carry the outcome marks. */
   readonly verdict?: true;
@@ -127,7 +127,7 @@ export interface CalloutOptions {
   readonly tone: Tone;
   readonly title: Text;
   /**
-   * Dim facts at the value column, such as a stable code and an exit code,
+   * Dim facts beneath the title, such as a stable code and an exit code,
    * which the formatter joins with the active glyph set's separator.
    */
   readonly aside?: ReadonlyArray<SummaryPart>;

@@ -30,7 +30,9 @@ import {
   joinedParts,
   paintPrefixed,
   paintValue,
+  proseStyle,
   resolveStyle,
+  spaceEntries,
   spaces,
   statusGlyph,
   withSupplement,
@@ -43,6 +45,24 @@ export type { PaintStyle, PaintWidth } from "./paint-kit.js";
 // formatters directly, including the rows of nested operation reports.
 const lines = (parts: Lines, style: ResolvedStyle, indent: number) =>
   parts.flatMap((format) => format(style, indent));
+
+/** A nested table or field list belongs directly under its heading. */
+const underHeading = (parts: Lines, style: ResolvedStyle, indent: number) => {
+  const body = lines(parts, style, indent);
+  const first = body.findIndex((line) => line !== "");
+  return first < 0 ? [] : body.slice(first);
+};
+
+/** Grids already supply a gutter, so keep their original indent beneath a caption. */
+export const captioned =
+  (caption: FormatLine, body: Lines): FormatLine =>
+  (style, indent) => ["", ...caption(style, indent), ...underHeading(body, style, indent)];
+
+export const entries =
+  (items: ReadonlyArray<Lines>): FormatLine =>
+  (style, indent) =>
+    spaceEntries(items.map((item) => lines(item, style, indent)));
+
 export const paintText = (parts: Lines, style: PaintStyle): ReadonlyArray<string> => {
   const text = lines(parts, resolveStyle(style), 0);
   const compact = text.filter(
@@ -59,7 +79,7 @@ export const raw =
 export const paragraph =
   ({ text, inset, tone }: ParagraphOptions): FormatLine =>
   (style, indent) => {
-    const words = paintPrefixed(text, style, {
+    const words = paintPrefixed(text, proseStyle(style), {
       indent:
         inset === "block" || (inset === "line" && style.interactive)
           ? indent + GUTTER_WIDTH
@@ -84,24 +104,26 @@ export const headline =
       first: mark === undefined ? "" : gutter(paintValue(mark, style, tone)),
       tone,
     });
-    if (aside === undefined) return title;
-    return withSupplement(
-      title,
-      joinedParts(aside, style.glyphs.separator),
-      style,
-      mark === undefined ? indent + 2 : style.valueColumn,
-      mark === undefined
-        ? {}
-        : { gap: (last) => spaces(Math.max(COLUMN_GAP, style.valueColumn - displayWidth(last))) },
-    );
+    if (!aside?.length) return title;
+    return [
+      ...title,
+      ...paintPrefixed(joinedParts(aside, style.glyphs.separator), proseStyle(style), {
+        indent: indent + (mark === undefined ? 2 : GUTTER_WIDTH),
+        first: "",
+        tone: "dim",
+      }),
+    ];
   };
 
 export const callout =
   ({ title, children, tone, aside }: CalloutOptions): FormatLine =>
   (style, indent) => [
     "",
-    ...headline({ text: title, tone, ...(aside === undefined ? {} : { aside }) })(style, indent),
-    ...lines(children ?? [], style, indent + GUTTER_WIDTH),
+    ...headline({ text: title, tone, ...(aside === undefined ? {} : { aside }) })(
+      proseStyle(style),
+      indent,
+    ),
+    ...underHeading(children ?? [], style, indent + GUTTER_WIDTH),
     "",
   ];
 
@@ -176,23 +198,23 @@ export const next =
   (style, indent) => [
     "",
     spaces(indent) + (style.interactive ? paintValue(bold("Next"), style) : dim("Next", style)),
-    ...actions.flatMap((action) => {
-      const description = fragment(action.description);
-      const targetText = action.cmd ?? action.url ?? "";
-      const start = indent + GUTTER_WIDTH;
-      if (targetText.length === 0)
-        return paintPrefixed(description, style, { indent: start, first: "", tone: "dim" });
-      const target: ReadonlyArray<Span> = [
-        { text: targetText, kind: action.url === undefined ? "command" : "url" },
-      ];
-      const command = paintPrefixed(target, style, { indent: start, first: "" });
-      return plain(description).length === 0
-        ? command
-        : withSupplement(command, description, style, start + 2, {
-            gap: spaces(COLUMN_GAP),
-            ownLine: description,
-          });
-    }),
+    ...spaceEntries(
+      actions.map((action) => {
+        const prose = proseStyle(style);
+        const description = fragment(action.description);
+        const targetText = action.cmd ?? action.url ?? "";
+        const start = indent + GUTTER_WIDTH;
+        if (targetText.length === 0)
+          return paintPrefixed(description, prose, { indent: start, first: "", tone: "dim" });
+        const target: ReadonlyArray<Span> = [
+          { text: targetText, kind: action.url === undefined ? "command" : "url" },
+        ];
+        const command = paintPrefixed(target, style, { indent: start, first: "" });
+        return plain(description).length === 0
+          ? command
+          : withSupplement(command, description, prose, start + 2, spaces(COLUMN_GAP));
+      }),
+    ),
     "",
   ];
 export const cancelledSelection =
@@ -234,7 +256,7 @@ export const summary =
   (style, indent) =>
     paintPrefixed(
       joinedParts(parts, separator === "dot" ? style.glyphs.keySeparator : style.glyphs.separator),
-      style,
+      proseStyle(style),
       { indent, first: "" },
     );
 export const section =
@@ -245,5 +267,5 @@ export const section =
       : [
           "",
           ...paintPrefixed(title, style, { indent, first: "", tone: "dim" }),
-          ...lines(children, style, indent + GUTTER_WIDTH),
+          ...underHeading(children, style, indent + GUTTER_WIDTH),
         ];

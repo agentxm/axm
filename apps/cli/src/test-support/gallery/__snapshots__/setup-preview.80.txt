@@ -1,11 +1,16 @@
-Previewing initialization  in storefront
- ✔   Detected 4 agents             3 in project, 1 on this computer only
+Previewing initialization
+  in storefront
+
+ ✔   Detected 4 agents
+     3 in project, 1 on this computer only
 
      Target                        Plan     Detail
  +   axm.json                      create   Selected Claude Code, Codex, and
                                             Cursor
+
  ~   .gitignore                    update   Ignore local AXM files and temporary
                                             package files
+
  =   AGENTS.md                     keep     source: Codex
  +   CLAUDE.md                     link     Claude Code
  +   .cursor/rules/agents.mdc      copy     Cursor

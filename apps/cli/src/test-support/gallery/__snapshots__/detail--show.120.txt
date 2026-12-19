@@ -1,5 +1,4 @@
 @acme/skills/code-review
-
      Local content                 present, version 1.4.0
      Kept because                  Declared directly in axm.json
      Agent file checks             partial: Could not verify all agent paths

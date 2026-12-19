@@ -1,5 +1,6 @@
 No findings under the current local
-rules  in this project
+rules
+  in this project
 
  ▲   Local settings weaken these rules.
      Violations still block publication.

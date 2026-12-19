@@ -48,7 +48,7 @@ export const knowledgeLintDoc = (
   });
   return operationResultDoc({
     title: titleDoc("Lint knowledge", { facts: [bundles] }),
-    body: [textFormat.blank, ...findings, textFormat.blank],
+    body: [textFormat.entries(findings.map((finding) => [finding])), textFormat.blank],
     verdict: [
       textFormat.headline({
         verdict: true,

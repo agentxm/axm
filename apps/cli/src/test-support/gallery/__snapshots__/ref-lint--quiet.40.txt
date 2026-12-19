@@ -4,12 +4,14 @@
      (workspace/lockfile-valid)
      Review the changes with axm sync
      --preview
+
  ✖   Description is missing   skills/
                               triage/
                               SKILL.md
      Agents choose skills by description
      (skill/description-present)
 
-2 errors and 1 warning  exit 1
+2 errors and 1 warning
+  exit 1
 1 warning hidden. Omit --quiet to see
 all findings.

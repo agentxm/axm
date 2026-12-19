@@ -3,6 +3,7 @@ Updated 4 extensions
 
  ~   @acme/knowledge/development
      2.3.0 → 2.4.0, updated ▲
+
  ~   @acme/packs/maintenance
      0.3.0, updated ▲
  ~   ├ skills/prune
@@ -16,12 +17,15 @@ Updated 4 extensions
      Review checks existing files
      without modifying them.
      axm migrate --preview @acme/skills/audit
+
      @acme/packs/dev, use
      @acme/packs/engineering
      axm migrate --preview @acme/packs/dev
+
      @acme/skills/dev, use
      @acme/skills/engineering
      axm migrate --preview @acme/skills/dev
+
      @acme/knowledge/dev, use
      @acme/knowledge/engineering
      axm migrate --preview @acme/knowledge/dev

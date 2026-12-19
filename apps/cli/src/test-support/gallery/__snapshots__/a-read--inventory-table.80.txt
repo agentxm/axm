@@ -2,22 +2,18 @@
 No agents configured
 
 Skills (3)
-
      Item                       Management          Version   Status
      @acme/skills/code-review   direct              1.4.0
      @acme/skills/triage        via review-kit      2.0.1
  ▲   @legacy/skills/changelog   leftover            0.3.0     unexpected
 
 Subagents (1)
-
      @acme/subagents/reviewer   direct              0.9.0
 
 Packs (1)
-
      @acme/packs/review-kit     direct (1 member)   2.1.0
 
 MCP connections (1)
-
      mcps/github                direct              1.0.0     disabled
 
      Source · Show with --verbose

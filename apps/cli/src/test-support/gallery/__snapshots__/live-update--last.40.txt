@@ -39,4 +39,4 @@
      @acme/rules/typescript.
 
  ●   @acme/skills/incident-review
-                    96 / 192 KB
+     96 / 192 KB

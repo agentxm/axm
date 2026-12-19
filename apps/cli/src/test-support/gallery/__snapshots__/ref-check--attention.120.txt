@@ -1,4 +1,5 @@
- ▲   Selected checks need attention   2 extensions in scope, no changes made
+ ▲   Selected checks need attention
+     2 extensions in scope, no changes made
 
  ●   Proposed sync changes
      @acme/skills/code-review: Reinstall the missing content

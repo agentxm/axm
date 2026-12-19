@@ -35,9 +35,10 @@ const snapshotDirectory = new URL("./__snapshots__/", import.meta.url);
 
 describe("terminal design gallery", () => {
   it.each([
-    [40, 15],
-    [80, 9],
-    [120, 9],
+    // Four stacked rows at 40 columns, a compact grid elsewhere, then a separate total.
+    [40, 17],
+    [80, 10],
+    [120, 10],
   ] as const)("keeps the four-change preview within its budget at %i columns", (width, limit) => {
     const render = (verbosity: "normal" | "verbose") =>
       paintText(planDoc(mixedSyncPlan, { verbosity }), { width, colors: false }).join("\n").trim();

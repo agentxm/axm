@@ -1,4 +1,5 @@
-Nothing installed  all changes rolled back, 1 failed, exit 3
+Nothing installed
+  all changes rolled back, 1 failed, exit 3
 
      Extension                     Status
  ✖   @acme/packs/review-kit        failed

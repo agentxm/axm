@@ -14,7 +14,7 @@ import { emphatic, normalizeSuggestions } from "./presenter-helpers.js";
  * arranges the nodes itself.
  */
 
-/** Where a command acts, stated once on its title line so no row repeats it. */
+/** Where a command acts, stated once under its title so no row repeats it. */
 export interface TitleWhere {
   readonly scope?: "project" | "user";
   /** The project directory's name, so a reader with several checkouts sees which one changed. */
@@ -24,7 +24,7 @@ export interface TitleWhere {
   readonly facts?: ReadonlyArray<Text | undefined>;
 }
 
-/** The title line that opens a result with a ledger: what it is doing, then where. */
+/** The title that opens a result with a ledger: what it is doing, then where. */
 export const titleDoc = (title: string, where: TitleWhere = {}): Lines => {
   const aside = factParts([
     where.scope === undefined ? undefined : scopePhrase(where.scope, where.project),
@@ -39,6 +39,7 @@ export const titleDoc = (title: string, where: TitleWhere = {}): Lines => {
       text: emphatic(title),
       ...(aside.length === 0 ? {} : { aside }),
     }),
+    textFormat.blank,
   ];
 };
 
@@ -51,7 +52,7 @@ const nextDoc = (next: NextActions | undefined): Lines => {
 };
 
 /**
- * A command that reviewed or changed several units: its title line, the
+ * A command that reviewed or changed several units: its title, the
  * ledger and whatever the ledger carries, the conditions it reports about
  * those units, its verdict, and `Next`.
  */
@@ -86,7 +87,7 @@ export const operationResultDoc = (result: OperationResultView): Lines => [
 export interface EmptyResult {
   readonly tone?: Extract<Tone, "ok" | "neutral" | "info">;
   readonly statement: string;
-  /** Facts beside the statement, such as where the command looked. */
+  /** Facts beneath the statement, such as where the command looked. */
   readonly facts?: ReadonlyArray<Text | undefined>;
   readonly next?: NextActions;
 }

@@ -1,4 +1,5 @@
-Partially updated  5 updated, 7 failed, 1 unchanged, exit 1
+Partially updated
+  5 updated, 7 failed, 1 unchanged, exit 1
 Changes to extensions AXM couldn't update were rolled back.
 
  ✖   3 extensions failed
@@ -19,10 +20,12 @@ Changes to extensions AXM couldn't update were rolled back.
      Cannot write to the read-only directory
      /home/dev/work/platform-services/.claude/agents. Check write access before
      retrying this extension.
+
  ✖   @acme/rules/typescript            from 3.1.0       failed
      Cannot write to the read-only directory
      /home/dev/work/platform-services/.codex/rules. Check write access before
      retrying this extension.
+
  ~   @acme/skills/improve-whatever     1.0.1 → 1.0.2    updated
  ~   @acme/skills/spot-spew            0.1.9 → 0.2.0    updated
  ~   @acme/skills/devops-docs          0.5.0 → 0.5.1    updated
@@ -32,8 +35,11 @@ Changes to extensions AXM couldn't update were rolled back.
 Next
      axm update
        Check all configured extensions again after resolving the failures
+
      https://status.example.com/registry   Check the registry's status
+
      axm update @acme/packs/field-notes --reinstall
        Resolve the source again, then update
+
      axm update @acme-enterprise/knowledge/effect-v4 --reinstall
        Resolve the source again, then update

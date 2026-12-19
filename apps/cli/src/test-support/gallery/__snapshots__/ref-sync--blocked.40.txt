@@ -10,12 +10,14 @@ Nothing synced
      ^0.5.0. Two settings ask for
      versions that cannot both hold, so
      AXM changed nothing.
+
  ▲   @acme/packs/field-notes
      from 1.0.0, blocked
      This pack waits on
      @acme-enterprise/knowledge/
      effect-v4, which is blocked by a
      version conflict.
+
  .   1 extension not tried
      --verbose to list
 

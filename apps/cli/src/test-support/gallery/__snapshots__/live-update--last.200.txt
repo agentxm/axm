@@ -1,19 +1,24 @@
  ✖   @acme/knowledge/agent-engineering failed
-     Registry timeout resolving @acme/knowledge/agent-engineering after three retries (30s each). Check registry status before retrying.
+     Registry timeout resolving @acme/knowledge/agent-engineering after three retries (30s
+     each). Check registry status before retrying.
 
  ✖   @acme/knowledge/product-engineering failed
      Same issue as @acme/knowledge/agent-engineering
 
  ✖   @acme/packs/field-notes failed
-     The archive for @acme/packs/field-notes differs from the lockfile. Confirm the source and expected integrity before reinstalling.
+     The archive for @acme/packs/field-notes differs from the lockfile. Confirm the source and
+     expected integrity before reinstalling.
 
  ✖   @acme-enterprise/knowledge/effect-v4 failed
      Same issue as @acme/packs/field-notes
 
  ✖   @acme/subagents/work-management failed
-     Cannot write to the read-only directory /home/dev/work/platform-services/.claude/agents. Check write access before retrying @acme/subagents/work-management.
+     Cannot write to the read-only directory /home/dev/work/platform-services/.claude/agents.
+     Check write access before retrying @acme/subagents/work-management.
 
  ✖   @acme/rules/typescript failed
-     Cannot write to the read-only directory /home/dev/work/platform-services/.codex/rules. Check write access before retrying @acme/rules/typescript.
+     Cannot write to the read-only directory /home/dev/work/platform-services/.codex/rules.
+     Check write access before retrying @acme/rules/typescript.
 
- ●   @acme/skills/incident-review   96 / 192 KB
+ ●   @acme/skills/incident-review
+     96 / 192 KB

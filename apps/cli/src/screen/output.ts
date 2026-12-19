@@ -320,7 +320,14 @@ export const writeResult = (
   if (out.machine) return Effect.void;
   return foreground(
     out,
-    Effect.flatMap(render(out, content, "stdout"), (text) => write(out, "stdout", text)),
+    Effect.gen(function* () {
+      const text = yield* render(out, content, "stdout");
+      if (text.length === 0) return;
+      // Each rendering trims its outer gaps. Separate a preview from a later
+      // result just as if both had been painted together.
+      const previous = yield* Ref.getAndSet(out.written, true);
+      yield* write(out, "stdout", previous ? `\n${text}` : text);
+    }),
   );
 };
 

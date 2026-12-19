@@ -1,1 +1,2 @@
- ▲   Waiting for the workspace     axm sync (pid 4122)
+ ▲   Waiting for the workspace
+     axm sync (pid 4122)

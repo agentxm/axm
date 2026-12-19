@@ -752,10 +752,6 @@ const notApplied = (presentation: OperationPresentation): string =>
 const inapplicable = (unit: UnitResult<unknown>): boolean =>
   unit.proposal === "not-applicable" && (unit.state === "ready" || unit.state === "skipped");
 
-/** A reason set after a colon reads as the rest of the sentence. */
-const continuedReason = (reason: string): string =>
-  /^[A-Z][a-z]/u.test(reason) ? reason.charAt(0).toLowerCase() + reason.slice(1) : reason;
-
 /** States whose unit did not settle as planned, so its message is the reason why. */
 const UNSETTLED: ReadonlySet<UnitState> = new Set([
   "failed",
@@ -1243,12 +1239,6 @@ const planRows = (
 };
 
 /**
- * The ledger folds unchanged units and those left out of the selection. Verbose level
- * lists them instead, which is what the fold's hint names.
- */
-const FOLD_HINT = VERBOSE_LIST_HINT;
-
-/**
  * Where no gate opens, the only place a reader learns the details are one flag
  * away. Width no longer hides anything, so the hint is stated only where
  * verbose genuinely shows a row something normal level leaves out.
@@ -1267,85 +1257,49 @@ const detailAwaitsVerbose = (
       rowChildren(unit, true).length > rowChildren(unit, false).length,
   );
 
-interface FoldGroup {
-  readonly mark: LedgerFold["mark"];
-  readonly count: number;
-  readonly noun: string;
-  /** Whether the line names the flag that lists the folded rows. */
-  readonly hint?: boolean;
-}
-
 /**
  * The units an operation never reached, counted on one line. Where another
  * row already says what stopped the operation, each of them would only repeat
  * that they were not reached, and their names matter only to a reader who
  * asked for them.
  */
-const untriedFold = (presentation: OperationPresentation, untried: number): FoldGroup => ({
+const untriedFold = (presentation: OperationPresentation, untried: number): LedgerFold => ({
+  hint: VERBOSE_LIST_HINT,
   mark: "not-tried",
   count: untried,
   noun: `${subjectNoun(presentation, untried)} ${NOT_TRIED}`,
 });
 
-/** The most units a fold line names in place of the flag that lists them. */
-const FOLD_NAMES = 3;
-
-/**
- * The units an operation does not apply to, counted beneath the ledger with
- * the reason their producer gave. Their rows would only repeat that nothing
- * happens to them, so units that share a reason share a line, which names a
- * few of them itself and leaves more to verbose level.
- */
-const inapplicableFolds = (
+/** Name small groups directly. Larger groups can be listed with --verbose. */
+const inapplicableNotes = (
   units: ReadonlyArray<UnitResult<unknown>>,
   presentation: OperationPresentation,
-): ReadonlyArray<FoldGroup> => {
-  const byReason = new Map<string, ReadonlyArray<string>>();
+): Lines => {
+  const byReason = new Map<string, Array<string>>();
   for (const unit of units) {
     const reason = unit.message === undefined ? "" : cellReason(unit.message);
-    byReason.set(reason, [...(byReason.get(reason) ?? []), unitName(unit)]);
+    const names = byReason.get(reason) ?? [];
+    names.push(unitName(unit));
+    byReason.set(reason, names);
   }
-  return [...byReason].map(([reason, names]) => {
-    const named = names.length <= FOLD_NAMES;
-    const noun = `${subjectNoun(presentation, names.length)} ${notApplied(presentation)}${
-      named ? ` (${[...names].sort((a, b) => a.localeCompare(b)).join(", ")})` : ""
-    }`;
-    return {
-      mark: "info",
-      count: names.length,
-      noun: reason === "" ? noun : `${noun}: ${continuedReason(reason)}`,
-      hint: !named,
-    };
-  });
+  return [...byReason].map(([reason, names]) =>
+    conditionDoc({
+      tone: "info",
+      title: `${String(names.length)} ${subjectNoun(presentation, names.length)} ${notApplied(presentation)}`,
+      body: [
+        names.length <= 3 ? names.sort((a, b) => a.localeCompare(b)).join(", ") : VERBOSE_LIST_HINT,
+        ...(reason === "" ? [] : [reason]),
+      ],
+    }),
+  );
 };
 
-/** The unchanged units a plan leaves out of its ledger, counted on one line. */
-const unchangedFold = (unchanged: number): ReadonlyArray<FoldGroup> =>
-  unchanged === 0 ? [] : [{ mark: "unchanged", count: unchanged, noun: unitState("unchanged") }];
-
-/**
- * Each group folds into its own line to keep both counts visible.
- */
 const foldedLedger = (
   columns: ReadonlyArray<LedgerColumn>,
   rows: ReadonlyArray<LedgerRow>,
-  folds: ReadonlyArray<FoldGroup>,
-): Lines => {
-  if (rows.length === 0 && folds.length === 0) return [];
-  return [
-    textFormat.ledger({
-      columns,
-      rows,
-      ...(folds.length === 0
-        ? {}
-        : {
-            folds: folds.map(({ hint, ...fold }): LedgerFold =>
-              hint === false ? fold : { ...fold, hint: FOLD_HINT },
-            ),
-          }),
-    }),
-  ];
-};
+  folds: ReadonlyArray<LedgerFold>,
+): Lines =>
+  rows.length === 0 && folds.length === 0 ? [] : [textFormat.ledger({ columns, rows, folds })];
 
 const headlineTone = (outcome: ReturnType<typeof deriveOperationOutcome>): Tone => {
   switch (outcome) {
@@ -1394,42 +1348,47 @@ const groupedWarnings = (
       conditionDoc({
         tone: "warn",
         title: count(deprecated.size, "deprecated extension"),
-        children: [...deprecated.values()].flatMap(({ extensionRef, deprecation }): Lines => {
-          const replacement = deprecation.replacement;
-          const available = replacement?.status === "available";
-          const migrate =
-            deprecation.reason === "obsolete" || (deprecation.reason === "superseded" && available);
-          const target = available
-            ? `use ${replacement.fqn}`
-            : replacement === undefined
-              ? deprecation.reason
-              : `replacement ${replacement.fqn ?? ""} unavailable`.replace("  ", " ");
-          const action = renderCommandInvocation(
-            commandForScope(
-              {
-                command: [migrate ? "migrate" : "view"],
-                arguments: [
-                  recoverySwitch("--preview", migrate),
-                  recoveryPositional(publicRecoveryValue(extensionRef)),
-                ],
-              },
-              workspace?.scope ?? "project",
-              workspace?.routes ?? NO_SCOPED_ROUTES,
-              workspace?.directory,
-            ),
-          );
-          if (action === undefined)
-            return [textFormat.paragraph({ text: `${extensionRef}, ${target}` })];
-          if (quiet)
-            return [textFormat.summary({ parts: factParts([target, invocation(action)]) })];
-          return [
-            textFormat.paragraph({ text: `${extensionRef}, ${target}` }),
-            ...(deprecation.message === undefined
-              ? []
-              : [textFormat.paragraph({ text: deprecation.message })]),
-            textFormat.paragraph({ text: invocation(action) }),
-          ];
-        }),
+        children: [
+          textFormat.entries(
+            [...deprecated.values()].map(({ extensionRef, deprecation }): Lines => {
+              const replacement = deprecation.replacement;
+              const available = replacement?.status === "available";
+              const migrate =
+                deprecation.reason === "obsolete" ||
+                (deprecation.reason === "superseded" && available);
+              const target = available
+                ? `use ${replacement.fqn}`
+                : replacement === undefined
+                  ? deprecation.reason
+                  : `replacement ${replacement.fqn ?? ""} unavailable`.replace("  ", " ");
+              const action = renderCommandInvocation(
+                commandForScope(
+                  {
+                    command: [migrate ? "migrate" : "view"],
+                    arguments: [
+                      recoverySwitch("--preview", migrate),
+                      recoveryPositional(publicRecoveryValue(extensionRef)),
+                    ],
+                  },
+                  workspace?.scope ?? "project",
+                  workspace?.routes ?? NO_SCOPED_ROUTES,
+                  workspace?.directory,
+                ),
+              );
+              if (action === undefined)
+                return [textFormat.paragraph({ text: `${extensionRef}, ${target}` })];
+              if (quiet)
+                return [textFormat.summary({ parts: factParts([target, invocation(action)]) })];
+              return [
+                textFormat.paragraph({ text: `${extensionRef}, ${target}` }),
+                ...(deprecation.message === undefined
+                  ? []
+                  : [textFormat.paragraph({ text: deprecation.message })]),
+                textFormat.paragraph({ text: invocation(action) }),
+              ];
+            }),
+          ),
+        ],
       }),
     );
   }
@@ -2012,10 +1971,12 @@ export const operationDoc = (
     referenceOf(unit).some((ref) => ref.state === "unknown" && ref.path === unitName(unit)),
   );
   const ledger = [
-    ...foldedLedger(columns, shared.rows, [
-      ...(untried.length === 0 || nameRemaining ? [] : [untriedFold(presentation, untried.length)]),
-      ...inapplicableFolds(operationResult.units.filter(folded), presentation),
-    ]),
+    ...foldedLedger(
+      columns,
+      shared.rows,
+      untried.length === 0 || nameRemaining ? [] : [untriedFold(presentation, untried.length)],
+    ),
+    ...inapplicableNotes(operationResult.units.filter(folded), presentation),
     ...(nameRemaining && !namedByLocation
       ? [
           textFormat.callout({
@@ -2043,8 +2004,10 @@ export const operationDoc = (
         return rows.length === 0
           ? []
           : [
-              textFormat.headline({ tone: "dim", text: capitalized(unitState(state)) }),
-              ...foldedLedger(columns, rows, []),
+              textFormat.captioned(
+                textFormat.headline({ tone: "dim", text: capitalized(unitState(state)) }),
+                [textFormat.ledger({ columns, rows })],
+              ),
             ];
       })
     : [];
@@ -2353,7 +2316,16 @@ export const planDoc = (
   const ledger = foldedLedger(
     ledgerColumns(presentation, "Plan"),
     listed.flatMap((unit) => planRows(unit, presentation, detailed, destinations, owners, marked)),
-    [...unchangedFold(unlisted), ...inapplicableFolds(folded, presentation)],
+    unlisted === 0
+      ? []
+      : [
+          {
+            mark: "unchanged",
+            count: unlisted,
+            noun: unitState("unchanged"),
+            hint: VERBOSE_LIST_HINT,
+          },
+        ],
   );
   const claim =
     errors > 0 && summary.changing === 0
@@ -2379,6 +2351,7 @@ export const planDoc = (
             onSome: (description): Lines => [textFormat.paragraph({ text: description })],
           })),
       ...ledger,
+      ...inapplicableNotes(folded, presentation),
       ...installDestinations([], destinations),
       ...nativeLocationsDoc(
         combineNativeLocationOutcomes(

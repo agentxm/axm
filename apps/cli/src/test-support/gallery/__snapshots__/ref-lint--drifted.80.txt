@@ -1,4 +1,5 @@
-No findings under the current local rules  in this project
+No findings under the current local rules
+  in this project
 
  ▲   Local settings weaken these rules. Violations still block publication.
      skill/description-present

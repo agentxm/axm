@@ -1,14 +1,16 @@
  ✔   Updated 4 extensions
-                    27 unchanged, 3 not
-                    selected
+     27 unchanged, 3 not selected
 
  ▲   4 deprecated extensions
      use @acme/skills/review,
      axm migrate --preview @acme/skills/audit
+
      use @acme/packs/engineering,
      axm migrate --preview @acme/packs/dev
+
      use @acme/skills/engineering,
      axm migrate --preview @acme/skills/dev
+
      use @acme/knowledge/engineering,
      axm migrate --preview @acme/knowledge/dev
 

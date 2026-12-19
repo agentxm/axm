@@ -1,4 +1,5 @@
- ✔   Updated 4 extensions          27 unchanged, 3 not selected
+ ✔   Updated 4 extensions
+     27 unchanged, 3 not selected
 
  ▲   4 deprecated extensions
      use @acme/skills/review, axm migrate --preview @acme/skills/audit
@@ -8,4 +9,5 @@
 
  ▲   4 releases used a project exception to the 24h minimum release age
      Normally eligible 22 Sep 2026 16:44 UTC
-     @acme/knowledge/development 2.4.0, @acme/packs/maintenance 0.3.0, @acme/skills/prune 0.2.2, @acme/skills/simplify 0.2.1
+     @acme/knowledge/development 2.4.0, @acme/packs/maintenance 0.3.0, @acme/skills/prune 0.2.2,
+     @acme/skills/simplify 0.2.1

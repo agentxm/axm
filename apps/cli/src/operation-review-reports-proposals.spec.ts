@@ -165,7 +165,7 @@ describe("Review of a prepared update", () => {
       expect(text).toMatch(/skills\/excluded\s+not updated\s+Outside the selected source/u);
     } else {
       expect(text).toContain(
-        "1 extension not updated (skills/excluded): outside the selected source",
+        "1 extension not updated\n     skills/excluded\n     Outside the selected source",
       );
       expect(text).not.toMatch(/skills\/excluded\s+not updated/u);
     }
@@ -236,7 +236,7 @@ describe("Review of a prepared update", () => {
       ),
     );
     expect(receipt).toContain(
-      "1 extension not updated (skills/excluded): outside the selected source",
+      "1 extension not updated\n     skills/excluded\n     Outside the selected source",
     );
     expect(receipt).not.toContain("not selected");
   });

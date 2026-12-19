@@ -43,12 +43,19 @@ export interface ResolvedStyle {
   readonly glyphs: Glyphs;
 
   /**
-   * Cells before the value column that field values and callout asides share
+   * Cells before the value column that fields and ledgers share
    * across one document; below twice its preferred column it moves left to
    * keep half the terminal width for values.
    */
   readonly valueColumn: number;
 }
+
+/** Limit reading distance on wide terminals. Pipes and grids keep their natural width. */
+const PROSE_COLUMNS = 96;
+export const proseStyle = (style: ResolvedStyle): ResolvedStyle =>
+  style.width === "unbounded" || style.width <= PROSE_COLUMNS
+    ? style
+    : { ...style, width: PROSE_COLUMNS };
 
 export const resolveStyle = (style: PaintStyle): ResolvedStyle => {
   const width = style.width === "unbounded" ? "unbounded" : Math.max(20, style.width);
@@ -127,6 +134,18 @@ export const paintValue = (value: PaintText, style: ResolvedStyle, inherited?: T
   const text = decorated(value, style, style.width, inherited);
   return paintSpans(typeof text === "string" ? [{ text }] : text, style, inherited);
 };
+
+/** Keep compact peers together, but make continuations unambiguous. */
+export const spaceEntries = (
+  entries: ReadonlyArray<ReadonlyArray<string>>,
+  nested?: (index: number) => boolean,
+): ReadonlyArray<string> =>
+  entries.flatMap((entry, index) => {
+    const previous = entries[index - 1];
+    return previous && !nested?.(index) && (previous.length > 1 || entry.length > 1)
+      ? ["", ...entry]
+      : entry;
+  });
 
 /** Width left for content after `used` cells, never below one cell. */
 export const remaining = (width: PaintWidth, used: number): PaintWidth =>
@@ -229,24 +248,17 @@ export const withSupplement = (
   trailing: PaintText,
   style: ResolvedStyle,
   ownLineIndent: number,
-  options?: {
-    readonly gap?: string | ((last: string) => string);
-    readonly ownLine?: PaintText;
-  },
+  gap = "  ",
 ): ReadonlyArray<string> => {
   if (plain(trailing).length === 0) return lines;
   const painted = paintValue(trailing, style, "dim");
   if (painted.length === 0) return lines;
   const last = lines[lines.length - 1];
-  const gap =
-    last === undefined || typeof options?.gap !== "function"
-      ? (options?.gap ?? "  ")
-      : options.gap(last);
   const joined = last === undefined ? undefined : `${last}${gap}${painted}`;
   if (joined !== undefined && fits(style.width, joined)) return [...lines.slice(0, -1), joined];
   return [
     ...lines,
-    ...paintPrefixed(options?.ownLine ?? trailing, style, {
+    ...paintPrefixed(trailing, style, {
       indent: ownLineIndent,
       first: "",
       tone: "dim",

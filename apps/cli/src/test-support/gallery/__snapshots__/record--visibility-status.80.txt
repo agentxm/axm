@@ -1,4 +1,5 @@
-@acme/skills/review  Visibility unknown
+@acme/skills/review
+  Visibility unknown
 
      Intended                      not configured
      Registry                      unconfirmed

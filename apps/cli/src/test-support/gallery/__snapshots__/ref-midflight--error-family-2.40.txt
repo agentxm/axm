@@ -1,6 +1,5 @@
  ✖   Invalid skill name
-                    validation, exit 9
-
+     validation, exit 9
      Name           "Code Review!"
 
 Next
@@ -10,13 +9,14 @@ Next
      characters).
 
  ✖   Unrecognized flag --staged
-                    usage, exit 2
+     usage, exit 2
 
 Next
      axm list --help
        See the flags the command takes
 
- ✖   Internal error   internal, exit 10
+ ✖   Internal error
+     internal, exit 10
      AXM stopped unexpectedly. Use
      --debug for technical details.
 

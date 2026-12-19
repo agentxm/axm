@@ -1,4 +1,5 @@
-Lint  in this project
+Lint
+  in this project
 
  ✖   Lockfile is stale
      axm.lock
@@ -6,15 +7,18 @@ Lint  in this project
      (workspace/lockfile-valid)
      Review the changes with axm sync
      --preview
+
  ✖   Description is missing
      skills/triage/SKILL.md
      Agents choose skills by description
      (skill/description-present)
+
  ▲   The Claude Code instruction file is
      missing
      CLAUDE.md, fixable
      workspace/
      instructions-target-current
+
  ▲   Member version floats
      packs/review-kit
      Pin @acme/skills/triage for

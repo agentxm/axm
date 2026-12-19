@@ -293,7 +293,7 @@ describe.skipIf(!ptyIsSupported)("setup's instructions source under a pseudo-ter
     expect(result.transcript).toContain("Enter a path relative to the project root.");
     expect(result.transcript).toContain("docs/AGENTS.md");
     // A new project reviews all three creations and the deferred instructions before approval.
-    expect(result.transcript).toMatch(/Initializing workspace {2}in /u);
+    expect(result.transcript).toContain("Initializing workspace\n  in ");
     expect(result.transcript).toMatch(/Workspace changes\s+\+ +axm\.json +Configure/u);
     expect(result.transcript).toContain("Lock extension versions");
     expect(result.transcript.match(/Install bundled AXM skill/gu)).toHaveLength(1);
@@ -301,7 +301,7 @@ describe.skipIf(!ptyIsSupported)("setup's instructions source under a pseudo-ter
 
     // Declining the plan writes nothing, says so, and the terminal comes back.
     expect(result.transcript).toMatch(/Initialize workspace for 1 agent\?.*no/u);
-    expect(result.transcript).toMatch(/Cancelled +no changes made/u);
+    expect(result.transcript).toMatch(/Cancelled\n +no changes made/u);
     expect(result.timedOut, result.transcript).toBe(false);
     expect(fs.existsSync(path.join(cwd, "axm.json"))).toBe(false);
     expect(result.rawModeRestored, "raw mode was not handed back").toBe(true);

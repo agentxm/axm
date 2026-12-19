@@ -1,1 +1,2 @@
- ✔   No findings    in 3 bundles
+ ✔   No findings
+     in 3 bundles

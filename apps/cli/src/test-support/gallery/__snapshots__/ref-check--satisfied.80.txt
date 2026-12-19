@@ -1,2 +1,2 @@
  ✔   Passed compatibility and workspace sync
-                                   2 extensions checked, no changes made
+     2 extensions checked, no changes made

@@ -2,7 +2,7 @@
   skill, public, deprecated
 
  ▲   Deprecated on 2 Aug 2026
-                    superseded
+     superseded
      Superseded by release notes that
      read the pull requests, not the
      log.

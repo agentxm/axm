@@ -9,4 +9,5 @@
      npm ERR! permission denied, mkdir '/usr/local/lib'
 
 Next
-     npm config get prefix   Check the global prefix. Choose a writable npm install location before retrying.
+     npm config get prefix
+       Check the global prefix. Choose a writable npm install location before retrying.

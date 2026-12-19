@@ -1,4 +1,6 @@
-Previewing publish  as @acme, to agentxm
+Previewing publish
+  as @acme, to agentxm
+
 Would publish 3 extensions
   1 already published, no changes made
 
@@ -10,6 +12,7 @@ Would publish 3 extensions
      include SKILL.md (2 KB)
      integrity sha256-canvas
      dependency order 0
+
  +   @acme/subagents/reviewer
      0.9.0, publish, 3 entries, 4 KB
      directory subagents/reviewer
@@ -18,11 +21,13 @@ Would publish 3 extensions
      include SKILL.md (2 KB)
      integrity sha256-canvas
      dependency order 0
+
  =   @acme/skills/triage
      2.0.1, skip, already published
      visibility public (kept from the
      existing publication)
      dependency order 0
+
  +   @acme/packs/review-kit
      2.1.0, publish, after its 2 members
      directory packs/review-kit

@@ -1,26 +1,31 @@
-Lint  in this project
+Lint
+  in this project
 
  ✖   Description is missing
      12 locations
      skills/triage/SKILL.md,
      skills/standup/SKILL.md, and 10
      more (skill/description-present)
+
  ✖   Lockfile is stale
      axm.lock
      2 entries do not match axm.json
      (workspace/lockfile-valid)
      Review the changes with axm sync
      --preview
+
  ▲   The Claude Code instruction file is
      missing
      CLAUDE.md, fixable
      workspace/
      instructions-target-current
+
  ▲   Name differs from its directory
      7 locations
      skills/code_review, skills/lintFix,
      and 5 more
      (skill/name-matches-directory)
+
  ▲   Member version floats
      3 locations
      packs/review-kit, packs/ops, and 1

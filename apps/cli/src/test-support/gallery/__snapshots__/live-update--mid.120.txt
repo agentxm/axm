@@ -1,1 +1,2 @@
- ●   @acme/skills/research         96 / 192 KB
+ ●   @acme/skills/research
+     96 / 192 KB

@@ -1,6 +1,7 @@
  ●   1 newer release is still in the 24h waiting period
      Keeping @acme/skills/reviewer 1.0.0. 2.0.0 becomes available 22 Sep 2026 16:44 UTC
-     Wait, pin an eligible version, or declare @acme/skills/reviewer in minimumReleaseAgeExclude.
+     Wait, pin an eligible version, or declare @acme/skills/reviewer in
+     minimumReleaseAgeExclude.
      For a one-time exception, rerun axm update --ignore-release-age.
 
  ▲   1 release used a project exception to the 24h minimum release age

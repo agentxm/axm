@@ -1,5 +1,8 @@
-Publish  as @acme, to agentxm
-Published 3 extensions  public, 42s
+Publish
+  as @acme, to agentxm
+
+Published 3 extensions
+  public, 42s
 
      Extension                     Version   Status
  +   @acme/skills/code-review      1.4.0     published

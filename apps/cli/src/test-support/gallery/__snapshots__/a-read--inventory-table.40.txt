@@ -3,7 +3,6 @@ needs attention
 No agents configured
 
 Skills (3)
-
      @acme/skills/code-review
      Management  direct
      Version     1.4.0
@@ -18,19 +17,16 @@ Skills (3)
      Status      unexpected
 
 Subagents (1)
-
      @acme/subagents/reviewer
      Management  direct
      Version     0.9.0
 
 Packs (1)
-
      @acme/packs/review-kit
      Management  direct (1 member)
      Version     2.1.0
 
 MCP connections (1)
-
      mcps/github
      Management  direct
      Version     1.0.0
@@ -40,5 +36,6 @@ MCP connections (1)
 
 Next
      axm lint   Diagnose local issues
+
      axm show @legacy/skills/changelog
        Inspect the affected source

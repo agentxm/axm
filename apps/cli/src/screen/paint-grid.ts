@@ -22,7 +22,9 @@ import {
   paintLines,
   paintPrefixed,
   paintValue,
+  proseStyle,
   remaining,
+  spaceEntries,
   spaces,
   withSupplement,
   type ResolvedStyle,
@@ -198,7 +200,7 @@ export const paintTable = (
   const heading = (row: TableRow): ReadonlyArray<string> =>
     row.heading === undefined
       ? []
-      : ["", ...paintPrefixed(row.heading, style, { indent, first: "" }), ""];
+      : ["", ...paintPrefixed(row.heading, style, { indent, first: "" })];
   const headers = columns.map((column) => column.header);
   const rowGutter = (row: TableRow): string =>
     row.mark === undefined ? blankGutter : gutter(markGlyph(row.mark, style));
@@ -272,8 +274,9 @@ export const paintTable = (
   });
   return [
     ...painted.flatMap(({ row, lines }, index) => [
+      ...(index > 0 && wraps ? [""] : []),
       ...heading(row),
-      ...(index === 0 ? header : wraps ? [""] : []),
+      ...(index === 0 ? header : []),
       ...lines,
     ]),
     ...hiddenColumnsNote(source, layout.hidden, style, indent + GUTTER_WIDTH),
@@ -415,7 +418,7 @@ const paintReason = (
 ): ReadonlyArray<string> =>
   row.reason === undefined || plain(row.reason).length === 0
     ? []
-    : paintPrefixed(row.reason, style, {
+    : paintPrefixed(row.reason, proseStyle(style), {
         indent: indent + GUTTER_WIDTH + depthLead(row),
         first: "",
         tone: reasonTone(row.mark),
@@ -476,44 +479,53 @@ export const paintLedger = (
     wrapBeforeDrop: true,
   });
   const fold = (node.folds ?? []).flatMap((each) => paintFold(each, style, indent));
-  const children = (row: LedgerRow): ReadonlyArray<string> =>
-    row.children === undefined ? [] : paintChildren(row.children, style, indent + GUTTER_WIDTH);
-  if (layout._tag !== "grid") {
-    // Stacked: the mark and the name on one line, the rest dim beneath it.
+  // Keep each tree connected. Only separate independent rows where a reader
+  // needs to distinguish a continuation from the next entry.
+  const body = (cells: (row: LedgerRow, index: number) => ReadonlyArray<string>) => {
+    const rows = node.rows.map((row, index) => [
+      ...cells(row, index),
+      ...paintReason(row, style, indent),
+      ...(row.children === undefined
+        ? []
+        : paintChildren(row.children, style, indent + GUTTER_WIDTH)),
+    ]);
     return [
-      ...node.rows.flatMap((row, index) => {
-        const branch = treeBranch(node.rows, index, glyphs);
-        // A stacked row keeps every value it has, optional columns included:
-        // there is no narrower layout left for one of them to move to.
-        const rest = node.columns
-          .flatMap((_column, position) => (position === 0 ? [] : [cellAt(row.cells, position)]))
-          .filter((cell) => plain(cell).length > 0);
-        return [
-          // The mark stays in the gutter; only the name moves under its parent.
-          ...paintPrefixed(stackedName(cellAt(row.cells, 0)), style, {
-            indent,
-            first: `${gutter(markGlyph(row.mark, style))}${
-              branch === undefined
-                ? spaces(depthLead(row))
-                : `${spaces(depthLead(row) - displayWidth(branch.first))}${paintValue(branch.first, style, "dim")}`
-            }`,
-          }),
-          ...(rest.length === 0
-            ? []
-            : paintPrefixed(
-                rest.flatMap((cell, position) => [
-                  ...(position === 0 ? [] : [{ text: glyphs.separator, separator: true as const }]),
-                  ...(typeof cell === "string" ? [{ text: cell }] : cell),
-                ]),
-                style,
-                { indent: indent + GUTTER_WIDTH + depthLead(row), first: "", tone: "dim" },
-              )),
-          ...paintReason(row, style, indent),
-          ...children(row),
-        ];
-      }),
+      ...spaceEntries(rows, (index) => (node.rows[index]?.depth ?? 0) > 0),
+      ...(rows.length > 0 && fold.length > 0 ? [""] : []),
       ...fold,
     ];
+  };
+  if (layout._tag !== "grid") {
+    // Stacked: the mark and the name on one line, the rest dim beneath it.
+    return body((row, index) => {
+      const branch = treeBranch(node.rows, index, glyphs);
+      // A stacked row keeps every value it has, optional columns included:
+      // there is no narrower layout left for one of them to move to.
+      const rest = node.columns
+        .flatMap((_column, position) => (position === 0 ? [] : [cellAt(row.cells, position)]))
+        .filter((cell) => plain(cell).length > 0);
+      return [
+        // The mark stays in the gutter; only the name moves under its parent.
+        ...paintPrefixed(stackedName(cellAt(row.cells, 0)), style, {
+          indent,
+          first: `${gutter(markGlyph(row.mark, style))}${
+            branch === undefined
+              ? spaces(depthLead(row))
+              : `${spaces(depthLead(row) - displayWidth(branch.first))}${paintValue(branch.first, style, "dim")}`
+          }`,
+        }),
+        ...(rest.length === 0
+          ? []
+          : paintPrefixed(
+              rest.flatMap((cell, position) => [
+                ...(position === 0 ? [] : [{ text: glyphs.separator, separator: true as const }]),
+                ...(typeof cell === "string" ? [{ text: cell }] : cell),
+              ]),
+              style,
+              { indent: indent + GUTTER_WIDTH + depthLead(row), first: "", tone: "dim" },
+            )),
+      ];
+    });
   }
   const headers = node.columns.map((column) => column.header);
   const headerCells = gridCells(layout, headers);
@@ -533,15 +545,12 @@ export const paintLedger = (
           tone: "dim",
         })
       : []),
-    ...node.rows.flatMap((row, index) => [
+    ...body((row, index) => [
       ...paintCells(rowCells(row, index), style, {
         indent,
         first: gutter(markGlyph(row.mark, style)),
       }),
       ...paintRelocated(row, layout.hidden, headers, style, indent),
-      ...paintReason(row, style, indent),
-      ...children(row),
     ]),
-    ...fold,
   ];
 };

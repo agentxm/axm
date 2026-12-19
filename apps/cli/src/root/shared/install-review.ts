@@ -89,8 +89,7 @@ export const installationSummaryDoc = (
   const label = labels.length === 1 ? noun : `${noun}s`;
   const single = labels.length === 1 ? labels[0] : undefined;
   const destinations = installationPaths(labels, paths);
-  return [
-    ...headingDoc("Installation summary"),
+  return headingDoc("Installation summary", [
     textFormat.fields({
       compact: true,
       fields: [
@@ -109,7 +108,7 @@ export const installationSummaryDoc = (
         })),
       ],
     }),
-  ];
+  ]);
 };
 
 /** Review only the facts the planner established. Execution still owns risk approval. */

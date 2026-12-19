@@ -3,25 +3,21 @@ enabled
 Configured for Claude Code and Codex
 
 Knowledge (1)
-
      @acme/knowledge/team-guide
      Management  direct
      Version     2.3.0
 
 Packs (1)
-
      @acme/packs/review-kit
      Management  direct (6 members)
      Version     2.1.0
 
 Rules (1)
-
      @acme/rules/public-apis
      Management  via review-kit
      Version     1.0.0
 
 Skills (4)
-
      @acme/skills/code-review
      Management  via review-kit
      Version     1.4.0
@@ -39,19 +35,16 @@ Skills (4)
      Version     1.0.0
 
 Subagents (1)
-
      @acme/subagents/reviewer
      Management  via review-kit
      Version     0.9.0
 
 Hook extensions (1)
-
      @acme/hooks/check-diff
      Management  via review-kit
      Version     1.0.0
 
 MCP connections (1)
-
      mcps/github
      Management  direct
      Version     1.0.0

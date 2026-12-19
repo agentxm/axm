@@ -1,4 +1,5 @@
-Updated 1 extension  delivery limited for Cursor, in this project, for Claude Code, Codex, and Cursor
+Updated 1 extension
+  delivery limited for Cursor, in this project, for Claude Code, Codex, and Cursor
 
      Extension                     Version          Status    Detail
  ~   @acme/skills/triage           1.9.4 → 2.0.1    updated   8 files, agent_extensions/triage

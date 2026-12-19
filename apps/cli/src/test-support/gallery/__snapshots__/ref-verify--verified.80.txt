@@ -1,4 +1,5 @@
-2 releases present, 2 archives checked  no changes made
+2 releases present, 2 archives checked
+  no changes made
 agentxm (https://registry.agentxm.ai), selected by --registry
 
  ●   Check details

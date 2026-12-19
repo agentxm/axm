@@ -7,5 +7,4 @@
      retrying.
 
  ●   Update extensions
-                    6 of 12 finished, 1
-                    unsuccessful
+     6 of 12 finished, 1 unsuccessful

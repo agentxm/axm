@@ -1,4 +1,5 @@
- ✔   All selected checks passed    2 extensions checked, no changes made
+ ✔   All selected checks passed
+     2 extensions checked, no changes made
 
      Item                Included because
      skill:code-review   requested

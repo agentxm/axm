@@ -1,5 +1,8 @@
-Previewing publish  as @acme, to agentxm
-Publish preview blocked. Nothing uploaded  1 failed, exit 1
+Previewing publish
+  as @acme, to agentxm
+
+Publish preview blocked. Nothing uploaded
+  1 failed, exit 1
 
      Extension                     Plan     Detail
  ✖   @acme/skills/code-review      failed   package check failed

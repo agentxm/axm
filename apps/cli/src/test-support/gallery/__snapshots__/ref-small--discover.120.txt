@@ -10,4 +10,5 @@
      Resolution, Source · Show with --verbose
 
 Next
-     axm view --registry https://registry.agentxm.ai/ @acme/skills/code-review   Inspect this recommendation
+     axm view --registry https://registry.agentxm.ai/ @acme/skills/code-review
+       Inspect this recommendation

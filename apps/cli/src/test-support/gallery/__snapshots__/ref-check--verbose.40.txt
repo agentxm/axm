@@ -1,7 +1,6 @@
  ✔   All selected checks passed
-                    2 extensions
-                    checked, no changes
-                    made
+     2 extensions checked, no changes
+     made
 
      skill:code-review
      Included because  requested

@@ -191,6 +191,20 @@ People and agents can understand invalid workspace state and recover it through 
 - Assumptions: A view may state no shared form for a value that goes without saying, such as observing nothing; the column still leaves the table.
 - Source: [`apps/cli/src/screen/inventories-state-uniform-columns-once.spec.ts`](../apps/cli/src/screen/inventories-state-uniform-columns-once.spec.ts)
 
+##### A ledger groups each finding with its details and sets its totals apart
+
+- Requirement: `cli/ledger-row-spacing`
+- Owner: `cli`
+- Statement: A ledger shall leave one blank line before folded totals and between independent rows when either spans multiple lines, keeping consecutive single-line entries, nested pack members and each row's explanation together.
+- Class: functional
+- Role: experience
+- Product goals: `actionable-diagnostics`, `extension-adoption`
+- Boundary: memory; selection: per-change
+- Boundary rationale: The rendered lines expose the spacing at each terminal width.
+- Methods: example
+- Derived from: `cli/ledger-width-relocates-values`
+- Source: [`apps/cli/src/screen/ledger-row-spacing.spec.ts`](../apps/cli/src/screen/ledger-row-spacing.spec.ts)
+
 ##### A ledger moves a value it cannot lay out; it never removes one
 
 - Requirement: `cli/ledger-width-relocates-values`
@@ -873,6 +887,20 @@ People and agents can understand invalid workspace state and recover it through 
 - Limitation: Examples drive production policy, Output, and painter over recording streams with supplied terminal facts. They cover status, change, progress, separator, truncation, content, and absent-value examples, not an actual terminal font, locale installation, or every authored document. Retires when: Add platform, progress, prompt, or new document evidence when its distinct display-symbol obligation is allocated.
 - Source: [`apps/cli/src/screen/ascii-human-output-preserves-content.spec.ts`](../apps/cli/src/screen/ascii-human-output-preserves-content.spec.ts)
 
+##### Human results keep related lines together and separate independent groups
+
+- Requirement: `cli/human-result-spacing`
+- Owner: `cli`
+- Statement: AXM shall put supporting facts directly below a result headline, keep headings and diagnostics with their details, and separate independent result blocks, diagnostics and next actions with one blank line even when a preview arrives in stages.
+- Class: human-factors
+- Role: experience
+- Product goals: `actionable-diagnostics`
+- Boundary: memory; selection: per-change
+- Boundary rationale: Recorded stdout preserves line boundaries across writes from the CLI formatter.
+- Methods: example
+- Derived from: `cli/results-stand-alone-on-stdout`
+- Source: [`apps/cli/src/screen/human-result-spacing.spec.ts`](../apps/cli/src/screen/human-result-spacing.spec.ts)
+
 ##### Interactions retain their context and outcome
 
 - Requirement: `cli/interactions-retain-context-and-disposition`
@@ -928,6 +956,20 @@ People and agents can understand invalid workspace state and recover it through 
 - Methods: example
 - Derived from: `cli/diagnostic-controls-select-the-requested-detail`, `cli/unsettled-units-state-their-reason`
 - Source: [`apps/cli/src/screen/quiet-keeps-actionable-results.spec.ts`](../apps/cli/src/screen/quiet-keeps-actionable-results.spec.ts)
+
+##### Explanations stay readable on wide terminals
+
+- Requirement: `cli/terminal-prose-width`
+- Owner: `cli`
+- Statement: AXM shall wrap human result prose within the smaller of the terminal width and 96 display cells, preserving copyable values whole and leaving redirected output at natural width.
+- Class: human-factors
+- Role: experience
+- Product goals: `actionable-diagnostics`
+- Boundary: memory; selection: per-change
+- Boundary rationale: The formatted lines expose the display width and content at each destination.
+- Methods: example
+- Derived from: `cli/non-tty-output-is-plain-and-unpadded`
+- Source: [`apps/cli/src/screen/terminal-prose-width.spec.ts`](../apps/cli/src/screen/terminal-prose-width.spec.ts)
 
 ### Goal: agent-interoperability
 

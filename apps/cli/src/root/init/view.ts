@@ -179,9 +179,9 @@ export const initPlanDoc = (rows: ReadonlyArray<SetupPlanRow>): Lines => [
 
 /** Use short rows only when they account for every change in the plan. */
 export const workspaceChangesDoc = (rows: ReadonlyArray<SetupPlanRow>, verbose: boolean): Lines => {
-  const heading = headingDoc("Workspace changes");
+  const heading = (body: Lines) => headingDoc("Workspace changes", body);
   const fields: Field[] = [];
-  const full = () => [...heading, ...initPlanDoc(rows)];
+  const full = () => heading(initPlanDoc(rows));
   if (verbose) return full();
   const bundle = rows.find((row) => row.detail._tag === "bundledSkill");
   for (const row of rows) {
@@ -221,7 +221,7 @@ export const workspaceChangesDoc = (rows: ReadonlyArray<SetupPlanRow>, verbose: 
       fields.push({ mark: "deferred", label: target, value: "Sync when content is available" });
     } else return full();
   }
-  return [...heading, textFormat.fields({ fields, compact: true })];
+  return heading([textFormat.fields({ fields, compact: true })]);
 };
 
 const resultColumns: ReadonlyArray<LedgerColumn> = [

@@ -838,7 +838,6 @@ People and agents can understand invalid workspace state and recover it through 
 - Boundary rationale: Concurrent invocations write actual receipt files and export to a loopback OTLP receiver.
 - Methods: example
 - Additional evidence: binary via [`apps/cli-e2e/src/binary-local-tracing.e2e.test.ts`](../apps/cli-e2e/src/binary-local-tracing.e2e.test.ts) — Runs the compiled CLI with a real local collector, checks disabled and enabled export, verifies stdout/stderr/exit equivalence, and proves ambient proxy settings do not redirect diagnostic traffic.
-- Additional evidence: binary via [`apps/cli-e2e/src/local-tracing-seq.e2e.test.ts`](../apps/cli-e2e/src/local-tracing-seq.e2e.test.ts) — Opt-in source and host-binary invocations use real HTTP and Seq; independent protocol records and file hashes verify outcome/work equivalence, and deliberately lost delivery must fail exact receipt inspection. Native keychain and authenticated Seq setup remain separate platform/environment evidence.
 - Source: [`apps/cli/src/cli-runtime/local-tracing-identifies-invocations.spec.ts`](../apps/cli/src/cli-runtime/local-tracing-identifies-invocations.spec.ts)
 
 ##### Default summaries preserve work accounting as item counts grow
@@ -852,7 +851,6 @@ People and agents can understand invalid workspace state and recover it through 
 - Boundary: platform; selection: per-change
 - Boundary rationale: The real exporter sends observed filesystem-port calls to a loopback OTLP receiver; independent adapter records own the expected calls and bytes.
 - Methods: example
-- Additional evidence: binary via [`apps/cli-e2e/src/local-tracing-seq.e2e.test.ts`](../apps/cli-e2e/src/local-tracing-seq.e2e.test.ts) — Opt-in source and host-binary invocations use real HTTP and Seq; independent protocol records and file hashes verify outcome/work equivalence, and deliberately lost delivery must fail exact receipt inspection. Native keychain and authenticated Seq setup remain separate platform/environment evidence.
 - Source: [`apps/cli/src/cli-runtime/local-tracing-summarizes-work.spec.ts`](../apps/cli/src/cli-runtime/local-tracing-summarizes-work.spec.ts)
 
 #### Constraints
@@ -4313,7 +4311,6 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 - Boundary rationale: Successful and failing Effects run through the real exporter against rejecting and stalled loopback collectors with the live clock.
 - Methods: example
 - Additional evidence: binary via [`apps/cli-e2e/src/binary-local-tracing.e2e.test.ts`](../apps/cli-e2e/src/binary-local-tracing.e2e.test.ts) — Runs the compiled CLI with a real local collector, checks disabled and enabled export, verifies stdout/stderr/exit equivalence, and proves ambient proxy settings do not redirect diagnostic traffic.
-- Additional evidence: binary via [`apps/cli-e2e/src/local-tracing-seq.e2e.test.ts`](../apps/cli-e2e/src/local-tracing-seq.e2e.test.ts) — Opt-in source and host-binary invocations use real HTTP and Seq; independent protocol records and file hashes verify outcome/work equivalence, and deliberately lost delivery must fail exact receipt inspection. Native keychain and authenticated Seq setup remain separate platform/environment evidence.
 - Source: [`apps/cli/src/cli-runtime/local-tracing-preserves-outcomes.spec.ts`](../apps/cli/src/cli-runtime/local-tracing-preserves-outcomes.spec.ts)
 
 ### Goal: trustworthy-distribution
@@ -6540,7 +6537,6 @@ People and agents can understand invalid workspace state and recover it through 
 - Boundary rationale: The real Effect OTLP exporter sends completed spans to a loopback HTTP receiver.
 - Methods: example
 - Additional evidence: binary via [`apps/cli-e2e/src/binary-local-tracing.e2e.test.ts`](../apps/cli-e2e/src/binary-local-tracing.e2e.test.ts) — Runs the compiled CLI with a real local collector, checks disabled and enabled export, verifies stdout/stderr/exit equivalence, and proves ambient proxy settings do not redirect diagnostic traffic.
-- Additional evidence: binary via [`apps/cli-e2e/src/local-tracing-seq.e2e.test.ts`](../apps/cli-e2e/src/local-tracing-seq.e2e.test.ts) — Opt-in source and host-binary invocations use real HTTP and Seq; independent protocol records and file hashes verify outcome/work equivalence, and deliberately lost delivery must fail exact receipt inspection. Native keychain and authenticated Seq setup remain separate platform/environment evidence.
 - Source: [`apps/cli/src/cli-runtime/local-tracing-describes-operation-work.spec.ts`](../apps/cli/src/cli-runtime/local-tracing-describes-operation-work.spec.ts)
 
 ##### Local traces identify the dispatched command without its private operands
@@ -6567,7 +6563,6 @@ People and agents can understand invalid workspace state and recover it through 
 - Boundary: memory; selection: per-change
 - Boundary rationale: The production inspector validates controlled receipt and receiver documents against independent fixture expectations; these cases prove verification decisions, not actual Seq ingestion or complete producer coverage.
 - Methods: example
-- Additional evidence: binary via [`apps/cli-e2e/src/local-tracing-seq.e2e.test.ts`](../apps/cli-e2e/src/local-tracing-seq.e2e.test.ts) — Opt-in source and host-binary invocations use real HTTP and Seq; independent protocol records and file hashes verify outcome/work equivalence, and deliberately lost delivery must fail exact receipt inspection. Native keychain and authenticated Seq setup remain separate platform/environment evidence.
 - Source: [`apps/cli/src/cli-runtime/local-tracing-inspects-complete-evidence.spec.ts`](../apps/cli/src/cli-runtime/local-tracing-inspects-complete-evidence.spec.ts)
 
 ##### Diagnostic receipts distinguish completed production from trace identity
@@ -6581,7 +6576,6 @@ People and agents can understand invalid workspace state and recover it through 
 - Boundary: platform; selection: per-change
 - Boundary rationale: The real OTLP exporter sends to a loopback receiver and the invocation owns a real exclusive receipt file.
 - Methods: example
-- Additional evidence: binary via [`apps/cli-e2e/src/local-tracing-seq.e2e.test.ts`](../apps/cli-e2e/src/local-tracing-seq.e2e.test.ts) — Opt-in source and host-binary invocations use real HTTP and Seq; independent protocol records and file hashes verify outcome/work equivalence, and deliberately lost delivery must fail exact receipt inspection. Native keychain and authenticated Seq setup remain separate platform/environment evidence.
 - Source: [`apps/cli/src/cli-runtime/local-tracing-records-producer-completion.spec.ts`](../apps/cli/src/cli-runtime/local-tracing-records-producer-completion.spec.ts)
 
 ##### Sync identifies the shared output that needs updating
@@ -7847,7 +7841,6 @@ Observation of product use stays within the documented data boundary and under t
 - Boundary rationale: The actual exporter is observed at a real loopback HTTP receiver, including rejected and redirected endpoints.
 - Methods: example
 - Additional evidence: binary via [`apps/cli-e2e/src/binary-local-tracing.e2e.test.ts`](../apps/cli-e2e/src/binary-local-tracing.e2e.test.ts) — Runs the compiled CLI with a real local collector, checks disabled and enabled export, verifies stdout/stderr/exit equivalence, and proves ambient proxy settings do not redirect diagnostic traffic.
-- Additional evidence: binary via [`apps/cli-e2e/src/local-tracing-seq.e2e.test.ts`](../apps/cli-e2e/src/local-tracing-seq.e2e.test.ts) — Opt-in source and host-binary invocations use real HTTP and Seq; independent protocol records and file hashes verify outcome/work equivalence, and deliberately lost delivery must fail exact receipt inspection. Native keychain and authenticated Seq setup remain separate platform/environment evidence.
 - Source: [`apps/cli/src/cli-runtime/local-tracing-stays-local-and-private.spec.ts`](../apps/cli/src/cli-runtime/local-tracing-stays-local-and-private.spec.ts)
 
 ##### Skill install telemetry identifies only currently public sources

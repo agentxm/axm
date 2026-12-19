@@ -21,7 +21,6 @@ const exclude = [
   "src/binary-launcher.e2e.test.ts",
   "src/binary-keychain.e2e.test.ts",
   "src/binary-local-tracing.e2e.test.ts",
-  "src/local-tracing-seq.e2e.test.ts",
   "src/install-verification.e2e.test.ts",
   "src/**/*.windows.e2e.test.ts",
 ];

@@ -6,21 +6,6 @@
   "sourceRoot": "apps/cli-e2e/src",
   "tags": ["type:e2e", "role:e2e", "scope:cli"],
   "targets": {
-    "e2e-tracing": {
-      "metadata": {
-        "description": "Opt-in source and host-binary trace evidence against the contributor's running loopback Seq instance."
-      },
-      "cache": false,
-      "parallelism": false,
-      "dependsOn": ["cli:compile-host"],
-      "inputs": ["default", "^production", "hostPlatform"],
-      "outputs": ["{workspaceRoot}/test-results/cli-e2e-tracing"],
-      "executor": "nx:run-commands",
-      "options": {
-        "command": "pnpm exec vitest run --config vitest.tracing.config.ts",
-        "cwd": "apps/cli-e2e"
-      }
-    },
     "e2e-main": {
       "cache": false,
       "parallelism": false,

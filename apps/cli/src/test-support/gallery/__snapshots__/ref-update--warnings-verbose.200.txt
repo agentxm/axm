@@ -1,11 +1,11 @@
 Updated 4 extensions  27 unchanged, 3 not selected, in storefront, for Claude Code, Codex, Grok Build, OpenCode, and Cursor
 
-     Extension                     Version          Status      Detail
- ~   @acme/knowledge/development   2.3.0 → 2.4.0    updated     6 files, agent_extensions/registry.agentxm.ai/@acme/knowledge/development
- ~   @acme/packs/maintenance       0.3.0            updated
- ~   ├ skills/prune                0.2.2            updated     agent_extensions/registry.agentxm.ai/skills/prune
- ~   ├ skills/simplify             0.2.1            updated     agent_extensions/registry.agentxm.ai/skills/simplify
- =   └ rules/complexity            0.1.0            unchanged   agent_extensions/registry.agentxm.ai/rules/complexity
+     Extension                     Version          Status       Detail
+ ~   @acme/knowledge/development   2.3.0 → 2.4.0    updated ▲    6 files, agent_extensions/registry.agentxm.ai/@acme/knowledge/development
+ ~   @acme/packs/maintenance       0.3.0            updated ▲
+ ~   ├ skills/prune                0.2.2            updated ▲    agent_extensions/registry.agentxm.ai/skills/prune
+ ~   ├ skills/simplify             0.2.1            updated ▲    agent_extensions/registry.agentxm.ai/skills/simplify
+ =   └ rules/complexity            0.1.0            unchanged    agent_extensions/registry.agentxm.ai/rules/complexity
 
  ▲   4 deprecated extensions
      @acme/skills/audit, use @acme/skills/review
@@ -18,15 +18,17 @@ Updated 4 extensions  27 unchanged, 3 not selected, in storefront, for Claude Co
      @acme/knowledge/dev, use @acme/knowledge/engineering
      axm migrate --preview @acme/knowledge/dev
 
- ▲   4 releases allowed before the 24h minimum release age
-     Allowed by project minimumReleaseAgeExclude, otherwise held until 22 Sep 2026 16:44 UTC
+ ▲   4 releases used a project exception to the 24h minimum release age
+     Allowed by project minimumReleaseAgeExclude
+     Normally eligible 22 Sep 2026 16:44 UTC
      @acme/knowledge/development 2.4.0, published 21 Sep 2026 16:44 UTC
      @acme/packs/maintenance 0.3.0, published 21 Sep 2026 16:44 UTC
      @acme/skills/prune 0.2.2 (required by @acme/packs/maintenance), published 21 Sep 2026 16:44 UTC
      @acme/skills/simplify 0.2.1 (required by @acme/packs/maintenance), published 21 Sep 2026 16:44 UTC
 
  ●   1 exemption evaluated without a new admission
-     Exemption from project minimumReleaseAgeExclude, otherwise held until 22 Sep 2026 16:44 UTC
+     Exemption from project minimumReleaseAgeExclude
+     Normally eligible 22 Sep 2026 16:44 UTC
      @acme/rules/complexity 0.1.0 (required by @acme/packs/maintenance), published 21 Sep 2026 16:44 UTC
 
 Unchanged

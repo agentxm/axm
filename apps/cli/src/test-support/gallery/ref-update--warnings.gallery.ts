@@ -1,5 +1,4 @@
 import * as DateTime from "effect/DateTime";
-import { releaseAgeDoc } from "../../release-age-output.js";
 import { operationDoc } from "../../operation-view.js";
 import { galleryModule, stressWidths } from "./fixture.js";
 import {
@@ -75,7 +74,7 @@ const releases = [
   ["@acme/skills/prune", "0.2.2"],
   ["@acme/skills/simplify", "0.2.1"],
 ] as const;
-const releaseAgeBypasses = releases.map(([target, candidateVersion], index) => ({
+const bypasses = releases.map(([target, candidateVersion], index) => ({
   target,
   candidateVersion,
   reason: "minimum-release-age" as const,
@@ -83,7 +82,8 @@ const releaseAgeBypasses = releases.map(([target, candidateVersion], index) => (
   publishedAt: "2026-09-21T16:44:00Z",
   eligibleAt: "2026-09-22T16:44:00Z",
   minimumReleaseAgeSeconds: 86400,
-  admission: target === "@acme/rules/complexity" ? ("evaluated" as const) : ("admitted" as const),
+  packageKey: target,
+  proposedBy: target === "@acme/rules/complexity" ? [] : index > 1 ? [pack] : [target],
   bypassCause: "exclude" as const,
   exemptionScope: "project" as const,
 }));
@@ -92,16 +92,12 @@ export default galleryModule(
   ...(["normal", "verbose", "quiet", "debug"] as const).map((verbosity) => ({
     name: `ref-update--warnings-${verbosity}`,
     snapshotWidths: stressWidths,
-    doc: operationDoc(result, {
-      verbosity,
-      project: "storefront",
-      callouts: releaseAgeDoc(
-        { command: ["update"], arguments: [] },
-        { releaseAgeBypasses },
-        {
-          detailed: verbosity === "verbose" || verbosity === "debug",
-        },
-      ),
-    }),
+    doc: operationDoc(
+      { ...result, releaseAge: { evaluatedAt: "2026-09-21T18:00:00Z", holdbacks: [], bypasses } },
+      {
+        verbosity,
+        project: "storefront",
+      },
+    ),
   })),
 );

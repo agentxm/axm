@@ -34,6 +34,7 @@ type SpanKind = "command" | "url" | "identifier" | "path";
 
 export interface Span {
   readonly arrow?: boolean;
+  readonly status?: Status;
   readonly text: string;
   readonly kind?: SpanKind;
   readonly tone?: Tone;

@@ -1,3 +1,4 @@
+import { asciiGlyphs } from "./glyphs.js";
 import type { Text } from "./doc.js";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
@@ -63,6 +64,12 @@ export const versionMove = (from: string | undefined, to: string | undefined): T
   from === undefined || to === undefined || from === to
     ? (to ?? from ?? "")
     : [{ text: from }, { text: " -> ", arrow: true }, { text: to }];
+
+/** A warning beside the affected action, using the callout's own mark. */
+export const warnedAction = (action: string): Text => [
+  { text: action + " " },
+  { text: asciiGlyphs.outcomes.warn, status: "warn", tone: "warn" },
+];
 
 /** The first letter raised, for a phrase that opens a line. */
 export const capitalized = (value: string): string =>

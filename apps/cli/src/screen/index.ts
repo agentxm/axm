@@ -91,6 +91,7 @@ export {
   list,
   moment,
   versionMove,
+  warnedAction,
 } from "./grammar.js";
 export { choiceDescription, multiSelectOptions } from "./ask/prompt.js";
 export type { TerminalSize } from "./streams.js";

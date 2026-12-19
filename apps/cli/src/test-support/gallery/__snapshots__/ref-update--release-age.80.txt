@@ -1,11 +1,10 @@
- ▲   1 newer release is still in the 24h waiting period
+ ●   1 newer release is still in the 24h waiting period
      Keeping @acme/skills/reviewer 1.0.0. 2.0.0 becomes available 22 Sep 2026
-     16:44 UTC (published 21 Sep 2026 16:44 UTC)
+     16:44 UTC
      Wait, pin an eligible version, or declare @acme/skills/reviewer in
      minimumReleaseAgeExclude.
      For a one-time exception, rerun axm update --ignore-release-age.
 
- ▲   1 release allowed before the 24h minimum release age
-     Allowed by project minimumReleaseAgeExclude, otherwise held until 22 Sep
-     2026 16:44 UTC
-     @acme/packs/field-notes 1.0.0, published 21 Sep 2026 16:44 UTC
+ ▲   1 release used a project exception to the 24h minimum release age
+     Normally eligible 22 Sep 2026 16:44 UTC
+     @acme/packs/field-notes 1.0.0

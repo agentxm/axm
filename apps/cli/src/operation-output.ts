@@ -1,9 +1,5 @@
 import { INSPECT_INSTALLED } from "./root/suggested-actions.js";
-import {
-  ReleaseAgeResultSchema,
-  releaseAgeDoc,
-  releaseAgeResultFields,
-} from "./release-age-output.js";
+import { ReleaseAgeResultSchema, releaseAgeResultFields } from "./release-age-output.js";
 import {
   warningText,
   renderSuggestedAction,
@@ -1243,16 +1239,10 @@ export const emitOperationResult = (
           ...(suggestions === undefined ? {} : { suggestions }),
           workspace,
           ...(options?.message === undefined ? {} : { message: options.message }),
-          // A condition the operation reports stands with the ledger it is
-          // about, so `Next` stays the last thing a reader sees.
-          callouts: [
-            ...(options?.note === undefined || verbosity.level === "quiet"
+          callouts:
+            options?.note === undefined || verbosity.level === "quiet"
               ? []
-              : [conditionDoc({ tone: "info", title: options.note })]),
-            ...releaseAgeDoc(options?.recovery, result, {
-              detailed: verbosity.level === "verbose" || verbosity.level === "debug",
-            }),
-          ],
+              : [conditionDoc({ tone: "info", title: options.note })],
           ...(project === undefined ? {} : { project }),
           ...(home === undefined ? {} : { home }),
         });

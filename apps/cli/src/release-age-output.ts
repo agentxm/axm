@@ -1,12 +1,18 @@
 /** Release-age decisions shared by interactive approval and operation output. */
+import * as Arr from "effect/Array";
 import * as Schema from "effect/Schema";
 import {
   ReleaseAgeAdmissionSchema,
   releaseAgeAdmissions,
+  nestedMembers,
+  proposesChange,
+  type JobStepArtifact,
   renderConfirmationRecoveryCommand,
   type CommandInvocation,
   type OperationResult,
 } from "@agentxm/workspace-kernel/operations";
+import { parseExtensionFqnParts } from "@agentxm/extension-model/unstable/extensions";
+import { toStepKey } from "@agentxm/workspace-kernel/reconciliation";
 import { formatMinimumReleaseAgeSeconds } from "@agentxm/workspace-kernel/resolution";
 import * as textFormat from "./screen/paint-text.js";
 import { count, moment, factParts, invocation, type FormatLine } from "./screen/index.js";
@@ -73,14 +79,6 @@ export const releaseAgeResultFields = (operationResult: OperationResult<unknown>
 // Release-age human rendering (warnings survive --quiet)
 // -----------------------------------------------------------------------------
 
-const releaseAgeWindowLabel = (records: ReadonlyArray<ReleaseAgeRecordView>): string => {
-  const windows = new Set(records.map((record) => record.minimumReleaseAgeSeconds));
-  const [only] = windows;
-  return windows.size === 1 && only !== undefined
-    ? `${formatMinimumReleaseAgeSeconds(only)} minimum release age`
-    : "minimum release age";
-};
-
 const releaseAgeWaitingPeriodLabel = (records: ReadonlyArray<ReleaseAgeRecordView>): string => {
   const windows = new Set(records.map((record) => record.minimumReleaseAgeSeconds));
   const [only] = windows;
@@ -90,8 +88,8 @@ const releaseAgeWaitingPeriodLabel = (records: ReadonlyArray<ReleaseAgeRecordVie
 };
 
 const releaseAgeRequiredBy = (record: ReleaseAgeRecordView): string => {
-  const root = record.dependencyPath[0];
-  return root === undefined || root === record.target ? "" : ` (required by ${root})`;
+  const parents = record.dependencyPath.filter((target) => target !== record.target);
+  return parents.length === 0 ? "" : ` (required by ${parents.reverse().join(", then by ")})`;
 };
 
 const releaseAgeExemption = (record: ReleaseAgeBypassView): string => {
@@ -109,7 +107,7 @@ const releaseAgeExemption = (record: ReleaseAgeBypassView): string => {
   }
 };
 
-const releaseAgeHoldbackLine = (record: ReleaseAgeRecordView): string => {
+const releaseAgeHoldbackLine = (record: ReleaseAgeRecordView, detailed: boolean): string => {
   const candidate = `${record.candidateVersion}${releaseAgeRequiredBy(record)}`;
   const selection =
     record.selectedVersion === undefined
@@ -117,48 +115,129 @@ const releaseAgeHoldbackLine = (record: ReleaseAgeRecordView): string => {
       : record.selectedVersion === record.currentVersion
         ? `Keeping ${record.target} ${record.selectedVersion}.`
         : `Selected ${record.target} ${record.selectedVersion}.`;
-  return `${selection} ${candidate} becomes available ${moment(record.eligibleAt)} (published ${moment(record.publishedAt)})`;
+  const availability = `${selection} ${candidate} becomes available ${moment(record.eligibleAt)}`;
+  return detailed ? `${availability} (published ${moment(record.publishedAt)})` : availability;
 };
 
-/** Group only identical policy decisions with the same exact deadline. */
-const releaseAgeBypassLines = (records: ReadonlyArray<ReleaseAgeBypassView>, detailed: boolean) => {
-  const groups = new Map<string, Array<ReleaseAgeBypassView>>();
-  for (const record of records) {
-    const key = JSON.stringify([
-      releaseAgeExemption(record),
-      record.minimumReleaseAgeSeconds,
-      record.eligibleAt,
-    ]);
-    const group = groups.get(key) ?? [];
-    group.push(record);
-    groups.set(key, group);
+const releaseKey = ({ target, candidateVersion }: ReleaseAgeRecordView) =>
+  JSON.stringify([target, candidateVersion]);
+
+/** The preview ledger and its terminal evidence are painted separately. Resolve
+ * both from the same bound units, never by searching the formatted row text. */
+export const releaseAgeRows = (operation: OperationResult<unknown>) => {
+  const marked = new Set<JobStepArtifact>();
+  const represented = new Set<string>();
+  const decisions = operation.releaseAge?.bypasses ?? [];
+  if (decisions.length === 0) return { marked, represented };
+  // Index each binding once, even when a Pack has many exempt members.
+  const bindings = new Map<string, string | null>();
+  const rowKey = (owner: string, id: string, version: string) =>
+    JSON.stringify([owner, id, version]);
+  for (const decision of decisions) {
+    const extension = parseExtensionFqnParts(decision.target);
+    if (extension === undefined) continue;
+    const release = releaseKey(decision);
+    for (const owner of decision.proposedBy) {
+      for (const id of [decision.target, toStepKey(extension)]) {
+        const key = rowKey(owner, id, decision.candidateVersion);
+        const previous = bindings.get(key);
+        // Two different publishers can have the same local extension name.
+        bindings.set(key, previous === undefined || previous === release ? release : null);
+      }
+    }
   }
-  return [...groups.values()].flatMap((group): ReadonlyArray<FormatLine> => {
+  const seenMembers = new Set<string>();
+  for (const unit of operation.units) {
+    if (unit.artifact === undefined || unit.artifact.packWithdrawal !== undefined) continue;
+    if (
+      operation.mode === "preview"
+        ? unit.state !== "ready" || !proposesChange(unit.proposal)
+        : unit.state !== "committed"
+    )
+      continue;
+    const match = (id: string, artifact: JobStepArtifact) => {
+      if (
+        artifact.version === undefined ||
+        (artifact.change !== "created" && artifact.change !== "updated")
+      )
+        return;
+      const release = bindings.get(rowKey(unit.id, id, artifact.version));
+      if (release === null || release === undefined) return;
+      marked.add(artifact);
+      represented.add(release);
+    };
+    match(unit.id, unit.artifact);
+    for (const member of nestedMembers(unit)) {
+      if (!member.changed || seenMembers.has(member.id)) continue;
+      seenMembers.add(member.id);
+      match(member.id, member.artifact);
+    }
+  }
+  return { marked, represented };
+};
+
+/** Group at the precision the reader sees. The machine records remain exact. */
+const releaseAgeBypassLines = (
+  records: ReadonlyArray<ReleaseAgeBypassView>,
+  detailed: boolean,
+  represented?: ReadonlySet<string>,
+) => {
+  const groups = Object.values(
+    Arr.groupBy(records, (record) =>
+      JSON.stringify([
+        record.admission,
+        record.bypassCause,
+        record.bypassCause === "exclude" ? record.exemptionScope : undefined,
+        record.minimumReleaseAgeSeconds,
+        moment(record.eligibleAt),
+      ]),
+    ),
+  );
+  return groups.map((group) => {
     const first = group[0];
-    if (first === undefined) return [];
-    const reason = releaseAgeExemption(first);
-    const deadline = `otherwise held until ${moment(first.eligibleAt)}`;
-    return [
-      textFormat.paragraph({ text: `${reason}, ${deadline}` }),
-      ...(detailed || group.length === 1
-        ? group.map((release) =>
-            textFormat.paragraph({
-              text: `${release.target} ${release.candidateVersion}${releaseAgeRequiredBy(release)}, published ${moment(release.publishedAt)}`,
-            }),
-          )
-        : [
-            textFormat.summary({
-              parts: factParts(
-                group.map((release) => [
-                  {
-                    text: `${release.target} ${release.candidateVersion}`,
-                    copyable: true as const,
-                  },
-                ]),
-              ),
-            }),
-          ]),
-    ];
+    const releases = new Map(group.map((record) => [releaseKey(record), record]));
+    const window = `${formatMinimumReleaseAgeSeconds(first.minimumReleaseAgeSeconds)} minimum release age`;
+    const proposed = first.admission === "proposed";
+    const subject = count(releases.size, "release");
+    const title =
+      first.admission === "evaluated"
+        ? `${count(group.length, "exemption")} evaluated without a new admission`
+        : first.bypassCause === "exclude"
+          ? `${subject} ${proposed ? "would use" : "used"} a ${first.exemptionScope} exception to the ${window}`
+          : `${subject} ${proposed ? "would be allowed" : "allowed"} before the ${window}`;
+    const deadline = `Normally eligible ${moment(first.eligibleAt)}`;
+    const reason = detailed
+      ? releaseAgeExemption(first)
+      : first.bypassCause === "ignore-flag"
+        ? "--ignore-release-age for this run"
+        : undefined;
+    const names = [...releases].filter(([key]) => groups.length > 1 || !represented?.has(key));
+    const children: Array<FormatLine> = [textFormat.paragraph({ text: deadline })];
+    if (reason !== undefined) children.unshift(textFormat.paragraph({ text: reason }));
+    if (detailed) {
+      for (const release of group) {
+        children.push(
+          textFormat.paragraph({
+            text: `${release.target} ${release.candidateVersion}${releaseAgeRequiredBy(release)}, published ${moment(release.publishedAt)}`,
+          }),
+        );
+      }
+    } else if (names.length > 0) {
+      children.push(
+        textFormat.summary({
+          parts: factParts(
+            names.map(([, release]) => [
+              { text: `${release.target} ${release.candidateVersion}`, copyable: true as const },
+            ]),
+          ),
+        }),
+      );
+    }
+    return textFormat.callout({
+      tone: first.admission === "evaluated" ? "info" : "warn",
+      title,
+      children,
+    });
   });
 };
 
@@ -202,13 +281,12 @@ const releaseAgeRecovery = (
 
 /** Several dependency routes may explain a single affected release. */
 const releaseCount = (records: ReadonlyArray<ReleaseAgeRecordView>) =>
-  new Set(records.map(({ target, candidateVersion }) => JSON.stringify([target, candidateVersion])))
-    .size;
+  new Set(records.map(releaseKey)).size;
 
 export const releaseAgeDoc = (
   recovery: CommandInvocation | undefined,
   result: Pick<typeof ReleaseAgeResultSchema.Type, "holdbacks" | "releaseAgeBypasses">,
-  options?: { readonly detailed?: boolean },
+  options?: { readonly detailed?: boolean; readonly represented?: ReadonlySet<string> },
 ): ReadonlyArray<FormatLine> => {
   const holdbacks = result.holdbacks ?? [];
   const withheld = releaseCount(holdbacks);
@@ -218,35 +296,24 @@ export const releaseAgeDoc = (
       ? []
       : [
           textFormat.callout({
-            tone: "warn",
+            tone: "info",
             title: `${count(withheld, "newer release")} ${withheld === 1 ? "is" : "are"} still in the ${releaseAgeWaitingPeriodLabel(holdbacks)}`,
             children: [
               ...holdbacks.map((holdback) =>
                 textFormat.paragraph({
-                  text: releaseAgeHoldbackLine(holdback),
+                  text: releaseAgeHoldbackLine(holdback, detailed),
                 }),
               ),
               releaseAgeRecovery(recovery, holdbacks),
             ],
           }),
         ]),
-    ...ReleaseAgeAdmissionSchema.literals.flatMap((admission) => {
-      if (admission === "evaluated" && !detailed) return [];
-      const records = (result.releaseAgeBypasses ?? []).filter(
-        (record) => record.admission === admission,
-      );
-      if (records.length === 0) return [];
-      const title =
-        admission === "evaluated"
-          ? `${count(records.length, "exemption")} evaluated without a new admission`
-          : `${count(releaseCount(records), "release")} ${admission === "proposed" ? "would be allowed" : "allowed"} before the ${releaseAgeWindowLabel(records)}`;
-      return [
-        textFormat.callout({
-          tone: admission === "evaluated" ? "info" : "warn",
-          title,
-          children: releaseAgeBypassLines(records, detailed),
-        }),
-      ];
-    }),
+    ...releaseAgeBypassLines(
+      (result.releaseAgeBypasses ?? []).filter(
+        (record) => detailed || record.admission !== "evaluated",
+      ),
+      detailed,
+      options?.represented,
+    ),
   ];
 };

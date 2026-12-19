@@ -25,6 +25,7 @@ import {
   pathSpan,
   plain,
   versionMove,
+  warnedAction,
   exitPhrase,
   factParts,
   interruptionPhrase,
@@ -110,6 +111,7 @@ import {
 
 import { Verbosity, type VerbosityLevel } from "./cli-flags/index.js";
 
+import { releaseAgeDoc, releaseAgeResultFields, releaseAgeRows } from "./release-age-output.js";
 import { operationExitCode } from "./operation-exit-code.js";
 import {
   NO_SCOPED_ROUTES,
@@ -962,6 +964,7 @@ const withMemberRows = (
   phase: "plan" | "result",
   saidOnce: SaidOnce,
   owners: Map<string, string>,
+  marked: ReadonlySet<JobStepArtifact>,
 ): ReadonlyArray<LedgerRow> => {
   const rank = (member: ReturnType<typeof nestedMembers>[number]) =>
     MEMBER_ORDER.indexOf(member.changed ? member.artifact.change : "unchanged");
@@ -976,17 +979,19 @@ const withMemberRows = (
       if (owner && member.changed) return sharedMember(member.label, owner);
       if (member.changed) owners.set(member.id, unit.label);
       const change = member.changed ? member.artifact.change : "unchanged";
+      const action =
+        phase === "plan"
+          ? plannedArtifactChange(change)
+          : change === "created"
+            ? "installed"
+            : artifactChange(change);
       return {
         depth: 1,
         mark: artifactChangeMark(change),
         cells: [
           extensionName(member.label, "auto"),
           versionCell(member.artifact),
-          phase === "plan"
-            ? plannedArtifactChange(change)
-            : change === "created"
-              ? "installed"
-              : artifactChange(change),
+          marked.has(member.artifact) ? warnedAction(action) : action,
           detailCell(member.artifact, [], saidOnce),
         ],
       };
@@ -1007,13 +1012,22 @@ const resultRows = (
   dispositionSaidOnce: boolean,
   saidOnce: SaidOnce = onEveryRow,
   owners = new Map<string, string>(),
+  marked: ReadonlySet<JobStepArtifact> = new Set(),
 ): ReadonlyArray<LedgerRow> => {
   const settlement = settlementOf(unit, mode);
   if (settlement._tag === "changed" && settlement.artifact.packWithdrawal !== undefined)
     return withdrawalRows(settlement.artifact, true, detailed);
-  const row = resultRow(unit, settlement, detailed, presentation, dispositionSaidOnce, saidOnce);
+  const row = resultRow(
+    unit,
+    settlement,
+    detailed,
+    presentation,
+    dispositionSaidOnce,
+    saidOnce,
+    marked,
+  );
   return settlement._tag === "changed"
-    ? withMemberRows(row, unit, detailed, "result", saidOnce, owners)
+    ? withMemberRows(row, unit, detailed, "result", saidOnce, owners, marked)
     : [row];
 };
 
@@ -1062,6 +1076,7 @@ const resultRow = (
   presentation: OperationPresentation,
   dispositionSaidOnce: boolean,
   saidOnce: SaidOnce,
+  marked: ReadonlySet<JobStepArtifact>,
 ): LedgerRow => {
   const name = nameCell(unit);
   const version = versionCell(unit.artifact);
@@ -1079,7 +1094,7 @@ const resultRow = (
           cells: [
             name,
             version,
-            word,
+            marked.has(settlement.artifact) ? warnedAction(word) : word,
             detailCell(
               settlement.artifact,
               [unit.disposition === undefined ? undefined : disposition(unit.disposition)],
@@ -1173,6 +1188,7 @@ const planRows = (
   detailed: boolean,
   destinations: ReadonlyArray<string>,
   owners: Map<string, string>,
+  marked: ReadonlySet<JobStepArtifact>,
 ): ReadonlyArray<LedgerRow> => {
   const { artifact } = unit;
   const changing = unit.state === "ready" && proposesChange(unit.proposal);
@@ -1191,7 +1207,7 @@ const planRows = (
       cells: [
         nameCell(unit),
         versionCell(artifact),
-        word,
+        artifact !== undefined && marked.has(artifact) ? warnedAction(word) : word,
         detailCell(
           artifact,
           [artifact === undefined && unit.state === "ready" ? unit.message : undefined],
@@ -1222,7 +1238,7 @@ const planRows = (
     rowChildren(unit, detailed),
   );
   return changing
-    ? withMemberRows(row, unit, detailed, "plan", detailed ? onEveryRow : "size", owners)
+    ? withMemberRows(row, unit, detailed, "plan", detailed ? onEveryRow : "size", owners, marked)
     : [row];
 };
 
@@ -1812,6 +1828,15 @@ export const operationDoc = (
   options: OperationDocOptions,
 ): Lines => {
   const outcome = deriveOperationOutcome(operationResult);
+  const { detailed, quiet } = ledgerViewPolicy(options.verbosity);
+  const { marked, represented } = releaseAgeRows(operationResult);
+  const callouts = [
+    ...releaseAgeDoc(options.invocation, releaseAgeResultFields(operationResult), {
+      detailed,
+      ...(!quiet ? { represented } : {}),
+    }),
+    ...(options.callouts ?? []),
+  ];
   // The candidate ledger was presented before approval. Here only report
   // additional evidence and the outcome of any requested drift check.
   if (outcome === "previewed") {
@@ -1831,7 +1856,7 @@ export const operationDoc = (
             aside: [exitPhrase(operationExitCode(operationResult, outcome))],
           })
         : []),
-      ...(options.callouts ?? []),
+      ...callouts,
       ...(retained && !ledgerViewPolicy(options.verbosity).detailed
         ? [textFormat.paragraph({ tone: "dim", text: DETAIL_HINT })]
         : []),
@@ -1869,7 +1894,6 @@ export const operationDoc = (
                   operationResult.interruption.disposition,
                 )
               : outcomeHeadline(presentation, outcome, counts);
-  const { detailed, quiet } = ledgerViewPolicy(options.verbosity);
   const compact =
     !detailed && ["update", "install", "reinstall"].includes(presentation.verb.imperative);
   const exceptions = (unit: UnitResult<unknown>) =>
@@ -1975,6 +1999,7 @@ export const operationDoc = (
           dispositionSaidOnce,
           saidOnce,
           owners,
+          marked,
         ),
       ),
     presentation,
@@ -2106,7 +2131,7 @@ export const operationDoc = (
         quiet,
       ),
       ...untouchedPaths(operationResult.units, operationResult.mode, options.home),
-      ...(options.callouts ?? []),
+      ...callouts,
       ...(recoveries.length === 0
         ? []
         : [
@@ -2324,9 +2349,10 @@ export const planDoc = (
   const destinations =
     !detailed && presentation.verb.imperative === "install" ? sharedSkillPaths(listed) : [];
   const owners = new Map<string, string>();
+  const { marked } = releaseAgeRows(review);
   const ledger = foldedLedger(
     ledgerColumns(presentation, "Plan"),
-    listed.flatMap((unit) => planRows(unit, presentation, detailed, destinations, owners)),
+    listed.flatMap((unit) => planRows(unit, presentation, detailed, destinations, owners, marked)),
     [...unchangedFold(unlisted), ...inapplicableFolds(folded, presentation)],
   );
   const claim =

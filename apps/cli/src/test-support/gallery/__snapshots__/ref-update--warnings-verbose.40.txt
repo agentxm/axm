@@ -4,17 +4,19 @@ Updated 4 extensions
   Grok Build, OpenCode, and Cursor
 
  ~   @acme/knowledge/development
-     2.3.0 → 2.4.0, updated, 6 files,
+     2.3.0 → 2.4.0, updated ▲, 6 files,
      agent_extensions/
      registry.agentxm.ai/@acme/
      knowledge/development
  ~   @acme/packs/maintenance
-     0.3.0, updated
+     0.3.0, updated ▲
  ~   ├ skills/prune
-       0.2.2, updated, agent_extensions/
+       0.2.2, updated ▲,
+       agent_extensions/
        registry.agentxm.ai/skills/prune
  ~   ├ skills/simplify
-       0.2.1, updated, agent_extensions/
+       0.2.1, updated ▲,
+       agent_extensions/
        registry.agentxm.ai/skills/
        simplify
  =   └ rules/complexity
@@ -39,11 +41,12 @@ Updated 4 extensions
      @acme/knowledge/engineering
      axm migrate --preview @acme/knowledge/dev
 
- ▲   4 releases allowed before the 24h
-     minimum release age
+ ▲   4 releases used a project exception
+     to the 24h minimum release age
      Allowed by project
-     minimumReleaseAgeExclude, otherwise
-     held until 22 Sep 2026 16:44 UTC
+     minimumReleaseAgeExclude
+     Normally eligible 22 Sep 2026 16:44
+     UTC
      @acme/knowledge/development 2.4.0,
      published 21 Sep 2026 16:44 UTC
      @acme/packs/maintenance 0.3.0,
@@ -59,8 +62,9 @@ Updated 4 extensions
  ●   1 exemption evaluated without a new
      admission
      Exemption from project
-     minimumReleaseAgeExclude, otherwise
-     held until 22 Sep 2026 16:44 UTC
+     minimumReleaseAgeExclude
+     Normally eligible 22 Sep 2026 16:44
+     UTC
      @acme/rules/complexity 0.1.0
      (required by
      @acme/packs/maintenance), published

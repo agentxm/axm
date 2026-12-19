@@ -12,11 +12,10 @@
      use @acme/knowledge/engineering,
      axm migrate --preview @acme/knowledge/dev
 
- ▲   4 releases allowed before the 24h
-     minimum release age
-     Allowed by project
-     minimumReleaseAgeExclude, otherwise
-     held until 22 Sep 2026 16:44 UTC
+ ▲   4 releases used a project exception
+     to the 24h minimum release age
+     Normally eligible 22 Sep 2026 16:44
+     UTC
      @acme/knowledge/development 2.4.0,
      @acme/packs/maintenance 0.3.0,
      @acme/skills/prune 0.2.2,

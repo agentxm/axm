@@ -5,6 +5,7 @@ import { afterEach } from "vitest";
 
 import { makeOperationResult } from "@agentxm/workspace-kernel/operations";
 import { releaseAgeDoc } from "./release-age-output.js";
+import { operationDoc } from "./operation-view.js";
 import { toPlanResult } from "./operation-output.js";
 import { paintText } from "./screen/paint-text.js";
 import { getAppError, withCommandRoute } from "./test-support/test-helpers.js";
@@ -21,7 +22,7 @@ export const specification = defineSpecification({
   requirement: "cli/withheld-releases-name-recovery-from-the-emitting-command",
   title: "Minimum release-age decisions state their outcome and recovery",
   statement:
-    "When a command holds, refuses, or explicitly allows an otherwise-too-young release under the minimum release age, its diagnostic shall state that observable outcome before the policy mechanism, preserve the release and timing evidence, name recovery routes reachable from the emitting command when action is required, and avoid naming any command the operator did not run. Machine and detailed output shall retain each exemption evaluation. Ordinary output shall announce only a proposed new release in preview or a newly accepted release after a surviving commit, including releases supplied through Packs.",
+    "When a command holds, refuses, or explicitly allows an otherwise-too-young release under the minimum release age, its diagnostic shall state that observable outcome before the policy mechanism, preserve the release and timing evidence, name recovery routes reachable from the emitting command when action is required, and avoid naming any command the operator did not run. Machine and detailed output shall retain each exemption evaluation. Ordinary output shall announce only a proposed new release in preview or a newly accepted release after a surviving commit, including releases supplied through Packs. It shall mark the affected plan or result rows and summarize distinct releases together only when the outcome, exception, scope, age window and displayed UTC eligibility minute agree. It shall identify the releases explicitly when the markers alone cannot identify them, including before confirmation. A one-time override shall name --ignore-release-age. Routine holdbacks shall be informational.",
   class: "functional",
   role: "experience",
   goals: ["actionable-diagnostics"],
@@ -233,27 +234,181 @@ describe("A release withheld by the minimum release age", () => {
           );
 
         yield* update(true);
-        expect(renderedText(workspace)).toContain(
-          "1 release would be allowed before the 24h minimum release age",
+        const preview = renderedText(workspace);
+        expect(workspace.streams?.lines("stdout").join("\n")).toMatch(
+          /reviewer .*2\.0\.0 +update ▲/u,
         );
+        expect(preview).toContain(
+          "1 release would use a project exception to the 24h minimum release age",
+        );
+        expect(preview).toContain("Normally eligible");
+        expect(preview).not.toContain(EXEMPTION);
+        expect(preview).not.toContain("published");
         workspace.streams?.log.splice(0);
 
         yield* update(false);
         const rendered = renderedText(workspace);
-        expect(rendered).toContain("1 release allowed before the 24h minimum release age");
-        expect(rendered).toContain(`${FQN} 2.0.0`);
-        expect(rendered).toContain("published");
-        expect(rendered).toContain("Allowed by project minimumReleaseAgeExclude");
-        expect(rendered).toContain("otherwise held until");
+        expect(rendered).toContain(
+          "1 release used a project exception to the 24h minimum release age",
+        );
+        expect(workspace.streams?.lines("stdout").join("\n")).toMatch(
+          /reviewer .*2\.0\.0 +updated ▲/u,
+        );
+        expect(rendered).toContain("Normally eligible");
+        expect(rendered).not.toContain(EXEMPTION);
+        expect(rendered).not.toContain("published");
         expect(rendered).not.toContain("release skipped");
         expect(rendered).not.toContain(`Selected ${FQN}`);
 
         workspace.streams?.log.splice(0);
         yield* update(false);
-        expect(renderedText(workspace)).not.toContain("allowed before");
+        expect(renderedText(workspace)).not.toContain("exception");
         expect(renderedText(workspace)).not.toContain(EXEMPTION);
       }),
   );
+
+  it.effect("marks a Pack and its new member once for the same displayed eligibility minute", () =>
+    Effect.gen(function* () {
+      const registry = makeFileRegistry();
+      cleanups.push(registry.cleanup);
+      const pack = "@acme/packs/toolkit";
+      const previous = { version: "0.9.0", dependencies: {} };
+      registry.writePack("toolkit", [previous]);
+      const workspace = makeSpecWorkspace({
+        screen: { kind: "human", columns: 120 },
+        settings: {
+          sources: [registry.source],
+          packs: { toolkit: pack },
+          minimumReleaseAgeExclude: [pack],
+        },
+      });
+      cleanups.push(workspace.cleanup);
+      yield* handleSync({ preview: false }).pipe(Effect.provide(workspace.layer));
+      workspace.streams?.log.splice(0);
+      const published = new Date(Date.now() - 120_000);
+      published.setUTCSeconds(3, 0);
+      registry.writePack("toolkit", [
+        previous,
+        {
+          version: "1.0.0",
+          dependencies: { [FQN]: "^2.0.0", "@acme/skills/steady": "^1.0.0" },
+          published: published.toISOString(),
+        },
+      ]);
+      published.setUTCSeconds(47, 0);
+      registry.writeSkill(SKILL, [
+        { version: "2.0.0", body: "Review.", published: published.toISOString() },
+      ]);
+      registry.writeSkill("steady", [{ version: "1.0.0", body: "Already aged." }]);
+      yield* handleUpdate({ source: Option.none(), reinstall: false, preview: true }).pipe(
+        Effect.provide(workspace.layer),
+      );
+      const text = workspace.streams?.lines("stdout").join("\n") ?? "";
+      expect(text).toMatch(/packs\/toolkit .*1\.0\.0 +update ▲/u);
+      expect(text).toMatch(/skills\/reviewer +2\.0\.0 +install ▲/u);
+      expect(text).not.toMatch(/steady.*▲/u);
+      expect(text).toContain(
+        "2 releases would use a project exception to the 24h minimum release age",
+      );
+      expect(text.match(/Normally eligible/gu)).toHaveLength(1);
+      expect(text.match(/toolkit/gu)).toHaveLength(1);
+      expect(text.match(/reviewer/gu)).toHaveLength(1);
+    }),
+  );
+
+  it("keeps distinct deadlines, scopes, windows and one-run overrides attributable without a ledger", () => {
+    const release = {
+      reason: "minimum-release-age",
+      candidateVersion: "2.0.0",
+      publishedAt: "2026-09-21T16:44:17.865Z",
+      eligibleAt: "2026-09-22T16:44:17.865Z",
+      minimumReleaseAgeSeconds: 86_400,
+      admission: "proposed",
+      dependencyPath: [],
+    } as const;
+    const project = { ...release, bypassCause: "exclude", exemptionScope: "project" } as const;
+    const text = paintText(
+      releaseAgeDoc(undefined, {
+        releaseAgeBypasses: [
+          { ...project, target: FQN },
+          {
+            ...project,
+            target: "@acme/skills/later",
+            publishedAt: "2026-09-21T16:45:00Z",
+            eligibleAt: "2026-09-22T16:45:00Z",
+          },
+          { ...project, target: "@acme/skills/personal", exemptionScope: "user" },
+          {
+            ...project,
+            target: "@acme/skills/short",
+            minimumReleaseAgeSeconds: 3600,
+            publishedAt: "2026-09-22T15:44:17.865Z",
+          },
+          { ...release, target: "@acme/skills/once", bypassCause: "ignore-flag" },
+        ],
+      }),
+      { width: "unbounded", colors: false },
+    )
+      .join("\n")
+      .replaceAll(/\s+/gu, " ");
+    expect(text.match(/Normally eligible/gu)).toHaveLength(5);
+    expect(text).toContain(`16:44 UTC ${FQN} 2.0.0`);
+    expect(text).toContain("16:45 UTC @acme/skills/later 2.0.0");
+    expect(text).toContain("user exception to the 24h minimum release age");
+    expect(text).toContain("project exception to the 1h minimum release age");
+    expect(text).toContain("--ignore-release-age for this run");
+    expect(text).toContain("@acme/skills/once 2.0.0");
+  });
+
+  it("counts a release once in quiet output while retaining both routes and exact machine timestamps", () => {
+    const packs = ["@acme/packs/one", "@acme/packs/two"];
+    const result = makeOperationResult({
+      name: "Update",
+      description: Option.none(),
+      mode: "apply",
+      atomicity: { declared: "closure-atomic", applied: "closure-atomic" },
+      units: packs.map((id) => ({ id, label: id, state: "committed" })),
+      releaseAge: {
+        evaluatedAt: "2026-09-21T18:00:00Z",
+        holdbacks: [],
+        bypasses: packs.map((pack) => ({
+          packageKey: "private-source",
+          proposedBy: [pack],
+          reason: "minimum-release-age",
+          target: FQN,
+          dependencyPath: [pack, FQN],
+          candidateVersion: "2.0.0",
+          publishedAt: "2026-09-21T16:44:17.865Z",
+          eligibleAt: "2026-09-22T16:44:17.865Z",
+          minimumReleaseAgeSeconds: 86_400,
+          bypassCause: "exclude",
+          exemptionScope: "project",
+        })),
+      },
+    });
+    const paint = (verbosity: "quiet" | "verbose" | "normal") =>
+      paintText(operationDoc(result, { verbosity }), { width: "unbounded", colors: false }).join(
+        "\n",
+      );
+    for (const level of ["quiet", "normal"] as const) {
+      expect(paint(level)).toContain("1 release used a project exception");
+      expect(paint(level).match(/reviewer 2.0.0/gu)).toHaveLength(1);
+    }
+    const verbose = paint("verbose");
+    expect(verbose).toContain("project minimumReleaseAgeExclude");
+    for (const pack of packs)
+      expect(verbose).toContain(`${FQN} 2.0.0 (required by ${pack}), published`);
+    const machine = toPlanResult(result);
+    expect(machine.releaseAgeBypassCount).toBe(2);
+    expect(machine.releaseAgeBypasses).toMatchObject(
+      packs.map((pack) => ({
+        admission: "admitted",
+        dependencyPath: [pack, FQN],
+        eligibleAt: "2026-09-22T16:44:17.865Z",
+        publishedAt: "2026-09-21T16:44:17.865Z",
+      })),
+    );
+  });
 
   it.each(["failed", "rolled-back", "unchanged", "skipped", "interrupted"] as const)(
     "preserves exemption evidence without claiming admission for a %s Pack unit",

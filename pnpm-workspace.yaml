@@ -56,7 +56,7 @@ catalog:
   nx: 24.1.1
   packageurl-js: ^2.0.1
   prettier: ^3.10.2
-  semver: ^7.8.5
+  semver: ^7.8.6
   simple-git: ^4.0.1
   typescript: npm:@typescript/typescript6@^6.0.2
   typescript-eslint: ^8.71.2
@@ -89,5 +89,7 @@ overrides:
   glob@>=9.0.0 <14.0.6: 14.0.6
   minimatch@>=7.0.0 <11.0.10: 11.0.10
   handlebars@>=3.0.0 <4.7.10: 4.7.10
+  semver@>=6.0.0 <6.3.2: 6.3.2
+  semver@>=7.0.0 <7.8.6: 7.8.6
   # Compatible type consumers share the declared Node/Bun tooling cohort.
   "@types/node@": "catalog:"

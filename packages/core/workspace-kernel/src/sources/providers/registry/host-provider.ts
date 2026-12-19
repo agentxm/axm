@@ -689,8 +689,8 @@ export const createLocalRegistrySourceHostProvider = (
 /**
  * Creates a remote registry source host provider backed by a RegistryClient.
  *
- * All operations delegate to the underlying RemoteRegistryClient, which
- * returns errors for all operations (remote not yet supported).
+ * Discovery, resolution, and fetches delegate to the client's HTTPS
+ * operations against the registry endpoint.
  *
  * @experimental This API is unstable and may change without notice.
  */

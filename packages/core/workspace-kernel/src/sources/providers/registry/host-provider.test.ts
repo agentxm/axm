@@ -96,9 +96,6 @@ const makeFetchArchive = (files: Readonly<Record<string, string>>): Uint8Array =
   }
 };
 
-const notImplemented = () =>
-  Effect.fail(new RegistryOperationFailed({ category: "internal", detail: "not implemented" }));
-
 /** A RegistryClient whose only working operation is the supplied package read. */
 const packageClient = (
   getExtensionPackage: RegistryClient["getExtensionPackage"],
@@ -112,7 +109,7 @@ const packageClient = (
   validateExtensionAccessBatch: () =>
     Effect.die("Unexpected exact-access validation in source-provider test"),
   getExtensionPackage,
-  publishExtension: notImplemented,
+  publishExtension: () => Effect.die("Unexpected publish in source-provider test"),
   previewExtensionPublishes: (args) =>
     Effect.succeed({
       contract: PUBLICATION_SET_CONTRACT,
@@ -121,8 +118,9 @@ const packageClient = (
       candidates: [],
       packs: [],
     }),
-  getExtensionVisibility: notImplemented,
-  updateExtensionVisibility: notImplemented,
+  getExtensionVisibility: () => Effect.die("Unexpected visibility read in source-provider test"),
+  updateExtensionVisibility: () =>
+    Effect.die("Unexpected visibility update in source-provider test"),
   extensionExists: () => Effect.succeed({ exists: false }),
   discoverPackages: () => Effect.succeed({ results: [] }),
 });

@@ -37,13 +37,11 @@ import {
   sourceResolutionFailureCategory,
   resolveSource,
   type RegistryLookupProbe,
-  type SourceResolutionFailure,
 } from "@agentxm/workspace-kernel/sources";
 import { installRefused, type OperationRefused } from "@agentxm/workspace-kernel/operations";
 import type { BoundRegistryLookup } from "./registry-source-resolution.js";
 import { resolveInstallSource, type LocatorInstallType } from "./source-routing.js";
 import {
-  sourceResolutionFailureDetail,
   sourceResolutionRefused,
   type ResolvedInstallRef,
   type ResolveInstallRequirements,
@@ -168,7 +166,7 @@ const MESSAGES: Record<
     readonly invalidSource: string;
     readonly notFound: string;
     readonly howToFix: (source: Source) => string;
-    readonly discoverFailure?: (source: Source, cause: SourceResolutionFailure) => string;
+    readonly discoverFailure?: (source: Source) => string;
   }
 > = {
   hook: {
@@ -205,11 +203,9 @@ const MESSAGES: Record<
         : source.type === "local"
           ? "Verify the source path contains subagent packages with subagent.json and its referenced files."
           : "Verify the source contains subagent packages with subagent.json and its referenced files.",
-    discoverFailure: (source, cause) =>
+    discoverFailure: (source) =>
       source.type === "registry"
-        ? sourceResolutionFailureDetail(cause).includes("not implemented")
-          ? "Remote registry discovery is not yet supported for HTTP(S) sources. Use a file:// registry source, or install from github:owner/repo."
-          : "Verify the configured registry is reachable and contains the requested owner/subagent."
+        ? "Verify the configured registry is reachable and contains the requested owner/subagent."
         : source.type === "local"
           ? "Verify the source path contains subagent packages with subagent.json and its referenced files."
           : "Verify the source is reachable and contains valid subagent directories.",
@@ -390,7 +386,7 @@ export const discoverSourceRefs = (type: SourceInstallType, request: ParsedInsta
       .pipe(
         Effect.mapError((cause) => {
           if (cause._tag === "ConfigError") return cause;
-          const hint = MESSAGES[type].discoverFailure?.(request.source, cause);
+          const hint = MESSAGES[type].discoverFailure?.(request.source);
           return sourceResolutionRefused(cause, hint === undefined ? [] : [{ description: hint }]);
         }),
       );

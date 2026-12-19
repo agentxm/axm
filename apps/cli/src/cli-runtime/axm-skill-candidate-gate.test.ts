@@ -21,7 +21,6 @@ import { describe, expect, it } from "@effect/vitest";
 import { strToU8, zipSync } from "fflate";
 
 import {
-  RegistryOperationFailed,
   type RegistryClient,
   type RegistryExtensionManifest,
   type GetExtensionsByOwnerResponse,
@@ -110,13 +109,7 @@ const createMockClient = (overrides?: Partial<RegistryClient>): RegistryClient =
   ownerExists: () => Effect.succeed({ exists: false }),
   getExtensionIndex: () => Effect.succeed(Option.none()),
   getExactExtensionVersion: () => Effect.succeed(Option.none()),
-  getExtensionPackage: () =>
-    Effect.fail(
-      new RegistryOperationFailed({
-        category: "internal",
-        detail: "not implemented",
-      }),
-    ),
+  getExtensionPackage: () => Effect.die("Unexpected package read in built-in skill candidate test"),
   publishExtension: (args) =>
     Effect.succeed({
       published: true,
@@ -140,19 +133,9 @@ const createMockClient = (overrides?: Partial<RegistryClient>): RegistryClient =
       packs: [],
     }),
   getExtensionVisibility: () =>
-    Effect.fail(
-      new RegistryOperationFailed({
-        category: "internal",
-        detail: "not implemented",
-      }),
-    ),
+    Effect.die("Unexpected visibility read in built-in skill candidate test"),
   updateExtensionVisibility: () =>
-    Effect.fail(
-      new RegistryOperationFailed({
-        category: "internal",
-        detail: "not implemented",
-      }),
-    ),
+    Effect.die("Unexpected visibility update in built-in skill candidate test"),
   extensionExists: () => Effect.succeed({ exists: false }),
   discoverPackages: () => Effect.succeed({ results: [] }),
   ...overrides,

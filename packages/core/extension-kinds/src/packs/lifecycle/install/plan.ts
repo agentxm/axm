@@ -16,7 +16,6 @@ import {
   installProjectionOptions,
   prepareInstructionProjection,
   prepareHookProjection,
-  sourceResolutionFailureDetail,
   sourceResolutionRefused,
   type InstallStepRequirements,
   type ResolveInstallRequirements,
@@ -96,8 +95,6 @@ import {
 import {
   SourceHostProviders,
   resolveSource,
-  sourceResolutionFailureCategory,
-  type SourceResolutionFailure,
   formatRegistryProbe,
   parseRegistryInstallTarget,
   registryLoginSuggestions,
@@ -194,14 +191,6 @@ export const discoverPackRefs: (
     );
   return refs.filter((ref): ref is PackRef => ref.type === "pack");
 });
-
-const isRemoteReadNotImplemented = (error: SourceResolutionFailure): boolean => {
-  const detail = sourceResolutionFailureDetail(error);
-  return detail.includes("not implemented") || detail.includes("not yet supported");
-};
-
-const summarizeLookupFailure = (error: SourceResolutionFailure): string =>
-  `${sourceResolutionFailureDetail(error)} (${sourceResolutionFailureCategory(error)})`;
 
 /**
  * Whether another local name in `graph` shares the MCP connection's source,
@@ -392,11 +381,7 @@ export const resolvePackSourceRequest: (
     };
   });
 
-/**
- * Find the pack. When the first host cannot answer because remote reads are
- * unsupported, every configured `file://` registry is consulted in turn, and
- * every probe is recorded so the operator can see what was tried.
- */
+/** Find the pack in the requested registry and record the host that answered. */
 const discoverRegistryPack = Effect.fnUntraced(function* (
   request: PackSourceRequest & { readonly source: RegistrySource },
 ) {
@@ -410,106 +395,22 @@ const discoverRegistryPack = Effect.fnUntraced(function* (
   }
   const owner = request.owner.value;
   const packName = request.packName.value;
-  const findWith = (candidate: RegistrySource) =>
-    sources.find(candidate, {
+  const refs = yield* sources
+    .find(request.source, {
       names: [packName],
       type: "pack",
       owner: Option.some(owner),
       versionRange: request.versionRange,
-    });
-  const probes: Array<RegistryLookupProbe> = [];
-  const probedEndpoints: Array<RegistryEndpoint> = [request.source.location];
-
-  const initialResult = yield* findWith(request.source).pipe(Effect.result);
-  if (initialResult._tag === "Failure" && initialResult.failure._tag === "ConfigError") {
-    return yield* Effect.fail(initialResult.failure);
-  }
-  probes.push(
-    initialResult._tag === "Success"
-      ? {
-          location: request.source.location.href,
-          outcome: initialResult.success.length > 0 ? "matched" : "not-found",
-          reason: Option.none(),
-        }
-      : {
-          location: request.source.location.href,
-          outcome: "error",
-          reason: Option.some(summarizeLookupFailure(initialResult.failure)),
-        },
-  );
-
-  let resolvedRefs: ReadonlyArray<PackRef> | undefined;
-  let resolvedSource: RegistrySource = request.source;
-
-  if (initialResult._tag === "Success" && initialResult.success.length > 0) {
-    resolvedRefs = initialResult.success.filter((ref): ref is PackRef => ref.type === "pack");
-  } else if (
-    initialResult._tag === "Failure" &&
-    isRemoteReadNotImplemented(initialResult.failure)
-  ) {
-    const registryHosts = yield* settings.registrySourceHosts.pipe(
+    })
+    .pipe(
       Effect.mapError((cause) =>
-        installRefused({
-          category: "internal",
-          detail: "Configured registry hosts could not be read",
-          cause,
-        }),
+        cause._tag === "ConfigError"
+          ? cause
+          : sourceResolutionRefused(cause, [
+              { description: "Verify the pack name and registry configuration." },
+            ]),
       ),
     );
-    const fallbackSources = registryHosts
-      .filter((host) => host.location.transport === "file")
-      .map(
-        (host) =>
-          ({
-            type: "registry" as const,
-            name: host.name,
-            location: host.location,
-            owner: Option.some(owner),
-          }) satisfies RegistrySource,
-      );
-
-    for (const fallbackSource of fallbackSources) {
-      if (sameRegistryEndpoint(fallbackSource.location, request.source.location)) continue;
-      probedEndpoints.push(fallbackSource.location);
-      const fallbackResult = yield* findWith(fallbackSource).pipe(Effect.result);
-      probes.push(
-        fallbackResult._tag === "Success"
-          ? {
-              location: fallbackSource.location.href,
-              outcome: fallbackResult.success.length > 0 ? "matched" : "not-found",
-              reason: Option.none(),
-            }
-          : {
-              location: fallbackSource.location.href,
-              outcome: "error",
-              reason: Option.some(summarizeLookupFailure(fallbackResult.failure)),
-            },
-      );
-      if (fallbackResult._tag === "Success" && fallbackResult.success.length > 0) {
-        resolvedRefs = fallbackResult.success.filter((ref): ref is PackRef => ref.type === "pack");
-        resolvedSource = fallbackSource;
-        break;
-      }
-    }
-
-    if (resolvedRefs === undefined) {
-      return yield* installRefused({
-        category: "network",
-        detail: "Pack could not be fetched from registry",
-        suggestions: [
-          {
-            description:
-              "Remote registry discovery is not yet supported. Configure a file:// registry source or use a local registry source name.",
-          },
-        ],
-      });
-    }
-  } else if (initialResult._tag === "Failure") {
-    return yield* sourceResolutionRefused(initialResult.failure, [
-      { description: "Verify the pack name and registry configuration." },
-    ]);
-  }
-
   const registryHosts = yield* settings.registrySourceHosts.pipe(
     Effect.mapError((cause) =>
       installRefused({
@@ -520,9 +421,9 @@ const discoverRegistryPack = Effect.fnUntraced(function* (
     ),
   );
 
-  const ref = resolvedRefs?.[0];
+  const ref = refs.find((candidate): candidate is PackRef => candidate.type === "pack");
   if (ref === undefined) {
-    const loginSuggestions = yield* registryLoginSuggestions(probedEndpoints);
+    const loginSuggestions = yield* registryLoginSuggestions([request.source.location]);
     return yield* installRefused({
       category: "not_found",
       detail: `Pack "${packName}" not found in registry`,
@@ -535,8 +436,8 @@ const discoverRegistryPack = Effect.fnUntraced(function* (
 
   return {
     ref,
-    probes,
-    sourceLabel: formatRegistrySourceLabel({ source: resolvedSource, registryHosts }),
+    probes: [{ location: request.source.location.href, outcome: "matched", reason: Option.none() }],
+    sourceLabel: formatRegistrySourceLabel({ source: request.source, registryHosts }),
   };
 });
 

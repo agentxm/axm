@@ -503,7 +503,7 @@ and reporting entries of `@agentxm/test-reporting`.
 | `@agentxm/specification-metadata` | The executable-specification metadata contract shared across AgentXM repositories: specification, product-goal, execution-binding, and bound-evidence definitions, their decoders, and corpus conformance checks |
 | `@agentxm/test-support`           | Shared deterministic test-world adapters                                                                                                                                                                         |
 | `@agentxm/e2e-utils`              | Shared end-to-end utilities (`tools/e2e-utils`)                                                                                                                                                                  |
-| `@agentxm/test-reporting`         | The shared Vitest execution profile, per-file purpose labelling, and the JUnit, Allure, failure-summary, and specification-evidence reporters every Vitest suite runs under                                      |
+| `@agentxm/test-reporting`         | The shared Vitest execution profile, per-file purpose labelling, and the JUnit, failure-summary, and specification-evidence reporters every Vitest suite runs under                                              |
 | `@agentxm/workspace-conventions`  | Engineering conventions for Nx and pnpm TypeScript workspaces: the capability-boundary ESLint preset the root configuration composes                                                                             |
 
 `specification-metadata` and `workspace-conventions` ship with the release
@@ -802,7 +802,7 @@ than invoke a tool: Registry and telemetry contract synchronization and client
 generation; extension-type matrices, CLI help, schemas, and bundled-skill
 generation; cross-platform compilation and artifact verification; release
 metadata, checksums, assets, GitHub, and Homebrew workflows; CI change
-classification and container workflows; Allure report orchestration; and
+classification and container workflows; and
 specification selection, catalog generation, and verdict rendering.
 
 Nx Cloud remote caching, Nx Agents, the Vitest Atomizer, and task sandboxing

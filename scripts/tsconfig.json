@@ -4,6 +4,6 @@
     "noEmit": true,
     "types": ["bun"]
   },
-  "include": ["**/*.ts", "**/*.cts", "**/*.mts", "../allurerc.ts", "../benchmarks/**/*.ts"],
+  "include": ["**/*.ts", "**/*.cts", "**/*.mts", "../benchmarks/**/*.ts"],
   "references": []
 }

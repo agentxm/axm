@@ -67,7 +67,7 @@
         "toolchain"
       ],
       "options": {
-        "command": "eslint .pnpmfile.cjs allurerc.ts eslint.config.mjs benchmarks scripts --max-warnings=0",
+        "command": "eslint .pnpmfile.cjs eslint.config.mjs benchmarks scripts --max-warnings=0",
         "cwd": "."
       }
     },
@@ -86,7 +86,6 @@
       "dependsOn": ["^build"],
       "inputs": [
         "{workspaceRoot}/package.json",
-        "{workspaceRoot}/allurerc.ts",
         "{workspaceRoot}/benchmarks/**/*",
         "{workspaceRoot}/scripts/**/*",
         "sharedGlobals",
@@ -122,24 +121,6 @@
         "command": "bun scripts/bench.ts",
         "cwd": "."
       }
-    },
-    "allure-report": {
-      "executor": "nx:run-commands",
-      "cache": false,
-      "options": {
-        "commands": [
-          {
-            "command": "node -e \"require('node:fs').rmSync('test-results/allure-report', { recursive: true, force: true })\"",
-            "forwardAllArgs": false
-          },
-          {
-            "command": "pnpm exec allure generate"
-          }
-        ],
-        "parallel": false,
-        "cwd": "."
-      },
-      "outputs": ["{workspaceRoot}/test-results/allure-report"]
     },
     "resolve-release-preparation-source": {
       "executor": "nx:run-commands",
@@ -345,7 +326,6 @@
             "@types/semver",
             "@typescript-eslint/parser",
             "@typescript/native",
-            "allure",
             "dependency-cruiser",
             "effect",
             "eslint",

@@ -1,4 +1,3 @@
-import * as os from "node:os";
 import { fileURLToPath } from "node:url";
 import type { InlineConfig } from "vitest/node";
 
@@ -67,22 +66,6 @@ export const makeTestReporting = ({
           project,
           suite,
           runtimeMode,
-        },
-      ],
-      [
-        reporterFile("allure-reporter.ts"),
-        {
-          environmentInfo: {
-            node_version: process.version,
-            os_architecture: os.arch(),
-            os_platform: os.platform(),
-            os_release: os.release(),
-          },
-          globalLabels: {
-            project,
-            repository: "axm",
-          },
-          resultsDir: `${outputDirectory}allure-results`,
         },
       ],
       // Last, so a failing run ends with what failed rather than with a report path.

@@ -422,23 +422,6 @@ jobs:
             pnpm exec nx affected -t test --nxBail --exclude="$SOURCE_EXCLUDE" -- --shard="$SOURCE_SHARD"
           fi
 
-      - name: Select verification reporting scope
-        id: report-scope
-        if: always() && steps.verify.outcome != 'skipped'
-        env:
-          SOURCE_PARTITION: ${{ matrix.partition }}
-          # These suites run under node:test and write no Allure results, so
-          # selecting them alone must not make report generation expect any.
-          UNREPORTED_TEST_PROJECTS: architecture,workspace-conventions
-        run: |
-          selected_test_projects="$(pnpm exec nx show projects --affected --withTarget=test --exclude="$SOURCE_EXCLUDE,$UNREPORTED_TEST_PROJECTS" --base="$NX_BASE" --head="$NX_HEAD" --json)"
-          selected_e2e_projects='[]'
-          if [[ "$SOURCE_PARTITION" == 'remaining-projects' ]]; then
-            selected_e2e_projects="$(pnpm exec nx show projects --affected --withTarget=e2e --exclude=cli-e2e --base="$NX_BASE" --head="$NX_HEAD" --json)"
-          fi
-          selected="$(jq -nr --argjson source "$selected_test_projects" --argjson e2e "$selected_e2e_projects" '[ $source, $e2e ] | if all(.[]; type == "array" and all(.[]; type == "string")) then any(.[]; length > 0) else error("Nx must return selected test projects") end')"
-          printf 'selected=%s\n' "$selected" >> "$GITHUB_OUTPUT"
-
       - name: Verify installable artifacts
         id: artifacts
         if: matrix.partition == 'remaining-projects'
@@ -453,11 +436,6 @@ jobs:
           NX_PROFILE: test-results/nx-e2e-profile.json
         run: pnpm exec nx affected -t e2e --exclude=cli-e2e --nxBail --parallel=1
 
-      - name: Generate verification report
-        id: report
-        if: always() && steps.verify.outcome != 'skipped' && steps.report-scope.outputs.selected == 'true'
-        run: pnpm exec nx run axm:allure-report
-
       - name: Publish verification summary
         if: always()
         env:
@@ -467,9 +445,7 @@ jobs:
           VERIFY_OUTCOME: ${{ steps.verify.outcome }}
           ARTIFACT_OUTCOME: ${{ steps.artifacts.outcome }}
           E2E_OUTCOME: ${{ steps.e2e.outcome }}
-          REPORT_OUTCOME: ${{ steps.report.outcome }}
           SOURCE_PARTITION: ${{ matrix.partition }}
-          TESTS_SELECTED: ${{ steps.report-scope.outputs.selected }}
         run: |
           cache_status() {
             case "$1" in
@@ -493,16 +469,14 @@ jobs:
             echo "| Frozen dependencies | ${INSTALL_OUTCOME:-not-run} |"
             echo "| Affected source | ${VERIFY_OUTCOME:-not-run} |"
             echo "| Source partition | $SOURCE_PARTITION |"
-            echo "| Test projects selected | ${TESTS_SELECTED:-not-run} |"
             echo "| Installable artifacts | ${ARTIFACT_OUTCOME:-not-run} |"
             echo "| Remaining E2E | ${E2E_OUTCOME:-not-run} |"
-            echo "| Report generation | ${REPORT_OUTCOME:-not-run} |"
             echo "| pnpm cache | $(cache_status "$PNPM_CACHE_HIT") ($(cache_size "$PNPM_CACHE_PATH")) |"
             echo "| Concurrency | Nx $NX_PARALLEL; Vitest $VITEST_MAX_WORKERS |"
             echo "| Affected base | $NX_BASE |"
             echo "| Verified head | $NX_HEAD |"
             echo
-            echo 'Step durations separate setup, source, artifacts, E2E, and reporting.'
+            echo 'Step durations separate setup, source, artifacts, and E2E.'
             echo "Completed Nx invocations retain timing/cache profiles in test-results-pr-$SOURCE_PARTITION: nx-source-profile.json, nx-artifacts-profile.json, and nx-e2e-profile.json."
             echo 'Each profile covers its final Nx command in this partition.'
           } >> "$GITHUB_STEP_SUMMARY"
@@ -513,15 +487,6 @@ jobs:
         with:
           name: test-results-pr-${{ matrix.partition }}
           path: test-results/
-          if-no-files-found: ignore
-          retention-days: 14
-
-      - name: Upload Allure report
-        if: always() && steps.report.outcome != 'skipped'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: allure-report-pr-${{ matrix.partition }}
-          path: test-results/allure-report/
           if-no-files-found: ignore
           retention-days: 14
 
@@ -606,17 +571,12 @@ jobs:
         id: verify
         run: |
           if [[ -z "$SOURCE_SHARD" ]]; then
-            pnpm run ci:workspace:report --exclude="$SOURCE_EXCLUDE"
+            pnpm run ci:workspace --exclude="$SOURCE_EXCLUDE"
           else
-            # Wrap the whole partition so clearing reports cannot erase policy evidence.
-            # The child shell expands these exported workflow variables.
-            # shellcheck disable=SC2016
-            scripts/with-allure-report.sh bash -euo pipefail -c '
-              if [[ "$SOURCE_SHARD" == "1/2" ]]; then
-                pnpm exec nx run-many -t lint typecheck build verify-source-hygiene lint-bundled-skill test:policy-coverage verify-artifacts --nxBail --exclude="$SOURCE_EXCLUDE"
-              fi
-              pnpm exec nx run-many -t test --nxBail --exclude="$SOURCE_EXCLUDE" -- --shard="$SOURCE_SHARD"
-            '
+            if [[ "$SOURCE_SHARD" == "1/2" ]]; then
+              pnpm exec nx run-many -t lint typecheck build verify-source-hygiene lint-bundled-skill test:policy-coverage verify-artifacts --nxBail --exclude="$SOURCE_EXCLUDE"
+            fi
+            pnpm exec nx run-many -t test --nxBail --exclude="$SOURCE_EXCLUDE" -- --shard="$SOURCE_SHARD"
           fi
 
       - name: Publish workspace verification summary
@@ -643,15 +603,6 @@ jobs:
         with:
           name: test-results-main-workspace-${{ matrix.partition }}
           path: test-results/
-          if-no-files-found: ignore
-          retention-days: 14
-
-      - name: Upload Allure report
-        if: always() && steps.verify.outcome != 'skipped'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: allure-report-main-workspace-${{ matrix.partition }}
-          path: test-results/allure-report/
           if-no-files-found: ignore
           retention-days: 14
 
@@ -736,7 +687,7 @@ jobs:
         if: env.PARTITION_SELECTED == 'true'
         env:
           AXM_E2E_COMMAND: ${{ matrix.command }}
-        run: scripts/with-allure-report.sh bash -lc "$AXM_E2E_COMMAND"
+        run: bash -lc "$AXM_E2E_COMMAND"
 
       - name: Publish E2E verification summary
         if: always()
@@ -760,15 +711,6 @@ jobs:
         with:
           name: test-results-e2e-${{ matrix.id }}
           path: test-results/
-          if-no-files-found: ignore
-          retention-days: 14
-
-      - name: Upload Allure report
-        if: always() && steps.verify.outcome != 'skipped'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: allure-report-e2e-${{ matrix.id }}
-          path: test-results/allure-report/
           if-no-files-found: ignore
           retention-days: 14
 
@@ -824,10 +766,6 @@ jobs:
       - name: Verify published-package launcher isolation
         run: pnpm exec nx run axm:test --args="verify-installed-package.test.ts" --outputStyle=static
 
-      - name: Generate Windows Allure report
-        if: always()
-        run: pnpm exec nx run axm:allure-report --outputStyle=static
-
       - name: Upload Windows diagnostics
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -836,15 +774,6 @@ jobs:
           path: |
             test-results/workspace-windows/
             test-results/cli-e2e-windows/
-          if-no-files-found: ignore
-          retention-days: 14
-
-      - name: Upload Windows Allure report
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: allure-report-windows-workspace-${{ github.sha }}
-          path: test-results/allure-report/
           if-no-files-found: ignore
           retention-days: 14
 
@@ -1004,19 +933,6 @@ jobs:
       - name: Verify physical boundary exclusion on macOS
         if: runner.os == 'macOS'
         run: pnpm exec nx run workspace-kernel:test --outputStyle=static --args='src/settlement/authorities-refuse-overlapping-physical-boundaries.spec.ts --testTimeout=30000'
-
-      - name: Generate Allure report
-        if: always()
-        run: pnpm exec nx run axm:allure-report --outputStyle=static
-
-      - name: Upload Allure report
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: allure-report-binary-${{ matrix.binary_name }}-${{ github.sha }}
-          path: test-results/allure-report/
-          if-no-files-found: ignore
-          retention-days: 14
 
       - name: Verify embedded version and record finalized executable identity
         if: needs.classify.outputs.release-artifacts == 'true'

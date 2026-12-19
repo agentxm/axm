@@ -107,7 +107,7 @@ established that specifications own AXM requirements.
   requirement change to review, and a body-only change renders as evidence
   maintenance that tooling did not review for meaning
   ([Colocated specifications](colocated-specifications.md)).
-- The Allure adapter and catalog generator validate metadata through the
+- The shared test purpose setup and catalog generator validate metadata through the
   shared decoders; a specification that does not satisfy the contract fails
   to load.
 - A change to the contract is a change to a published cohort package and

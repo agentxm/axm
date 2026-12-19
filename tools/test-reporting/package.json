@@ -17,8 +17,6 @@
   "dependencies": {
     "@agentxm/specification-metadata": "workspace:*",
     "@nx/devkit": "catalog:",
-    "allure-js-commons": "catalog:",
-    "allure-vitest": "catalog:",
     "effect": "catalog:",
     "nx": "catalog:",
     "vitest": "catalog:"

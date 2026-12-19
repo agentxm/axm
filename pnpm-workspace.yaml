@@ -39,9 +39,6 @@ catalog:
   # Held at 7.0.2 until microsoft/TypeScript#65601 (TS2883 on symlinked
   # workspace packages) is fixed in a 7.1 release.
   "@typescript/native": npm:typescript@7.0.2
-  allure: ^3.33.0
-  allure-js-commons: ^3.14.0
-  allure-vitest: ^3.14.0
   effect: 4.2.1
   eslint: ^10.13.0
   execa: ^10.1.1

@@ -217,19 +217,13 @@ Each runner keeps one Nx task and two Vitest workers. Sharding changes schedulin
 not the selected tests or required outcomes: every partition must succeed for
 Required CI. CLI flags participate in Nx task identity, so a shard cannot reuse
 an unsharded test verdict. Results remain in separately named artifacts to
-preserve each shard's JUnit, Allure, and specification receipts without filename
+preserve each shard's JUnit and specification receipts without filename
 collisions. Required CI also retains them together in the `verification-evidence`
 artifact, preserving those directories. Local workflows remain complete by default; an explicit `--exclude`
 selects the final Nx phase for partition reproduction, and the owning test target
 accepts Vitest's native `--shard` argument.
 
-Each proposed-change partition starts with empty test results. Native Nx
-selection identifies whether source tests or remaining E2E tests are expected.
-The `architecture` and `workspace-conventions` suites run under `node:test`,
-write no Allure results, and are left out of that selection.
-A partition with no selected tests skips report generation; a selected partition
-uses the fresh `axm:allure-report` target after execution, including a source
-failure. Missing results still fail reporting for selected tests. Artifact
+Each proposed-change partition starts with empty test results. Artifact
 verification and other projects' E2E targets run once in the remaining-projects
 partition. Main, scheduled, and recovery verification apply the same source
 partitioning to the full workspace. Locally, `verify:pr` remains the complete
@@ -455,23 +449,6 @@ targets remain non-cacheable, while their deterministic compiled-artifact
 prerequisites may be restored. Main E2E runs as two native Vitest shards plus a
 separate binary/install partition with isolated reports.
 
-Each Vitest invocation replaces its suite's Allure results when the reporter
-initializes. Allure's native reporter otherwise appends files, which would let Nx
-cache results from earlier invocations alongside current tests. Configuration
-discovery does not remove results; sibling suites keep their own output ownership.
-
-The `ci:workspace:report` host workflow starts with an empty generated
-`test-results` directory. Nx then restores selected cached suite outputs or executes their
-targets. [Allure's native `run` command](https://allurereport.org/docs/v3/generate-report/)
-collects those outputs, generates the report even when verification fails, and
-preserves the command's failure status. Clearing outputs is necessary because
-native `run` ignores initially existing files: a cache hit whose outputs are
-already present would otherwise produce an empty report. Results from unselected
-suites are excluded. This clears generated evidence, not the Nx task cache.
-Direct `axm:allure-report` replaces its generated report directory and remains a
-diagnostic view of the results present on disk. It does not claim a new execution
-or a complete verification workflow.
-
 `generate:check` reads the resolved project graph once, follows local generator
 dependencies, and scopes comparison to their declared outputs, which Nx's own
 output interpolation resolves. Ownership stays explicit: a generate target that
@@ -570,7 +547,6 @@ launchers, and host adapters. These boundaries are intentional:
 | `axm` and `axm:local`                                           | Launch the source CLI, optionally against an external workspace                                                                 |
 | `classify:ci`, `resolve:release-source`, `check:commit-history` | Run before workspace dependencies exist; their host jobs lower `verifyDepsBeforeRun` to `warn` only for these source-only tasks |
 | `test:spec`                                                     | Resolve an exact subject, then invoke the target that owns the evidence                                                         |
-| `ci:workspace:report` through `scripts/with-allure-report.sh`   | Generate evidence even when the preceding gate fails; an Nx dependent would be skipped                                          |
 | `verify:integration`                                            | Verify the exact Git candidate and remote base before updating main                                                             |
 | release workflow platform steps                                 | Hold credentials, GitHub release state, and platform matrices outside Nx                                                        |
 
@@ -602,10 +578,10 @@ artifacts; installed and published consumers retain the artifact boundary.
 
 ## Gaps
 
-| Gap                                                                          | Current risk                                                              | Retirement condition                                                                                                               |
-| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Cached Allure and JUnit results preserve the originating host and timestamps | A restored report can be mistaken for a current execution                 | Reports carry execution and replay provenance, or evidence-producing tasks run fresh                                               |
-| Root workflow names overlap (`ci`, `ci:workspace`, `verify:*`)               | Callers must translate among similar gates and their membership can drift | One deterministic repository gate and one affected form own source verification; host workflows compose explicit external evidence |
+| Gap                                                               | Current risk                                                              | Retirement condition                                                                                                               |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Cached JUnit results preserve the originating host and timestamps | A restored report can be mistaken for a current execution                 | Reports carry execution and replay provenance, or evidence-producing tasks run fresh                                               |
+| Root workflow names overlap (`ci`, `ci:workspace`, `verify:*`)    | Callers must translate among similar gates and their membership can drift | One deterministic repository gate and one affected form own source verification; host workflows compose explicit external evidence |
 
 ## Enforcement
 

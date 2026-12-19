@@ -50,7 +50,7 @@ Each retired authority class has one named destination:
 | Normative statements in prose     | Executable specifications; prose keeps explanation and links specification identities                 |
 | Architecture decisions            | `architecture/decisions/` records; each enforceable consequence is a specification                    |
 | Package-oriented functional tests | Product-shaped specifications; remaining tests are classified internal, tooling, or boundary evidence |
-| Execution results                 | CI, JUnit, Allure, and the generated specification catalog                                            |
+| Execution results                 | CI, JUnit, and the generated specification catalog                                                    |
 
 Where a requirement lives is not part of this decision. A specification is
 located beside the source it governs and addressed by a stable identity

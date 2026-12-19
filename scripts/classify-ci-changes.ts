@@ -99,7 +99,6 @@ export const knownRootFiles: readonly string[] = [
   "CHANGELOG.md",
   "CONTRIBUTING.md",
   "LICENSE",
-  "allurerc.ts",
   "eslint.config.mjs",
   "mise.toml",
   "nx.json",

@@ -53,7 +53,7 @@ catalog can read it without executing tests.
 - `role` is `experience` for behavior meaningful while a person or agent
   completes a product task, `interface` for a public machine-consumable
   contract, or `supporting` for a subordinate system or engineering
-  obligation. The catalog and Allure hierarchy present them as Product
+  obligation. The catalog presents them as Product
   behavior, Programmatic interfaces, and Supporting system behavior. Native
   test names carry the reportable scenarios beneath each requirement.
 - Declare lineage, assumptions, open questions, and evidence limitations.

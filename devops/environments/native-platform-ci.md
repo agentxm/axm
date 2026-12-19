@@ -45,8 +45,7 @@ JSON/JSONC/TOML/YAML writers, lock refresh, and transactional recovery from an
 injected filesystem failure. Both suites assert that they are running on
 Windows; they never convert a substrate mismatch into a skip.
 
-The workflow owns its timeout and worker limits and retains JUnit diagnostics
-and Allure report artifacts;
+The workflow owns its timeout and worker limits and retains JUnit diagnostics;
 [CI artifact upload paths](../../.github/workflows/ci.yml) own the current
 allowlist. Do not broaden uploads to process environments or workspace configuration
 values.

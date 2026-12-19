@@ -5,13 +5,10 @@
  * or `test` — from its filename, and the label travels with every test into
  * the execution receipt so a specification that ran without this setup never
  * counts as specification evidence. A specification file must export a valid
- * `specification` constant; its metadata joins the native results as Allure
- * labels. Spec files stay plain Vitest / @effect/vitest suites; nothing here
+ * `specification` constant; it is decoded here so invalid metadata fails the
+ * file. Spec files stay plain Vitest / @effect/vitest suites; nothing here
  * controls how they are authored.
  */
-import "allure-vitest/setup";
-
-import { epic, feature, label, labels, story } from "allure-js-commons";
 import { beforeEach } from "vitest";
 
 import { classifyTestPurpose } from "./test-purpose.js";
@@ -20,13 +17,6 @@ import { classifyTestPurpose } from "./test-purpose.js";
 // module type rather than a static import.
 type SpecificationContract = typeof import("@agentxm/specification-metadata");
 type SpecificationMetadata = SpecificationContract["SpecificationMetadataSchema"]["Type"];
-type SpecificationRole = SpecificationMetadata["role"];
-
-const ROLE_DISPLAY: Readonly<Record<SpecificationRole, string>> = {
-  experience: "Product behavior",
-  interface: "Programmatic interfaces",
-  supporting: "Supporting system behavior",
-};
 
 const readSpecificationMetadata = async (
   filepath: string,
@@ -58,25 +48,8 @@ beforeEach(async (context) => {
   const filepath = context.task.file.filepath;
   const purpose = classifyTestPurpose(filepath);
   Object.assign(context.task.meta, { purpose });
-  await label("purpose", purpose);
   if (purpose !== "specification") return;
 
   const moduleExports: unknown = await import(filepath);
-  const specification = await readSpecificationMetadata(filepath, moduleExports);
-
-  await label("requirement", specification.requirement);
-  await label("requirement-class", specification.class);
-  await label("requirement-role", specification.role);
-  await label("boundary", specification.boundary ?? "memory");
-  await label("selection", specification.selection ?? "per-change");
-  if (specification.characteristic !== undefined) {
-    await label("characteristic", specification.characteristic);
-  }
-  await labels(
-    ...specification.goals.map((goal) => ({ name: "product-goal", value: goal })),
-    ...specification.methods.map((method) => ({ name: "method", value: method })),
-  );
-  await epic(ROLE_DISPLAY[specification.role]);
-  await feature(specification.goals[0]);
-  await story(specification.title);
+  await readSpecificationMetadata(filepath, moduleExports);
 });

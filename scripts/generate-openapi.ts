@@ -5,6 +5,7 @@ import * as Console from "effect/Console";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as ChildProcess from "effect/process/ChildProcess";
@@ -52,6 +53,77 @@ const adaptRegistryClient = Effect.fnUntraced(function* (source: string) {
   )}`;
 });
 
+// The CLI consumes only telemetry intake. The snapshot stays the whole published
+// contract; generation selects the consumed operations and the schemas they reach.
+const telemetryOperations: ReadonlySet<string> = new Set(["Events.ingest", "Errors.ingest"]);
+
+const OpenApiDocument = Schema.Struct({
+  paths: Schema.Record(Schema.String, Schema.Record(Schema.String, Schema.Unknown)),
+  components: Schema.Struct({ schemas: Schema.Record(Schema.String, Schema.Unknown) }),
+});
+const OperationId = Schema.Struct({ operationId: Schema.String });
+const decodeOperationId = Schema.decodeUnknownOption(OperationId);
+
+const pointer = (...segments: ReadonlyArray<string>) =>
+  segments.map((segment) => `/${segment.replaceAll("~", "~0").replaceAll("/", "~1")}`).join("");
+
+const schemaRefs = (value: unknown): ReadonlyArray<string> => {
+  if (Array.isArray(value)) return value.flatMap(schemaRefs);
+  if (typeof value !== "object" || value === null) return [];
+  return Object.entries(value).flatMap(([key, child]) =>
+    key === "$ref" && typeof child === "string" && child.startsWith("#/components/schemas/")
+      ? [child.slice("#/components/schemas/".length)]
+      : schemaRefs(child),
+  );
+};
+
+/** A JSON patch that removes every unselected operation and every schema it alone reached. */
+const selectOperations = Effect.fnUntraced(function* (text: string, selected: ReadonlySet<string>) {
+  const document = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(OpenApiDocument))(text);
+  const removals: Array<{ readonly op: "remove"; readonly path: string }> = [];
+  const kept: Array<unknown> = [];
+  const found = new Set<string>();
+  for (const [route, item] of Object.entries(document.paths)) {
+    const operations = Object.entries(item).flatMap(([method, operation]) =>
+      Option.match(decodeOperationId(operation), {
+        onNone: () => [],
+        onSome: ({ operationId }) => [{ method, operation, operationId }],
+      }),
+    );
+    const unselected = operations.filter(({ operationId }) => !selected.has(operationId));
+    for (const { operation, operationId } of operations) {
+      if (selected.has(operationId)) {
+        found.add(operationId);
+        kept.push(operation);
+      }
+    }
+    const removed =
+      unselected.length === operations.length
+        ? [pointer("paths", route)]
+        : unselected.map(({ method }) => pointer("paths", route, method));
+    removals.push(...removed.map((path) => ({ op: "remove" as const, path })));
+  }
+  const missing = [...selected].filter((operationId) => !found.has(operationId));
+  if (missing.length > 0) {
+    return yield* new ClientGenerationFailed({
+      message: `The contract no longer declares ${missing.join(", ")}.`,
+    });
+  }
+  const reached = new Set<string>();
+  const pending = kept.flatMap(schemaRefs);
+  for (let name = pending.pop(); name !== undefined; name = pending.pop()) {
+    if (reached.has(name)) continue;
+    reached.add(name);
+    pending.push(...schemaRefs(document.components.schemas[name]));
+  }
+  for (const name of Object.keys(document.components.schemas)) {
+    if (!reached.has(name)) {
+      removals.push({ op: "remove", path: pointer("components", "schemas", name) });
+    }
+  }
+  return JSON.stringify(removals);
+});
+
 const generate = Effect.gen(function* () {
   const client = process.argv[2];
   if (client !== "registry" && client !== "telemetry") {
@@ -63,6 +135,15 @@ const generate = Effect.gen(function* () {
   const project = registry ? "packages/supporting/registry-client" : "apps/cli";
   const root = paths.resolve(import.meta.dirname, "..", project);
   const spec = `specs/${client}-openapi.json`;
+  const selection = registry
+    ? []
+    : [
+        "--patch",
+        yield* selectOperations(
+          yield* files.readFileString(paths.join(root, spec)),
+          telemetryOperations,
+        ),
+      ];
   const name = registry ? "RegistryClient" : "TelemetryClient";
   const target = `${registry ? "registry-client" : "cli"}:generate:${client}-client`;
   const output = paths.join(
@@ -80,9 +161,11 @@ const generate = Effect.gen(function* () {
     Schema.fromJsonString(Schema.Struct({ bin: Schema.Struct({ openapigen: Schema.String }) })),
   )(yield* files.readFileString(manifest));
   const generator = paths.resolve(paths.dirname(manifest), bin.openapigen);
-  const command = ChildProcess.make("node", [generator, "--spec", spec, "--name", name], {
-    cwd: root,
-  });
+  const command = ChildProcess.make(
+    "node",
+    [generator, "--spec", spec, "--name", name, ...selection],
+    { cwd: root },
+  );
   const { stdout, stderr } = yield* runVerificationCommand(command).pipe(
     Effect.timeout("30 seconds"),
   );
@@ -95,7 +178,9 @@ const generate = Effect.gen(function* () {
 
   const header = `/**
  * @generated by ${target} (openapigen)
- * Source:     ${project}/${spec}
+ * Source:     ${project}/${spec}${
+   registry ? "" : `\n * Operations: ${[...telemetryOperations].join(", ")}`
+ }
  * Regenerate: pnpm exec nx run ${target}
  * DO NOT EDIT - changes are overwritten on regeneration.
  */

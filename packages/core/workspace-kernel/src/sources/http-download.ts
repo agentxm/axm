@@ -1,9 +1,12 @@
 import { createHash } from "node:crypto";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as HttpClient from "effect/http/HttpClient";
 import * as Context from "effect/Context";
 import * as Stream from "effect/Stream";
+import { OperationRequestBudget } from "@agentxm/host-primitives";
 import { collectBufferedArchive } from "@agentxm/registry-client";
 import {
   ArtifactDigestSchema,
@@ -41,9 +44,13 @@ interface DownloadedHttpArtifact {
 }
 
 // Release every response before issuing another request, including unread redirect bodies.
-const readArtifactResponse = (client: HttpClient.HttpClient, url: URL, maxBytes?: number) =>
+const readArtifactResponse = (
+  client: HttpClient.HttpClient,
+  url: URL,
+  maxBytes?: number,
+  remainingBytes?: Ref.Ref<number>,
+) =>
   Effect.gen(function* () {
-    yield* validateArtifactUrl(url);
     const response = yield* HttpClient.withScope(client)
       .get(url)
       .pipe(
@@ -74,41 +81,74 @@ const readArtifactResponse = (client: HttpClient.HttpClient, url: URL, maxBytes?
         category: response.status === 404 ? "not_found" : "network",
         detail: `Artifact request returned HTTP ${response.status}`,
       });
+    if (response.status === 206 || response.headers["content-range"] !== undefined)
+      return yield* new SourceNetworkFailure({ detail: "Partial source artifact response" });
+    // Fetch exposes the decoded body. Content-Length describes the encoded representation.
+    const encoding = response.headers["content-encoding"]?.trim().toLowerCase();
     const length = Number(response.headers["content-length"]);
+    const expectedBytes = Number.isSafeInteger(length) && length >= 0 ? length : undefined;
     let receivedBytes = 0;
     const bytes = yield* collectBufferedArchive(
       response.stream.pipe(
         Stream.tap((chunk) =>
-          Effect.sync(() => {
+          Effect.gen(function* () {
             receivedBytes += chunk.byteLength;
+            // All workers debit the same allowance before the collector retains this chunk.
+            if (remainingBytes !== undefined) {
+              const left = yield* Ref.updateAndGet(remainingBytes, (n) => n - chunk.byteLength);
+              if (left < 0)
+                return yield* new SourceNotResolvable({
+                  category: "validation",
+                  detail: "HTTP file inventory exceeds the download byte limit",
+                });
+            }
           }),
         ),
       ),
       maxBytes,
-      Number.isSafeInteger(length) && length >= 0 ? length : undefined,
+      expectedBytes,
     ).pipe(
-      Effect.mapError(
-        (cause) =>
-          new SourceNetworkFailure({ detail: "Could not read bounded source artifact", cause }),
+      Effect.mapError((cause) =>
+        cause instanceof SourceNotResolvable
+          ? cause
+          : new SourceNetworkFailure({ detail: "Could not read bounded source artifact", cause }),
       ),
       Effect.ensuring(
         Effect.suspend(() => Effect.annotateCurrentSpan("axm.work.bytes", receivedBytes)),
       ),
       Effect.withSpan("axm.artifact.body", { attributes: { "axm.work.executed": 1 } }),
     );
+    if (
+      (encoding === undefined || encoding === "identity") &&
+      expectedBytes !== undefined &&
+      bytes.byteLength !== expectedBytes
+    )
+      return yield* new SourceNetworkFailure({
+        detail: "Source artifact length differs from Content-Length",
+      });
     return { bytes, contentType: response.headers["content-type"] };
   }).pipe(Effect.scoped);
 
 /** Follow bounded redirects without allowing a protocol downgrade; verify before consumption. */
 export const downloadHttpArtifact = (
   initial: URL,
-  options: { readonly digest?: ArtifactDigest; readonly maxBytes?: number } = {},
+  options: {
+    readonly digest?: ArtifactDigest;
+    readonly maxBytes?: number;
+    readonly remainingBytes?: Ref.Ref<number>;
+  } = {},
 ) =>
   Effect.gen(function* () {
     const client = yield* ArtifactHttpClient;
+    const budget = yield* Effect.serviceOption(OperationRequestBudget);
     let url = initial;
     for (let redirects = 0; redirects <= 10; redirects++) {
-      const result = yield* readArtifactResponse(client, url, options.maxBytes);
+      yield* validateArtifactUrl(url);
+      // The scope closes the body inside each permit, even for a redirect to another origin.
+      const attempt = readArtifactResponse(client, url, options.maxBytes, options.remainingBytes);
+      const result = yield* Option.isSome(budget)
+        ? budget.value.withAttempt(url.origin, attempt)
+        : attempt;
       if ("redirect" in result) {
         url = result.redirect;
         continue;

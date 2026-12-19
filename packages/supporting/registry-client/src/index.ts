@@ -24,7 +24,7 @@ export type {
   RegistryPublishWarning,
 } from "./client.js";
 
-export { RegistryRetryObservation, type RegistryRetryWait } from "./request-policy.js";
+export { RegistryRequestObservation, type RegistryRetryWait } from "./request-policy.js";
 export {
   OperationExtractionBudget,
   makeOperationExtractionBudget,

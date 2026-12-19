@@ -1,6 +1,7 @@
 import * as fs from "node:fs";
 import * as http from "node:http";
 import * as path from "node:path";
+import { zipSync } from "fflate";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -9,6 +10,7 @@ import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
+import { NetworkDisabled } from "@agentxm/host-primitives";
 import { preapprovedPlanExecution } from "@agentxm/workspace-kernel/planning/testing";
 import { makeAxmSkillCompatibilityPolicyLayer } from "@agentxm/cli-maintenance/official-skill/composition";
 import {
@@ -26,7 +28,7 @@ import {
 import { deriveOperationOutcome, previewPlanExecution } from "@agentxm/workspace-kernel/operations";
 import { applyInstall, installRequest } from "../../testing/install-world.js";
 import { makeLifecycleFixture } from "../testing.js";
-import { configuredUpdateRequest } from "./test-helpers.js";
+import { applyUpdate, configuredUpdateRequest, expectResolved } from "./test-helpers.js";
 import { UpdateExtensions } from "./update-extensions.js";
 
 const origin = "https://skills.example.test";
@@ -44,12 +46,13 @@ it.effect(
             (name) => [`${origin}/${name}/SKILL.md`, skill(name, "Published guidance.")] as const,
           ),
         );
-        const offers = [...payload.entries()].map(([url, bytes]) => ({
+        const individual = [...payload.entries()].map(([url, bytes]) => ({
           name: url.split("/").at(-2),
           type: "skill-md",
           url,
           digest: httpArtifactDigest(bytes),
         }));
+        let offers = individual;
         let legacy = false;
         const indexBytes = () =>
           encode(
@@ -96,6 +99,11 @@ it.effect(
         if (local === null || typeof local === "string")
           throw new Error("HTTP publisher fixture was not listening");
         const client = (yield* HttpClient.HttpClient).pipe(
+          HttpClient.mapRequestEffect((request) =>
+            Effect.map(NetworkDisabled, (offline) =>
+              offline ? HttpClientRequest.setHeader(request, "x-test-reader", "denied") : request,
+            ),
+          ),
           HttpClient.mapRequest((request) => {
             const url = new URL(request.url);
             if (url.origin !== origin) throw new Error("Unexpected HTTP publisher");
@@ -105,7 +113,7 @@ it.effect(
             );
           }),
         );
-        const workspace = yield* Effect.acquireRelease(
+        const publisherWorkspace = Effect.acquireRelease(
           Effect.sync(() =>
             makeLifecycleFixture({
               sources: "live",
@@ -116,17 +124,76 @@ it.effect(
           (fixture) => Effect.sync(() => fixture.cleanup()),
         );
         const prepare = UpdateExtensions.prepare(configuredUpdateRequest({ type: "skill" }));
-        yield* workspace.provide(
+        const installBoth = Effect.gen(function* () {
+          for (const name of ["review", "ship"]) {
+            yield* applyInstall(
+              installRequest({
+                type: "skill",
+                names: [name],
+                subject: { kind: "source", source: `${index}#skill=${name}` },
+              }),
+            );
+          }
+        });
+        const apply = WorkspaceState.withPreparationResources(
+          applyUpdate(configuredUpdateRequest({ type: "skill" })),
+        );
+
+        const shared = yield* publisherWorkspace;
+        yield* shared.provide(
           Effect.gen(function* () {
-            for (const name of ["review", "ship"]) {
-              yield* applyInstall(
-                installRequest({
-                  type: "skill",
-                  subject: { kind: "source", source: `${index}#skill=${name}` },
-                }),
+            // A shared artifact is acquired once, but each entry still selects its own component.
+            const archiveUrl = `${origin}/both.zip`;
+            const files = {
+              "review/SKILL.md": skill("review", "Review changes."),
+              "ship/SKILL.md": skill("ship", "Ship changes."),
+            };
+            const publish = (body: typeof files) => {
+              const archive = zipSync(body, { mtime: new Date(2000, 0, 1) });
+              payload.set(archiveUrl, archive);
+              offers = individual.map(({ name }) => ({
+                name,
+                type: "archive",
+                url: archiveUrl,
+                digest: httpArtifactDigest(archive),
+              }));
+              return archive;
+            };
+            publish({ ...files, "review/SKILL.md": skill("review", "Original.") });
+            yield* installBoth;
+            const archive = publish(files);
+            traffic.length = 0;
+            expect(expectResolved(yield* apply).units.map(({ state }) => state)).toEqual([
+              "committed",
+              "committed",
+            ]);
+            expect(traffic).toEqual([
+              { url: index, bytes: indexBytes().byteLength },
+              { url: archiveUrl, bytes: archive.byteLength },
+            ]);
+            for (const [relative, bytes] of Object.entries(files)) {
+              expect(fs.readFileSync(path.join(shared.root, ".claude/skills", relative))).toEqual(
+                Buffer.from(bytes),
               );
             }
             traffic.length = 0;
+            yield* prepare;
+            expect(traffic).toEqual([{ url: index, bytes: indexBytes().byteLength }]);
+          }),
+        );
+        offers = individual;
+        const workspace = yield* publisherWorkspace;
+        yield* workspace.provide(
+          Effect.gen(function* () {
+            yield* installBoth;
+            traffic.length = 0;
+            // An exact selection must not fetch or depend on an unrelated entry.
+            offers.push({
+              name: "unselected",
+              type: "skill-md",
+              url: `${origin}/unavailable/SKILL.md`,
+              digest: httpArtifactDigest(skill("unselected", "Missing")),
+            });
             const current = yield* prepare;
             if (current.outcome !== "planned") throw new Error(current.outcome);
             const preparedTraffic = [...traffic];
@@ -179,10 +246,16 @@ it.effect(
                   failure: { _tag: "SourceNotResolvable", category: "network" },
                 });
                 expect(yield* selectAbsent).toEqual([]);
+                const offline = yield* selectAbsent.pipe(
+                  Effect.provideService(NetworkDisabled, true),
+                  Effect.result,
+                );
+                expect(offline._tag).toBe("Failure");
               }),
             );
             expect(traffic).toEqual([
               { url: index, bytes: indexBytes().byteLength },
+              { url: index, bytes: 0 },
               { url: index, bytes: 0 },
             ]);
 
@@ -233,7 +306,8 @@ it.effect(
             payload.set(review, updated);
             traffic.length = 0;
             yield* prepare;
-            expect(traffic.filter(({ url }) => url === review)).toEqual([
+            expect(traffic).toEqual([
+              { url: index, bytes: indexBytes().byteLength },
               { url: review, bytes: updated.byteLength },
             ]);
 
@@ -273,6 +347,20 @@ it.effect(
               }),
             );
             expect(traffic).toEqual([{ url: index, bytes: indexBytes().byteLength }]);
+
+            changed.url = review;
+            changed.digest = httpArtifactDigest(updated);
+            payload.set(review, updated);
+            traffic.length = 0;
+            expect(expectResolved(yield* apply).units.map(({ state }) => state)).toEqual([
+              "committed",
+              "unchanged",
+            ]);
+            expect(traffic).toEqual([
+              { url: index, bytes: indexBytes().byteLength },
+              { url: review, bytes: updated.byteLength },
+            ]);
+            expect(fs.readFileSync(path.join(active, "SKILL.md"))).toEqual(Buffer.from(updated));
 
             legacy = true;
             const legacyFiles = ["review", "ship"].map((name) => {

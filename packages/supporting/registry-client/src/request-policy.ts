@@ -61,13 +61,18 @@ export interface RegistryRetryWait {
 }
 
 /** Optional operation-scoped observation for all policy-governed Registry requests. */
-export class RegistryRetryObservation extends Context.Service<
-  RegistryRetryObservation,
+export class RegistryRequestObservation extends Context.Service<
+  RegistryRequestObservation,
   {
+    /** One request, including its attempts, response decoding and retry waits. */
+    readonly observe: <A, E>(
+      purpose: RegistryRequestPurpose,
+      request: Effect.Effect<A, E>,
+    ) => Effect.Effect<A, E>;
     readonly waiting: (retry: RegistryRetryWait) => Effect.Effect<void>;
     readonly ended: (requestId: string) => Effect.Effect<void>;
   }
->()("@agentxm/registry-client/request-policy/RegistryRetryObservation") {}
+>()("@agentxm/registry-client/request-policy/RegistryRequestObservation") {}
 
 const DEFAULT_REGISTRY_REQUEST_POLICY: RegistryRequestPolicy = {
   requestTimeout: "10 seconds",
@@ -326,7 +331,7 @@ export const executeRegistryRequest = Effect.fnUntraced(function* <A, E>(
     onNone: () => completeAttempt,
     onSome: (service) => service.withAttempt(new URL(args.request.url).origin, completeAttempt),
   });
-  const retrySession = Option.match(yield* Effect.serviceOption(RegistryRetryObservation), {
+  const retrySession = Option.match(yield* Effect.serviceOption(RegistryRequestObservation), {
     onNone: () => undefined,
     onSome: (observer) => ({ observer, requestId: globalThis.crypto.randomUUID() }),
   });
@@ -389,7 +394,7 @@ export const executeRegistryRequest = Effect.fnUntraced(function* <A, E>(
     ? countedAttempt.pipe(Effect.retry(retrySchedule(policy, args.operation, onRetryWaiting)))
     : countedAttempt;
 
-  return yield* executed.pipe(
+  const request = executed.pipe(
     Effect.onExit((exit) => endRetryWait(exit)),
     Effect.timeout(policy.totalDeadline),
     Effect.catch((error) =>
@@ -455,4 +460,7 @@ export const executeRegistryRequest = Effect.fnUntraced(function* <A, E>(
       },
     }),
   );
+  return yield* retrySession === undefined
+    ? request
+    : retrySession.observer.observe(args.purpose ?? "other", request);
 });

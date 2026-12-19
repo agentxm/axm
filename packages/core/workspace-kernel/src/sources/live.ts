@@ -17,7 +17,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import { RegistryClientFactory } from "@agentxm/registry-client";
-import { fromFileLocation, isRelativeWithin } from "@agentxm/host-primitives";
+import { fromFileLocation, isRelativeWithin, NetworkDisabled } from "@agentxm/host-primitives";
 import type * as Scope from "effect/Scope";
 
 import {
@@ -225,16 +225,18 @@ export const SourceHostProvidersLive: Layer.Layer<
             source.kind === "index" &&
             (options.type === "skill" || options.type === "*")
           ) {
-            return httpOffers(
-              source.url.href,
-              discoverHttpOffers(source).pipe(
-                Effect.map(freezeWorkspaceValue),
-                Effect.provideService(ArtifactHttpClient, artifactClient),
+            return Effect.flatMap(NetworkDisabled, (offline) =>
+              httpOffers(
+                JSON.stringify([source.url.href, offline]),
+                discoverHttpOffers(source).pipe(
+                  Effect.map(freezeWorkspaceValue),
+                  Effect.provideService(ArtifactHttpClient, artifactClient),
+                ),
               ),
             ).pipe(
               Effect.flatMap((offers) =>
-                findHttpSource(source, options, { currentOffers: offers }).pipe(
-                  Effect.provide(depLayer),
+                findHttpSource(source, options, { currentOffers: offers, scratch: fs }).pipe(
+                  withObservedSourceFiles,
                 ),
               ),
             );

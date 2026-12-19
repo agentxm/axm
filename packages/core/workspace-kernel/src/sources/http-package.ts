@@ -1,17 +1,26 @@
-import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
+import * as SynchronizedRef from "effect/SynchronizedRef";
 import {
   ArtifactPathSchema,
   type ArtifactDigest,
   type HttpArtifactSnapshot,
 } from "@agentxm/extension-model/unstable/sources/http-artifact";
-import { MAX_ARCHIVE_ENTRIES, MAX_BUFFERED_ARCHIVE_BYTES } from "@agentxm/registry-client";
+import { OperationRequestBudget } from "@agentxm/host-primitives";
+import {
+  MAX_ARCHIVE_ENTRIES,
+  MAX_BUFFERED_ARCHIVE_BYTES,
+  withBufferedArchiveBudget,
+} from "@agentxm/registry-client";
 import { extractExternalArchive } from "../acquisition/index.js";
-import { downloadHttpArtifact } from "./http-download.js";
+import { makeThrottledUnitProgress } from "../operations/index.js";
+import { downloadHttpArtifact, validateArtifactUrl } from "./http-download.js";
 import { SourceNetworkFailure, SourceNotResolvable } from "./errors.js";
+
 /** A package offered directly or by a skill discovery index. */
 export interface HttpPackageOffer {
   readonly name: string;
@@ -26,7 +35,14 @@ export interface HttpPackageOffer {
 
 const invalid = (detail: string) => new SourceNotResolvable({ category: "validation", detail });
 
-const archiveFormat = (urls: ReadonlyArray<URL>, contentType: string | undefined) => {
+const archiveFormat = (
+  urls: ReadonlyArray<URL>,
+  contentType: string | undefined,
+  bytes: Uint8Array,
+) => {
+  // Some publishers describe the inner tar. Select one bounded decoder for the verified bytes.
+  if (bytes[0] === 0x1f && bytes[1] === 0x8b && bytes[2] === 0x08)
+    return Effect.succeed("tar.gz" as const);
   const mime = contentType?.split(";")[0]?.trim().toLowerCase();
   if (mime === "application/zip") return Effect.succeed("zip" as const);
   if (mime === "application/x-tar") return Effect.succeed("tar" as const);
@@ -46,15 +62,18 @@ const archiveFormat = (urls: ReadonlyArray<URL>, contentType: string | undefined
  * Validate the complete inventory before requesting files or writing package content.
  * Returns the decoded paths in input order so the caller stages exactly what was validated.
  */
-const validateFileInventory = (paths: ReadonlyArray<string | undefined>, maxEntries: number) =>
+const validateFileInventory = (artifacts: HttpPackageOffer["artifacts"], maxEntries: number) =>
   Effect.gen(function* () {
-    if (paths.length === 0 || paths.length > maxEntries)
+    if (artifacts.length === 0 || artifacts.length > maxEntries)
       return yield* invalid("HTTP file inventory exceeds the supported entry count");
     const seen = new Set<string>();
     const retained = new Map<string, string>();
-    const decoded: Array<typeof ArtifactPathSchema.Type> = [];
-    for (const item of paths) {
-      const path = yield* Schema.decodeUnknownEffect(ArtifactPathSchema)(item).pipe(
+    const decoded: Array<
+      HttpPackageOffer["artifacts"][number] & { path: typeof ArtifactPathSchema.Type }
+    > = [];
+    for (const item of artifacts) {
+      yield* validateArtifactUrl(item.url);
+      const path = yield* Schema.decodeUnknownEffect(ArtifactPathSchema)(item.path).pipe(
         Effect.mapError(() => invalid("HTTP file inventory contains an unsafe path")),
       );
       const segments = path.split("/");
@@ -73,9 +92,9 @@ const validateFileInventory = (paths: ReadonlyArray<string | undefined>, maxEntr
       const folded = path.normalize("NFC").toLocaleLowerCase("en-US");
       if (seen.has(folded)) return yield* invalid("HTTP file inventory contains duplicate paths");
       seen.add(folded);
-      decoded.push(path);
+      decoded.push({ ...item, path });
     }
-    if (!paths.includes("SKILL.md"))
+    if (!decoded.some((file) => file.path === "SKILL.md"))
       return yield* invalid("HTTP file inventory is missing SKILL.md");
     for (const file of seen) {
       const parts = file.split("/");
@@ -105,54 +124,92 @@ const scratchDirectory = Effect.gen(function* () {
   );
 });
 
+/** Replays use their accepted format even if the publisher has changed the media type. */
+const stageArtifact = Effect.fnUntraced(function* (
+  directory: string,
+  artifact: HttpPackageOffer["artifacts"][number],
+  format: Exclude<HttpArtifactSnapshot["format"], "files"> | "archive",
+  maxEntries: number,
+  maxBytes: number,
+) {
+  const downloaded = yield* downloadHttpArtifact(artifact.url, {
+    ...(artifact.digest === undefined ? {} : { digest: artifact.digest }),
+    maxBytes,
+  });
+  const selected =
+    format === "archive"
+      ? yield* archiveFormat(
+          [artifact.url, downloaded.url],
+          downloaded.contentType,
+          downloaded.bytes,
+        )
+      : format;
+  if (selected === "skill-md") yield* writeArtifact(directory, "SKILL.md", downloaded.bytes);
+  else yield* extractExternalArchive(downloaded.bytes, selected, directory, { maxEntries });
+  return {
+    format: selected,
+    url: artifact.url,
+    digest: downloaded.digest,
+  } satisfies HttpArtifactSnapshot;
+}, withBufferedArchiveBudget);
+
+const stageInventory = Effect.fnUntraced(function* (
+  artifacts: HttpPackageOffer["artifacts"],
+  maxEntries: number,
+  maxBytes: number,
+) {
+  const decoded = yield* validateFileInventory(artifacts, maxEntries);
+  const directory = yield* scratchDirectory;
+  const budget = yield* Effect.serviceOption(OperationRequestBudget);
+  const remainingBytes = yield* Ref.make(maxBytes);
+  const finished = yield* SynchronizedRef.make(0);
+  const report = yield* makeThrottledUnitProgress({ unit: "files" });
+  yield* report(0, decoded.length);
+  const stageFile = Effect.fnUntraced(function* (artifact: (typeof decoded)[number]) {
+    const downloaded = yield* downloadHttpArtifact(artifact.url, {
+      ...(artifact.digest === undefined ? {} : { digest: artifact.digest }),
+      maxBytes,
+      remainingBytes,
+    });
+    yield* writeArtifact(directory, artifact.path, downloaded.bytes);
+    return { path: artifact.path, url: artifact.url, digest: downloaded.digest };
+  }, withBufferedArchiveBudget);
+  // Workers can finish out of order. Serialize the measurements and let forEach
+  // assemble the lockfile inventory in the publisher's original order.
+  const completed = SynchronizedRef.updateEffect(finished, (n) =>
+    Effect.as(report(n + 1, decoded.length), n + 1),
+  );
+  const files = yield* Effect.forEach(
+    decoded,
+    (artifact) => stageFile(artifact).pipe(Effect.tap(() => completed)),
+    { concurrency: Option.isSome(budget) ? budget.value.capacity : 1 },
+  );
+  return { directory, snapshot: { format: "files", files } satisfies HttpArtifactSnapshot };
+});
+
 /** Acquire one offer into a scoped tree, retaining a replayable digest for every input. */
 export const acquireHttpOffer = (
   offer: HttpPackageOffer,
-  options: { readonly maxEntries?: number } = {},
+  options: { readonly maxEntries?: number; readonly maxBytes?: number } = {},
 ) =>
   Effect.gen(function* () {
     const maxEntries = Math.min(options.maxEntries ?? MAX_ARCHIVE_ENTRIES, MAX_ARCHIVE_ENTRIES);
     if (!Number.isSafeInteger(maxEntries) || maxEntries < 1)
       return yield* invalid("HTTP discovery exceeds the retained entry limit");
-    const directory = yield* scratchDirectory;
-    if (offer.format === "files") {
-      const decoded = yield* validateFileInventory(
-        offer.artifacts.map((artifact) => artifact.path),
-        maxEntries,
-      );
-      const files: Array<Extract<HttpArtifactSnapshot, { format: "files" }>["files"][number]> = [];
-      let remaining = MAX_BUFFERED_ARCHIVE_BYTES;
-      for (const [artifact, relative] of Arr.zip(offer.artifacts, decoded)) {
-        const downloaded = yield* downloadHttpArtifact(artifact.url, {
-          ...(artifact.digest === undefined ? {} : { digest: artifact.digest }),
-          maxBytes: remaining,
-        });
-        remaining -= downloaded.bytes.byteLength;
-        yield* writeArtifact(directory, relative, downloaded.bytes);
-        files.push({ path: relative, url: artifact.url, digest: downloaded.digest });
-      }
-      return { directory, snapshot: { format: "files", files } satisfies HttpArtifactSnapshot };
-    }
+    const maxBytes = Math.min(
+      options.maxBytes ?? MAX_BUFFERED_ARCHIVE_BYTES,
+      MAX_BUFFERED_ARCHIVE_BYTES,
+    );
+    if (!Number.isSafeInteger(maxBytes) || maxBytes < 1)
+      return yield* invalid("HTTP discovery requires a positive byte limit");
+    if (offer.format === "files")
+      return yield* stageInventory(offer.artifacts, maxEntries, maxBytes);
     const artifact = offer.artifacts[0];
     if (artifact === undefined || offer.artifacts.length !== 1)
       return yield* invalid("Single-artifact package requires exactly one download");
-    const downloaded = yield* downloadHttpArtifact(artifact.url, {
-      ...(artifact.digest === undefined ? {} : { digest: artifact.digest }),
-    });
-    const format =
-      offer.format === "skill-md"
-        ? "skill-md"
-        : yield* archiveFormat([artifact.url, downloaded.url], downloaded.contentType);
-    if (format === "skill-md") yield* writeArtifact(directory, "SKILL.md", downloaded.bytes);
-    else yield* extractExternalArchive(downloaded.bytes, format, directory, { maxEntries });
-    return {
-      directory,
-      snapshot: {
-        format,
-        url: artifact.url,
-        digest: downloaded.digest,
-      } satisfies HttpArtifactSnapshot,
-    };
+    const directory = yield* scratchDirectory;
+    const snapshot = yield* stageArtifact(directory, artifact, offer.format, maxEntries, maxBytes);
+    return { directory, snapshot };
   }).pipe(
     Effect.catchTags({
       PlatformError: (cause) =>
@@ -166,18 +223,16 @@ export const acquireHttpOffer = (
 /** Replay accepted artifact inputs; discovery indexes and their current offers are not consulted. */
 export const acquireAcceptedHttpPackage = (snapshot: HttpArtifactSnapshot) =>
   Effect.gen(function* () {
-    if (snapshot.format === "files") {
-      return yield* acquireHttpOffer({
-        name: "accepted",
-        format: "files",
-        artifacts: snapshot.files,
-      });
-    }
+    if (snapshot.format === "files")
+      return yield* stageInventory(snapshot.files, MAX_ARCHIVE_ENTRIES, MAX_BUFFERED_ARCHIVE_BYTES);
     const directory = yield* scratchDirectory;
-    const downloaded = yield* downloadHttpArtifact(snapshot.url, { digest: snapshot.digest });
-    if (snapshot.format === "skill-md")
-      yield* writeArtifact(directory, "SKILL.md", downloaded.bytes);
-    else yield* extractExternalArchive(downloaded.bytes, snapshot.format, directory);
+    yield* stageArtifact(
+      directory,
+      snapshot,
+      snapshot.format,
+      MAX_ARCHIVE_ENTRIES,
+      MAX_BUFFERED_ARCHIVE_BYTES,
+    );
     return { directory, snapshot };
   }).pipe(
     Effect.catchTags({

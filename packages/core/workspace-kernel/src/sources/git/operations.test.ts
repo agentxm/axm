@@ -23,6 +23,12 @@ import {
   shallowFetchCommit,
 } from "./operations.js";
 import { GitOperationFailed } from "../errors.js";
+import {
+  makeOperationLifecycle,
+  OperationLifecycle,
+  subscribeLossless,
+  type OperationEvent,
+} from "../../operations/index.js";
 
 describe("git", () => {
   let tempDir: string;
@@ -501,9 +507,24 @@ exit 128
         );
         vi.stubEnv("PATH", `${binDir}${path.delimiter}${process.env["PATH"] ?? ""}`);
 
+        const lifecycle = yield* makeOperationLifecycle({ name: "Update", mode: "preview" });
+        const events: Array<OperationEvent> = [];
+        yield* subscribeLossless(lifecycle, (event) => Effect.sync(() => void events.push(event)));
         const failure = yield* listRemoteRefs(
           "https://robot:s3cret-sentinel@example.invalid/repo.git",
-        ).pipe(Effect.provide(NodeServices.layer), Effect.flip);
+        ).pipe(
+          Effect.provideService(OperationLifecycle, lifecycle),
+          Effect.provide(NodeServices.layer),
+          Effect.flip,
+        );
+        yield* lifecycle.settle("failed");
+        yield* lifecycle.drained.await;
+        expect(events).toMatchObject([
+          { _tag: "UnitStarted", label: "Git references" },
+          { _tag: "UnitResolved", label: "Git references", state: "failed" },
+          { _tag: "OperationSettled", outcome: "failed" },
+        ]);
+        expect(JSON.stringify(events)).not.toMatch(/s3cret-sentinel|example.invalid/u);
 
         expect(failure.detail).toContain(
           "Failed to list remote Git refs from https://robot:[REDACTED]@example.invalid/repo.git: fatal: unable to access",

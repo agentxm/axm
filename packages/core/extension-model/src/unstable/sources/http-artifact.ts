@@ -1,5 +1,9 @@
 import * as Schema from "effect/Schema";
 
+/** Standard discovery index paths, in order of preference for an origin. */
+export const WELL_KNOWN_INDEX_PATH = "/.well-known/agent-skills/index.json";
+export const LEGACY_WELL_KNOWN_INDEX_PATH = "/.well-known/skills/index.json";
+
 /** Digest of the exact downloaded artifact bytes, independent of the unpacked tree. */
 export const ArtifactDigestSchema = Schema.String.pipe(
   Schema.check(

@@ -130,6 +130,7 @@ export {
   makeOperationLifecycle,
   makeThrottledUnitProgress,
   observeChildUnit,
+  observeSourceWork,
   observeUnit,
   publishOperationEvent,
   publishPhaseStarted,

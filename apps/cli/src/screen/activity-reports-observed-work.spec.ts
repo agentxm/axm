@@ -8,7 +8,11 @@ import { observeOperation, Output, outputState } from "./output.js";
 import { checkDelivery, makeTestOutputStreams, outputSink, OutputWriteFailed } from "./streams.js";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import {
+  CurrentOperationUnit,
   makeOperationLifecycle,
+  makeThrottledUnitProgress,
+  observeSourceWork,
+  OperationLifecycle,
   operationPresentation,
   type OperationEvent,
 } from "@agentxm/workspace-kernel/operations";
@@ -22,7 +26,7 @@ export const specification = defineSpecification({
   requirement: "cli/activity-reports-observed-work",
   title: "Activity describes observed work without inventing progress",
   statement:
-    "AXM shall describe observed work, waits, retries and exceptions promptly, count only coherent groups without implying durable changes, and limit timed activity to slow work on eligible human terminals with bounded static samples or one transient line starting at 500 ms and redrawn at most eight times per second, at most one elapsed reminder per unmeasured task, comparisons only within an uninterrupted measurement and attempt, priority for questions and waits, and completed delivery before the result.",
+    "AXM shall describe observed work, waits, retries and exceptions promptly, show actual Registry, Git and HTTP work during update, install and sync resolution and acquisition with throttled file counts when known, name a sole active child or count concurrent tasks, count only coherent groups without implying durable changes, and limit timed activity to slow work on eligible human terminals with bounded static samples or one transient line starting at 500 ms and redrawn at most eight times per second, at most one elapsed reminder per unmeasured task, comparisons only within an uninterrupted measurement and attempt, priority for questions and waits, and completed delivery before the result.",
   class: "human-factors",
   role: "experience",
   goals: ["actionable-diagnostics"],
@@ -266,6 +270,8 @@ describe("truthful operation activity", () => {
 
 const observeDownload = Effect.fnUntraced(function* (
   options: {
+    readonly phase?: "resolution" | "acquisition";
+    readonly columns?: number;
     readonly quiet?: boolean;
     readonly tty?: boolean;
     readonly live?: boolean;
@@ -274,7 +280,10 @@ const observeDownload = Effect.fnUntraced(function* (
     readonly fail?: boolean;
   } = {},
 ) {
-  const streams = makeTestOutputStreams({ stderrIsTTY: options.tty ?? true, columns: 40 });
+  const streams = makeTestOutputStreams({
+    stderrIsTTY: options.tty ?? true,
+    columns: options.columns ?? 40,
+  });
   const output = yield* Output.pipe(
     Effect.provide(
       Layer.provide(
@@ -313,7 +322,12 @@ const observeDownload = Effect.fnUntraced(function* (
       ? operationPresentation({ imperative: "install", past: "Installed", gerund: "Installing" })
       : undefined,
   );
-  for (const event of start) yield* lifecycle.publish((seq, atMs) => ({ ...event, seq, atMs }));
+  for (const event of start)
+    yield* lifecycle.publish((seq, atMs) =>
+      event._tag === "PhaseStarted"
+        ? { ...event, phase: options.phase ?? event.phase, seq, atMs }
+        : { ...event, seq, atMs },
+    );
   const report = (done: number, total = 502, attempt?: number) =>
     lifecycle.publish((seq, atMs) => ({
       _tag: "UnitProgress",
@@ -329,6 +343,46 @@ const observeDownload = Effect.fnUntraced(function* (
 });
 
 describe("Bounded activity in a terminal", () => {
+  it.effect.each(["resolution", "acquisition"] as const)(
+    "shows only the current source work during %s",
+    (phase) =>
+      Effect.gen(function* () {
+        const { lifecycle, lines } = yield* observeDownload({
+          live: true,
+          phase,
+          columns: phase === "resolution" ? 30 : 80,
+        });
+        const files = yield* Latch.make(false);
+        const refs = yield* Latch.make(false);
+        const run = (label: string, work: Effect.Effect<void>) =>
+          observeSourceWork(label, work).pipe(
+            Effect.provideService(CurrentOperationUnit, { unitId: "download-a" }),
+            Effect.provideService(OperationLifecycle, lifecycle),
+            Effect.forkScoped,
+          );
+        const report = yield* makeThrottledUnitProgress({ unit: "files" });
+        yield* run("HTTP files", report(6, 167).pipe(Effect.andThen(files.await)));
+        yield* TestClock.adjust(499);
+        expect(lines).toEqual([]);
+        yield* TestClock.adjust(1);
+        expect(lines.at(-1)).toMatch(/HTTP files.*6\/167 files/u);
+        yield* run("Git references", refs.await);
+        yield* TestClock.adjust(125);
+        expect(lines.at(-1)).toContain("2 running");
+        expect(lines.at(-1)).not.toMatch(/HTTP|Git|167/u);
+        yield* files.open;
+        yield* TestClock.adjust(125);
+        expect(lines.at(-1)).toContain("Git references");
+        expect(lines.at(-1)).not.toMatch(/HTTP|167/u);
+        yield* refs.open;
+        yield* TestClock.adjust(125);
+        expect(lines.at(-1)).toContain("review");
+        expect(lines.at(-1)).not.toMatch(/HTTP|167|Git/u);
+        yield* lifecycle.settle("completed");
+        yield* lifecycle.drained.await;
+      }).pipe(Effect.scoped),
+  );
+
   it.effect(
     "moves after half a second, skips occupied ticks and drains without a final frame",
     () =>

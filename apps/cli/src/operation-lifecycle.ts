@@ -34,7 +34,7 @@ import * as Path from "effect/Path";
 import {
   OperationExtractionBudget,
   OperationBufferedArchiveBudget,
-  RegistryRetryObservation,
+  RegistryRequestObservation,
   type RegistryRetryWait,
   makeOperationExtractionBudget,
   makeOperationBufferedArchiveBudget,
@@ -54,6 +54,7 @@ import {
   getOperationJournal,
   makeOperationJournal,
   makeOperationLifecycle,
+  observeSourceWork,
   publishPhaseStarted,
   publishWaitEnded,
   publishWaiting,
@@ -109,6 +110,16 @@ export interface LiveOperationArgs {
   readonly mode: OperationMode;
   readonly productActivity?: ProductActivityIntent;
 }
+
+const registryWork: Partial<Record<RegistryRetryWait["purpose"], string>> = {
+  index: "Registry index",
+  "exact-version": "Registry version",
+  metadata: "Registry metadata",
+  listing: "Registry listing",
+  eligibility: "Registry access",
+  download: "Registry package",
+  discovery: "Registry discovery",
+};
 
 const retryTask: Record<RegistryRetryWait["purpose"], string> = {
   index: "Checking the registry again",
@@ -184,7 +195,15 @@ export const withLiveOperation = <A, E, R>(
         Effect.provideService(OperationExtractionBudget, extractionBudget),
         Effect.provideService(OperationBufferedArchiveBudget, bufferedArchiveBudget),
         Effect.provideService(OperationScratchBudget, scratchBudget),
-        Effect.provideService(RegistryRetryObservation, {
+        Effect.provideService(RegistryRequestObservation, {
+          observe: (purpose, request) => {
+            const label = registryWork[purpose];
+            return label &&
+              args.presentation &&
+              ["install", "update", "sync"].includes(args.presentation.verb.imperative)
+              ? observeSourceWork(label, request)
+              : request;
+          },
           waiting: (retry) =>
             publishWaiting({
               blockingClass: "external-blocked",

@@ -3,12 +3,21 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as PlatformError from "effect/PlatformError";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
+import * as Layer from "effect/Layer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import { afterEach } from "vitest";
 
 import { defineSpecification } from "@agentxm/specification-metadata";
-import { SourceHostProviders } from "@agentxm/workspace-kernel/sources";
+import {
+  SourceHostProviders,
+  httpArtifactDigest,
+  WELL_KNOWN_SCHEMA,
+} from "@agentxm/workspace-kernel/sources";
 import type { PlanExecution } from "@agentxm/workspace-kernel/operations";
 import { interactiveOnlyPlanExecution } from "@agentxm/workspace-kernel/planning/testing";
 
@@ -22,7 +31,7 @@ export const specification = defineSpecification({
   requirement: "cli/install/source-switches-are-previewed-and-atomic",
   title: "Installing an accepted identity from another authority is an approved source switch",
   statement:
-    "When install resolves an already accepted extension identity from another source authority, it shall preview content equivalence using the published archive boundary, dependency and projection effects, and Registry guarantees gained or lost; require interactive approval; replace the accepted source atomically in either direction while preserving desired-state fields; refuse comparison when original inherited file-selection context is unavailable, and refuse replacement when acquired content has local modifications.",
+    "When install resolves an accepted identity from another source authority, including a different HTTP index, it shall preview content equivalence at the published archive boundary, dependency and projection effects and Registry guarantees gained or lost, refuse comparison without original inherited file-selection context, refuse replacement of locally modified content, require interactive approval before atomically switching in either direction, preserve desired-state fields and restore the prior package, projections, settings and lock on publication failure.",
   class: "functional",
   role: "experience",
   goals: ["trustworthy-distribution", "workspace-intent-fidelity", "safe-repetition"],
@@ -95,6 +104,124 @@ describe("install source switches", () => {
   afterEach(() => {
     for (const cleanup of cleanups.splice(0)) cleanup();
   });
+
+  it.effect("previews and atomically switches a direct skill between HTTP indexes", () =>
+    Effect.gen(function* () {
+      const origin = "https://skills.example.test";
+      const legacy = origin + "/.well-known/skills/index.json";
+      const modern = origin + "/.well-known/agent-skills/index.json";
+      const document = (text: string) =>
+        new TextEncoder().encode(`---\nname: review\n---\n${text}\n`);
+      const next = document("New instructions.");
+      const replies = new Map<string, string | Uint8Array<ArrayBuffer>>([
+        [legacy, JSON.stringify({ skills: [{ name: NAME, files: ["SKILL.md"] }] })],
+        [origin + "/.well-known/skills/review/SKILL.md", document("Old instructions.")],
+        [
+          modern,
+          JSON.stringify({
+            $schema: WELL_KNOWN_SCHEMA,
+            skills: [
+              {
+                name: NAME,
+                type: "skill-md",
+                url: "/review/SKILL.md",
+                digest: httpArtifactDigest(next),
+              },
+            ],
+          }),
+        ],
+        [origin + "/review/SKILL.md", next],
+      ]);
+      const client = HttpClient.make((request) =>
+        Effect.sync(() => {
+          const body = replies.get(request.url);
+          if (!body) throw new Error(`Unexpected request ${request.url}`);
+          return HttpClientResponse.fromWeb(request, new Response(body));
+        }),
+      );
+      const workspace = makeLifecycleFixture({
+        sources: "live",
+        confirmation: { available: true, answer: "approved" },
+        settings: { agents: ["claude-code"] },
+        httpClient: Layer.succeed(HttpClient.HttpClient, client),
+      });
+      cleanups.push(workspace.cleanup);
+      const fromIndex = (index: string) =>
+        installRequest({
+          type: "skill",
+          subject: { kind: "source", source: index + "#skill=review" },
+          names: [NAME],
+        });
+      const switchRequest = fromIndex(modern);
+      const filesystem = yield* FileSystem.FileSystem;
+      let rejectNextLock = false;
+      const failOnce = {
+        ...filesystem,
+        rename: (from: string, to: string) =>
+          Effect.suspend(() => {
+            if (rejectNextLock && to === path.join(workspace.root, "axm.lock")) {
+              rejectNextLock = false;
+              return Effect.fail(
+                PlatformError.systemError({
+                  _tag: "Unknown",
+                  module: "FileSystem",
+                  method: "rename",
+                  cause: { code: "EIO" },
+                }),
+              );
+            }
+            return filesystem.rename(from, to);
+          }),
+      } satisfies FileSystem.FileSystem;
+      yield* workspace
+        .provide(
+          Effect.gen(function* () {
+            const initial = yield* resolveInstall(fromIndex(legacy));
+            expect(initial.units[0]?.state).toBe("committed");
+            const before = workspace.snapshot();
+            const preview = yield* previewInstall(switchRequest);
+            expect(preview.units[0]?.artifact?.sourceSwitch).toMatchObject({
+              content: "changed",
+              before: { locator: legacy + "#skill=review" },
+              after: { locator: modern + "#skill=review" },
+            });
+            expect(preview.riskConditions).toContainEqual(
+              expect.objectContaining({
+                id: "source-authority-change",
+                consent: "interactive-only",
+              }),
+            );
+            expect(workspace.snapshot()).toEqual(before);
+
+            const active = path.join(workspace.root, ".claude/skills/review/SKILL.md");
+            const original = fs.readFileSync(active);
+            fs.appendFileSync(active, "Personal notes.");
+            const edited = workspace.snapshot();
+            expect((yield* previewInstall(switchRequest)).blocking?.class).toBe(
+              "precondition-unmet",
+            );
+            expect(workspace.snapshot()).toEqual(edited);
+            fs.writeFileSync(active, original);
+
+            rejectNextLock = true;
+            const failed = yield* resolveInstall(switchRequest);
+            expect(rejectNextLock).toBe(false);
+            expect(failed.recovery).toBeUndefined();
+            expect(failed.units[0]?.state).toBe("failed");
+            expect(workspace.snapshot()).toEqual(before);
+
+            const approved = yield* resolveInstall(switchRequest);
+            expect(approved.units[0]?.state).toBe("committed");
+            expect(workspace.interactionState().confirmApplyChangesCalls).toHaveLength(2);
+            expect(workspace.readFile("axm.json")).toContain(modern + "#skill=review");
+            expect(workspace.readFile("axm.lock")).toContain(modern);
+            expect(workspace.readFile("axm.lock")).not.toContain(legacy);
+            expect(fs.readFileSync(active)).toEqual(Buffer.from(next));
+          }),
+        )
+        .pipe(Effect.provideService(FileSystem.FileSystem, failOnce));
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
 
   it.effect(
     "switches Git to Registry and back with explicit evidence and preserved intent",

@@ -15,7 +15,7 @@ import { RegistryClientError } from "./__generated__/registry-client.js";
 import { RegistryRequestFailed, type RegistryRequestMetadata } from "./errors.js";
 import {
   executeRegistryRequest,
-  RegistryRetryObservation,
+  RegistryRequestObservation,
   type RegistryRetryWait,
   type RegistryRequestPolicy,
   type RegistryRequestReplaySafety,
@@ -130,6 +130,7 @@ describe("executeRegistryRequest", () => {
       const attempts = yield* Ref.make(0);
       const released = yield* Ref.make(0);
       const waiting = yield* Deferred.make<RegistryRetryWait>();
+      const requests = yield* Ref.make<ReadonlyArray<string>>([]);
       const ended = yield* Ref.make<ReadonlyArray<string>>([]);
       const fiber = yield* execute(
         Effect.gen(function* () {
@@ -139,7 +140,9 @@ describe("executeRegistryRequest", () => {
           return "ok";
         }),
       ).pipe(
-        Effect.provideService(RegistryRetryObservation, {
+        Effect.provideService(RegistryRequestObservation, {
+          observe: (purpose, work) =>
+            Ref.update(requests, (seen) => [...seen, purpose]).pipe(Effect.andThen(work)),
           waiting: (retry) => Deferred.succeed(waiting, retry).pipe(Effect.asVoid),
           ended: (requestId) => Ref.update(ended, (ids) => [...ids, requestId]),
         }),
@@ -163,6 +166,7 @@ describe("executeRegistryRequest", () => {
       expect(yield* Ref.get(attempts)).toBe(2);
       expect(yield* Ref.get(released)).toBe(2);
       expect(yield* Ref.get(ended)).toEqual([retry.requestId]);
+      expect(yield* Ref.get(requests)).toEqual(["listing"]);
     }),
   );
 

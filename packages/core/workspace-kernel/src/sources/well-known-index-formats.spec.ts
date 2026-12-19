@@ -8,7 +8,7 @@ export const specification = defineSpecification({
   requirement: "extensions/discovery/well-known-index-formats",
   title: "Well-known discovery distinguishes artifact digests from legacy file lists",
   statement:
-    "AXM shall interpret the v0.2 discovery schema as single-artifact entries with required SHA-256 digests, resolve artifact URLs against the index URL, and support deployed v0.1 file inventories without inventing publisher digests. Unknown fields and unsupported entry types shall not prevent supported v0.2 entries from discovery; unknown schema versions, unsafe operational paths, duplicate entry names, and indexes exceeding the acquisition entry budget shall be refused before payload acquisition.",
+    "AXM shall try /.well-known/agent-skills/index.json first for bare origins with fallback to /.well-known/skills/index.json only on HTTP 404, honor explicit locators and entry selections, resolve v0.2 single artifacts with required SHA-256 digests relative to the final index URL, ignore unknown fields and unsupported v0.2 entry types, accept v0.1 inventories without inventing digests, and reject unknown schemas, unsafe paths, duplicate names and over-budget indexes before reading payloads.",
   class: "functional",
   role: "supporting",
   goals: ["extension-adoption", "trustworthy-distribution"],

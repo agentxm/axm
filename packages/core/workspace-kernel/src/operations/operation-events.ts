@@ -533,6 +533,19 @@ export const observeChildUnit = <A, E, R>(
     ),
   );
 
+/** Observe one shared source read. Keep locators and request details out of the unit ID. */
+export const observeSourceWork = <A, E, R>(
+  label: string,
+  effect: Effect.Effect<A, E, R>,
+): Effect.Effect<A, E, R> =>
+  Effect.flatMap(Effect.serviceOption(OperationLifecycle), (lifecycle) =>
+    Option.isNone(lifecycle)
+      ? effect
+      : Effect.flatMap(lifecycle.value.nextUnitIndex, (index) =>
+          observeChildUnit({ id: `source-work:${String(index)}`, index, label }, effect),
+        ),
+  );
+
 /** Publish the terminal event once. No-op without a broadcast. */
 export const settleOperation = (outcome: SettledOutcome): Effect.Effect<void> =>
   withLifecycle(

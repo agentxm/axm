@@ -7,6 +7,16 @@ import { zipSync } from "fflate";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as Deferred from "effect/Deferred";
+import * as Fiber from "effect/Fiber";
+import * as TestClock from "effect/testing/TestClock";
+import {
+  type OperationEvent,
+  makeOperationLifecycle,
+  observeUnit,
+  OperationLifecycle,
+  subscribeLossless,
+} from "../../operations/index.js";
 import * as Option from "effect/Option";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
@@ -20,6 +30,87 @@ const options = {
   owner: Option.none(),
   versionRange: Option.none(),
 } as const;
+
+it.effect(
+  "identifies HTTP work and measures the inventory while its response is still pending",
+  () =>
+    Effect.gen(function* () {
+      const lifecycle = yield* makeOperationLifecycle({ name: "Update", mode: "preview" });
+      const release = yield* Deferred.make<void>();
+      const waiting = yield* Deferred.make<void>();
+      const events: OperationEvent[] = [];
+      yield* subscribeLossless(lifecycle, (event) => Effect.sync(() => void events.push(event)));
+      const source = {
+        type: "http",
+        kind: "index",
+        url: new URL("https://publisher.example.test/.well-known/skills/index.json?token=private"),
+        entry: "review",
+      } as const;
+      const client = HttpClient.make((request) =>
+        Effect.gen(function* () {
+          if (new URL(request.url).pathname === source.url.pathname)
+            return HttpClientResponse.fromWeb(
+              request,
+              Response.json({ skills: [{ name: "review", files: ["SKILL.md", "guide.md"] }] }),
+            );
+          yield* Deferred.succeed(waiting, undefined);
+          yield* Deferred.await(release);
+          return HttpClientResponse.fromWeb(
+            request,
+            new Response("---\nname: review\ndescription: Review fixture\n---\n# Review\n"),
+          );
+        }),
+      );
+      const reading = yield* observeUnit(
+        { id: "check", label: "Checking extensions" },
+        createHttpSourceHostProvider().find(source, options),
+      ).pipe(
+        Effect.provideService(ArtifactHttpClient, client),
+        Effect.provideService(OperationLifecycle, lifecycle),
+        Effect.forkScoped,
+      );
+      yield* Deferred.await(waiting);
+      yield* TestClock.adjust("500 millis");
+      expect(events).toContainEqual(
+        expect.objectContaining({
+          _tag: "UnitStarted",
+          parentUnitId: "check",
+          label: "HTTP skill index",
+        }),
+      );
+      const files = events.find(
+        (event) => event._tag === "UnitStarted" && event.label === "HTTP files · skills/review",
+      );
+      if (files?._tag !== "UnitStarted") throw new Error("Missing file activity");
+      expect(files.parentUnitId).toBe("check");
+      expect(events).toContainEqual(
+        expect.objectContaining({
+          _tag: "UnitProgress",
+          unitId: files.unitId,
+          unit: "files",
+          done: 0,
+          total: 2,
+        }),
+      );
+      expect(events).not.toContainEqual(
+        expect.objectContaining({ _tag: "UnitResolved", unitId: files.unitId }),
+      );
+      yield* Deferred.succeed(release, undefined);
+      expect(yield* Fiber.join(reading)).toHaveLength(1);
+      yield* lifecycle.settle("completed");
+      yield* lifecycle.drained.await;
+      expect(events).toContainEqual(
+        expect.objectContaining({
+          _tag: "UnitProgress",
+          unitId: files.unitId,
+          unit: "files",
+          done: 2,
+          total: 2,
+        }),
+      );
+      expect(JSON.stringify(events)).not.toMatch(/private|publisher\.example/u);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
 
 describe("HTTP discovery scratch admission", () => {
   it.effect("shares an exact public snapshot, never the next operation or a mutable offer", () =>

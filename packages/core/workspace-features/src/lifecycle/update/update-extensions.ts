@@ -144,6 +144,7 @@ import { planSubagentInstall } from "@agentxm/extension-kinds/subagents";
 import { blockerClass, blockerDetail, staleOutputContext } from "./blockers.js";
 import {
   buildWorkspaceUpdatePlan,
+  type LegacySkillIndex,
   updatePresentation,
   type WorkspaceUpdatableType,
 } from "./configured.js";
@@ -213,6 +214,7 @@ interface PlannedUpdateCandidate {
    * these rather than the selector that found them.
    */
   readonly selectedNames?: ReadonlyArray<string>;
+  readonly legacySkillIndexes?: ReadonlyArray<LegacySkillIndex>;
   /** The ownership context a targeted update was classified against. */
   readonly targetedContext?: TargetedUpdatePublicContext;
 }
@@ -888,6 +890,7 @@ const prepareConfigured = Effect.fnUntraced(function* (request: ConfiguredUpdate
   return {
     outcome: "planned",
     subjectType: Option.getOrElse(type, (): UpdateSubjectType => "mixed"),
+    legacySkillIndexes: result.legacySkillIndexes,
     execution,
     skillCandidates: request.reinstall === true ? yield* collectSkillAcquisitions(plan, false) : [],
     ...(names === undefined ? {} : { selectedNames: names }),

@@ -30,7 +30,7 @@ export const specification = defineSpecification({
   requirement: "cli/update/no-op-work-is-bounded",
   title: "Unchanged update avoids native observations",
   statement:
-    "When no selected resolution changes, update shall acquire no source content, make no installation or configuration writes and perform no native output or instruction tree inspections, regardless of selection size.",
+    "For unchanged selections of any size, update and preview shall share one HTTP index read per source and reader in each resolution phase, acquire no source content except the reads required to compare HTTP sources without sufficient identity metadata, perform no installation, repair, native output inspection or instruction tree walk, and write no workspace state.",
   class: "quality",
   characteristic: "performance",
   role: "supporting",
@@ -42,7 +42,9 @@ export const specification = defineSpecification({
   derivedFrom: ["cli/update/settles-current-entries-before-apply"],
   supersedes: [],
   assumptions: [],
-  openQuestions: [],
+  openQuestions: [
+    "If maintainers retain the absolute ban on source content reads for unchanged selections, how should update report that currency cannot be established for an HTTP source without identity metadata?",
+  ],
   limitations: [
     {
       limitation:

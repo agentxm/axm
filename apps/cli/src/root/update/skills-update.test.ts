@@ -7,6 +7,11 @@
 
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as Deferred from "effect/Deferred";
+import * as Fiber from "effect/Fiber";
+import * as TestClock from "effect/testing/TestClock";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as path from "node:path";
@@ -35,11 +40,11 @@ const skillsUpdate = (args: { readonly names: ReadonlyArray<string>; readonly pr
     },
   });
 
-const installSkill = (fqn: string) =>
+const installSkill = (source: string, name?: string) =>
   handleInstall({
     type: Option.none(),
-    source: Option.some(fqn),
-    selectors: {},
+    source: Option.some(source),
+    selectors: name === undefined ? {} : { skill: [name] },
     all: false,
     preview: false,
     bind: [],
@@ -53,6 +58,63 @@ describe("configured update routes", () => {
   afterEach(() => {
     for (const cleanup of cleanups.splice(0)) cleanup();
   });
+
+  it.effect("shows the pending HTTP file check before the publisher responds", () =>
+    Effect.gen(function* () {
+      const pending = yield* Deferred.make<void>();
+      const release = yield* Deferred.make<void>();
+      let checking = false;
+      const workspace = makeSpecWorkspace({
+        settings: { agents: ["claude-code"] },
+        screen: { kind: "human", stdoutIsTTY: true, stderrIsTTY: true, columns: 96 },
+        httpClient: HttpClient.make((request, url) =>
+          Effect.gen(function* () {
+            if (url.pathname.endsWith("/index.json"))
+              return HttpClientResponse.fromWeb(
+                request,
+                Response.json({ skills: [{ name: "review", files: ["SKILL.md", "guide.md"] }] }),
+              );
+            if (checking) {
+              yield* Deferred.succeed(pending, undefined);
+              yield* Deferred.await(release);
+            }
+            return HttpClientResponse.fromWeb(
+              request,
+              new Response("---\nname: review\n---\n# Review\n"),
+            );
+          }),
+        ),
+      });
+      cleanups.push(workspace.cleanup);
+      yield* workspace.provide(
+        installSkill(
+          "https://publisher.example.test/.well-known/skills/index.json#skill=review",
+          "review",
+        ),
+      );
+      const screen = workspace.streams;
+      if (!screen) throw new Error("Missing terminal");
+      screen.log.length = 0;
+      checking = true;
+      const update = yield* workspace
+        .provide(handleUpdate({ source: Option.none(), reinstall: false, preview: true }))
+        .pipe(Effect.forkScoped);
+      yield* Deferred.await(pending);
+      yield* TestClock.adjust(499);
+      expect(screen.lines("stderr").join("")).not.toContain("HTTP files");
+      yield* TestClock.adjust(1);
+      const activity = screen.lines("stderr").join("");
+      expect(activity).toMatch(/HTTP files.*skills\/review.*0.*2.*files/u);
+      expect(activity).not.toContain("publisher.example.test");
+      expect(screen.lines("stdout")).toEqual([]);
+      yield* Deferred.succeed(release, undefined);
+      yield* Fiber.join(update);
+      const writes = screen.log.length;
+      yield* TestClock.adjust(500);
+      expect(screen.log).toHaveLength(writes);
+      expect(screen.lines("stdout").join("")).toContain("unchanged");
+    }).pipe(Effect.scoped),
+  );
 
   it.effect.each(["human", "machine"] as const)(
     "%s output agrees on workspace-authored entries in root preview and apply",

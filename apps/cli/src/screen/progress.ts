@@ -71,12 +71,19 @@ export interface ProgressState {
 
 export const initialProgress: ProgressState = { units: [], waiting: [], lastSeq: 0 };
 
-/** A single measurement is meaningful only when the item is unambiguous. */
-export const activeUnit = (state: ProgressState): ProgressUnitState | undefined => {
+/** A parent and its active children represent the same work. Count only the leaves. */
+export const activeLeaves = (state: ProgressState): ReadonlyArray<ProgressUnitState> => {
   const running = state.units.filter(
     (item) => item.phase === state.phase && item.status === "running",
   );
-  return running.length === 1 ? running[0] : undefined;
+  const parents = new Set(running.map((item) => item.parentId));
+  return running.filter((item) => !parents.has(item.id));
+};
+
+/** A single measurement is meaningful only when the item is unambiguous. */
+export const activeUnit = (state: ProgressState): ProgressUnitState | undefined => {
+  const leaves = activeLeaves(state);
+  return leaves.length === 1 ? leaves[0] : undefined;
 };
 
 /** At most one prior sample survives, and only until the next lifecycle boundary. */

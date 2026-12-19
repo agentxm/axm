@@ -9,7 +9,7 @@ import * as TestClock from "effect/testing/TestClock";
 import { describe, expect, it } from "@effect/vitest";
 import { afterEach } from "vitest";
 
-import { RegistryRetryObservation } from "@agentxm/registry-client";
+import { RegistryRequestObservation } from "@agentxm/registry-client";
 import { defineSpecification } from "@agentxm/specification-metadata";
 
 import { VerifyPublishedReleases, type ReleaseVerificationDocument } from "../index.js";
@@ -371,7 +371,8 @@ describe("Release verification evidence levels", () => {
             ),
           )
           .pipe(
-            Effect.provideService(RegistryRetryObservation, {
+            Effect.provideService(RegistryRequestObservation, {
+              observe: (_, request) => request,
               waiting: (retry) => Queue.offer(waits, retry.delayMillis).pipe(Effect.asVoid),
               ended: () => Effect.void,
             }),

@@ -24,6 +24,7 @@
  * @experimental This API is unstable and may change without notice.
  */
 
+import { LEGACY_WELL_KNOWN_INDEX_PATH } from "@agentxm/extension-model/unstable/sources/http-artifact";
 import { OperationRequestBudget } from "@agentxm/host-primitives";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
@@ -77,6 +78,7 @@ import {
   AcceptedResolutionWriter,
   acceptedRowKey,
   retainedPackageBindings,
+  retainedPackageKeyForRef,
   SettingsReader,
   WorkspaceLocation,
   acceptedResolutionRef,
@@ -265,6 +267,67 @@ const hasConfiguredSource = <TEntry extends { readonly source?: string | undefin
 ): entry is readonly [string, TEntry & { readonly source: string }] =>
   entry[1].source !== undefined;
 
+export interface LegacySkillIndex {
+  readonly name: string;
+  readonly origin: string;
+  readonly files: number;
+}
+
+/** Only a directly installed, unaliased selection has a replayable install
+ * command. A Pack may contribute to either side of the proposed update. */
+const legacySkillIndexes = (
+  candidates: ReadonlyArray<UpdateCandidate>,
+  accepted: ReturnType<typeof retainedPackageBindings>,
+  prior: DesiredStateGraph,
+  proposed: DesiredStateGraph,
+): ReadonlyArray<LegacySkillIndex> => {
+  const indexes = new Map<string, LegacySkillIndex>();
+  const directory = LEGACY_WELL_KNOWN_INDEX_PATH.slice(0, -"/index.json".length);
+  const legacyPaths = [directory, directory + "/", LEGACY_WELL_KNOWN_INDEX_PATH];
+  for (const candidate of candidates) {
+    const refs =
+      "entries" in candidate
+        ? candidate.entries.map(({ ref }) => ref)
+        : candidate.steps.flatMap(proposedPackageRefs);
+    for (const ref of refs) {
+      if (ref.type !== "skill" || ref.refType !== "http" || ref.snapshot.format !== "files")
+        continue;
+      const { name, source } = ref;
+      const { origin, href } = source.url;
+      if (
+        source.kind !== "index" ||
+        source.entry !== name ||
+        !legacyPaths.some((path) => href === origin + path)
+      )
+        continue;
+      const packageKey = retainedPackageKeyForRef(ref);
+      if (
+        !accepted.some(
+          (row) =>
+            row.type === "skill" &&
+            row.key === name &&
+            row.entry.identity.name === name &&
+            row.packageKey === packageKey,
+        )
+      )
+        continue;
+      const direct = (graph: DesiredStateGraph) =>
+        graph.problems.length === 0 &&
+        graph.nodes.some(
+          (node) =>
+            node.type === "skill" &&
+            node.name === name &&
+            node.enabled &&
+            node.origins.length === 1 &&
+            node.origins[0]?.type === "settings",
+        );
+      if (direct(prior) && direct(proposed))
+        indexes.set(name, { name, origin, files: ref.snapshot.files.length });
+    }
+  }
+  return [...indexes.values()];
+};
+
 export type WorkspaceUpdatePlanResult =
   | {
       readonly _tag: "NoConfiguredExtensions";
@@ -272,6 +335,7 @@ export type WorkspaceUpdatePlanResult =
     }
   | {
       readonly _tag: "WorkspaceUpdatePlan";
+      readonly legacySkillIndexes: ReadonlyArray<LegacySkillIndex>;
       readonly plan: Plan<InstallStepRequirements>;
     };
 
@@ -1684,6 +1748,10 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
   });
   return {
     _tag: "WorkspaceUpdatePlan",
+    legacySkillIndexes:
+      args.reinstall === true
+        ? []
+        : legacySkillIndexes(entryCollections.get("skill") ?? [], accepted, priorGraph, graph),
     plan: makeWorkspaceUpdatePlan(
       args.planName,
       args.planDescription,

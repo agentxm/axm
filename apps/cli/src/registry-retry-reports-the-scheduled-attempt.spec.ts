@@ -1,7 +1,9 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import { RegistryRetryObservation, type RegistryRetryWait } from "@agentxm/registry-client";
+import * as TestClock from "effect/testing/TestClock";
+import { operationPresentation, publishPhaseStarted } from "@agentxm/workspace-kernel/operations";
+import { RegistryRequestObservation, type RegistryRetryWait } from "@agentxm/registry-client";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import { makeVerbosityLayer, type VerbosityLevel } from "./cli-flags/index.js";
 import { withLiveOperation } from "./operation-lifecycle.js";
@@ -44,7 +46,7 @@ const report = (retry: RegistryRetryWait, level: VerbosityLevel, machine = false
     yield* withLiveOperation(
       { name: "Install extensions", mode: "apply" },
       Effect.gen(function* () {
-        const observer = yield* RegistryRetryObservation;
+        const observer = yield* RegistryRequestObservation;
         yield* Effect.logDebug("Request details", { delayMillis: retry.delayMillis });
         yield* observer.waiting(retry);
         yield* observer.ended(retry.requestId);
@@ -61,6 +63,42 @@ const report = (retry: RegistryRetryWait, level: VerbosityLevel, machine = false
   });
 
 describe("A scheduled registry retry", () => {
+  it.effect("returns to the active Registry check after a retry wait", () =>
+    Effect.gen(function* () {
+      const screen = makeTestScreen();
+      yield* withLiveOperation(
+        {
+          name: "Update extensions",
+          mode: "preview",
+          presentation: operationPresentation({
+            imperative: "update",
+            past: "Updated",
+            gerund: "Updating",
+          }),
+        },
+        Effect.gen(function* () {
+          yield* publishPhaseStarted("resolution");
+          const observer = yield* RegistryRequestObservation;
+          yield* observer.observe(
+            "metadata",
+            Effect.gen(function* () {
+              yield* TestClock.adjust(500);
+              expect(rendered(screen.state)).toMatch(/Checking for updates.*Registry metadata/u);
+              yield* observer.waiting({ ...check, purpose: "metadata" });
+              yield* TestClock.adjust(check.delayMillis);
+              expect(rendered(screen.state).match(/Registry metadata/gu)).toHaveLength(1);
+              yield* observer.ended(check.requestId);
+              yield* TestClock.adjust(125);
+              expect(rendered(screen.state).match(/Registry metadata/gu)).toHaveLength(2);
+            }),
+          );
+        }),
+      ).pipe(Effect.provide(screen.layer));
+      expect(rendered(screen.state).match(/Attempt 2 of 3/gu)).toHaveLength(1);
+      expect(rendered(screen.state)).not.toMatch(/request-id|check extension/u);
+    }),
+  );
+
   it.effect.each(["normal", "verbose"] as const)(
     "states the next check once at %s detail",
     (level) =>

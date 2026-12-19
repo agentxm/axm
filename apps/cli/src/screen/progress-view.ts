@@ -17,6 +17,7 @@ import {
   unitState,
 } from "./phrases.js";
 import {
+  activeLeaves,
   activeUnit,
   type ActivitySample,
   type ProgressState,
@@ -31,13 +32,16 @@ const incomplete = (unit: ProgressUnitState): boolean =>
   unit.status === "cancelled" ||
   unit.status === "interrupted";
 
+const phaseItems = (state: ProgressState) =>
+  state.units.filter((item) => item.phase === state.phase && item.parentId === undefined);
+
 const phaseConclusion = (
   state: ProgressState,
   next: ProgressState,
   presentation?: OperationPresentation,
 ): Lines => {
   if (state.phase === undefined) return [];
-  const units = state.units.filter((unit) => unit.phase === state.phase);
+  const units = phaseItems(state);
   const problems = units.filter(incomplete).length;
   const running = units.some((unit) => unit.status === "running");
   const stopped = next.settled?.outcome === "interrupted" || next.settled?.outcome === "cancelled";
@@ -86,11 +90,9 @@ const failureKey = (unit: ProgressUnitState) => {
 };
 
 const workCounts = (state: ProgressState) => {
-  const group = state.units.filter(
-    (item) => item.phase === state.phase && item.parentId === undefined,
-  );
-  const running = group.filter((item) => item.status === "running").length;
-  const finished = group.length - running;
+  const group = phaseItems(state);
+  const running = activeLeaves(state).length;
+  const finished = group.filter((item) => item.status !== "running").length;
   const total = group[0]?.total;
   const problems = group.filter(incomplete).length;
   const coherent =
@@ -106,8 +108,8 @@ const workCounts = (state: ProgressState) => {
     ) &&
     new Set(group.map((item) => item.index)).size === group.length;
   return [
-    coherent && finished > 0 ? `${String(finished)} of ${String(total)} finished` : undefined,
     running > 1 ? `${String(running)} running` : undefined,
+    coherent && finished > 0 ? `${String(finished)} of ${String(total)} finished` : undefined,
     problems > 0 ? `${String(problems)} unsuccessful` : undefined,
   ];
 };
@@ -140,24 +142,36 @@ export const liveActivity = (
     truncateLine(safe(value), cells, ascii ? "..." : "…");
   const ink = (value: string) => paintValue(value, resolveStyle(style), "info");
   const name = unit?.label;
-  const task =
-    state.phase === "acquisition" && name
-      ? "Fetching " + name
-      : state.phase === "apply" && name
-        ? (presentation?.verb.gerund ?? "Working on") + " " + name
-        : activityName(state, presentation);
+  const task = (room: number) => {
+    const activity = activityName(state, presentation);
+    if (!name) return activity;
+    if (state.phase === "apply") return (presentation?.verb.gerund ?? "Working on") + " " + name;
+    if (state.phase !== "resolution" && state.phase !== "acquisition") return activity;
+    const detail =
+      state.phase === "acquisition"
+        ? "Fetching " + name
+        : activity + style.glyphs.keySeparator + name;
+    return displayWidth(detail) <= room ? detail : name;
+  };
   if (!measure || (unit?.attempt && unit.attempt.n > 1 && measure.done === 0)) {
     const facts = workCounts(state)
       .filter((part) => part !== undefined)
       .map(plain)
       .join(style.glyphs.separator);
-    const label = facts && displayWidth(task + facts) + 5 <= available ? task + "  " + facts : task;
+    const title = task(available - 3);
+    const label =
+      facts && displayWidth(title + facts) + 5 <= available
+        ? title + "  " + facts
+        : !name && facts
+          ? facts
+          : title;
     return ink(spinner.charAt(frame % spinner.length)) + "  " + clip(label, available - 3);
   }
   const amount = progressMeasure(measure);
-  const label = change === "unchanged" ? "Still at" : change === "resumed" ? "Moving again" : task;
-  const extra = change === "observed" || !name ? "" : "  " + safe(name);
   const room = available - displayWidth(amount) - 2;
+  const label =
+    change === "unchanged" ? "Still at" : change === "resumed" ? "Moving again" : task(room);
+  const extra = change === "observed" || !name ? "" : "  " + safe(name);
   if (room < 4) return clip(amount, available);
   const title = clip(label, room);
   const spare = room - displayWidth(title);

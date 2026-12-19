@@ -4,11 +4,21 @@ import * as Path from "effect/Path";
 import * as Option from "effect/Option";
 import type * as Scope from "effect/Scope";
 import { NetworkDisabled } from "@agentxm/host-primitives";
-import { makeWorkspaceObservation, observationInputIdentity } from "../../operations/index.js";
+import { EXTENSION_NAME_PATTERN } from "@agentxm/extension-model/unstable/extensions/common";
+import { withBufferedArchiveBudget } from "@agentxm/registry-client";
+import {
+  makeWorkspaceObservation,
+  observationInputIdentity,
+  observeSourceWork,
+} from "../../operations/index.js";
 import { makePreparationResource } from "../../workspace-state/index.js";
 import type { HttpSource } from "@agentxm/extension-model/unstable/sources/types";
 import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
-import type { HttpArtifactSnapshot } from "@agentxm/extension-model/unstable/sources/http-artifact";
+import {
+  type HttpArtifactSnapshot,
+  WELL_KNOWN_INDEX_PATH,
+  LEGACY_WELL_KNOWN_INDEX_PATH,
+} from "@agentxm/extension-model/unstable/sources/http-artifact";
 import { discoverConventionRefs } from "./convention-discovery.js";
 import {
   AcceptedSourceAcquisitions,
@@ -50,17 +60,22 @@ export const discoverHttpOffers = (source: HttpSource) =>
     }
     const indexUrl = new URL(source.url.href);
     const originDiscovery = indexUrl.pathname === "/";
-    if (originDiscovery) indexUrl.pathname = "/.well-known/agent-skills/index.json";
+    if (originDiscovery) indexUrl.pathname = WELL_KNOWN_INDEX_PATH;
     else if (!indexUrl.pathname.endsWith("index.json"))
       indexUrl.pathname = `${indexUrl.pathname.replace(/\/$/u, "")}/index.json`;
-    const downloaded = yield* downloadHttpArtifact(indexUrl).pipe(
-      Effect.catchTag("SourceNotResolvable", (error) =>
-        originDiscovery && error.category === "not_found"
-          ? downloadHttpArtifact(new URL("/.well-known/skills/index.json", source.url))
-          : Effect.fail(error),
+    return yield* observeSourceWork(
+      "HTTP skill index",
+      withBufferedArchiveBudget(
+        downloadHttpArtifact(indexUrl).pipe(
+          Effect.catchTag("SourceNotResolvable", (error) =>
+            originDiscovery && indexUrl.search === "" && error.category === "not_found"
+              ? downloadHttpArtifact(new URL(LEGACY_WELL_KNOWN_INDEX_PATH, source.url))
+              : Effect.fail(error),
+          ),
+          Effect.flatMap(({ bytes, url }) => parseWellKnownIndex(bytes, url)),
+        ),
       ),
     );
-    return yield* parseWellKnownIndex(downloaded.bytes, downloaded.url);
   });
 
 type HttpRef = Extract<ExtensionRef, { readonly refType: "http" }>;
@@ -172,6 +187,18 @@ const acceptedOffer = (
     : undefined;
 };
 
+// Index names are publisher input. Only canonical names can identify work on the screen.
+const httpActivity = (
+  format: HttpPackageOffer["format"] | HttpArtifactSnapshot["format"],
+  skill?: string,
+) => {
+  const work =
+    format === "files" ? "HTTP files" : format === "skill-md" ? "HTTP document" : "HTTP archive";
+  return skill !== undefined && EXTENSION_NAME_PATTERN.test(skill)
+    ? `${work} · skills/${skill}`
+    : work;
+};
+
 /** Discover against current offers, or replay an explicitly accepted immutable artifact view. */
 export const findHttpSource = (
   source: HttpSource,
@@ -213,18 +240,22 @@ export const findHttpSource = (
         continue;
       }
       const packages = yield* publicArtifacts;
+      // A per-offer result can serve different selections. Their aggregate limits are independent.
+      const share = packages !== undefined && accepted === undefined;
+      const maxEntries = share ? MAX_ACQUIRED_TREE_ENTRIES : remainingEntries;
       const read = Effect.gen(function* () {
         const reservation =
           accepted === undefined ? yield* budget.reserve(MAX_ACQUIRED_TREE_BYTES) : undefined;
         const acquired =
           accepted === undefined
-            ? yield* acquireHttpOffer(offer, { maxEntries: remainingEntries })
+            ? yield* observeSourceWork(
+                httpActivity(offer.format, source.kind === "index" ? offer.name : undefined),
+                acquireHttpOffer(offer, { maxEntries }),
+              )
             : { snapshot: accepted, directory: yield* acceptedDirectory(accepted) };
-        const measured = yield* observeAcquiredTree(acquired.directory, {
-          maxEntries: remainingEntries,
-        });
+        const measured = yield* observeAcquiredTree(acquired.directory, { maxEntries });
         if (reservation !== undefined) yield* reservation.settle(measured.bytes);
-        if (packages !== undefined && accepted === undefined)
+        if (share)
           yield* packages.acquire(
             yield* artifactKey(acquired.snapshot),
             Effect.succeed(acquired.directory),
@@ -266,15 +297,15 @@ export const findHttpSource = (
       // immutable snapshot with the same private filesystem used by fetch.
       const inspect =
         scratch === undefined ? read : Effect.provideService(read, FileSystem.FileSystem, scratch);
-      const retained =
-        packages !== undefined && accepted === undefined
-          ? retainOnSuccess(packages.scope, inspect)
-          : inspect;
-      const acquired = yield* packages !== undefined &&
-      accepted === undefined &&
-      source.kind === "archive"
-        ? packages.offer(yield* artifactKey(source.url.href), retained)
-        : retained;
+      const acquired = yield* share
+        ? packages.offer(yield* artifactKey(offer), retainOnSuccess(packages.scope, inspect))
+        : inspect;
+      // A shared tree may have been measured for a selection with a larger remaining allowance.
+      if (acquired.entries > remainingEntries)
+        return yield* new SourceNotResolvable({
+          category: "validation",
+          detail: "HTTP discovery exceeds the retained entry limit",
+        });
       remainingEntries -= acquired.entries;
       const candidates = yield* discoverConventionRefs(
         { type: "local", path: acquired.directory },
@@ -333,28 +364,34 @@ const publicArtifacts = makePreparationResource((scope) => ({
   >(),
 }));
 
-const artifactKey = (snapshot: HttpArtifactSnapshot | string) =>
+const artifactKey = (snapshot: HttpArtifactSnapshot | HttpPackageOffer) =>
   Effect.gen(function* () {
     return JSON.stringify([
       "http",
       observationInputIdentity(yield* ArtifactHttpClient),
       observationInputIdentity(yield* FileSystem.FileSystem),
       yield* NetworkDisabled,
-      typeof snapshot === "string"
-        ? snapshot
+      "artifacts" in snapshot
+        ? [
+            snapshot.format,
+            snapshot.artifacts.map(({ path, url, digest }) => [path, url.href, digest]),
+          ]
         : snapshot.format === "files"
           ? [snapshot.format, snapshot.files.map((file) => [file.path, file.url.href, file.digest])]
           : [snapshot.format, snapshot.url.href, snapshot.digest],
     ]);
   });
 
-const acceptedDirectory = (snapshot: HttpArtifactSnapshot) =>
+const acceptedDirectory = (snapshot: HttpArtifactSnapshot, skill?: string) =>
   Effect.gen(function* () {
     const shared =
       (yield* publicArtifacts) ??
       Option.getOrUndefined(yield* Effect.serviceOption(AcceptedSourceAcquisitions));
     const acquire = acquireArchiveDirectory(
-      Effect.map(acquireAcceptedHttpPackage(snapshot), ({ directory }) => directory),
+      observeSourceWork(
+        httpActivity(snapshot.format, skill),
+        Effect.map(acquireAcceptedHttpPackage(snapshot), ({ directory }) => directory),
+      ),
     );
     return shared === undefined
       ? yield* acquire
@@ -378,7 +415,10 @@ export const createHttpSourceHostProvider = (): SourceHostProvider<
         });
       const path = yield* Path.Path;
       const fs = yield* FileSystem.FileSystem;
-      const scratchRoot = yield* acceptedDirectory(ref.snapshot);
+      const scratchRoot = yield* acceptedDirectory(
+        ref.snapshot,
+        ref.type === "skill" ? ref.name : undefined,
+      );
       const directory = path.join(scratchRoot, ref.sourcePath);
       if (!(yield* fs.exists(directory)))
         return yield* new SourceNotResolvable({

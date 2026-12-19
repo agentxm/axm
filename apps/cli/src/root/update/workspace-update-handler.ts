@@ -3,9 +3,15 @@ import {
   operationPresentation,
   publicRecoveryValue,
   recoveryPositional,
+  recoveryOption,
+  renderCommandInvocation,
   recoverySwitch,
   type CommandInvocation,
 } from "@agentxm/workspace-kernel/operations";
+import { WELL_KNOWN_INDEX_PATH } from "@agentxm/extension-model/unstable/sources/http-artifact";
+import { Verbosity } from "../../cli-flags/index.js";
+import { Output, conditionDoc, invocation, writeNote } from "../../screen/index.js";
+import { commandForScope, currentWorkspaceScoping } from "../shared/scoped-command.js";
 import { recordSkillInstalls } from "../../cli-runtime/index.js";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -125,6 +131,42 @@ const handleWorkspaceUpdateBody = Effect.fn("Update.handleConfigured")(function*
       message: candidate.message,
     });
     return;
+  }
+
+  if (candidate.outcome === "planned" && candidate.legacySkillIndexes?.length) {
+    const screen = yield* Output;
+    if (!screen.machine && !screen.quiet && (yield* Verbosity).isAtLeast("verbose")) {
+      const { scope, routes, directory } = yield* currentWorkspaceScoping;
+      for (const { name, origin, files } of candidate.legacySkillIndexes) {
+        const source = origin + WELL_KNOWN_INDEX_PATH + "#skill=" + encodeURIComponent(name);
+        const preview = renderCommandInvocation(
+          commandForScope(
+            {
+              command: ["skills", "install"],
+              arguments: [
+                recoveryOption("--skill", publicRecoveryValue(name)),
+                recoverySwitch("--preview", true),
+                recoveryPositional(publicRecoveryValue(source)),
+              ],
+            },
+            scope,
+            routes,
+            directory,
+          ),
+        );
+        if (preview === undefined) continue;
+        yield* writeNote(screen, [
+          conditionDoc({
+            tone: "info",
+            title: `Checked ${files} ${files === 1 ? "file" : "files"} for skills/${name} using the legacy index`,
+            body: [
+              "If the publisher offers a modern index, preview a source switch with",
+              invocation(preview),
+            ],
+          }),
+        ]);
+      }
+    }
   }
 
   const posture = yield* ReleaseAgePosture;

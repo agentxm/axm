@@ -42,7 +42,7 @@ export const specification = defineSpecification({
   requirement: "cli/update/settles-current-entries-before-apply",
   title: "Update reports unchanged resolutions without inspecting installed outputs",
   statement:
-    "When selected constraints, bindings, accepted identity and dependencies are unchanged, update and preview shall report the resolution unchanged without acquiring or exposing the entry, certifying its installation, repairing drift or replaying install-time diagnostics. Workspace-authoritative entries and pinned selectors shall propose and settle as unchanged without claiming any installed output. Inline MCP entries shall be identified as not applicable and skipped. Update shall retain selection warnings and refusals and plan material changes with all affected owners and dependencies.",
+    "Update and preview shall settle matching constraints, bindings, accepted identity and dependencies as unchanged without installation, exposure, inspection, repair or repeated install diagnostics, permit HTTP content comparison only when metadata cannot establish identity and never accept incomplete comparisons, report workspace-authoritative entries and pinned selectors as unchanged without claiming installed output, skip inline MCP entries as not applicable, retain selection warnings and refusals and plan material changes with all affected owners and dependencies.",
   class: "functional",
   role: "experience",
   goals: ["safe-repetition", "workspace-intent-fidelity"],
@@ -304,7 +304,7 @@ it.effect.each([
 });
 
 /** A skill named `review` served from an HTTP URL or a Git branch. */
-const servedSkill = (kind: "HTTP" | "Git") =>
+const servedSkill = (kind: "HTTP" | "Git", requests: string[]) =>
   Effect.gen(function* () {
     if (kind === "Git") {
       const remote = yield* Effect.acquireRelease(
@@ -316,21 +316,23 @@ const servedSkill = (kind: "HTTP" | "Git") =>
     const artifact = "https://skills.example.test/review/SKILL.md";
     const body = new TextEncoder().encode("---\nname: review\n---\n# Accepted guidance.\n");
     const client = HttpClient.make((request) =>
-      Effect.sync(() =>
-        HttpClientResponse.fromWeb(
+      Effect.sync(() => {
+        requests.push(request.url);
+        return HttpClientResponse.fromWeb(
           request,
           request.url === artifact ? new Response(body) : new Response(null, { status: 404 }),
-        ),
-      ),
+        );
+      }),
     );
     return { source: artifact, httpClient: Layer.succeed(HttpClient.HttpClient, client) };
   });
 
 it.effect.each(["HTTP", "Git"] as const)(
-  "reports a current skill from a %s source as already current without acquiring it",
+  "reports a current skill from a %s source without a second acquisition after comparison",
   (kind) =>
     Effect.gen(function* () {
-      const { source, httpClient } = yield* servedSkill(kind);
+      const requests: string[] = [];
+      const { source, httpClient } = yield* servedSkill(kind, requests);
       const workspace = yield* Effect.acquireRelease(
         Effect.sync(() =>
           makeLifecycleFixture({
@@ -346,6 +348,7 @@ it.effect.each(["HTTP", "Git"] as const)(
       );
       const lockBefore = workspace.readFile("axm.lock");
       const projection = workspace.readFile(".claude/skills/review/SKILL.md");
+      requests.length = 0;
 
       const acquired: Array<string> = [];
       const operationResult = expectResolved(
@@ -370,6 +373,7 @@ it.effect.each(["HTTP", "Git"] as const)(
         ["skill:review", "unchanged"],
       ]);
       expect(acquired).toEqual([]);
+      expect(requests).toEqual(kind === "HTTP" ? [source] : []);
       expect(workspace.readFile("axm.lock")).toBe(lockBefore);
       expect(workspace.readFile(".claude/skills/review/SKILL.md")).toBe(projection);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),

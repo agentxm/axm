@@ -849,7 +849,7 @@ People and agents can understand invalid workspace state and recover it through 
 
 - Requirement: `cli/activity-reports-observed-work`
 - Owner: `cli`
-- Statement: AXM shall describe observed work, waits, retries and exceptions promptly, count only coherent groups without implying durable changes, and limit timed activity to slow work on eligible human terminals with bounded static samples or one transient line starting at 500 ms and redrawn at most eight times per second, at most one elapsed reminder per unmeasured task, comparisons only within an uninterrupted measurement and attempt, priority for questions and waits, and completed delivery before the result.
+- Statement: AXM shall describe observed work, waits, retries and exceptions promptly, show actual Registry, Git and HTTP work during update, install and sync resolution and acquisition with throttled file counts when known, name a sole active child or count concurrent tasks, count only coherent groups without implying durable changes, and limit timed activity to slow work on eligible human terminals with bounded static samples or one transient line starting at 500 ms and redrawn at most eight times per second, at most one elapsed reminder per unmeasured task, comparisons only within an uninterrupted measurement and attempt, priority for questions and waits, and completed delivery before the result.
 - Class: human-factors
 - Role: experience
 - Product goals: `actionable-diagnostics`
@@ -1971,7 +1971,7 @@ People and agents can find, install, update, and remove reusable extensions acro
 
 - Requirement: `cli/pack-operations-name-affected-members`
 - Owner: `cli`
-- Statement: Preview and successful completion shall count changed members separately from packs, count a shared member only once, name the affected packs and members, and explain which remaining packs require an extension that an uninstall keeps.
+- Statement: Preview and successful completion shall count each extension a pack closure changes once by the change it makes, whether the command selected it or a pack reached it, count a shared member only once, count the members a membership edit or withdrawal affects separately from the pack, name the affected packs and members, and explain which remaining packs require an extension that an uninstall keeps.
 - Class: functional
 - Role: experience
 - Product goals: `extension-adoption`, `workspace-intent-fidelity`
@@ -2024,7 +2024,7 @@ People and agents can find, install, update, and remove reusable extensions acro
 
 - Requirement: `cli/skills/install/http-skills-retain-accepted-artifacts`
 - Owner: `workspace-features`
-- Statement: AXM shall install HTTPS skills without rewriting their payload, record exact downloaded artifact digests separately from materialized tree integrity, restore and explicitly reinstall accepted artifacts without advancing a discovery index, advance them only through explicit update, and withdraw their owned native artifacts and accepted resolution on uninstall. Changed bytes at an accepted artifact URL shall be refused without accepting a new digest.
+- Statement: AXM shall reuse accepted HTTP skill references only for matching sources, entries, bindings, artifact URLs, kinds and digests, download each required artifact once per candidate, recognize verified gzip tar bytes even when labelled application/x-tar, preserve payloads and record their digests separately from tree integrity, restore and reinstall from the lock without consulting an index or accepting changed bytes, advance accepted content including supporting files only through explicit update, and withdraw owned native artifacts and accepted resolution on uninstall.
 - Class: functional
 - Role: experience
 - Product goals: `extension-adoption`, `trustworthy-distribution`, `safe-repetition`
@@ -4117,7 +4117,7 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 
 - Requirement: `cli/update/settles-current-entries-before-apply`
 - Owner: `workspace-features`
-- Statement: When selected constraints, bindings, accepted identity and dependencies are unchanged, update and preview shall report the resolution unchanged without acquiring or exposing the entry, certifying its installation, repairing drift or replaying install-time diagnostics. Workspace-authoritative entries and pinned selectors shall propose and settle as unchanged without claiming any installed output. Inline MCP entries shall be identified as not applicable and skipped. Update shall retain selection warnings and refusals and plan material changes with all affected owners and dependencies.
+- Statement: Update and preview shall settle matching constraints, bindings, accepted identity and dependencies as unchanged without installation, exposure, inspection, repair or repeated install diagnostics, permit HTTP content comparison only when metadata cannot establish identity and never accept incomplete comparisons, report workspace-authoritative entries and pinned selectors as unchanged without claiming installed output, skip inline MCP entries as not applicable, retain selection warnings and refusals and plan material changes with all affected owners and dependencies.
 - Class: functional
 - Role: experience
 - Product goals: `safe-repetition`, `workspace-intent-fidelity`
@@ -4279,7 +4279,7 @@ Publishing and acquiring extensions preserves integrity, provenance, and immutab
 
 - Requirement: `cli/install/source-switches-are-previewed-and-atomic`
 - Owner: `workspace-features`
-- Statement: When install resolves an already accepted extension identity from another source authority, it shall preview content equivalence using the published archive boundary, dependency and projection effects, and Registry guarantees gained or lost; require interactive approval; replace the accepted source atomically in either direction while preserving desired-state fields; refuse comparison when original inherited file-selection context is unavailable, and refuse replacement when acquired content has local modifications.
+- Statement: When install resolves an accepted identity from another source authority, including a different HTTP index, it shall preview content equivalence at the published archive boundary, dependency and projection effects and Registry guarantees gained or lost, refuse comparison without original inherited file-selection context, refuse replacement of locally modified content, require interactive approval before atomically switching in either direction, preserve desired-state fields and restore the prior package, projections, settings and lock on publication failure.
 - Class: functional
 - Role: experience
 - Product goals: `trustworthy-distribution`, `workspace-intent-fidelity`, `safe-repetition`
@@ -6028,6 +6028,20 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Derived from: `cli/update/machine-result-names-bundled-source-blocker`, `apps/cli/src/root/update/blocker-suggestions.test.ts`
 - Supersedes: `cli/update/machine-result-names-bundled-source-blocker`
 - Source: [`packages/core/workspace-features/src/lifecycle/update/bundled-source-routes-to-recovery.spec.ts`](../packages/core/workspace-features/src/lifecycle/update/bundled-source-routes-to-recovery.spec.ts)
+
+##### Verbose updates can suggest a scoped preview of a modern skill index
+
+- Requirement: `cli/update/legacy-index-preview-is-conditional`
+- Owner: `cli`
+- Statement: Only after update successfully checks a directly installed, unaliased skill at an unambiguous public legacy index shall verbose human output show the file count and suggest a conditional skills install preview of that entry at the same origin's standard modern index, preserving the workspace scope, explicit directory, ordinary update action and machine output without probing or selecting the alternative.
+- Class: functional
+- Role: experience
+- Product goals: `workspace-intent-fidelity`, `safe-repetition`
+- Boundary: platform; selection: per-change
+- Boundary rationale: The real install and update handlers and human and machine renderers operate in isolated native workspaces over an observed HTTP transport.
+- Methods: decision-table, example
+- Derived from: `cli/install/source-switches-are-previewed-and-atomic`
+- Source: [`apps/cli/src/root/update/legacy-index-preview-is-conditional.spec.ts`](../apps/cli/src/root/update/legacy-index-preview-is-conditional.spec.ts)
 
 ##### A workspace update settles related Pack changes together and names what a refusal prevented
 
@@ -8773,7 +8787,7 @@ People and agents can find, install, update, and remove reusable extensions acro
 
 - Requirement: `extensions/discovery/well-known-index-formats`
 - Owner: `workspace-kernel`
-- Statement: AXM shall interpret the v0.2 discovery schema as single-artifact entries with required SHA-256 digests, resolve artifact URLs against the index URL, and support deployed v0.1 file inventories without inventing publisher digests. Unknown fields and unsupported entry types shall not prevent supported v0.2 entries from discovery; unknown schema versions, unsafe operational paths, duplicate entry names, and indexes exceeding the acquisition entry budget shall be refused before payload acquisition.
+- Statement: AXM shall try /.well-known/agent-skills/index.json first for bare origins with fallback to /.well-known/skills/index.json only on HTTP 404, honor explicit locators and entry selections, resolve v0.2 single artifacts with required SHA-256 digests relative to the final index URL, ignore unknown fields and unsupported v0.2 entry types, accept v0.1 inventories without inventing digests, and reject unknown schemas, unsafe paths, duplicate names and over-budget indexes before reading payloads.
 - Class: functional
 - Role: supporting
 - Product goals: `extension-adoption`, `trustworthy-distribution`
@@ -9079,7 +9093,7 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 
 - Requirement: `cli/update/no-op-work-is-bounded`
 - Owner: `workspace-features`
-- Statement: When no selected resolution changes, update shall acquire no source content, make no installation or configuration writes and perform no native output or instruction tree inspections, regardless of selection size.
+- Statement: For unchanged selections of any size, update and preview shall share one HTTP index read per source and reader in each resolution phase, acquire no source content except the reads required to compare HTTP sources without sufficient identity metadata, perform no installation, repair, native output inspection or instruction tree walk, and write no workspace state.
 - Class: quality (performance)
 - Role: supporting
 - Product goals: `safe-repetition`
@@ -9087,6 +9101,7 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 - Boundary rationale: Production planning, validation and settlement services run over a native temporary workspace installed from a file Registry; a recording filesystem beneath every service observes each write by path, and listings of a dedicated directory count physical walks independently of the instruction work observer.
 - Methods: example
 - Derived from: `cli/update/settles-current-entries-before-apply`
+- Open questions: If maintainers retain the absolute ban on source content reads for unchanged selections, how should update report that currency cannot be established for an HTTP source without identity metadata?
 - Limitation: The transition lock still writes its holder file, so the evidence counts writes by the paths the statement names rather than every write call. Retires when: Taking the workspace lock no longer writes a file.
 - Source: [`packages/core/workspace-features/src/lifecycle/update/no-op-work-is-bounded.spec.ts`](../packages/core/workspace-features/src/lifecycle/update/no-op-work-is-bounded.spec.ts)
 
@@ -9142,7 +9157,7 @@ Publishing and acquiring extensions preserves integrity, provenance, and immutab
 
 - Requirement: `extensions/acquisition/http-artifacts-verify-content`
 - Owner: `workspace-kernel`
-- Statement: AXM shall download public source artifacts over credential-free HTTPS, validate each bounded redirect without protocol downgrade, enforce a finite response-body limit even without Content-Length, and reject a digest mismatch before returning content for acquisition.
+- Statement: AXM shall download public artifacts over credential-free HTTPS with bounded, validated redirects, hold shared invocation and origin permits through each response disposal, validate all inventory paths before concurrent checks and replay, enforce finite body and aggregate limits while streaming, retain publisher order, and cancel outstanding transfers and discard incomplete content on failure, interruption or digest mismatch.
 - Class: functional
 - Role: supporting
 - Product goals: `trustworthy-distribution`, `safe-repetition`

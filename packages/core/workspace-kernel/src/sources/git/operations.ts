@@ -24,7 +24,7 @@ import { simpleGit, type SimpleGit, type SimpleGitOptions } from "simple-git";
 
 import { GitOperationFailed, type GitOperation } from "../errors.js";
 import { observeGitRemoteRefs, type GitRemoteRefs } from "../shared-acquisitions.js";
-import { makeWorkspaceObservation } from "../../operations/index.js";
+import { makeWorkspaceObservation, observeSourceWork } from "../../operations/index.js";
 import {
   selectedGitTransportFingerprint,
   inheritedGitEnvironment,
@@ -34,12 +34,18 @@ import {
 // Internal Helpers
 // -----------------------------------------------------------------------------
 
-const withGitRequestPermit = <A, E, R>(url: string, effect: Effect.Effect<A, E, R>) =>
-  Effect.serviceOption(OperationRequestBudget).pipe(
+const withGitRequestPermit = <A, E, R>(
+  url: string,
+  label: string,
+  effect: Effect.Effect<A, E, R>,
+) => {
+  const request = observeSourceWork(label, effect);
+  return Effect.serviceOption(OperationRequestBudget).pipe(
     Effect.flatMap((budget) =>
-      Option.isNone(budget) ? effect : budget.value.withAttempt(gitRequestOrigin(url), effect),
+      Option.isNone(budget) ? request : budget.value.withAttempt(gitRequestOrigin(url), request),
     ),
   );
+};
 
 const gitRequestOrigin = (url: string): string => {
   try {
@@ -281,6 +287,7 @@ export const shallowClone = Effect.fn("Git.shallowClone")(function* (
   const path = yield* Path.Path;
   return yield* withGitRequestPermit(
     url,
+    "Git checkout",
     Effect.tryPromise({
       try: (signal) =>
         createGit(path.dirname(destination), signal).clone(url, destination, [
@@ -315,6 +322,7 @@ export const shallowFetchCommit = Effect.fn("Git.shallowFetchCommit")(function* 
   });
   yield* withGitRequestPermit(
     url,
+    "Git commit",
     Effect.tryPromise({
       try: (signal) =>
         createGit(destination, signal).raw(["fetch", "--depth", "1", "origin", commit]),
@@ -355,6 +363,7 @@ export const listRemoteRefs = Effect.fn("Git.listRemoteRefs")(function* (url: st
   const path = yield* Path.Path;
   const listing = withGitRequestPermit(
     url,
+    "Git references",
     Effect.tryPromise({
       try: (signal) =>
         createGit(path.resolve("."), signal).raw([

@@ -10,7 +10,7 @@ import {
   bundledSkillCanonicalRoot,
   computeExtensionPathsForLayout,
 } from "./extension-paths.js";
-import * as FileSystem from "effect/FileSystem";
+import type * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
@@ -31,7 +31,8 @@ import {
   type WorkspaceSourceInvalid,
 } from "./errors.js";
 import type { PathTraversalDetected } from "../utils/path-safety.js";
-import { type WorkspaceSnapshotError, protectWorkspacePath } from "../../settlement/index.js";
+import type { NativeEntryRemoval } from "../../locations/index.js";
+import { retireWorkspacePathIfPresent } from "../../settlement/index.js";
 import {
   extensionPathSourceFromLockEntry,
   lockEntryToRef,
@@ -218,17 +219,13 @@ export const prepareAcceptedCanonicalTransition = (
 ): Effect.Effect<
   Effect.Effect<
     void,
-    | WorkspaceStateReadFailure
-    | WorkspaceSnapshotError
-    | SupersededCanonicalRemovalFailed
-    | MaterializedTreeInvalid,
-    FileSystem.FileSystem | Path.Path
+    WorkspaceStateReadFailure | SupersededCanonicalRemovalFailed | MaterializedTreeInvalid,
+    FileSystem.FileSystem | Path.Path | NativeEntryRemoval
   >,
   WorkspaceStateReadFailure,
-  FileSystem.FileSystem | Path.Path | WorkspaceLocation | LockfileReader
+  Path.Path | WorkspaceLocation | LockfileReader
 > =>
   Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const location = yield* WorkspaceLocation;
     const layout = yield* Ref.get(location.layout);
@@ -264,14 +261,13 @@ export const prepareAcceptedCanonicalTransition = (
         )
           return;
         yield* verifyPackageRemoval(previous.value.path, previous.value.entry);
-        yield* protectWorkspacePath(previous.value.path);
-        yield* fs
-          .remove(previous.value.path, { recursive: true, force: true })
-          .pipe(
-            Effect.mapError(
-              (cause) => new SupersededCanonicalRemovalFailed({ path: previous.value.path, cause }),
-            ),
-          );
+        // Lock publication may still fail after the switch. Keep the old
+        // package in the transaction until that publication commits.
+        yield* retireWorkspacePathIfPresent(previous.value.path).pipe(
+          Effect.mapError(
+            (cause) => new SupersededCanonicalRemovalFailed({ path: previous.value.path, cause }),
+          ),
+        );
       }),
     );
   });

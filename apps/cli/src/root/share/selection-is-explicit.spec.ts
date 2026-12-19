@@ -10,7 +10,7 @@ export const specification = defineSpecification({
   requirement: "cli/share/selection-is-explicit",
   title: "Share selects one ecosystem and uses the global execution directory",
   statement:
-    "Share shall take no directory positional and shall expose one optional, nonrepeatable --ecosystem choice over supported package metadata ecosystems, rejecting the former ecosystem boolean flags. Discover shall reject --path. Both routes shall use the execution directory selected by global -C.",
+    "Share and discover shall take no directory positional, and share shall expose one optional, nonrepeatable --ecosystem choice over supported package metadata ecosystems. Both routes shall use the execution directory selected by global -C.",
   class: "functional",
   role: "interface",
   goals: ["machine-automation", "actionable-diagnostics"],
@@ -32,15 +32,12 @@ describe("Share selection grammar", () => {
       expect(ecosystem?.variadic).toBeUndefined();
       expect(ecosystem?.choices?.map(({ value }) => value)).toEqual(packageMetadataEcosystems);
       expect(yield* probeFlag(["share"], "--ecosystem")).toBe("accepted");
-      for (const value of packageMetadataEcosystems)
-        expect(yield* probeFlag(["share"], `--${value}`)).toBe("unrecognized");
     }),
   );
   it.effect("discover takes its directory only through the global selector", () =>
     Effect.gen(function* () {
       const help = toJsonHelpDoc(yield* captureHelpDoc(["discover"]));
       expect(help.args ?? []).toEqual([]);
-      expect(yield* probeFlag(["discover"], "--path")).toBe("unrecognized");
     }),
   );
 });

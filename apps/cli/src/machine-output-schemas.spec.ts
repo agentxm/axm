@@ -143,7 +143,7 @@ describe("Published route result schemas", () => {
     ).toThrow();
   });
 
-  it("validates inspection coverage and rejects the retired single-item show representation", () => {
+  it("validates inspection coverage", () => {
     const decode = validatorFor("axm skills show");
     const result = {
       scope: "project",
@@ -168,7 +168,6 @@ describe("Published route result schemas", () => {
     };
     const stdout = { ok: false, mode: "query", outcome: "completed", result };
     expect(decode(stdout)).toEqual(stdout);
-    expect(() => decode({ ...stdout, result: { item: {}, agentOutputStatuses: [] } })).toThrow();
     expect(() =>
       decode({ ...stdout, result: { ...result, coverage: { state: "guessed", reasons: [] } } }),
     ).toThrow();

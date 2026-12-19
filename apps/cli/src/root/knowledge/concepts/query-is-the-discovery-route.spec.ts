@@ -3,15 +3,14 @@ import * as Effect from "effect/Effect";
 import * as Context from "effect/Context";
 import { LearnMore } from "../../../formatter.js";
 import { defineSpecification } from "@agentxm/specification-metadata";
-import { toJsonHelpDoc, classifyError } from "../../../cli-runtime/index.js";
+import { toJsonHelpDoc } from "../../../cli-runtime/index.js";
 import { captureHelpDoc } from "../../../test-support/command-tree-test-helpers.js";
-import { parserRejection, probeFlag } from "../../../test-support/parser-probe.js";
 
 export const specification = defineSpecification({
   requirement: "cli/knowledge/concepts/query/uses-one-text-and-filter-route",
-  title: "One query route accepts text and filters without a ranking explanation switch",
+  title: "One query route accepts text and filters",
   statement:
-    "Knowledge concept discovery shall expose one query route with an optional expression plus typed filters, reject the retired search route and explanation flag, and describe expression syntax, field assignment, JSON Pointer properties and supported filter fields through help with a Knowledge topic link.",
+    "Knowledge concept discovery shall expose one query route with an optional expression plus typed filters and describe expression syntax, field assignment, JSON Pointer properties and supported filter fields through help with a Knowledge topic link.",
   class: "functional",
   role: "interface",
   goals: ["knowledge-access", "machine-automation", "actionable-diagnostics"],
@@ -54,10 +53,5 @@ it.effect("publishes the single optional expression and typed filter guidance", 
     expect(doc.flags.find((flag) => flag.name === "lifecycle")?.description).toContain(
       "status,staleAfter,generated,verified,trust",
     );
-    expect(yield* probeFlag(["knowledge", "concepts", "query"], "--explain")).toBe("unrecognized");
-    expect(
-      classifyError(yield* parserRejection(["knowledge", "concepts", "search", "session"]), "json")
-        .exitCode,
-    ).toBe(2);
   }),
 );

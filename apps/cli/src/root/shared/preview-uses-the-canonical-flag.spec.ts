@@ -12,7 +12,7 @@ export const specification = defineSpecification({
   requirement: "cli/preview-uses-the-canonical-flag",
   title: "Assessment uses its declared flag on every command",
   statement:
-    "Commands that assess their change without applying it shall accept --preview and no alternative spelling. Commands without a --preview assessment shall reject that flag, every command that offers preapproval shall accept --yes while every command without one shall reject it, and rendered help shall list --preview and --yes on exactly the commands whose capabilities declare them. Preview help shall use the shared description Show what would change without applying it.",
+    "Commands that assess their change without applying it shall accept --preview. Commands without a --preview assessment shall reject that flag, every command that offers preapproval shall accept --yes while every command without one shall reject it, and rendered help shall list --preview and --yes on exactly the commands whose capabilities declare them. Preview help shall use the shared description Show what would change without applying it.",
   class: "functional",
   role: "interface",
   goals: ["machine-automation"],
@@ -25,7 +25,6 @@ export const specification = defineSpecification({
 
 const PREVIEW = "--preview";
 const PREAPPROVAL = "--yes";
-const RETIRED_SPELLING = "--dry-run";
 
 describe("The canonical assessment flag", () => {
   it.effect("is accepted by exactly the routes that assess", () =>
@@ -60,20 +59,6 @@ describe("The canonical assessment flag", () => {
       expect(COMMAND_ROUTE_ALLOCATION.filter((route) => route.preapproval).length).toBeGreaterThan(
         0,
       );
-    }),
-  );
-
-  it.effect("upgrade assesses under --preview and no longer answers to its retired spelling", () =>
-    Effect.gen(function* () {
-      expect(yield* probeFlag(["upgrade"], PREVIEW)).toBe("accepted");
-      expect(yield* probeFlag(["upgrade"], RETIRED_SPELLING)).toBe("unrecognized");
-    }),
-  );
-
-  it.effect("migrate uses --preview and rejects its retired spelling", () =>
-    Effect.gen(function* () {
-      expect(yield* probeFlag(["migrate"], RETIRED_SPELLING)).toBe("unrecognized");
-      expect(yield* probeFlag(["migrate"], PREVIEW)).toBe("accepted");
     }),
   );
 

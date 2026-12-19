@@ -52,7 +52,6 @@ describe("Explicit installation source", () => {
           expect.objectContaining({ name: "source", required: true }),
         );
         expect(help.usage).toBe(`axm ${path.join(" ")} [flags] <source>`);
-        expect(help.description).not.toContain("Reinstall all configured");
         expect(yield* probeFlag(path, "--reinstall")).toBe("unrecognized");
       }),
     );

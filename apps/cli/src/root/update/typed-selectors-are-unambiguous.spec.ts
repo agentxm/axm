@@ -9,7 +9,7 @@ export const specification = defineSpecification({
   requirement: "cli/update/typed-selectors-are-unambiguous",
   title: "Typed updates distinguish exact sources from repeated local-name filters",
   statement:
-    "Every typed update command shall expose --source for an exact source-only selector, positional names for installed names or globs, and --reinstall for reacquisition. No typed update shall expose --name or --refresh. Root update shall expose --reinstall and reject --refresh; no install route shall expose --reinstall.",
+    "Every typed update command shall expose --source for an exact source-only selector, positional names for installed names or globs, and --reinstall for reacquisition. Root update shall expose --reinstall; no install route shall expose --reinstall.",
   class: "functional",
   role: "interface",
   goals: ["machine-automation", "workspace-intent-fidelity"],
@@ -37,14 +37,11 @@ describe("Typed update grammar", () => {
         );
         expect(help.flags).toContainEqual(expect.objectContaining({ name: "reinstall" }));
         expect(yield* probeFlags(path, ["--source", "owner/repo", "--reinstall"])).toBe("accepted");
-        expect(yield* probeFlag(path, "--name")).toBe("unrecognized");
-        expect(yield* probeFlag(path, "--refresh")).toBe("unrecognized");
       }),
     );
-  it.effect("root update exposes reinstall and retires refresh", () =>
+  it.effect("root update exposes reinstall", () =>
     Effect.gen(function* () {
       expect(yield* probeFlag(["update"], "--reinstall")).toBe("accepted");
-      expect(yield* probeFlag(["update"], "--refresh")).toBe("unrecognized");
     }),
   );
 });

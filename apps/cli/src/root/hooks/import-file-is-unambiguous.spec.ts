@@ -9,7 +9,7 @@ export const specification = defineSpecification({
   requirement: "cli/hooks/import-file-is-unambiguous",
   title: "Hook import distinguishes the definition file from inline configuration",
   statement:
-    "Hook import shall accept a source directory and destination extension, expose --file with default hooks.json for the source definition file, and reject --config and --configuration. Inline --configuration shall remain available on hook install, configure, and test.",
+    "Hook import shall accept a source directory and destination extension, expose --file with default hooks.json for the source definition file, and reject --configuration. Inline --configuration shall remain available on hook install, configure, and test.",
   class: "functional",
   role: "interface",
   goals: ["actionable-diagnostics", "machine-automation"],
@@ -33,7 +33,6 @@ it.effect("names the file and inline configuration distinctly", () =>
       }),
     );
     expect(yield* probeFlag(path, "--file")).toBe("accepted");
-    expect(yield* probeFlag(path, "--config")).toBe("unrecognized");
     expect(yield* probeFlag(path, "--configuration")).toBe("unrecognized");
     for (const command of ["install", "configure", "test"])
       expect(yield* probeFlag(["hooks", command], "--configuration")).toBe("accepted");

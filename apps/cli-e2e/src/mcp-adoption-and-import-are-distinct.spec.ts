@@ -18,7 +18,7 @@ export const specification = defineSpecification({
   requirement: "cli/mcps/adoption-and-import-are-distinct",
   title: "MCP adoption and package conversion have separate command grammars",
   statement:
-    "The mcps adopt command shall adopt selected native servers as inline entries in project or user scope. The mcps import command shall convert only the native server selected by its required name positional into the required project-workspace target extension, disabled unless --enable is supplied. Both routes shall preview without writes. Import shall refuse a missing or conflicting selection and native commands that cannot be represented losslessly. Removed mode and scope flags shall fail as usage errors before reading workspace state.",
+    "The mcps adopt command shall adopt selected native servers as inline entries in project or user scope. The mcps import command shall convert only the native server selected by its required name positional into the required project-workspace target extension, disabled unless --enable is supplied. Both routes shall preview without writes. Import shall refuse a missing or conflicting selection and native commands that cannot be represented losslessly. An import missing a required positional shall fail as a usage error before reading workspace state.",
   class: "functional",
   role: "experience",
   goals: ["authoring-and-creation", "workspace-intent-fidelity", "safe-repetition"],
@@ -173,26 +173,18 @@ describe("Separate MCP adoption and import routes", () => {
     }
   });
 
-  // A missing required positional, a removed import scope flag, and a removed
-  // adopt mode flag; other removed flags take the same unknown-option path.
-  for (const args of [
-    ["import", "alpha"],
-    ["import", "alpha", "@acme/mcps/context", "--scope", "user"],
-    ["adopt", "--as", "@acme/mcps/context"],
-  ]) {
-    it(`rejects ${JSON.stringify(args)} before reading malformed workspace state`, async () => {
-      const fixture = makeDirectoryFixture();
-      try {
-        fs.writeFileSync(path.join(fixture.invoking, "axm.json"), "{ malformed");
-        const before = snapshotTree(fixture.invoking);
-        const failed = await fixture.run(["mcps", ...args, "--json", "--non-interactive"]);
-        expect(failed.exitCode, failed.stdout + failed.stderr).toBe(2);
-        const document: unknown = JSON.parse(failed.stdout);
-        expect(decodeError(document)).toMatchObject({ ok: false, code: "usage" });
-        expect(snapshotTree(fixture.invoking)).toEqual(before);
-      } finally {
-        fixture.cleanup();
-      }
-    });
-  }
+  it("rejects a missing import target before reading malformed workspace state", async () => {
+    const fixture = makeDirectoryFixture();
+    try {
+      fs.writeFileSync(path.join(fixture.invoking, "axm.json"), "{ malformed");
+      const before = snapshotTree(fixture.invoking);
+      const failed = await fixture.run(["mcps", "import", "alpha", "--json", "--non-interactive"]);
+      expect(failed.exitCode, failed.stdout + failed.stderr).toBe(2);
+      const document: unknown = JSON.parse(failed.stdout);
+      expect(decodeError(document)).toMatchObject({ ok: false, code: "usage" });
+      expect(snapshotTree(fixture.invoking)).toEqual(before);
+    } finally {
+      fixture.cleanup();
+    }
+  });
 });

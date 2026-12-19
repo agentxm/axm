@@ -1313,7 +1313,7 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 
 - Requirement: `cli/mcps/adoption-and-import-are-distinct`
 - Owner: `cli-e2e`
-- Statement: The mcps adopt command shall adopt selected native servers as inline entries in project or user scope. The mcps import command shall convert only the native server selected by its required name positional into the required project-workspace target extension, disabled unless --enable is supplied. Both routes shall preview without writes. Import shall refuse a missing or conflicting selection and native commands that cannot be represented losslessly. Removed mode and scope flags shall fail as usage errors before reading workspace state.
+- Statement: The mcps adopt command shall adopt selected native servers as inline entries in project or user scope. The mcps import command shall convert only the native server selected by its required name positional into the required project-workspace target extension, disabled unless --enable is supplied. Both routes shall preview without writes. Import shall refuse a missing or conflicting selection and native commands that cannot be represented losslessly. An import missing a required positional shall fail as a usage error before reading workspace state.
 - Class: functional
 - Role: experience
 - Product goals: `authoring-and-creation`, `workspace-intent-fidelity`, `safe-repetition`
@@ -6493,7 +6493,7 @@ People and agents can understand invalid workspace state and recover it through 
 
 - Requirement: `cli/hooks/import-file-is-unambiguous`
 - Owner: `cli`
-- Statement: Hook import shall accept a source directory and destination extension, expose --file with default hooks.json for the source definition file, and reject --config and --configuration. Inline --configuration shall remain available on hook install, configure, and test.
+- Statement: Hook import shall accept a source directory and destination extension, expose --file with default hooks.json for the source definition file, and reject --configuration. Inline --configuration shall remain available on hook install, configure, and test.
 - Class: functional
 - Role: interface
 - Product goals: `actionable-diagnostics`, `machine-automation`
@@ -6775,7 +6775,7 @@ People and agents can find, install, update, and remove reusable extensions acro
 
 - Requirement: `cli/install/mcp-inputs-belong-to-typed-route`
 - Owner: `cli`
-- Statement: Root install shall reject the MCP-specific --bind, --bind-env, --distribution, --native-oauth, and --as options, while mcps install shall accept them. Root install shall accept the --mcp-server source selector and reject --mcp; this selector identifies extensions to install without configuring their native bindings.
+- Statement: Root install shall reject the MCP-specific --bind, --bind-env, --distribution, --native-oauth, and --as options, while mcps install shall accept them. Root install shall accept the --mcp-server source selector; this selector identifies extensions to install without configuring their native bindings.
 - Class: functional
 - Role: interface
 - Product goals: `extension-adoption`, `machine-automation`
@@ -7149,11 +7149,11 @@ People and agents can discover concepts, commands, and contracts from the surfac
 - Derived from: `packages/core/workspace-features/src/knowledge-query/knowledge-capabilities.ts`, `apps/cli/help/topics/knowledge.md`
 - Source: [`packages/core/workspace-features/src/knowledge-query/query/enforces-published-query-bounds.spec.ts`](../packages/core/workspace-features/src/knowledge-query/query/enforces-published-query-bounds.spec.ts)
 
-##### One query route accepts text and filters without a ranking explanation switch
+##### One query route accepts text and filters
 
 - Requirement: `cli/knowledge/concepts/query/uses-one-text-and-filter-route`
 - Owner: `cli`
-- Statement: Knowledge concept discovery shall expose one query route with an optional expression plus typed filters, reject the retired search route and explanation flag, and describe expression syntax, field assignment, JSON Pointer properties and supported filter fields through help with a Knowledge topic link.
+- Statement: Knowledge concept discovery shall expose one query route with an optional expression plus typed filters and describe expression syntax, field assignment, JSON Pointer properties and supported filter fields through help with a Knowledge topic link.
 - Class: functional
 - Role: interface
 - Product goals: `knowledge-access`, `machine-automation`, `actionable-diagnostics`
@@ -7510,7 +7510,7 @@ Machine consumers can drive AgentXM surfaces non-interactively with complete, sc
 
 - Requirement: `cli/parameters/roles-match-supported-inputs`
 - Owner: `cli`
-- Statement: Agent subjects shall be positional, membership and inspection filters repeatable, and other single-agent roles separately named. Native import shall offer only configurable agents while rendering may offer hosted agents. Type filters for list, publish, and sync shall be repeatable, while view shall accept a single type to disambiguate a bare name. Sync type choices shall exclude packs. Owner flags shall use owner handles and reject all. Selection and advance-approval help shall name their distinct effects. Hook import and creation shall share the supported protocol choices, and hook configuration help shall state its JSON object and secret-reference grammar. Disable routes shall omit --ignore-release-age while enable routes retain it. Cache verification shall declare its application-state writes. Registry selection shall use a single --registry name-or-HTTP(S)-URL input; publication shall reject --registry-url. Native OAuth help shall state its exclusion of an Authorization header.
+- Statement: Agent subjects shall be positional, membership and inspection filters repeatable, and other single-agent roles separately named. Native import shall offer only configurable agents while rendering may offer hosted agents. Type filters for list, publish, and sync shall be repeatable, while view shall accept a single type to disambiguate a bare name. Sync type choices shall exclude packs. Owner flags shall use owner handles and reject all. Selection and advance-approval help shall name their distinct effects. Hook import and creation shall share the supported protocol choices, and hook configuration help shall state its JSON object and secret-reference grammar. Disable routes shall omit --ignore-release-age while enable routes retain it. Cache verification shall declare its application-state writes. Registry selection shall use a single --registry name-or-HTTP(S)-URL input. Native OAuth help shall state its exclusion of an Authorization header.
 - Class: functional
 - Role: interface
 - Product goals: `machine-automation`, `actionable-diagnostics`, `workspace-intent-fidelity`
@@ -7523,7 +7523,7 @@ Machine consumers can drive AgentXM surfaces non-interactively with complete, sc
 
 - Requirement: `cli/preview-uses-the-canonical-flag`
 - Owner: `cli`
-- Statement: Commands that assess their change without applying it shall accept --preview and no alternative spelling. Commands without a --preview assessment shall reject that flag, every command that offers preapproval shall accept --yes while every command without one shall reject it, and rendered help shall list --preview and --yes on exactly the commands whose capabilities declare them. Preview help shall use the shared description Show what would change without applying it.
+- Statement: Commands that assess their change without applying it shall accept --preview. Commands without a --preview assessment shall reject that flag, every command that offers preapproval shall accept --yes while every command without one shall reject it, and rendered help shall list --preview and --yes on exactly the commands whose capabilities declare them. Preview help shall use the shared description Show what would change without applying it.
 - Class: functional
 - Role: interface
 - Product goals: `machine-automation`
@@ -7626,7 +7626,7 @@ Machine consumers can drive AgentXM surfaces non-interactively with complete, sc
 
 - Requirement: `cli/share/selection-is-explicit`
 - Owner: `cli`
-- Statement: Share shall take no directory positional and shall expose one optional, nonrepeatable --ecosystem choice over supported package metadata ecosystems, rejecting the former ecosystem boolean flags. Discover shall reject --path. Both routes shall use the execution directory selected by global -C.
+- Statement: Share and discover shall take no directory positional, and share shall expose one optional, nonrepeatable --ecosystem choice over supported package metadata ecosystems. Both routes shall use the execution directory selected by global -C.
 - Class: functional
 - Role: interface
 - Product goals: `machine-automation`, `actionable-diagnostics`
@@ -7666,7 +7666,7 @@ Machine consumers can drive AgentXM surfaces non-interactively with complete, sc
 
 - Requirement: `cli/update/typed-selectors-are-unambiguous`
 - Owner: `cli`
-- Statement: Every typed update command shall expose --source for an exact source-only selector, positional names for installed names or globs, and --reinstall for reacquisition. No typed update shall expose --name or --refresh. Root update shall expose --reinstall and reject --refresh; no install route shall expose --reinstall.
+- Statement: Every typed update command shall expose --source for an exact source-only selector, positional names for installed names or globs, and --reinstall for reacquisition. Root update shall expose --reinstall; no install route shall expose --reinstall.
 - Class: functional
 - Role: interface
 - Product goals: `machine-automation`, `workspace-intent-fidelity`
@@ -7824,7 +7824,7 @@ Observation of product use stays within the documented data boundary and under t
 
 - Requirement: `cli/diagnostics/export-names-its-destination`
 - Owner: `cli`
-- Statement: Diagnostic export shall require the diagnostic ID and destination as positionals, followed by no further positional inputs, and require --review-sha256 for the reviewed record. It shall reject --output. Help shall identify the destination as a new local file that is never uploaded and identify the review hash as required.
+- Statement: Diagnostic export shall require the diagnostic ID and destination as positionals, followed by no further positional inputs, and require --review-sha256 for the reviewed record. Help shall identify the destination as a new local file that is never uploaded and identify the review hash as required.
 - Class: functional
 - Role: interface
 - Product goals: `privacy-and-consent`, `actionable-diagnostics`

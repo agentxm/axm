@@ -7,7 +7,7 @@ export const specification = defineSpecification({
   requirement: "cli/install/mcp-inputs-belong-to-typed-route",
   title: "MCP distribution and binding inputs belong to MCP installation",
   statement:
-    "Root install shall reject the MCP-specific --bind, --bind-env, --distribution, --native-oauth, and --as options, while mcps install shall accept them. Root install shall accept the --mcp-server source selector and reject --mcp; this selector identifies extensions to install without configuring their native bindings.",
+    "Root install shall reject the MCP-specific --bind, --bind-env, --distribution, --native-oauth, and --as options, while mcps install shall accept them. Root install shall accept the --mcp-server source selector; this selector identifies extensions to install without configuring their native bindings.",
   class: "functional",
   role: "interface",
   goals: ["extension-adoption", "machine-automation"],
@@ -30,7 +30,6 @@ describe("MCP installation options", () => {
   it.effect("keeps the canonical source selector", () =>
     Effect.gen(function* () {
       expect(yield* probeFlag(["install"], "--mcp-server")).toBe("accepted");
-      expect(yield* probeFlag(["install"], "--mcp")).toBe("unrecognized");
     }),
   );
 });

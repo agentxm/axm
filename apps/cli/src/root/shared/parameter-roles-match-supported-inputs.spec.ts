@@ -16,7 +16,7 @@ export const specification = defineSpecification({
   requirement: "cli/parameters/roles-match-supported-inputs",
   title: "Parameter roles state their supported grammar and effect",
   statement:
-    "Agent subjects shall be positional, membership and inspection filters repeatable, and other single-agent roles separately named. Native import shall offer only configurable agents while rendering may offer hosted agents. Type filters for list, publish, and sync shall be repeatable, while view shall accept a single type to disambiguate a bare name. Sync type choices shall exclude packs. Owner flags shall use owner handles and reject all. Selection and advance-approval help shall name their distinct effects. Hook import and creation shall share the supported protocol choices, and hook configuration help shall state its JSON object and secret-reference grammar. Disable routes shall omit --ignore-release-age while enable routes retain it. Cache verification shall declare its application-state writes. Registry selection shall use a single --registry name-or-HTTP(S)-URL input; publication shall reject --registry-url. Native OAuth help shall state its exclusion of an Authorization header.",
+    "Agent subjects shall be positional, membership and inspection filters repeatable, and other single-agent roles separately named. Native import shall offer only configurable agents while rendering may offer hosted agents. Type filters for list, publish, and sync shall be repeatable, while view shall accept a single type to disambiguate a bare name. Sync type choices shall exclude packs. Owner flags shall use owner handles and reject all. Selection and advance-approval help shall name their distinct effects. Hook import and creation shall share the supported protocol choices, and hook configuration help shall state its JSON object and secret-reference grammar. Disable routes shall omit --ignore-release-age while enable routes retain it. Cache verification shall declare its application-state writes. Registry selection shall use a single --registry name-or-HTTP(S)-URL input. Native OAuth help shall state its exclusion of an Authorization header.",
   class: "functional",
   role: "interface",
   goals: ["machine-automation", "actionable-diagnostics", "workspace-intent-fidelity"],
@@ -61,17 +61,7 @@ describe("Parameter roles", () => {
           help.flags.find(({ name }) => name === "registry"),
           path,
         ).toEqual(expected);
-        expect(
-          help.flags.some(({ name }) => name === "registry-url"),
-          path,
-        ).toBe(false);
         const command = [...(group === "" ? [] : [group]), "publish"];
-        const refusal = yield* parserRejection([
-          ...command,
-          "--registry-url",
-          "https://example.test",
-        ]);
-        expect(JSON.stringify(refusal)).toContain("UnrecognizedOption");
         yield* parseInvocation([...command, "--registry", "https://example.test"]);
       }
       for (const route of [

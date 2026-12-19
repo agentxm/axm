@@ -35,7 +35,7 @@ specifications, never in these records.
   shared language follows input roles and state ownership, with common parameter
   metadata, published schema families, and explicit exceptions
 - [CLI live-event contract](cli-live-event-contract.md) — Long-running AXM operations publish one schema-backed lifecycle event stream that the human progress observer, the machine event writer, and telemetry consume independently.
-- [CLI ledger grammar and application-owned prompts](cli-ledger-grammar-and-application-owned-prompts.md) — Effect CLI owns prompts and help. One transient activity line and width-aware results preserve scrollback. The amendment supersedes the original application-owned interaction model.
+- [CLI ledger grammar and Effect CLI prompts](cli-ledger-grammar-and-application-owned-prompts.md) — Effect CLI owns prompts and help. One transient activity line and width-aware results preserve scrollback. The original application-owned interaction model is superseded.
 - [CLI result shapes and one grammar](cli-result-shapes-and-one-grammar.md) — Shared wording, predictable result shapes and pure feature views, amended to use ordinary lines and Effect prompts.
 - [MCP local names are connection identity, not source identity](mcp-local-connection-identity.md) —
   MCP local names identify connections and native projections, while source
@@ -62,9 +62,10 @@ specifications, never in these records.
   projection tables, a lossless tool namespace, and one canonical whole-file writer; the
   YAML lockfile is refused, not migrated
 - [Shared desired-state reconciliation](shared-desired-state-reconciliation.md) — shared realization policy belongs below peer command features and above canonical and projection mechanics
-- [Node runtime floor is Node 24](node-runtime-floor.md) — the development
-  pin, the published `engines.node` range, and the `@types/node` ceiling are
-  one Node 24 floor that CI exercises where it is declared
+- [Node runtime floor is Node 24](node-runtime-floor.md) —
+  `engines.node` is the minimum supported runtime on the Node 24 line, the
+  `@types/node` ceiling stays on that line, and the `mise.toml` development
+  pin may lead the floor within it
 - [Workspace split into kernel, kinds, and features](workspace-split-into-kernel-kinds-and-features.md) —
   The workspace compiler is three packages — a kernel capability, an
   extension-kind capability, and a feature package — each built from flat

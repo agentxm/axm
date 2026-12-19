@@ -55,11 +55,14 @@ verification still run.
 - Keep the Effect runtime and `@effect/*` tooling coordinated manually. Full
   ignores also prevent automatic security remediation for those packages:
   review alerts and the existing audit reports, and prepare a compatible fix.
-- Keep Node, pnpm, and Bun declarations synchronized with
-  [mise.toml](../../mise.toml), package manifests, and workflow inputs. The
-  existing toolchain checks remain authoritative; updater scope does not
-  include a separate toolchain manager. Raise the `@types/node` ceiling only
-  with the runtime floor.
+- Keep pnpm and Bun declarations synchronized with
+  [mise.toml](../../mise.toml), package manifests, and workflow inputs. Node
+  follows the [runtime floor decision](../../docs/architecture/decisions/node-runtime-floor.md):
+  every `engines.node` declares the same floor, and the `mise.toml` pin may
+  lead that floor within the same major line. The existing toolchain checks
+  remain authoritative; updater scope does not include a separate toolchain
+  manager. Raise the `@types/node` ceiling only with the runtime floor's
+  major line.
 - Preserve the two TypeScript aliases in the catalog. A grouped proposal
   does not authorize collapsing the compiler and compatibility packages.
 - Review override edits against their advisory and affected range. Overrides

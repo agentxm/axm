@@ -16,7 +16,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import { CliConfig, CliError, CliOutput, Command, GlobalFlag } from "effect/cli";
 
-import { AppError, makeAppError } from "./app-error/index.js";
+import { AppError, ExitCode, makeAppError } from "./app-error/index.js";
 import { cliOutput, type OutputWriteFailed, stderrIsTTY } from "./screen/index.js";
 import { axmGlobalFlags, promptAvailability } from "./cli-flags/index.js";
 import {
@@ -282,10 +282,10 @@ export const runCommand = <R = never>(
     if (Exit.isFailure(exit)) return yield* Effect.failCause(exit.cause);
     const exitCode = yield* getOperationExitCode;
     yield* annotateInvocationTrace({
-      "axm.exit.code": Option.getOrElse(exitCode, () => 0),
+      "axm.exit.code": Option.getOrElse(exitCode, () => ExitCode.Success),
       "axm.outcome": Option.getOrElse(exitCode, () => 0) === 0 ? "success" : "failure",
     });
-    return processOutcome(Option.getOrElse(exitCode, () => 0));
+    return processOutcome(Option.getOrElse(exitCode, () => ExitCode.Success));
   }).pipe(
     Effect.exit,
     Effect.tap((exit) => {
@@ -299,7 +299,7 @@ export const runCommand = <R = never>(
           : Cause.hasInterruptsOnly(exit.cause)
             ? "interrupted"
             : "failure",
-        ...(help ? { "axm.exit.code": 0 } : {}),
+        ...(help ? { "axm.exit.code": ExitCode.Success } : {}),
       });
     }),
     Effect.withSpan("axm.cli.command", {}, { captureStackTrace: false }),

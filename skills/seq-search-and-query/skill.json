@@ -3,5 +3,12 @@
   "owner": "@agentxm",
   "type": "skill",
   "name": "seq-search-and-query",
-  "version": "0.1.0"
+  "version": "0.1.0",
+  "description": "Search and query logs and spans in Seq, using agent guidance imported from Datalust's seqcli",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/agentxm/axm",
+    "directory": "skills/seq-search-and-query"
+  },
+  "license": "Apache-2.0"
 }

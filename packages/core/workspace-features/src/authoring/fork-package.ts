@@ -24,8 +24,7 @@ import type {
 import type { Handle } from "@agentxm/extension-model/unstable/extensions/handle";
 import { copyExtensionDirectory, observeCopySource } from "@agentxm/workspace-kernel/acquisition";
 import { manifestFilenameForType } from "@agentxm/extension-model/unstable/extensions/common";
-
-const INITIAL_FORK_VERSION = "0.1.0";
+import { INITIAL_EXTENSION_VERSION } from "./initial-version.js";
 
 export interface ForkExtensionPackageArgs {
   readonly sourceDir: string;
@@ -225,7 +224,7 @@ export const forkExtensionPackage = (
       owner: args.target.owner,
       type: args.target.type,
       name: args.target.name,
-      version: INITIAL_FORK_VERSION,
+      version: INITIAL_EXTENSION_VERSION,
     };
     const manifestText = `${JSON.stringify(rewritten, null, 2)}\n`;
     yield* fs.writeFileString(targetManifestPath, manifestText).pipe(

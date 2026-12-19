@@ -4,6 +4,7 @@
  * @experimental This API is unstable and may change without notice.
  */
 
+import { manifestSchemaUrlForType } from "../extensions/common.js";
 import type { ExtensionTypeCatalog, ExtensionTypeDefinition } from "./schema.js";
 import { STANDARDS } from "./standards.js";
 
@@ -13,7 +14,7 @@ const skill = {
   description:
     "Reusable capability packages authored in the Agent Skills format. Read by the agent as task-specific behavior and grounded by the Agent Skills open standard.",
   standard: STANDARDS.skills,
-  docs: [{ label: "Skill manifest schema", url: "https://axm.sh/schemas/skill.schema.json" }],
+  docs: [{ label: "Skill manifest schema", url: manifestSchemaUrlForType("skill") }],
 } satisfies ExtensionTypeDefinition;
 
 const mcpServer = {
@@ -22,7 +23,7 @@ const mcpServer = {
   description:
     "An MCP extension supplies a connection definition that AXM writes to each configured agent's native settings. The Model Context Protocol is the authoritative standard for this capability.",
   standard: STANDARDS.mcp,
-  docs: [{ label: "MCP extension manifest schema", url: "https://axm.sh/schemas/mcp.schema.json" }],
+  docs: [{ label: "MCP extension manifest schema", url: manifestSchemaUrlForType("mcp-server") }],
 } satisfies ExtensionTypeDefinition;
 
 const subagent = {
@@ -31,16 +32,16 @@ const subagent = {
   description:
     "Delegated agent profiles installed into vendor-specific subagent layouts. Subagents have no governing open standard.",
   standard: null,
-  docs: [{ label: "Subagent manifest schema", url: "https://axm.sh/schemas/subagent.schema.json" }],
+  docs: [{ label: "Subagent manifest schema", url: manifestSchemaUrlForType("subagent") }],
 } satisfies ExtensionTypeDefinition;
 
 const rule = {
   id: "rule",
-  summary: "Sync instruction files and distribute rule extensions that inject into them.",
+  summary: "Distribute reusable rules that AXM injects into agent instruction files.",
   description:
-    "Umbrella capability for behavior-governing instructions: syncing AGENTS.md, CLAUDE.md, and rules directories, and distributing rule extensions that inject content into those instruction files. Read by the agent to shape behavior.",
+    "A Rule extension supplies a reusable rule or instruction that AXM injects into agent instruction files such as AGENTS.md, and manages that injected content. Read by the agent to shape behavior. Instruction-file management itself is a workspace capability, not an extension type.",
   standard: STANDARDS.rules,
-  docs: [{ label: "Rule manifest schema", url: "https://axm.sh/schemas/rule.schema.json" }],
+  docs: [{ label: "Rule manifest schema", url: manifestSchemaUrlForType("rule") }],
 } satisfies ExtensionTypeDefinition;
 
 const hook = {
@@ -49,7 +50,7 @@ const hook = {
   description:
     "Lifecycle automation hooks installed into vendor-specific agent hook systems. Hooks have no governing open standard.",
   standard: null,
-  docs: [{ label: "Hook manifest schema", url: "https://axm.sh/schemas/hook.schema.json" }],
+  docs: [{ label: "Hook manifest schema", url: manifestSchemaUrlForType("hook") }],
 } satisfies ExtensionTypeDefinition;
 
 const knowledge = {
@@ -58,9 +59,7 @@ const knowledge = {
   description:
     "Reference knowledge installed as isolated Markdown concept bundles using Open Knowledge Format 0.2. Knowledge is discoverable and readable without being injected into agent instructions.",
   standard: STANDARDS.okf,
-  docs: [
-    { label: "Knowledge manifest schema", url: "https://axm.sh/schemas/knowledge.schema.json" },
-  ],
+  docs: [{ label: "Knowledge manifest schema", url: manifestSchemaUrlForType("knowledge") }],
 } satisfies ExtensionTypeDefinition;
 
 /** @experimental This API is unstable and may change without notice. */

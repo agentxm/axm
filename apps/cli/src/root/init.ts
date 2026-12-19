@@ -22,7 +22,11 @@ import { withArgvTracking } from "../cli-runtime/index.js";
 
 import { initTelemetryMode, initTelemetryNotice } from "./init/telemetry-notice.js";
 import { ExitCode } from "../app-error/index.js";
-import { type WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
+import {
+  DEFAULT_WORKSPACE_SCOPE,
+  WORKSPACE_SCOPES,
+  type WorkspaceScope,
+} from "@agentxm/extension-model/unstable/workspace-scope";
 import * as Effect from "effect/Effect";
 import { identity } from "effect/Function";
 import * as Option from "effect/Option";
@@ -375,7 +379,7 @@ export const handleInit = Effect.fn("Init.handle")(function* (args: HandleInitAr
 });
 
 const initConfig = {
-  scope: Flag.Literals("scope", ["project", "user"] as const).pipe(
+  scope: Flag.Literals("scope", WORKSPACE_SCOPES).pipe(
     Param.withDescription("Workspace scope, required when initializing a new workspace unattended"),
     Flag.optional,
   ),
@@ -395,7 +399,7 @@ export const initCommand = Command.make(
   "init",
   initConfig,
   ({ scope, agent, instructions, yes, preview, replaceUnrecorded }) => {
-    const resolvedScope = Option.getOrElse(scope, () => "project" as const);
+    const resolvedScope = Option.getOrElse(scope, () => DEFAULT_WORKSPACE_SCOPE);
     return handleInit({
       scope: resolvedScope,
       scopeExplicit: Option.isSome(scope),

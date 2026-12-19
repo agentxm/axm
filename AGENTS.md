@@ -4,14 +4,16 @@ AGENTS.md, CLAUDE.md, and SKILL.md instructions stay brief and scoped.
 
 ## System specification
 
-Start with the
-[system specification](specification/axm.system.spec-report.md)
-for system and component boundaries. Coverage is partial. Preserve existing
-decisions and edit the source that owns each decision.
+The dotspec [system specification](specification/axm.system.spec-report.md) is
+a placeholder for a future migration of functional specifications. It does not
+yet own requirements or boundaries: use the
+[accepted architecture](docs/architecture/index.md) for boundaries and
+`*.spec.ts` for requirements.
 
-After editing specification sources, run `dotspec build` and `dotspec check`
-from the project root. Keep reports with their sources. Use `dotspec docs`
-for authoring guidance.
+After editing specification sources (`specs/` and `<project>/specs/`), run
+`dotspec build` and `dotspec check` from the project root so the generated
+reports in `specification/` change with them. Use `dotspec docs` for authoring
+guidance.
 
 ## Invariants
 

@@ -109,7 +109,7 @@ import {
   type ExtensionKindFailure,
 } from "@agentxm/workspace-kernel/materialization";
 import { HookDefinitionInvalid } from "@agentxm/extension-kinds/hooks";
-import { RuleDefinitionInvalid } from "@agentxm/extension-kinds/instructions";
+import { RuleDefinitionInvalid } from "@agentxm/extension-kinds/rules";
 import {
   KnowledgeDefinitionInvalid,
   KnowledgeDesiredStateUnreconcilable,

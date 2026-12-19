@@ -61,7 +61,7 @@ import * as Result from "effect/Result";
 import {
   HookManager,
   KnowledgeManager,
-  McpServerManager,
+  McpConnectionManager,
   PackManager,
   RuleManager,
   SkillManager,
@@ -576,7 +576,7 @@ export type PackInstallRequirements =
   | Path.Path
   | HookManager
   | KnowledgeManager
-  | McpServerManager
+  | McpConnectionManager
   | PackManager
   | RuleManager
   | SkillManager
@@ -1037,7 +1037,7 @@ export const planPackInstall: (
         never,
         | HookManager
         | KnowledgeManager
-        | McpServerManager
+        | McpConnectionManager
         | RuleManager
         | SkillManager
         | SubagentManager

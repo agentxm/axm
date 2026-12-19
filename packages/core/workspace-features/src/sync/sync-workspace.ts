@@ -32,7 +32,7 @@ import type {
   HookManager,
   PackManager,
   McpConnectionInstallRequirements,
-  McpServerManager,
+  McpConnectionManager,
   KnowledgeManager,
   RuleManager,
   SkillManager,
@@ -114,7 +114,7 @@ type SyncWorkspaceRequirements =
   | PackManager
   | LockfileReader
   | KnowledgeManager
-  | McpServerManager
+  | McpConnectionManager
   | McpConnectionInstallRequirements
   | RuleManager
   | SkillManager

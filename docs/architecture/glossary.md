@@ -9,9 +9,11 @@ depends-on:
 # Glossary
 
 This glossary defines recurring AXM terms whose meaning may not be clear from
-ordinary usage. Shared AgentXM terms such as extension, extension version,
-extension archive, software package, companion package, pack, registry, handle,
-and FQN are defined by
+ordinary usage. Shared extension terms such as agent extension, the extension
+types including pack, and registry are defined by the
+[Agent Extension Glossary](../../knowledge/agent-extension-engineering/src/glossary.md).
+Platform terms such as extension version, extension archive, software package,
+companion package, handle, and FQN are defined by
 `@agentxm/knowledge/agentxm#domain/extension-model` and its related concepts.
 
 This corpus does not use **namespace** as a synonym for a handle, an FQN's

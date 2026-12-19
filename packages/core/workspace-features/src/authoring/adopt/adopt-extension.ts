@@ -39,7 +39,7 @@ import {
   RuleManager,
   HookManager,
   KnowledgeManager,
-  McpServerManager,
+  McpConnectionManager,
   PackManager,
   type ExtensionManagerFailure,
   type ManagerRequirements,
@@ -132,7 +132,7 @@ type AdoptExtensionRequirements =
   | KnowledgeManager
   | ManagerRequirements
   | RecipeRequirements
-  | McpServerManager
+  | McpConnectionManager
   | AcceptedResolutionWriter
   | DesiredStateWriter
   | SettingsReader
@@ -198,7 +198,7 @@ type PrepareAdoptExtensionRequirements =
   | RuleManager
   | HookManager
   | KnowledgeManager
-  | McpServerManager
+  | McpConnectionManager
   | PackManager
   | AgentOutputStatusProvider;
 
@@ -530,7 +530,7 @@ const prepareAdoptExtension: (
           ...authoredTarget({ type: "pack", owner: parsed.owner, name }),
         });
       case "mcp-server":
-        return adoptStep(yield* McpServerManager, {
+        return adoptStep(yield* McpConnectionManager, {
           ...common,
           ...authoredTarget({ type: "mcp-server", name }),
           materializeInstall: (ref) =>

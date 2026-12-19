@@ -211,6 +211,11 @@
       "axm-source": "./src/unstable/packs/manifest-schema.ts",
       "default": "./dist/src/unstable/packs/manifest-schema.js"
     },
+    "./unstable/official-axm-skill": {
+      "types": "./dist/src/unstable/official-axm-skill.d.ts",
+      "axm-source": "./src/unstable/official-axm-skill.ts",
+      "default": "./dist/src/unstable/official-axm-skill.js"
+    },
     "./unstable/path-types": {
       "types": "./dist/src/unstable/path-types.d.ts",
       "axm-source": "./src/unstable/path-types.ts",

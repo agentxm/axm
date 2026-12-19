@@ -1,3 +1,4 @@
+import { OFFICIAL_AXM_SKILL } from "@agentxm/extension-model/unstable/official-axm-skill";
 import type { WalkedFileText } from "../workspace-state/index.js";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -11,7 +12,6 @@ import {
   AxmSkillCompatibilityUnavailable,
 } from "@agentxm/cli-maintenance/official-skill/application";
 import {
-  AXM_SKILL_FQN,
   AxmSkillIncompatible,
   evaluateAxmSkillCompatibility,
   type AxmSkillCompatibility,
@@ -31,15 +31,17 @@ const parseManifest = (content: Option.Option<string>, source: string) =>
     if (!Predicate.isReadonlyObject(value)) return { official: false, version: null };
     return {
       official:
-        value["owner"] === "@agentxm" && value["type"] === "skill" && value["name"] === "axm",
+        value["owner"] === OFFICIAL_AXM_SKILL.owner &&
+        value["type"] === OFFICIAL_AXM_SKILL.type &&
+        value["name"] === OFFICIAL_AXM_SKILL.name,
       version: typeof value["version"] === "string" ? value["version"] : null,
     };
   });
 
 const isKnownOfficialRef = (ref: SkillExtensionRef): boolean =>
   (ref.refType === "registry" || ref.refType === "workspace") &&
-  ref.owner === "@agentxm" &&
-  ref.name === "axm";
+  ref.owner === OFFICIAL_AXM_SKILL.owner &&
+  ref.name === OFFICIAL_AXM_SKILL.name;
 
 const sourceForRef = (ref: SkillExtensionRef): string => {
   switch (ref.refType) {
@@ -110,7 +112,7 @@ const evaluateOfficialSkill = (
     const policy = yield* Effect.serviceOption(AxmSkillCompatibilityPolicy);
     const result = Option.match(policy, {
       onNone: () => evaluateAxmSkillCompatibility({ cliVersion: null, skill: candidate }),
-      onSome: (service) => service.evaluate({ fqn: AXM_SKILL_FQN, candidate }),
+      onSome: (service) => service.evaluate({ fqn: OFFICIAL_AXM_SKILL.fqn, candidate }),
     });
     if (result === null) {
       return yield* new AxmSkillCompatibilityUnavailable();

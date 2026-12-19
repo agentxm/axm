@@ -1,5 +1,7 @@
+import { OFFICIAL_AXM_SKILL } from "@agentxm/extension-model/unstable/official-axm-skill";
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
+import { SETTINGS_FILENAME } from "@agentxm/extension-model/unstable/workspace-files";
 import type { AdvisoryRule } from "@agentxm/extension-content/lint";
 import type { WorkspaceRuleContext } from "../../workspace-context.js";
 import { EMPTY_ADVISORY_FINDINGS } from "./helpers/empty.js";
@@ -23,9 +25,8 @@ export const axmSkillDeclaredRule: AdvisoryRule<WorkspaceRuleContext> = {
           kind: "advisory",
           ruleId: RULE_ID,
           severity: "info",
-          message:
-            "This workspace does not declare the official AXM skill. Install it with `axm skills install @agentxm/skills/axm --bundled`.",
-          location: { file: "axm.json" },
+          message: `This workspace does not declare the official AXM skill. Install it with \`axm skills install ${OFFICIAL_AXM_SKILL.fqn} --bundled\`.`,
+          location: { file: SETTINGS_FILENAME },
         },
       ];
     }),

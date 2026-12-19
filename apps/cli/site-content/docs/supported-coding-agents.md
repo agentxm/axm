@@ -6,8 +6,9 @@ description: Coding agents and AI assistants supported by axm
 # Supported Coding Agents
 
 AXM supports a broad set of coding agents and AI assistants, including Claude
-Code, Codex, Gemini CLI, Amp, Cursor, OpenCode, GitHub Copilot CLI, Windsurf,
-Cline, Continue, Roo, Goose, and more.
+Code, Codex, Gemini CLI, Amp, Cursor, OpenCode, GitHub Copilot CLI, Devin
+Desktop (Windsurf), Cline, Continue, Goose, and more. Run
+`axm agents list --available` to see the agent catalog for your version.
 
 Support means axm can detect the agent's local configuration and install
 compatible extension artifacts into the locations that agent expects.

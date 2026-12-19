@@ -65,8 +65,11 @@ candidate state in the [specification catalog](../../specifications/catalog.md).
   authorized maintainer starts preparation by dispatching
   `prepare-release.yml` with an exact current `main` commit. Do not cut or push
   a release commit from a local checkout.
-- The prepared commit receives immediate exact-SHA CI on landing. Its full
-  source and platform checks produce the artifacts used for publication. See
+- Landing the prepared commit on `main` starts no workflow. AXM Delivery, a
+  scheduler outside this repository, dispatches exact-SHA release-candidate CI
+  for it; no workflow here performs that dispatch, and step 4 gives the
+  maintainer command. That run's full source and platform checks produce the
+  artifacts used for publication. See
   [Integrate changes](integrate-changes.md) for ordinary main verification.
 - Every project tagged `release:cli` is part of one fixed release group. Their
   versions must match, and publication follows package dependency order.
@@ -214,8 +217,37 @@ retains that evidence.
    the five executables. Producer records stay inside CI. CI
    artifacts are retained for 90 days. A successful `Verify release <sha>` run continues
    automatically into `publish.yml`; the canonical release subject supplies
-   the tag, and the completed run supplies the exact commit and CI run ID. No
-   second routine operator command or public trigger is required.
+   the tag, and the completed run supplies the exact commit and CI run ID.
+
+   The `Verify release <sha>` run is `ci.yml` dispatched with `verify_sha` and
+   `release_candidate`. AXM Delivery dispatches it when the release commit
+   lands; this repository has no workflow that does. If no such run appears,
+   an authorized maintainer dispatches it for the exact release commit. Set
+   `release_sha` to the full SHA of the merged release commit, not to the
+   current head of `main`:
+
+   ```bash
+   release_sha="<full SHA of the merged release commit>"
+   git fetch origin main
+   if [ "$(git rev-parse origin/main)" = "$release_sha" ]; then
+     release_ref=main
+   else
+     release_ref="ci-verify/$release_sha"
+     git push origin "$release_sha:refs/heads/$release_ref"
+   fi
+   gh workflow run ci.yml \
+     --repo agentxm/axm \
+     --ref "$release_ref" \
+     --field verify_sha="$release_sha" \
+     --field release_candidate=true
+   ```
+
+   The dispatched ref's head must be the release commit, so once `main` has
+   advanced past it the dispatch uses the temporary branch
+   `ci-verify/<sha>` described in
+   [Integrate changes](integrate-changes.md#hosted-verification). Delete that
+   branch after publication completes. Once the run succeeds, publication
+   needs no further operator command or public trigger.
 
    Non-release `main` commits cannot produce these artifact families. A manual
    artifact regeneration is accepted only when `ci.yml` is dispatched at the

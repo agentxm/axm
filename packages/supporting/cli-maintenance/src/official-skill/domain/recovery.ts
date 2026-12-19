@@ -1,4 +1,5 @@
 /** Recovery commands and the compatibility report for an evaluated official skill. */
+import { OFFICIAL_AXM_SKILL } from "@agentxm/extension-model/unstable/official-axm-skill";
 import * as Schema from "effect/Schema";
 import {
   AxmSkillCompatibilityRecoverySchema,
@@ -7,9 +8,8 @@ import {
   type AxmSkillCompatibilityRecovery,
 } from "./policy.js";
 
-export const AXM_SKILL_BUNDLED_PREVIEW_COMMAND =
-  "axm skills install @agentxm/skills/axm --bundled --preview";
-const AXM_SKILL_BUNDLED_APPLY_COMMAND = "axm skills install @agentxm/skills/axm --bundled";
+const AXM_SKILL_BUNDLED_APPLY_COMMAND = `axm skills install ${OFFICIAL_AXM_SKILL.fqn} --bundled`;
+export const AXM_SKILL_BUNDLED_PREVIEW_COMMAND = `${AXM_SKILL_BUNDLED_APPLY_COMMAND} --preview`;
 const AXM_SKILL_REGISTRY_PREVIEW_COMMAND = "axm skills update axm --preview";
 const AXM_SKILL_REGISTRY_APPLY_COMMAND = "axm skills update axm";
 

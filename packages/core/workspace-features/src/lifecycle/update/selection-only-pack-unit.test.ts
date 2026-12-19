@@ -4,7 +4,7 @@ import * as Option from "effect/Option";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 
-import { RuleDefinitionInvalid } from "@agentxm/extension-kinds/instructions";
+import { RuleDefinitionInvalid } from "@agentxm/extension-kinds/rules";
 import { RuleManager } from "@agentxm/workspace-kernel/materialization";
 import { previewPlanExecution } from "@agentxm/workspace-kernel/operations";
 import { preapprovedPlanExecution } from "@agentxm/workspace-kernel/planning/testing";

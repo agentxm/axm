@@ -1,7 +1,7 @@
+import { OFFICIAL_AXM_SKILL } from "@agentxm/extension-model/unstable/official-axm-skill";
 import * as Schema from "effect/Schema";
 import * as semver from "semver";
 
-export const AXM_SKILL_FQN = "@agentxm/skills/axm";
 export const AXM_SKILL_CLI_VERSION_METADATA_KEY = "axm.sh/cli-version";
 export const AXM_SKILL_CLI_VERSION_RANGE_METADATA_KEY = "axm.sh/cli-version-range";
 
@@ -242,7 +242,7 @@ export const evaluateAxmSkillCompatibility = (
   if (input.skill === null) {
     return incompatible(
       "axm-skill-missing",
-      "The official @agentxm/skills/axm skill is not installed.",
+      `The official ${OFFICIAL_AXM_SKILL.fqn} skill is not installed.`,
     );
   }
   const validSkillVersion =

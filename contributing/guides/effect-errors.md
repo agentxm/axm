@@ -1,8 +1,8 @@
 ---
 status: active
-last-reviewed: 2026-10-29
+last-reviewed: 2026-12-19
 version: 0.7.0
-description: Consult when an AXM service or command can fail. Defines the AXM-only AppError, registry translation, cancellation, and runtime-boundary policy.
+description: Consult when an AXM service or command can fail. Defines the AXM-only expected-error boundary, AppError, registry translation, and cancellation policy.
 depends-on:
   - ./effect.md
 ---
@@ -16,8 +16,14 @@ This guide defines AXM's application boundary.
 ## Boundary model
 
 Services may expose focused typed errors when callers need distinct recovery.
-Command handlers translate every expected failure to `AppError` before
-`withRuntime`.
+A command handler's error channel is
+[`ExpectedCliError`](../../apps/cli/src/cli-runtime/runtime-envelope.ts), the
+union `withRuntime` accepts: `AppError`, `WorkspaceFailure`,
+`OutputWriteFailed`, and the cancellation types `QuestionCancelled`,
+`WorkspaceInitializationCancelled`, and `InstallSelectionCancelled`. A
+`WorkspaceFailure` passes through unchanged; the runtime envelope projects it
+to `AppError` once. Translate any other expected failure to `AppError` in the
+handler.
 
 Do not use `Effect.orDie`, `Effect.die`, thrown exceptions, or unchecked
 Promise rejection to erase configuration, filesystem, network, registry,
@@ -25,7 +31,7 @@ authentication, validation, or persistence failures. Defects are reserved for
 violated internal invariants that callers cannot recover from.
 
 ```text
-service errors -> command translation -> AppError | PromptCancelled -> runtime
+service errors -> command translation -> ExpectedCliError -> runtime
 ```
 
 Every typed workspace failure is rendered once, into a `StepFailure`, by its
@@ -50,18 +56,21 @@ same on the direct and plan paths. Put a family's wording beside its owner
 the CLI adds no rendering of its own for a workspace failure.
 
 `AppError` is AXM's single CLI-facing failure. Use `makeAppError`, preserve the
-original `cause`, and choose one closed category: `issues`, `usage`,
-`not_found`, `auth`, `forbidden`, `conflict`, `rate_limit`, `network`,
-`validation`, `internal`, `unavailable`, or `quota`. Numeric exit status is a
-pure mapping owned by
-[`ExitCode`](../../apps/cli/src/app-error/app-error.ts).
+original `cause`, and choose one category from the closed
+[`OPERATION_ERROR_CATEGORIES`](../../packages/core/workspace-kernel/src/operations/errors.ts)
+list. Numeric exit status is a pure mapping owned by
+[`ExitCode`](../../apps/cli/src/app-error/app-error.ts); the
+[exit codes help topic](../../apps/cli/help/topics/exit-codes.md) states each
+category's meaning.
 
 - `usage` means the invocation shape is wrong; `validation` means a parsed
   value violates domain rules.
 - `issues` means a diagnostic command completed and found actionable problems;
   `internal` means the command failed unexpectedly.
-- `auth` means credentials are missing or expired; `forbidden` means the
-  authenticated identity lacks permission.
+- `auth` means presented credentials were rejected, are invalid, or expired;
+  `forbidden` means the authenticated identity lacks permission.
+  [Authentication](authentication.md) owns the choice among `auth`,
+  `auth_required`, `auth_expired`, and `auth_denied`.
 - Operational errors may use `suggestions`, or the `recover` and optional `cmd`
   convenience fields, for a direct prerequisite such as authentication. Lint
   findings follow the fact-only contract in
@@ -97,20 +106,24 @@ not as an alternate source for typed recovery decisions.
 
 ## Cancellation and interruption
 
-`PromptCancelled` is control flow, not an `AppError`. The shared plan boundary
-turns cancellation at a confirmable-risk prompt into a visible
-`CancelledPlan`, exit 0, with no writes.
+Cancellation is control flow, not an `AppError`. A cancelled prompt fails with
+`QuestionCancelled`. The owning interaction maps it to its own meaning where
+one exists: workspace initialization fails with
+`WorkspaceInitializationCancelled`, install selection with
+`InstallSelectionCancelled`, and the shared plan confirmation returns the
+`cancelled` `ApplyConfirmation`, which settles the plan as declined with no
+writes. Each reaches the runtime as a `cancelled` outcome and exit 0.
 
 SIGINT is different: graceful shutdown interrupts the active fiber, awaits
 rollback finalizers, emits `interrupted`, and exits 130.
 
-`withRuntime` accepts only `Effect<A, AppError | PromptCancelled, R>`. Translate
-other expected errors before that boundary; defects remain defects.
+`withRuntime` accepts only `Effect<A, ExpectedCliError, R>`. Translate other
+expected errors before that boundary; defects remain defects.
 
 ## Failure-collapse census
 
-The 2026-08 census reviewed 148 production uses of `catchAll`, `catchCause`,
-`option`, and `ignore`. A collapse is sanctioned only when the reduced result
+The 2026-08 census reviewed 148 production uses of the catch-all combinator
+(`Effect.catch` in Effect v4), `catchCause`, `option`, and `ignore`. A collapse is sanctioned only when the reduced result
 is itself the feature contract: an existence/optional probe, best-effort
 discovery or diagnostic collection, idempotent cleanup, or translation at the
 owning application boundary. Preserve the cause in logs or the translated
@@ -126,7 +139,7 @@ that value is the complete domain result.
 
 ## Checklist
 
-- [ ] Command error channel is `AppError | PromptCancelled`.
+- [ ] Command error channel is within `ExpectedCliError`.
 - [ ] `makeAppError` preserves the original cause.
 - [ ] Registry failures use the shared translator.
 - [ ] Prompt cancellation and process interruption retain distinct semantics.

@@ -1,3 +1,4 @@
+import { OFFICIAL_AXM_SKILL } from "@agentxm/extension-model/unstable/official-axm-skill";
 import { writeNote, Output, conditionDoc, headlineDoc, list, count } from "../../screen/index.js";
 /**
  * The command shell every `axm install` route shares.
@@ -249,7 +250,7 @@ const body = <R>(args: InstallCommandArgs<R>) =>
     const skills = refs.length > 0 && refs.every(({ type }) => type === "skill");
     const labels =
       selected.kind === "bundled"
-        ? ["@agentxm/skills/axm"]
+        ? [OFFICIAL_AXM_SKILL.fqn]
         : refs.map(({ type, name }) => (skills ? name : `${extensionTypeToPlural[type]}/${name}`));
     const scope = firstInstall.scope;
     const subject =

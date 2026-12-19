@@ -20,7 +20,7 @@ import {
 import type { FailureSuggestedAction } from "@agentxm/workspace-kernel/operations";
 import { ArchiveIntegritySchema } from "@agentxm/workspace-kernel/workspace-state";
 
-import { makeAppError, type AppError } from "../../app-error/index.js";
+import { ExitCode, makeAppError, type AppError } from "../../app-error/index.js";
 import { failureToAppError } from "../../app-error/conversions.js";
 import { registryFlag } from "../../cli-flags/index.js";
 
@@ -148,7 +148,7 @@ export const handleVerify = Effect.fn("Verify.handle")(function* (input: {
     ),
     (verified) => ({
       outcome: "completed",
-      exitCode: verified.verdict.ok ? 0 : 1,
+      exitCode: verified.verdict.ok ? ExitCode.Success : ExitCode.Issues,
     }),
   );
   const suggestions: ReadonlyArray<FailureSuggestedAction> =

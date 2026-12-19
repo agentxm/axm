@@ -11,13 +11,6 @@ import {
   NonPackManifestFields,
 } from "../extensions/common.js";
 
-/**
- * URL for the MCP server manifest JSON Schema.
- *
- * @experimental This API is unstable and may change without notice.
- */
-export const MCP_SERVER_MANIFEST_SCHEMA_URL = "https://axm.sh/schemas/mcp.schema.json";
-
 /** @experimental This API is unstable and may change without notice. */
 export const MCP_SERVER_REGISTRY_SERVER_SCHEMA_URL =
   "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json";

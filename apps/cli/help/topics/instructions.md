@@ -7,8 +7,8 @@ workspace installs Rule extensions.
 
 Use `axm instructions status` to inspect the effective configuration and target
 health. Use `axm instructions enable` and `axm instructions disable` to change
-the capability. There is no `status` subcommand and no command under `axm
-rules`.
+the capability. These commands live only under `axm instructions`; `axm rules`
+manages Rule extensions and has no instruction-file commands.
 
 ## Configuration
 
@@ -69,7 +69,10 @@ AXM also walks nested directories. A subdirectory containing the configured
 canonical filename becomes an additional propagation root. Agent configuration
 directories such as `.junie` are never roots; directory symlinks, nested Git
 repositories, registered worktrees, and nested AXM workspaces are never
-entered.
+entered. Extension source directories are package content, not instruction
+scopes, so AXM also never enters a directory named `agent_extensions` or named
+for an extension type, such as `skills`, `knowledge`, or `packs`, nor build and
+tool directories such as `node_modules` and `dist`.
 
 ## Antigravity instruction files
 

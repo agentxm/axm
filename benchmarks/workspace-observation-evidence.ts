@@ -5,16 +5,17 @@ import {
 } from "./workspace-observation-retirements.js";
 import { FirstWorkContext } from "./workspace-observation-first-receipt.js";
 /** Reconcile public inputs, material decisions and direct owners on the exact measured source. */
-import { execFileSync } from "node:child_process";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
-import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as FileSystem from "effect/FileSystem";
 import { sha256File } from "../scripts/sha256-file.js";
+import { runVerificationCommand } from "../scripts/verification-process.js";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
+import * as ChildProcess from "effect/process/ChildProcess";
 import { captureEvidenceInputs } from "@agentxm/test-reporting/specification-evidence";
 import { readCommandAllocation, inputCoverage } from "./workspace-observation-inputs.js";
 import { directResults, passedTestCases, type NamedCase } from "./workspace-observation-direct.js";
@@ -159,7 +160,9 @@ const program = Effect.gen(function* () {
   const compiled = fs.existsSync(wirePath) ? decode(wire, wirePath) : undefined;
   const current = captureEvidenceInputs(repo, { runtimeMode: "source", runtimeOutputs: [] });
   const clean =
-    execFileSync("git", ["status", "--porcelain=v1"], { cwd: repo, encoding: "utf8" }) === "";
+    (yield* runVerificationCommand(
+      ChildProcess.make("git", ["status", "--porcelain=v1"], { cwd: repo }),
+    )).stdout === "";
   const native = passedTestCases(repo);
   const issues = [...native.issues];
   const intended = report.expectedScenarios ?? [];
@@ -800,4 +803,4 @@ const program = Effect.gen(function* () {
   if (process.env["AXM_WORKSPACE_EVIDENCE_FINAL"] === "1" && issues.length)
     throw new Error(issues.join("\n"));
 });
-NodeRuntime.runMain(program.pipe(Effect.provide(NodeFileSystem.layer)));
+NodeRuntime.runMain(program.pipe(Effect.provide(NodeServices.layer)));

@@ -2,7 +2,7 @@ import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import { parseForgeCoordinate } from "@agentxm/extension-model/unstable/sources/forge-grammar";
-import { AXM_SKILL_FQN } from "@agentxm/cli-maintenance/official-skill/domain";
+import { OFFICIAL_AXM_SKILL } from "@agentxm/extension-model/unstable/official-axm-skill";
 import { restoreBundledAxmSkill } from "@agentxm/workspace-kernel/resolution";
 import {
   parseExtensionFqnParts,
@@ -173,7 +173,7 @@ const assessmentText = (row: ListTableRow): string => {
         return `${available}, ${assessment.holdback.version} held until ${moment(assessment.holdback.eligibleAt)}`;
       return assessment.exemption === undefined
         ? available
-        : `${available} by ${assessment.exemption.exemptionScope} exemption`;
+        : `${available} by ${assessment.exemption.exemptionScope} exception`;
     }
     case "changed":
       return "source changed";
@@ -365,7 +365,7 @@ const listNext = (items: ReadonlyArray<ListItem>): ReadonlyArray<FailureSuggeste
     (item) =>
       item.type === "skill" &&
       item.source.kind === "bundled" &&
-      item.fqn === AXM_SKILL_FQN &&
+      item.fqn === OFFICIAL_AXM_SKILL.fqn &&
       item.installed === false,
   );
   const item = items.find((candidate) => candidate !== missingSkill && lintExplains(candidate));

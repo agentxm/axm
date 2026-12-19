@@ -10,16 +10,14 @@ import * as Path from "effect/Path";
 
 import { decodeExtensionNameSync } from "@agentxm/extension-model/unstable/extensions";
 import type { Handle } from "@agentxm/extension-model/unstable/extensions/handle";
-import {
-  PACK_MANIFEST_SCHEMA_URL,
-  type PackManifest,
-} from "@agentxm/extension-model/unstable/packs/manifest-schema";
-import { decodeVersionSync } from "@agentxm/extension-model/unstable/version-constraints";
+import type { PackManifest } from "@agentxm/extension-model/unstable/packs/manifest-schema";
+import { INITIAL_EXTENSION_VERSION } from "../../initial-version.js";
 
 import { manifestText, stageFileAt, type AuthoredScaffold } from "./scaffold.js";
-import { manifestFilenameForType } from "@agentxm/extension-model/unstable/extensions/common";
-
-const INITIAL_VERSION = decodeVersionSync("0.0.1");
+import {
+  manifestFilenameForType,
+  manifestSchemaUrlForType,
+} from "@agentxm/extension-model/unstable/extensions/common";
 
 export const packScaffold = (args: {
   readonly name: string;
@@ -27,17 +25,16 @@ export const packScaffold = (args: {
   readonly description?: string | undefined;
 }): AuthoredScaffold => {
   const manifest: PackManifest = {
-    $schema: PACK_MANIFEST_SCHEMA_URL,
+    $schema: manifestSchemaUrlForType("pack"),
     owner: args.owner,
     type: "pack",
     name: decodeExtensionNameSync(args.name),
-    version: INITIAL_VERSION,
+    version: INITIAL_EXTENSION_VERSION,
     ...(args.description === undefined ? {} : { description: args.description }),
     dependencies: {},
   };
   return {
     subject: "Pack",
-    version: INITIAL_VERSION,
     contentFiles: [manifestFilenameForType("pack")],
     entryFile: manifestFilenameForType("pack"),
     populate: (stagingPath) =>

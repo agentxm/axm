@@ -1,4 +1,4 @@
-import { SignalExitCode } from "./app-error/index.js";
+import { ExitCode, SignalExitCode } from "./app-error/index.js";
 import { duration, observeOperation, Output } from "./screen/index.js";
 /**
  * Plan<StepRequirements>-family operation lifecycle wrapper.
@@ -225,7 +225,7 @@ export const withLiveOperation = <A, E, R>(
                     : args.mode === "preview"
                       ? "previewed"
                       : "applied",
-                exitCode: 0,
+                exitCode: ExitCode.Success,
               };
               yield* resultCompletion({ ...decision, mode: args.mode });
               return;

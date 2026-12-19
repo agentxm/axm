@@ -9,18 +9,16 @@ import * as Path from "effect/Path";
 
 import { decodeExtensionNameSync } from "@agentxm/extension-model/unstable/extensions";
 import type { Handle } from "@agentxm/extension-model/unstable/extensions/handle";
-import {
-  MANIFEST_SCHEMA_URL,
-  type SkillManifest,
-} from "@agentxm/extension-model/unstable/skills/manifest-schema";
-import { decodeVersionSync } from "@agentxm/extension-model/unstable/version-constraints";
+import type { SkillManifest } from "@agentxm/extension-model/unstable/skills/manifest-schema";
+import { INITIAL_EXTENSION_VERSION } from "../../initial-version.js";
 
 import { manifestText, stageFileAt, type AuthoredScaffold } from "./scaffold.js";
-import { manifestFilenameForType } from "@agentxm/extension-model/unstable/extensions/common";
+import {
+  manifestFilenameForType,
+  manifestSchemaUrlForType,
+} from "@agentxm/extension-model/unstable/extensions/common";
 
 const SKILL_BODY = "src/SKILL.md";
-const INITIAL_VERSION = decodeVersionSync("0.0.1");
-
 const skillBody = (name: string, description: string | undefined) => `---
 name: ${name}
 description: ${description === undefined ? "Describe when this skill should be triggered by the agent" : JSON.stringify(description)}
@@ -35,16 +33,15 @@ export const skillScaffold = (args: {
   readonly description?: string | undefined;
 }): AuthoredScaffold => {
   const manifest: SkillManifest = {
-    $schema: MANIFEST_SCHEMA_URL,
+    $schema: manifestSchemaUrlForType("skill"),
     owner: args.owner,
     type: "skill",
     name: decodeExtensionNameSync(args.name),
-    version: INITIAL_VERSION,
+    version: INITIAL_EXTENSION_VERSION,
     ...(args.description === undefined ? {} : { description: args.description }),
   };
   return {
     subject: "Skill",
-    version: INITIAL_VERSION,
     contentFiles: [manifestFilenameForType("skill"), SKILL_BODY],
     entryFile: SKILL_BODY,
     populate: (stagingPath) =>

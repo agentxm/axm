@@ -55,7 +55,7 @@ export const operationExitCode = (verdict: OperationVerdict, outcome: SettledOut
     case "completed":
       return ExitCode.Success;
     case "pending-human":
-      return 13;
+      return ExitCode.AuthRequired;
     case "indeterminate":
     case "partial":
       return ExitCode.Issues;

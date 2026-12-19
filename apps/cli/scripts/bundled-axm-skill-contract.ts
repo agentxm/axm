@@ -10,6 +10,7 @@ import * as Option from "effect/Option";
 
 import { parseSkillMd } from "@agentxm/extension-content";
 import { evaluateAxmSkillCompatibility } from "@agentxm/cli-maintenance/official-skill/domain";
+import { OFFICIAL_AXM_SKILL } from "@agentxm/extension-model/unstable/official-axm-skill";
 
 export interface BundledAxmSkillContract {
   readonly version: string;
@@ -21,7 +22,7 @@ export const validateBundledAxmSkillContract = (
   manifestVersion: string,
   skillMd: string,
 ): Result.Result<BundledAxmSkillContract, GenerationFailed> => {
-  const parsedSkill = parseSkillMd(skillMd, "axm");
+  const parsedSkill = parseSkillMd(skillMd, OFFICIAL_AXM_SKILL.name);
   if (Option.isNone(parsedSkill))
     return Result.fail(new GenerationFailed({ message: "invalid bundled AXM SKILL.md" }));
 
@@ -30,7 +31,7 @@ export const validateBundledAxmSkillContract = (
     skill: {
       manifestVersion,
       metadata: Option.getOrNull(parsedSkill.value.metadata),
-      source: `bundled:@agentxm/skills/axm@${manifestVersion}`,
+      source: `bundled:${OFFICIAL_AXM_SKILL.fqn}@${manifestVersion}`,
       authority: "bundled",
     },
   });

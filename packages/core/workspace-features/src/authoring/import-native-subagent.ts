@@ -13,7 +13,6 @@ import {
 } from "@agentxm/extension-model/unstable/agent-capabilities/identity";
 import { AGENT_DESCRIPTORS } from "@agentxm/extension-model/unstable/agents/registry";
 import type { ExtensionFqnParts } from "@agentxm/extension-model/unstable/extensions";
-import { MANIFEST_SCHEMA_URL } from "@agentxm/extension-model/unstable/subagents/manifest-schema";
 import { copyExtensionDirectory } from "@agentxm/workspace-kernel/acquisition";
 
 import {
@@ -23,7 +22,11 @@ import {
   NativeSubagentImportUnsupported,
   NativeSubagentRuntimeRequired,
 } from "./authored-package-errors.js";
-import { manifestFilenameForType } from "@agentxm/extension-model/unstable/extensions/common";
+import {
+  manifestFilenameForType,
+  manifestSchemaUrlForType,
+} from "@agentxm/extension-model/unstable/extensions/common";
+import { INITIAL_EXTENSION_VERSION } from "./initial-version.js";
 
 /**
  * What one native import observed about its source before staging: the
@@ -133,11 +136,11 @@ export const importNativeSubagent = Effect.fn("ImportNativeSubagent")(function* 
   yield* fs.writeFileString(destination, content).pipe(Effect.mapError(ioFailure));
   const manifest = {
     ...(existing?.manifest ?? {
-      $schema: MANIFEST_SCHEMA_URL,
+      $schema: manifestSchemaUrlForType("subagent"),
       owner: args.target.owner,
       type: "subagent",
       name: args.target.name,
-      version: "0.1.0",
+      version: INITIAL_EXTENSION_VERSION,
       ...(native.description === undefined ? {} : { description: native.description }),
     }),
     implementations: {

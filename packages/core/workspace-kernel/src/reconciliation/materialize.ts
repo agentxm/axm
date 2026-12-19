@@ -1,3 +1,4 @@
+import { UNIVERSAL_SKILLS_DIR } from "@agentxm/extension-model/unstable/extensions/universal-skills-dir";
 import { previewMcpServerWithdrawal, removeMcpServerFromAgents } from "../agent-adapters/index.js";
 import { resolveNativeReferent, type NativeLocationOutcome } from "../locations/index.js";
 /**
@@ -11,7 +12,7 @@ import { resolveNativeReferent, type NativeLocationOutcome } from "../locations/
  * @experimental All exports from this module are unstable and may change without notice.
  */
 
-import { AXM_SKILL_FQN } from "@agentxm/cli-maintenance/official-skill/domain";
+import { OFFICIAL_AXM_SKILL } from "@agentxm/extension-model/unstable/official-axm-skill";
 import { acquiredFilesForRef, skillDirectoryNameForRef } from "../acquisition/index.js";
 import { fromFileLocation, toFileLocation } from "@agentxm/host-primitives";
 import * as DateTime from "effect/DateTime";
@@ -27,7 +28,7 @@ import * as semver from "semver";
 import { printSourceParams } from "@agentxm/extension-model/unstable/sources/printer";
 import {
   PackManager,
-  McpServerManager,
+  McpConnectionManager,
   HookManager,
   KnowledgeManager,
   RuleManager,
@@ -35,7 +36,7 @@ import {
   SubagentManager,
   skillArtifactFromTargets,
   type McpConnectionInstallRequirements,
-  type McpServerManagerService,
+  type McpConnectionManagerService,
   type PreparedHookProjection,
   type RuleManagerService,
   type KnowledgeManagerService,
@@ -397,7 +398,7 @@ const buildMcpServerSyncOperation = ({
   entryJustPublished,
   expectedTreeIntegrity,
 }: {
-  readonly manager: McpServerManagerService;
+  readonly manager: McpConnectionManagerService;
   readonly ref: McpServerExtensionRef;
   readonly sourceKey: Option.Option<McpSourceKey>;
   readonly force: boolean;
@@ -613,7 +614,7 @@ export const collectMaterializeSteps = (
   | HookManager
   | PackManager
   | KnowledgeManager
-  | McpServerManager
+  | McpConnectionManager
   | Path.Path
   | ProjectionParticipantRequirements
   | RuleManager
@@ -625,7 +626,7 @@ export const collectMaterializeSteps = (
 > =>
   Effect.gen(function* () {
     const packManager = yield* PackManager;
-    const mcpManager = yield* McpServerManager;
+    const mcpManager = yield* McpConnectionManager;
     const skillManager = yield* SkillManager;
     const subagentManager = yield* SubagentManager;
     const ruleManager = yield* RuleManager;
@@ -670,7 +671,9 @@ export const collectMaterializeSteps = (
     if (configuredAgents.some((id) => !previousAgentIds.has(id))) {
       const prior = { skill: new Set<string>(), subagent: new Set<string>() };
       const proposed = { skill: new Set<string>(), subagent: new Set<string>() };
-      prior.skill.add(yield* resolveNativeReferent(path.join(location.baseDir, ".agents/skills")));
+      prior.skill.add(
+        yield* resolveNativeReferent(path.join(location.baseDir, UNIVERSAL_SKILLS_DIR)),
+      );
       for (const agent of yield* agentRepo.all) {
         if (!previousAgentIds.has(agent.id) && !proposedAgentIds.has(agent.id)) continue;
         for (const kind of ["skill", "subagent"] as const) {
@@ -890,14 +893,14 @@ export const collectMaterializeSteps = (
             return yield* syncRefused({ category: "conflict", detail: conflict });
           if (
             node.identity.authority === "bundled" &&
-            node.identity.fqn === AXM_SKILL_FQN &&
+            node.identity.fqn === OFFICIAL_AXM_SKILL.fqn &&
             observation.status === "missing" &&
             !localOnly
           ) {
             return yield* syncRefused({
               category: "validation",
               title: "Cannot sync workspace",
-              detail: `The bundled AXM skill (${AXM_SKILL_FQN}) is missing.`,
+              detail: `The bundled AXM skill (${OFFICIAL_AXM_SKILL.fqn}) is missing.`,
               suggestions: [restoreBundledAxmSkill(location.scope)],
             });
           }

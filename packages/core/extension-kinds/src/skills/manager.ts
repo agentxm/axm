@@ -44,6 +44,7 @@ import {
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
+import { officialSkillFqn } from "@agentxm/extension-model/unstable/official-axm-skill";
 import type { SkillExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/skill";
 import { SkillDefinitionInvalid } from "./errors.js";
 import {
@@ -543,7 +544,7 @@ export const SkillManagerLive = Layer.effect(
         const configured = yield* (phase?.readers.settings ?? settings).entries("skill");
         const entry = configured[target.name];
         if (entry?.origin === "bundled") {
-          return Option.some(`bundled:@agentxm/skills/${target.name}`);
+          return Option.some(`bundled:${officialSkillFqn(target.name)}`);
         }
         return Option.fromUndefinedOr(entry?.source);
       }),

@@ -1,3 +1,4 @@
+import { OFFICIAL_AXM_SKILL } from "@agentxm/extension-model/unstable/official-axm-skill";
 import { decodeRegistryEndpointSync } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
 import type { DistributionDescriptor } from "@agentxm/extension-model/unstable/extensions/refs/ref-base";
 /**
@@ -23,6 +24,7 @@ import {
   decodeAbsolutePathSync,
   type AbsolutePath,
 } from "@agentxm/extension-model/unstable/path-types";
+import { BUILT_IN_REGISTRY_NAME } from "./registry-selection.js";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import {
@@ -168,9 +170,6 @@ const extensionPathsAt = (
   };
 };
 
-/** The owner every bundled official skill is published under. */
-export const BUNDLED_SKILL_OWNER = decodeHandleSync("@agentxm");
-
 /**
  * Where a bundled official skill's canonical package sits: the Registry tree
  * of its owner, under the settings name that declares it. Every reader and
@@ -187,11 +186,11 @@ export const bundledSkillCanonicalRoot = (
       acquiredPackageRelativePath(
         {
           refType: "registry",
-          owner: BUNDLED_SKILL_OWNER,
+          owner: decodeHandleSync(OFFICIAL_AXM_SKILL.owner),
           source: {
             type: "registry",
-            name: "agentxm",
-            location: decodeRegistryEndpointSync("https://registry.agentxm.ai"),
+            name: BUILT_IN_REGISTRY_NAME,
+            location: decodeRegistryEndpointSync(OFFICIAL_AXM_SKILL.registryUrl),
             owner: Option.none(),
           },
         },

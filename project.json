@@ -274,6 +274,7 @@
     "distribute-release": {
       "executor": "nx:run-commands",
       "cache": false,
+      "dependsOn": ["^build"],
       "options": {
         "command": "bun scripts/distribute-release.ts",
         "cwd": "."

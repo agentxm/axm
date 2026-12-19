@@ -26,9 +26,9 @@ region those bundles contribute to, regenerating the whole region from every
 contributor; while another contributor lacks accepted state, that region stays
 blocked and unchanged. Run `axm sync
 --preview` to inspect the same semantic candidate that apply will execute. In CI, run `axm sync
---preview --fail-on-change`; it exits 1 with a `reconciliation-required`
-result when that candidate contains changes and exits 0 when the workspace is
-already converged. Both preview forms are read-only. See `axm help git-hooks` to check or reconcile agent-visible files after a branch switch, pull, or rebase.
+--preview --fail-on-change`; it exits 1 with the complete preview plan and
+`divergence: true` in the `previewed` result when that candidate contains
+changes and exits 0 when the workspace is already converged. Both preview forms are read-only. See `axm help git-hooks` to check or reconcile agent-visible files after a branch switch, pull, or rebase.
 
 ## Export an accepted-resolution inventory
 
@@ -248,7 +248,7 @@ logical source and the accepted `artifact` manifest for exact replay. Direct
 HTTPS ZIP, tar, and gzip tar archives support manifest-backed packages of every
 extension kind, including Knowledge and Packs. Select a package by name or
 source-relative path, for example `axm knowledge install
-https://example.com/extensions.zip --name handbook`. An archive URL can also
+https://example.com/extensions.zip --knowledge handbook`. An archive URL can also
 select `#extension=knowledge%2Fhandbook`; the existing `#skill=` selector remains
 accepted. Standalone HTTPS `SKILL.md` documents and well-known skill indexes
 remain skill-specific. To repeat an archive install, include the original entry

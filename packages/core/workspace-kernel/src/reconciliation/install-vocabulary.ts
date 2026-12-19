@@ -18,7 +18,7 @@ import type { RegistryClientFactory } from "@agentxm/registry-client";
 import type { VersionRange } from "@agentxm/extension-model/unstable/version-constraints";
 
 import type { NativeWriteAuthority } from "../agent-adapters/index.js";
-import type { ManagerRequirements, McpServerManager } from "../materialization/index.js";
+import type { ManagerRequirements, McpConnectionManager } from "../materialization/index.js";
 import {
   ExtensionResolutionFailed,
   type AcceptedPackMemberIncompatible,
@@ -62,7 +62,7 @@ import { kernelFailureToStepFailure } from "./failure-rendering.js";
 export type InstallStepRequirements =
   | ManagerRequirements
   | RecipeRequirements
-  | McpServerManager
+  | McpConnectionManager
   | CodingAgentRepository
   | LockfileReader
   | WorkspaceRecords

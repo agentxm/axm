@@ -1,4 +1,5 @@
 /** Explicit transfer of existing skill installations from an external manager. */
+import { UNIVERSAL_SKILLS_DIR } from "@agentxm/extension-model/unstable/extensions/universal-skills-dir";
 import * as crypto from "node:crypto";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -198,7 +199,7 @@ export const prepareHandoff = Effect.fn("Handoff.prepare")(function* (request: H
   const configured = yield* settings.entries("skill");
   // Many agents share one skills directory; each distinct spelling is resolved
   // once per name, in first-seen order. Lexically distinct aliases stay separate.
-  const directories = [path.join(location.baseDir, ".agents", "skills")];
+  const directories = [path.join(location.baseDir, UNIVERSAL_SKILLS_DIR)];
   for (const agent of agents) {
     const target = yield* agent.resolveEffectiveSkillsDir({
       workspaceRoot: location.baseDir,

@@ -16,7 +16,7 @@ import type { McpServerExtensionRef } from "@agentxm/extension-model/unstable/ex
 import type {
   ExtensionManagerFailure,
   McpConnectionInstallRequirements,
-  McpServerManager,
+  McpConnectionManager,
   McpServerMaterializationFacts,
 } from "@agentxm/workspace-kernel/materialization";
 import { installMcpServer } from "./install-operation.js";
@@ -39,7 +39,7 @@ export const materializeAuthoredMcpServer = (args: {
 }): Effect.Effect<
   Option.Option<McpServerMaterializationFacts>,
   ExtensionManagerFailure,
-  McpServerManager | McpConnectionInstallRequirements
+  McpConnectionManager | McpConnectionInstallRequirements
 > =>
   installMcpServer({
     name: "install-mcp-server",

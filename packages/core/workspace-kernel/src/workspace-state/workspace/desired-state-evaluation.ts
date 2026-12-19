@@ -24,6 +24,7 @@ import {
   parseExtensionFqnParts,
   type ExtensionType,
 } from "@agentxm/extension-model/unstable/extensions";
+import { officialSkillFqn } from "@agentxm/extension-model/unstable/official-axm-skill";
 import { isWorkspaceSourceLocator } from "@agentxm/extension-model/unstable/sources/workspace";
 import {
   LOCKFILE_NAME,
@@ -262,7 +263,7 @@ export const evaluateDesiredState = (inputs: DesiredEvaluationInputs): DesiredSt
       const bundled = type === "skill" && entry.origin === "bundled";
       const identity: { readonly identity: DesiredNodeIdentity; readonly constraint?: string } =
         bundled
-          ? { identity: { authority: "bundled", fqn: `@agentxm/skills/${name}` } }
+          ? { identity: { authority: "bundled", fqn: officialSkillFqn(name) } }
           : sourceIdentity(type, name, entry.source, settings, defaultRegistry, registryEndpoints);
       if (!bundled && isWorkspaceSourceLocator(entry.source) && settings.owner === undefined) {
         problems.push({ type: "workspace-owner-missing", extensionType: type, name });

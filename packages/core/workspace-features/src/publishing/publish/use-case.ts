@@ -302,11 +302,12 @@ const prepare = Effect.fn("PublishExtensions.prepare")(function* (request: Publi
     Effect.gen(function* () {
       const catalog = request.from === undefined ? yield* catalogEntries() : [];
       const selection = yield* selectEntries(catalog, request);
-      if (remoteRegistry && selection.entries.length > 0) {
+      if (isHttpRegistryEndpoint(registry.endpoint) && selection.entries.length > 0) {
         const client = yield* RegistryClientFactory.forEndpoint(registry.endpoint);
         yield* validatePublishOwners(
           selection.entries.map((entry) => entry.owner),
           client,
+          registry.endpoint,
         );
       }
       const manifests = yield* Effect.forEach(

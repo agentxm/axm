@@ -30,6 +30,7 @@ interface InstallOptions {
   readonly installDirectory?: string;
   readonly includeOnPath?: boolean;
   readonly corruptDownload?: boolean;
+  readonly malformedManifestEntry?: boolean;
   readonly transientArtifactFailures?: number;
   readonly transientManifestFailures?: number;
 }
@@ -62,6 +63,7 @@ export const withNativeInstallerFixture = async <A>(
   const requests: string[] = [];
   let transientArtifactFailures = 0;
   let transientManifestFailures = 0;
+  let malformedManifestEntry = false;
   const artifactName = `axm-${process.platform}-${process.arch}`;
   const server = http.createServer((request, response) => {
     const requestPath = request.url ?? "/";
@@ -71,7 +73,10 @@ export const withNativeInstallerFixture = async <A>(
         transientManifestFailures -= 1;
         response.statusCode = 503;
         response.end("Temporary fixture failure");
-      } else response.end(`${checksum}  ${artifactName}\n`);
+      } else
+        response.end(
+          `${checksum}  ${artifactName}\n${malformedManifestEntry ? "not-a-digest  axm-other\n" : ""}`,
+        );
     } else if (requestPath.endsWith(`/${artifactName}`)) {
       if (transientArtifactFailures > 0) {
         transientArtifactFailures -= 1;
@@ -118,6 +123,7 @@ export const withNativeInstallerFixture = async <A>(
       install: (options = {}) => {
         transientArtifactFailures = options.transientArtifactFailures ?? 0;
         transientManifestFailures = options.transientManifestFailures ?? 0;
+        malformedManifestEntry = options.malformedManifestEntry ?? false;
         const directory = options.installDirectory ?? path.join(userHome, ".axm", "bin");
         const shadowDirectory = path.join(root, "shadow");
         if (options.shadowOnPath) {

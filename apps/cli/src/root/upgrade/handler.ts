@@ -30,7 +30,7 @@ import {
   type UpgradeAssessmentResult,
 } from "@agentxm/cli-maintenance/self-update/adapters/cli";
 
-import { makeAppError, type AppError } from "../../app-error/index.js";
+import { ExitCode, makeAppError, type AppError } from "../../app-error/index.js";
 import { Verbosity } from "../../cli-flags/index.js";
 import { setCommandSemanticProperties, summarizeCommandOutcome } from "../../cli-runtime/index.js";
 import { ExecutionDirectory } from "../../execution-directory.js";
@@ -140,7 +140,10 @@ const upgradeSuggestions = (
 
 const upgradeCompletion = (result: UpgradeAssessmentResult): ResultVerdict => ({
   outcome: result.outcome,
-  exitCode: result.outcome === "failed" || result.outcome === "indeterminate" ? 1 : 0,
+  exitCode:
+    result.outcome === "failed" || result.outcome === "indeterminate"
+      ? ExitCode.Issues
+      : ExitCode.Success,
 });
 
 export const handleUpgrade = Effect.fn("Upgrade.handle")(function* (args: UpgradeHandlerArgs) {

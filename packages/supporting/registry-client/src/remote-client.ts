@@ -25,6 +25,11 @@ import { makeAccessibleContent } from "./accessible-content.js";
 import { exactContentBatches } from "./exact-content-batches.js";
 import { resolutionBatches } from "./resolution-batches.js";
 import { indexFromMetadata } from "./selection-metadata.js";
+import {
+  declaredExtensionDiscoveryRef,
+  discoveryPackageUrl,
+  registryExtensionTypes,
+} from "./discovery-request.js";
 
 import * as Schema from "effect/Schema";
 import type * as SchemaAST from "effect/SchemaAST";
@@ -44,14 +49,6 @@ import {
 } from "@agentxm/extension-model/unstable/extensions";
 import { HandleSchema, type Handle } from "@agentxm/extension-model/unstable/extensions/handle";
 import { CompanionPackageSchema } from "@agentxm/extension-model/unstable/package-urls";
-import {
-  PackageUrlSchema,
-  type PackageUrlParts,
-} from "@agentxm/extension-model/unstable/packaging/package-url";
-import {
-  AGENTXM_REGISTRY_URL,
-  type AgentExtensionRecommendation,
-} from "@agentxm/extension-model/unstable/recommendations/agent-extensions";
 import {
   ExtensionIndexSchema,
   type ExtensionIndex,
@@ -184,7 +181,6 @@ import {
 const decodeExtensionName = Schema.decodeUnknownOption(ExtensionNameSchema);
 const decodeExtensionIndex = Schema.decodeUnknownEffect(Schema.toType(ExtensionIndexSchema));
 const decodeCompanionPackages = Schema.decodeUnknownEffect(Schema.Array(CompanionPackageSchema));
-const encodePackageUrl = Schema.encodeSync(PackageUrlSchema);
 
 const normalizeRegistrySuggestedAction = (suggestion: {
   readonly description: string;
@@ -327,41 +323,6 @@ const mapToExtensionIndex = Effect.fnUntraced(function* (response: ExtensionsGet
 // -----------------------------------------------------------------------------
 // Remote Registry Client
 // -----------------------------------------------------------------------------
-
-const remoteDiscoveryTypes: ReadonlyArray<ExtensionType> = [
-  "skill",
-  "mcp-server",
-  "subagent",
-  "pack",
-] as const;
-
-const packageIdentity = (parts: PackageUrlParts): PackageUrlParts => ({
-  type: parts.type,
-  name: parts.name,
-  ...(parts.namespace === undefined ? {} : { namespace: parts.namespace }),
-  ...(parts.qualifiers === undefined ? {} : { qualifiers: parts.qualifiers }),
-  ...(parts.subpath === undefined ? {} : { subpath: parts.subpath }),
-});
-
-const extensionDeclarationToDiscoveryRef = (value: AgentExtensionRecommendation) => {
-  const parts = parseExtensionFqnParts(value.ref);
-  if (parts === undefined) {
-    return undefined;
-  }
-
-  const source = value.source ?? { type: "registry" as const, url: new URL(AGENTXM_REGISTRY_URL) };
-  return {
-    ref: `${parts.owner}/${toExtensionTypePlural(parts.type)}/${parts.name}`,
-    source:
-      source.type === "path"
-        ? source
-        : {
-            ...source,
-            url: source.url.href,
-          },
-    ...(value.versionRange === undefined ? {} : { versionRange: value.versionRange }),
-  };
-};
 
 const contentLength = (response: HttpClientResponse.HttpClientResponse): number | undefined =>
   Option.match(Headers.get(response.headers, "content-length"), {
@@ -744,7 +705,7 @@ export const createRemoteRegistryClient = (
     } else {
       // Named mode: fetch each name+type combination
       const requestedTypes: ReadonlyArray<ExtensionType> =
-        args.types.length > 0 ? args.types : remoteDiscoveryTypes;
+        args.types.length > 0 ? args.types : registryExtensionTypes;
 
       const requests = args.names.flatMap((name) => requestedTypes.map((type) => ({ name, type })));
       const maybeEntries = yield* Effect.forEach(
@@ -786,7 +747,7 @@ export const createRemoteRegistryClient = (
           ),
         ),
       ];
-      const types = args.types.length === 0 ? remoteDiscoveryTypes : args.types;
+      const types = args.types.length === 0 ? registryExtensionTypes : args.types;
       listResults = yield* Effect.forEach(
         names.flatMap((name) => types.map((type) => ({ name, type }))),
         ({ name, type }) => fetchExtensionListByType(args.owner, type, name),
@@ -1404,10 +1365,12 @@ export const createRemoteRegistryClient = (
     args: DiscoverPackagesArgs,
   ): Effect.Effect<DiscoverPackagesResponse, RegistryClientFailure> => {
     const packages = args.packages.map((pkg) => ({
-      purl: encodePackageUrl(packageIdentity(pkg.purl)),
+      purl: discoveryPackageUrl(pkg.purl),
       version: pkg.version,
       declaredExtensions: pkg.declaredExtensions.flatMap((entry) => {
-        const ref = extensionDeclarationToDiscoveryRef(entry);
+        const ref = declaredExtensionDiscoveryRef(entry, (source) =>
+          source.type === "path" ? source : { ...source, url: source.url.href },
+        );
         return ref === undefined ? [] : [ref];
       }),
     }));

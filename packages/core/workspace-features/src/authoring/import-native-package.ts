@@ -19,8 +19,9 @@ import { copyExtensionDirectory, observeCopyRoot } from "@agentxm/workspace-kern
 import {
   extensionTypeForManifestFilename,
   manifestFilenameForType,
+  manifestSchemaUrlForType,
 } from "@agentxm/extension-model/unstable/extensions/common";
-const NATIVE_IMPORT_VERSION = "0.1.0";
+import { INITIAL_EXTENSION_VERSION } from "./initial-version.js";
 export interface ImportNativeExtensionPackageArgs {
   readonly sourcePath: string;
   readonly targetDir: string;
@@ -120,11 +121,11 @@ export const importNativeExtensionPackage = (
     }
 
     const manifest = {
-      $schema: `https://axm.sh/schemas/${manifestFilenameForType(args.target.type).replace(".json", ".schema.json")}`,
+      $schema: manifestSchemaUrlForType(args.target.type),
       owner: args.target.owner,
       type: args.target.type,
       name: args.target.name,
-      version: NATIVE_IMPORT_VERSION,
+      version: INITIAL_EXTENSION_VERSION,
     };
     yield* Schema.decodeUnknownEffect(manifestSchemaForType(args.target.type))(manifest).pipe(
       Effect.mapError(

@@ -1,16 +1,12 @@
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
+import { referencesPrivateContext } from "./private-context-lib.js";
+
 /**
  * Integration rebases every commit onto `main` unchanged, so each commit
- * message is permanent public history. Joined at runtime so this
- * script never matches itself.
+ * message is permanent public history.
  */
-const PRIVATE_CONTEXT_MARKERS = [
-  ["linear.app", "agentxm"].join("/"),
-  ["github.com", "agentxm", "agentxm-internal"].join("/"),
-];
-const TRACKER_IDENTIFIER = new RegExp(`\\b${["A", "XM"].join("")}-[0-9]+\\b`, "u");
 const AUTOSQUASH_SUBJECT = /^(?:fixup|squash|amend)! /u;
 const WORK_IN_PROGRESS_SUBJECT = /^(?:wip|tmp|temp)\b/iu;
 
@@ -31,10 +27,7 @@ export const commitHistoryFindings = (commits: readonly HistoryCommit[]): readon
       findings.push(`${label}: autosquash marker; run git rebase --autosquash`);
     if (WORK_IN_PROGRESS_SUBJECT.test(subject))
       findings.push(`${label}: work-in-progress subject; reword or squash it`);
-    if (
-      TRACKER_IDENTIFIER.test(commit.message) ||
-      PRIVATE_CONTEXT_MARKERS.some((marker) => commit.message.includes(marker))
-    )
+    if (referencesPrivateContext(commit.message))
       findings.push(`${label}: message references private coordination context`);
     return findings;
   });

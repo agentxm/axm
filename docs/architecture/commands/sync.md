@@ -38,8 +38,8 @@ evidence are complete.
 `axm sync --preview` presents the same closure decisions application will
 attempt. Preview performs no workspace writes. `--preview --fail-on-change`
 uses that same candidate as a CI convergence assertion: a non-empty valid plan
-returns the `reconciliation-required` machine outcome and exit 1, while an
-empty plan returns no-op and exit 0. The assertion does not collapse planning,
+returns the `previewed` result with `divergence: true`, the complete preview
+plan, and exit 1, while an empty plan returns no-op and exit 0. The assertion does not collapse planning,
 validation, source, or application blockers into drift.
 
 Settings, authored Pack manifests, and accepted resolutions authorize the

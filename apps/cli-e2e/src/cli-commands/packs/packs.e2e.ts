@@ -140,7 +140,7 @@ describe("axm packs new", () => {
       expect(manifest.owner).toBe("@test");
       expect(manifest.type).toBe("pack");
       expect(manifest.name).toBe("frontend-tools");
-      expect(manifest.version).toBe("0.0.1");
+      expect(manifest.version).toBe("0.1.0");
       expect(manifest.dependencies).toEqual({});
 
       // Verify settings entry
@@ -221,15 +221,15 @@ describe("axm packs add", () => {
         fs.readFileSync(path.join(temp.path, "packs", "mixed-pack", "pack.json"), "utf8"),
       );
       expect(manifest.dependencies).toEqual({
-        "@test/skills/registry-member": ">=0.0.1",
-        "@test/skills/workspace-member": ">=0.0.1",
+        "@test/skills/registry-member": ">=0.1.0",
+        "@test/skills/workspace-member": ">=0.1.0",
       });
       const lock = readLock();
       expect(lock.packs?.["mixed-pack"]).toBeUndefined();
       expect(lock.skills?.["workspace-member"]).toBeUndefined();
       expect(boundPackage(lock, "skills", "registry-member")).toMatchObject({
         source: { registry: expect.any(String) },
-        version: "0.0.1",
+        version: "0.1.0",
         publisher: expect.stringMatching(/^hbnd_/),
         archive: expect.stringMatching(/^sha512-/),
       });
@@ -289,7 +289,7 @@ describe("axm packs install", () => {
     try {
       await publishRegistrySkill(registryDir.path, skillName);
       await publishRegistryPack(registryDir.path, packName, {
-        [`@test/skills/${skillName}`]: "0.0.1",
+        [`@test/skills/${skillName}`]: "0.1.0",
       });
       await initWorkspace(temp.path, registryDir.path);
       const created = await runCli(["skills", "new", skillName, "--owner", "@test"], {

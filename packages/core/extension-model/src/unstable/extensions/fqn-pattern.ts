@@ -61,7 +61,7 @@ const formatReleaseAgeExcludePattern = (pattern: ReleaseAgeExcludePattern): stri
     ? `${pattern.owner}/*`
     : `${pattern.owner}/${toExtensionTypePlural(pattern.type)}/${pattern.name}`;
 
-/** A validated publisher, type, or exact-extension release-age exemption. */
+/** A validated publisher, type, or exact-extension release-age exception. */
 export const ReleaseAgeExcludePatternSchema = Schema.String.pipe(
   Schema.decodeTo(
     Schema.toType(ReleaseAgeExcludePatternPartsSchema),
@@ -84,7 +84,7 @@ export const ReleaseAgeExcludePatternSchema = Schema.String.pipe(
     identifier: "ReleaseAgeExcludePattern",
     title: "Minimum Release Age Exclude Pattern",
     description:
-      "A registry extension exemption matching one exact FQN, one owner and extension type, or one owner.",
+      "A Registry extension release-age exception matching one exact FQN, one owner and extension type, or one owner.",
     message: INVALID_RELEASE_AGE_EXCLUDE_PATTERN_MESSAGE,
   }),
   Schema.annotateEncoded({

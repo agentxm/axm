@@ -31,7 +31,7 @@ import {
   RuleManager,
   HookManager,
   KnowledgeManager,
-  McpServerManager,
+  McpConnectionManager,
   PackManager,
   type McpConnectionInstallRequirements,
 } from "@agentxm/workspace-kernel/materialization";
@@ -131,7 +131,7 @@ export const collectConfiguredPackRecovery = (args: {
   | RuleManager
   | HookManager
   | KnowledgeManager
-  | McpServerManager
+  | McpConnectionManager
   | PackManager
   | McpConnectionInstallRequirements
 > =>

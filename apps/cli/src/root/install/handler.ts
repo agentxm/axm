@@ -1,3 +1,4 @@
+import { OFFICIAL_AXM_SKILL } from "@agentxm/extension-model/unstable/official-axm-skill";
 import { canPrompt, Output } from "../../screen/index.js";
 /** The one install handler behind root and generated per-type commands. */
 
@@ -105,12 +106,12 @@ const validateGrammar = (args: InstallHandlerArgs) =>
     }
     if (args.bundled) {
       if (
-        Option.getOrUndefined(args.type) !== "skill" ||
-        Option.getOrUndefined(args.source) !== "@agentxm/skills/axm"
+        Option.getOrUndefined(args.type) !== OFFICIAL_AXM_SKILL.type ||
+        Option.getOrUndefined(args.source) !== OFFICIAL_AXM_SKILL.fqn
       ) {
         return yield* makeAppError({
           code: "usage",
-          detail: "--bundled is restricted to `axm skills install @agentxm/skills/axm`",
+          detail: `--bundled is restricted to \`axm skills install ${OFFICIAL_AXM_SKILL.fqn}\``,
         });
       }
       if (args.all || selected.length > 0) {

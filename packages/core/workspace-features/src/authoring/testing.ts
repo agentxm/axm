@@ -12,20 +12,12 @@
  */
 
 import type { ExtensionType } from "@agentxm/extension-model/unstable/extensions";
-import { manifestFilenameForType } from "@agentxm/extension-model/unstable/extensions/common";
-import { HOOK_MANIFEST_SCHEMA_URL } from "@agentxm/extension-model/unstable/hooks/manifest-schema";
 import {
-  KNOWLEDGE_MANIFEST_SCHEMA_URL,
-  KNOWLEDGE_SOURCE_DIR,
-} from "@agentxm/extension-model/unstable/knowledge";
-import { MCP_SERVER_MANIFEST_SCHEMA_URL } from "@agentxm/extension-model/unstable/mcps/manifest-schema";
-import { PACK_MANIFEST_SCHEMA_URL } from "@agentxm/extension-model/unstable/packs/manifest-schema";
-import {
-  RULE_BODY_FILENAME,
-  RULE_MANIFEST_SCHEMA_URL,
-} from "@agentxm/extension-model/unstable/rules/manifest-schema";
-import { MANIFEST_SCHEMA_URL as SKILL_MANIFEST_SCHEMA_URL } from "@agentxm/extension-model/unstable/skills/manifest-schema";
-import { MANIFEST_SCHEMA_URL as SUBAGENT_MANIFEST_SCHEMA_URL } from "@agentxm/extension-model/unstable/subagents/manifest-schema";
+  manifestFilenameForType,
+  manifestSchemaUrlForType,
+} from "@agentxm/extension-model/unstable/extensions/common";
+import { KNOWLEDGE_SOURCE_DIR } from "@agentxm/extension-model/unstable/knowledge";
+import { RULE_BODY_FILENAME } from "@agentxm/extension-model/unstable/rules/manifest-schema";
 
 import { hookEntrypointFilename } from "./create/scaffolds/hook.js";
 import { manifestText } from "./create/scaffolds/scaffold.js";
@@ -59,16 +51,6 @@ const typeNoun: Record<ExtensionType, string> = {
   pack: "pack",
 };
 
-const manifestSchemaUrl: Record<ExtensionType, string> = {
-  skill: SKILL_MANIFEST_SCHEMA_URL,
-  "mcp-server": MCP_SERVER_MANIFEST_SCHEMA_URL,
-  subagent: SUBAGENT_MANIFEST_SCHEMA_URL,
-  rule: RULE_MANIFEST_SCHEMA_URL,
-  hook: HOOK_MANIFEST_SCHEMA_URL,
-  knowledge: KNOWLEDGE_MANIFEST_SCHEMA_URL,
-  pack: PACK_MANIFEST_SCHEMA_URL,
-};
-
 /**
  * The manifest and source files of a minimal valid package of `type`, keyed
  * by package-relative path, with no workspace layout around them.
@@ -87,7 +69,7 @@ export const minimalPackageFiles = (
   const version = options.version ?? "1.0.0";
   const description = options.description ?? `The ${name} ${typeNoun[type]}.`;
   const common = {
-    $schema: manifestSchemaUrl[type],
+    $schema: manifestSchemaUrlForType(type),
     owner,
     type,
     name,

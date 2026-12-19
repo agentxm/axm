@@ -34,7 +34,7 @@ import {
   type ExtensionName,
   type ExtensionType,
   type ExtensionTypePlural,
-  extensionTypeSentenceLabels,
+  workspaceSubjectNoun,
   toExtensionTypePlural,
 } from "@agentxm/extension-model/unstable/extensions";
 import {
@@ -77,17 +77,17 @@ const routeNameInput = (
     if (reachability.decision === "unknown") {
       return yield* new SourceNotResolvable({
         category: "conflict",
-        detail: `Cannot resolve the ${extensionTypeSentenceLabels[expectedType]} while a configured Pack's routes are unresolved: ${unresolvedPackRoutesText(reachability.blockers)}.`,
+        detail: `Cannot resolve the ${workspaceSubjectNoun(expectedType).singular} while a configured Pack's routes are unresolved: ${unresolvedPackRoutesText(reachability.blockers)}.`,
         recover: "Repair or reinstall the configured packs, then retry.",
       });
     }
 
     return yield* new SourceNotResolvable({
       category: "validation",
-      detail: `Unknown ${extensionTypeSentenceLabels[expectedType]} "${name}".`,
+      detail: `Unknown ${workspaceSubjectNoun(expectedType).singular} "${name}".`,
       suggestions: [
         {
-          description: `Inspect configured ${extensionTypeSentenceLabels[expectedType]} entries.`,
+          description: `Inspect configured ${workspaceSubjectNoun(expectedType).singular} entries.`,
           invocation: { command: [toExtensionTypePlural(expectedType), "list"], arguments: [] },
         },
       ],

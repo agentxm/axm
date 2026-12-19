@@ -161,7 +161,7 @@ export const packagesToPackageUrlParts = (
  * Fields:
  * - name: Extension name without owner
  * - owner: Owner namespace including `@` prefix (e.g., "@acme")
- * - type: Extension type ("skill", "mcp-server", or "pack")
+ * - type: Any extension type the model defines
  * - description: Optional human-readable description
  * - repository: Optional repository URL or object (`{ type?, url, directory? }`)
  * - bugs: Optional bug-tracker URL or object (`{ url?, email? }`)

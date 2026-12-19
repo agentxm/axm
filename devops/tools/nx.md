@@ -64,9 +64,10 @@ expired objects without separate warming state.
 Scheduled source assurance bypasses both local and remote task caches.
 
 Use the setup action and [cache workflow](../../.github/workflows/nx-cache.yml)
-for exact platform selection. Ordinary push warming populates source checks on
-Linux x64 and native binary prerequisites on the other platform lanes; assurance
-continuations can backfill the complete eligible graph. Include all warmer jobs
+for exact platform selection. Warming after exact-SHA verification of a `main`
+commit populates source checks on Linux x64 and native binary prerequisites on
+the other platform lanes; scheduled and manual assurance continuations backfill
+the complete eligible graph. Include all warmer jobs
 when comparing total runner work.
 
 ## Diagnose reuse
@@ -77,7 +78,7 @@ timing; it is separate from the task-cache `run.json` used to inspect cache
 outcomes. Invocations writing the same profile path overwrite it, leaving the
 last recorded invocation rather than the complete multi-stage workflow. Use a
 distinct relative path per phase and Actions step durations for setup and other
-commands. Nx 23 does not expose cache lookup time through the trace, so do not
+commands. Nx does not expose cache lookup time through the trace, so do not
 infer network time from task duration. A GitHub dependency-cache hit is a
 separate setup/transport signal.
 

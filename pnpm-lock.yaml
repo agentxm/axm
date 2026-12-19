@@ -57,6 +57,9 @@ catalogs:
     '@types/node':
       specifier: 24.19.4
       version: 24.19.4
+    '@types/proper-lockfile':
+      specifier: ^4.1.4
+      version: 4.1.4
     '@types/semver':
       specifier: ^7.8.0
       version: 7.8.0
@@ -66,6 +69,12 @@ catalogs:
     '@typescript/native':
       specifier: npm:typescript@^7.0.2
       version: 7.0.2
+    '@vitest/coverage-v8':
+      specifier: ^5.1.2
+      version: 5.1.2
+    ajv:
+      specifier: ^8.20.0
+      version: 8.20.0
     allure:
       specifier: ^3.33.0
       version: 3.33.0
@@ -114,6 +123,9 @@ catalogs:
     prettier:
       specifier: ^3.10.2
       version: 3.10.2
+    proper-lockfile:
+      specifier: ^4.1.2
+      version: 4.1.2
     semver:
       specifier: ^7.8.5
       version: 7.8.5
@@ -273,7 +285,7 @@ importers:
         specifier: 'catalog:'
         version: typescript@7.0.2
       '@vitest/coverage-v8':
-        specifier: 5.1.2
+        specifier: 'catalog:'
         version: 5.1.2(vitest@5.1.2)
       allure:
         specifier: 'catalog:'
@@ -397,7 +409,7 @@ importers:
         specifier: 'catalog:'
         version: typescript@7.0.2
       ajv:
-        specifier: 8.20.0
+        specifier: 'catalog:'
         version: 8.20.0
       fflate:
         specifier: 'catalog:'
@@ -728,7 +740,7 @@ importers:
         specifier: 'catalog:'
         version: typescript@7.0.2
       ajv:
-        specifier: ^8.20.0
+        specifier: 'catalog:'
         version: 8.20.0
       ajv-formats:
         specifier: ^3.0.1
@@ -779,7 +791,7 @@ importers:
         specifier: 'catalog:'
         version: 3.3.1
       proper-lockfile:
-        specifier: ^4.1.2
+        specifier: 'catalog:'
         version: 4.1.2
       semver:
         specifier: 'catalog:'
@@ -819,7 +831,7 @@ importers:
         specifier: 'catalog:'
         version: 0.5.0(vitest@5.1.2)
       '@types/proper-lockfile':
-        specifier: ^4.1.4
+        specifier: 'catalog:'
         version: 4.1.4
       '@types/semver':
         specifier: 'catalog:'
@@ -926,7 +938,7 @@ importers:
         specifier: 'catalog:'
         version: 4.2.1
       proper-lockfile:
-        specifier: ^4.1.2
+        specifier: 'catalog:'
         version: 4.1.2
     devDependencies:
       '@agentxm/specification-metadata':
@@ -942,7 +954,7 @@ importers:
         specifier: 'catalog:'
         version: 4.2.1(effect@4.2.1)(vitest@5.1.2)
       '@types/proper-lockfile':
-        specifier: ^4.1.4
+        specifier: 'catalog:'
         version: 4.1.4
       '@typescript/native':
         specifier: 'catalog:'

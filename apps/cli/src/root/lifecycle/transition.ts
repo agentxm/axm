@@ -4,6 +4,7 @@ import {
   type RegistryTransition,
 } from "@agentxm/workspace-features/publishing";
 import { withLiveOperation } from "../../operation-lifecycle.js";
+import { ExitCode } from "../../app-error/index.js";
 import { emitResult, type Lines } from "../../screen/index.js";
 
 /** All Registry writes settle from the disposition acknowledged by the Registry. */
@@ -18,7 +19,7 @@ export const runRegistryTransition = <A, E, R>(
       Effect.map(write, present),
       ({ transition }) => ({
         outcome: transition.disposition === "already-current" ? "no-op" : "applied",
-        exitCode: 0,
+        exitCode: ExitCode.Success,
       }),
     );
     yield* emitResult(transition, RegistryTransitionSchema, human);

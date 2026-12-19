@@ -17,14 +17,16 @@ import {
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { execFileSync } from "node:child_process";
 import { captureEvidenceInputs } from "@agentxm/test-reporting/specification-evidence";
+import { runVerificationCommand } from "../scripts/verification-process.js";
 import { fileURLToPath } from "node:url";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Schema from "effect/Schema";
 import { resolveAxmCacheRootPure } from "@agentxm/host-primitives";
 import {
@@ -117,9 +119,11 @@ NodeRuntime.runMain(
         runtimeOutputs: [],
       });
       const revision = beforeSource.revision;
-      const dirty = () =>
-        execFileSync("git", ["status", "--porcelain"], { cwd: repo, encoding: "utf8" }).length > 0;
-      const initiallyModified = dirty();
+      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+      const dirty = runVerificationCommand(
+        ChildProcess.make("git", ["status", "--porcelain"], { cwd: repo }),
+      ).pipe(Effect.map(({ stdout }) => stdout.length > 0));
+      const initiallyModified = yield* dirty;
       let modified = initiallyModified;
       let inputsStable = false;
       const output = path.resolve(
@@ -382,15 +386,20 @@ NodeRuntime.runMain(
         1,
       );
       addMode("local/lint", "selection/lint-staged", ["lint", "--staged"], (fixture) =>
-        Effect.try(() => {
-          const options = {
-            cwd: fixture.workspace,
-            env: { PATH: process.env["PATH"], HOME: fixture.home, GIT_CONFIG_NOSYSTEM: "1" },
-            stdio: "ignore" as const,
-          };
-          execFileSync("git", ["init", "--quiet"], options);
-          execFileSync("git", ["add", "--all"], options);
-        }),
+        Effect.forEach(
+          [
+            ["init", "--quiet"],
+            ["add", "--all"],
+          ],
+          (args) =>
+            runVerificationCommand(
+              ChildProcess.make("git", args, {
+                cwd: fixture.workspace,
+                env: { PATH: process.env["PATH"], HOME: fixture.home, GIT_CONFIG_NOSYSTEM: "1" },
+              }),
+            ),
+          { discard: true },
+        ).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner)),
       );
       const knowledge = scenarioMap.get("typed/knowledge/concepts-query");
       const update = scenarioMap.get("registry/1/update/warm/baseline");
@@ -1053,7 +1062,7 @@ NodeRuntime.runMain(
         runtimeMode: "source",
         runtimeOutputs: [],
       });
-      modified = initiallyModified || dirty();
+      modified = initiallyModified || (yield* dirty);
       inputsStable =
         revision === afterSource.revision && beforeSource.sourceDigest === afterSource.sourceDigest;
       save(false);

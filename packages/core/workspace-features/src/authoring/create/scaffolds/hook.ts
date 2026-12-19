@@ -3,18 +3,18 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import { decodeExtensionNameSync } from "@agentxm/extension-model/unstable/extensions";
-import { manifestFilenameForType } from "@agentxm/extension-model/unstable/extensions/common";
+import {
+  manifestFilenameForType,
+  manifestSchemaUrlForType,
+} from "@agentxm/extension-model/unstable/extensions/common";
 import type { Handle } from "@agentxm/extension-model/unstable/extensions/handle";
 import {
-  HOOK_MANIFEST_SCHEMA_URL,
   type HookImplementation,
   type HookManifest,
   type HookRuntime,
 } from "@agentxm/extension-model/unstable/hooks/manifest-schema";
-import { decodeVersionSync } from "@agentxm/extension-model/unstable/version-constraints";
+import { INITIAL_EXTENSION_VERSION } from "../../initial-version.js";
 import { manifestText, stageFileAt, type AuthoredScaffold } from "./scaffold.js";
-
-const INITIAL_VERSION = decodeVersionSync("0.1.0");
 export const hookEntrypointFilename = (runtime: HookRuntime): string => {
   switch (runtime) {
     case "bash":
@@ -76,11 +76,11 @@ export const hookScaffold = (args: {
   const implementation = "native";
   const binding = "event-log";
   const manifest: HookManifest = {
-    $schema: HOOK_MANIFEST_SCHEMA_URL,
+    $schema: manifestSchemaUrlForType("hook"),
     owner: args.owner,
     type: "hook",
     name: decodeExtensionNameSync(args.name),
-    version: INITIAL_VERSION,
+    version: INITIAL_EXTENSION_VERSION,
     ...(args.description === undefined ? {} : { description: args.description }),
     implementations: [
       {
@@ -129,7 +129,6 @@ export const hookScaffold = (args: {
   };
   return {
     subject: "Hook",
-    version: INITIAL_VERSION,
     contentFiles: Object.keys(files),
     entryFile: entrypoint,
     populate: (stagingPath) =>

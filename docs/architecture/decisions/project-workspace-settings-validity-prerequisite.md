@@ -36,7 +36,8 @@ Failure of either prerequisite ends the invocation before workspace services
 are provided to the selected operation. The diagnostic identifies the owning
 file and fault and directs the actor to correct or restore that file. AXM does
 not continue in a degraded state, treat invalid settings as absent, rewrite or
-migrate them, offer a repair command, or permit `--force` to bypass the gate.
+migrate them, offer a repair command, or permit any override flag to bypass
+the gate.
 
 After construction succeeds, existing semantic-closure isolation remains
 unchanged: independent ready closures may continue when a later closure-local

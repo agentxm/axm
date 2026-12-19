@@ -1,3 +1,4 @@
+import { OFFICIAL_AXM_SKILL } from "@agentxm/extension-model/unstable/official-axm-skill";
 import {
   extensionRefName,
   type ExtensionRef,
@@ -5,11 +6,7 @@ import {
 import * as Effect from "effect/Effect";
 import { makeWorkspaceObservation, observationInputIdentity } from "../../operations/index.js";
 import { freezeWorkspaceValue } from "../desired/freeze-value.js";
-import {
-  BUNDLED_SKILL_OWNER,
-  bundledSkillCanonicalRoot,
-  computeExtensionPathsForLayout,
-} from "./extension-paths.js";
+import { bundledSkillCanonicalRoot, computeExtensionPathsForLayout } from "./extension-paths.js";
 import type * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
@@ -442,7 +439,7 @@ const refForDesired = (
         layout,
         scope: location.scope,
         staticPackage: {
-          owner: decodeHandleSync(BUNDLED_SKILL_OWNER),
+          owner: decodeHandleSync(OFFICIAL_AXM_SKILL.owner),
           name: decodeExtensionNameSync(desired.name),
           root: bundledSkillCanonicalRoot(path.join, layout, desired.name),
         },

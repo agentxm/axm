@@ -14,6 +14,10 @@ import {
 } from "./__generated__/registry-client.js";
 import { RegistryProblem, type RegistryErrorCategory } from "./errors.js";
 import { registryRetryAfterSeconds } from "./retry-after.js";
+import { webOriginForRegistryRequest } from "./web-origin.js";
+
+/** Support is one AgentXM surface for every Registry, so it does not follow the selected one. */
+const AGENTXM_SUPPORT_URL = "https://agentxm.ai/support";
 
 type ProblemDetails = NativeProblemDetails.ProblemDetails;
 const decodeProblem = Schema.decodeUnknownOption(NativeProblemDetails.Schema);
@@ -86,10 +90,13 @@ const admittedCredentials = (body: unknown): ReadonlyArray<string> => {
 /**
  * An operation that does not admit the presented credential names the kinds it
  * does. A CLI session among them means the person already holds what it takes;
- * a browser session alone means the operation lives on the web. Neither is a
- * reason to sign in again.
+ * a browser session alone means the operation lives on the web surface paired
+ * with the Registry that refused it. Neither is a reason to sign in again.
  */
-const credentialNotAdmittedRecovery = (body: unknown): SuggestedAction => {
+const credentialNotAdmittedRecovery = (
+  body: unknown,
+  registryWebOrigin: string | undefined,
+): SuggestedAction => {
   const admitted = admittedCredentials(body);
   if (admitted.includes("session")) {
     return {
@@ -98,7 +105,10 @@ const credentialNotAdmittedRecovery = (body: unknown): SuggestedAction => {
     };
   }
   return admitted.includes("browser-session")
-    ? { description: "Complete this one on the web.", url: "https://agentxm.ai" }
+    ? {
+        description: "Complete this one on the web.",
+        ...(registryWebOrigin === undefined ? {} : { url: registryWebOrigin }),
+      }
     : { description: "This credential may not perform this operation." };
 };
 
@@ -146,7 +156,10 @@ const planLimitRecovery = (body: unknown): SuggestedAction => {
  * and detail rather than inventing guidance for it.
  */
 const FORBIDDEN_RECOVERIES: Partial<
-  Record<ForbiddenErrorEncoded["code"], SuggestedAction | ((body: unknown) => SuggestedAction)>
+  Record<
+    ForbiddenErrorEncoded["code"],
+    SuggestedAction | ((body: unknown, registryWebOrigin: string | undefined) => SuggestedAction)
+  >
 > = {
   insufficient_scope: {
     description: "This credential is narrower than your account. Use your signed-in session.",
@@ -154,11 +167,11 @@ const FORBIDDEN_RECOVERIES: Partial<
   resource_restriction: {
     description: "This credential is restricted to other resources. Use your signed-in session.",
   },
-  browser_session_required: (body) => browserSessionRecovery(body),
-  credential_not_admitted: (body) => credentialNotAdmittedRecovery(body),
+  browser_session_required: browserSessionRecovery,
+  credential_not_admitted: credentialNotAdmittedRecovery,
   identity_suspended: {
     description: "Contact support to restore this account.",
-    url: "https://agentxm.ai/support",
+    url: AGENTXM_SUPPORT_URL,
   },
   staff_credential_required: { description: "This operation is restricted to AgentXM staff." },
   publish_plan_limit_reached: planLimitRecovery,
@@ -184,11 +197,14 @@ const hasRecovery = (code: string): code is keyof typeof FORBIDDEN_RECOVERIES =>
  * The recovery is keyed by the wire code alone, so a refusal whose details
  * this client cannot decode still gets the guidance its code deserves.
  */
-const forbiddenSuggestedAction = (body: unknown): SuggestedAction | undefined => {
+const forbiddenSuggestedAction = (
+  body: unknown,
+  registryWebOrigin: string | undefined,
+): SuggestedAction | undefined => {
   const code = getString(body, "code");
   if (code === undefined || !hasRecovery(code)) return undefined;
   const recovery = FORBIDDEN_RECOVERIES[code];
-  return typeof recovery === "function" ? recovery(body) : recovery;
+  return typeof recovery === "function" ? recovery(body, registryWebOrigin) : recovery;
 };
 
 const lintFailedSuggestions = (body: unknown): ReadonlyArray<SuggestedAction> => {
@@ -243,7 +259,7 @@ const lifecycleSuggestedAction = (problem: ProblemDetails): SuggestedAction | un
   if (problem["code"] === "extension_name_held") {
     return {
       description: "Contact support if access to this held extension is required.",
-      url: "https://agentxm.ai/support",
+      url: AGENTXM_SUPPORT_URL,
     };
   }
   if (problem["code"] !== "lifecycle_blocked") return undefined;
@@ -256,7 +272,7 @@ const lifecycleSuggestedAction = (problem: ProblemDetails): SuggestedAction | un
   return reason === "held"
     ? {
         description: "Contact support if access to this held extension is required.",
-        url: "https://agentxm.ai/support",
+        url: AGENTXM_SUPPORT_URL,
       }
     : undefined;
 };
@@ -269,7 +285,10 @@ const problemSuggestions = (
 ): ReadonlyArray<SuggestedAction> => {
   const body = problem;
   const retry = retryAfterSuggestedAction(status, body, response, nowMillis);
-  const forbidden = status === 403 ? forbiddenSuggestedAction(body) : undefined;
+  const forbidden =
+    status === 403
+      ? forbiddenSuggestedAction(body, webOriginForRegistryRequest(response.request.url))
+      : undefined;
   const lifecycle = lifecycleSuggestedAction(body);
   const serverError = serverErrorSuggestedAction(status);
   return [

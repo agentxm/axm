@@ -10,8 +10,6 @@ import {
 import { ConfigurableAgentIdSchema } from "../agent-capabilities/identity.js";
 import { VersionRangeSchema } from "../version-constraints/version-constraints.js";
 
-export const HOOK_MANIFEST_SCHEMA_URL = "https://axm.sh/schemas/hook.schema.json";
-
 export const HookRuntimeSchema = Schema.Literals(["bash", "node", "python"]).annotate({
   identifier: "HookRuntime",
   description: "Interpreter family used to execute this native command handler.",

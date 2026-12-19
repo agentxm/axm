@@ -4,7 +4,7 @@ import type {
   RuleManager,
   HookManager,
   KnowledgeManager,
-  McpServerManager,
+  McpConnectionManager,
   PackManager,
 } from "@agentxm/workspace-kernel/materialization";
 import type { PlanResolutionFailure } from "@agentxm/workspace-kernel/planning";
@@ -60,7 +60,7 @@ export type PrepareInstallRequirements =
   | RuleManager
   | HookManager
   | KnowledgeManager
-  | McpServerManager
+  | McpConnectionManager
   | PackManager
   | ReleaseAgePosture
   | InstallStepRequirements

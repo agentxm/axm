@@ -12,19 +12,19 @@ import { decodeExtensionNameSync } from "@agentxm/extension-model/unstable/exten
 import type { Handle } from "@agentxm/extension-model/unstable/extensions/handle";
 import {
   RULE_BODY_FILENAME,
-  RULE_MANIFEST_SCHEMA_URL,
   type RuleManifest,
 } from "@agentxm/extension-model/unstable/rules/manifest-schema";
-import { decodeVersionSync } from "@agentxm/extension-model/unstable/version-constraints";
+import { INITIAL_EXTENSION_VERSION } from "../../initial-version.js";
 
 import { manifestText, stageFileAt, type AuthoredScaffold } from "./scaffold.js";
-import { manifestFilenameForType } from "@agentxm/extension-model/unstable/extensions/common";
+import {
+  manifestFilenameForType,
+  manifestSchemaUrlForType,
+} from "@agentxm/extension-model/unstable/extensions/common";
 
 /** Rule bodies live under `src/` alongside every other package-body type. */
 const RULE_SOURCE_DIR = "src";
 const RULE_BODY = `${RULE_SOURCE_DIR}/${RULE_BODY_FILENAME}`;
-const INITIAL_VERSION = decodeVersionSync("0.1.0");
-
 export const ruleScaffold = (args: {
   readonly name: string;
   readonly owner: Handle;
@@ -34,17 +34,16 @@ export const ruleScaffold = (args: {
   const name = decodeExtensionNameSync(args.name);
   const title = Option.getOrElse(args.title, () => String(name));
   const manifest: RuleManifest = {
-    $schema: RULE_MANIFEST_SCHEMA_URL,
+    $schema: manifestSchemaUrlForType("rule"),
     owner: args.owner,
     name,
-    version: INITIAL_VERSION,
+    version: INITIAL_EXTENSION_VERSION,
     ...(args.description === undefined ? {} : { description: args.description }),
     type: "rule",
     title,
   };
   return {
     subject: "Rule",
-    version: INITIAL_VERSION,
     contentFiles: [manifestFilenameForType("rule"), RULE_BODY],
     entryFile: RULE_BODY,
     populate: (stagingPath) =>

@@ -49,7 +49,7 @@ or activation.
 Leaf extensions retain canonical content and may produce agent or workspace
 outputs. Packs supply dependencies. Enabling or disabling a pack activates or
 suspends that route to its members. Members included through another route
-remain in the workspace. [MCP connections](mcp-servers.md) can also come
+remain in the workspace. [MCP connections](mcp-connections.md) can also come
 directly from workspace settings. These inline connections share the native
 output rules of package-backed connections and have no extension package,
 version or lock row.
@@ -160,9 +160,11 @@ invoked type-specific import contract is outside this recovery boundary.
 ## Testing strategy
 
 The cross-type lifecycle specifications own the binding cross-type obligations:
-`cli/every-type-completes-the-shared-lifecycle` for the shared install and
-removal lifecycle, `cli/activation-follows-desired-state` for activation, and
-`cli/packs/authored-packs-expand-membership` for authored pack membership. The
+`cli/install/realizes-for-every-configured-agent` and
+`cli/uninstall/removes-direct-route-and-recomputes-reachability` for the shared
+install and removal lifecycle, `cli/activation-follows-desired-state` for
+activation, and `cli/packs/add/records-member-as-pack-dependency` for authored
+pack membership. The
 [specification catalog](../../../specifications/catalog.md) resolves each
 identity to its owning project and file. Exact scenarios and native formats remain executable contracts
 owned by the implementation's internal tests.

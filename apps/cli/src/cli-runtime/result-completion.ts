@@ -13,7 +13,7 @@ import {
 } from "./operation-exit.js";
 import { setCommandSemanticProperties } from "./telemetry.js";
 import { failureToAppError } from "../app-error/conversions.js";
-import { exitCodeFor } from "../app-error/index.js";
+import { ExitCode, exitCodeFor } from "../app-error/index.js";
 
 /** One producer decision, shared by the result, lifecycle, telemetry and exit. */
 export type ResultCompletion = OperationSettlement;
@@ -30,7 +30,7 @@ export const failedResultCompletion = (mode: OperationMode, error: unknown): Res
       error._tag === "InstallSelectionCancelled" ||
       error._tag === "AuthInteractionAbandoned")
   )
-    return { mode, outcome: "cancelled", exitCode: 0 };
+    return { mode, outcome: "cancelled", exitCode: ExitCode.Success };
   const failure = failureToAppError(error);
   return {
     mode,
@@ -48,7 +48,11 @@ export const failedResultCompletion = (mode: OperationMode, error: unknown): Res
 /** Record and publish one decision per invocation. A later renderer reuses it.
  * A document with no live operation or explicit verdict is an immediate read. */
 export const resultCompletion = (
-  completion: ResultCompletion = { mode: "query", outcome: "completed", exitCode: 0 },
+  completion: ResultCompletion = {
+    mode: "query",
+    outcome: "completed",
+    exitCode: ExitCode.Success,
+  },
 ): Effect.Effect<ResultCompletion, never, OperationExit> =>
   Effect.uninterruptibleMask((restore) =>
     Effect.gen(function* () {

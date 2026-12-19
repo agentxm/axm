@@ -103,7 +103,7 @@ const releaseAgeExemption = (record: ReleaseAgeBypassView): string => {
     case "proposed":
       return `Would be allowed by ${mechanism}`;
     case "evaluated":
-      return `Exemption from ${mechanism}`;
+      return `Exception from ${mechanism}`;
   }
 };
 
@@ -201,7 +201,7 @@ const releaseAgeBypassLines = (
     const subject = count(releases.size, "release");
     const title =
       first.admission === "evaluated"
-        ? `${count(group.length, "exemption")} evaluated without a new admission`
+        ? `${count(group.length, "exception")} evaluated without a new admission`
         : first.bypassCause === "exclude"
           ? `${subject} ${proposed ? "would use" : "used"} a ${first.exemptionScope} exception to the ${window}`
           : `${subject} ${proposed ? "would be allowed" : "allowed"} before the ${window}`;

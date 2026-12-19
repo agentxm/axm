@@ -116,8 +116,9 @@ established that specifications own AXM requirements.
 
 ## Reconsideration
 
-Reconsidered on 2026-09-19 when the public cohort was reduced to four packages
-and Registry protocol became a CLI-bundled implementation detail. The decision
+Reconsidered on 2026-09-19 when the public cohort's membership changed. The
+`release:cli` project tag is the only place cohort membership is declared
+([release runbook](../../../devops/runbooks/release-cli.md)). The decision
 remains: specification metadata is still an independently published member of
 the fixed cohort, so its consumers retain one deliberate version coordinate
 without requiring cross-repository release orchestration.

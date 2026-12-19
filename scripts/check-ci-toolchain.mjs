@@ -1,8 +1,8 @@
 import { execFileSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
+import { globSync, readdirSync, readFileSync } from "node:fs";
 
 import YAML from "yaml";
-import { runtimePinsFromMise } from "./ci-toolchain.ts";
+import { nodeLineErrors, runtimePinsFromMise } from "./ci-toolchain.ts";
 
 const read = (path) => readFileSync(path, "utf8");
 const errors = [];
@@ -124,6 +124,20 @@ for (const entry of workspaceManifest.minimumReleaseAgeExclude ?? []) {
   }
 }
 
+// One Node line: the manifests the workspace declares share a floor that the
+// mise pin and the ambient Node types both satisfy.
+const workspaceManifestPaths = [
+  "package.json",
+  ...globSync((workspaceManifest.packages ?? []).map((pattern) => `${pattern}/package.json`)),
+].sort();
+errors.push(
+  ...nodeLineErrors({
+    pin: pins.node,
+    engines: workspaceManifestPaths.map((path) => [path, JSON.parse(read(path)).engines?.node]),
+    typesNode: workspaceManifest.catalog?.["@types/node"],
+  }),
+);
+
 const preflight = ciJobs["verify-pr-preflight"];
 const proposedVerification = ciJobs["verify-pr"];
 const mainCacheWarming = ciJobs["warm-main-caches"];
@@ -233,10 +247,34 @@ if (affectedVerification.includes("-t e2e")) {
   errors.push("verify:affected must remain the fast source-only confidence gate");
 }
 
-// Test worker count is a shared Vitest profile, not a per-script flag: a hosted
-// runner and a developer workstation need different values from one contract.
-// Vitest 5 removed the experimental filesystem module-cache option, so the
-// profile owns only the worker policy now.
+// Sharded hosted partitions cannot call the published script, which runs every
+// target in one invocation, so they restate its target list across two Nx
+// commands. Together those commands must select exactly the script's targets.
+const nxTargets = (source, selection) =>
+  [...source.matchAll(new RegExp(`nx ${selection} -t ((?:[\\w:-]+ ?)+)`, "gu"))]
+    .flatMap((match) => match[1].trim().split(" "))
+    .filter((target) => !target.startsWith("-"))
+    .sort();
+for (const [name, script, selection, job, stepName] of [
+  ["verify:affected", affectedVerification, "affected", "verify-pr", "Verify affected source"],
+  ["verify:workspace", workspaceVerification, "run-many", "verify-main", "Verify workspace"],
+]) {
+  const published = nxTargets(script.split("&&")[1] ?? "", selection);
+  const sharded = nxTargets(
+    ciJobs[job]?.steps.find((step) => step.name === stepName)?.run ?? "",
+    selection,
+  );
+  if (published.length === 0 || published.join(" ") !== sharded.join(" ")) {
+    errors.push(
+      `ci.yml ${job} must shard exactly the ${name} targets (${published.join(" ")}); found ${sharded.join(" ")}`,
+    );
+  }
+}
+
+// Test execution is one shared Vitest profile, not a per-script flag: a hosted
+// runner and a developer workstation need different worker counts from one
+// contract. Hosted jobs may narrow the count through VITEST_MAX_WORKERS, which
+// Vitest applies over configured values.
 const testExecutionProfile = read("tools/test-reporting/src/execution.ts");
 requireText(
   testExecutionProfile,
@@ -259,14 +297,29 @@ if (nxManifest.parallel !== 2) {
   errors.push("the local Nx default must bound workspace task concurrency at two");
 }
 
+// The aggregate E2E target names what complete CLI E2E means; hosted CI runs
+// its members as separate partitions, so every member needs a partition.
 const cliE2eTargets = cliE2eProjectManifest.targets ?? {};
 const aggregateDependencies = cliE2eTargets.e2e?.dependsOn ?? [];
-for (const target of ["e2e-main", "binary-smoke", "install-verification"]) {
-  if (!aggregateDependencies.includes(target)) {
-    errors.push(`the aggregate E2E target must depend on cli-e2e:${target}`);
-  }
+const e2ePartitionCommands = (ciJobs["verify-e2e"]?.strategy?.matrix?.include ?? []).map(
+  (partition) => (partition.command ?? "").split(/\s+/u),
+);
+if (aggregateDependencies.length === 0) {
+  errors.push("the aggregate E2E target must name its component targets");
+}
+for (const target of aggregateDependencies) {
   if (cliE2eTargets[target]?.parallelism !== false) {
     errors.push(`cli-e2e:${target} must run exclusively on its machine`);
+  }
+  const partitioned = e2ePartitionCommands.some(
+    (command) =>
+      command.includes(`cli-e2e:${target}`) ||
+      (command.includes("cli-e2e") &&
+        command.indexOf("--projects") === command.indexOf("cli-e2e") - 1 &&
+        command.includes(target)),
+  );
+  if (!partitioned) {
+    errors.push(`ci.yml verify-e2e must run cli-e2e:${target} in one of its partitions`);
   }
 }
 if (cliE2eTargets["e2e-main"]?.cache !== false) {

@@ -1,29 +1,32 @@
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 /** Compare source checkouts with the same public wide repository and file Registry. */
-import { execFileSync } from "node:child_process";
 import { captureEvidenceInputs } from "@agentxm/test-reporting/specification-evidence";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as Effect from "effect/Effect";
+import * as ChildProcess from "effect/process/ChildProcess";
 import * as Schema from "effect/Schema";
 import { makeFileRegistry } from "@agentxm/registry-client/testing";
 import { runObservedProcess } from "./observability-process.js";
+import { runVerificationCommand } from "../scripts/verification-process.js";
 
 const checkout = fileURLToPath(new URL("../", import.meta.url));
 const baseline = process.env["AXM_OBSERVATION_BASELINE"];
 const output = path.join(checkout, "test-results", "workspace-observation-width");
 const probe = fileURLToPath(new URL("./workspace-observation-walk-probe.ts", import.meta.url));
-const revision = (root: string) => {
+const revision = Effect.fnUntraced(function* (root: string) {
   const { revision, sourceDigest } = captureEvidenceInputs(root, {
     runtimeMode: "source",
     runtimeOutputs: [],
   });
-  const modified =
-    execFileSync("git", ["status", "--porcelain=v1"], { cwd: root, encoding: "utf8" }).length > 0;
-  return { revision, modified, sourceDigest };
-};
+  const { stdout } = yield* runVerificationCommand(
+    ChildProcess.make("git", ["status", "--porcelain=v1"], { cwd: root }),
+  );
+  return { revision, modified: stdout.length > 0, sourceDigest };
+});
 const walkCounts = Schema.fromJsonString(
   Schema.Struct({
     listings: Schema.Int,
@@ -44,7 +47,9 @@ NodeRuntime.runMain(
   Effect.scoped(
     Effect.gen(function* () {
       const revisions = Object.fromEntries(
-        sources.map((source) => [source.name, revision(source.root)]),
+        yield* Effect.forEach(sources, (source) =>
+          revision(source.root).pipe(Effect.map((captured) => [source.name, captured] as const)),
+        ),
       );
       if (
         process.env["AXM_WORKSPACE_EVIDENCE_FINAL"] === "1" &&
@@ -190,15 +195,16 @@ NodeRuntime.runMain(
             }
           }
       }
-      const inputsStable = sources.every((source) => {
+      let inputsStable = true;
+      for (const source of sources) {
         const original = revisions[source.name];
-        const end = revision(source.root);
-        return (
+        const end = yield* revision(source.root);
+        inputsStable =
           original?.revision === end.revision &&
           original.sourceDigest === end.sourceDigest &&
-          original.modified === end.modified
-        );
-      });
+          original.modified === end.modified;
+        if (!inputsStable) break;
+      }
       fs.writeFileSync(
         path.join(artifacts, "report.json"),
         JSON.stringify({ revisions, inputsStable, measured }, null, 2) + "\n",
@@ -206,5 +212,5 @@ NodeRuntime.runMain(
       if (!inputsStable) throw new Error("A measured source changed during the width comparison.");
       console.log("Wide workspace comparison:", path.join(artifacts, "report.json"));
     }),
-  ),
+  ).pipe(Effect.provide(NodeServices.layer)),
 );

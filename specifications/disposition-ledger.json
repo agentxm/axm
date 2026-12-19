@@ -86,8 +86,8 @@
   {
     "requirement": "system/process/release-preparation-isolates-candidate-state",
     "disposition": "engineering-policy",
-    "basis": "Every clause protects the release operator's own checkout, and the only party able to run the entry point is that operator, who is the author.",
-    "enforcement": "scripts/release-prepare.test.ts (fake-host orchestration cases); scripts/repository-task-interface.test.ts (entry-point routing)"
+    "basis": "Preparation now runs only in an explicitly dispatched GitHub Actions job on an ephemeral checkout, so no operator checkout remains to isolate, and system/process/release-preparation-produces-reviewable-candidate owns the candidate obligation. What survives is tooling coverage of candidate phase ordering and of the absence of a published pnpm preparation alias; the candidate target is invoked only by prepare-release.yml.",
+    "enforcement": "scripts/release-prepare-candidate.test.ts (fake-host orchestration cases); scripts/repository-task-interface.test.ts (entry-point routing)"
   },
   {
     "requirement": "system/process/release-promotion-validates-public-validators",

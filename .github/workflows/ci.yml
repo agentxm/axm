@@ -650,7 +650,10 @@ jobs:
           include_passed: true
 
   verify-e2e:
-    name: Verify CLI E2E - ${{ matrix.name }}
+    name: >-
+      Verify CLI E2E - ${{ matrix.name }}${{ matrix.full-only &&
+      needs.classify.outputs.full != 'true' &&
+      ' (not selected)' || '' }}
     needs: classify
     if: >-
       !cancelled() &&
@@ -671,19 +674,33 @@ jobs:
           - id: distribution
             name: binary and install distribution
             command: pnpm exec nx run-many --projects cli-e2e -t binary-smoke install-verification --nxBail --outputStyle=static
+          # The latency measurement needs a runner with no competing workload,
+          # so it has its own partition and joins only full verification, not
+          # per-change or release-candidate runs. On other runs its job does no
+          # work and is named "(not selected)".
+          - id: performance
+            name: listing latency
+            full-only: true
+            command: pnpm exec nx run cli-e2e:test:performance --outputStyle=static
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
       checks: write
       contents: read
+    env:
+      PARTITION_SELECTED: >-
+        ${{ !matrix.full-only ||
+        needs.classify.outputs.full == 'true' }}
     steps:
       - name: Checkout repository
+        if: env.PARTITION_SELECTED == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
 
       - name: Set up workspace toolchain
+        if: env.PARTITION_SELECTED == 'true'
         uses: ./.github/actions/setup-workspace
         with:
           remote-cache-bypass: ${{ vars.NX_SKIP_REMOTE_CACHE }}
@@ -691,14 +708,13 @@ jobs:
           remote-cache-token: ${{ secrets.NX_REMOTE_CACHE_READ_TOKEN }}
 
       - name: Clear prior workspace evidence
+        if: env.PARTITION_SELECTED == 'true'
         run: rm -rf "$GITHUB_WORKSPACE/test-results"
 
       - name: Verify fresh CLI E2E partition
         id: verify
+        if: env.PARTITION_SELECTED == 'true'
         env:
-          # Each E2E worker also launches the CLI under test.
-          NX_PARALLEL: "2"
-          VITEST_MAX_WORKERS: "2"
           AXM_E2E_COMMAND: ${{ matrix.command }}
         run: scripts/with-allure-report.sh bash -lc "$AXM_E2E_COMMAND"
 
@@ -714,7 +730,7 @@ jobs:
             echo "| --- | --- |"
             echo "| Outcome | ${VERIFY_OUTCOME:-not run} |"
             echo "| Freshness | Leaf E2E targets are non-cacheable; build prerequisites may be reused |"
-            echo "| Concurrency | Three hosted partitions; Vitest 4 within each main shard |"
+            echo "| Concurrency | One hosted runner per partition; Nx $NX_PARALLEL; Vitest $VITEST_MAX_WORKERS |"
             echo "| Cache | Nx retains only reusable prerequisite work |"
           } >> "$GITHUB_STEP_SUMMARY"
 

@@ -27,7 +27,7 @@ import { DesiredStateReader, WorkspaceLocation } from "../../workspace-state/ind
 import {
   HookManager,
   KnowledgeManager,
-  McpServerManager,
+  McpConnectionManager,
   NO_MATERIALIZATION_OBSERVATION,
   RuleManager,
   SkillManager,
@@ -114,7 +114,7 @@ export const buildPackMemberStep: (
   never,
   | HookManager
   | KnowledgeManager
-  | McpServerManager
+  | McpConnectionManager
   | RuleManager
   | SkillManager
   | SubagentManager
@@ -252,7 +252,7 @@ export const buildPackMemberStep: (
         buildArtifact: canonical,
       });
     case "mcp-server": {
-      const manager = yield* McpServerManager;
+      const manager = yield* McpConnectionManager;
       const base = {
         key: `mcp-server:${ref.server.name}`,
         ...(ref.refType === "workspace" ? {} : { packageSources: [plannedPackageSource(ref)] }),

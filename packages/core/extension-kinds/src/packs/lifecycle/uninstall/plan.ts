@@ -61,7 +61,7 @@ import * as Path from "effect/Path";
 import {
   HookManager,
   KnowledgeManager,
-  McpServerManager,
+  McpConnectionManager,
   PackManager,
   RuleManager,
   SkillManager,
@@ -334,7 +334,7 @@ export type PackUninstallRequirements =
   | FileSystem.FileSystem
   | HookManager
   | KnowledgeManager
-  | McpServerManager
+  | McpConnectionManager
   | PackManager
   | RuleManager
   | SkillManager

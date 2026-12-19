@@ -160,7 +160,7 @@ const workspaceEvidence = [
 
 const aggregateCoverage = {
   "rule:instructions-region": [
-    "packages/core/extension-kinds/src/instructions/manager.graph-projection.test.ts",
+    "packages/core/extension-kinds/src/rules/manager.graph-projection.test.ts",
   ],
   "hook:agent-hook-entries": [
     "packages/core/extension-kinds/src/hooks/manager.graph-projection.test.ts",
@@ -336,7 +336,7 @@ const adversarialContracts = [
   ],
   [
     "aggregate-contributors-survive-lifecycle",
-    "packages/core/extension-kinds/src/instructions/manager.graph-projection.test.ts",
+    "packages/core/extension-kinds/src/rules/manager.graph-projection.test.ts",
   ],
   [
     "sync-preserves-intent-and-satisfying-lock",

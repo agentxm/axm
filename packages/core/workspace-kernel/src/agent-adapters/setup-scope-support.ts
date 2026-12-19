@@ -10,7 +10,10 @@ import {
   isCapabilitySupported,
   type NativeCapability,
 } from "@agentxm/extension-model/unstable/agent-capabilities";
-import type { ConfigurableAgentId } from "@agentxm/extension-model/unstable/agent-capabilities/identity";
+import {
+  isConfigurableAgentId,
+  type ConfigurableAgentId,
+} from "@agentxm/extension-model/unstable/agent-capabilities/identity";
 import { userScopeRefusal } from "./scope-refusal.js";
 import {
   EXTENSION_TYPE_TABLE,
@@ -47,9 +50,6 @@ export interface SetupScopeSupportCategory {
   readonly placement: ExtensionPlacement;
   readonly outcomes: ReadonlyArray<SetupScopeSupportOutcome>;
 }
-
-const isConfigurableAgentId = (id: string): id is ConfigurableAgentId =>
-  Object.hasOwn(CONFIGURABLE_AGENTS_BY_ID, id);
 
 const nativeSupportsScope = (native: NativeCapability, scope: WorkspaceScope): boolean =>
   (native.availability.via === "native" || native.availability.via === "plugin") &&

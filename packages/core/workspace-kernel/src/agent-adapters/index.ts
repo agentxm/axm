@@ -206,5 +206,5 @@ export {
   selectMcpDistribution,
   mcpRunner,
 } from "./mcps/distribution.js";
-export { readPluginMcpDefinition } from "./mcps/plugin-definition.js";
+export { PluginMcpContainerSchema, readPluginMcpDefinition } from "./mcps/plugin-definition.js";
 export { renderNativeHookGroup } from "./hooks/native-entry.js";

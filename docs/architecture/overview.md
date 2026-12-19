@@ -78,7 +78,7 @@ agent administration tool.
   its server contract independently; the implementations agree through the
   published OpenAPI surface and versioned digest vectors rather than a shared
   package dependency. Registry protocol depends only on the extension model
-  and is bundled into `axm.sh`.
+  and is published in the CLI release cohort.
 - The [package architecture](package-architecture.md) divides the rest of the
   implementation by strategic domain — the distinctive extension-management
   model under `packages/core/`, undifferentiated adaptation to external systems
@@ -155,7 +155,7 @@ authoritative workspace configuration and produces native output without an
 extension archive, canonical extension content, resolved extension version, or
 lock row.
 Instruction-file management produces workspace and agent outputs from its own
-configuration plus enabled Rule, Knowledge, or Hook contributions.
+configuration plus enabled Rule or Knowledge contributions.
 
 Intent may name an extension directly or reach it through a pack. Packs group
 extension dependencies under one authored or published choice; they do not erase

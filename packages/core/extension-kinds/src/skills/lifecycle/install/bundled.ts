@@ -1,3 +1,5 @@
+import { UNIVERSAL_SKILLS_DIR } from "@agentxm/extension-model/unstable/extensions/universal-skills-dir";
+import { OFFICIAL_AXM_SKILL } from "@agentxm/extension-model/unstable/official-axm-skill";
 import { nativeAuthorityRoots } from "@agentxm/workspace-kernel/locations";
 /**
  * Installing the official AXM skill that ships inside the CLI.
@@ -46,7 +48,6 @@ import {
   selectOfficialAxmSkill,
 } from "@agentxm/workspace-kernel/resolution";
 import {
-  AXM_SKILL_FQN,
   evaluateAxmSkillCompatibility,
   renderAxmSkillRecovery,
 } from "@agentxm/cli-maintenance/official-skill/domain";
@@ -99,7 +100,7 @@ export class BundledAxmSkillAsset extends Context.Service<
   BundledAxmSkillAssetService
 >()("@agentxm/extension-kinds/skills/lifecycle/install/bundled/BundledAxmSkillAsset") {}
 
-const BUNDLED_AXM_SKILL_NAME = sanitizeName("axm");
+const BUNDLED_AXM_SKILL_NAME = sanitizeName(OFFICIAL_AXM_SKILL.name);
 
 const BUNDLED_AXM_SKILL_AUTHORED_BLOCKER =
   "The official AXM skill is workspace-authored; bundled recovery will not overwrite its in-flight source.";
@@ -239,7 +240,7 @@ const materializeBundledAxmSkill = (
     // the first write, including the workspace-wide shared Skills directory.
     const protectedPaths = new Set([
       canonicalPath,
-      path.join(location.baseDir, ".agents/skills", BUNDLED_AXM_SKILL_NAME),
+      path.join(location.baseDir, UNIVERSAL_SKILLS_DIR, BUNDLED_AXM_SKILL_NAME),
       ...readiness.targets.map(({ targetDir }) => path.join(targetDir, BUNDLED_AXM_SKILL_NAME)),
     ]);
     yield* Effect.forEach(protectedPaths, protectWorkspacePath, { discard: true });
@@ -449,13 +450,13 @@ export const planBundledAxmSkillInstall: Effect.Effect<
           key: `bundled-axm-skill-${readiness.blocker}`,
           readiness: "error",
           errorMessage: readiness.errorMessage,
-          label: AXM_SKILL_FQN,
+          label: OFFICIAL_AXM_SKILL.fqn,
           artifact,
         }
       : {
           key: "bundled-axm-skill",
           readiness: "ready",
-          label: AXM_SKILL_FQN,
+          label: OFFICIAL_AXM_SKILL.fqn,
           artifact,
           run: installBundledAxmSkill.pipe(
             Effect.mapError(conversion.toStepFailure),

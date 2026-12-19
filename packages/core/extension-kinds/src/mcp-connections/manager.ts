@@ -58,8 +58,8 @@ import {
 } from "@agentxm/workspace-kernel/agent-adapters";
 import {
   NO_MATERIALIZATION_OBSERVATION,
-  McpServerManager,
-  type McpServerManagerService,
+  McpConnectionManager,
+  type McpConnectionManagerService,
   type McpServerMaterializationFacts,
   acquireCanonicalForRef,
   makeBaseManagerMembers,
@@ -101,8 +101,8 @@ const buildMcpServerLockEntry = (
 // Live Layer
 // -----------------------------------------------------------------------------
 
-export const McpServerManagerLive = Layer.effect(
-  McpServerManager,
+export const McpConnectionManagerLive = Layer.effect(
+  McpConnectionManager,
   Effect.gen(function* () {
     const location = yield* WorkspaceLocation;
     const operations = yield* WorkspaceOperations;
@@ -125,8 +125,8 @@ export const McpServerManagerLive = Layer.effect(
       ...(capturedManifest === undefined ? {} : { capturedManifest }),
     });
 
-    const materializeInstall: McpServerManagerService["materializeInstall"] = Effect.fn(
-      "McpServerManager.materializeInstall",
+    const materializeInstall: McpConnectionManagerService["materializeInstall"] = Effect.fn(
+      "McpConnectionManager.materializeInstall",
     )(function* ({ ref, force, nativeInsertionEligible }) {
       if (ref.refType === "workspace") {
         const expected = computeExtensionPathsForLayout(
@@ -278,8 +278,8 @@ export const McpServerManagerLive = Layer.effect(
 
     const makeMaterializeRemoval = (
       retainCanonical: boolean,
-    ): McpServerManagerService["materializeUninstall"] =>
-      Effect.fn("McpServerManager.materializeRemoval")(function* ({ target, nativeCleanup }) {
+    ): McpConnectionManagerService["materializeUninstall"] =>
+      Effect.fn("McpConnectionManager.materializeRemoval")(function* ({ target, nativeCleanup }) {
         const graph = yield* desiredState.graph();
         const desiredNode = graph.nodes.find(
           (node) => node.type === "mcp-server" && node.name === target.name,
@@ -370,7 +370,7 @@ export const McpServerManagerLive = Layer.effect(
      * settings-declared one, and the presence of a raw settings entry decides
      * nothing.
      */
-    const agentOutputStatuses: McpServerManagerService["agentOutputStatuses"] = (
+    const agentOutputStatuses: McpConnectionManagerService["agentOutputStatuses"] = (
       state,
       proposedGraph,
       selection,
@@ -425,18 +425,18 @@ export const McpServerManagerLive = Layer.effect(
         )).flat();
       });
 
-    const service: McpServerManagerService = {
+    const service: McpConnectionManagerService = {
       ...makeBaseManagerMembers({
         location,
         type: "mcp-server",
-        spanPrefix: "McpServerManager",
+        spanPrefix: "McpConnectionManager",
         records,
         settings,
         materializeInstall,
       }),
       materializeInstall,
       acquireCanonical: materializeInstall,
-      isConfigured: Effect.fn("McpServerManager.isConfigured")(function* ({ target }) {
+      isConfigured: Effect.fn("McpConnectionManager.isConfigured")(function* ({ target }) {
         const phase = yield* workspaceReadPhaseFor(location);
         const configured = yield* (phase?.readers.settings ?? settings).entries("mcp-server");
         return configured[target.name] !== undefined;
@@ -459,7 +459,7 @@ export const McpServerManagerLive = Layer.effect(
       materializeDeactivate,
       agentOutputStatuses,
 
-      acceptedResolution: Effect.fn("McpServerManager.acceptedResolution")(function* ({
+      acceptedResolution: Effect.fn("McpConnectionManager.acceptedResolution")(function* ({
         ref,
         materialization,
       }: {
@@ -512,7 +512,7 @@ export const McpServerManagerLive = Layer.effect(
 
       // The install operation acquires through this same manager.
       installConnection: (op) =>
-        installMcpServer(op).pipe(Effect.provideService(McpServerManager, service)),
+        installMcpServer(op).pipe(Effect.provideService(McpConnectionManager, service)),
     };
     return service;
   }),

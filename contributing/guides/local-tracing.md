@@ -49,7 +49,7 @@ Run the operation against a workspace you intend to use: tracing preserves the
 command's ordinary effects. For source execution:
 
 ```bash
-pnpm run trace:run -- list --details
+pnpm run trace:run -- list
 ```
 
 The published workflow runs source, preserves the CLI exit status, and prints a
@@ -63,7 +63,7 @@ owning span.
 Select only the individual work intervals needed for an investigation:
 
 ```bash
-AXM_TRACE_DETAIL=io,hash pnpm run trace:run -- list --details
+AXM_TRACE_DETAIL=io,hash pnpm run trace:run -- list
 AXM_TRACE_DETAIL=io,reuse AXM_TRACE_DETAIL_PHASE=planning pnpm run trace:run -- sync --preview
 ```
 
@@ -96,7 +96,7 @@ directory listings the walk requested, including listings that failed.
 For an installed executable, choose a fresh receipt path:
 
 ```bash
-AXM_TRACE=1 AXM_TRACE_RECEIPT=/tmp/my-new-axm-trace.json axm list --details
+AXM_TRACE=1 AXM_TRACE_RECEIPT=/tmp/my-new-axm-trace.json axm list
 ```
 
 To inspect the current compiled source on Linux x64, use the owning build target
@@ -105,7 +105,7 @@ and its output. Other supported hosts use the filename declared by
 
 ```bash
 pnpm exec nx run cli:compile-host
-AXM_TRACE=1 AXM_TRACE_RECEIPT=/tmp/my-new-compiled-trace.json apps/cli/dist/host-bin/axm-linux-x64 list --details
+AXM_TRACE=1 AXM_TRACE_RECEIPT=/tmp/my-new-compiled-trace.json apps/cli/dist/host-bin/axm-linux-x64 list
 ```
 
 Keep source and compiled results separate. Record revision, executable hash,

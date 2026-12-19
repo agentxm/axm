@@ -10,7 +10,8 @@ import { afterEach } from "vitest";
 
 import { JsonErrorEnvelopeSchema, classifyError } from "./index.js";
 import { RegistryOperationUnsupported, RegistrySourceUnknown } from "@agentxm/registry-client";
-import { LOCK_FILENAME, LOCKFILE_VERSION } from "@agentxm/workspace-kernel/workspace-state";
+import { LOCKFILE_NAME } from "@agentxm/extension-model/unstable/workspace-files";
+import { LOCKFILE_VERSION } from "@agentxm/workspace-kernel/workspace-state";
 import { emitOperationResult } from "../operation-output.js";
 import { makeOperationResult, StepFailure } from "@agentxm/workspace-kernel/operations";
 import { withOperationLifecycle } from "../operation-lifecycle.js";
@@ -225,7 +226,7 @@ describe("Machine error envelope", () => {
       Effect.gen(function* () {
         const workspace = makeSpecWorkspace({ machine: true, flags: { json: true } });
         cleanups.push(workspace.cleanup);
-        const lockPath = path.join(workspace.root, LOCK_FILENAME);
+        const lockPath = path.join(workspace.root, LOCKFILE_NAME);
         fs.writeFileSync(lockPath, `version = ${LOCKFILE_VERSION + 1}\n`);
 
         const failure = yield* workspace

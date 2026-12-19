@@ -1,4 +1,5 @@
 /** The bundled skill occupies the same locations in confirmation and result. */
+import { OFFICIAL_AXM_SKILL } from "@agentxm/extension-model/unstable/official-axm-skill";
 import * as Effect from "effect/Effect";
 import * as Path from "effect/Path";
 import { inspectSkillAgentArtifact } from "@agentxm/extension-kinds/skills";
@@ -16,10 +17,14 @@ import { isConfigurableAgentId } from "@agentxm/extension-model/unstable/agent-c
 import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
 import { groupInstallTargetsByDirectory } from "@agentxm/workspace-kernel/materialization";
 import { CodingAgentRepository } from "@agentxm/workspace-kernel/projection";
-import {
-  BUNDLED_SKILL_OWNER,
-  acquiredDisplayPath,
-} from "@agentxm/workspace-kernel/workspace-state";
+import { acquiredDisplayPath } from "@agentxm/workspace-kernel/workspace-state";
+
+/** Where the bundled official skill's canonical package is shown to the user. */
+export const bundledSkillDisplayPath = (scope: WorkspaceScope): string =>
+  acquiredDisplayPath(
+    scope,
+    `${new URL(OFFICIAL_AXM_SKILL.registryUrl).host}/${OFFICIAL_AXM_SKILL.fqn}`,
+  );
 
 export const setupSkillTargets = (
   root: string,
@@ -38,13 +43,10 @@ export const setupSkillTargets = (
     );
     return [
       {
-        path: path.resolve(
-          root,
-          acquiredDisplayPath(scope, `registry.agentxm.ai/${BUNDLED_SKILL_OWNER}/skills/axm`),
-        ),
+        path: path.resolve(root, bundledSkillDisplayPath(scope)),
       },
       ...(yield* groupInstallTargetsByDirectory(targets.flat(), root)).map((target) => ({
-        path: path.join(target.targetDir, "axm"),
+        path: path.join(target.targetDir, OFFICIAL_AXM_SKILL.name),
         agentIds: target.agentIds,
       })),
     ];

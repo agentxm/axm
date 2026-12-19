@@ -29,9 +29,11 @@ confirm independent relationship lifecycles.
   successful use.
 
 Workflow `GITHUB_TOKEN` permissions are job-scoped. Release preparation uses it
-to push one candidate branch, open its pull request, and explicitly dispatch CI;
-the dispatch is required because events created with this token do not
-recursively start ordinary push or pull-request workflows. Additional Registry,
+to push one candidate branch and open its pull request; it holds no Actions
+permission and dispatches nothing. GitHub creates the pull-request workflow for
+a token-created pull request in an approval-required state, so Required CI
+starts only when that workflow run is approved after the prepared commit is
+reviewed. Additional Registry,
 release-control, and tap credentials remain symbolic references in the
 [release runbook](../runbooks/release-cli.md) and workflows; no secret values
 belong here. Repository owners administer those settings, but their current
@@ -48,9 +50,10 @@ owns the activation readback and remaining verification work.
 verified managed configuration. GitHub supplies its scanner and alert surface;
 repository settings remain the authority for access and merge protection.
 
-Successful exact `push` CI on a merged canonical release commit continues into
-publication through `workflow_run`; it does not depend on a second token-created
-event. The publication workflow also owns bounded stable recovery and explicit
+CI has no `push` trigger. A successful `Verify release <sha>` run — `ci.yml`
+dispatched with `verify_sha` and `release_candidate` for a merged canonical
+release commit — continues into publication through `workflow_run`; it does not
+depend on a second token-created event. The publication workflow also owns bounded stable recovery and explicit
 bootstrap prereleases.
 
 ## Constraints and relationship gaps

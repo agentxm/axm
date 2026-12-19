@@ -47,7 +47,7 @@ import {
   RuleManager,
   HookManager,
   KnowledgeManager,
-  McpServerManager,
+  McpConnectionManager,
   PackManager,
 } from "@agentxm/workspace-kernel/materialization";
 import {
@@ -241,7 +241,7 @@ const replacementStep = Effect.fn("Demote.replacementStep")(function* (
       case "skill":
         return buildInstallOperation(yield* SkillManager, { ...common, ref });
       case "mcp-server":
-        return buildInstallOperation(yield* McpServerManager, { ...common, ref });
+        return buildInstallOperation(yield* McpConnectionManager, { ...common, ref });
       case "subagent":
         return buildInstallOperation(yield* SubagentManager, { ...common, ref });
       case "rule":

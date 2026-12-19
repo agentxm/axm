@@ -77,6 +77,24 @@ function Set-LockBackup {
     } | ConvertTo-Json -Compress | Set-Content -LiteralPath $Path -Encoding UTF8
 }
 
+function Save-ReleaseAsset {
+    param([string]$Name, [string]$Path)
+
+    for ($attempt = 1; ; $attempt++) {
+        try {
+            Invoke-WebRequest -UseBasicParsing -Uri "$baseUrl/$Name" -OutFile $Path
+            return
+        }
+        catch {
+            if ($attempt -ge 3) {
+                throw "Failed to download $Name from ${baseUrl}: $($_.Exception.Message)"
+            }
+            Write-Host "Download failed; retrying AXM release asset ($attempt/3)..."
+            Start-Sleep -Seconds 1
+        }
+    }
+}
+
 function Get-AxmVersion {
     param([string]$Path)
     # A child-only environment preserves even an absent or empty caller value.
@@ -157,8 +175,8 @@ try {
     $progress = $ProgressPreference
     $ProgressPreference = 'SilentlyContinue'
     try {
-        Invoke-WebRequest -UseBasicParsing -Uri "$baseUrl/$artifact" -OutFile $tempBinary
-        Invoke-WebRequest -UseBasicParsing -Uri "$baseUrl/SHA256SUMS" -OutFile $tempManifest
+        Save-ReleaseAsset -Name $artifact -Path $tempBinary
+        Save-ReleaseAsset -Name 'SHA256SUMS' -Path $tempManifest
     }
     finally {
         $ProgressPreference = $progress

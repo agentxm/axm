@@ -1,8 +1,8 @@
 /** Real CLI fixtures. Source bytes, preparation and external services are shared by matched pairs. */
 import * as fs from "node:fs";
-import { execFileSync } from "node:child_process";
 import * as path from "node:path";
 import * as Effect from "effect/Effect";
+import * as ChildProcess from "effect/process/ChildProcess";
 import * as Schema from "effect/Schema";
 import { getStaticTOMLValue, parseTOML } from "toml-eslint-parser";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -11,6 +11,7 @@ import { resolveAxmCacheRootPure } from "@agentxm/host-primitives";
 import { readContainerReceipts, type ContainerIdentity } from "@agentxm/workspace-kernel/locations";
 import { FailureDiagnosticSchema, type OperationPhase } from "@agentxm/workspace-kernel/operations";
 import { controlNetwork } from "../scripts/registry-network/control.js";
+import { runVerificationCommand } from "../scripts/verification-process.js";
 import {
   startLifecycleRegistry,
   type LifecycleRegistry,
@@ -1458,14 +1459,12 @@ export const prepareObservabilityFixtures = Effect.fnUntraced(function* (
     ["fetch", "--quiet", "origin", "main"],
     ["checkout", "--quiet", "-B", "main", "origin/main"],
   ])
-    yield* Effect.try(() =>
-      execFileSync("git", args, {
+    yield* runVerificationCommand(
+      ChildProcess.make("git", args, {
         cwd: shared.workspace,
-        timeout: 30_000,
         env: { PATH: process.env["PATH"], HOME: shared.home, GIT_CONFIG_NOSYSTEM: "1" },
-        stdio: "pipe",
       }),
-    );
+    ).pipe(Effect.timeout("30 seconds"));
   scenarios.push({
     id: "git/share",
     command: "share",

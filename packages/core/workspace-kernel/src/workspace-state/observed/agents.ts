@@ -208,8 +208,6 @@ const detectedAgent = (
 // Scoped agent read-model API
 // ---------------------------------------------------------------------------
 
-const isAgentId = (id: string): id is ConfigurableAgentId => Object.hasOwn(AGENT_DESCRIPTORS, id);
-
 /** Public shape of `ctx.scope(scope).agents`. */
 export interface ScopedAgentsApi {
   readonly list: Effect.Effect<ReadonlyArray<ConfigurableAgentId>>;
@@ -273,7 +271,7 @@ export const makeScopedAgentsApi = (deps: ScopedAgentsApiDeps): ScopedAgentsApi 
   return {
     list: Effect.succeed(CONFIGURABLE_AGENT_IDS),
     known: Effect.succeed(CONFIGURABLE_AGENT_IDS.map((id) => AGENT_DESCRIPTORS[id])),
-    byId: (id) => (isAgentId(id) ? Option.some(AGENT_DESCRIPTORS[id]) : Option.none()),
+    byId: (id) => (isConfigurableAgentId(id) ? Option.some(AGENT_DESCRIPTORS[id]) : Option.none()),
     declared,
     observed,
     detected,

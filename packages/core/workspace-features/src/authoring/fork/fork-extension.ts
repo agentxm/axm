@@ -37,7 +37,7 @@ import {
   RuleManager,
   HookManager,
   KnowledgeManager,
-  McpServerManager,
+  McpConnectionManager,
   PackManager,
   type ExtensionManagerFailure,
   type ManagerRequirements,
@@ -120,9 +120,7 @@ import {
   recoverCanonicalDirectory,
 } from "@agentxm/workspace-kernel/acquisition";
 import { authoringRefused } from "../errors.js";
-
-/** The version a fork starts at, regardless of what the source published. */
-const INITIAL_FORK_VERSION = "0.1.0";
+import { INITIAL_EXTENSION_VERSION } from "../initial-version.js";
 
 // -----------------------------------------------------------------------------
 // Request
@@ -152,7 +150,7 @@ type ForkExtensionRequirements =
   | ManagerRequirements
   | RecipeRequirements
   | DesiredStateWriter
-  | McpServerManager
+  | McpConnectionManager
   | SettingsReader
   | SettingsWriter
   | WorkspaceLocation
@@ -219,7 +217,7 @@ type PrepareForkExtensionRequirements =
   | RuleManager
   | HookManager
   | KnowledgeManager
-  | McpServerManager
+  | McpConnectionManager
   | PackManager
   | SourceHostProviders
   | WorkspaceCatalog
@@ -425,7 +423,8 @@ const prepareForkExtension: (
       ...nativeProjection,
       path: authoredPath,
       scope: location.scope,
-      version: INITIAL_FORK_VERSION,
+      // A fork starts its own history, regardless of what the source published.
+      version: INITIAL_EXTENSION_VERSION,
       change: "created",
       targets: [
         { path: authoredPath, change: "created" },
@@ -523,7 +522,7 @@ const prepareForkExtension: (
             ...authoredTarget({ type: "pack", owner: target.owner, name }),
           });
         case "mcp-server":
-          return forkStep(yield* McpServerManager, {
+          return forkStep(yield* McpConnectionManager, {
             ...common,
             ...authoredTarget({ type: "mcp-server", name }),
             materializeInstall: (ref) =>

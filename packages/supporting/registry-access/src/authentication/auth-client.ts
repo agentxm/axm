@@ -27,7 +27,6 @@ import type * as Tracer from "effect/Tracer";
 import * as Layer from "effect/Layer";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
-import { webOriginForRegistry } from "./web-origin.js";
 import { DateTimeUtcSchema } from "@agentxm/extension-model/unstable/date-time";
 import { normalizeHandle, type Handle } from "@agentxm/extension-model/unstable/extensions/handle";
 import {
@@ -48,6 +47,7 @@ import {
   isTransientRegistryError,
   mapRegistryFailure,
   retainedRegistryResponseBody,
+  webOriginForRegistry,
   type RegistryClientFailure,
 } from "@agentxm/registry-client";
 import {

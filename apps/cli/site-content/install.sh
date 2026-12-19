@@ -173,9 +173,16 @@ install_transactionally() {
   download "${BASE_URL}/SHA256SUMS" "$TEMP_MANIFEST" ||
     fail "Failed to download SHA256SUMS from ${BASE_URL}"
 
-  checksum_lines="$(awk -v name="$ARTIFACT" '$2 == name && $1 ~ /^[0-9a-f]{64}$/ { print $1 }' "$TEMP_MANIFEST")"
+  # The manifest is an integrity input: one malformed entry refuses the whole
+  # manifest instead of being skipped.
+  manifest_entries="$(awk '{ sub(/\r$/, "") } NF { print }' "$TEMP_MANIFEST")"
+  if [ -n "$manifest_entries" ] &&
+    printf '%s\n' "$manifest_entries" | grep -Evq '^[0-9a-f]{64}  [A-Za-z0-9._-]+$'; then
+    fail "SHA256SUMS contains a malformed entry"
+  fi
+  checksum_lines="$(printf '%s\n' "$manifest_entries" | awk -v name="$ARTIFACT" '$2 == name { print $1 }')"
   checksum_count="$(printf '%s\n' "$checksum_lines" | awk 'NF { count++ } END { print count+0 }')"
-  [ "$checksum_count" -eq 1 ] || fail "SHA256SUMS must contain exactly one valid entry for ${ARTIFACT}"
+  [ "$checksum_count" -eq 1 ] || fail "SHA256SUMS must contain exactly one entry for ${ARTIFACT}"
   expected_checksum="$(printf '%s\n' "$checksum_lines")"
   actual_checksum="$(hash_file "$TEMP_BINARY")"
   [ "$actual_checksum" = "$expected_checksum" ] ||

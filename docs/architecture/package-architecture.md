@@ -35,13 +35,13 @@ reusable business policy.
 ## Package and publication boundaries
 
 A package is a source/compiler boundary; its existence does not require an npm
-publication. The fixed published cohort contains `axm.sh`,
-`@agentxm/extension-model`, `@agentxm/extension-content`,
-`@agentxm/registry-protocol`, `@agentxm/specification-metadata`, and
-`@agentxm/workspace-conventions`. The shared model, portable content, registry
-protocol, specification contracts, and workspace conventions have consumers
-outside the CLI. The CLI publishes its
-runtime entry and includes site assets as package and release content.
+publication. The fixed published cohort is every project tagged `release:cli`;
+that tag, not a list here, [owns membership](#release-membership-is-declarative).
+It covers `axm.sh` with its platform distribution packages, and the packages
+that have consumers outside the CLI: the shared model, portable content,
+Registry protocol, specification contracts, and workspace conventions. The CLI
+publishes its runtime entry and includes site assets as package and release
+content.
 
 Other runtime packages are private workspace dependencies. The canonical
 cohort packer includes their compiled JavaScript, declarations, manifests, and
@@ -110,8 +110,8 @@ The extension model crosses the repository boundary as the shared kernel. Its
 implementations. Registry protocol is a CLI-owned representation of the public
 HTTP contract; the platform owns its server contract independently, and both
 sides meet through the published OpenAPI surface and versioned digest vectors.
-Registry protocol retains `./unstable/*` workspace subpaths but is bundled into
-`axm.sh`, not published independently. A contract package acquires no
+Registry protocol is published in the release cohort with its `./unstable/*`
+subpaths. A contract package acquires no
 filesystem, terminal, workspace, or transport behaviour, and the model's
 external dependency budget is fixed at `effect`, `packageurl-js`, `semver`, and
 `spdx-expression-parse`.
@@ -168,7 +168,7 @@ packages pending their application/adapter separation.
 | ---------------------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@agentxm/extension-content` | `role:capability` | Skill and subagent content parsing, Knowledge bundle inspection and search, the lint rule catalog, and archive and manifest validation                                                                                                                     |
 | `@agentxm/workspace-kernel`  | `role:capability` | Desired and observed workspace state; the operations contract; acquisition, sources, and resolution; owned projection and native agent adapters; plan mechanics; the materialization port and manager registry; reconciliation; and transaction settlement |
-| `@agentxm/extension-kinds`   | `role:capability` | Managers, install and uninstall plans, authoring scaffolds, and typed failures for skills, subagents, MCP connections, hooks, instructions, Knowledge, and Packs; see [Extension kinds](#extension-kinds)                                                  |
+| `@agentxm/extension-kinds`   | `role:capability` | Managers, install and uninstall plans, authoring scaffolds, and typed failures for skills, subagents, MCP connections, hooks, rules, Knowledge, and Packs; see [Extension kinds](#extension-kinds)                                                         |
 
 `extension-content` is a leaf. It reads the model and nothing else, which is
 why integrations and supporting packages may consume it by name without pulling
@@ -201,8 +201,9 @@ transactions with `runWorkspaceTransaction`.
 plan, operation results and events, the operation journal, interruption,
 recovery values, the `StepFailure` vocabulary, failure families, the
 `ResolvePlanInteraction` and install-selection interaction ports, and the
-operation refusal. It imports only `effect`, the extension model, Registry
-protocol, and Registry client types.
+operation refusal. It imports only the kernel slices below it, as the slice
+order in [`tools/architecture/slices.mjs`](../../tools/architecture/slices.mjs)
+permits, and no extension kind or feature.
 
 A failure family is defined once, beside its owner, with `defineFailureFamily`:
 the classes that construct its failures, read lazily, or a recognizer such as a
@@ -262,7 +263,7 @@ It reaches the capabilities that materialize those units only through the
 `ProjectionParticipants` registry they register with, so a fact never depends
 on the module that writes the unit. Projection also plans and applies the
 aggregate units several kinds contribute to, under `NativeWriteAuthority`: the
-canonical instruction file and its aliases, which Rules, Hooks, and Knowledge
+canonical instruction file and its aliases, which Rules and Knowledge
 share; the managed regions AXM writes inside instruction targets; and the
 Knowledge discovery table. The destructive sweep of rendered files belongs to
 `reconciliation`.
@@ -295,7 +296,7 @@ capability share one package with separate enforced module boundaries.
 Upgrade preparation belongs to its application, with installation-inspection
 and release-catalog ports. It owns platform and ownership admission, release
 selection, and the immutable candidate used for preview and application.
-Stable-channel/GitHub access and CLI observation are separately composed
+Production release-origin access and CLI observation are separately composed
 adapters. Startup checking also belongs to the application; its cache and
 release-origin adapters supply facts without owning eligibility policy.
 
@@ -375,7 +376,7 @@ import any slice below it, not only the next one.
 
 `@agentxm/extension-kinds` (`role:capability`, `scope:extension-kinds`) holds
 one slice per kind: `skills`, `subagents`, `mcp-connections`, `hooks`,
-`instructions`, `knowledge`, and `packs`. Each kind keeps its internal layout
+`rules`, `knowledge`, and `packs`. Each kind keeps its internal layout
 and its `index.ts` exports only what features and the CLI consume. No kind
 imports another kind, and no kind imports a feature; what two kinds share moves
 into a kernel slice.
@@ -383,7 +384,7 @@ into a kernel slice.
 A kind's error classes carry the kernel's `ExtensionKindFailure` brand with
 their own wording, so the kernel renders them without naming a kind. MCP
 installation reaches the kernel only through the
-`McpServerManagerService.installConnection` port member. The package-level
+`McpConnectionManagerService.installConnection` port member. The package-level
 `./live` entry composes the seven manager Layers. MCP credential references
 remain symbolic; the native host owns credential resolution and OAuth.
 
@@ -538,9 +539,15 @@ production application needs the same boundary.
 
 `apps/cli-e2e` (`role:e2e`) observes the published CLI boundary — the built
 binary, the filesystem, installers, and real transports — and never becomes a
-production dependency. It may depend only on tooling libraries and contracts,
-and product packages are banned from it by scope so it cannot reach past the
-shipped artifact.
+production dependency. It declares dependencies on tooling libraries only:
+every product package, both contract packages included, is banned from it by
+scope, so no package import or project reference reaches product source. Its
+subprocess fixtures under `src/fixtures/` are the one exception to the
+[deep-import rule](#public-package-apis): they load built output by relative
+path from `apps/cli/dist/` and, for the operation lifecycle one fixture drives,
+from `packages/core/workspace-kernel/dist/`. Those two path prefixes are the
+module-boundary allowlist in `eslint.config.mjs`; they name compiled artifacts
+and are not package entry points.
 
 ## Public package APIs
 

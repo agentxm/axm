@@ -85,7 +85,7 @@ describe("repository task interface", () => {
       // reaches the developer through the source-verification names, not only
       // the CI job, so a local `pnpm run ci` covers CI's `extension-lint` job.
       expect(phases[1], name).toContain(
-        `pnpm exec nx ${selection} -t lint typecheck build test verify-source-hygiene lint-bundled-skill`,
+        `pnpm exec nx ${selection} -t lint typecheck build test verify-source-hygiene lint-bundled-skill test:policy-coverage`,
       );
       expect(phases[1], name).not.toContain("scripts/profile-nx.ts");
       expect(script, name).not.toContain("--skip-nx-cache");
@@ -238,6 +238,13 @@ describe("repository task interface", () => {
     for (const name of ["produce-preview", "record-release-binary"]) {
       expect(targets?.[name]?.dependsOn, name).toContain("^build");
     }
+  });
+
+  it("builds the shared release runtime before distribution starts", () => {
+    // Distribution imports built workspace packages; it must not rely on an
+    // earlier workflow step having built them.
+    const targets = projects.find((project) => project.name === "axm")?.data.targets;
+    expect(targets?.["distribute-release"]?.dependsOn).toContain("^build");
   });
 
   it("declares observations and external mutations fresh", () => {

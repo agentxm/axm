@@ -25,7 +25,7 @@ AXM keeps it and reports that result truthfully.
 declared native entries. An inline connection has no package to release.
 For a package-backed connection, other aliases, Pack routes and retained
 executable references can keep the package in use. See
-[MCP connections](../extensions/mcp-servers.md#declaration-authority-and-coexistence).
+[MCP connections](../extensions/mcp-connections.md#declaration-authority-and-coexistence).
 
 Cleanup that depends on the complete dependency graph waits until AXM can
 derive that graph safely. The settings change, lock-row removal, canonical

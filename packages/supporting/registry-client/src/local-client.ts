@@ -49,7 +49,6 @@ import {
 } from "@agentxm/extension-model/unstable/extensions/common";
 import {
   AGENTXM_REGISTRY_URL,
-  type AgentExtensionRecommendation,
   type AgentExtensionSource,
 } from "@agentxm/extension-model/unstable/recommendations/agent-extensions";
 import { isNotFound, writeFileAtomic } from "@agentxm/host-primitives";
@@ -63,9 +62,10 @@ import {
 import type { DiscoverPackagesResponse, DiscoveryExtensionResult } from "./discovery-response.js";
 import { purlMatch } from "./purl-match.js";
 import {
-  PackageUrlSchema,
-  type PackageUrlParts,
-} from "@agentxm/extension-model/unstable/packaging/package-url";
+  declaredExtensionDiscoveryRef,
+  discoveryPackageUrl,
+  registryExtensionTypes,
+} from "./discovery-request.js";
 import { extensionDir, extensionLifecycleWarnings } from "./utils.js";
 import {
   pageScopeResults,
@@ -126,7 +126,6 @@ const decodeExtensionIndexFromJsonString = Schema.decodeUnknownEffect(
 const encodeExtensionIndexToJsonString = Schema.encodeSync(
   Schema.fromJsonString(ExtensionIndexSchema),
 );
-const encodePackageUrl = Schema.encodeSync(PackageUrlSchema);
 /** The fresh index owns the visibility decision. One client retains only its last revision input. */
 const makeVisibilityRevision = () => {
   let last: { input: string; revision: string } | undefined;
@@ -348,28 +347,6 @@ const processNameDir = Effect.fnUntraced(function* (
     manifest,
   }));
 });
-
-const packageIdentity = (parts: PackageUrlParts): PackageUrlParts => ({
-  type: parts.type,
-  name: parts.name,
-  ...(parts.namespace === undefined ? {} : { namespace: parts.namespace }),
-  ...(parts.qualifiers === undefined ? {} : { qualifiers: parts.qualifiers }),
-  ...(parts.subpath === undefined ? {} : { subpath: parts.subpath }),
-});
-
-const extensionDeclarationToDiscoveryRef = (value: AgentExtensionRecommendation) => {
-  const parts = parseExtensionFqnParts(value.ref);
-  if (parts === undefined) {
-    return undefined;
-  }
-
-  const source = value.source ?? { type: "registry" as const, url: new URL(AGENTXM_REGISTRY_URL) };
-  return {
-    ref: `${parts.owner}/${toExtensionTypePlural(parts.type)}/${parts.name}`,
-    source,
-    ...(value.versionRange === undefined ? {} : { versionRange: value.versionRange }),
-  };
-};
 
 const indexToExtensionResult = (
   index: ExtensionIndex,
@@ -813,7 +790,7 @@ export const createLocalRegistryClient = (
       }
 
       const requestedTypes: ReadonlyArray<ExtensionType> =
-        args.types.length === 0 ? ["skill", "mcp-server", "pack"] : args.types;
+        args.types.length === 0 ? registryExtensionTypes : args.types;
       // Observe each type directory once, even when names or requested types repeat.
       const directories = yield* Effect.forEach(
         Array.dedupe(requestedTypes),
@@ -1152,11 +1129,11 @@ export const createLocalRegistryClient = (
       });
 
       const results = args.packages.map((pkg) => {
-        const purl = encodePackageUrl(packageIdentity(pkg.purl));
+        const purl = discoveryPackageUrl(pkg.purl);
         const entries = new Map<string, DiscoveryExtensionResult>();
         const declarations = new Map(
           pkg.declaredExtensions.flatMap((spec) => {
-            const declared = extensionDeclarationToDiscoveryRef(spec);
+            const declared = declaredExtensionDiscoveryRef(spec, (source) => source);
             if (declared === undefined) return [];
             entries.set(declared.ref, unresolvedExtensionResult(declared.ref, declared.source));
             return [[declared.ref, declared] as const];

@@ -99,7 +99,12 @@ reporting its pre-write observation. The snapshot is command-scoped data — not
 a cache, a persisted ledger, or a service. Discovery does not enter directory
 symlinks or a nested directory whose own listing contains `.git` or `axm.json`,
 and agent configuration directories named by a nested alias convention, such as
-`.junie`, are never propagation roots.
+`.junie`, are never propagation roots. In a project workspace, discovery also
+does not enter a directory at any depth named `agent_extensions` or named for an
+extension type's plural, such as `skills`, `knowledge`, or `packs`: acquired and
+authored extension roots hold package content, not workspace instruction
+scopes. Build and tool directories on the shared discovery skip list, such as
+`node_modules` and `dist`, are not entered either.
 
 An observed target is `absent`, `owned-current`, `owned-drift`, or `unowned`.
 At a planned target the proof is a symlink that resolves to the canonical

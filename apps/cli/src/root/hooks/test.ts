@@ -6,6 +6,7 @@ import { withLiveOperation } from "../../operation-lifecycle.js";
 import { withRuntime, withWorkspace } from "../../runtime.js";
 import { withArgvTracking } from "../../cli-runtime/index.js";
 import { failureToAppError } from "../../app-error/conversions.js";
+import { ExitCode } from "../../app-error/index.js";
 import { emitResult, headlineDoc, tableDoc } from "../../screen/index.js";
 import { scopeFlag } from "../../cli-flags/scope-flag.js";
 import {
@@ -32,7 +33,7 @@ const handleHookTest = Effect.fn("Hooks.test")(function* (args: {
     ),
     (result) => ({
       outcome: result.passed ? "completed" : "failed",
-      exitCode: result.passed ? 0 : 1,
+      exitCode: result.passed ? ExitCode.Success : ExitCode.Issues,
     }),
   );
   return yield* emitResult(result, HookTestResultSchema, () => [

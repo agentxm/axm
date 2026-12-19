@@ -10,15 +10,10 @@
 
 import type { NativeDirectoryInputs } from "../../locations/index.js";
 import { codingAgentForId, type CodingAgent } from "../../agent-adapters/index.js";
-import { AGENT_DESCRIPTORS } from "@agentxm/extension-model/unstable/agents/registry";
 import {
   isConfigurableAgentId,
   CONFIGURABLE_AGENT_IDS,
-  type ConfigurableAgentId,
 } from "@agentxm/extension-model/unstable/agent-capabilities/identity";
-
-const isKnownAgentId = (id: string): id is ConfigurableAgentId =>
-  Object.hasOwn(AGENT_DESCRIPTORS, id);
 
 /** Every adapter AXM ships, in catalog order. */
 export const allCodingAgents = (
@@ -34,9 +29,7 @@ export const configuredCodingAgents = (
   configuredAgentIds: ReadonlyArray<string>,
   inputs: NativeDirectoryInputs = { skillsDirectoryOverrides: {} },
 ): ReadonlyArray<CodingAgent> =>
-  configuredAgentIds
-    .filter((id) => isKnownAgentId(id) && isConfigurableAgentId(id))
-    .map((id) => codingAgentForId(id, inputs));
+  configuredAgentIds.filter(isConfigurableAgentId).map((id) => codingAgentForId(id, inputs));
 
 /** Materialization adapters are the configured real agents; shared locations are policy. */
 export const materializationCodingAgents = (
@@ -47,4 +40,4 @@ export const materializationCodingAgents = (
 /** Configured IDs this AXM build does not recognise. */
 export const unknownConfiguredAgentIds = (
   configuredAgentIds: ReadonlyArray<string>,
-): ReadonlyArray<string> => configuredAgentIds.filter((id) => !isKnownAgentId(id));
+): ReadonlyArray<string> => configuredAgentIds.filter((id) => !isConfigurableAgentId(id));

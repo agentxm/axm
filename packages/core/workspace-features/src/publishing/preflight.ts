@@ -9,7 +9,12 @@ import {
   type PackDependencyReachability,
 } from "@agentxm/workspace-kernel/projection";
 import type { PublicationPackResult } from "@agentxm/registry-protocol/unstable/registry/publication-set";
-import type { RegistryClient, RegistryClientFailure } from "@agentxm/registry-client";
+import type { HttpRegistryEndpoint } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
+import {
+  webOriginForRegistry,
+  type RegistryClient,
+  type RegistryClientFailure,
+} from "@agentxm/registry-client";
 import type { PublishableType } from "./publishable-types.js";
 import type { OperationRefused } from "@agentxm/workspace-kernel/operations";
 import { publishRefused } from "./errors.js";
@@ -38,6 +43,7 @@ export const nonMonotonicVersionConflict = (args: {
 export const validatePublishOwners = (
   owners: ReadonlyArray<Handle>,
   client: Pick<RegistryClient, "ownerExists">,
+  registry: HttpRegistryEndpoint,
 ): Effect.Effect<void, OperationRefused | RegistryClientFailure> =>
   Effect.forEach(
     [...new Set(owners)],
@@ -52,7 +58,7 @@ export const validatePublishOwners = (
                 suggestions: [
                   {
                     description: "Create the organization in AgentXM before publishing.",
-                    url: "https://agentxm.ai/orgs/new",
+                    url: `${webOriginForRegistry(registry)}/orgs/new`,
                   },
                 ],
               }),

@@ -25,9 +25,12 @@ export {
 
 export type { MeResponse, TokenListOptions } from "./auth-client.js";
 export { AuthClient } from "./auth-client.js";
-export { webOriginForRegistry } from "./web-origin.js";
 export type { DeviceLoginPendingResult } from "./device-login.js";
 export { DeviceLoginInteraction, DeviceLoginPendingResultSchema } from "./device-login.js";
+
+// Command handlers reach the Registry's paired web surface through this
+// capability; the Registry integration owns the pairing.
+export { webOriginForRegistry } from "@agentxm/registry-client";
 
 export { LoginResultSchema } from "./login-output.js";
 export type {

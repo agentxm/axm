@@ -1,5 +1,6 @@
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
+import { SETTINGS_FILENAME } from "@agentxm/extension-model/unstable/workspace-files";
 
 import type { WorkspaceRuleContext } from "../../workspace-context.js";
 import type { AdvisoryRule } from "@agentxm/extension-content/lint";
@@ -37,7 +38,7 @@ export const axmSkillCompatibleRule: AdvisoryRule<WorkspaceRuleContext> = {
         return [
           finding(
             `The official AXM skill compatibility state is unreadable: ${result.failure._tag}. Repair the workspace state, then rerun lint.`,
-            "axm.json",
+            SETTINGS_FILENAME,
           ),
         ];
       }
@@ -61,7 +62,7 @@ export const axmSkillCompatibleRule: AdvisoryRule<WorkspaceRuleContext> = {
           return [
             finding(
               `${compatibility.detail ?? "The official AXM skill is incompatible with this AXM CLI."} Reason: ${compatibility.reasonCode ?? "unknown"}. Target: ${target}.${recovery === null ? "" : ` Next: \`${recovery}\`.`}`,
-              assessment.path ?? "axm.json",
+              assessment.path ?? SETTINGS_FILENAME,
             ),
           ];
         }

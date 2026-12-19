@@ -3,7 +3,7 @@ type: Decision
 status: stable
 description: MCP local names identify connections and native projections, while source authority and published package identity define shared resolution.
 depends-on:
-  - ../extensions/mcp-servers.md
+  - ../extensions/mcp-connections.md
   - ../workspace/lockfile.md
   - ./executable-specifications-authority.md
 ---

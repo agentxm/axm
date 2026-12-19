@@ -1,5 +1,6 @@
 import type { NativeReferentObservation } from "./native-inode.js";
 import { isLexicallyWithin, isNotFound } from "@agentxm/host-primitives";
+import { SETTINGS_FILENAME } from "@agentxm/extension-model/unstable/workspace-files";
 import type * as Context from "effect/Context";
 import { makeTransactionObservationTable } from "./transaction-observations.js";
 import * as Effect from "effect/Effect";
@@ -28,7 +29,7 @@ const inspectWorkspaceMarkers = (
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const settings = path.join(directory, "axm.json");
+    const settings = path.join(directory, SETTINGS_FILENAME);
     // An access probe may succeed for a dangling link on Windows. Follow the
     // settings link before accepting a positive probe as a workspace claim.
     const settingsPresent = Effect.gen(function* () {

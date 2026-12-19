@@ -41,7 +41,7 @@ export type {
 export {
   HookManager,
   KnowledgeManager,
-  McpServerManager,
+  McpConnectionManager,
   PackManager,
   type PackManagerService,
   RuleManager,
@@ -56,7 +56,7 @@ export {
   type InstallMcpServerOperation,
   type McpConnectionInstallRequirements,
   type McpServerMaterializationFacts,
-  type McpServerManagerService,
+  type McpConnectionManagerService,
   type PackMaterializationFacts,
   type RuleManagerService,
   type SkillMaterializationFacts,

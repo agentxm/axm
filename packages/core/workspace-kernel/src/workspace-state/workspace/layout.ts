@@ -9,12 +9,15 @@ import {
   extensionTypeToPlural,
   type ExtensionType,
 } from "@agentxm/extension-model/unstable/extensions/common";
-import { ACQUIRED_EXTENSIONS_DIR, LOCK_FILENAME, USER_WORKSPACE_DIRECTORY } from "./constants.js";
+import { ACQUIRED_EXTENSIONS_DIR, USER_WORKSPACE_DIRECTORY } from "./constants.js";
 import { AXM_DIR_NAME, isLexicallyWithin, isNotFound } from "@agentxm/host-primitives";
 import type { Handle } from "@agentxm/extension-model/unstable/extensions/handle";
 import { SETTINGS_ENTRY_KEYS, type Settings } from "../desired/settings/schema.js";
 import { makeAbsolutePath, type AbsolutePath } from "@agentxm/extension-model/unstable/path-types";
-import { SETTINGS_FILENAME } from "@agentxm/extension-model/unstable/workspace-files";
+import {
+  LOCKFILE_NAME,
+  SETTINGS_FILENAME,
+} from "@agentxm/extension-model/unstable/workspace-files";
 
 const RUNTIME_DIRECTORY = AXM_DIR_NAME;
 
@@ -59,7 +62,7 @@ export const withLayoutOwner = (layout: WorkspaceLayout, owner: Handle): Workspa
 
 export const resolveProjectWorkspaceStatePaths = (path: Path.Path, projectRoot: AbsolutePath) => ({
   settingsPath: makeAbsolutePath(path, path.join(projectRoot, SETTINGS_FILENAME)),
-  lockPath: makeAbsolutePath(path, path.join(projectRoot, LOCK_FILENAME)),
+  lockPath: makeAbsolutePath(path, path.join(projectRoot, LOCKFILE_NAME)),
   runtimeDir: makeAbsolutePath(path, path.join(projectRoot, RUNTIME_DIRECTORY)),
   acquiredRoot: makeAbsolutePath(path, path.join(projectRoot, ACQUIRED_EXTENSIONS_DIR)),
 });
@@ -297,7 +300,7 @@ export const resolveUserWorkspaceLayout = (
       axmHome,
       workspaceRoot,
       settingsPath: makeAbsolutePath(path, path.join(workspaceRoot, SETTINGS_FILENAME)),
-      lockPath: makeAbsolutePath(path, path.join(workspaceRoot, LOCK_FILENAME)),
+      lockPath: makeAbsolutePath(path, path.join(workspaceRoot, LOCKFILE_NAME)),
       runtimeDir: makeAbsolutePath(path, path.join(workspaceRoot, RUNTIME_DIRECTORY)),
       acquiredRoot: makeAbsolutePath(path, path.join(workspaceRoot, ACQUIRED_EXTENSIONS_DIR)),
       ...(settings.owner === undefined ? {} : { owner: settings.owner }),

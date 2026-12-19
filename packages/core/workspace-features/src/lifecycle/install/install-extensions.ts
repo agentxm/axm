@@ -85,7 +85,7 @@ import {
   planPackInstall,
   resolvePackSourceRequest,
 } from "@agentxm/extension-kinds/packs";
-import { planRuleInstall } from "@agentxm/extension-kinds/instructions";
+import { planRuleInstall } from "@agentxm/extension-kinds/rules";
 import {
   buildCompanionPackagesSection,
   BundledAxmSkillAsset,

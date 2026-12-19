@@ -209,7 +209,7 @@ Unreadable, malformed, or schema-invalid settings are still user-owned
 configuration. AXM identifies the owning file and fault and does not treat the
 file as empty or unavailable, continue in a degraded state, rewrite it from
 observed state, migrate it, or apply a lifecycle change that depends on
-guessing its meaning. `--force` cannot bypass the prerequisite. The user or
+guessing its meaning. No override flag bypasses the prerequisite. The user or
 agent repairs permissions, restores the file, or corrects its contents
 directly, then reruns the original operation.
 

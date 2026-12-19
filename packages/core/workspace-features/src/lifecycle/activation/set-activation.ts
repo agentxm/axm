@@ -52,7 +52,7 @@ import {
   RuleManager,
   KnowledgeManager,
   PackManager,
-  McpServerManager,
+  McpConnectionManager,
   SubagentManager,
   type ExtensionManagerFailure,
   type ManagerRequirements,
@@ -212,7 +212,7 @@ export type ActivationRequirements =
   | RuleManager
   | KnowledgeManager
   | PackManager
-  | McpServerManager
+  | McpConnectionManager
   | FileSystem.FileSystem
   | FootprintRecorder
   | RegistryClientFactory
@@ -621,7 +621,7 @@ const settleLeaf = <R>(
         );
       }
       if (request.type === "mcp-server" && request.enabled) {
-        const mcp = yield* McpServerManager;
+        const mcp = yield* McpConnectionManager;
         return yield* mcp.agentOutputStatuses("projected", proposal.after, { names: [name] });
       }
       if (request.type === "hook" && request.enabled) {

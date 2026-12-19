@@ -37,6 +37,7 @@ import * as Option from "effect/Option";
 
 import { NativeWriteAuthority } from "@agentxm/workspace-kernel/agent-adapters";
 import { AGENT_DESCRIPTORS } from "@agentxm/extension-model/unstable/agents/registry";
+import { isConfigurableAgentId } from "@agentxm/extension-model/unstable/agent-capabilities/identity";
 import { type AgentDescriptor } from "@agentxm/extension-model/unstable/agents/types";
 
 import {
@@ -54,7 +55,6 @@ import {
   type LocatedWorkspace,
   locateWorkspace,
   resolveUserHome,
-  LOCK_FILENAME,
   readLockfileAtPath,
   workspaceQuery,
   persistedWorkspaceLockfile,
@@ -70,7 +70,6 @@ import {
 } from "./initialization-interaction.js";
 import {
   configuredAgentIds,
-  isKnownConfigurableAgentId,
   selectSetupAgents,
   type SetupAgentCandidate,
   type SetupAgentSelection,
@@ -529,7 +528,7 @@ const applyProjectSetup = (args: {
     if (args.dryRun) return;
     const path = yield* Path.Path;
     const settingsPath = path.join(args.workspaceRoot, SETTINGS_FILENAME);
-    const lockfilePath = path.join(args.workspaceRoot, LOCK_FILENAME);
+    const lockfilePath = path.join(args.workspaceRoot, LOCKFILE_NAME);
     // Rows are read before any write, so a newer lockfile refuses here.
     const rows = !args.syncInstructions
       ? recordedManagedOutputRows(undefined, "instructions")
@@ -706,7 +705,7 @@ const configureProjectWorkspace = (args: {
     const selection: SetupAgentSelection = completing
       ? {
           selectedAgents: (args.existingSettings.agents ?? []).flatMap((id) =>
-            isKnownConfigurableAgentId(id) ? [AGENT_DESCRIPTORS[id]] : [],
+            isConfigurableAgentId(id) ? [AGENT_DESCRIPTORS[id]] : [],
           ),
           candidates: [],
         }
@@ -802,11 +801,11 @@ const configureProjectWorkspace = (args: {
         ? []
         : [
             {
-              target: LOCK_FILENAME,
+              target: LOCKFILE_NAME,
               action: (
                 Option.isSome(instructionPlan)
                   ? instructionPlan.value.lockfileExists
-                  : yield* fileExists(path.join(workspaceRoot, LOCK_FILENAME))
+                  : yield* fileExists(path.join(workspaceRoot, LOCKFILE_NAME))
               )
                 ? "update"
                 : "create",

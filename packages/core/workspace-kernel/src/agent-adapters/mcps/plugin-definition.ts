@@ -7,7 +7,8 @@ import type { NativeMcpComponent } from "@agentxm/extension-model/unstable/exten
 import { McpConfigInvalid, McpConfigIoFailed } from "../errors.js";
 import { isLexicallyWithin } from "@agentxm/host-primitives";
 
-const PortableContainer = Schema.Struct({
+/** The Agent Plugins `mcp.json` container: the pinned schema version and its server map. */
+export const PluginMcpContainerSchema = Schema.Struct({
   $schema: Schema.Literal("https://agent-plugins.org/schemas/1.0.0/mcp.schema.json"),
   mcpServers: Schema.Record(Schema.String, Schema.Unknown),
 });
@@ -74,7 +75,7 @@ export const readPluginMcpDefinition = (packageRoot: string, component: NativeMc
         invalid(`Invalid plugin MCP JSON: ${component.configPath}`, cause),
       ),
     );
-    const container = yield* Schema.decodeUnknownEffect(PortableContainer)(raw, {
+    const container = yield* Schema.decodeUnknownEffect(PluginMcpContainerSchema)(raw, {
       onExcessProperty: "error",
     }).pipe(
       Effect.mapError((cause) =>

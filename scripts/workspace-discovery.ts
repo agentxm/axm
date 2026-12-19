@@ -304,7 +304,7 @@ export const discoverSpecifications = (workspace: Workspace): SpecificationDisco
       issues.push({
         severity: "error",
         source: file,
-        message: `owner project \`${project.name}\` (${project.tags.filter((tag) => tag.startsWith("role:")).join(", ") || "no role"}) may not own specifications; only production, application, and end-to-end projects state requirements`,
+        message: `owner project \`${project.name}\` (${project.tags.filter((tag) => tag.startsWith("role:")).join(", ") || "no role"}) may not own specifications; only production, application, end-to-end, and the repository root project state requirements`,
       });
       continue;
     }

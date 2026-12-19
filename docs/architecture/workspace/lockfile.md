@@ -230,7 +230,7 @@ automatic migration or cleanup, aliases, or downgrade mode.
 
 Every ordinary workspace-loading command validates a present lockfile during
 workspace construction, before command-specific reads, planning, Registry
-access, or mutation. `--force` does not bypass this authority gate. IO, TOML
+access, or mutation. No override flag bypasses this authority gate. IO, TOML
 parse, schema decode, and unsupported-version failures remain distinct so the
 diagnosis names the path and a recovery appropriate to the observed state.
 

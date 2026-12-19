@@ -44,7 +44,7 @@ import type { RegistryClientFactory } from "@agentxm/registry-client";
 import {
   HookManager,
   KnowledgeManager,
-  McpServerManager,
+  McpConnectionManager,
   PackManager,
   RuleManager,
   SkillManager,
@@ -139,7 +139,7 @@ import {
   preparePackInstallGraph,
   type PackInstallIntent,
 } from "@agentxm/extension-kinds/packs";
-import { planRuleInstall } from "@agentxm/extension-kinds/instructions";
+import { planRuleInstall } from "@agentxm/extension-kinds/rules";
 import { planSkillInstall } from "@agentxm/extension-kinds/skills";
 import { planSubagentInstall } from "@agentxm/extension-kinds/subagents";
 import { blockerClass, blockerDetail, staleOutputContext } from "./blockers.js";
@@ -196,7 +196,7 @@ type UpdateManagers =
   | RuleManager
   | HookManager
   | KnowledgeManager
-  | McpServerManager
+  | McpConnectionManager
   | PackManager;
 
 /** What an update outcome is about: one extension type, or several. */

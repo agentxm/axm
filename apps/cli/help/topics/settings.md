@@ -76,7 +76,7 @@ selects a release without an explicit version request — `axm install <source>`
 demote`. It defaults to `"24h"` so brand-new versions are held until they have
 aged for 24 hours; use `"0s"` to disable the holdback.
 
-`minimumReleaseAgeExclude` declares reviewed Registry exemptions. Each entry is
+`minimumReleaseAgeExclude` declares reviewed Registry exceptions. Each entry is
 an exact FQN (`@owner/skills/name`), an owner/type pattern
 (`@owner/skills/*`), or an owner pattern (`@owner/*`). Project settings take
 precedence over user settings, including an explicit empty array. AXM resolves
@@ -90,13 +90,13 @@ matching version is too new, a workspace-wide `axm update` leaves that target
 unchanged and continues with other targets. A targeted update preserves already
 accepted and usable desired state; otherwise it stops without writing.
 
-`--ignore-release-age` is the reviewed, one-shot bypass. Every command the
+`--ignore-release-age` is the reviewed, one-shot override. Every command the
 minimum release age can block accepts it with the same meaning: take the
 withheld release for this invocation only. It does not change settings, and a
 declared `minimumReleaseAgeExclude` entry takes precedence over it. Attended
 named installs accept the flag but already select the requested release
 without the unattended gate; the members a named pack selects by range are
-still held. No other flag grants this bypass, and no consent
+still held. No other flag grants this exception, and no consent
 flag ever does. JSON and NDJSON results report the evaluation time,
 holdbacks, dependency paths, eligibility times, and each bypass cause and
 exemption scope.

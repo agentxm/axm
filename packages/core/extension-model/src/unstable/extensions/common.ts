@@ -203,10 +203,20 @@ type ExtensionInstallability = {
 interface ExtensionTypeRow {
   readonly plural: string;
   readonly manifestFile: string;
+  /** The published JSON Schema file for `manifestFile`, under `MANIFEST_SCHEMA_BASE_URL`. */
+  readonly manifestSchemaFile: string;
   readonly label: string;
   readonly pluralLabel: string;
   readonly sentenceLabel: string;
   readonly pluralSentenceLabel: string;
+  /**
+   * What a workspace action addresses: the locally configured subject, which
+   * `sentenceLabel` names only when the package and that subject are the same
+   * thing. An MCP extension is the package; the workspace holds MCP
+   * connections, including those defined inline.
+   */
+  readonly workspaceSentenceLabel: string;
+  readonly pluralWorkspaceSentenceLabel: string;
   readonly sourceDirectory: "src" | null;
   readonly distribution: ExtensionDistribution;
   readonly placement: ExtensionPlacement;
@@ -230,10 +240,13 @@ export const EXTENSION_TYPE_TABLE = {
   skill: {
     plural: "skills",
     manifestFile: "skill.json",
+    manifestSchemaFile: "skill.schema.json",
     label: "Skill",
     pluralLabel: "Skills",
     sentenceLabel: "skill",
     pluralSentenceLabel: "skills",
+    workspaceSentenceLabel: "skill",
+    pluralWorkspaceSentenceLabel: "skills",
     sourceDirectory: "src",
     distribution: "registry",
     placement: "per-agent",
@@ -245,10 +258,13 @@ export const EXTENSION_TYPE_TABLE = {
   "mcp-server": {
     plural: "mcps",
     manifestFile: "mcp.json",
+    manifestSchemaFile: "mcp.schema.json",
     label: "MCP Extension",
     pluralLabel: "MCP Extensions",
     sentenceLabel: "MCP extension",
     pluralSentenceLabel: "MCP extensions",
+    workspaceSentenceLabel: "MCP connection",
+    pluralWorkspaceSentenceLabel: "MCP connections",
     sourceDirectory: null,
     distribution: "registry",
     placement: "per-agent",
@@ -260,10 +276,13 @@ export const EXTENSION_TYPE_TABLE = {
   subagent: {
     plural: "subagents",
     manifestFile: "subagent.json",
+    manifestSchemaFile: "subagent.schema.json",
     label: "Subagent",
     pluralLabel: "Subagents",
     sentenceLabel: "subagent",
     pluralSentenceLabel: "subagents",
+    workspaceSentenceLabel: "subagent",
+    pluralWorkspaceSentenceLabel: "subagents",
     sourceDirectory: "src",
     distribution: "registry",
     placement: "per-agent",
@@ -275,10 +294,13 @@ export const EXTENSION_TYPE_TABLE = {
   rule: {
     plural: "rules",
     manifestFile: "rule.json",
+    manifestSchemaFile: "rule.schema.json",
     label: "Rule",
     pluralLabel: "Rules",
     sentenceLabel: "rule",
     pluralSentenceLabel: "rules",
+    workspaceSentenceLabel: "rule",
+    pluralWorkspaceSentenceLabel: "rules",
     sourceDirectory: "src",
     distribution: "registry",
     placement: "workspace",
@@ -290,10 +312,13 @@ export const EXTENSION_TYPE_TABLE = {
   hook: {
     plural: "hooks",
     manifestFile: "hook.json",
+    manifestSchemaFile: "hook.schema.json",
     label: "Hook extension",
     pluralLabel: "Hook extensions",
     sentenceLabel: "hook extension",
     pluralSentenceLabel: "hook extensions",
+    workspaceSentenceLabel: "hook extension",
+    pluralWorkspaceSentenceLabel: "hook extensions",
     sourceDirectory: "src",
     distribution: "registry",
     placement: "per-agent",
@@ -305,10 +330,13 @@ export const EXTENSION_TYPE_TABLE = {
   knowledge: {
     plural: "knowledge",
     manifestFile: "knowledge.json",
+    manifestSchemaFile: "knowledge.schema.json",
     label: "Knowledge",
     pluralLabel: "Knowledge",
     sentenceLabel: "knowledge bundle",
     pluralSentenceLabel: "knowledge bundles",
+    workspaceSentenceLabel: "knowledge bundle",
+    pluralWorkspaceSentenceLabel: "knowledge bundles",
     sourceDirectory: "src",
     distribution: "registry",
     placement: "workspace",
@@ -320,10 +348,13 @@ export const EXTENSION_TYPE_TABLE = {
   pack: {
     plural: "packs",
     manifestFile: "pack.json",
+    manifestSchemaFile: "pack.schema.json",
     label: "Pack",
     pluralLabel: "Packs",
     sentenceLabel: "pack",
     pluralSentenceLabel: "packs",
+    workspaceSentenceLabel: "pack",
+    pluralWorkspaceSentenceLabel: "packs",
     sourceDirectory: null,
     distribution: "registry",
     placement: "container",
@@ -433,6 +464,23 @@ export const manifestFilenameForType = <Type extends ExtensionType>(
   type: Type,
 ): (typeof EXTENSION_TYPE_TABLE)[Type]["manifestFile"] => EXTENSION_TYPE_TABLE[type].manifestFile;
 
+/** Where AXM publishes every manifest JSON Schema. */
+const MANIFEST_SCHEMA_BASE_URL = "https://axm.sh/schemas";
+
+/**
+ * The published JSON Schema URL a manifest of `type` names in `$schema`.
+ *
+ * @example
+ * ```ts
+ * import { manifestSchemaUrlForType } from "@agentxm/extension-model/unstable/extensions/common";
+ * manifestSchemaUrlForType("mcp-server"); // "https://axm.sh/schemas/mcp.schema.json"
+ * ```
+ */
+export const manifestSchemaUrlForType = <Type extends ExtensionType>(
+  type: Type,
+): `${typeof MANIFEST_SCHEMA_BASE_URL}/${(typeof EXTENSION_TYPE_TABLE)[Type]["manifestSchemaFile"]}` =>
+  `${MANIFEST_SCHEMA_BASE_URL}/${EXTENSION_TYPE_TABLE[type].manifestSchemaFile}`;
+
 /**
  * The extension type whose manifest file is named `fileName`, if any.
  * Unknown filenames return undefined.
@@ -454,14 +502,11 @@ export const extensionTypeSentenceLabels: Readonly<Record<ExtensionType, string>
 export const extensionTypePluralSentenceLabels: Readonly<Record<ExtensionTypePlural, string>> =
   EffectRecord.map(tableByPlural, (row) => row.pluralSentenceLabel);
 
-/** Workspace actions address local connections, including those defined inline. */
-export const workspaceSubjectNoun = (type: ExtensionType) =>
-  type === "mcp-server"
-    ? { singular: "MCP connection", plural: "MCP connections" }
-    : {
-        singular: extensionTypeSentenceLabels[type],
-        plural: extensionTypePluralSentenceLabels[extensionTypeToPlural[type]],
-      };
+/** The noun a workspace action uses for its subject, owned by the type table. */
+export const workspaceSubjectNoun = (type: ExtensionType) => ({
+  singular: EXTENSION_TYPE_TABLE[type].workspaceSentenceLabel,
+  plural: EXTENSION_TYPE_TABLE[type].pluralWorkspaceSentenceLabel,
+});
 
 const EXTENSION_TYPE_PLURAL_PATTERN_SOURCE = extensionTypePluralSegments.join("|");
 

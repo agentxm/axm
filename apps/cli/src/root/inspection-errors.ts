@@ -2,7 +2,6 @@ import type {
   ExtensionNotInstalled,
   PublishedMetadataUnavailable,
 } from "@agentxm/workspace-features/inspection";
-import { extensionTypeSentenceLabels } from "@agentxm/extension-model/unstable/extensions";
 
 import { makeAppError, type AppError } from "../app-error/index.js";
 import type { HttpRegistryEndpoint } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
@@ -14,12 +13,14 @@ import { extensionTypePresentation } from "./extension-type-presentation.js";
  * from the presentation table. The workspace boundary the command ran in
  * addresses it to that scope.
  */
-export const extensionNotInstalledToAppError = (failure: ExtensionNotInstalled): AppError =>
-  makeAppError({
+export const extensionNotInstalledToAppError = (failure: ExtensionNotInstalled): AppError => {
+  const { noun, inspect } = extensionTypePresentation(failure.type);
+  return makeAppError({
     code: "not_found",
-    detail: `${extensionTypeSentenceLabels[failure.type]} "${failure.name}" is not installed`,
-    suggestions: [extensionTypePresentation(failure.type).inspect],
+    detail: `${noun.singular} "${failure.name}" is not installed`,
+    suggestions: [inspect],
   });
+};
 
 /**
  * The recovery a signed-out reader is offered when a Registry answers as if an

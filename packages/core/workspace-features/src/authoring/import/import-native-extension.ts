@@ -39,7 +39,7 @@ import type { RegistryClientFactory } from "@agentxm/registry-client";
 import {
   SkillManager,
   SubagentManager,
-  McpServerManager,
+  McpConnectionManager,
   HookManager,
   type ExtensionManagerFailure,
   type ManagerRequirements,
@@ -73,14 +73,10 @@ import {
 import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 import type { AgentId } from "@agentxm/extension-model/unstable/agent-capabilities/identity";
 import {
-  MCP_SERVER_MANIFEST_SCHEMA_URL,
   MCP_SERVER_REGISTRY_SERVER_SCHEMA_URL,
   type McpServerManifest,
 } from "@agentxm/extension-model/unstable/mcps/manifest-schema";
-import {
-  decodeVersionSync,
-  type Version,
-} from "@agentxm/extension-model/unstable/version-constraints";
+import { type Version } from "@agentxm/extension-model/unstable/version-constraints";
 import {
   SourceHostProviders,
   WorkspaceCatalog,
@@ -131,6 +127,7 @@ import {
   type AuthoringOwnerRequired,
 } from "../create/errors.js";
 import { importNativeExtensionPackage } from "../import-native-package.js";
+import { INITIAL_EXTENSION_VERSION } from "../initial-version.js";
 import {
   preflightAuthoredSubagentProjection,
   type AuthoredNativeProjection,
@@ -146,10 +143,10 @@ import {
 } from "@agentxm/workspace-kernel/acquisition";
 import type { ConfigurableAgentId } from "@agentxm/extension-model/unstable/agent-capabilities/identity";
 import { prepareNativeHookImport, writeNativeHookImport } from "../hooks/interchange.js";
-import { manifestFilenameForType } from "@agentxm/extension-model/unstable/extensions/common";
-
-/** The version an imported package starts at. */
-const INITIAL_IMPORT_VERSION = decodeVersionSync("0.1.0");
+import {
+  manifestFilenameForType,
+  manifestSchemaUrlForType,
+} from "@agentxm/extension-model/unstable/extensions/common";
 
 // -----------------------------------------------------------------------------
 // Request
@@ -234,7 +231,7 @@ type ImportNativeExtensionRequirements =
   | ManagerRequirements
   | RecipeRequirements
   | DesiredStateWriter
-  | McpServerManager
+  | McpConnectionManager
   | HookManager
   | SettingsReader
   | SettingsWriter
@@ -296,7 +293,7 @@ type PrepareImportNativeExtensionRequirements =
   | WorkspaceRecords
   | SkillManager
   | SubagentManager
-  | McpServerManager
+  | McpConnectionManager
   | HookManager
   | SourceHostProviders
   | WorkspaceCatalog
@@ -394,17 +391,17 @@ const convertedMcpManifest = (args: {
   readonly url: string;
   readonly headers: Readonly<Record<string, McpValue>>;
 }): McpServerManifest => ({
-  $schema: MCP_SERVER_MANIFEST_SCHEMA_URL,
+  $schema: manifestSchemaUrlForType("mcp-server"),
   owner: args.owner,
   type: "mcp-server",
   name: args.name,
-  version: INITIAL_IMPORT_VERSION,
+  version: INITIAL_EXTENSION_VERSION,
   description: `Imported MCP connection ${args.nativeName}`,
   server: {
     $schema: MCP_SERVER_REGISTRY_SERVER_SCHEMA_URL,
     name: `local.axm/${args.name}`,
     description: `Imported MCP connection ${args.nativeName}`,
-    version: INITIAL_IMPORT_VERSION,
+    version: INITIAL_EXTENSION_VERSION,
     remotes: [
       {
         type: args.transport,
@@ -836,7 +833,7 @@ const prepareImportNativeExtension: (
     ...nativeProjection,
     path: authoredPath,
     scope: location.scope,
-    version: settled.version ?? INITIAL_IMPORT_VERSION,
+    version: settled.version ?? INITIAL_EXTENSION_VERSION,
     change: updateExisting ? "updated" : "created",
     targets: [
       { path: authoredPath, change: updateExisting ? "updated" : "created" },
@@ -931,7 +928,7 @@ const prepareImportNativeExtension: (
             }),
         });
       case "mcp-server":
-        return importStep(yield* McpServerManager, {
+        return importStep(yield* McpConnectionManager, {
           ...common,
           ...authoredTarget({ type: "mcp-server", name }),
           settleInactive: settled.retireNative.pipe(

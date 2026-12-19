@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { Param, Argument, Command, Flag } from "effect/cli";
 import { failureToAppError } from "../../app-error/conversions.js";
+import { ExitCode } from "../../app-error/index.js";
 import { withArgvTracking } from "../../cli-runtime/index.js";
 import {
   LocalDiagnosticSchema,
@@ -74,7 +75,7 @@ const exportCommand = Command.make("export", exportConfig, (options) =>
       DiagnosticExportDocumentSchema,
       () =>
         successDoc(`Exported reviewed diagnostic ${exported.diagnosticId} to ${exported.output}.`),
-      { completion: { mode: "apply", outcome: "applied", exitCode: 0 } },
+      { completion: { mode: "apply", outcome: "applied", exitCode: ExitCode.Success } },
     );
   }).pipe(Effect.mapError(failureToAppError), withRuntime()),
 ).pipe(

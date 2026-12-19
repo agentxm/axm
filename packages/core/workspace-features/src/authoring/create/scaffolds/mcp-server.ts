@@ -14,16 +14,16 @@ import { decodeExtensionNameSync } from "@agentxm/extension-model/unstable/exten
 import type { Handle } from "@agentxm/extension-model/unstable/extensions/handle";
 import {
   MCP_SERVER_EXAMPLE_NAMESPACE,
-  MCP_SERVER_MANIFEST_SCHEMA_URL,
   MCP_SERVER_REGISTRY_SERVER_SCHEMA_URL,
   type McpServerManifest,
 } from "@agentxm/extension-model/unstable/mcps/manifest-schema";
-import { decodeVersionSync } from "@agentxm/extension-model/unstable/version-constraints";
+import { INITIAL_EXTENSION_VERSION } from "../../initial-version.js";
 
 import { manifestText, stageFileAt, type AuthoredScaffold } from "./scaffold.js";
-import { manifestFilenameForType } from "@agentxm/extension-model/unstable/extensions/common";
-
-const INITIAL_VERSION = decodeVersionSync("0.1.0");
+import {
+  manifestFilenameForType,
+  manifestSchemaUrlForType,
+} from "@agentxm/extension-model/unstable/extensions/common";
 
 export const mcpServerScaffold = (args: {
   readonly name: string;
@@ -32,23 +32,22 @@ export const mcpServerScaffold = (args: {
 }): AuthoredScaffold => {
   const description = args.description || `MCP extension ${args.name}`;
   const manifest: McpServerManifest = {
-    $schema: MCP_SERVER_MANIFEST_SCHEMA_URL,
+    $schema: manifestSchemaUrlForType("mcp-server"),
     owner: args.owner,
     type: "mcp-server",
     name: decodeExtensionNameSync(args.name),
-    version: INITIAL_VERSION,
+    version: INITIAL_EXTENSION_VERSION,
     description,
     license: "MIT",
     server: {
       $schema: MCP_SERVER_REGISTRY_SERVER_SCHEMA_URL,
       name: `${MCP_SERVER_EXAMPLE_NAMESPACE}/${args.name}`,
       description,
-      version: INITIAL_VERSION,
+      version: INITIAL_EXTENSION_VERSION,
     },
   };
   return {
     subject: "MCP extension",
-    version: INITIAL_VERSION,
     contentFiles: [manifestFilenameForType("mcp-server")],
     entryFile: manifestFilenameForType("mcp-server"),
     populate: (stagingPath) =>

@@ -11,7 +11,7 @@ among AXM extension types.
   publication, and agent skill-directory ownership
 - [Source-compatible distribution](source-compatible-distribution.md) — existing
   formats, unchanged payloads, creator publication, and installation handoff
-- [MCP connections](mcp-servers.md) — definitions from extension content or
+- [MCP connections](mcp-connections.md) — definitions from extension content or
   inline configuration projected into declared native entries
 - [Subagents](subagents.md) — portable delegated-agent definitions rendered to
   native profiles or capability-preserving fallbacks

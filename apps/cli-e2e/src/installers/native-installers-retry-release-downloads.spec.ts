@@ -6,10 +6,10 @@ import { defineSpecification } from "@agentxm/specification-metadata";
 import { withNativeInstallerFixture } from "../test-support/native-installer-fixture.js";
 
 export const specification = defineSpecification({
-  requirement: "system/installability/posix-installer-retries-release-downloads",
-  title: "POSIX installer retries failed release downloads",
+  requirement: "system/installability/native-installers-retry-release-downloads",
+  title: "Native installers retry failed release downloads",
   statement:
-    "When a release asset download fails transiently, the POSIX installer shall retry a bounded number of times and complete installation from a later checksum-valid response without a user restart.",
+    "When a release asset download fails transiently, the shell and PowerShell installers shall retry a bounded number of times and complete installation from a later checksum-valid response without a user restart.",
   class: "quality",
   characteristic: "installability",
   role: "experience",
@@ -19,7 +19,7 @@ export const specification = defineSpecification({
     "The actual shell installer requests an artifact and its checksum from a fixture that first returns server errors and then valid bytes; filesystem readback establishes whether installation completed.",
   methods: ["example"],
   derivedFrom: [],
-  supersedes: [],
+  supersedes: ["system/installability/posix-installer-retries-release-downloads"],
   assumptions: [],
   openQuestions: [],
   limitations: [
@@ -28,10 +28,16 @@ export const specification = defineSpecification({
         "The fixture exercises the curl-backed installer on macOS/Linux; the wget fallback shares the shell retry loop but is not separately run.",
       retirementCondition: "Exercise the wget fallback with the same controlled response sequence.",
     },
+    {
+      limitation:
+        "The PowerShell installer's retry loop is not executed by these examples, which run only the shell installer; its conformance is unverified.",
+      retirementCondition:
+        "Exercise the PowerShell installer on Windows with the same controlled response sequence.",
+    },
   ],
 });
 
-describe.skipIf(process.platform === "win32")("POSIX release download retries", () => {
+describe.skipIf(process.platform === "win32")("Release download retries", () => {
   it.effect("retries artifact and checksum responses before installing verified bytes", () =>
     Effect.promise((signal) =>
       withNativeInstallerFixture(async (fixture) => {

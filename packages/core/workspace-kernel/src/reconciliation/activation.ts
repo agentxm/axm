@@ -40,7 +40,7 @@ import {
 import {
   HookManager,
   KnowledgeManager,
-  McpServerManager,
+  McpConnectionManager,
   RuleManager,
   SkillManager,
   SubagentManager,
@@ -349,7 +349,7 @@ const withdrawProjection = Effect.fnUntraced(function* (
 ): Effect.fn.Return<
   void,
   ExtensionManagerFailure,
-  SkillManager | SubagentManager | McpServerManager | ManagerRequirements
+  SkillManager | SubagentManager | McpConnectionManager | ManagerRequirements
 > {
   switch (node.type) {
     case "skill":
@@ -361,7 +361,7 @@ const withdrawProjection = Effect.fnUntraced(function* (
         .materializeDeactivate({ target: { type: "subagent", name: node.name } })
         .pipe(Effect.asVoid);
     case "mcp-server":
-      return yield* (yield* McpServerManager)
+      return yield* (yield* McpConnectionManager)
         .materializeDeactivate({ target: { type: "mcp-server", name: node.name } })
         .pipe(Effect.asVoid);
     case "rule":

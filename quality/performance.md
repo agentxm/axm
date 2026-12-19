@@ -43,7 +43,7 @@ when both designs meet the elapsed-time target.
 
 ## Reference workload and run rules
 
-- Use 50 resolved extensions across Skills, MCP servers, Subagents, Rules, Hooks,
+- Use 50 resolved extensions across Skills, MCP extensions, Subagents, Rules, Hooks,
   Knowledge, and Packs. Configure one agent and include two overlapping Packs with
   exclusive members and a shared Skill. Repeat the single-change cases at 25 extensions.
   Keep the target package, its payload, and the requested change identical at both widths.

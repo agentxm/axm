@@ -19,7 +19,7 @@ import { handleAgentsAdd } from "./add.js";
 import {
   HookManager,
   KnowledgeManager,
-  McpServerManager,
+  McpConnectionManager,
   PackManager,
   RuleManager,
   SkillManager,
@@ -34,7 +34,7 @@ const emptySkillManager = {
   materializeUninstall: () => Effect.succeed(NO_MATERIALIZATION_FACTS),
 } satisfies Context.Service.Shape<typeof SkillManager>;
 
-const emptyMcpServerManager = {
+const emptyMcpConnectionManager = {
   ...managerLifecycleStubs,
   isInstalled: () => Effect.succeed(false),
   materializeInstall: () => Effect.succeed(NO_MATERIALIZATION_FACTS),
@@ -42,7 +42,7 @@ const emptyMcpServerManager = {
   materializeUninstall: () => Effect.succeed(NO_MATERIALIZATION_FACTS),
   agentOutputStatuses: () => Effect.succeed([]),
   installConnection: () => Effect.die(new Error("not installed in this test")),
-} satisfies Context.Service.Shape<typeof McpServerManager>;
+} satisfies Context.Service.Shape<typeof McpConnectionManager>;
 
 const emptyHookManager = {
   ...managerLifecycleStubs,
@@ -106,7 +106,7 @@ const emptyPackManager = {
 
 const managersLayer = Layer.mergeAll(
   Layer.succeed(SkillManager, emptySkillManager),
-  Layer.succeed(McpServerManager, emptyMcpServerManager),
+  Layer.succeed(McpConnectionManager, emptyMcpConnectionManager),
   Layer.succeed(HookManager, emptyHookManager),
   Layer.succeed(RuleManager, emptyRuleManager),
   Layer.succeed(SubagentManager, emptySubagentManager),

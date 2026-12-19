@@ -169,6 +169,36 @@ describe("classifyCiChanges", () => {
     }
   });
 
+  it.each([
+    "specs/axm.system.spec.md",
+    "apps/cli/specs/axm-cli.component.spec.md",
+    "packages/core/workspace-kernel/specs/workspace-kernel.component.spec.md",
+    "specification/axm.system.spec-report.md",
+    "specification/components/axm-cli/axm-cli.component.spec-report.md",
+  ])("classifies dotspec Markdown %s as documentation only", (entry) => {
+    expect(classifyCiChanges([entry])).toMatchObject({
+      categories: ["documentation"],
+      code: false,
+      documentation: true,
+      full: false,
+    });
+  });
+
+  it("keeps other project Markdown beside dotspec sources as code", () => {
+    expect(classifyCiChanges(["apps/cli/specs/notes.md"])).toMatchObject({ code: true });
+  });
+
+  it.each([
+    "skills/example/specs/example.spec.md",
+    "agent_extensions/registry.agentxm.ai/@example/skills/example/specs/example.component.spec.md",
+    "packages/core/workspace-kernel/src/specs/nested.component.spec.md",
+  ])("keeps %s outside the dotspec component locations as code", (entry) => {
+    expect(classifyCiChanges([entry])).toMatchObject({
+      code: true,
+      checks: { "extension-lint": { selected: true } },
+    });
+  });
+
   it("executes all affected setup paths when the CI workflow changes", () => {
     expect(classifyCiChanges([".github/workflows/ci.yml"])).toMatchObject({ full: true });
   });

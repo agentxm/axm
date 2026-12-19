@@ -234,13 +234,16 @@ node. The suite remains parameterized by its `Painter` interface and runs
 against the production painter alone; a future painter becomes acceptable by
 registering beside it and passing the same suite.
 
-## Superseded amendment: live ledger
+## Superseded: live ledger and live frame
 
 The [ledger grammar decision](cli-ledger-grammar-and-application-owned-prompts.md)
-initially joined plan rows to progress by unit id. Its stable-transcript
-amendment supersedes that presentation: required reviews and results are
-durable documents, and current activity uses lifecycle facts without a plan
-join. `Waiting.subject` still identifies the paused unit when one is known.
+initially joined plan rows to progress by unit id and painted them in a live
+frame. Its transcript amendment and its accepted choice supersede both:
+required reviews and results are durable documents, and current activity is one
+transient stderr line drawn from lifecycle facts without a plan join. Where
+this record mentions a frame or a live row, it describes that earlier
+presentation; the event contract itself is unchanged. `Waiting.subject` still
+identifies the paused unit when one is known.
 
 ## Amendment: the attempt in flight
 

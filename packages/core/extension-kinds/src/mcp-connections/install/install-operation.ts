@@ -53,7 +53,7 @@ import { classifyInstallChange } from "@agentxm/workspace-kernel/reconciliation"
 import { printSourceParams } from "@agentxm/extension-model/unstable/sources/printer";
 import type { McpServerManifest } from "@agentxm/extension-model/unstable/mcps/manifest-schema";
 import {
-  McpServerManager,
+  McpConnectionManager,
   type ExtensionManagerFailure,
   type InstallMcpServerOperation,
   type McpConnectionInstallRequirements,
@@ -238,7 +238,7 @@ export const installMcpServer: (
 ) => Effect.Effect<
   Extract<JobStepResult, { readonly result: "success" }>,
   ExtensionManagerFailure,
-  McpServerManager | McpConnectionInstallRequirements
+  McpConnectionManager | McpConnectionInstallRequirements
 > = (op) =>
   Effect.gen(function* () {
     const location = yield* WorkspaceLocation;
@@ -248,7 +248,7 @@ export const installMcpServer: (
     const desiredStateReader = yield* DesiredStateReader;
     const desiredStateWriter = yield* DesiredStateWriter;
     const accepted = yield* AcceptedResolutionWriter;
-    const manager = yield* McpServerManager;
+    const manager = yield* McpConnectionManager;
     const layout = yield* Ref.get(location.layout);
     const path = yield* Path.Path;
     const { ref } = op.args;

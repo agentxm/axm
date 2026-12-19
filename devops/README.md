@@ -14,7 +14,7 @@ and its linked type contracts. The tracked
 [authoring guidance](../agent_extensions/registry.agentxm.ai/@craigsmitham/skills/devops-docs/src/SKILL.md)
 is accessible to human readers as well as agents.
 
-Scope: AXM Provider, Repository, Tool, Environment, Playbook, Runbook, and Measure
+Scope: AXM Provider, Repository, Tool, Environment, Playbook, and Runbook
 records in the corresponding standard type folders. Service, Team, and
 Organization records are outside this initial adoption. The
 [index](index.md) exposes current coverage.

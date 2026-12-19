@@ -57,8 +57,9 @@ states:
   a workspace MCP extension when the package can preserve its configuration.
   It starts disabled unless `--enable` is supplied.
 
-The fork and native-import commands above create target version `0.1.0` and start a fresh target disabled
-unless `--enable` is supplied. Disabled `fork`, `skills import`, and `subagents
+Every new, forked, or imported package starts at version `0.1.0`. The fork and
+native-import commands above start a fresh target disabled unless `--enable` is
+supplied. Disabled `fork`, `skills import`, and `subagents
 import` operations leave the original agent files untouched. MCP import
 validates the package, then replaces the
 selected native config entry and leaves the managed target disabled unless

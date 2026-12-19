@@ -21,6 +21,7 @@ import {
   packMemberVersionRange,
   toExtensionTypePlural,
 } from "@agentxm/extension-model/unstable/extensions";
+import { CATALOG_EXTENSION_TYPES } from "@agentxm/extension-model/unstable/extension-types";
 import type { ReleaseAgeEvaluation } from "@agentxm/extension-model/unstable/extensions/release-age";
 import { isWorkspaceSourceLocator } from "@agentxm/extension-model/unstable/sources/workspace";
 import {
@@ -526,9 +527,6 @@ const heldPackGraphPreservable: (
   },
 );
 
-/** Every member type a Pack may declare; a Pack never depends on another Pack. */
-const PACK_MEMBER_TYPES = ["skill", "mcp-server", "subagent", "rule", "hook", "knowledge"] as const;
-
 /** What selecting one Pack graph decided, before an operation renders it. */
 export type PackGraphSelection =
   | {
@@ -606,7 +604,8 @@ const selectWithinAuthority = Effect.fnUntraced(function* (
   }
   const expansion = yield* expandPackInstallRefsWithReleaseAge({
     pack: intent.packToInstall,
-    supportedDependencyTypes: PACK_MEMBER_TYPES,
+    // A Pack may declare every catalog type; it never depends on another Pack.
+    supportedDependencyTypes: CATALOG_EXTENSION_TYPES,
     sources,
     releaseAgeEvaluation: intent.releaseAgeEvaluation,
     workspaceResolver: authority.workspaceResolver,

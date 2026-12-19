@@ -7,13 +7,19 @@ import { buildPermissionSuggestions } from "./permission-suggestions.js";
 const decodeSuggestion = Schema.decodeUnknownSync(SuggestedActionSchema);
 
 describe("buildPermissionSuggestions", () => {
-  // Every cataloged agent and scope: a description that embeds a runnable
-  // `axm` command without `cmd` fails the envelope schema `agents add` emits.
-  it("produces descriptions that pass SuggestedAction validation", () => {
+  it("produces suggestions that pass SuggestedAction validation", () => {
     for (const scope of ["project", "user"] as const) {
       for (const suggestion of buildPermissionSuggestions(AGENT_IDS, scope)) {
         expect(decodeSuggestion(suggestion)).toEqual(suggestion);
       }
     }
+  });
+
+  // The permission rule is display text, never a `cmd`, so an example that
+  // names `axm` is shown like any other.
+  it("names the permission rule to add, including one that mentions axm", () => {
+    expect(buildPermissionSuggestions(["opencode"], "project")[0]?.description).toContain(
+      "by adding `axm *` to `",
+    );
   });
 });

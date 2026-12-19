@@ -3,14 +3,10 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import type { NativeMcpComponent } from "@agentxm/extension-model/unstable/extensions/refs/mcp-server";
+import { PluginMcpContainerSchema } from "../agent-adapters/index.js";
 import type { PluginSkillDistribution } from "./plugin-distribution.js";
 import { SourceNotResolvable } from "./errors.js";
 import { isLexicallyWithin } from "@agentxm/host-primitives";
-
-const PortableMap = Schema.Struct({
-  $schema: Schema.Literal("https://agent-plugins.org/schemas/1.0.0/mcp.schema.json"),
-  mcpServers: Schema.Record(Schema.String, Schema.Unknown),
-});
 
 /**
  * Portable MCP discovery reads keys only; entry semantics belong to requested activation.
@@ -46,7 +42,9 @@ export const discoverPluginMcpComponents = (
     const raw = yield* fs
       .readFileString(config)
       .pipe(Effect.mapError((cause) => invalid("Cannot read plugin MCP configuration", cause)));
-    const parsed = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(PortableMap))(raw, {
+    const parsed = yield* Schema.decodeUnknownEffect(
+      Schema.fromJsonString(PluginMcpContainerSchema),
+    )(raw, {
       onExcessProperty: "error",
     }).pipe(Effect.mapError((cause) => invalid("Invalid Agent Plugins MCP configuration", cause)));
     return Object.keys(parsed.mcpServers)

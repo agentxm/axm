@@ -18,7 +18,7 @@ under `packages/core/`. Like the package they replace, they are bundled into
 | Package                       | Role              | Owns                                                                                                                                                                                                  |
 | ----------------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@agentxm/workspace-kernel`   | `role:capability` | Workspace state, the operations contract, acquisition, sources, resolution, projection and native agent adapters, planning, the materialization port and manager registry, reconciliation, settlement |
-| `@agentxm/extension-kinds`    | `role:capability` | Managers, install and uninstall plans, authoring scaffolds, and typed failures for skills, subagents, MCP connections, hooks, instructions, Knowledge, and Packs                                      |
+| `@agentxm/extension-kinds`    | `role:capability` | Managers, install and uninstall plans, authoring scaffolds, and typed failures for skills, subagents, MCP connections, hooks, rules, Knowledge, and Packs                                             |
 | `@agentxm/workspace-features` | `role:feature`    | Lifecycle, authoring, publishing, configuration, inspection, linting, discovery, sync, Knowledge query, and sharing use cases                                                                         |
 
 Dependencies point one way: features depend on kinds and the kernel, kinds
@@ -42,7 +42,8 @@ slice's `/live` and `/testing` entries are the only second-level subpaths.
 kernel slice imports only slices below it. `operations` is a contract slice. It
 holds the plan, operation-result, event, journal, interruption, recovery,
 refusal, install-selection, and `StepFailure` vocabulary that every layer above
-it speaks, and it imports nothing from the workspace.
+it speaks, and it imports only the `locations` and `settlement` slices below
+it, never workspace state or anything above.
 
 **No kind imports another kind, and no feature imports another feature.** What
 two kinds or two features share moves inward, into a kernel slice. Features

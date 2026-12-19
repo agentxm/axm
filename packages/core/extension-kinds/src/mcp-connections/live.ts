@@ -6,4 +6,4 @@
  * @packageDocumentation
  */
 
-export { McpServerManagerLive } from "./manager.js";
+export { McpConnectionManagerLive } from "./manager.js";

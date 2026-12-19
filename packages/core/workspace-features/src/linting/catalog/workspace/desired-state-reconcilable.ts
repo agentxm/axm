@@ -1,5 +1,6 @@
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
+import { SETTINGS_FILENAME } from "@agentxm/extension-model/unstable/workspace-files";
 import {
   formatConstraintContributors,
   formatDesiredIdentity,
@@ -29,14 +30,14 @@ export const desiredStateReconcilableRule: AdvisoryRule<WorkspaceRuleContext> = 
         ruleId: RULE_ID,
         severity: "error",
         message: `AXM could not determine which extensions pack '${pack}' provides.${observed}`,
-        location: { file: "axm.json" },
+        location: { file: SETTINGS_FILENAME },
       });
       const extensionFinding = (message: string): AdvisoryFinding => ({
         kind: "advisory",
         ruleId: RULE_ID,
         severity: "error",
         message,
-        location: { file: "axm.json" },
+        location: { file: SETTINGS_FILENAME },
       });
       const graphFindings = graph.success.problems.map((problem): AdvisoryFinding => {
         switch (problem.type) {
@@ -74,7 +75,7 @@ export const desiredStateReconcilableRule: AdvisoryRule<WorkspaceRuleContext> = 
           observation.status === "constraint-mismatch"
             ? `${canonicalObservationFactText(desired, observation)}; decision=reconcilable.`
             : `${canonicalObservationFactText(desired, observation)}.`,
-        location: { file: observation.path ?? "axm.json" },
+        location: { file: observation.path ?? SETTINGS_FILENAME },
       }));
       return [...graphFindings, ...observationFindings];
     }),

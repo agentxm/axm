@@ -22,6 +22,7 @@ import { renderNativeHookGroup } from "@agentxm/workspace-kernel/agent-adapters"
 import { manifestFilenameForType } from "@agentxm/extension-model/unstable/extensions/common";
 import { isLexicallyWithin, isNotFound } from "@agentxm/host-primitives";
 import { authoringRefused } from "../errors.js";
+import { INITIAL_EXTENSION_VERSION } from "../initial-version.js";
 
 export const NATIVE_HOOK_BUNDLE_CONFIG = "hooks.json";
 export const NATIVE_HOOK_BUNDLE_METADATA = "hook-bundle.json";
@@ -313,7 +314,7 @@ export const prepareNativeHookImport = Effect.fn("Hook.prepareNativeImport")(fun
       owner: args.target.owner,
       name: args.target.name,
       type: "hook",
-      version: "0.1.0",
+      version: INITIAL_EXTENSION_VERSION,
       description: `Imported native ${args.protocol} hooks`,
       implementations: [implementation],
       assets: files.map((file) => file.path),

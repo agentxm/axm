@@ -103,7 +103,7 @@ import {
 import {
   HookManager,
   KnowledgeManager,
-  McpServerManager,
+  McpConnectionManager,
   PackManager,
   RuleManager,
   SkillManager,
@@ -159,7 +159,7 @@ import {
   readProposedGraph,
   selectPackGraph,
 } from "@agentxm/extension-kinds/packs";
-import { planRuleInstall, type RuleInstallIntent } from "@agentxm/extension-kinds/instructions";
+import { planRuleInstall, type RuleInstallIntent } from "@agentxm/extension-kinds/rules";
 import {
   gitHostedSkillArtifactSource,
   planSkillInstall,
@@ -174,7 +174,7 @@ import {
   WORKSPACE_UPDATE_HELD_RELEASE_POLICY,
 } from "./atomicity.js";
 import { gitDeclarationContains } from "@agentxm/extension-model/unstable/sources/forge-grammar";
-import { AXM_SKILL_FQN } from "@agentxm/cli-maintenance/official-skill/domain";
+import { OFFICIAL_AXM_SKILL } from "@agentxm/extension-model/unstable/official-axm-skill";
 import { InstructionMaintenanceFailed } from "@agentxm/workspace-kernel/projection";
 
 export type WorkspaceUpdatableType = InstallableExtensionType;
@@ -232,7 +232,7 @@ type WorkspaceUpdateCollectorContext =
   | SourceHostProviders
   | HookManager
   | KnowledgeManager
-  | McpServerManager
+  | McpConnectionManager
   | PackManager
   | RuleManager
   | SkillManager
@@ -470,7 +470,7 @@ const matchesRequestedType = (
  * copy embedded in this executable.
  */
 const configuredNotFoundSuggestions = (target: string) =>
-  target === AXM_SKILL_FQN
+  target === OFFICIAL_AXM_SKILL.fqn
     ? [
         {
           description: "Recover with the bundled AXM skill",
@@ -478,7 +478,7 @@ const configuredNotFoundSuggestions = (target: string) =>
             command: ["skills", "install"],
             arguments: [
               recoverySwitch("--bundled", true),
-              recoveryPositional(publicRecoveryValue(AXM_SKILL_FQN)),
+              recoveryPositional(publicRecoveryValue(OFFICIAL_AXM_SKILL.fqn)),
             ],
           },
         },

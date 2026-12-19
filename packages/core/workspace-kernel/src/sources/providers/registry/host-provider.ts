@@ -8,6 +8,7 @@
  * @packageDocumentation
  */
 
+import { OFFICIAL_AXM_SKILL } from "@agentxm/extension-model/unstable/official-axm-skill";
 import { fromFileLocation, isNotFound } from "@agentxm/host-primitives";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
@@ -364,10 +365,10 @@ const findOfficialAxmSkill = Effect.fnUntraced(function* (
 ) {
   const owner = Option.getOrNull(Option.isSome(options.owner) ? options.owner : source.owner);
   if (
-    owner !== "@agentxm" ||
-    options.type !== "skill" ||
+    owner !== OFFICIAL_AXM_SKILL.owner ||
+    options.type !== OFFICIAL_AXM_SKILL.type ||
     options.names.length !== 1 ||
-    options.names[0] !== "axm"
+    options.names[0] !== OFFICIAL_AXM_SKILL.name
   ) {
     return Option.none<ReadonlyArray<ExtensionRef>>();
   }

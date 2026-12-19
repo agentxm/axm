@@ -10,8 +10,8 @@
  */
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
-import { AXM_SKILL_FQN } from "@agentxm/cli-maintenance/official-skill/domain";
-import { extensionTypeSentenceLabels } from "@agentxm/extension-model/unstable/extensions/common";
+import { OFFICIAL_AXM_SKILL } from "@agentxm/extension-model/unstable/official-axm-skill";
+import { workspaceSubjectNoun } from "@agentxm/extension-model/unstable/extensions/common";
 import { isWorkspaceSourceLocator } from "@agentxm/extension-model/unstable/sources/workspace";
 import {
   type DesiredExtensionNode,
@@ -37,7 +37,7 @@ const findingFor = (
   desired: DesiredExtensionNode,
   scope: WorkspaceRuleContext["subject"]["scope"],
 ): AdvisoryFinding => {
-  const label = extensionTypeSentenceLabels[desired.type];
+  const label = workspaceSubjectNoun(desired.type).singular;
   return {
     kind: "advisory",
     ruleId: RULE_ID,
@@ -62,7 +62,7 @@ export const configuredButNotInstalledRule: AdvisoryRule<WorkspaceRuleContext> =
         // Compatibility owns this finding when it can name the bundled recovery.
         if (
           desired.identity.authority === "bundled" &&
-          desired.identity.fqn === AXM_SKILL_FQN &&
+          desired.identity.fqn === OFFICIAL_AXM_SKILL.fqn &&
           context.officialAxmSkill !== undefined
         ) {
           const assessment = yield* Effect.result(context.officialAxmSkill);

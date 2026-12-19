@@ -1,3 +1,4 @@
+import { UNIVERSAL_SKILLS_DIR } from "@agentxm/extension-model/unstable/extensions/universal-skills-dir";
 import { readSkillDirectoryName } from "../workspace-state/index.js";
 /**
  * Read-only inventory of agent-native outputs and their ownership proofs.
@@ -362,7 +363,7 @@ const loadSkillOutputs = Effect.fnUntraced(function* (
   ).pipe(Effect.map((containers) => containers.flat()));
 
   const allSkillContainers = [
-    { path: path.join(args.workspaceRoot, ".agents/skills"), sharedPolicy: true },
+    { path: path.join(args.workspaceRoot, UNIVERSAL_SKILLS_DIR), sharedPolicy: true },
     ...skillContainers,
   ];
   const skillGroups = yield* groupContainers(

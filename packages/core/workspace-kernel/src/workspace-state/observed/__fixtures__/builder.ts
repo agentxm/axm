@@ -38,12 +38,12 @@ import * as PlatformError from "effect/PlatformError";
 import { stringify as stringifyTomlDocument } from "smol-toml";
 import YAML from "yaml";
 import { AGENT_DESCRIPTORS } from "@agentxm/extension-model/unstable/agents/registry";
-import type { ConfigurableAgentId } from "@agentxm/extension-model/unstable/agent-capabilities/identity";
+import { isConfigurableAgentId } from "@agentxm/extension-model/unstable/agent-capabilities/identity";
 import type { Settings } from "../../desired/settings/schema.js";
 import { makeAbsolutePath } from "@agentxm/extension-model/unstable/path-types";
 import { storedLockfileFixture } from "./decoders.js";
 import { emitLockfileToml } from "../../desired/lockfile/toml.js";
-import { LOCK_FILENAME } from "../../workspace/constants.js";
+import { LOCKFILE_NAME } from "@agentxm/extension-model/unstable/workspace-files";
 import { LOCKFILE_VERSION } from "../../desired/lockfile/schema.js";
 import { resolveProjectWorkspaceLayout } from "../../workspace/layout.js";
 
@@ -219,8 +219,7 @@ const validateRelativePath = (
  * still synthesize directories for hypothetical agents.
  */
 const resolveAgentContentRoot = (agentId: string): string => {
-  const isKnown = (id: string): id is ConfigurableAgentId => Object.hasOwn(AGENT_DESCRIPTORS, id);
-  if (!isKnown(agentId)) return `.${agentId}`;
+  if (!isConfigurableAgentId(agentId)) return `.${agentId}`;
   const descriptor = AGENT_DESCRIPTORS[agentId];
   const skillsDir = descriptor.skills?.locations.find(
     (location) => location.scope === "project" && location.role === "primary",
@@ -231,8 +230,7 @@ const resolveAgentContentRoot = (agentId: string): string => {
 };
 
 const resolveAgentSettingsRoot = (agentId: string): string => {
-  const isKnown = (id: string): id is ConfigurableAgentId => Object.hasOwn(AGENT_DESCRIPTORS, id);
-  if (!isKnown(agentId)) return `.${agentId}`;
+  if (!isConfigurableAgentId(agentId)) return `.${agentId}`;
   const descriptor = AGENT_DESCRIPTORS[agentId];
   if (typeof descriptor.rootDir === "string") return descriptor.rootDir;
   return resolveAgentContentRoot(agentId);
@@ -443,8 +441,8 @@ const writeScope = (
       options.scope === "project" ? join(scopeRoot, "axm.json") : join(stateRoot, "axm.json");
     const lockfilePath = options.includeLockfile
       ? options.scope === "project"
-        ? join(scopeRoot, LOCK_FILENAME)
-        : join(stateRoot, LOCK_FILENAME)
+        ? join(scopeRoot, LOCKFILE_NAME)
+        : join(stateRoot, LOCKFILE_NAME)
       : null;
     const mcpJsonPath = join(scopeRoot, ".mcp.json");
 

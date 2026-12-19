@@ -11,6 +11,7 @@
  * @packageDocumentation
  */
 
+import { OFFICIAL_AXM_SKILL } from "@agentxm/extension-model/unstable/official-axm-skill";
 import * as Context from "effect/Context";
 
 import type {
@@ -22,7 +23,9 @@ import type { ExtensionIndex } from "@agentxm/registry-protocol/unstable/registr
 
 /** The official AXM skill's CLI compatibility is only available in its package. */
 export const requiresAxmSkillProbe = (options: NamedRegistryFindOptions): boolean =>
-  options.type === "skill" && options.owner === "@agentxm" && options.name === "axm";
+  options.type === OFFICIAL_AXM_SKILL.type &&
+  options.owner === OFFICIAL_AXM_SKILL.owner &&
+  options.name === OFFICIAL_AXM_SKILL.name;
 
 /**
  * Decisions the registry provider delegates to the resolution policy.

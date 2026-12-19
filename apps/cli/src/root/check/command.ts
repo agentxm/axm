@@ -12,7 +12,7 @@ import {
   type LocalCheckRequest,
 } from "@agentxm/workspace-features/inspection";
 import { resolveUserHome } from "@agentxm/workspace-kernel/workspace-state";
-import { makeAppError } from "../../app-error/index.js";
+import { ExitCode, makeAppError } from "../../app-error/index.js";
 
 import { Verbosity } from "../../cli-flags/index.js";
 import { withArgvTracking } from "../../cli-runtime/index.js";
@@ -37,7 +37,10 @@ const handleLocalCheck = Effect.fn("Check.handle")(function* (request: LocalChec
       ),
       Effect.mapError(inspectionFailureToAppError),
     ),
-    (document) => ({ outcome: "completed", exitCode: document.verdict.ok ? 0 : 1 }),
+    (document) => ({
+      outcome: "completed",
+      exitCode: document.verdict.ok ? ExitCode.Success : ExitCode.Issues,
+    }),
   );
   const detailed = (yield* Verbosity).isAtLeast("verbose");
   const navigation = yield* inspectionNavigation(result.selection.requests, request.types);

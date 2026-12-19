@@ -69,6 +69,7 @@ export {
 
 // Failure translation
 export { registryErrorToProblem } from "./translate.js";
+export { webOriginForRegistry } from "./web-origin.js";
 export { captureRegistryErrorResponseBodies, mapRegistryFailure } from "./failure-mapping.js";
 export { retainedRegistryResponseBody } from "./response-body.js";
 

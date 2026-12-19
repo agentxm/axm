@@ -74,8 +74,8 @@ const corpus = (
   overrides: Partial<Parameters<typeof checkSpecificationCorpus>[0]> = {},
 ) =>
   checkSpecificationCorpus({
-    specifications: specifications.map((metadata) => ({
-      source: `specifications/${metadata.requirement}.spec.ts`,
+    specifications: specifications.map((metadata, index) => ({
+      source: `packages/core/example/src/install/rule-${index}.spec.ts`,
       metadata,
     })),
     localGoals,

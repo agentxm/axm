@@ -19,7 +19,7 @@ import { ProjectionParticipantsLive } from "@agentxm/workspace-kernel/reconcilia
 import {
   HookManagerLive,
   KnowledgeManagerLive,
-  McpServerManagerLive,
+  McpConnectionManagerLive,
   PackManagerLive,
   RuleManagerLive,
   SkillManagerLive,
@@ -161,7 +161,7 @@ describe("packs activation", () => {
       Layer.mergeAll(
         HookManagerLive,
         KnowledgeManagerLive,
-        McpServerManagerLive,
+        McpConnectionManagerLive,
         RuleManagerLive,
         SkillManagerLive,
         SubagentManagerLive,

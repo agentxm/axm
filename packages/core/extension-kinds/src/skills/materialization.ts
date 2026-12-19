@@ -8,6 +8,8 @@
  * @experimental This API is unstable and may change without notice.
  */
 
+import { AXM_SKILL_BUNDLED_PREVIEW_COMMAND } from "@agentxm/cli-maintenance/official-skill/domain";
+import { OFFICIAL_AXM_SKILL } from "@agentxm/extension-model/unstable/official-axm-skill";
 import * as FileSystem from "effect/FileSystem";
 import { fromFileLocation } from "@agentxm/host-primitives";
 import * as Path from "effect/Path";
@@ -409,7 +411,7 @@ export const inspectSkillAgentArtifact = (
         (receipt.value.source !== source && !(yield* wasPreviousSource(receipt.value.source)))
       ) {
         return yield* new SkillMaterializationFailed({
-          detail: `Preserved unowned skill artifact at ${agentSkillPath}${address.referentPath === undefined ? "" : ` (resolved target: ${address.referentPath})`}. No accepted source link or copy receipt proves ownership. Preserve the target content, then have its owner move this entry outside agent skill discovery directories without deleting its target. Review every other link to that target before retrying installation${args.sanitizedName === "axm" ? " with axm skills install @agentxm/skills/axm --bundled --preview (add --user for user scope)" : ""}. --replace-unrecorded does not authorize replacing this unowned artifact.`,
+          detail: `Preserved unowned skill artifact at ${agentSkillPath}${address.referentPath === undefined ? "" : ` (resolved target: ${address.referentPath})`}. No accepted source link or copy receipt proves ownership. Preserve the target content, then have its owner move this entry outside agent skill discovery directories without deleting its target. Review every other link to that target before retrying installation${args.sanitizedName === OFFICIAL_AXM_SKILL.name ? ` with ${AXM_SKILL_BUNDLED_PREVIEW_COMMAND} (add --user for user scope)` : ""}. --replace-unrecorded does not authorize replacing this unowned artifact.`,
           cause: undefined,
         });
       }

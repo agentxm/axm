@@ -1,6 +1,5 @@
 /** Official-skill compatibility rules, recovery outcomes, and recovery commands owned by CLI maintenance. */
 export {
-  AXM_SKILL_FQN,
   AXM_SKILL_CLI_VERSION_METADATA_KEY,
   AXM_SKILL_CLI_VERSION_RANGE_METADATA_KEY,
   type AxmSkillCompatibility,

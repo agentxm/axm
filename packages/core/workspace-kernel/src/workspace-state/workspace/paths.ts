@@ -3,7 +3,7 @@
 import type * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Path from "effect/Path";
-import { ACQUIRED_EXTENSIONS_DIR, LOCK_FILENAME, USER_WORKSPACE_DIRECTORY } from "./constants.js";
+import { ACQUIRED_EXTENSIONS_DIR, USER_WORKSPACE_DIRECTORY } from "./constants.js";
 import {
   AXM_DIR_NAME,
   resolveUserAxmHome as resolveHostUserAxmHome,
@@ -11,7 +11,10 @@ import {
   resolveUserHome as resolveHostUserHome,
 } from "@agentxm/host-primitives";
 import { makeAbsolutePath, type AbsolutePath } from "@agentxm/extension-model/unstable/path-types";
-import { SETTINGS_FILENAME } from "@agentxm/extension-model/unstable/workspace-files";
+import {
+  LOCKFILE_NAME,
+  SETTINGS_FILENAME,
+} from "@agentxm/extension-model/unstable/workspace-files";
 import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
 
 export { USER_WORKSPACE_DIRECTORY } from "./constants.js";
@@ -88,7 +91,7 @@ export const locateWorkspace = (
       baseDir,
       workspaceRoot,
       settingsPath: makeAbsolutePath(path, path.join(workspaceRoot, SETTINGS_FILENAME)),
-      lockPath: makeAbsolutePath(path, path.join(workspaceRoot, LOCK_FILENAME)),
+      lockPath: makeAbsolutePath(path, path.join(workspaceRoot, LOCKFILE_NAME)),
       acquiredRoot: makeAbsolutePath(path, path.join(workspaceRoot, ACQUIRED_EXTENSIONS_DIR)),
     };
   });

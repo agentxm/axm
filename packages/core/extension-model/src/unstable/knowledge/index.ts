@@ -21,7 +21,6 @@ export {
   parseConceptRef,
 } from "./concept-ref.js";
 export {
-  KNOWLEDGE_MANIFEST_SCHEMA_URL,
   KNOWLEDGE_SOURCE_DIR,
   type KnowledgeManifest,
   KnowledgeManifestSchema,

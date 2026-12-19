@@ -165,8 +165,8 @@ describe("HTTP registry transport", () => {
       };
       const current = registry.publishes[0]?.version;
       if (current === undefined) throw new Error("Expected initial Registry release");
-      registry.copyVersion(OWNER, "skills", "review", current, "0.0.2");
-      registry.yank(OWNER, "skills", "review", "0.0.2");
+      registry.copyVersion(OWNER, "skills", "review", current, "0.1.1");
+      registry.yank(OWNER, "skills", "review", "0.1.1");
       expect(await query()).toMatchObject({ items: [], count: 0 });
       const unchanged = await runCli(["update", "--preview", "--json"], {
         cwd: consumer.path,

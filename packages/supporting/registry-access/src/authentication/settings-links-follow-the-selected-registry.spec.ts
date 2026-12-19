@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { decodeHttpRegistryEndpointSync } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
+import { webOriginForRegistry } from "@agentxm/registry-client";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import { trustedPublisherSettingsUrl, workloadTokenUnavailable } from "./errors.js";
-import { webOriginForRegistry } from "./web-origin.js";
 
 export const specification = defineSpecification({
   requirement: "cli/authentication/settings-links-follow-the-selected-registry",

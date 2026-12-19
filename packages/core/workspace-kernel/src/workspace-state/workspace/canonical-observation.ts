@@ -1,3 +1,4 @@
+import { OFFICIAL_AXM_SKILL } from "@agentxm/extension-model/unstable/official-axm-skill";
 import {
   workspaceExtensionManifestCapture,
   observeWorkspaceSubagentPackage,
@@ -813,7 +814,7 @@ const observeCanonicalContent = ({
     }
     const parsed = read.success.raw;
     const expectedOwner = bundled
-      ? "@agentxm"
+      ? OFFICIAL_AXM_SKILL.owner
       : workspaceAuthored
         ? layout.owner
         : accepted?.identity.owner;

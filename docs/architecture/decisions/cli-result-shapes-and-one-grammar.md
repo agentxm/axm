@@ -13,11 +13,14 @@ depends-on:
 
 ## Amendment, December 2026
 
-The [Effect CLI amendment](cli-ledger-grammar-and-application-owned-prompts.md)
-supersedes the document tree, single painter, live frame and application-owned
-prompt mechanisms in this record. Feature-owned views, consistent wording,
-independent machine contracts and terminal review remain in force.
-The original rationale follows.
+The [CLI ledger grammar and Effect CLI prompts](cli-ledger-grammar-and-application-owned-prompts.md)
+decision supersedes the document tree, single painter, live frame, and
+application-owned prompt mechanisms this record builds on: results print as
+ordinary lines and prompts are Effect CLI prompts. The accepted choice below
+stands as amended. Result shapes, the shared grammar, and pure views the
+gallery covers remain in force. Its fifth point is superseded, together with
+the synchronized-output and taskbar-progress statements that follow from it in
+the rationale, alternatives, consequences, and reconsideration below.
 
 ## Context and forces
 
@@ -59,14 +62,15 @@ and checks without adding a framework.
    of its own, never a closure inside its handler, and
    `views-have-fixtures.test.ts` fails on a view module that no gallery fixture
    or sample imports unless it names why.
-5. **One synchronized write per update.** The `Frame` composes each update and
-   writes it once per stream; where it moves the cursor, the stderr bytes sit
+5. **Superseded: one synchronized write per update.** The amendment above
+   removes the live frame this point describes. The `Frame` composed each update and
+   wrote it once per stream; where it moved the cursor, the stderr bytes sat
    inside one DEC 2026 synchronized frame. Terminals known to draw OSC 9;4
-   show taskbar progress while the active region holds anything.
+   showed taskbar progress while the active region held anything.
 
 This record amends and does not supersede the
 [CLI output view model and terminal ownership](cli-output-view-model-and-terminal-ownership.md)
-and [CLI ledger grammar and application-owned prompts](cli-ledger-grammar-and-application-owned-prompts.md)
+and [CLI ledger grammar and Effect CLI prompts](cli-ledger-grammar-and-application-owned-prompts.md)
 decisions. [Terminal design](../commands/terminal-design.md) owns the rules
 themselves.
 

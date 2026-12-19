@@ -10,6 +10,7 @@ describe("commit history", () => {
     const tracker = ["A", "XM"].join("");
     const privateRepository = ["github.com", "agentxm", "agentxm-internal"].join("/");
     expect(commitHistoryFindings([commit(`Fix sync (${tracker}-12)`)])).toHaveLength(1);
+    expect(commitHistoryFindings([commit(`Fix sync x${tracker}-12y`)])).toHaveLength(1);
     expect(commitHistoryFindings([commit(`Fix sync\n\nSee ${privateRepository}`)])).toHaveLength(1);
     expect(commitHistoryFindings([commit("Upgrade the axm-cli package")])).toEqual([]);
   });

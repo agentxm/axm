@@ -73,7 +73,7 @@ dependency-cruiser slice-cycle rule, as recorded in
 **Narrow seams are named exactly, not by tier.**
 `@agentxm/extension-model` crosses the repository boundary as the shared
 kernel. `@agentxm/registry-protocol` is the CLI-owned representation of the
-public Registry HTTP contract and remains a narrow internal seam. Their
+public Registry HTTP contract, published in the CLI release cohort. Their
 constraints are written by `scope:` tag rather than by domain — the model may
 depend on nothing but itself and a fixed external budget (`effect`,
 `packageurl-js`, `semver`, `spdx-expression-parse`), and the protocol may depend

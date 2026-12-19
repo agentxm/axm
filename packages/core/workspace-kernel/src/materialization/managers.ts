@@ -214,7 +214,7 @@ export type McpConnectionInstallRequirements =
   | CodingAgentRepository
   | WorkspaceLocation;
 
-export interface McpServerManagerService
+export interface McpConnectionManagerService
   extends
     InstallMaterialization<
       McpServerExtensionRef,
@@ -268,9 +268,10 @@ export interface McpServerManagerService
   ) => Effect.Effect<JobStepResult, ExtensionManagerFailure, McpConnectionInstallRequirements>;
 }
 
-export class McpServerManager extends Context.Service<McpServerManager, McpServerManagerService>()(
-  "@agentxm/workspace-kernel/materialization/managers/McpServerManager",
-) {}
+export class McpConnectionManager extends Context.Service<
+  McpConnectionManager,
+  McpConnectionManagerService
+>()("@agentxm/workspace-kernel/materialization/managers/McpConnectionManager") {}
 
 export interface SubagentManagerService
   extends

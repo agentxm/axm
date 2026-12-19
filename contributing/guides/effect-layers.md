@@ -1,6 +1,6 @@
 ---
 status: active
-last-reviewed: 2026-10-29
+last-reviewed: 2026-12-19
 version: 0.4.0
 description: Consult when composing the AXM CLI runtime or providing command dependencies. Defines AXM-only entry-point and command-provision policy.
 depends-on:
@@ -23,8 +23,8 @@ composition only.
   signal handling, error routing, and graceful shutdown.
 - Treat `withRuntime` and, for workspace commands, `withWorkspace` as the
   sanctioned command edge. They resolve the selected directory and workspace,
-  compose invocation-scoped layers, and preserve the `AppError |
-PromptCancelled` boundary before `runCliMain`.
+  compose invocation-scoped layers, and preserve the `ExpectedCliError`
+  boundary before `runCliMain`.
 - Provide process-wide layers once at the `Command.run` / `Command.runWith`
   edge. Do not rebuild them in handlers.
 - Let deferred Plan steps retain their service requirements in `R`; provide
@@ -36,7 +36,7 @@ PromptCancelled` boundary before `runCliMain`.
 - Use `Command.provideSync` or `Command.provideEffect` for one service
   implementation. AXM uses `Command.provideSync` for command-argv tracking.
 - Validate individual values with Schema while constructing the layer. Use
-  `Config.mapOrFail` for rules spanning settings, returning a typed
+  `Config.mapEffect` for rules spanning settings, returning a typed
   `ConfigError`; do not use it to replace a value's owning schema.
 
 ```ts

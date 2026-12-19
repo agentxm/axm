@@ -11,18 +11,18 @@ import * as Path from "effect/Path";
 import { decodeExtensionNameSync } from "@agentxm/extension-model/unstable/extensions";
 import type { Handle } from "@agentxm/extension-model/unstable/extensions/handle";
 import {
-  KNOWLEDGE_MANIFEST_SCHEMA_URL,
   KNOWLEDGE_SOURCE_DIR,
   type KnowledgeManifest,
 } from "@agentxm/extension-model/unstable/knowledge";
-import { decodeVersionSync } from "@agentxm/extension-model/unstable/version-constraints";
+import { INITIAL_EXTENSION_VERSION } from "../../initial-version.js";
 
 import { manifestText, stageFileAt, type AuthoredScaffold } from "./scaffold.js";
-import { manifestFilenameForType } from "@agentxm/extension-model/unstable/extensions/common";
+import {
+  manifestFilenameForType,
+  manifestSchemaUrlForType,
+} from "@agentxm/extension-model/unstable/extensions/common";
 
 const BUNDLE_INDEX = `${KNOWLEDGE_SOURCE_DIR}/index.md`;
-const INITIAL_VERSION = decodeVersionSync("0.1.0");
-
 export const knowledgeScaffold = (args: {
   readonly name: string;
   readonly owner: Handle;
@@ -30,10 +30,10 @@ export const knowledgeScaffold = (args: {
 }): AuthoredScaffold => {
   const name = decodeExtensionNameSync(args.name);
   const manifest: KnowledgeManifest = {
-    $schema: KNOWLEDGE_MANIFEST_SCHEMA_URL,
+    $schema: manifestSchemaUrlForType("knowledge"),
     owner: args.owner,
     name,
-    version: INITIAL_VERSION,
+    version: INITIAL_EXTENSION_VERSION,
     type: "knowledge",
     format: { name: "okf", version: "0.2" },
     bundleRoot: KNOWLEDGE_SOURCE_DIR,
@@ -41,7 +41,6 @@ export const knowledgeScaffold = (args: {
   };
   return {
     subject: "Knowledge bundle",
-    version: INITIAL_VERSION,
     contentFiles: [manifestFilenameForType("knowledge"), BUNDLE_INDEX],
     entryFile: BUNDLE_INDEX,
     populate: (stagingPath) =>

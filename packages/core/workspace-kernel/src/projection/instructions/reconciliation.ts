@@ -5,8 +5,8 @@ import { NativeEntryRemoval } from "../../locations/index.js";
  * whether AXM may write at all, the transaction-scoped transition that
  * reconciles every alias, and the removal that turns management off.
  *
- * These facts live in the projection capability because Rules, Hooks, and
- * Knowledge all contribute to the canonical instruction file. Every writer
+ * These facts live in the projection capability because Rules and Knowledge
+ * both contribute to the canonical instruction file. Every writer
  * reconciles the aliases after its shared region changes.
  *
  * @experimental This API is unstable and may change without notice.

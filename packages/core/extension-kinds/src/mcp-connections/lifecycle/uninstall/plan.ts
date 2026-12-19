@@ -19,7 +19,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 
-import { McpServerManager } from "@agentxm/workspace-kernel/materialization";
+import { McpConnectionManager } from "@agentxm/workspace-kernel/materialization";
 import { mcpServerArtifact, mcpSourceTarget } from "../../artifact.js";
 import {
   buildUninstallOperation,
@@ -51,15 +51,15 @@ export const planMcpServerUninstall: (
 ) => Effect.Effect<
   Plan<InstallStepRequirements>,
   OperationRefused,
-  InstallStepRequirements | McpServerManager | FileSystem.FileSystem | Path.Path
+  InstallStepRequirements | McpConnectionManager | FileSystem.FileSystem | Path.Path
 > = Effect.fnUntraced(function* (intent: McpServerUninstallIntent) {
   const location = yield* WorkspaceLocation;
   const lockfile = yield* LockfileReader;
-  const mcpServerManager = yield* McpServerManager;
+  const mcpConnectionManager = yield* McpConnectionManager;
   const retentionPolicy = makeWorkspaceRetentionPolicy(kernelFailureToStepFailure);
 
   const steps = intent.targets.map((target): PlannedJobStep<InstallStepRequirements> => {
-    const step = buildUninstallOperation(mcpServerManager, retentionPolicy, {
+    const step = buildUninstallOperation(mcpConnectionManager, retentionPolicy, {
       toStepFailure: kernelFailureToStepFailure,
       target,
       buildArtifact: ({ settlement, unmaterialization }) =>

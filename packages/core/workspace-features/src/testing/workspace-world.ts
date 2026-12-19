@@ -35,7 +35,7 @@ import {
 import {
   HookManagerLive,
   KnowledgeManagerLive,
-  McpServerManagerLive,
+  McpConnectionManagerLive,
   PackManagerLive,
   RuleManagerLive,
   SkillManagerLive,
@@ -254,7 +254,7 @@ export const withKindManagers = <A, E, R>(services: Layer.Layer<A, E, R>) => {
   );
   return Layer.provideMerge(
     PackManagerLive,
-    Layer.provideMerge(McpServerManagerLive, leafManagers),
+    Layer.provideMerge(McpConnectionManagerLive, leafManagers),
   );
 };
 

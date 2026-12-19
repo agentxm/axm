@@ -26,6 +26,13 @@ Externally owned standards and schemas remain authoritative for their own
 definitions; a specification owns AXM's local adoption, applicability, and
 deviations.
 
+The dotspec sources (`specs/`, `<project>/specs/`) and their generated
+`specification/` reports are a placeholder for a future migration of functional
+specifications. They do not yet own requirements or boundaries: `*.spec.ts`
+remains the requirements authority, and the
+[package architecture](../package-architecture.md) owns package and component
+boundaries.
+
 ## Context
 
 Before this decision, requirements authority was split among prose records,

@@ -38,14 +38,6 @@ const displayTarget = (location: NativeConfigReadLocation): string =>
       ? `~/.config/${location.path}`
       : `~/${location.path}`;
 
-// Mirrors SuggestedActionSchema's runnable-command check: a description that
-// embeds `axm ` anywhere is rejected unless it carries a `cmd`, so an example
-// containing one can never be inlined, not just one that starts with it.
-const looksLikeRunnableAxmCommand = (example: string): boolean => /`?axm\s/.test(example);
-
-const descriptionExample = (example: string | undefined): string | undefined =>
-  example === undefined || looksLikeRunnableAxmCommand(example) ? undefined : example;
-
 /**
  * Build one permission suggestion per cataloged agent with permissions data.
  */
@@ -82,7 +74,6 @@ export const buildPermissionSuggestions = (
           return [];
         const example =
           "grammar" in permissions.native ? permissions.native.grammar?.example : undefined;
-        const inlineExample = descriptionExample(example);
         const docUrl = permissions.native.sources[0];
 
         const destination = permissions.axm.writer?.grants["shell"]?.destination;
@@ -98,7 +89,7 @@ export const buildPermissionSuggestions = (
                   ? `Allow AXM in ${agent.name} with \`${example}\``
                   : `Configure ${agent.name} to allow AXM without per-call prompts`
                 : `Allow AXM in ${agent.name} by adding ${
-                    inlineExample === undefined ? "a permission rule " : `\`${inlineExample}\` `
+                    example === undefined ? "a permission rule " : `\`${example}\` `
                   }to \`${displayTarget(target)}\``;
 
         return docUrl === undefined ? [{ description }] : [{ description, url: docUrl }];

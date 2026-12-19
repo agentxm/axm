@@ -260,7 +260,7 @@ Git secret detection has its own fresh `axm:scan-secrets` target and required CI
 host job, including documentation-only changes. It scans HEAD history, staged
 content, and tracked working changes. `axm:test:secret-scanning` proves native
 detection and the required CI failure behavior without package builds. These
-checks stay independent of the source/artifact container workflow.
+checks stay independent of the source and artifact verification jobs.
 [Gitleaks operations](../../devops/tools/gitleaks.md) owns installation, exact
 historical exceptions, diagnostic handling, and limits.
 
@@ -459,8 +459,8 @@ initializes. Allure's native reporter otherwise appends files, which would let N
 cache results from earlier invocations alongside current tests. Configuration
 discovery does not remove results; sibling suites keep their own output ownership.
 
-The `*:report` host workflows start with an empty generated `test-results`
-directory. Nx then restores selected cached suite outputs or executes their
+The `ci:workspace:report` host workflow starts with an empty generated
+`test-results` directory. Nx then restores selected cached suite outputs or executes their
 targets. [Allure's native `run` command](https://allurereport.org/docs/v3/generate-report/)
 collects those outputs, generates the report even when verification fails, and
 preserves the command's failure status. Clearing outputs is necessary because
@@ -524,19 +524,46 @@ input-bound cache reuse. `verify:integration:source` in `package.json` owns the
 check inventory. The [integration runbook](../../devops/runbooks/integrate-changes.md)
 owns handoff, applicable runtime evidence, failure recovery, and GitHub controls.
 
+The local integration gate and the proposed-change gate deliberately differ.
+The local gate verifies source and affected E2E on the integrating workstation;
+hosted CI adds registry-backed audit, packed-artifact, and version-plan evidence.
+`verify:pr` reproduces the hosted source, artifact, and E2E phases locally, not
+every hosted job.
+
+| Check                                     | `verify:integration` (pre-push to main) | `verify:pr` (local reproduction) | Hosted proposed-change CI                                | Why the gates differ                                                                   |
+| ----------------------------------------- | --------------------------------------- | -------------------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `check:commit-history`                    | Yes                                     | No                               | `commit-history` job                                     | A host boundary over the pushed range, not part of the source workflow                 |
+| `axm:scan-secrets`                        | Yes                                     | No                               | `secrets` job, with `axm:test:secret-scanning`           | Independent of source selection; CI scans every change in its own job                  |
+| `format:check:affected`                   | Yes                                     | Yes                              | `verify-pr-preflight`                                    | Same check                                                                             |
+| `verify:clean`                            | Yes                                     | Yes                              | `verify-pr-preflight`                                    | Same check                                                                             |
+| `axm lint --staged --strict` (source CLI) | Yes                                     | No                               | No; only `axm:lint-bundled-skill` runs                   | Local-only today                                                                       |
+| `verify:affected`                         | Yes                                     | Yes                              | `verify-pr` source partitions                            | Same checks; CI partitions and shards them                                             |
+| `axm:audit:dependencies`                  | No                                      | Yes                              | `verify-pr-preflight`                                    | Registry-backed advisory evidence; CI is its detection point                           |
+| `axm:audit:report`                        | No                                      | No                               | `verify-pr-preflight`, nonblocking                       | Hosted-only report                                                                     |
+| `release:plan:check`                      | No                                      | No                               | `verify-pr-preflight`, skipped for release preparation   | Hosted-only today                                                                      |
+| `axm:verify-artifacts`                    | No                                      | Yes                              | `verify-pr` remaining-projects partition                 | The local gate is source-only and does not pack artifacts                              |
+| Affected E2E (`test:e2e:affected`)        | Yes                                     | Yes                              | `verify-pr` for other projects; `verify-e2e` for the CLI | Same selection locally; CI splits CLI E2E into its own shards when the change needs it |
+
+`axm:lint-bundled-skill` is an affected target inside `verify:affected`, so it
+runs in all three; the hosted `extension-lint` job additionally runs it when
+the classifier selects it. Classifier-selected host jobs for workflow security,
+the specification verdict, documentation patch integrity, and native platforms
+have no local-gate counterpart. Changing a cell changes `package.json` or
+[CI](../../.github/workflows/ci.yml) and this table together.
+
 ## Entrypoints and host adapters
 
 Root scripts are limited to same-intent aliases, bounded composites, bootstrap
 launchers, and host adapters. These boundaries are intentional:
 
-| Boundary                                           | Reason                                                                                                                          |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `axm` and `axm:local`                              | Launch the source CLI, optionally against an external workspace                                                                 |
-| `classify:ci`, `resolve:release-source`            | Run before workspace dependencies exist; their host jobs lower `verifyDepsBeforeRun` to `warn` only for these source-only tasks |
-| `test:spec`                                        | Resolve an exact subject, then invoke the target that owns the evidence                                                         |
-| `*:report` through `scripts/with-allure-report.sh` | Generate evidence even when the preceding gate fails; an Nx dependent would be skipped                                          |
-| `verify:integration`                               | Verify the exact Git candidate and remote base before updating main                                                             |
-| release workflow platform steps                    | Hold credentials, GitHub release state, and platform matrices outside Nx                                                        |
+| Boundary                                                      | Reason                                                                                                                          |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `axm` and `axm:local`                                         | Launch the source CLI, optionally against an external workspace                                                                 |
+| `classify:ci`, `resolve:release-source`                       | Run before workspace dependencies exist; their host jobs lower `verifyDepsBeforeRun` to `warn` only for these source-only tasks |
+| `test:spec`                                                   | Resolve an exact subject, then invoke the target that owns the evidence                                                         |
+| `ci:workspace:report` through `scripts/with-allure-report.sh` | Generate evidence even when the preceding gate fails; an Nx dependent would be skipped                                          |
+| `verify:integration`                                          | Verify the exact Git candidate and remote base before updating main                                                             |
+| release workflow platform steps                               | Hold credentials, GitHub release state, and platform matrices outside Nx                                                        |
 
 Automation invokes targets directly unless it needs one of these host
 semantics. Direct Vitest, TypeScript, ESLint, Prettier, or Bun invocation is not
@@ -573,8 +600,16 @@ artifacts; installed and published consumers retain the artifact boundary.
 
 ## Enforcement
 
-`check:ci-toolchain` verifies toolchain pins and the workflow, Nx, and E2E target
-contracts that must hold on every change. Repository tooling tests verify hooks,
+`check:ci-toolchain` verifies the contracts that must hold on every change:
+the pnpm pin agrees across `mise.toml`, `packageManager`, and the pnpm on
+`PATH`; every `engines.node` declares one floor, with the `mise.toml` Node pin
+on that major line at or above it and the catalog `@types/node` on the same
+major; the publish verifier jobs take Node, pnpm, and Bun from the release
+toolchain; the pnpm workspace supply-chain policy and its exceptions match the
+lockfile; proposed-change jobs keep their preflight, cache, audit, and
+release-plan wiring; the sharded hosted source steps select exactly the
+`verify:affected` and `verify:workspace` targets; and every component of the
+E2E aggregate runs exclusively and has a partition in the CI matrix. Repository tooling tests verify hooks,
 release helpers, source hygiene, the source export invariant, explicit
 dependency preparation, the root `verify:*` compositions, and caller
 relationships: every root script is invoked by a workflow, hook,

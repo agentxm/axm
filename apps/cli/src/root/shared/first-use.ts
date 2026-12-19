@@ -24,6 +24,7 @@ import {
 } from "@agentxm/extension-model/unstable/agent-capabilities/identity";
 import type { AbsolutePath } from "@agentxm/extension-model/unstable/path-types";
 import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
+import { SETTINGS_FILENAME } from "@agentxm/extension-model/unstable/workspace-files";
 import {
   SetupWorkspace,
   WorkspaceInitializationCancelled,
@@ -117,7 +118,7 @@ export const observeFirstInstallAgents = (scope: WorkspaceScope, projectRoot?: A
     const path = yield* Path.Path;
     const project = projectRoot ?? (yield* ExecutionDirectory).path;
     const root = scope === "user" ? yield* resolveUserWorkspaceRoot() : project;
-    const settingsPath = path.join(root, "axm.json");
+    const settingsPath = path.join(root, SETTINGS_FILENAME);
     const exists = yield* fs.exists(settingsPath).pipe(
       Effect.mapError((cause) =>
         makeAppError({

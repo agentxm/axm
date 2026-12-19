@@ -9,6 +9,7 @@ import {
   jsonRegistryResponse,
   makeRemotePublishWorld,
   registryProblem,
+  remotePublicationRegistry,
   remoteRequest,
   runPublish,
 } from "../test-helpers.js";
@@ -65,7 +66,7 @@ describe("Publication owner validation", () => {
         expect(failure.suggestions).toEqual([
           {
             description: "Create the organization in AgentXM before publishing.",
-            url: "https://agentxm.ai/orgs/new",
+            url: `${remotePublicationRegistry}/orgs/new`,
           },
         ]);
         expect(world.requests.map((request) => new URL(request.url).pathname).sort()).toEqual([

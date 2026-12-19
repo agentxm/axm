@@ -179,7 +179,7 @@ const nativeAuthority = (
     event.holder &&
     names.includes("axm.native.file-lock") &&
     names.some(
-      (name) => name === "axm.subagent.apply" || name === "McpServerManager.materializeRemoval",
+      (name) => name === "axm.subagent.apply" || name === "McpConnectionManager.materializeRemoval",
     ) &&
     /readFile(?:Sync)?$/u.test(event.operation)
   ) {

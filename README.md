@@ -95,14 +95,14 @@ Support varies by agent and extension type.
 
 <!-- axm:extension-types-table -->
 
-| Type                | What it is                                                                   | Governing standard                                                                                          |
-| ------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| **Skills**          | Package reusable agent skills with SKILL.md metadata and instructions.       | [Agent Skills](https://agentskills.io)                                                                      |
-| **MCP Extensions**  | Supply Model Context Protocol connection definitions for agents.             | [Model Context Protocol](https://modelcontextprotocol.io)                                                   |
-| **Subagents**       | Install specialized agent profiles into an agent's native subagent system.   | —                                                                                                           |
-| **Rules**           | Sync instruction files and distribute rule extensions that inject into them. | [AGENTS.md](https://agents.md)                                                                              |
-| **Hook extensions** | Install lifecycle hook extensions into an agent's native hook system.        | —                                                                                                           |
-| **Knowledge**       | Package portable Open Knowledge Format concept bundles.                      | [Open Knowledge Format 0.2](https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md) |
+| Type                | What it is                                                                 | Governing standard                                                                                          |
+| ------------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| **Skills**          | Package reusable agent skills with SKILL.md metadata and instructions.     | [Agent Skills](https://agentskills.io)                                                                      |
+| **MCP Extensions**  | Supply Model Context Protocol connection definitions for agents.           | [Model Context Protocol](https://modelcontextprotocol.io)                                                   |
+| **Subagents**       | Install specialized agent profiles into an agent's native subagent system. | —                                                                                                           |
+| **Rules**           | Distribute reusable rules that AXM injects into agent instruction files.   | [AGENTS.md](https://agents.md)                                                                              |
+| **Hook extensions** | Install lifecycle hook extensions into an agent's native hook system.      | —                                                                                                           |
+| **Knowledge**       | Package portable Open Knowledge Format concept bundles.                    | [Open Knowledge Format 0.2](https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md) |
 
 <!-- /axm:extension-types-table -->
 
@@ -158,3 +158,8 @@ schema and a function to identify the document kind.
 
 [FSL-1.1-MIT](https://github.com/agentxm/axm/blob/main/LICENSE) © 2025–2026 AgentXM, Inc.
 Each version converts to the MIT license after two years.
+
+Extension packages under `skills/`, `packs/`, and `knowledge/` carry the license
+declared in each package manifest. The `agent-extension-engineering` skill and
+pack are MIT, its knowledge bundle is CC-BY-4.0, and the `seq-search-and-query`
+skill is Apache-2.0.

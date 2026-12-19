@@ -49,7 +49,7 @@ import {
 import { WorkspaceReadTest } from "@agentxm/workspace-kernel/workspace-state/testing";
 import { type InstallMcpServerOperation } from "@agentxm/workspace-kernel/materialization";
 import { installMcpServer } from "./install-operation.js";
-import { McpServerManagerLive } from "../manager.js";
+import { McpConnectionManagerLive } from "../manager.js";
 
 // -----------------------------------------------------------------------------
 // Helpers
@@ -141,7 +141,7 @@ const withServices = (
   };
 
   return Layer.provideMerge(
-    McpServerManagerLive,
+    McpConnectionManagerLive,
     Layer.mergeAll(
       Layer.mergeAll(
         Layer.provideMerge(RegistryTransportTest(OfflineHttpClient), NativePlatformTest),

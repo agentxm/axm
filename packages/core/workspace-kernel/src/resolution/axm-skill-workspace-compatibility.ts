@@ -1,3 +1,4 @@
+import { OFFICIAL_AXM_SKILL } from "@agentxm/extension-model/unstable/official-axm-skill";
 import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
 import {
   publicRecoveryValue,
@@ -19,7 +20,6 @@ import type {
 } from "../workspace-state/index.js";
 import { readManifestJsonSyntax, readSkillMd } from "@agentxm/extension-content";
 import {
-  AXM_SKILL_FQN,
   type AxmSkillCompatibility,
   type AxmSkillCompatibilityCandidate,
   type AxmSkillSourceAuthority,
@@ -36,7 +36,7 @@ export const restoreBundledAxmSkill = (scope: WorkspaceScope): FailureSuggestedA
     arguments: [
       ...(scope === "user" ? [recoveryOption("--scope", publicRecoveryValue(scope))] : []),
       recoverySwitch("--bundled", true),
-      recoveryPositional(publicRecoveryValue(AXM_SKILL_FQN)),
+      recoveryPositional(publicRecoveryValue(OFFICIAL_AXM_SKILL.fqn)),
     ],
   },
 });
@@ -93,7 +93,9 @@ const officialAuthority = (
     case "registry":
     case "bundled":
     case "workspace":
-      return identity.fqn === AXM_SKILL_FQN ? Option.some(identity.authority) : Option.none();
+      return identity.fqn === OFFICIAL_AXM_SKILL.fqn
+        ? Option.some(identity.authority)
+        : Option.none();
     case "http":
     case "git":
     case "path":
@@ -134,7 +136,7 @@ const sourceFor = (
   const version = installedVersion === null ? "" : `@${installedVersion}`;
   switch (selected.authority) {
     case "bundled":
-      return `bundled:${AXM_SKILL_FQN}${version}`;
+      return `bundled:${OFFICIAL_AXM_SKILL.fqn}${version}`;
     case "workspace":
       return "workspace";
     case "registry":
@@ -146,7 +148,7 @@ const evaluate = (
   policy: AxmSkillCompatibilityPolicyService,
   candidate: AxmSkillCompatibilityCandidate | null,
 ): Effect.Effect<AxmSkillCompatibility> => {
-  const result = policy.evaluate({ fqn: AXM_SKILL_FQN, candidate });
+  const result = policy.evaluate({ fqn: OFFICIAL_AXM_SKILL.fqn, candidate });
   return result === null
     ? Effect.die("AXM compatibility policy did not evaluate the official AXM skill")
     : Effect.succeed(result);

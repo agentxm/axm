@@ -8,6 +8,12 @@
 
 import * as Schema from "effect/Schema";
 
+/**
+ * The categories a self-update failure uses, a subset of the application's
+ * error codes. This policy layer may not import their owner, so the
+ * application's conversion is where a category outside that set fails to
+ * compile.
+ */
 const UpgradeFailureCategory = Schema.Literals([
   "validation",
   "rate_limit",
@@ -18,6 +24,10 @@ const UpgradeFailureCategory = Schema.Literals([
   "timeout",
 ]);
 
+/**
+ * The suggested-action shape this capability writes itself. The application's
+ * conversion checks it against the envelope's own suggestion type.
+ */
 const CarriedSuggestedActionSchema = Schema.Struct({
   description: Schema.String,
   cmd: Schema.optional(Schema.String),

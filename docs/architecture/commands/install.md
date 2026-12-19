@@ -101,7 +101,8 @@ reinstalls. CLI telemetry consumes these facts without owning settlement.
 ## Specifications
 
 The `cli/install/*` specifications own install's binding obligations — recorded
-intent and realized state (`cli/install/direct-intent-recorded-and-realized`),
+intent and realized state (`cli/install/records-direct-intent`,
+`cli/install/realizes-for-every-configured-agent`),
 pure preview (`cli/install/preview-is-pure`), idempotence
 (`cli/install/reinstall-is-idempotent`), preservation of unrelated and unowned
 state (`cli/install/preserves-unrelated-and-unowned-state`), parity between

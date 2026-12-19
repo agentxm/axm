@@ -1,7 +1,7 @@
 {
   "name": "@agentxm/extension-kinds",
   "version": "0.0.1",
-  "description": "AXM extension kinds: skill, subagent, MCP connection, hook, instruction, Knowledge, and pack managers, plans, and errors for the axm CLI. Unstable and unsupported \u2014 use the axm.sh CLI.",
+  "description": "AXM extension kinds: skill, subagent, MCP connection, hook, rule, Knowledge, and pack managers, plans, and errors for the axm CLI. Unstable and unsupported \u2014 use the axm.sh CLI.",
   "type": "module",
   "license": "FSL-1.1-MIT",
   "homepage": "https://axm.sh",
@@ -36,10 +36,10 @@
       "axm-source": "./src/hooks/index.ts",
       "default": "./dist/src/hooks/index.js"
     },
-    "./instructions": {
-      "types": "./dist/src/instructions/index.d.ts",
-      "axm-source": "./src/instructions/index.ts",
-      "default": "./dist/src/instructions/index.js"
+    "./rules": {
+      "types": "./dist/src/rules/index.d.ts",
+      "axm-source": "./src/rules/index.ts",
+      "default": "./dist/src/rules/index.js"
     },
     "./knowledge": {
       "types": "./dist/src/knowledge/index.d.ts",

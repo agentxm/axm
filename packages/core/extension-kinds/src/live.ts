@@ -8,9 +8,9 @@
 
 import * as Layer from "effect/Layer";
 import { HookManagerLive } from "./hooks/live.js";
-import { RuleManagerLive } from "./instructions/live.js";
+import { RuleManagerLive } from "./rules/live.js";
 import { KnowledgeManagerLive } from "./knowledge/live.js";
-import { McpServerManagerLive } from "./mcp-connections/live.js";
+import { McpConnectionManagerLive } from "./mcp-connections/live.js";
 import { PackManagerLive } from "./packs/live.js";
 import { SkillManagerLive } from "./skills/live.js";
 import { SubagentManagerLive } from "./subagents/live.js";
@@ -18,7 +18,7 @@ import { SubagentManagerLive } from "./subagents/live.js";
 export {
   HookManagerLive,
   KnowledgeManagerLive,
-  McpServerManagerLive,
+  McpConnectionManagerLive,
   PackManagerLive,
   RuleManagerLive,
   SkillManagerLive,
@@ -35,7 +35,7 @@ export const ExtensionKindsLive = Layer.provideMerge(
   Layer.mergeAll(
     RuleManagerLive,
     HookManagerLive,
-    McpServerManagerLive,
+    McpConnectionManagerLive,
     SkillManagerLive,
     SubagentManagerLive,
     KnowledgeManagerLive,

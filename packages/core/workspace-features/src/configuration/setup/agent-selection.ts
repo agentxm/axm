@@ -60,12 +60,6 @@ export interface SetupAgentSelection {
   readonly candidates: ReadonlyArray<SetupAgentCandidate>;
 }
 
-const isKnownAgentId = (id: string): id is ConfigurableAgentId =>
-  Object.hasOwn(AGENT_DESCRIPTORS, id);
-
-export const isKnownConfigurableAgentId = (id: string): id is ConfigurableAgentId =>
-  isKnownAgentId(id) && isConfigurableAgentId(id);
-
 const allAgentDescriptors = (
   preferredIds: ReadonlyArray<string>,
 ): ReadonlyArray<AgentDescriptor> => {
@@ -73,7 +67,7 @@ const allAgentDescriptors = (
   // suggestion name the same agent — so the offer is ordered by first
   // mention and carries each agent once.
   const preferred = [...new Set(preferredIds)].flatMap((id) =>
-    isKnownConfigurableAgentId(id) ? [AGENT_DESCRIPTORS[id]] : [],
+    isConfigurableAgentId(id) ? [AGENT_DESCRIPTORS[id]] : [],
   );
   const preferredSet = new Set(preferred.map((agent) => agent.id));
   const remaining = Object.values(AGENT_DESCRIPTORS).filter(
@@ -135,7 +129,7 @@ const setupAgentCandidates = (args: {
   ];
 
   return [...new Set(relevantIds)].flatMap((id) => {
-    if (!isKnownConfigurableAgentId(id)) return [];
+    if (!isConfigurableAgentId(id)) return [];
     const agent = AGENT_DESCRIPTORS[id];
     const detection = detectionsById.get(id);
     const projectDetected = detection?.project ?? false;
@@ -180,7 +174,7 @@ export const selectSetupAgents = (args: {
     const interaction = yield* Effect.serviceOption(WorkspaceInitializationInteraction);
     const requested = args.options.agents;
     if (requested !== undefined && requested.length > 0) {
-      const unrecognized = requested.filter((id) => !isKnownConfigurableAgentId(id));
+      const unrecognized = requested.filter((id) => !isConfigurableAgentId(id));
       if (unrecognized.length > 0) {
         const label = unrecognized.length === 1 ? "agent" : "agents";
         return yield* configurationRefused({
@@ -218,7 +212,7 @@ export const selectSetupAgents = (args: {
     );
     if (requested !== undefined && requested.length > 0) {
       const selected = requested.flatMap((id) =>
-        isKnownConfigurableAgentId(id) ? [AGENT_DESCRIPTORS[id]] : [],
+        isConfigurableAgentId(id) ? [AGENT_DESCRIPTORS[id]] : [],
       );
       return {
         selectedAgents: selected,
@@ -251,7 +245,7 @@ export const selectSetupAgents = (args: {
     const defaultIds = [...new Set(configuredIds.length > 0 ? configuredIds : suggestedIds)];
     if (nonInteractive || args.options.yes === true || args.options.preview === true) {
       const selectedAgents = defaultIds.flatMap((id) =>
-        isKnownConfigurableAgentId(id) ? [AGENT_DESCRIPTORS[id]] : [],
+        isConfigurableAgentId(id) ? [AGENT_DESCRIPTORS[id]] : [],
       );
       return {
         selectedAgents,
@@ -276,7 +270,7 @@ export const selectSetupAgents = (args: {
         })
       : yield* SELECT_AGENTS_PROMPT_MISSING;
     const selectedAgents = selectedIds.flatMap((id) =>
-      isKnownConfigurableAgentId(id) ? [AGENT_DESCRIPTORS[id]] : [],
+      isConfigurableAgentId(id) ? [AGENT_DESCRIPTORS[id]] : [],
     );
     return {
       selectedAgents,

@@ -1,19 +1,20 @@
 /** Diagnostic matrix: real compiled CLI and Toxiproxy, synthetic local Registry. */
 import * as os from "node:os";
 import { createHash } from "node:crypto";
-import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as FileSystem from "effect/FileSystem";
-import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as path from "node:path";
 import * as Data from "effect/Data";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as Effect from "effect/Effect";
+import * as ChildProcess from "effect/process/ChildProcess";
 import * as Schema from "effect/Schema";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { makeFileRegistry } from "@agentxm/registry-client/testing";
 import { resolveAxmCacheRootPure } from "@agentxm/host-primitives";
 import { controlNetwork } from "../scripts/registry-network/control.js";
+import { runVerificationCommand } from "../scripts/verification-process.js";
 import { startLifecycleRegistry } from "./lifecycle-registry.js";
 import { hostResourceSnapshot, runObservedProcess } from "./observability-process.js";
 
@@ -67,12 +68,14 @@ const program = Effect.gen(function* () {
   fs.mkdirSync(path.dirname(output), { recursive: true });
   fs.mkdirSync(`${output}.receipts`, { recursive: true });
   const samples: unknown[] = [];
+  const git = (...args: ReadonlyArray<string>) =>
+    runVerificationCommand(ChildProcess.make("git", args)).pipe(Effect.map(({ stdout }) => stdout));
   const provenance = {
     schemaVersion: 1,
     binary,
     binarySha256: createHash("sha256").update(fs.readFileSync(binary)).digest("hex"),
-    sourceRevision: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
-    sourceStatus: execFileSync("git", ["status", "--porcelain"], { encoding: "utf8" }),
+    sourceRevision: (yield* git("rev-parse", "HEAD")).trim(),
+    sourceStatus: yield* git("status", "--porcelain"),
     host: { platform: os.platform(), arch: os.arch(), release: os.release() },
     repetitions,
     sizes,
@@ -333,5 +336,5 @@ const program = Effect.gen(function* () {
   );
 });
 NodeRuntime.runMain(
-  program.pipe(Effect.scoped, Effect.provide([NodeFileSystem.layer, FetchHttpClient.layer])),
+  program.pipe(Effect.scoped, Effect.provide([NodeServices.layer, FetchHttpClient.layer])),
 );

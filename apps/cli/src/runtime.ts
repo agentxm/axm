@@ -105,6 +105,7 @@ import { decodeRegistryEndpointSync } from "@agentxm/extension-model/unstable/ex
 import { detectCallerAgent } from "./telemetry/caller-agent.js";
 import { resolveTelemetryMode, type TelemetryClientOptions } from "./telemetry/index.js";
 import {
+  BUILT_IN_REGISTRY_NAME,
   selectRegistry,
   type WorkspaceStateOptions,
   type SourceHostConfig,
@@ -445,7 +446,11 @@ const makeRuntimeLoggerLayer = Layer.unwrap(
 );
 
 const builtInRegistrySources: ReadonlyArray<SourceHostConfig> = [
-  { name: "agentxm", type: "registry", location: decodeRegistryEndpointSync(AGENTXM_REGISTRY_URL) },
+  {
+    name: BUILT_IN_REGISTRY_NAME,
+    type: "registry",
+    location: decodeRegistryEndpointSync(AGENTXM_REGISTRY_URL),
+  },
 ];
 
 /**

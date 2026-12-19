@@ -59,9 +59,16 @@ const workspaceSourcePrefixes: readonly string[] = [
   "specifications/",
 ];
 const workspaceSourceFiles: readonly string[] = ["README.md"];
+// Dotspec Markdown states no accepted requirement and feeds no executable
+// target, so the component sources inside projects are documentation, like the
+// root source under `specs/` and the generated reports under `specification/`.
+// The locations match the version plan exemption in `nx.json`.
+const isDotspecSourcePath = (path: string) =>
+  /^(?:apps\/[^/]+|packages\/[^/]+\/[^/]+)\/specs\/[^/]+\.component\.spec\.md$/u.test(path);
 const isWorkspaceSourcePath = (path: string) =>
-  workspaceSourcePrefixes.some((prefix) => path.startsWith(prefix)) ||
-  workspaceSourceFiles.includes(path);
+  !isDotspecSourcePath(path) &&
+  (workspaceSourcePrefixes.some((prefix) => path.startsWith(prefix)) ||
+    workspaceSourceFiles.includes(path));
 const isDocumentationOnlyPath = (path: string) =>
   isDocumentationPath(path) && !isAgentInstructionPath(path) && !isWorkspaceSourcePath(path);
 const isWorkflowPath = (path: string) => path.startsWith(".github/");
@@ -77,10 +84,11 @@ const isCiExecutionPath = (path: string) =>
   path === "scripts/classify-ci-changes.test.ts" ||
   path === "scripts/release-identity.ts";
 const isCliRuntimePath = (path: string) =>
-  path.startsWith("apps/cli/") ||
-  path.startsWith("apps/cli-e2e/") ||
-  path.startsWith("packages/") ||
-  path.startsWith("skills/");
+  !isDotspecSourcePath(path) &&
+  (path.startsWith("apps/cli/") ||
+    path.startsWith("apps/cli-e2e/") ||
+    path.startsWith("packages/") ||
+    path.startsWith("skills/"));
 export const knownRootFiles: readonly string[] = [
   ".gitleaks.toml",
   ".gitleaksignore",

@@ -245,9 +245,10 @@ displacing a live owner. Normal settlement removes active metadata; an empty
 stable runtime directory may remain.
 
 Coordination requires a writable operating-system account home shared by the
-participating processes. Bun executables resolve that home through the OS account
-service: `getent` on Linux, `dscacheutil` on macOS, and PowerShell's .NET user-profile
-lookup on Windows. An unavailable or invalid account lookup refuses mutation;
+participating processes. Under Node, AXM reads that home from the account
+database. A Bun executable re-executes its own binary with `HOME` and
+`USERPROFILE` cleared, so the runtime's operating-system lookup answers instead
+of the environment. An unavailable or invalid account lookup refuses mutation;
 environment-selected home paths cannot substitute for account identity.
 Coordination excludes separate accounts, hosts, or containers
 without that shared namespace, and does not detect historical claims by
@@ -257,8 +258,8 @@ observes a conflict with another writer, the validation and restoration rules
 below govern the outcome.
 
 Under the lock, AXM revalidates every material authoritative input and target
-preimage used by the plan. A stale plan performs no writes, and `--force` cannot
-bypass the check (the executable specification
+preimage used by the plan. A stale plan performs no writes, and no override flag
+bypasses the check (the executable specification
 `cli/force-bypasses-only-named-policies` in the
 [specification catalog](../../../specifications/catalog.md) owns the force
 boundary).

@@ -81,10 +81,7 @@ import {
   planPackUninstall,
   type PackUninstallRequirements,
 } from "@agentxm/extension-kinds/packs";
-import {
-  parseRuleUninstallRequest,
-  planRuleUninstall,
-} from "@agentxm/extension-kinds/instructions";
+import { parseRuleUninstallRequest, planRuleUninstall } from "@agentxm/extension-kinds/rules";
 import { parseSkillUninstallRequest, planSkillUninstall } from "@agentxm/extension-kinds/skills";
 import {
   parseSubagentUninstallRequest,

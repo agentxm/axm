@@ -54,14 +54,14 @@
     "@agentxm/registry-protocol": "workspace:^",
     "@napi-rs/keyring": "^2.1.1",
     "effect": "catalog:",
-    "proper-lockfile": "^4.1.2"
+    "proper-lockfile": "catalog:"
   },
   "devDependencies": {
     "@agentxm/specification-metadata": "workspace:^",
     "@agentxm/test-reporting": "workspace:*",
     "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
-    "@types/proper-lockfile": "^4.1.4",
+    "@types/proper-lockfile": "catalog:",
     "@typescript/native": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

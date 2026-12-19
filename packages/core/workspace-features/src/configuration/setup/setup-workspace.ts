@@ -1,5 +1,6 @@
+import { OFFICIAL_AXM_SKILL } from "@agentxm/extension-model/unstable/official-axm-skill";
 import type { NativeEntryRemoval } from "@agentxm/workspace-kernel/locations";
-import type { PlannedSkillEntries } from "./skill-targets.js";
+import { bundledSkillDisplayPath, type PlannedSkillEntries } from "./skill-targets.js";
 import { observeSetupOutputConcerns, setupOutputConcernMessage } from "./output-concerns.js";
 import type { NativeOutputConcern } from "@agentxm/workspace-kernel/projection";
 /**
@@ -34,11 +35,14 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
 import { AGENT_DESCRIPTORS } from "@agentxm/extension-model/unstable/agents/registry";
-import type { ConfigurableAgentId } from "@agentxm/extension-model/unstable/agent-capabilities/identity";
+import { isConfigurableAgentId } from "@agentxm/extension-model/unstable/agent-capabilities/identity";
 import type { AbsolutePath } from "@agentxm/extension-model/unstable/path-types";
 import { ExtensionTypeSchema } from "@agentxm/extension-model/unstable/extensions";
 import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
-import { SETTINGS_FILENAME } from "@agentxm/extension-model/unstable/workspace-files";
+import {
+  LOCKFILE_NAME,
+  SETTINGS_FILENAME,
+} from "@agentxm/extension-model/unstable/workspace-files";
 import { isGitManaged } from "@agentxm/workspace-kernel/locations";
 import {
   CodingAgentRepository,
@@ -46,10 +50,7 @@ import {
 } from "@agentxm/workspace-kernel/projection";
 import { ArtifactChangeSchema, type OperationRefused } from "@agentxm/workspace-kernel/operations";
 import {
-  BUNDLED_SKILL_OWNER,
   captureNativeDirectoryInputs,
-  LOCK_FILENAME,
-  acquiredDisplayPath,
   locateWorkspace,
   resolveUserHome,
   scanAllSubagentFiles,
@@ -511,7 +512,7 @@ const previewOrApplySetupWorkspace = <BundledSkillError = never, BundledSkillReq
       nativeRoot: candidate.nativeRoot,
       nativeRoots: candidate.nativeRoots,
       settingsPath: candidate.settingsPath,
-      lockPath: path.join(path.dirname(candidate.settingsPath), LOCK_FILENAME),
+      lockPath: path.join(path.dirname(candidate.settingsPath), LOCKFILE_NAME),
     });
     // The transaction reads the settings again under its lock, so a change
     // made before the lock is taken is never overwritten.
@@ -534,9 +535,6 @@ const previewOrApplySetupWorkspace = <BundledSkillError = never, BundledSkillReq
 // -----------------------------------------------------------------------------
 // report
 // -----------------------------------------------------------------------------
-
-const isKnownAgentId = (id: string): id is ConfigurableAgentId =>
-  Object.hasOwn(AGENT_DESCRIPTORS, id);
 
 const stepStatus = (
   status: SetupStatus,
@@ -567,9 +565,6 @@ const previewAgentDefault = (
   }
   return "choice-required";
 };
-
-const bundledSkillDisplayPath = (scope: WorkspaceScope): string =>
-  acquiredDisplayPath(scope, `registry.agentxm.ai/${BUNDLED_SKILL_OWNER}/skills/axm`);
 
 /** Every failure describing the settled setup can surface. */
 type SetupReportFailure =
@@ -627,11 +622,11 @@ const reportSetupWorkspace = (
     const scopeSupport = setupScopeSupport(scopeAgentIds, scope);
     const agents = [
       ...agentIds.flatMap((id) =>
-        isKnownAgentId(id)
+        isConfigurableAgentId(id)
           ? [{ id: AGENT_DESCRIPTORS[id].id, name: AGENT_DESCRIPTORS[id].name }]
           : [],
       ),
-      ...agentIds.filter((id) => !isKnownAgentId(id)).map((id) => ({ id, name: id })),
+      ...agentIds.filter((id) => !isConfigurableAgentId(id)).map((id) => ({ id, name: id })),
     ];
     const settingsPath = scope === "user" ? location.settingsPath : SETTINGS_FILENAME;
     const instructionsValue = settings.instructionFiles;
@@ -798,7 +793,7 @@ const reportSetupWorkspace = (
     if (request.bundledSkill.installed || (resolvedStatus === "preview" && !completing)) {
       const change = artifactChange(skillTargets);
       steps.push({
-        label: "@agentxm/skills/axm",
+        label: OFFICIAL_AXM_SKILL.fqn,
         status: stepStatus(resolvedStatus, skillTargets),
         message: skillTargets.some((target) => target.action === "blocked")
           ? "A bundled skill target is not owned by AXM"

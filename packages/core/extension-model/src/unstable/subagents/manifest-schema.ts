@@ -7,13 +7,6 @@ import {
   NonPackManifestFields,
 } from "../extensions/common.js";
 
-/**
- * URL for the subagent manifest JSON Schema.
- *
- * @experimental This API is unstable and may change without notice.
- */
-export const MANIFEST_SCHEMA_URL = "https://axm.sh/schemas/subagent.schema.json";
-
 /** A contained, portable package file reference, never a URL or host path. */
 export const SubagentSourcePathSchema = Schema.String.check(
   Schema.isPattern(/^(?!\/)(?!.*(?:^|\/)\.{1,2}(?:\/|$))(?!.*\/\/)[^\\\p{Cc}:]+$/u),

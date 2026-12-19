@@ -16,10 +16,13 @@ owns dependency, reachability, and realization semantics.
 
 ## Responsibilities
 
-`packs add` is a narrow authored-manifest add-or-update operation. A dependency
-is a fully qualified registry extension name with an explicit version
-constraint. Supplying a new constraint explicitly authorizes replacing the old
-declaration.
+`packs add` is a narrow authored-manifest add-or-update operation. It selects
+versioned extensions the workspace already manages, by full identity or by an
+unambiguous name or name pattern, and refuses an ambiguous or unmatched
+selection without editing the pack. The command takes no version constraint:
+each selected member is recorded under its fully qualified name with a lower
+bound at its accepted installed version, or at its manifest version when the
+member is workspace authored.
 
 `packs remove` removes an authored dependency declaration. Both commands edit
 authored intent only. Direct editing of an authored pack manifest remains a
@@ -47,7 +50,8 @@ requirements.
 ## Specifications
 
 Pack obligations live with the `cli/packs/*` specifications — authored pack
-membership growth (`cli/packs/authored-packs-expand-membership`) and pack-route
+membership growth (`cli/packs/new/records-workspace-authorship`,
+`cli/packs/add/records-member-as-pack-dependency`) and pack-route
 reachability (`cli/uninstall/removes-direct-route-and-recomputes-reachability`).
 The [specification catalog](../../../specifications/catalog.md) resolves each
 identity to its owning project and file.

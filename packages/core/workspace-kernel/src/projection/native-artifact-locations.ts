@@ -1,4 +1,5 @@
 /** Reader and policy facts for native artifacts whose writer established ownership. */
+import { UNIVERSAL_SKILLS_DIR } from "@agentxm/extension-model/unstable/extensions/universal-skills-dir";
 import * as Effect from "effect/Effect";
 import * as Path from "effect/Path";
 import * as Option from "effect/Option";
@@ -54,7 +55,7 @@ const nativeArtifactReferents = (
   },
 ) => [
   ...args.readers.map((reader) => reader.location.path),
-  ...(args.sharedSkillPolicy ? [path.join(args.workspaceRoot, ".agents/skills")] : []),
+  ...(args.sharedSkillPolicy ? [path.join(args.workspaceRoot, UNIVERSAL_SKILLS_DIR)] : []),
   ...args.sourcePaths,
 ];
 
@@ -138,7 +139,7 @@ export const nativeArtifactLocationOutcomes = (args: {
         }),
       }));
     const shared = args.sharedSkillPolicy
-      ? yield* locations.referent(path.join(args.workspaceRoot, ".agents/skills"))
+      ? yield* locations.referent(path.join(args.workspaceRoot, UNIVERSAL_SKILLS_DIR))
       : undefined;
     const readers = yield* Effect.forEach(declaredReaders, (reader) =>
       locations.referent(reader.location.path).pipe(

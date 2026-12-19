@@ -10,6 +10,7 @@ import type {
   AgentSubagentsDescriptor,
 } from "../agents/types.js";
 import { PER_AGENT_EXTENSION_TYPES, type PerAgentType } from "../extensions/common.js";
+import { UNIVERSAL_SKILLS_DIR } from "../extensions/universal-skills-dir.js";
 import { AGENTS } from "./catalog.js";
 import { isConfigurableAgentId, type ConfigurableAgentId } from "./identity.js";
 import { LEAF_EXTENSION_TYPES, type LeafExtensionType } from "../extension-types/schema.js";
@@ -176,7 +177,7 @@ const deriveRootDir = (agent: Agent): string | undefined =>
  * @experimental
  */
 export const deriveSkillConvention = (directory: string): "universal" | "vendor" =>
-  directory === ".agents/skills" || directory.startsWith(".agents/skills/")
+  directory === UNIVERSAL_SKILLS_DIR || directory.startsWith(`${UNIVERSAL_SKILLS_DIR}/`)
     ? "universal"
     : "vendor";
 

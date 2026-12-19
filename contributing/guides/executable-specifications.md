@@ -24,8 +24,10 @@ obligation.
 Colocate specifications with the source they govern, within an authored
 project's source root. Discovery uses the Nx graph. The owning project runs its
 specifications and ordinary tests together through `test`; `apps/cli-e2e` owns
-process, binary, and installation evidence through `e2e`. No central
-specification project or shared application harness exists.
+process, binary, and installation evidence through `e2e`. The repository root
+project owns repository-wide process, release, and privacy obligations under
+`scripts/`. No central specification project or shared application harness
+exists.
 
 | File             | Meaning                                                  |
 | ---------------- | -------------------------------------------------------- |
@@ -55,6 +57,8 @@ catalog can read it without executing tests.
   behavior, Programmatic interfaces, and Supporting system behavior. Native
   test names carry the reportable scenarios beneath each requirement.
 - Declare lineage, assumptions, open questions, and evidence limitations.
+  Lineage (`derivedFrom`, `supersedes`) is a historical provenance record: an
+  entry names the identity or path as it was and need not resolve to a live one.
   Manual or review-only evidence remains unverified until established.
 - Boundary execution and static checks bind to the same requirement identity;
   they do not establish a second requirement.
@@ -71,8 +75,7 @@ limitations, and bind additional process or installation evidence separately.
 Within the owning project, import the subject through its public root or slice
 entry by relative path. Import other packages by package name and their declared
 entries; test support from another package uses its `./testing` or
-`./<slice>/testing` export. Owner-local fixtures stay unpublished. CLI adapter
-specifications use `axm.sh/runtime` for its automation contract.
+`./<slice>/testing` export. Owner-local fixtures stay unpublished.
 
 ## Catalog, results, and changes
 
@@ -96,7 +99,10 @@ absorbs; do not repeat it in the ledger. Explain other removals in
 `specifications/disposition-ledger.json` with `requirement`, `disposition`, and
 `basis`, using `engineering-policy`, `converted-to-test`, or `retired`. Use
 `superseded-by`, which also names `successor`, only for a supersession the
-successor does not declare. Unexplained removals remain visible in the verdict.
+successor does not declare. An `engineering-policy` entry may add `enforcement`:
+semicolon-separated pointers, each starting with the repository path that now
+enforces the policy; `scripts/disposition-ledger.test.ts` requires every such
+path to exist. Unexplained removals remain visible in the verdict.
 Reports and pull requests include the rendered specification impact, including
 the computed `No requirement contract changes.` result when applicable.
 

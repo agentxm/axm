@@ -51,7 +51,7 @@ releases or exempt explicitly identified extensions. A satisfying accepted
 resolution remains stable until durable intent requires a different result or
 `update` expresses intent to advance it.
 
-A release-age exemption establishes eligibility. Preparation matches that
+A release-age exception establishes eligibility. Preparation matches that
 decision to the exact package and release selected by each final closure
 and checks whether the workspace already accepts it. A new selection can
 be proposed during review. Only a surviving commit that admits it warrants
@@ -200,7 +200,7 @@ approval contract.
 
 Behavior tests prove default-Registry precedence, reserved names, changed
 Registry endpoints, Git locator normalization, constraint enforcement,
-release-age defaults and exemptions, stable accepted resolution, explicit
+release-age defaults and exceptions, stable accepted resolution, explicit
 update and source-switch advancement, secret exclusion, and independence among
 Registry configuration, desired state, lock state, and observed content.
 

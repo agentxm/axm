@@ -14,8 +14,11 @@ import {
   decodeHttpRegistryEndpointSync,
   type HttpRegistryEndpoint,
 } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
-import { webOriginForRegistry } from "./web-origin.js";
-import { isRegistryClientFailure, type RegistryClientFailure } from "@agentxm/registry-client";
+import {
+  isRegistryClientFailure,
+  webOriginForRegistry,
+  type RegistryClientFailure,
+} from "@agentxm/registry-client";
 import type { SuggestedAction } from "@agentxm/registry-protocol/unstable/suggested-action";
 
 /** Every category a registry-access failure can carry. Identical strings to the CLI error codes. */

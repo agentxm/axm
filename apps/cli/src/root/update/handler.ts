@@ -17,7 +17,7 @@ import {
   contextForResolution,
   type UpdateCandidate,
 } from "@agentxm/workspace-features/lifecycle";
-import { AXM_SKILL_FQN } from "@agentxm/cli-maintenance/official-skill/domain";
+import { OFFICIAL_AXM_SKILL } from "@agentxm/extension-model/unstable/official-axm-skill";
 import {
   ReleaseAgePosture,
   type TargetedUpdatePublicContext,
@@ -137,7 +137,7 @@ export const blockerSuggestions = (
             command: ["skills", "install"],
             arguments: [
               recoverySwitch("--bundled", true),
-              recoveryPositional(publicRecoveryValue(AXM_SKILL_FQN)),
+              recoveryPositional(publicRecoveryValue(OFFICIAL_AXM_SKILL.fqn)),
             ],
           },
         },

@@ -8,6 +8,13 @@ import { describe, expect, it } from "@effect/vitest";
 
 import { defineSpecification } from "@agentxm/specification-metadata";
 
+import {
+  PRIVATE_CONTEXT_MARKERS,
+  TRACKER_IDENTIFIER_PATTERN,
+  TRACKER_PREFIX,
+  trackerIdentifiers,
+} from "./private-context-lib.js";
+
 export const specification = defineSpecification({
   requirement: "system/process/public-artifacts-protect-private-context",
   title: "Repository-authored content and history reference no private coordination context",
@@ -29,20 +36,6 @@ export const specification = defineSpecification({
 });
 
 const repoRoot = path.resolve(fileURLToPath(new URL(".", import.meta.url)), "..");
-
-/**
- * Markers whose appearance in tracked public content would leak private
- * coordination context: the private tracker workspace and the private
- * platform repository. Joined at runtime so this specification never matches
- * itself.
- */
-const PRIVATE_CONTEXT_MARKERS = [
-  ["linear.app", "agentxm"].join("/"),
-  ["github.com", "agentxm", "agentxm-internal"].join("/"),
-];
-
-const TRACKER_PREFIX = ["A", "XM"].join("");
-const TRACKER_IDENTIFIER = new RegExp(`${TRACKER_PREFIX}-[0-9]+`, "g");
 
 /**
  * Exact references that predate this guard. Changelog entries preserve their
@@ -129,7 +122,7 @@ describe("Private context stays out of public artifacts", () => {
               findings.push(`${file}: ${marker}`);
             }
           }
-          for (const identifier of content.match(TRACKER_IDENTIFIER) ?? []) {
+          for (const identifier of trackerIdentifiers(content)) {
             const finding = `${file}:${identifier}`;
             if (!EXISTING_TRACKED_IDENTIFIERS.has(finding)) findings.push(finding);
           }
@@ -148,7 +141,7 @@ describe("Private context stays out of public artifacts", () => {
           "log",
           "--no-notes",
           "--extended-regexp",
-          `--grep=${TRACKER_IDENTIFIER.source}`,
+          `--grep=${TRACKER_IDENTIFIER_PATTERN}`,
           "--format=%H",
           "HEAD",
           "--not",

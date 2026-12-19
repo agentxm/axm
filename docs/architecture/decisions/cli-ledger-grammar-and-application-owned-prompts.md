@@ -1,7 +1,7 @@
 ---
 type: Decision
 status: stable
-description: Effect CLI owns prompts and help. One transient activity line and width-aware results preserve scrollback. The amendment supersedes the original application-owned interaction model.
+description: Effect CLI owns prompts and help. One transient activity line and width-aware results preserve scrollback. The original application-owned interaction model is superseded.
 depends-on:
   - ./cli-output-view-model-and-terminal-ownership.md
   - ./cli-live-event-contract.md
@@ -9,9 +9,12 @@ depends-on:
   - ../commands/interaction.md
 ---
 
-# CLI ledger grammar and application-owned prompts
+# CLI ledger grammar and Effect CLI prompts
 
-## Amendment, December 2026
+## Accepted choice
+
+This choice was accepted in December 2026 and replaces the application-owned
+interaction model this record first adopted.
 
 Use Effect CLI for command descriptions, help layout, terminal capabilities,
 display width and prompts. Use Effect Stdio and Terminal for output and input.
@@ -28,7 +31,7 @@ human success and reserve celebration for setup and publishing. Use the feature'
 human view or a schema-backed machine document.
 
 This change supersedes the custom document tree, Screen service, live frame
-and question reducers described below. They duplicated work the installed
+and question reducers of the [original decision](#superseded-original-decision). They duplicated work the installed
 Effect release now handles. AXM retains its own result layouts, per-stream
 policy, acknowledged delivery, approval decisions and external waits. These
 concerns follow from the command and delivery contracts.
@@ -42,9 +45,32 @@ along with evidence for scrollback, cancellation and stream separation.
 
 [Terminal design](../commands/terminal-design.md) and
 [Interaction](../commands/interaction.md) describe the current behavior.
-The original decision follows for context.
 
-## Context and forces
+## Amendment: preserve the accumulating transcript
+
+Maintainer acceptance of output continuity replaces the earlier live-ledger
+window, including its policy of retaining settled rows only while they fit.
+Height limits apply to current activity and controls. They no longer decide
+which previously reported outcomes remain visible. Phase milestones and
+exceptions are appended as work advances; the final result remains a complete
+independent document on stdout.
+
+Existing lifecycle events remain the shared source for human narration, machine
+output, and telemetry. No additional mode or event bus is introduced.
+
+The executable specification `cli/output-preserves-committed-history`
+supersedes `cli/live-progress-retains-settled-units`. Channel, machine,
+credential, review, failure, and recovery obligations retain their own
+specification authorities.
+
+## Superseded: original decision
+
+Superseded by the [accepted choice](#accepted-choice) above. The sections below
+record the original application-owned model for context only; where they
+describe a `Doc` tree, a painter, a `Screen` service, a live frame, or prompt
+reducers, they do not describe the CLI.
+
+### Original context and forces
 
 The typed `Doc` tree, the one painter, the `Screen` and its live frame, and the
 lifecycle event stream gave AXM one output architecture, but not one visual
@@ -65,7 +91,7 @@ The grammar must keep features free of terminal concerns, keep machine output
 a separate schema-backed projection, keep the painter replaceable, read the
 same at forty and two hundred columns, and survive resize.
 
-## Accepted choice
+### Original choice
 
 Human output speaks one grammar with three parts.
 
@@ -100,7 +126,7 @@ Ink remains deferred. Its reconsideration clause asked for evidence that a
 component renderer would reduce prompt complexity; reducers painted through
 the existing painter reduce it without one.
 
-This record amends and does not supersede
+This record amended and did not supersede
 [CLI output view model and terminal ownership](cli-output-view-model-and-terminal-ownership.md)
 and the [CLI live-event contract](cli-live-event-contract.md). The specifics
 live with their owners: [Terminal design](../commands/terminal-design.md) owns
@@ -113,7 +139,7 @@ Accepting authority: maintainer approval of the terminal grammar redesign.
 Existing executable specifications continue to own observable obligations;
 new obligations land as specifications with the changes that implement them.
 
-## Rationale
+### Original rationale
 
 The accepted architecture already had the right seams. A grammar expressed as
 node vocabulary and painter constants holds everywhere the painter runs,
@@ -127,7 +153,7 @@ were already reducers wrapped in string rendering, so the move deletes code
 rather than adding a framework. Committing review and instructions before their controls lets a gate or
 external-action wait interrupt work without replacing its context.
 
-## Material alternatives
+### Original material alternatives
 
 - **Keep Effect prompt widgets and restyle around them.** The widgets cannot
   take the gutter, ASCII policy, or answer-line collapse, and their line-count
@@ -136,13 +162,13 @@ external-action wait interrupt work without replacing its context.
   scene, but would make feature views depend on one framework and duplicate
   the painter's width and glyph rules. Rejected for now.
 - **Use the full ledger as the live progress region.** Rejected by the
-  transcript amendment below: bounded folding and final repainting break
+  transcript amendment above: bounded folding and final repainting break
   continuity even when they share a visual grammar.
 - **Own raw terminal mode directly.** Effect's scoped terminal input already
   sets and restores raw mode and decodes keys; owning it adds risk without
   capability. Rejected.
 
-## Consequences
+### Original consequences
 
 Positive:
 
@@ -161,23 +187,3 @@ Negative:
   the pseudo-terminal harness runs only on POSIX; and
 - terminal resize requires conservative handling of uncertain cursor geometry,
   with emulator and real PTY evidence beyond still snapshots.
-
-## Amendment: preserve the accumulating transcript
-
-Maintainer acceptance of output continuity replaces the earlier live-ledger
-window, including its policy of retaining settled rows only while they fit.
-Height limits apply to current activity and controls. They no longer decide
-which previously reported outcomes remain visible. Phase milestones and
-exceptions are appended as work advances; the final result remains a complete
-independent document on stdout.
-
-The implementation removes plan injection into the frame, the live ledger's
-window and fold rules, and implicit required-action detection. Screen selects
-a scoped owner; Frame serializes the active tail and durable writes. Existing
-lifecycle events remain the shared source for human narration, machine output,
-and telemetry. No additional mode or event bus is introduced.
-
-The executable specification `cli/output-preserves-committed-history`
-supersedes `cli/live-progress-retains-settled-units`. Channel, machine,
-credential, review, failure, and recovery obligations retain their own
-specification authorities.

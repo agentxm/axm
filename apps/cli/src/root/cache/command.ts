@@ -9,6 +9,7 @@ import { makeUserArchiveCache } from "@agentxm/registry-client";
 import { withRuntime } from "../../runtime.js";
 import { observeUnit } from "@agentxm/workspace-kernel/operations";
 import { withLiveOperation } from "../../operation-lifecycle.js";
+import { ExitCode } from "../../app-error/index.js";
 import {
   directWriteCapabilities,
   groupCapabilities,
@@ -52,7 +53,7 @@ const handleCacheVerify = Effect.fn("Cache.verify")(function* () {
     observeUnit({ id: "verify", label: "cached archives" }, cache.verify()),
     (result) => ({
       outcome: result.corruptRemoved === 0 ? "no-op" : "applied",
-      exitCode: 0,
+      exitCode: ExitCode.Success,
     }),
   );
   yield* emitResult(result, CacheVerifyOutputSchema, () => cacheVerifyDoc(result));
@@ -65,7 +66,7 @@ const handleCachePrune = Effect.fn("Cache.prune")(function* () {
     observeUnit({ id: "prune", label: "expired and excess archives" }, cache.prune()),
     (result) => ({
       outcome: result.removed === 0 ? "no-op" : "applied",
-      exitCode: 0,
+      exitCode: ExitCode.Success,
     }),
   );
   yield* emitResult(result, CachePruneOutputSchema, () => cachePruneDoc(result));

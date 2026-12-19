@@ -13,7 +13,7 @@ import {
   type UninstallMaterialization,
   HookManager,
   KnowledgeManager,
-  McpServerManager,
+  McpConnectionManager,
   RuleManager,
   SkillManager,
   SubagentManager,
@@ -28,7 +28,12 @@ export type PackMemberTarget = Exclude<ExtensionTarget, PackExtensionTarget>;
 
 /** The managers that withdraw each kind of Pack member. */
 export type PackMemberManagers =
-  SkillManager | SubagentManager | McpServerManager | RuleManager | HookManager | KnowledgeManager;
+  | SkillManager
+  | SubagentManager
+  | McpConnectionManager
+  | RuleManager
+  | HookManager
+  | KnowledgeManager;
 
 /** How a withdrawal reports itself as a member row of its closure. */
 export interface MemberWithdrawalReport {
@@ -113,7 +118,7 @@ export const exclusiveMemberWithdrawal = Effect.fnUntraced(function* (
     case "subagent":
       return withdraw(target, yield* SubagentManager);
     case "mcp-server":
-      return withdraw(target, yield* McpServerManager);
+      return withdraw(target, yield* McpConnectionManager);
     case "rule":
       return withdraw(target, yield* RuleManager);
     case "hook":

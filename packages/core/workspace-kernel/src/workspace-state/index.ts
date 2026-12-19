@@ -111,7 +111,7 @@ export {
 } from "./workspace/retained-packages.js";
 
 // Extension path and identity vocabulary
-export { ACQUIRED_EXTENSIONS_DIR, LOCK_FILENAME } from "./workspace/constants.js";
+export { ACQUIRED_EXTENSIONS_DIR } from "./workspace/constants.js";
 export {
   observeInstallRoot,
   type InstallRootInventory,
@@ -120,7 +120,6 @@ export {
 export {
   acquiredExtensionDisplayPath,
   acquiredPackageRelativePath,
-  BUNDLED_SKILL_OWNER,
   bundledSkillCanonicalRoot,
   computeExtensionPathsForLayout,
 } from "./workspace/extension-paths.js";

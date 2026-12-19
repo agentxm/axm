@@ -1,7 +1,7 @@
 import { fileRegistryPackagePath } from "../testing/install-world.js";
 import * as Schema from "effect/Schema";
+import { LOCKFILE_NAME } from "@agentxm/extension-model/unstable/workspace-files";
 import {
-  LOCK_FILENAME,
   LOCKFILE_VERSION,
   LockfileSchema,
   parseLockfileToml,
@@ -60,7 +60,7 @@ const SKILL = "reaccepted";
 
 /** Remove the workspace lockfile, leaving desired state as the only record. */
 const removeLockfile = (workspace: SyncFixture): string => {
-  const lockPath = nodePath.join(workspace.root, LOCK_FILENAME);
+  const lockPath = nodePath.join(workspace.root, LOCKFILE_NAME);
   fs.rmSync(lockPath, { force: true });
   return lockPath;
 };

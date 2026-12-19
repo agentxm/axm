@@ -42,6 +42,7 @@ import {
   loginSuccessSuggestions,
 } from "./view.js";
 import { withLiveOperation } from "../../operation-lifecycle.js";
+import { ExitCode } from "../../app-error/index.js";
 import type { ResultVerdict } from "../../cli-runtime/result-completion.js";
 
 export const LoginNoOpResultSchema = Schema.Struct({
@@ -59,7 +60,7 @@ const loginCompletion = (outcome: LoginOutcome): ResultVerdict => ({
       : outcome._tag === "SignedIn"
         ? "applied"
         : "no-op",
-  exitCode: outcome._tag === "PendingApproval" ? 13 : 0,
+  exitCode: outcome._tag === "PendingApproval" ? ExitCode.AuthRequired : ExitCode.Success,
 });
 
 /** Deliver one terminal result after the login operation has settled. */

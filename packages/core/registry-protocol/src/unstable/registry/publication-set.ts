@@ -11,6 +11,7 @@ import {
   PackMemberRegistrySourceSchema,
   type PackMemberRegistrySource,
 } from "@agentxm/extension-model/unstable/extensions/common";
+import { CatalogExtensionTypeSchema } from "@agentxm/extension-model/unstable/extension-types";
 import { formatFqn } from "@agentxm/extension-model/unstable/extensions/fqn";
 import { HandleSchema } from "@agentxm/extension-model/unstable/extensions/handle";
 import {
@@ -45,7 +46,7 @@ export type PublicationTarget = typeof PublicationTargetSchema.Type;
 
 const PackDependencyDescriptorSchema = Schema.Struct({
   owner: HandleSchema,
-  type: Schema.Literals(["hook", "knowledge", "mcp-server", "rule", "skill", "subagent"] as const),
+  type: CatalogExtensionTypeSchema,
   name: ExtensionNameSchema,
   range: VersionRangeSchema,
   source: Schema.optional(PackMemberRegistrySourceSchema),

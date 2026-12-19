@@ -120,7 +120,7 @@
     "@fast-check/vitest": "catalog:",
     "@types/semver": "catalog:",
     "@typescript/native": "catalog:",
-    "ajv": "^8.20.0",
+    "ajv": "catalog:",
     "ajv-formats": "^3.0.1",
     "ajv-formats-draft2019": "^1.6.1",
     "typescript": "catalog:",

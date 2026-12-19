@@ -166,8 +166,7 @@ authored package. Neither establishes file-artifact ownership.
 ## Recovery-conformance verification
 
 The whole-surface workspace specifications own the boundary obligations for
-invalid-state handling: `cli/settings-validity-gates-operations`,
-`cli/invalid-workspace-state-gates-operations`,
+invalid-state handling: `cli/invalid-workspace-state-gates-operations`,
 `cli/changes-do-not-interleave`, `cli/mutations-are-closure-atomic`, and
 `cli/lock-state-never-creates-reachability`. The
 [specification catalog](../../../specifications/catalog.md) resolves each

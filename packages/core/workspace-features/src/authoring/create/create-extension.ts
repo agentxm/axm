@@ -35,7 +35,7 @@ import {
   RuleManager,
   HookManager,
   KnowledgeManager,
-  McpServerManager,
+  McpConnectionManager,
   PackManager,
   groupInstallTargetsByDirectory,
   artifactAgentIdsFromTargets,
@@ -132,6 +132,7 @@ import {
   recoverCanonicalDirectory,
 } from "@agentxm/workspace-kernel/acquisition";
 import { authoringRefused } from "../errors.js";
+import { INITIAL_EXTENSION_VERSION } from "../initial-version.js";
 
 const isExtensionName = Schema.is(ExtensionNameSchema);
 
@@ -203,7 +204,7 @@ type CreateExtensionRequirements =
   | ManagerRequirements
   | RecipeRequirements
   | DesiredStateWriter
-  | McpServerManager
+  | McpConnectionManager
   | SettingsReader
   | SettingsWriter
   | WorkspaceLocation
@@ -258,7 +259,7 @@ type PrepareCreateExtensionRequirements =
   | RuleManager
   | HookManager
   | KnowledgeManager
-  | McpServerManager
+  | McpConnectionManager
   | PackManager;
 
 // -----------------------------------------------------------------------------
@@ -638,7 +639,7 @@ const prepareCreateExtension: (
     ...nativeProjection,
     path: authoredPath,
     scope: locationService.scope,
-    version: scaffold.version,
+    version: INITIAL_EXTENSION_VERSION,
     change: "created",
     fileCount: scaffold.contentFiles.length,
     targets: [
@@ -694,7 +695,7 @@ const prepareCreateExtension: (
                 path: authoredPath,
                 scope: locationService.scope,
                 ...(agents.length > 0 ? { agents } : {}),
-                version: scaffold.version,
+                version: INITIAL_EXTENSION_VERSION,
                 nativeLocations: Option.isSome(materialization)
                   ? (materialization.value.observation.nativeLocations ?? [])
                   : [],
@@ -774,7 +775,7 @@ const prepareCreateExtension: (
           buildArtifact: () => Effect.succeed(plannedArtifact),
         });
       case "mcp-server":
-        return authoredPackageStep(yield* McpServerManager, {
+        return authoredPackageStep(yield* McpConnectionManager, {
           ...common,
           ...authoredTarget({ type: "mcp-server", name }),
           buildArtifact: () => Effect.succeed(plannedArtifact),

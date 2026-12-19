@@ -11,6 +11,7 @@ import { registryAction } from "../shared/registry-action.js";
 import { withArgvTracking } from "../../cli-runtime/index.js";
 import * as Schema from "effect/Schema";
 import { withRuntime } from "../../runtime.js";
+import { ExitCode } from "../../app-error/index.js";
 import {
   directWriteCapabilities,
   withCommandCapabilities,
@@ -34,7 +35,7 @@ export const handleLogout = Effect.fn("AuthLogout.handle")(
       logout(registry),
       (outcome) => ({
         outcome: outcome._tag === "NotSignedIn" ? "no-op" : "applied",
-        exitCode: 0,
+        exitCode: ExitCode.Success,
       }),
     );
 

@@ -10,6 +10,7 @@
  * @experimental This API is unstable and may change without notice.
  */
 
+import { OFFICIAL_AXM_SKILL } from "@agentxm/extension-model/unstable/official-axm-skill";
 import type * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -240,9 +241,9 @@ export const observeExposedOfficialSkills = (args: {
         Effect.flatMap(
           Schema.decodeUnknownEffect(
             Schema.Struct({
-              owner: Schema.Literal("@agentxm"),
-              name: Schema.Literal("axm"),
-              type: Schema.Literal("skill"),
+              owner: Schema.Literal(OFFICIAL_AXM_SKILL.owner),
+              name: Schema.Literal(OFFICIAL_AXM_SKILL.name),
+              type: Schema.Literal(OFFICIAL_AXM_SKILL.type),
               version: Schema.String,
             }),
           ),
@@ -255,10 +256,10 @@ export const observeExposedOfficialSkills = (args: {
         .readFileString(path.join(source, "SKILL.md"))
         .pipe(Effect.match({ onFailure: () => Option.none<string>(), onSuccess: Option.some }));
       const skill = Option.isSome(content)
-        ? yield* readSkillMd(content.value, "axm")
+        ? yield* readSkillMd(content.value, OFFICIAL_AXM_SKILL.name)
         : Option.none();
       const compatibility = args.policy.evaluate({
-        fqn: "@agentxm/skills/axm",
+        fqn: OFFICIAL_AXM_SKILL.fqn,
         candidate: {
           manifestVersion: manifest.success.version,
           metadata: Option.getOrNull(Option.flatMap(skill, (parsed) => parsed.metadata)),

@@ -24,8 +24,8 @@ service, or container is a general prerequisite.
 The developer's checkout, dependencies, Git state, and native credential helpers
 belong to that workstation context. A source CLI may target another workspace;
 follow [Run the source CLI](../runbooks/run-source-cli.md) to select it explicitly
-and isolate AXM user state when needed. This context is neither the Linux CI
-container nor proof of behavior on another operating system.
+and isolate AXM user state when needed. This context is neither the hosted
+Linux CI runner nor proof of behavior on another operating system.
 
 Use public fixtures in committed artifacts. Repository public-context policy
 applies even when the workstation has private credentials or repositories.

@@ -9,16 +9,14 @@ import * as Path from "effect/Path";
 
 import { decodeExtensionNameSync } from "@agentxm/extension-model/unstable/extensions";
 import type { Handle } from "@agentxm/extension-model/unstable/extensions/handle";
-import {
-  MANIFEST_SCHEMA_URL,
-  type SubagentManifest,
-} from "@agentxm/extension-model/unstable/subagents/manifest-schema";
-import { decodeVersionSync } from "@agentxm/extension-model/unstable/version-constraints";
+import type { SubagentManifest } from "@agentxm/extension-model/unstable/subagents/manifest-schema";
+import { INITIAL_EXTENSION_VERSION } from "../../initial-version.js";
 
 import { manifestText, stageFileAt, type AuthoredScaffold } from "./scaffold.js";
-import { manifestFilenameForType } from "@agentxm/extension-model/unstable/extensions/common";
-
-const INITIAL_VERSION = decodeVersionSync("0.0.1");
+import {
+  manifestFilenameForType,
+  manifestSchemaUrlForType,
+} from "@agentxm/extension-model/unstable/extensions/common";
 
 const subagentBody = "Review the assigned work carefully and report evidence-backed findings.\n";
 
@@ -29,17 +27,16 @@ export const subagentScaffold = (args: {
 }): AuthoredScaffold => {
   const body = `src/${args.name}.md`;
   const manifest: SubagentManifest = {
-    $schema: MANIFEST_SCHEMA_URL,
+    $schema: manifestSchemaUrlForType("subagent"),
     owner: args.owner,
     type: "subagent",
     name: decodeExtensionNameSync(args.name),
-    version: INITIAL_VERSION,
+    version: INITIAL_EXTENSION_VERSION,
     description: args.description ?? "Review assigned work and report evidence-backed findings.",
     core: { instructions: body },
   };
   return {
     subject: "Subagent",
-    version: INITIAL_VERSION,
     contentFiles: [manifestFilenameForType("subagent"), body],
     entryFile: body,
     populate: (stagingPath) =>

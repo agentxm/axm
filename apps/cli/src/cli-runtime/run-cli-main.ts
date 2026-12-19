@@ -10,7 +10,7 @@ import type { OperationExit } from "./operation-exit.js";
 import { withGracefulShutdown } from "./graceful-shutdown.js";
 import { withLocalTracing } from "./local-tracing.js";
 import { annotateInvocationTrace } from "./trace-invocation.js";
-import { appErrorCodeForExit } from "../app-error/index.js";
+import { appErrorCodeForExit, ExitCode } from "../app-error/index.js";
 
 /**
  * Run one CLI invocation. Runtime output is owned by Output; this process
@@ -41,7 +41,7 @@ export const runCliMain = async <A, E>(
     if (Exit.isFailure(executed) && Cause.hasInterruptsOnly(executed.cause))
       return yield* Effect.failCause(executed.cause);
     const result = Exit.isSuccess(executed) ? executed.value : undefined;
-    let exitCode = isProcessOutcome(result) ? result.exitCode : 0;
+    let exitCode = isProcessOutcome(result) ? result.exitCode : ExitCode.Success;
     const terminate = Exit.isFailure(executed) || isProcessFailure(result);
     if (Exit.isFailure(executed)) {
       exitCode = yield* handleError(Cause.squash(executed.cause), format, detail).pipe(

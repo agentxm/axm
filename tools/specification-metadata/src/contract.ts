@@ -182,10 +182,9 @@ const StatedOrUnknownSchema = Schema.Union([
 export const SpecificationMetadataSchema = Schema.Struct({
   /**
    * Stable requirement identity: lowercase kebab path segments joined by `/`,
-   * for example `cli/install/realizes-direct-intent`. Declared here, not
-   * derived from the filesystem; repository policy keeps it equal to the
-   * file's path under `specifications/`, so moving or renaming a file is an
-   * identity change — a requirements decision.
+   * for example `cli/install/records-direct-intent`. Declared here and
+   * independent of the file's path: moving or renaming the file preserves
+   * the identity, and changing the identity is a requirements decision.
    */
   requirement: RequirementIdentitySchema,
   /** Product-language title, readable without the source. */
@@ -228,7 +227,8 @@ export const SpecificationMetadataSchema = Schema.Struct({
    * Sources this obligation was derived from: predecessor requirement
    * identities, prior specification identities, tests that witnessed the
    * behavior, or surfaces that supplied its conditions. Empty when the
-   * specification is an original source.
+   * specification is an original source. This is a historical provenance
+   * record: an entry need not resolve to a live identity or path.
    */
   derivedFrom: Schema.Array(Schema.NonEmptyString),
   /**

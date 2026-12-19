@@ -32,7 +32,9 @@ The shared mise action also restores the main toolchain cache in proposed-change
 jobs; only runs on `main` save a new copy.
 
 Release-candidate, scheduled and manual full verification runs workspace and
-E2E partitions alongside one another. Ordinary main pushes do not repeat the
+E2E partitions alongside one another. A push to `main` starts no workflow;
+exact-SHA verification of a `main` commit is dispatched and verifies only what
+changed since the last successfully verified ancestor, without repeating the
 complete accepted source gate.
 Parallelism inside each machine remains bounded by its resources; more jobs
 must not weaken required checks or share mutable test state. Actions job timing

@@ -780,6 +780,20 @@ People and agents can understand invalid workspace state and recover it through 
 - Methods: example
 - Source: [`apps/cli/src/withheld-releases-name-recovery-from-the-emitting-command.spec.ts`](../apps/cli/src/withheld-releases-name-recovery-from-the-emitting-command.spec.ts)
 
+##### Web completion links follow the Registry that refused
+
+- Requirement: `registry-client/web-completion-links-follow-the-refusing-registry`
+- Owner: `registry-client`
+- Statement: When a Registry refuses an operation that only a browser session may perform, AXM shall link the web surface paired with that Registry, and shall link AgentXM support for a suspended identity whichever Registry refused.
+- Class: functional
+- Role: experience
+- Product goals: `actionable-diagnostics`
+- Boundary: memory; selection: per-change
+- Boundary rationale: Recorded Registry refusals pass through the public failure translation; the suggested links are its whole observable result.
+- Methods: example, decision-table
+- Derived from: `cli/authentication/settings-links-follow-the-selected-registry`
+- Source: [`packages/supporting/registry-client/src/web-completion-links-follow-the-refusing-registry.spec.ts`](../packages/supporting/registry-client/src/web-completion-links-follow-the-refusing-registry.spec.ts)
+
 ##### A desired extension's missing accepted resolution is one reported fact
 
 - Requirement: `workspace/observation/one-fact-per-desired-node`
@@ -1367,6 +1381,21 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 - Derived from: `packages/core/workspace-features/src/authoring/import-native-package.test.ts`, `apps/cli/src/root/import/command.ts`
 - Additional evidence: process via [`apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts`](../apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts) — The public grammar creates packages on disk, selects exact candidates in two-package directories, and preserves authored bytes when imported, forked, or refused.
 - Source: [`packages/core/workspace-features/src/authoring/native-imports-preserve-content-and-source.spec.ts`](../packages/core/workspace-features/src/authoring/native-imports-preserve-content-and-source.spec.ts)
+
+##### New packages start at one initial version
+
+- Requirement: `cli/new-packages-start-at-one-initial-version`
+- Owner: `workspace-features`
+- Statement: When a person creates, forks, or imports an extension, AXM shall give the new workspace package version 0.1.0 regardless of its extension type.
+- Class: functional
+- Role: experience
+- Product goals: `authoring-and-creation`
+- Boundary: platform; selection: per-change
+- Boundary rationale: The initial version is the value the authoring feature writes into the new package's manifest, so a real project directory shows it for every extension type a person can create.
+- Methods: example, decision-table
+- Derived from: `packages/core/workspace-features/src/authoring/initial-version.ts`, `apps/cli/help/topics/authoring.md`
+- Assumptions: The fork and native-import examples of their own specifications observe the same version for forked and imported packages.
+- Source: [`packages/core/workspace-features/src/authoring/new-packages-start-at-one-initial-version.spec.ts`](../packages/core/workspace-features/src/authoring/new-packages-start-at-one-initial-version.spec.ts)
 
 ##### Every extension type records an optional discovery summary
 
@@ -3114,19 +3143,21 @@ AXM works on every supported operating system, runtime, shell, and filesystem.
 - Additional evidence: installed via [`apps/cli-e2e/src/install-verification.e2e.test.ts`](../apps/cli-e2e/src/install-verification.e2e.test.ts) — Runs the installer scripts on the selected shell against a controlled layout or, when explicitly selected, the production distribution with latest and exact version selection. Checks checksum-specific rejection, custom destination placement, executable PATH and absolute-path guidance, and a working installed product. Profile and prior-binary preservation remain observations beyond the installation owner's current meaning.
 - Source: [`scripts/channels-share-the-verified-executable.spec.ts`](../scripts/channels-share-the-verified-executable.spec.ts)
 
-##### POSIX installer retries failed release downloads
+##### Native installers retry failed release downloads
 
-- Requirement: `system/installability/posix-installer-retries-release-downloads`
+- Requirement: `system/installability/native-installers-retry-release-downloads`
 - Owner: `cli-e2e`
-- Statement: When a release asset download fails transiently, the POSIX installer shall retry a bounded number of times and complete installation from a later checksum-valid response without a user restart.
+- Statement: When a release asset download fails transiently, the shell and PowerShell installers shall retry a bounded number of times and complete installation from a later checksum-valid response without a user restart.
 - Class: quality (installability)
 - Role: experience
 - Product goals: `platform-reach`, `trustworthy-distribution`
 - Boundary: process; selection: per-change
 - Boundary rationale: The actual shell installer requests an artifact and its checksum from a fixture that first returns server errors and then valid bytes; filesystem readback establishes whether installation completed.
 - Methods: example
+- Supersedes: `system/installability/posix-installer-retries-release-downloads`
 - Limitation: The fixture exercises the curl-backed installer on macOS/Linux; the wget fallback shares the shell retry loop but is not separately run. Retires when: Exercise the wget fallback with the same controlled response sequence.
-- Source: [`apps/cli-e2e/src/installers/posix-installer-retries-release-downloads.spec.ts`](../apps/cli-e2e/src/installers/posix-installer-retries-release-downloads.spec.ts)
+- Limitation: The PowerShell installer's retry loop is not executed by these examples, which run only the shell installer; its conformance is unverified. Retires when: Exercise the PowerShell installer on Windows with the same controlled response sequence.
+- Source: [`apps/cli-e2e/src/installers/native-installers-retry-release-downloads.spec.ts`](../apps/cli-e2e/src/installers/native-installers-retry-release-downloads.spec.ts)
 
 ##### AXM installs through its supported channels with integrity verification
 
@@ -4786,6 +4817,22 @@ Publishing and acquiring extensions preserves integrity, provenance, and immutab
 - Methods: decision-table, example
 - Additional evidence: process via [`apps/cli-e2e/src/verify-published-releases.e2e.test.ts`](../apps/cli-e2e/src/verify-published-releases.e2e.test.ts) — The built CLI verifies releases it published through its own publish command against an independent HTTP Registry; wire contracts validate every captured document against the published schema while the Registry journal records selection, admission and download traffic.
 - Source: [`packages/core/workspace-features/src/publishing/verification/verdict-requires-complete-evidence.spec.ts`](../packages/core/workspace-features/src/publishing/verification/verdict-requires-complete-evidence.spec.ts)
+
+#### Quality
+
+##### Native installers refuse a malformed checksum manifest
+
+- Requirement: `system/installability/native-installers-refuse-malformed-checksum-manifests`
+- Owner: `cli-e2e`
+- Statement: When any entry of the release checksum manifest is malformed, the shell and PowerShell installers shall refuse installation without creating or replacing the installed executable, even when the selected artifact's own entry is valid.
+- Class: quality (installability)
+- Role: experience
+- Product goals: `trustworthy-distribution`
+- Boundary: process; selection: per-change
+- Boundary rationale: The actual shell installer downloads checksum-valid artifact bytes and a manifest whose other entry is not a digest; its exit status, diagnostic, and filesystem readback establish whether installation was refused.
+- Methods: example
+- Limitation: The PowerShell installer's manifest validation is not executed by these examples, which run only the shell installer; its conformance is unverified. Retires when: Exercise the PowerShell installer on Windows with the same malformed manifest.
+- Source: [`apps/cli-e2e/src/installers/native-installers-refuse-malformed-checksum-manifests.spec.ts`](../apps/cli-e2e/src/installers/native-installers-refuse-malformed-checksum-manifests.spec.ts)
 
 #### Constraints
 
@@ -7997,6 +8044,20 @@ Publishing and acquiring extensions preserves integrity, provenance, and immutab
 - Methods: contract, decision-table
 - Derived from: `packages/supporting/registry-client/specs/registry-openapi.json`
 - Source: [`packages/supporting/registry-client/src/remote-archives-require-complete-responses.spec.ts`](../packages/supporting/registry-client/src/remote-archives-require-complete-responses.spec.ts)
+
+##### Discovery without a type filter covers every Registry extension type
+
+- Requirement: `registry-client/unfiltered-discovery-covers-every-registry-type`
+- Owner: `registry-client`
+- Statement: AXM shall treat an extension discovery request that names no extension type as a request for every extension type a Registry holds, on both the file and HTTP Registry transports.
+- Class: functional
+- Role: interface
+- Product goals: `trustworthy-distribution`
+- Boundary: memory; selection: per-change
+- Boundary rationale: A recorded directory tree and recorded HTTP requests expose which extension types each transport reads through the public client factory; no native file or network state is observed.
+- Methods: example, contract
+- Derived from: `packages/supporting/registry-client/specs/registry-openapi.json`
+- Source: [`packages/supporting/registry-client/src/unfiltered-discovery-covers-every-registry-type.spec.ts`](../packages/supporting/registry-client/src/unfiltered-discovery-covers-every-registry-type.spec.ts)
 
 ##### Installer-owned version probes disable telemetry only in their children
 

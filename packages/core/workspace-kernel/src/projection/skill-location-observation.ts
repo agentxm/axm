@@ -1,4 +1,5 @@
 /** Skill inventory currency follows exact native entry ownership and canonical content. */
+import { UNIVERSAL_SKILLS_DIR } from "@agentxm/extension-model/unstable/extensions/universal-skills-dir";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
@@ -69,11 +70,11 @@ export const observeConfiguredSkillLocations = (request: AgentOutputStatusReques
     const locations = yield* captureNativeLocationSet({
       workspaceRoot: location.baseDir,
       entries: namedRows.flatMap((row) => [
-        path.join(location.baseDir, ".agents/skills", row.directoryName),
+        path.join(location.baseDir, UNIVERSAL_SKILLS_DIR, row.directoryName),
         ...readers.map((reader) => path.join(reader.path, row.directoryName)),
       ]),
       referents: [
-        path.join(location.baseDir, ".agents/skills"),
+        path.join(location.baseDir, UNIVERSAL_SKILLS_DIR),
         ...readers.map((reader) => reader.path),
         ...request.rows.flatMap((row) => sourcesByName[row.name] ?? []),
       ],
@@ -90,7 +91,7 @@ export const observeConfiguredSkillLocations = (request: AgentOutputStatusReques
       const targets = new Set(
         row.targetState === "absent"
           ? []
-          : [path.join(location.baseDir, ".agents/skills", row.directoryName)],
+          : [path.join(location.baseDir, UNIVERSAL_SKILLS_DIR, row.directoryName)],
       );
       for (const reader of readers) {
         const target = path.join(reader.path, row.directoryName);

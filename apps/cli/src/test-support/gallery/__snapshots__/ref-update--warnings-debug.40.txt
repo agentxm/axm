@@ -63,9 +63,9 @@ Updated 4 extensions
      @acme/packs/maintenance), published
      21 Sep 2026 16:44 UTC
 
- ●   1 exemption evaluated without a new
+ ●   1 exception evaluated without a new
      admission
-     Exemption from project
+     Exception from project
      minimumReleaseAgeExclude
      Normally eligible 22 Sep 2026 16:44
      UTC

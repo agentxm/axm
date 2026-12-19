@@ -33,11 +33,13 @@ import {
   decodeVersionSync,
   type Version,
 } from "@agentxm/extension-model/unstable/version-constraints";
-import { SETTINGS_FILENAME } from "@agentxm/extension-model/unstable/workspace-files";
+import {
+  LOCKFILE_NAME,
+  SETTINGS_FILENAME,
+} from "@agentxm/extension-model/unstable/workspace-files";
 import { WorkspaceTransactionScope, type WorkspaceTransitionLock } from "../settlement/index.js";
 import { WorkspaceTransactionScopeTest } from "../settlement/testing.js";
 import { AgentOutputStatusProvider } from "./workspace/agent-output-status-provider.js";
-import { LOCK_FILENAME } from "./workspace/constants.js";
 import {
   computeMaterializedTreeIntegrity,
   type MaterializedTreeInvalid,
@@ -269,7 +271,7 @@ export const MockWorkspaceTransactionScope = (
     {
       workspaceDir: axmDir,
       settingsPath: nodePath.join(axmDir, SETTINGS_FILENAME),
-      lockPath: nodePath.join(axmDir, LOCK_FILENAME),
+      lockPath: nodePath.join(axmDir, LOCKFILE_NAME),
     },
     options,
   );

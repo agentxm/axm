@@ -15,19 +15,9 @@ export const MachineOutputDocumentSchema = Schema.Union([
     "One ordinary result or error envelope, or a formatter-owned help or version document.",
 });
 
-/**
- * Every machine-output document kind.
- *
- * @public The context inventory test reads this declaration as the declared
- * population of document kinds.
- */
-export const MachineOutputDocumentKindSchema = Schema.Literals([
-  "result-envelope-v1",
-  "error-envelope-v1",
-  "help-document-v1",
-  "version-document-v1",
-] as const);
-export type MachineOutputDocumentKind = typeof MachineOutputDocumentKindSchema.Type;
+/** Every machine-output document kind. */
+export type MachineOutputDocumentKind =
+  "result-envelope-v1" | "error-envelope-v1" | "help-document-v1" | "version-document-v1";
 
 const decodeHelp = Schema.decodeUnknownOption(JsonHelpDocSchema);
 const decodeVersion = Schema.decodeUnknownOption(JsonVersionDocSchema);

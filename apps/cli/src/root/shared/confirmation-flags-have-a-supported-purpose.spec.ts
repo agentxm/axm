@@ -6,13 +6,11 @@ import { afterEach } from "vitest";
 import { handleDemote } from "../demote/command.js";
 import { handleLogin } from "../auth/login.js";
 import { handleInit } from "../init.js";
+import { rootCommand } from "../../app.js";
+import { registeredCommandCapabilities } from "./command-capabilities.js";
 
 import { defineSpecification } from "@agentxm/specification-metadata";
-import {
-  COMMAND_ROUTE_ALLOCATION,
-  PREAPPROVAL_ROUTES,
-  formatRoute,
-} from "../../test-support/command-routes.js";
+import { formatCommandPath } from "../../test-support/command-tree-test-helpers.js";
 import { makeSpecWorkspace } from "../../test-support/install-harness.js";
 import {
   DEVICE_USER_CODE,
@@ -61,6 +59,11 @@ const PREAPPROVAL_PURPOSES: Readonly<Record<string, string>> = {
   "axm login": "starting a new sign-in when a valid session already exists",
 };
 
+const routes = registeredCommandCapabilities(rootCommand).map(({ path, capabilities }) => ({
+  path,
+  preapproval: (capabilities?.preapproval ?? null) !== null,
+}));
+
 const SKILL = "review";
 const FQN = `@acme/skills/${SKILL}`;
 
@@ -72,19 +75,22 @@ describe("Advance approval", () => {
     }
   });
 
-  it("documents a purpose for exactly the routes the allocation marks preapprovable", () => {
+  it("documents a purpose for exactly the routes whose capabilities declare preapproval", () => {
     expect(Object.keys(PREAPPROVAL_PURPOSES).sort()).toEqual(
-      PREAPPROVAL_ROUTES.map((route) => formatRoute(route.path)).sort(),
+      routes
+        .filter((route) => route.preapproval)
+        .map((route) => formatCommandPath(route.path))
+        .sort(),
     );
     for (const purpose of Object.values(PREAPPROVAL_PURPOSES)) {
       expect(purpose.length).toBeGreaterThan(0);
     }
   });
 
-  it.effect("every route accepts or rejects both spellings exactly as the allocation states", () =>
+  it.effect("every route accepts or rejects both spellings exactly as its capabilities state", () =>
     Effect.gen(function* () {
       const disagreements: Array<string> = [];
-      for (const route of COMMAND_ROUTE_ALLOCATION) {
+      for (const route of routes) {
         const unrecognized = yield* unrecognizedOptions([...route.path, "--yes", "-y"]);
         const rejectsLong = unrecognized.includes("--yes");
         const rejectsShort = unrecognized.includes("-y");
@@ -92,12 +98,14 @@ describe("Advance approval", () => {
           ? !rejectsLong && !rejectsShort
           : rejectsLong && rejectsShort;
         if (!agrees) {
-          disagreements.push(`${formatRoute(route.path)}: unrecognized ${unrecognized.join(" ")}`);
+          disagreements.push(
+            `${formatCommandPath(route.path)}: unrecognized ${unrecognized.join(" ")}`,
+          );
         }
       }
       expect(disagreements).toEqual([]);
-      // The allocation is the complete registered surface, not a sample.
-      expect(COMMAND_ROUTE_ALLOCATION.length).toBeGreaterThan(100);
+      // The registered tree is the complete surface, not a sample.
+      expect(routes.length).toBeGreaterThan(100);
     }),
   );
 

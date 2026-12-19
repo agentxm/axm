@@ -3,51 +3,44 @@ import * as Effect from "effect/Effect";
 import { describe, expect, it } from "@effect/vitest";
 
 import { rootCommand } from "../../app.js";
-import { collectHelpFiles } from "../../test-support/command-tree-test-helpers.js";
+import {
+  collectHelpFiles,
+  formatCommandPath,
+} from "../../test-support/command-tree-test-helpers.js";
 import { registeredCommandCapabilities } from "./command-capabilities.js";
 
-import {
-  COMMAND_ROUTE_ALLOCATION,
-  PREAPPROVAL_ROUTES,
-  PREVIEW_ROUTES,
-  formatRoute,
-} from "../../test-support/command-routes.js";
 import {
   owningSpecification,
   specificationFileFor,
 } from "../../test-support/specification-index.js";
 
 /**
- * Every registered command node declares its interaction capabilities, the
- * declared routes are exactly the command inventory's routes, each declaration
- * agrees with the flags its rendered help lists, every assessment route owns a
- * preview-purity specification, and every advance-approval route has a
- * purpose fixture.
+ * Every registered command node declares its interaction capabilities, each
+ * declaration agrees with the flags its rendered help lists, every assessment
+ * route owns a preview-purity specification, and every advance-approval route
+ * has a purpose fixture.
  *
  * Supersedes the retired specification identity
  * `system/architecture/every-command-declares-interaction-capabilities`
- * (see `specifications/disposition-ledger.json`): the command inventory is a
- * table of the command tree with no standing outside the maintainers.
+ * (see `specifications/disposition-ledger.json`).
  */
 
 const PURPOSE_IDENTITY = "cli/confirmation-flags-have-a-supported-purpose";
 const REQUIREMENT_LITERAL = /requirement:\s*"([^"]+)"/u;
 
 const registered = registeredCommandCapabilities(rootCommand);
+const previewRoutes = registered.filter((entry) => entry.capabilities?.preview === true);
+const preapprovalRoutes = registered.filter(
+  (entry) => (entry.capabilities?.preapproval ?? null) !== null,
+);
 
 describe("Command interaction capability declarations", () => {
   it("every registered command node declares its interaction capabilities", () => {
     const undeclared = registered
       .filter((entry) => entry.capabilities === undefined)
-      .map((entry) => formatRoute(entry.path));
+      .map((entry) => formatCommandPath(entry.path));
     expect(undeclared).toEqual([]);
     expect(registered.length).toBeGreaterThan(100);
-  });
-
-  it("the registered tree and the command inventory name the same routes", () => {
-    const registeredSpellings = registered.map((entry) => formatRoute(entry.path)).sort();
-    const allocated = COMMAND_ROUTE_ALLOCATION.map((route) => formatRoute(route.path)).sort();
-    expect(registeredSpellings).toEqual(allocated);
   });
 
   it.effect("rendered help lists exactly the flags each declaration names", () =>
@@ -55,7 +48,7 @@ describe("Command interaction capability declarations", () => {
       const helpFiles = yield* collectHelpFiles();
       const disagreements: Array<string> = [];
       for (const entry of registered) {
-        const spelling = formatRoute(entry.path);
+        const spelling = formatCommandPath(entry.path);
         const capabilities = entry.capabilities;
         if (capabilities === undefined) continue;
         const doc = helpFiles.get(spelling);
@@ -87,10 +80,10 @@ describe("Command interaction capability declarations", () => {
 
   it("every assessment route owns a preview-purity specification", () => {
     const missing: Array<string> = [];
-    for (const route of PREVIEW_ROUTES) {
+    for (const route of previewRoutes) {
       // A route rename preserves the requirement's stable identity.
       const identity =
-        formatRoute(route.path) === "axm init"
+        formatCommandPath(route.path) === "axm init"
           ? "cli/setup/preview-is-pure"
           : ["cli", ...route.path, "preview-is-pure"].join("/");
       // The obligation is that the identity is owned exactly once. A
@@ -100,16 +93,16 @@ describe("Command interaction capability declarations", () => {
       // names it.
       const owner = owningSpecification(identity);
       if (owner === undefined) {
-        missing.push(`${formatRoute(route.path)}: no specification declares ${identity}`);
+        missing.push(`${formatCommandPath(route.path)}: no specification declares ${identity}`);
         continue;
       }
       const declared = REQUIREMENT_LITERAL.exec(fs.readFileSync(owner.file, "utf8"))?.[1];
       if (declared !== owner.identity) {
-        missing.push(`${formatRoute(route.path)}: declares ${declared ?? "no identity"}`);
+        missing.push(`${formatCommandPath(route.path)}: declares ${declared ?? "no identity"}`);
       }
     }
     expect(missing).toEqual([]);
-    expect(PREVIEW_ROUTES.length).toBeGreaterThan(60);
+    expect(previewRoutes.length).toBeGreaterThan(60);
   });
 
   it("every advance-approval route has a purpose fixture in the confirmation-flag specification", () => {
@@ -118,10 +111,10 @@ describe("Command interaction capability declarations", () => {
       throw new Error(`No specification declares ${PURPOSE_IDENTITY}`);
     }
     const source = fs.readFileSync(purposeFile, "utf8");
-    const unnamed = PREAPPROVAL_ROUTES.map((route) => formatRoute(route.path)).filter(
-      (spelling) => !source.includes(`"${spelling}"`),
-    );
+    const unnamed = preapprovalRoutes
+      .map((route) => formatCommandPath(route.path))
+      .filter((spelling) => !source.includes(`"${spelling}"`));
     expect(unnamed).toEqual([]);
-    expect(PREAPPROVAL_ROUTES.length).toBeGreaterThan(0);
+    expect(preapprovalRoutes.length).toBeGreaterThan(0);
   });
 });

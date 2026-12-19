@@ -12,11 +12,12 @@ import * as inspection from "@agentxm/workspace-features/inspection";
 import { HandoffSkills, InstallExtensions } from "@agentxm/workspace-features/lifecycle";
 import { WorkspaceLocation } from "@agentxm/workspace-kernel/workspace-state";
 import { OperationExitLive } from "../cli-runtime/index.js";
-import { runCommand } from "../app.js";
+import { rootCommand, runCommand } from "../app.js";
+import { commandSpec } from "../cli-parameters.js";
+import { registeredCommandCapabilities } from "../root/shared/command-capabilities.js";
 import * as runtime from "../runtime.js";
 import { TelemetryClientTest } from "../telemetry/index.js";
 import { makeApplicationHomeFixture } from "../test-support/application-home-fixture.js";
-import { loadCommandInventory } from "../test-support/command-inventory.js";
 import { makeTestScreen } from "../test-support/test-screen.js";
 
 // Observe the feature arguments at the application's package import. Every
@@ -30,9 +31,9 @@ vi.mock("@agentxm/workspace-features/inspection", async (original) => {
   };
 });
 
-const rows = Object.entries(loadCommandInventory().routes).flatMap(([route, definition]) => {
-  const flags = definition.flags.map((flag) => flag.name);
-  return flags.includes("scope") ? [{ route, flags }] : [];
+const rows = registeredCommandCapabilities(rootCommand).flatMap(({ path, command }) => {
+  const flags = commandSpec(command).flags.map((flag) => flag.name);
+  return flags.includes("scope") ? [{ route: path.join(" "), flags }] : [];
 });
 
 const selectors = (route: string, all: boolean) => {

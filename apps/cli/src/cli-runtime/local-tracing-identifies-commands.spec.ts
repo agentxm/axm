@@ -18,7 +18,7 @@ import {
   TelemetryClientTest,
   type TelemetryProperties,
 } from "../telemetry/index.js";
-import { COMMAND_ROUTE_ALLOCATION } from "../test-support/command-routes.js";
+import { registeredCommandCapabilities } from "../root/shared/command-capabilities.js";
 import { makeTestScreen } from "../test-support/test-screen.js";
 import { TraceInvocation, type InvocationTraceAttributes } from "./trace-invocation.js";
 import { withLocalTracing } from "./index.js";
@@ -45,13 +45,8 @@ export const specification = defineSpecification({
 const identity = indexCommandRoutes(rootCommand);
 
 describe("Command trace identity", () => {
-  it("admits exactly the independent registered-route inventory and the unresolved fallback", () => {
-    expect([...identity.routes].sort()).toEqual(
-      [
-        ...COMMAND_ROUTE_ALLOCATION.map(({ path }) => path.join(" ") || "root"),
-        "unresolved",
-      ].sort(),
-    );
+  it("admits an unregistered route only as the unresolved fallback", () => {
+    expect(identity.routes).toContain("unresolved");
     expect(identity.resolve(["private-unregistered-route"]).trace["axm.command.route"]).toBe(
       "unresolved",
     );
@@ -59,7 +54,7 @@ describe("Command trace identity", () => {
 
   it.effect("agrees on machine help, dispatch and tracing across the registered command tree", () =>
     Effect.forEach(
-      COMMAND_ROUTE_ALLOCATION,
+      registeredCommandCapabilities(rootCommand),
       ({ path }) =>
         Effect.gen(function* () {
           const attributes: InvocationTraceAttributes[] = [];

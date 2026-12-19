@@ -14,17 +14,20 @@ import {
 import { ReleaseAgePosture } from "@agentxm/workspace-kernel/resolution";
 import { TraceInvocation } from "../cli-runtime/trace-invocation.js";
 import { OperationExitLive } from "../cli-runtime/index.js";
-import { runCommand } from "../app.js";
+import { rootCommand, runCommand } from "../app.js";
+import { commandSpec } from "../cli-parameters.js";
+import { registeredCommandCapabilities } from "../root/shared/command-capabilities.js";
 import * as runtime from "../runtime.js";
 import { TelemetryClientTest } from "../telemetry/index.js";
 import { makeApplicationHomeFixture } from "../test-support/application-home-fixture.js";
-import { loadCommandInventory } from "../test-support/command-inventory.js";
 import { makeTestScreen } from "../test-support/test-screen.js";
 
 const policies = ["ignore-release-age", "replace-unrecorded", "discard-modified"];
-const routes = Object.entries(loadCommandInventory().routes).flatMap(([route, allocation]) => {
-  const flags = allocation.flags.map((flag) => flag.name).filter((flag) => policies.includes(flag));
-  return flags.length === 0 ? [] : [{ route, flags }];
+const routes = registeredCommandCapabilities(rootCommand).flatMap(({ path, command }) => {
+  const flags = commandSpec(command)
+    .flags.map((flag) => flag.name)
+    .filter((flag) => policies.includes(flag));
+  return flags.length === 0 ? [] : [{ route: path.join(" "), flags }];
 });
 
 const operands = (route: string) => {

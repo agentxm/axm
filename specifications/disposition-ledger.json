@@ -8,7 +8,7 @@
   {
     "requirement": "system/architecture/every-command-declares-interaction-capabilities",
     "disposition": "engineering-policy",
-    "basis": "An inventory of the registered command tree compared against a table the maintainers keep; nobody outside the repository can dispute the allocation, and two of the three clauses it derived from are themselves retired.",
+    "basis": "A check over the registered command tree whose capability declarations only the maintainers can dispute, and two of the three clauses it derived from are themselves retired.",
     "enforcement": "apps/cli/src/root/shared/command-capability-allocation.test.ts"
   },
   {
@@ -49,15 +49,13 @@
   },
   {
     "requirement": "system/process/command-inventory-routes-to-obligations",
-    "disposition": "engineering-policy",
-    "basis": "Navigation metadata whose only reader is the maintainer's own review; it routes readers to specifications rather than stating a product obligation.",
-    "enforcement": "apps/cli/src/root/shared/command-inventory.test.ts"
+    "disposition": "retired",
+    "basis": "Navigation metadata whose only reader was the maintainer's own review; it routed readers to specifications rather than stating a product obligation. The hand-maintained command inventory and its test are removed, and route enumeration reads the registered command tree."
   },
   {
     "requirement": "system/process/context-inventory-routes-to-obligations",
-    "disposition": "engineering-policy",
-    "basis": "Navigation metadata whose only reader is the maintainer's own review; the finite populations it checks are owned by the contracts that declare them.",
-    "enforcement": "apps/cli/src/root/shared/context-inventory.test.ts"
+    "disposition": "retired",
+    "basis": "Navigation metadata whose only reader was the maintainer's own review; the finite populations it checked are owned by the contracts that declare them. The hand-maintained context inventory and its test are removed."
   },
   {
     "requirement": "system/process/dependency-installation-defers-cli-bin",

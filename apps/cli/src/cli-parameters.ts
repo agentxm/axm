@@ -7,7 +7,7 @@ const ParameterChoiceSchema = Schema.Struct({
   value: Schema.String,
 });
 
-export const ParameterVariadicSchema = Schema.Struct({
+const ParameterVariadicSchema = Schema.Struct({
   min: Schema.optionalKey(Schema.Int),
   max: Schema.optionalKey(Schema.Int),
 });

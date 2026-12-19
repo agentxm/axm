@@ -14,14 +14,6 @@ product goal each names as its primary goal, then by review class. Each
 entry names the project that owns its canonical source file and links it;
 the requirement identity is stable and independent of that path.
 
-Start from a command or an operating context with these structural maps:
-
-- [Command and parameter inventory](../apps/cli/src/test-support/command-behavior-allocation.json) — command routes, flags and arguments with their applicable owners or unresolved scope.
-- [Context inventory](../apps/cli/src/test-support/context-allocation.json) — extension types, sources, scopes and other declared contexts with their applicable owners or named interface authority.
-
-These maps support navigation and structural checks. They do not establish
-semantic completeness, correct applicability, or passing behavior.
-
 ## Product behavior
 
 ### Goal: actionable-diagnostics

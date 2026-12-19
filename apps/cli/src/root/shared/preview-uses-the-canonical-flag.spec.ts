@@ -2,10 +2,14 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { describe, expect, it } from "@effect/vitest";
 
-import { collectHelpFiles } from "../../test-support/command-tree-test-helpers.js";
+import { rootCommand } from "../../app.js";
+import {
+  collectHelpFiles,
+  formatCommandPath,
+} from "../../test-support/command-tree-test-helpers.js";
+import { registeredCommandCapabilities } from "./command-capabilities.js";
 
 import { defineSpecification } from "@agentxm/specification-metadata";
-import { COMMAND_ROUTE_ALLOCATION, formatRoute } from "../../test-support/command-routes.js";
 import { probeFlag } from "../../test-support/parser-probe.js";
 
 export const specification = defineSpecification({
@@ -26,39 +30,47 @@ export const specification = defineSpecification({
 const PREVIEW = "--preview";
 const PREAPPROVAL = "--yes";
 
+const routes = registeredCommandCapabilities(rootCommand).map(({ path, capabilities }) => ({
+  path,
+  preview: capabilities?.preview === true,
+  preapproval: (capabilities?.preapproval ?? null) !== null,
+}));
+
 describe("The canonical assessment flag", () => {
   it.effect("is accepted by exactly the routes that assess", () =>
     Effect.gen(function* () {
       const disagreements: Array<string> = [];
-      for (const route of COMMAND_ROUTE_ALLOCATION) {
+      for (const route of routes) {
         const outcome = yield* probeFlag(route.path, PREVIEW);
         const expected = route.preview ? "accepted" : "unrecognized";
         if (outcome !== expected) {
-          disagreements.push(`${formatRoute(route.path)}: ${outcome}, allocation says ${expected}`);
+          disagreements.push(
+            `${formatCommandPath(route.path)}: ${outcome}, declaration says ${expected}`,
+          );
         }
       }
       expect(disagreements).toEqual([]);
-      expect(COMMAND_ROUTE_ALLOCATION.filter((route) => route.preview).length).toBeGreaterThan(60);
+      expect(routes.filter((route) => route.preview).length).toBeGreaterThan(60);
     }),
   );
 
-  // Preapproval is a second flag surface over the same allocation: a route
+  // Preapproval is a second flag surface over the same declarations: a route
   // that cannot be preapproved must refuse --yes at parse time, not accept it
   // and ignore it.
   it.effect("is accepted by exactly the routes that offer preapproval", () =>
     Effect.gen(function* () {
       const disagreements: Array<string> = [];
-      for (const route of COMMAND_ROUTE_ALLOCATION) {
+      for (const route of routes) {
         const outcome = yield* probeFlag(route.path, PREAPPROVAL);
         const expected = route.preapproval ? "accepted" : "unrecognized";
         if (outcome !== expected) {
-          disagreements.push(`${formatRoute(route.path)}: ${outcome}, allocation says ${expected}`);
+          disagreements.push(
+            `${formatCommandPath(route.path)}: ${outcome}, declaration says ${expected}`,
+          );
         }
       }
       expect(disagreements).toEqual([]);
-      expect(COMMAND_ROUTE_ALLOCATION.filter((route) => route.preapproval).length).toBeGreaterThan(
-        0,
-      );
+      expect(routes.filter((route) => route.preapproval).length).toBeGreaterThan(0);
     }),
   );
 
@@ -68,8 +80,8 @@ describe("The canonical assessment flag", () => {
       Effect.gen(function* () {
         const helpFiles = yield* collectHelpFiles();
         const disagreements: Array<string> = [];
-        for (const route of COMMAND_ROUTE_ALLOCATION) {
-          const spelling = formatRoute(route.path);
+        for (const route of routes) {
+          const spelling = formatCommandPath(route.path);
           const doc = helpFiles.get(spelling);
           if (doc === undefined) {
             disagreements.push(`${spelling}: no rendered help`);

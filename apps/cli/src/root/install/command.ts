@@ -90,7 +90,7 @@ const mcpConfig = {
     Param.withDefault(false),
   ),
   as: Flag.String("as").pipe(
-    Param.withDescription("Install one MCP server using this local name"),
+    Param.withDescription("Configure the MCP connection under this local name"),
     Flag.optional,
   ),
 };
@@ -109,7 +109,9 @@ const finishCommand = <Name extends string, Input, ContextInput, E, R>(
     Command.withDescription(
       type === undefined
         ? "Install extensions from a registry, Git, or path source"
-        : `Install ${extensionTypePresentation(type).noun.plural} from a registry, Git, or path source`,
+        : type === "mcp-server"
+          ? "Install an MCP extension and configure a connection"
+          : `Install ${extensionTypePresentation(type).noun.plural} from a registry, Git, or path source`,
     ),
     Command.withExamples([
       {

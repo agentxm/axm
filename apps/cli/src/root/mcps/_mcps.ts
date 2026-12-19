@@ -24,28 +24,28 @@ const { enableCommand, disableCommand } = makeActivationCommands("mcp-server");
 const showCommand = makeExtensionShowCommand("mcp-server");
 
 export const mcpsCommand = Command.make("mcps").pipe(
-  Command.withDescription("Manage MCP servers"),
+  Command.withDescription("Manage MCP connections and extensions"),
   withCommandCapabilities(groupCapabilities),
   Command.annotate(
     LearnMore,
     formatLearnMore([
-      ["axm help mcps", "Managing MCP server extensions with AXM"],
-      ["axm help mcp-schema", "Print the MCP server manifest JSON Schema"],
+      ["axm help mcps", "Configure MCP connections and manage extensions"],
+      ["axm help mcp-schema", "Print the MCP extension manifest JSON Schema"],
     ]),
   ),
   Command.withExamples([
     {
       command: "axm mcps install @acme/mcps/my-server",
-      description: "Add an MCP server from the registry",
+      description: "Install an MCP extension from the registry",
     },
     {
       command: "axm mcps uninstall my-server",
-      description: "Remove an MCP server",
+      description: "Remove an MCP connection",
     },
   ]),
   Command.withSubcommands([
     {
-      group: "MANAGE MCPS",
+      group: "MANAGE CONNECTIONS",
       commands: [
         installCommand,
         updateCommand,
@@ -60,7 +60,7 @@ export const mcpsCommand = Command.make("mcps").pipe(
       ],
     },
     {
-      group: "AUTHOR MCPS",
+      group: "AUTHOR EXTENSIONS",
       commands: [newCommand, importCommand, publishCommand],
     },
   ]),

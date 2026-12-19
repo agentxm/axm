@@ -794,7 +794,7 @@ People and agents can understand invalid workspace state and recover it through 
 - Derived from: `apps/cli/help/topics/machine-output.md`, `apps/cli/src/cli-runtime/handle-error.test.ts`, `apps/cli/src/cli-runtime/json-envelope.test.ts`
 - Limitation: The lifecycle-event example drives the projector and the redaction the producer applies. That every producer applies it before publishing is witnessed by `cli/long-running-operations-emit-lifecycle-events`. Retires when: Bind producer evidence here if a producer ever publishes a failure detail the shared redaction has not seen.
 - Limitation: These examples exercise production error construction and channel rendering with supplied verbosity settings; they do not establish every command-specific diagnostic producer or global flag combination. Retires when: Bind process evidence for global verbosity selection and review diagnostic producers for values that bypass the shared error boundary.
-- Additional evidence: process via [`apps/cli-e2e/src/command.e2e.test.ts`](../apps/cli-e2e/src/command.e2e.test.ts) — Runs the built CLI to observe inline MCP lifecycle argv, exit codes, JSON envelopes, and native files, and invokes the built error runtime with a synthetic secret to establish redaction in human verbose and debug modes.
+- Additional evidence: process via [`apps/cli-e2e/src/command.e2e.test.ts`](../apps/cli-e2e/src/command.e2e.test.ts) — Runs the built CLI to observe inline MCP lifecycle argv, exit codes, JSON envelopes, connection counts in adoption previews, and native files, and invokes the built error runtime with a synthetic secret to establish redaction in human verbose and debug modes.
 - Additional evidence: process via [`apps/cli-e2e/src/smoke.e2e.test.ts`](../apps/cli-e2e/src/smoke.e2e.test.ts) — Observes the shipped process streams under --json: exactly one stdout document per invocation, NDJSON diagnostics on stderr, and the redacted error envelope for failing and defect invocations — channel separation the in-memory renderer capture cannot prove.
 - Source: [`apps/cli/src/app-error/errors-do-not-disclose-credentials.spec.ts`](../apps/cli/src/app-error/errors-do-not-disclose-credentials.spec.ts)
 
@@ -1044,11 +1044,11 @@ Configured extensions realize correctly and completely for every configured codi
 - Additional evidence: process via [`apps/cli-e2e/src/root-install.e2e.test.ts`](../apps/cli-e2e/src/root-install.e2e.test.ts) — Runs the real CLI process against the built artifact, proving argv parsing, registry acquisition, exit codes, and on-disk workspace state that in-memory execution cannot observe.
 - Source: [`packages/core/workspace-features/src/lifecycle/install/realizes-for-every-configured-agent.spec.ts`](../packages/core/workspace-features/src/lifecycle/install/realizes-for-every-configured-agent.spec.ts)
 
-##### MCP servers reach every configured agent that can represent them
+##### MCP connections reach every configured agent that can represent them
 
 - Requirement: `cli/mcps/projects-to-every-configured-agent`
 - Owner: `workspace-features`
-- Statement: When an MCP server is desired and enabled, however it entered the workspace — added, authored inline, adopted from one agent's own native configuration, or supplied by an installed Pack — reconciliation shall write it to the native configuration of every configured agent that can represent it, shall account for every configured agent and distinguish unsupported native scope from known native support whose AXM writer or destination is unverified rather than omitting either, shall judge whether each agent's entry is current from its decoded native value and report a hand-edited entry as stale under one reason code in every inspection surface, shall repair it without further change on the next run, shall write no server that is configured as disabled, and shall disable or remove only selected named entries when desired state explicitly disables them or a targeted withdrawal captures the declaration before removing it. Removing a declaration or agent, renaming, and lost Pack reachability alone shall preserve native registrations. Declaration authority shall create missing entries, leave equal decoded entries unchanged, and completely replace different or previously marked entries without adoption.
+- Statement: When an MCP connection is desired and enabled, however it entered the workspace — added, authored inline, adopted from one agent's own native configuration, or supplied by an installed Pack — reconciliation shall write it to the native configuration of every configured agent that can represent it, shall account for every configured agent and distinguish unsupported native scope from known native support whose AXM writer or destination is unverified rather than omitting either, shall judge whether each agent's entry is current from its decoded native value and report a hand-edited entry as stale under one reason code in every inspection surface, shall repair it without further change on the next run, shall write no connection that is configured as disabled, and shall disable or remove only selected named entries when desired state explicitly disables them or a targeted withdrawal captures the declaration before removing it. Removing a declaration or agent, renaming, and lost Pack reachability alone shall preserve native registrations. Declaration authority shall create missing entries, leave equal decoded entries unchanged, and completely replace different or previously marked entries without adoption.
 - Class: functional
 - Role: experience
 - Product goals: `agent-interoperability`, `workspace-intent-fidelity`
@@ -1266,11 +1266,11 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 - Derived from: `cli/mcps/adopt/selected-batch-is-atomic`, `cli/mcps/adopt/preview-is-pure`, `cli/mcps/import/creates-authored-package-from-native-server`, `cli/mcps/import/package-enablement-is-explicit`
 - Source: [`apps/cli-e2e/src/mcp-adoption-and-import-are-distinct.spec.ts`](../apps/cli-e2e/src/mcp-adoption-and-import-are-distinct.spec.ts)
 
-##### A native MCP server can become an authored package
+##### A native MCP connection can become an authored package
 
 - Requirement: `cli/mcps/import/creates-authored-package-from-native-server`
 - Owner: `workspace-features`
-- Statement: Given one unmanaged native server defined by an HTTP URL and optional non-secret literal headers, mcps import <name> <extension> shall create a workspace-authored MCP package under the supplied fully qualified MCP name with the same URL and headers.
+- Statement: Given one unmanaged native connection defined by an HTTP URL and optional non-secret literal headers, mcps import <name> <extension> shall create a workspace-authored MCP package under the supplied fully qualified MCP name with the same URL and headers.
 - Class: functional
 - Role: experience
 - Product goals: `authoring-and-creation`, `workspace-intent-fidelity`
@@ -1296,7 +1296,7 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 - Derived from: `apps/cli/src/root/mcps/import.ts`, `apps/cli-e2e/src/mcp-adoption-and-import-are-distinct.spec.ts`, `apps/cli-e2e/src/fork-import.e2e.test.ts`, `cli/mcps/projects-to-every-configured-agent`
 - Source: [`packages/core/workspace-features/src/authoring/import/package-enablement-is-explicit.spec.ts`](../packages/core/workspace-features/src/authoring/import/package-enablement-is-explicit.spec.ts)
 
-##### Creating an MCP server leaves the connection inactive
+##### Creating an MCP extension leaves the connection inactive
 
 - Requirement: `cli/mcps/new/creates-inactive-workspace-content`
 - Owner: `workspace-features`
@@ -1930,7 +1930,7 @@ People and agents can find, install, update, and remove reusable extensions acro
 
 - Requirement: `cli/mcps/install/local-connection-names-share-source-resolution`
 - Owner: `workspace-features`
-- Statement: Installing a Registry, Git, or local-path MCP server under a local name with --as shall add one connection per name, sharing one accepted resolution per source, and shall use each local name verbatim as the agent-native key; updating or reinstalling any of those connections shall match its own accepted source rather than conflict with it.
+- Statement: Installing a Registry, Git, or local-path MCP extension under a local name with --as shall add one connection per name, sharing one accepted resolution per source, and shall use each local name verbatim as the agent-native key; updating or reinstalling any of those connections shall match its own accepted source rather than conflict with it.
 - Class: functional
 - Role: experience
 - Product goals: `extension-adoption`, `workspace-intent-fidelity`, `agent-interoperability`
@@ -3375,7 +3375,7 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 
 - Requirement: `cli/disable/preview-is-pure`
 - Owner: `workspace-features`
-- Statement: Disable shall withdraw existing outputs without requiring ReleaseAgePosture or evaluating release-age policy. When disable runs in preview mode against an extension of any managed type — skill, subagent, MCP server, rule, hook extension, Knowledge bundle, or Pack — it shall not change settings, the lockfile, canonical content, agent projections, or any other workspace state; it shall report the deactivation it would apply with a previewed outcome when the extension is enabled, report the request as unchanged when the extension is already disabled, and, when the workspace holds no such extension, refuse the request for a skill, subagent, Knowledge bundle, or Pack and report it as unchanged for an MCP server, rule, or hook extension.
+- Statement: Disable shall withdraw existing outputs without requiring ReleaseAgePosture or evaluating release-age policy. When disable runs in preview mode against a workspace entry of any managed type — skill, subagent, MCP connection, rule, hook extension, Knowledge bundle, or Pack — it shall not change settings, the lockfile, canonical content, agent projections, or any other workspace state; it shall report the deactivation it would apply with a previewed outcome when the entry is enabled, report the request as unchanged when the entry is already disabled, and, when the workspace holds no such entry, refuse the request for a skill, subagent, Knowledge bundle, or Pack and report it as unchanged for an MCP connection, rule, or hook extension.
 - Class: functional
 - Role: experience
 - Product goals: `safe-repetition`, `workspace-intent-fidelity`
@@ -3392,7 +3392,7 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 
 - Requirement: `cli/enable/preview-is-pure`
 - Owner: `workspace-features`
-- Statement: When enable runs in preview mode against an extension of any managed type — skill, subagent, MCP server, rule, hook extension, Knowledge bundle, or Pack — it shall not change settings, the lockfile, canonical content, agent projections, or any other workspace state; it shall report the activation it would apply with a previewed outcome when the extension is disabled, report the request as unchanged when the extension is already enabled, and, when the workspace holds no such extension, refuse the request for a skill, subagent, Knowledge bundle, or Pack and report it as unchanged for an MCP server, rule, or hook extension.
+- Statement: When enable runs in preview mode against a workspace entry of any managed type — skill, subagent, MCP connection, rule, hook extension, Knowledge bundle, or Pack — it shall not change settings, the lockfile, canonical content, agent projections, or any other workspace state; it shall report the activation it would apply with a previewed outcome when the entry is disabled, report the request as unchanged when the entry is already enabled, and, when the workspace holds no such entry, refuse the request for a skill, subagent, Knowledge bundle, or Pack and report it as unchanged for an MCP connection, rule, or hook extension.
 - Class: functional
 - Role: experience
 - Product goals: `safe-repetition`, `workspace-intent-fidelity`
@@ -3617,11 +3617,11 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 - Assumptions: The transport renews a stored session before and after a rejection, as cli/session/renews-the-stored-session-once requires, so a rejection that reaches login is the Registry's answer about the session and not about a lapsed access token.
 - Source: [`packages/supporting/registry-access/src/authentication/only-a-rejected-session-starts-a-new-sign-in.spec.ts`](../packages/supporting/registry-access/src/authentication/only-a-rejected-session-starts-a-new-sign-in.spec.ts)
 
-##### Inline MCP server add preview describes the entry without changing any state
+##### Inline MCP connection add preview describes the entry without changing any state
 
 - Requirement: `cli/mcps/add/preview-is-pure`
 - Owner: `workspace-features`
-- Statement: When mcps add runs in preview mode for an inline MCP server the workspace does not yet configure, it shall report the settings entry and native realization it would apply with a previewed outcome and shall not change settings, native MCP configuration, or any other workspace state.
+- Statement: When mcps add runs in preview mode for an inline MCP connection the workspace does not yet configure, it shall describe configuring a connection and report the settings entry and native realization it would apply with a previewed outcome and shall not change settings, native MCP configuration, or any other workspace state.
 - Class: functional
 - Role: experience
 - Product goals: `safe-repetition`, `workspace-intent-fidelity`
@@ -3635,7 +3635,7 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 
 - Requirement: `cli/mcps/adopt/preview-is-pure`
 - Owner: `workspace-features`
-- Statement: When mcps adopt previews unmanaged native servers, it shall describe the inline ownership transfers and blockers without changing settings, the lockfile, any authored package, or any native agent MCP configuration.
+- Statement: When mcps adopt previews unmanaged native connections, it shall count the selected connections in a successful batch and describe the inline ownership transfers and blockers without changing settings, the lockfile, any authored package, or any native agent MCP configuration.
 - Class: functional
 - Role: experience
 - Product goals: `safe-repetition`, `workspace-intent-fidelity`
@@ -3643,6 +3643,7 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 - Boundary rationale: Production configuration and reconciliation share a native temporary workspace; settings, lockfile and projection observations include physical files and links.
 - Methods: example
 - Derived from: `cli/mcps/adopt/adoption-reaches-every-configured-agent`, `cli/mcps/import/preview-is-pure`
+- Additional evidence: process via [`apps/cli-e2e/src/command.e2e.test.ts`](../apps/cli-e2e/src/command.e2e.test.ts) — Runs the built CLI to observe inline MCP lifecycle argv, exit codes, JSON envelopes, connection counts in adoption previews, and native files, and invokes the built error runtime with a synthetic secret to establish redaction in human verbose and debug modes.
 - Source: [`packages/core/workspace-features/src/configuration/mcp-adoption/preview-is-pure.spec.ts`](../packages/core/workspace-features/src/configuration/mcp-adoption/preview-is-pure.spec.ts)
 
 ##### MCP package conversion preview describes the change without changing workspace state
@@ -3659,11 +3660,11 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 - Derived from: `cli/mcps/import/creates-authored-package-from-native-server`
 - Source: [`packages/core/workspace-features/src/authoring/import/preview-is-pure.spec.ts`](../packages/core/workspace-features/src/authoring/import/preview-is-pure.spec.ts)
 
-##### Repeating an inline MCP server addition is a successful no-op
+##### Repeating an inline MCP connection addition is a successful no-op
 
 - Requirement: `cli/mcps/inline-lifecycle-is-idempotent`
 - Owner: `workspace-features`
-- Statement: When an inline MCP server is added again with an identical definition, whatever transport it carries, or its removal is repeated after it is already gone, AXM shall report a no-op outcome and shall change neither the recorded entry nor its native projection.
+- Statement: When an inline MCP connection is added again with an identical definition, whatever transport it carries, or its removal is repeated after it is already gone, AXM shall report a no-op outcome and shall change neither the recorded entry nor its native projection.
 - Class: functional
 - Role: experience
 - Product goals: `safe-repetition`, `workspace-intent-fidelity`
@@ -3671,7 +3672,7 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 - Boundary rationale: Production configuration and reconciliation share a native temporary workspace; settings, lockfile and projection observations include physical files and links.
 - Methods: decision-table
 - Derived from: `cli/mcps/add/records-and-realizes-inline-configuration`, `cli/uninstall/is-idempotent`
-- Additional evidence: process via [`apps/cli-e2e/src/command.e2e.test.ts`](../apps/cli-e2e/src/command.e2e.test.ts) — Runs the built CLI to observe inline MCP lifecycle argv, exit codes, JSON envelopes, and native files, and invokes the built error runtime with a synthetic secret to establish redaction in human verbose and debug modes.
+- Additional evidence: process via [`apps/cli-e2e/src/command.e2e.test.ts`](../apps/cli-e2e/src/command.e2e.test.ts) — Runs the built CLI to observe inline MCP lifecycle argv, exit codes, JSON envelopes, connection counts in adoption previews, and native files, and invokes the built error runtime with a synthetic secret to establish redaction in human verbose and debug modes.
 - Source: [`packages/core/workspace-features/src/configuration/inline-mcp/inline-lifecycle-is-idempotent.spec.ts`](../packages/core/workspace-features/src/configuration/inline-mcp/inline-lifecycle-is-idempotent.spec.ts)
 
 ##### New MCP server preview describes the scaffold without changing any state
@@ -4025,7 +4026,7 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 
 - Requirement: `cli/uninstall/is-idempotent`
 - Owner: `workspace-features`
-- Statement: When uninstall targets an extension the workspace does not desire, whether never installed, already uninstalled, or an inline MCP server whose removal is repeated, it shall report a no-op and shall change no configuration, resolution, canonical content, or agent projection. Equivalent literal selectors shall name the same local subject in the no-op result.
+- Statement: When uninstall targets an extension or MCP connection absent from desired state, it shall report a no-op and shall change no configuration, resolution, canonical content, or agent projection. Equivalent literal selectors shall name the same local subject in the no-op result.
 - Class: functional
 - Role: experience
 - Product goals: `safe-repetition`
@@ -4049,7 +4050,7 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 - Methods: decision-table, example
 - Derived from: `cli/every-type-completes-the-shared-lifecycle`, `cli/mcps/uninstall/preserves-unowned-native-entries`
 - Supersedes: `cli/every-type-completes-the-shared-lifecycle`, `cli/mcps/uninstall/preserves-unowned-native-entries`
-- Additional evidence: process via [`apps/cli-e2e/src/command.e2e.test.ts`](../apps/cli-e2e/src/command.e2e.test.ts) — Runs the built CLI to observe inline MCP lifecycle argv, exit codes, JSON envelopes, and native files, and invokes the built error runtime with a synthetic secret to establish redaction in human verbose and debug modes.
+- Additional evidence: process via [`apps/cli-e2e/src/command.e2e.test.ts`](../apps/cli-e2e/src/command.e2e.test.ts) — Runs the built CLI to observe inline MCP lifecycle argv, exit codes, JSON envelopes, connection counts in adoption previews, and native files, and invokes the built error runtime with a synthetic secret to establish redaction in human verbose and debug modes.
 - Additional evidence: process via [`apps/cli-e2e/src/native-round-trip.e2e.test.ts`](../apps/cli-e2e/src/native-round-trip.e2e.test.ts) — Independent built CLI invocations must preserve durable cleanup authority and preserve native containers and unrelated content, and restore owned file artifacts across process exit.
 - Additional evidence: process via [`apps/cli-e2e/src/root-install.e2e.test.ts`](../apps/cli-e2e/src/root-install.e2e.test.ts) — Runs the real CLI process against the built artifact, proving argv parsing, registry acquisition, exit codes, and on-disk workspace state that in-memory execution cannot observe.
 - Source: [`packages/core/workspace-features/src/lifecycle/uninstall/preserves-unrelated-and-unowned-state.spec.ts`](../packages/core/workspace-features/src/lifecycle/uninstall/preserves-unrelated-and-unowned-state.spec.ts)
@@ -4058,7 +4059,7 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 
 - Requirement: `cli/uninstall/preview-is-pure`
 - Owner: `workspace-features`
-- Statement: When an uninstall of any extension type runs in preview mode, it shall not change settings, the lockfile, canonical content, or agent projections; when the request names a desired extension and passes the applicable checks, it shall report the removal it would apply with a previewed outcome; and when it names a target the workspace does not desire, it shall withdraw nothing and still change nothing, settling as a no-op with no unit for a skill, subagent, rule, hook extension, Knowledge bundle, or Pack and as a previewed unit that declares no removal for an MCP server.
+- Statement: When an uninstall of any extension type runs in preview mode, it shall not change settings, the lockfile, canonical content, or agent projections; when the request names a desired extension and passes the applicable checks, it shall report the removal it would apply with a previewed outcome; and when it names a target the workspace does not desire, it shall withdraw nothing and still change nothing, settling as a no-op with no unit for a skill, subagent, rule, hook extension, Knowledge bundle, or Pack and as a previewed unit that declares no removal for an MCP connection.
 - Class: functional
 - Role: experience
 - Product goals: `safe-repetition`, `workspace-intent-fidelity`
@@ -4067,7 +4068,7 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 - Methods: example
 - Derived from: `cli/uninstall/is-idempotent`, `cli/hooks/uninstall/preview-is-pure`, `cli/knowledge/uninstall/preview-is-pure`, `cli/mcps/uninstall/preview-is-pure`, `cli/packs/uninstall/preview-is-pure`, `cli/rules/uninstall/preview-is-pure`, `cli/skills/uninstall/preview-is-pure`, `cli/subagents/uninstall/preview-is-pure`
 - Supersedes: `cli/hooks/uninstall/preview-is-pure`, `cli/knowledge/uninstall/preview-is-pure`, `cli/mcps/uninstall/preview-is-pure`, `cli/packs/uninstall/preview-is-pure`, `cli/rules/uninstall/preview-is-pure`, `cli/skills/uninstall/preview-is-pure`, `cli/subagents/uninstall/preview-is-pure`
-- Open questions: Whether previewing the removal of a target the workspace does not desire should settle as a no-op for every type, rather than as a previewed unit for an MCP server, is undecided; the example table records the split as it stands.
+- Open questions: Whether previewing the removal of a target the workspace does not desire should settle as a no-op for every type, rather than as a previewed unit for an MCP connection, is undecided; the example table records the split as it stands.
 - Limitation: The MCP-server row witnesses only that previewing the removal of a server the workspace does not desire writes nothing and declares no removal. It cannot witness that the preview reports the target as absent: the settled candidate carries no absent-versus-desired distinction into the resolution, and the agent output statuses that would carry it are attached by the surface that renders the plan, not by this package. Retires when: The settled uninstall candidate carries the absent-versus-desired distinction into the resolution for every type, so the row can assert the report as well as the purity.
 - Source: [`packages/core/workspace-features/src/lifecycle/uninstall/preview-is-pure.spec.ts`](../packages/core/workspace-features/src/lifecycle/uninstall/preview-is-pure.spec.ts)
 
@@ -4117,7 +4118,7 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 
 - Requirement: `cli/update/settles-current-entries-before-apply`
 - Owner: `workspace-features`
-- Statement: Update and preview shall settle matching constraints, bindings, accepted identity and dependencies as unchanged without installation, exposure, inspection, repair or repeated install diagnostics, permit HTTP content comparison only when metadata cannot establish identity and never accept incomplete comparisons, report workspace-authoritative entries and pinned selectors as unchanged without claiming installed output, skip inline MCP entries as not applicable, retain selection warnings and refusals and plan material changes with all affected owners and dependencies.
+- Statement: Update and preview shall settle matching constraints, bindings, accepted identity and dependencies as unchanged without installation, exposure, inspection, repair or repeated install diagnostics, permit HTTP content comparison only when metadata cannot establish identity and never accept incomplete comparisons, report workspace-authoritative entries and pinned selectors as unchanged without claiming installed output, exclude inline MCP connections from package plans, retain selection warnings and refusals and plan material changes with all affected owners and dependencies.
 - Class: functional
 - Role: experience
 - Product goals: `safe-repetition`, `workspace-intent-fidelity`
@@ -4837,6 +4838,20 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Methods: example
 - Source: [`packages/core/workspace-features/src/inspection/check/includes-required-contributors.spec.ts`](../packages/core/workspace-features/src/inspection/check/includes-required-contributors.spec.ts)
 
+##### Local checks and inspection identify inline MCP connections
+
+- Requirement: `cli/check/inline-connection-evidence`
+- Owner: `cli`
+- Statement: Check shall count local MCP connections separately from extensions. Show shall identify the editing location and agent configuration status of an inline connection without presenting package content, version or lockfile fields.
+- Class: functional
+- Role: experience
+- Product goals: `workspace-intent-fidelity`, `actionable-diagnostics`
+- Boundary: platform; selection: per-change
+- Boundary rationale: Local checks observe native agent configuration and render inspection evidence from a temporary project.
+- Methods: example
+- Derived from: `cli/mcps/list/local-name-source-and-resolution-are-distinct`
+- Source: [`apps/cli/src/root/check/inline-connection-evidence.spec.ts`](../apps/cli/src/root/check/inline-connection-evidence.spec.ts)
+
 ##### Local check evidence follows package and contributor authority
 
 - Requirement: `cli/check/local-evidence-matches-authority`
@@ -5270,7 +5285,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 
 - Requirement: `cli/list/human-inventory-states-each-row`
 - Owner: `cli`
-- Statement: Root and type-specific human inventories shall open with the selection count and shared agent display names, grouping by type when listing multiple types. They shall retain full extension identities and type-specific details. Styled inventories shall emphasize each type heading once, subdue group counts, identifier prefixes and management details, and omit icons that would stand alone above a pack reference. A type or agent selection with no matches shall name the selection and offer a broader inventory, while an uninitialized project shall offer initialization. Management shall name the contributing pack, qualifying ambiguous names by publisher, retaining direct declarations and summarizing additional packs as +N until expanded with --verbose. Pack rows shall show active member counts or identify unknown counts. With --by-pack, AXM shall group members under each contributing pack, separate direct-only declarations, and count shared items once in the summary. Each row shall identify management separately from missing, unknown, disabled or unexpected installations. Unknown presence alone shall neither count as detected drift nor prompt a repair. A table with no such exceptions shall omit Status. Ordinary source labels shall name the registry without repeating the identity except where a local MCP connection must identify its source. Verbose output shall recover optional details hidden by terminal width. AXM shall offer bundled recovery for the missing bundled AXM skill and axm lint for other local problems it explains. An unpinned GitHub source may show its repository when the extension name identifies its subpath. Verbose output shall retain the complete locator.
+- Statement: Root and type-specific human inventories shall open with the selection count and shared agent display names, grouping by type when listing multiple types. They shall retain full extension identities and type-specific details. Count local MCP connections separately from extension rows, identify inline-only connection groups, and place inline connections outside direct installs when grouping by pack. A disabled inline connection may be absent without a missing package warning. Styled inventories shall emphasize each type heading once, subdue group counts, identifier prefixes and management details, and omit icons that would stand alone above a pack reference. A type or agent selection with no matches shall name the selection and offer a broader inventory, while an uninitialized project shall offer initialization. Management shall name the contributing pack, qualifying ambiguous names by publisher, retaining direct declarations and summarizing additional packs as +N until expanded with --verbose. Pack rows shall show active member counts or identify unknown counts. With --by-pack, AXM shall group members under each contributing pack, separate direct-only declarations, and count shared items once in the summary. Each row shall identify management separately from missing, unknown, disabled or unexpected installations. Unknown presence alone shall neither count as detected drift nor prompt a repair. A table with no such exceptions shall omit Status. Ordinary source labels shall name the registry without repeating the identity except where a local MCP connection must identify its source. Verbose output shall recover optional details hidden by terminal width. AXM shall offer bundled recovery for the missing bundled AXM skill and axm lint for other local problems it explains. An unpinned GitHub source may show its repository when the extension name identifies its subpath. Verbose output shall retain the complete locator.
 - Class: functional
 - Role: experience
 - Product goals: `workspace-intent-fidelity`, `actionable-diagnostics`
@@ -5369,11 +5384,11 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Derived from: `packages/core/workspace-features/src/sync/lock-only-rows-are-never-acquired.test.ts`
 - Source: [`packages/core/workspace-features/src/lifecycle/uninstall/lock-state-never-creates-reachability.spec.ts`](../packages/core/workspace-features/src/lifecycle/uninstall/lock-state-never-creates-reachability.spec.ts)
 
-##### Adding an inline MCP server records it as authored configuration and realizes it
+##### Adding an inline MCP connection records it as authored configuration and realizes it
 
 - Requirement: `cli/mcps/add/records-and-realizes-inline-configuration`
 - Owner: `workspace-features`
-- Statement: When an inline MCP server is added by command or url, AXM shall record it in axm.json as authored configuration, realize it in the native configuration of configured agents that can represent it, and report the applied change.
+- Statement: When an inline MCP connection is added by command or url, AXM shall record it in axm.json as authored configuration, realize it in the native configuration of configured agents that can represent it, and report the applied change.
 - Class: functional
 - Role: experience
 - Product goals: `workspace-intent-fidelity`, `agent-interoperability`
@@ -5381,15 +5396,15 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Boundary rationale: Production configuration and reconciliation share a native temporary workspace; settings, lockfile and projection observations include physical files and links.
 - Methods: decision-table
 - Derived from: `cli/mcps/inline-lifecycle-is-idempotent`, `cli/mcps/projects-to-every-configured-agent`, `cli/mcps/inline-entries-are-authoritative-as-authored`, `packages/core/workspace-features/src/configuration/inline-mcp/add-inline-mcp-server.ts`, `apps/cli/help/topics/mcps.md`
-- Additional evidence: process via [`apps/cli-e2e/src/command.e2e.test.ts`](../apps/cli-e2e/src/command.e2e.test.ts) — Runs the built CLI to observe inline MCP lifecycle argv, exit codes, JSON envelopes, and native files, and invokes the built error runtime with a synthetic secret to establish redaction in human verbose and debug modes.
+- Additional evidence: process via [`apps/cli-e2e/src/command.e2e.test.ts`](../apps/cli-e2e/src/command.e2e.test.ts) — Runs the built CLI to observe inline MCP lifecycle argv, exit codes, JSON envelopes, connection counts in adoption previews, and native files, and invokes the built error runtime with a synthetic secret to establish redaction in human verbose and debug modes.
 - Additional evidence: process via [`apps/cli-e2e/src/workspace-mcp-observations.e2e.test.ts`](../apps/cli-e2e/src/workspace-mcp-observations.e2e.test.ts) — Independent readback compares desired connections with native projections. The installed CLI resolves two local names from one source, exposes both distribution choices and rejects a changed or unsupported input.
 - Source: [`packages/core/workspace-features/src/configuration/inline-mcp/add-records-and-realizes-inline-configuration.spec.ts`](../packages/core/workspace-features/src/configuration/inline-mcp/add-records-and-realizes-inline-configuration.spec.ts)
 
-##### An imported MCP server is adopted once and reaches every configured agent
+##### An imported MCP connection is adopted once and reaches every configured agent
 
 - Requirement: `cli/mcps/adopt/adoption-reaches-every-configured-agent`
 - Owner: `workspace-features`
-- Statement: When an MCP server found in one agent's native configuration is explicitly adopted with mcps adopt, AXM shall record it once without an agent subset and shall report every native target it will write in preview and apply.
+- Statement: When an MCP connection found in one agent's native configuration is explicitly adopted with mcps adopt, AXM shall record it once without an agent subset and shall report every native target it will write in preview and apply.
 - Class: functional
 - Role: experience
 - Product goals: `workspace-intent-fidelity`, `agent-interoperability`
@@ -5449,7 +5464,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 
 - Requirement: `cli/mcps/list/human-inventory-separates-local-name-and-source`
 - Owner: `cli`
-- Statement: When MCP servers are listed in human output, AXM shall present each connection's local name, its source, and its resolved version as separate columns, so that connections sharing one source remain individually identifiable.
+- Statement: When listing MCP connections, AXM shall count each local name once and present local names, sources and available package versions as separate columns so connections sharing one source remain individually identifiable.
 - Class: functional
 - Role: experience
 - Product goals: `workspace-intent-fidelity`, `actionable-diagnostics`
@@ -5488,7 +5503,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 
 - Requirement: `cli/mcps/update/shared-source-update-is-closure-wide`
 - Owner: `workspace-features`
-- Statement: When an update targets one locally named MCP connection, AXM shall advance the single accepted resolution of its shared source and refresh the agent configuration of every connection to that source, rather than advancing the named connection alone.
+- Statement: When an update targets one locally named package-backed MCP connection, AXM shall advance the single accepted resolution of its shared source and refresh the agent configuration of every connection to that source, rather than advancing the named connection alone.
 - Class: functional
 - Role: experience
 - Product goals: `workspace-intent-fidelity`, `safe-repetition`, `agent-interoperability`
@@ -6029,6 +6044,20 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Supersedes: `cli/update/machine-result-names-bundled-source-blocker`
 - Source: [`packages/core/workspace-features/src/lifecycle/update/bundled-source-routes-to-recovery.spec.ts`](../packages/core/workspace-features/src/lifecycle/update/bundled-source-routes-to-recovery.spec.ts)
 
+##### Inline MCP connections stay outside package updates
+
+- Requirement: `cli/update/inline-mcp-selection`
+- Owner: `cli`
+- Statement: Update and reinstall, in preview and apply, shall exclude inline MCP connections from package units, counts and progress, explain how to edit and sync connections explicitly named without a source filter in both human and machine results, and succeed without changes when only inline connections are selected.
+- Class: functional
+- Role: experience
+- Product goals: `workspace-intent-fidelity`, `safe-repetition`, `machine-automation`
+- Boundary: platform; selection: per-change
+- Boundary rationale: The root and typed handlers run over temporary native workspaces with captured human reports, JSON documents and progress streams.
+- Methods: decision-table, example
+- Derived from: `cli/update/selects-configured-sources`, `cli/mcps/inline-entries-are-authoritative-as-authored`
+- Source: [`apps/cli/src/root/update/inline-mcp-selection.spec.ts`](../apps/cli/src/root/update/inline-mcp-selection.spec.ts)
+
 ##### Verbose updates can suggest a scoped preview of a modern skill index
 
 - Requirement: `cli/update/legacy-index-preview-is-conditional`
@@ -6089,7 +6118,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 
 - Requirement: `cli/update/selects-configured-sources`
 - Owner: `workspace-features`
-- Statement: A typed update shall intersect its exact source selector with the union of distinct local names and globs, selecting only enabled direct declarations before expanding shared ownership and dependencies. It shall bind a selector once per invocation. Registry identity includes the effective endpoint and fully qualified name. A root update shall follow that bound endpoint and refuse to substitute another Registry or replace a non-Registry source. A Git selector shall match only the same repository and every specified package path and ref, with each omitted component unconstrained. Invalid or unbound selectors shall fail distinctly from a valid empty selection. Neither preview nor execution shall acquire or change unrelated packages.
+- Statement: A typed update shall intersect its exact source selector with the union of distinct local names and globs, selecting only enabled direct declarations with a package source before expanding shared ownership and dependencies. It shall bind a selector once per invocation. Registry identity includes the effective endpoint and fully qualified name. A root update shall reject a local MCP connection label with guidance to preview the typed update, follow the bound endpoint for a Registry identity and refuse to substitute another Registry or replace a non-Registry source. A Git selector shall match only the same repository and every specified package path and ref, with each omitted component unconstrained. Invalid or unbound selectors shall fail distinctly from a valid empty selection. Neither preview nor execution shall acquire or change unrelated packages.
 - Class: functional
 - Role: experience
 - Product goals: `workspace-intent-fidelity`, `safe-repetition`
@@ -6792,7 +6821,7 @@ People and agents can find, install, update, and remove reusable extensions acro
 
 - Requirement: `install/pack-and-mcp-use-shared-source-resolution`
 - Owner: `workspace-features`
-- Statement: Pack and MCP server install shall resolve Registry, Git, and path locators through the shared source resolver, shall persist accepted external source authority, and shall reject unsupported per-type settings sources during schema parsing.
+- Statement: Pack and MCP extension install shall resolve Registry, Git, and path locators through the shared source resolver, shall persist accepted external source authority, and shall reject unsupported per-type settings sources during schema parsing.
 - Class: functional
 - Role: interface
 - Product goals: `extension-adoption`, `trustworthy-distribution`
@@ -8175,7 +8204,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 
 - Requirement: `cli/mcps/list/local-name-source-and-resolution-are-distinct`
 - Owner: `workspace-features`
-- Statement: When MCP servers are listed in machine output, AXM shall report each connection's local name, its source, and its accepted resolution as distinct fields, so that connections sharing one source remain individually identifiable. Canonical package observations shall count only for connections bound to the observed source, even when another Registry publishes the same qualified name. Show --all shall report every configured agent's outcome for the connection — naming an agent that cannot represent it as unsupported rather than omitting it.
+- Statement: When listing MCP connections, AXM shall report each local name and source separately, including aliases sharing a package. Package-backed connections shall report package installation and resolution. Inline connections shall report observed native configuration presence instead (null when unreadable and no positive observation exists), omitting installation, version, resolution and source lock claims from list and show. Canonical package observations shall count only for connections bound to the observed source, even when another Registry publishes the same qualified name. Show --all shall report every configured agent's outcome for the connection — naming an agent that cannot represent it as unsupported rather than omitting it.
 - Class: functional
 - Role: interface
 - Product goals: `workspace-intent-fidelity`, `actionable-diagnostics`, `agent-interoperability`
@@ -8312,7 +8341,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 
 - Requirement: `cli/type-shows-report-source-and-version`
 - Owner: `workspace-features`
-- Statement: When inspecting one configured skill, MCP server, subagent, rule, hook, or Knowledge bundle, AXM shall report its local identity, activation, source, and accepted version separately from the matching observed manifest version.
+- Statement: When inspecting one configured skill, package-backed MCP connection, subagent, rule, hook, or Knowledge bundle, AXM shall report its local identity, activation, source, and accepted version separately from the matching observed manifest version.
 - Class: functional
 - Role: interface
 - Product goals: `workspace-intent-fidelity`, `machine-automation`, `actionable-diagnostics`

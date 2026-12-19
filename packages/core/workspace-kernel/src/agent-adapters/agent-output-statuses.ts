@@ -90,11 +90,12 @@ export const deriveAgentOutputStatuses = (args: {
         name: args.name,
         agentId,
         outcome: "not-applicable",
-        reasonCode: args.targetState === "absent" ? "extension-absent" : "extension-disabled",
+        reasonCode:
+          args.type === "mcp-server" ? `mcp-${args.targetState}` : `extension-${args.targetState}`,
         reason:
-          args.targetState === "absent"
-            ? "The extension is absent, so no agent output is expected."
-            : "The extension is disabled, so no agent output is expected.",
+          args.type === "mcp-server"
+            ? `The MCP connection is ${args.targetState}.`
+            : `The extension is ${args.targetState}, so no agent output is expected.`,
       };
     }
 

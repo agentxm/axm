@@ -164,7 +164,7 @@ describe("Type-specific inventory", () => {
               }),
             }),
           ]);
-          expect(inventory.items[0]?.installed).toBe(true);
+          expect(inventory.items[0]).toMatchObject({ installed: true });
         }),
       )
       .pipe(

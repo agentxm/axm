@@ -71,7 +71,7 @@ describe("resolveConfiguredExtensionObservations", () => {
         { outcome: "blocked", reasonCode: "native-observation-unavailable" },
       ]);
       expect(observations.get("disabled")?.agentOutputStatuses).toMatchObject([
-        { outcome: "not-applicable", reasonCode: "extension-disabled" },
+        { outcome: "not-applicable", reasonCode: "mcp-disabled" },
       ]);
     }),
   );

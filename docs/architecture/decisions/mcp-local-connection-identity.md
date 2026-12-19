@@ -26,7 +26,7 @@ see [native declaration authority](../workspace/managed-file-ownership.md#native
 
 ## Context
 
-One MCP Server package can support several useful connections in a workspace,
+One MCP extension can support several useful connections in a workspace,
 such as separate accounts, environments, or data boundaries. A model that uses
 the published package name simultaneously as settings key, native key, lock key,
 canonical identity, and credential namespace cannot represent those

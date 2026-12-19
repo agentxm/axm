@@ -978,7 +978,7 @@
         }
       },
       "additionalProperties": false,
-      "title": "MCP Servers Config",
+      "title": "MCP Connection Preferences",
       "description": "Authored package directory configuration. AXM reads this manual override but never rewrites it."
     },
     "LintRuleSeverity": {

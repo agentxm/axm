@@ -75,7 +75,7 @@ const repeatRows: ReadonlyArray<RepeatRow> = [
     },
   })),
   {
-    label: "a Registry MCP server",
+    label: "a Registry MCP extension",
     arrange: (world) => {
       world.registry.writeMcp("repeat", [{ version: "1.0.0" }]);
       return installRequest({

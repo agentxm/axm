@@ -12,7 +12,7 @@ export const specification = defineSpecification({
   requirement: "cli/mcps/adopt/preview-is-pure",
   title: "MCP adoption preview describes the change without changing workspace state",
   statement:
-    "When mcps adopt previews unmanaged native servers, it shall describe the inline ownership transfers and blockers without changing settings, the lockfile, any authored package, or any native agent MCP configuration.",
+    "When mcps adopt previews unmanaged native connections, it shall count the selected connections in a successful batch and describe the inline ownership transfers and blockers without changing settings, the lockfile, any authored package, or any native agent MCP configuration.",
   class: "functional",
   role: "experience",
   goals: ["safe-repetition", "workspace-intent-fidelity"],
@@ -32,7 +32,7 @@ export const specification = defineSpecification({
 const nativeConfig = (server: Readonly<Record<string, unknown>>): string =>
   `${JSON.stringify({ mcpServers: { demo: server } }, null, 2)}\n`;
 
-describe("MCP server adoption preview purity", () => {
+describe("MCP connection adoption preview purity", () => {
   const cleanups: Array<() => void> = [];
   afterEach(() => {
     for (const cleanup of cleanups.splice(0)) {
@@ -62,8 +62,8 @@ describe("MCP server adoption preview purity", () => {
           expect(previewed).toMatchObject({
             outcome: "previewed",
             operationResult: {
-              name: "Adopt MCP servers",
-              units: [expect.objectContaining({ label: "Adopt 1 MCP server", state: "ready" })],
+              name: "Adopt MCP connections",
+              units: [expect.objectContaining({ label: "Adopt 1 MCP connection", state: "ready" })],
             },
           });
           expect(fixture.snapshot()).toEqual(before);
@@ -88,7 +88,7 @@ describe("MCP server adoption preview purity", () => {
           expect(previewed).toMatchObject({
             outcome: "blocked",
             operationResult: {
-              name: "Adopt MCP servers",
+              name: "Adopt MCP connections",
               blocking: {
                 class: "precondition-unmet",
                 subject: "demo",

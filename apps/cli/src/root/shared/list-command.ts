@@ -60,7 +60,7 @@ export const inventoryOutput = Effect.fn("List.output")(function* (
         document,
         selection.types?.length === 1 && selection.types[0]
           ? extensionTypePresentation(selection.types[0]).noun.singular
-          : "extension",
+          : "item",
       ),
     });
   return { human, suggestions };

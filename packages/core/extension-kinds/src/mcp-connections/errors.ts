@@ -32,7 +32,7 @@ export class McpInstallStateMissing
     return "internal";
   }
   get detail(): string {
-    return `Installed files for MCP server ${this.name} could not be verified`;
+    return `Installed files for MCP extension ${this.name} could not be verified`;
   }
 }
 
@@ -94,11 +94,11 @@ export class McpWorkspacePackageInvalid
   get detail(): string {
     switch (this.fault) {
       case "outside-workspace":
-        return `Invalid workspace MCP server source location: ${this.location}`;
+        return `Invalid workspace MCP extension source location: ${this.location}`;
       case "missing":
-        return `Workspace MCP server package is missing: ${this.location}`;
+        return `Workspace MCP extension is missing: ${this.location}`;
       case "unreadable":
-        return `Failed to inspect workspace MCP server package: ${this.location}`;
+        return `Failed to inspect workspace MCP extension: ${this.location}`;
     }
   }
 }
@@ -148,7 +148,7 @@ export class McpAgentSyncRefused
       case "unknown-agents":
         return `Unknown configured agents in strict mode: ${this.agentIds.join(", ")}`;
       case "failed":
-        return `MCP server ${this.serverName} sync failed in strict mode`;
+        return `MCP connection ${this.serverName} sync failed in strict mode`;
     }
   }
 }

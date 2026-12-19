@@ -105,7 +105,7 @@ import {
 } from "./operation-view.js";
 import { currentProjectName } from "./project-name.js";
 import { resolveUserHome } from "@agentxm/workspace-kernel/workspace-state";
-import { emitResult } from "./screen/index.js";
+import { conditionDoc, emitResult } from "./screen/index.js";
 import {
   currentWorkspaceScoping,
   suggestionsForScope,
@@ -1010,6 +1010,8 @@ export interface EmitOperationResultOptions {
   readonly suggestions?: OperationSuggestions;
   /** Overrides the derived human headline and is carried in the document. */
   readonly message?: string;
+  /** Supplemental guidance that leaves the operation's verdict intact. */
+  readonly note?: string;
   readonly adoptions?: {
     readonly adopted: number;
     readonly skipped: number;
@@ -1167,11 +1169,12 @@ export const emitOperationResult = (
     const suggestions =
       next.length === 0 ? undefined : suggestionsForScope(next, scope, routes, directory);
 
+    const message = options?.message ?? options?.note;
     const result = toPlanResult(operationResult, {
       workspace,
       verbose: verbosity.isAtLeast("verbose"),
       debug: verbosity.level === "debug",
-      ...(options?.message === undefined ? {} : { message: options.message }),
+      ...(message === undefined ? {} : { message }),
       ...(options?.adoptions === undefined ? {} : { adoptions: options.adoptions }),
       ...(options?.targetedUpdate === undefined ? {} : { targetedUpdate: options.targetedUpdate }),
     });
@@ -1242,9 +1245,14 @@ export const emitOperationResult = (
           ...(options?.message === undefined ? {} : { message: options.message }),
           // A condition the operation reports stands with the ledger it is
           // about, so `Next` stays the last thing a reader sees.
-          callouts: releaseAgeDoc(options?.recovery, result, {
-            detailed: verbosity.level === "verbose" || verbosity.level === "debug",
-          }),
+          callouts: [
+            ...(options?.note === undefined || verbosity.level === "quiet"
+              ? []
+              : [conditionDoc({ tone: "info", title: options.note })]),
+            ...releaseAgeDoc(options?.recovery, result, {
+              detailed: verbosity.level === "verbose" || verbosity.level === "debug",
+            }),
+          ],
           ...(project === undefined ? {} : { project }),
           ...(home === undefined ? {} : { home }),
         });

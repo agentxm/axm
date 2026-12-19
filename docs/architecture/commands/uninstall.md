@@ -21,6 +21,12 @@ AXM-managed canonical extension content, and AXM-owned outputs only when no
 desired route retains them. If a Pack still reaches the selected extension,
 AXM keeps it and reports that result truthfully.
 
+`mcps uninstall` removes the selected local connection and withdraws its
+declared native entries. An inline connection has no package to release.
+For a package-backed connection, other aliases, Pack routes and retained
+executable references can keep the package in use. See
+[MCP connections](../extensions/mcp-servers.md#declaration-authority-and-coexistence).
+
 Cleanup that depends on the complete dependency graph waits until AXM can
 derive that graph safely. The settings change, lock-row removal, canonical
 cleanup, and owned-output cleanup in one semantic mutation closure commit

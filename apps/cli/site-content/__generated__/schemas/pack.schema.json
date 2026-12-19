@@ -330,7 +330,7 @@
       "required": ["owner", "version", "type", "name", "dependencies"],
       "additionalProperties": false,
       "title": "Pack Manifest",
-      "description": "Extension manifest file for extension packs. Bundles a curated set of skills, MCP servers, subagents, rules, hooks, and knowledge bundles into a single installable unit."
+      "description": "Extension manifest file for extension packs. Bundles a curated set of skills, MCP extensions, subagents, rules, hooks, and knowledge bundles into a single installable unit."
     }
   }
 }

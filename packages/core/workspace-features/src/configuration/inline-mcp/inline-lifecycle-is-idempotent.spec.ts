@@ -11,9 +11,9 @@ import { runInlineMcpAdd } from "./test-helpers.js";
 
 export const specification = defineSpecification({
   requirement: "cli/mcps/inline-lifecycle-is-idempotent",
-  title: "Repeating an inline MCP server addition is a successful no-op",
+  title: "Repeating an inline MCP connection addition is a successful no-op",
   statement:
-    "When an inline MCP server is added again with an identical definition, whatever transport it carries, or its removal is repeated after it is already gone, AXM shall report a no-op outcome and shall change neither the recorded entry nor its native projection.",
+    "When an inline MCP connection is added again with an identical definition, whatever transport it carries, or its removal is repeated after it is already gone, AXM shall report a no-op outcome and shall change neither the recorded entry nor its native projection.",
   class: "functional",
   role: "experience",
   goals: ["safe-repetition", "workspace-intent-fidelity"],
@@ -60,11 +60,11 @@ const identicalAddRows: ReadonlyArray<IdenticalAddRow> = [
 /**
  * The removal half of this obligation is stated over the removal use case,
  * which a feature package may not import: the row
- * "repeating the uninstall of an inline MCP server reports a no-op" in
+ * "repeating the uninstall of an inline MCP connection reports a no-op" in
  * `extension-lifecycle`'s `src/uninstall/is-idempotent.spec.ts` seeds an
  * inline entry, withdraws it, and repeats the withdrawal.
  */
-describe("Inline MCP server addition is safe to repeat", () => {
+describe("Inline MCP connection addition is safe to repeat", () => {
   const cleanups: Array<() => void> = [];
   afterEach(() => {
     for (const cleanup of cleanups.splice(0)) {
@@ -90,7 +90,7 @@ describe("Inline MCP server addition is safe to repeat", () => {
             expect(repeated).toMatchObject({
               _tag: "Unchanged",
               name: "demo",
-              message: "MCP server demo is already configured",
+              message: "MCP connection demo is already configured",
             });
             expect(fixture.readFile("axm.json")).toBe(settingsBefore);
             expect(fixture.readFile(".mcp.json")).toBe(nativeBefore);

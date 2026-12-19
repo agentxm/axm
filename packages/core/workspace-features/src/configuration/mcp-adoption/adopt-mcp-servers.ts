@@ -1,8 +1,9 @@
+import { workspaceSubjectNoun } from "@agentxm/extension-model/unstable/extensions";
 import type { PlanSources } from "@agentxm/workspace-kernel/planning";
 /**
- * Adopting the MCP servers a workspace already had.
+ * Adopting the MCP connections a workspace already had.
  *
- * People arrive with MCP servers configured directly in their coding agents.
+ * People arrive with MCP connections configured directly in their coding agents.
  * Adoption records each one the workspace can represent losslessly as an inline
  * settings entry and marks the native entry as AXM-managed, so the next
  * reconciliation recognises it instead of treating it as someone else's file.
@@ -25,7 +26,6 @@ import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace
 import {
   OperationJournal,
   ResolvePlanInteraction,
-  operationPresentation,
   type JobStepArtifact,
   type JobStepResult,
   type OperationResult,
@@ -134,7 +134,7 @@ export interface McpAdoptionDiscovery {
 }
 
 /**
- * Discover and classify the selected unmanaged MCP servers, and check that
+ * Discover and classify the selected unmanaged MCP connections, and check that
  * every configured reader accepts each one as an inline entry, as adoption
  * preparation does. The result carries no adoption targets, so it can inform
  * a conversion but never an adoption.
@@ -223,7 +223,7 @@ const prepareAdoptMcpServers = (names: ReadonlyArray<string> = []) =>
         ? []
         : [
             {
-              label: `Adopt ${plural(candidate.preflight.candidates.length, "MCP server")}`,
+              label: `Adopt ${plural(candidate.preflight.candidates.length, "MCP connection")}`,
               readiness: "ready",
               message: `Candidates: ${candidate.preflight.candidates.map((entry) => entry.name).join(", ")}`,
               artifact,
@@ -233,7 +233,7 @@ const prepareAdoptMcpServers = (names: ReadonlyArray<string> = []) =>
                   (nativeLocations) =>
                     ({
                       result: "success",
-                      message: `Adopted ${plural(candidate.preflight.candidates.length, "MCP server")}`,
+                      message: `Adopted ${plural(candidate.preflight.candidates.length, "MCP connection")}`,
                       artifact: { ...artifact, nativeLocations },
                     }) satisfies JobStepResult,
                 ),
@@ -242,14 +242,17 @@ const prepareAdoptMcpServers = (names: ReadonlyArray<string> = []) =>
           ];
     const plan: Plan<AdoptMcpServersRequirements> = {
       _tag: "Plan",
-      name: "Adopt MCP servers",
+      name: "Adopt MCP connections",
       description: Option.some(
-        `Adopt ${plural(candidate.preflight.candidates.length, "unmanaged MCP server")}`,
+        `Adopt ${plural(candidate.preflight.candidates.length, "unmanaged MCP connection")}`,
       ),
-      presentation: operationPresentation(
-        { imperative: "adopt", past: "Adopted", gerund: "Adopting" },
-        "mcp-server",
-      ),
+      presentation: {
+        verb: { imperative: "adopt", past: "Adopted", gerund: "Adopting" },
+        subject: {
+          ...workspaceSubjectNoun("mcp-server"),
+          ...(importSteps.length === 0 ? {} : { batchSize: candidate.preflight.candidates.length }),
+        },
+      },
       jobs: [{ concurrency: 1, steps: [...conflictSteps, ...importSteps] }],
     };
     return {

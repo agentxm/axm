@@ -19,10 +19,7 @@ import {
   type UninstallExtensionsRequest,
 } from "@agentxm/workspace-features/lifecycle";
 import type { InstallableExtensionType } from "@agentxm/extension-model/unstable/extensions/installable-types";
-import {
-  deriveOperationOutcome,
-  operationPresentation,
-} from "@agentxm/workspace-kernel/operations";
+import { deriveOperationOutcome } from "@agentxm/workspace-kernel/operations";
 
 import { withArgvTracking } from "../../cli-runtime/index.js";
 
@@ -56,7 +53,10 @@ export interface UninstallCommandArgs {
 const liveName = (type: Option.Option<InstallableExtensionType>): string =>
   Option.match(type, {
     onNone: () => "Uninstall extension",
-    onSome: (type) => `Uninstall ${extensionTypePresentation(type).noun.singular}`,
+    onSome: (type) =>
+      type === "mcp-server"
+        ? "Remove MCP connection"
+        : `Uninstall ${extensionTypePresentation(type).noun.singular}`,
   });
 
 const body = (args: UninstallCommandArgs) =>
@@ -79,6 +79,7 @@ const body = (args: UninstallCommandArgs) =>
       ...new Set(operationResult.units.flatMap((unit) => unit.artifact?.retainedByPacks ?? [])),
     ];
     if (retainedBy.length === 0 && deriveOperationOutcome(operationResult) === "no-op") {
+      const { verb } = UninstallExtensions.presentation(candidate.type);
       // The registry FQN the person typed is not what a report calls the
       // extension: the settled removal names the same subject a typed route
       // would have named.
@@ -86,8 +87,8 @@ const body = (args: UninstallCommandArgs) =>
         context: { subjectType: candidate.type },
         recovery,
         message: Option.match(candidate.literalName, {
-          onSome: (name) => `Nothing to uninstall for ${route}/${name}`,
-          onNone: () => `No ${noun.plural} uninstalled`,
+          onSome: (name) => `Nothing to ${verb.imperative} for ${route}/${name}`,
+          onNone: () => `No ${noun.plural} ${verb.past.toLowerCase()}`,
         }),
       });
       return;
@@ -115,10 +116,7 @@ export const runUninstallCommand = (args: UninstallCommandArgs) =>
     {
       mode: args.preview ? "preview" : "apply",
       planName: liveName(args.request.type),
-      presentation: operationPresentation(
-        { imperative: "uninstall", past: "Uninstalled", gerund: "Uninstalling" },
-        Option.getOrUndefined(args.request.type),
-      ),
+      presentation: UninstallExtensions.presentation(Option.getOrUndefined(args.request.type)),
     },
     body(args),
   );
@@ -128,7 +126,11 @@ export const makePerTypeUninstallCommand = (type: InstallableExtensionType) => {
   const { route, noun, exampleName } = extensionTypePresentation(type);
   const config = {
     name: Argument.String("name").pipe(
-      Param.withDescription(`Name or glob of the ${noun.singular} to uninstall`),
+      Param.withDescription(
+        type === "mcp-server"
+          ? "Local name of the MCP connection to remove"
+          : `Name or glob of the ${noun.singular} to uninstall`,
+      ),
     ),
     scope: scopeFlag,
     preview: previewCapabilityFlag(),
@@ -144,9 +146,11 @@ export const makePerTypeUninstallCommand = (type: InstallableExtensionType) => {
     withArgvTracking(config),
     withCommandCapabilities(previewableCapabilities("workspace")),
     Command.withDescription(
-      type === "mcp-server" || type === "hook"
-        ? `Uninstall ${noun.article} ${noun.singular} and explicitly withdraw its selected native registrations`
-        : `Uninstall ${noun.article} ${noun.singular}`,
+      type === "mcp-server"
+        ? "Remove an MCP connection and release its extension when no longer needed"
+        : type === "hook"
+          ? `Uninstall ${noun.article} ${noun.singular} and explicitly withdraw its selected native registrations`
+          : `Uninstall ${noun.article} ${noun.singular}`,
     ),
     Command.withExamples([
       {

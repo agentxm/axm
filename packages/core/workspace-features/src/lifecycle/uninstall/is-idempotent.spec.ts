@@ -17,7 +17,7 @@ export const specification = defineSpecification({
   requirement: "cli/uninstall/is-idempotent",
   title: "Uninstalling an extension the workspace does not desire is a safe no-op",
   statement:
-    "When uninstall targets an extension the workspace does not desire, whether never installed, already uninstalled, or an inline MCP server whose removal is repeated, it shall report a no-op and shall change no configuration, resolution, canonical content, or agent projection. Equivalent literal selectors shall name the same local subject in the no-op result.",
+    "When uninstall targets an extension or MCP connection absent from desired state, it shall report a no-op and shall change no configuration, resolution, canonical content, or agent projection. Equivalent literal selectors shall name the same local subject in the no-op result.",
   class: "functional",
   role: "experience",
   goals: ["safe-repetition"],
@@ -62,10 +62,10 @@ const absentCases: readonly AbsentCase[] = [
     settles: { type: "skill", names: ["code-review"] },
   },
   {
-    // An inline MCP server is desired by the settings document alone, with no
+    // An inline MCP connection is desired by the settings document alone, with no
     // source and no locked resolution, so its repeated removal exercises the
     // no-op on an authority the packaged rows never reach.
-    label: "repeating the uninstall of an inline MCP server reports a no-op",
+    label: "repeating the uninstall of an inline MCP connection reports a no-op",
     prepare: "uninstall-inline-mcp",
     target: { type: "mcp-server", selector: INLINE_MCP_NAME },
     settles: { type: "mcp-server", names: [INLINE_MCP_NAME] },

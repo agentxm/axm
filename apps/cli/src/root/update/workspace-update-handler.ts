@@ -8,6 +8,7 @@ import {
   recoverySwitch,
   type CommandInvocation,
 } from "@agentxm/workspace-kernel/operations";
+import { SETTINGS_FILENAME } from "@agentxm/extension-model/unstable/workspace-files";
 import { WELL_KNOWN_INDEX_PATH } from "@agentxm/extension-model/unstable/sources/http-artifact";
 import { Verbosity } from "../../cli-flags/index.js";
 import { Output, conditionDoc, invocation, writeNote } from "../../screen/index.js";
@@ -124,11 +125,19 @@ const handleWorkspaceUpdateBody = Effect.fn("Update.handleConfigured")(function*
     ...(args.selector === undefined ? {} : { selector: args.selector }),
   });
 
+  let note: string | undefined;
+  if ("inlineNotice" in candidate) {
+    const { scope, routes, directory } = yield* currentWorkspaceScoping;
+    const sync = renderCommandInvocation(
+      commandForScope({ command: ["sync"], arguments: [] }, scope, routes, directory),
+    );
+    note = `${candidate.inlineNotice} Edit ${SETTINGS_FILENAME} and ${sync === undefined ? "sync this workspace" : `run ${sync}`} to apply changes.`;
+  }
   if (candidate.outcome === "nothing-configured") {
     yield* emitNoOpOutcome({
       context: { subjectType: candidate.subjectType, sourceKind: "workspace" },
       planName: args.planName,
-      message: candidate.message,
+      message: note ?? candidate.message,
     });
     return;
   }
@@ -194,6 +203,7 @@ const handleWorkspaceUpdateBody = Effect.fn("Update.handleConfigured")(function*
   yield* emitOperationResult(operationResult, {
     context: { subjectType: candidate.subjectType, sourceKind: "workspace" },
     recovery,
+    ...(note === undefined ? {} : { note }),
     suggestions: updateSuggestions({
       type: Option.fromUndefinedOr(args.selector?.resourceType),
       recovery,

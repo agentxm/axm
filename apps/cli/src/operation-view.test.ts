@@ -64,7 +64,7 @@ it("shows all creation targets without presenting the package file count as a to
   const review = makeOperationResult({
     mode: "preview",
     atomicity: { declared: "closure-atomic", applied: "closure-atomic" },
-    name: "Create MCP server",
+    name: "Create MCP extension",
     description: Option.none(),
     presentation: operationPresentation({
       imperative: "create",

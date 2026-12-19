@@ -1,5 +1,5 @@
 /**
- * The starter manifest a new MCP server is created with.
+ * The starter manifest a new MCP extension is created with.
  *
  * Leave the distribution unspecified until the author chooses a real
  * package or endpoint. A workspace name is never a launch instruction.
@@ -30,7 +30,7 @@ export const mcpServerScaffold = (args: {
   readonly owner: Handle;
   readonly description: string;
 }): AuthoredScaffold => {
-  const description = args.description || `MCP server ${args.name}`;
+  const description = args.description || `MCP extension ${args.name}`;
   const manifest: McpServerManifest = {
     $schema: MCP_SERVER_MANIFEST_SCHEMA_URL,
     owner: args.owner,
@@ -47,7 +47,7 @@ export const mcpServerScaffold = (args: {
     },
   };
   return {
-    subject: "MCP server",
+    subject: "MCP extension",
     version: INITIAL_VERSION,
     contentFiles: [manifestFilenameForType("mcp-server")],
     entryFile: manifestFilenameForType("mcp-server"),

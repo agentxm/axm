@@ -11,7 +11,7 @@ export const specification = defineSpecification({
   requirement: "cli/list/human-inventory-states-each-row",
   title: "The inventory separates management from operational status",
   statement:
-    "Root and type-specific human inventories shall open with the selection count and shared agent display names, grouping by type when listing multiple types. They shall retain full extension identities and type-specific details. Styled inventories shall emphasize each type heading once, subdue group counts, identifier prefixes and management details, and omit icons that would stand alone above a pack reference. A type or agent selection with no matches shall name the selection and offer a broader inventory, while an uninitialized project shall offer initialization. Management shall name the contributing pack, qualifying ambiguous names by publisher, retaining direct declarations and summarizing additional packs as +N until expanded with --verbose. Pack rows shall show active member counts or identify unknown counts. With --by-pack, AXM shall group members under each contributing pack, separate direct-only declarations, and count shared items once in the summary. Each row shall identify management separately from missing, unknown, disabled or unexpected installations. Unknown presence alone shall neither count as detected drift nor prompt a repair. A table with no such exceptions shall omit Status. Ordinary source labels shall name the registry without repeating the identity except where a local MCP connection must identify its source. Verbose output shall recover optional details hidden by terminal width. AXM shall offer bundled recovery for the missing bundled AXM skill and axm lint for other local problems it explains. An unpinned GitHub source may show its repository when the extension name identifies its subpath. Verbose output shall retain the complete locator.",
+    "Root and type-specific human inventories shall open with the selection count and shared agent display names, grouping by type when listing multiple types. They shall retain full extension identities and type-specific details. Count local MCP connections separately from extension rows, identify inline-only connection groups, and place inline connections outside direct installs when grouping by pack. A disabled inline connection may be absent without a missing package warning. Styled inventories shall emphasize each type heading once, subdue group counts, identifier prefixes and management details, and omit icons that would stand alone above a pack reference. A type or agent selection with no matches shall name the selection and offer a broader inventory, while an uninitialized project shall offer initialization. Management shall name the contributing pack, qualifying ambiguous names by publisher, retaining direct declarations and summarizing additional packs as +N until expanded with --verbose. Pack rows shall show active member counts or identify unknown counts. With --by-pack, AXM shall group members under each contributing pack, separate direct-only declarations, and count shared items once in the summary. Each row shall identify management separately from missing, unknown, disabled or unexpected installations. Unknown presence alone shall neither count as detected drift nor prompt a repair. A table with no such exceptions shall omit Status. Ordinary source labels shall name the registry without repeating the identity except where a local MCP connection must identify its source. Verbose output shall recover optional details hidden by terminal width. AXM shall offer bundled recovery for the missing bundled AXM skill and axm lint for other local problems it explains. An unpinned GitHub source may show its repository when the extension name identifies its subpath. Verbose output shall retain the complete locator.",
   class: "functional",
   role: "experience",
   goals: ["workspace-intent-fidelity", "actionable-diagnostics"],
@@ -25,7 +25,10 @@ export const specification = defineSpecification({
   openQuestions: [],
 });
 
-type ListItem = ExtensionListDocument["items"][number];
+type ListItem = Extract<
+  ExtensionListDocument["items"][number],
+  { readonly installed: boolean | null }
+>;
 
 const item = (fqn: string, facts: Partial<ListItem> = {}): ListItem => {
   const name = facts.name ?? fqn.split("/").at(-1) ?? fqn;
@@ -70,15 +73,17 @@ describe("A person's inventory states each row", () => {
       }),
       { width: 180, colors: false },
     ).join("\n");
-    expect(text).toContain("1 with unknown install status");
+    expect(text).toContain("1 with unknown presence");
     expect(text).not.toMatch(/missing|needs attention|axm lint/u);
   });
 
   it("keeps management and exceptions distinct and counts only issues that need attention", () => {
     const text = paintText(doc, { width: 200, colors: false }).join("\n");
-    expect(text).toMatch(/^6 extensions · 2 need attention · 1 with unknown install status/u);
-    expect(text).toMatch(/Skills \(5\)\s+Extension\s+Management\s+Version\s+Source\s+Status/u);
-    expect(text).toContain("MCP Servers (1)");
+    expect(text).toMatch(
+      /^5 extensions · 1 MCP connection · 2 need attention · 1 with unknown presence/u,
+    );
+    expect(text).toMatch(/Skills \(5\)\s+Item\s+Management\s+Version\s+Source\s+Status/u);
+    expect(text).toContain("MCP connections (1)");
     expect(text).not.toMatch(/\b(?:State|Type)\b/u);
     for (const [name, management, status] of [
       ["review", "via audit", ""],
@@ -130,6 +135,36 @@ describe("A person's inventory states each row", () => {
     expect(narrow).not.toContain("📦");
   });
 
+  it("keeps disabled inline connections outside package counts and direct installs", () => {
+    const text = paintText(
+      listDoc({
+        filter: "all",
+        byPack: true,
+        items: [
+          item("@acme/skills/review"),
+          {
+            type: "mcp-server",
+            name: "local",
+            localName: "local",
+            scope: "project",
+            management: "direct",
+            enabled: false,
+            source: { kind: "inline" },
+            agents: { configured: ["codex"], observed: [] },
+            configurationPresent: false,
+            inspection: { state: "not-requested" },
+          },
+        ],
+      }),
+      { width: "unbounded", colors: false },
+    ).join("\n");
+    expect(text).toMatch(/^1 extension · 1 inline MCP connection/u);
+    expect(text).toMatch(
+      /Direct only[\s\S]*review[\s\S]*Inline MCP connections[\s\S]*mcps\/local.*disabled/u,
+    );
+    expect(text).not.toMatch(/missing|needs attention|axm lint/u);
+  });
+
   it("distinguishes connections to the same MCP source and targets the missing one", () => {
     const connection = (name: string, installed: boolean) =>
       item("@acme/mcps/context", { name, installed, type: "mcp-server" });
@@ -140,6 +175,7 @@ describe("A person's inventory states each row", () => {
       }),
       { width: "unbounded", colors: false },
     ).join("\n");
+    expect(text).toMatch(/^1 extension · 2 MCP connections/u);
     expect(text).toMatch(/mcps\/work.*company:@acme\/mcps\/context/u);
     expect(text).toMatch(/mcps\/home.*company:@acme\/mcps\/context.*missing/u);
     expect(text).toContain("axm show --type mcp-server home");
@@ -256,7 +292,7 @@ describe("A person's inventory states each row", () => {
       listDoc({ filter: "all", items: [], agents: ["codex"], emptyState: "empty-project" }),
       { width: "unbounded", colors: false },
     ).join("\n");
-    expect(byAgent).toMatch(/No extensions match Codex[\s\S]+axm list/u);
+    expect(byAgent).toMatch(/No extensions or MCP connections match Codex[\s\S]+axm list/u);
     expect(byAgent).not.toMatch(/No extensions installed|axm discover/u);
     const multipleTypes = paintText(
       listDoc({ filter: "all", items: [], agents: ["codex"], types: ["skill", "rule"] }),

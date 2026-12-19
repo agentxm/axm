@@ -528,6 +528,8 @@ export interface OperationPresentation {
     readonly gerund: string;
   };
   readonly subject: {
+    /** Number of subjects when one atomic unit represents a batch. */
+    readonly batchSize?: number;
     readonly singular: string;
     readonly plural: string;
   };

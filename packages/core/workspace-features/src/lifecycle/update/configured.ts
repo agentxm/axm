@@ -119,7 +119,6 @@ import {
 } from "@agentxm/workspace-kernel/sources";
 import { extensionTypePluralSentenceLabels } from "@agentxm/extension-model/unstable/extensions";
 import { isWorkspaceSourceLocator } from "@agentxm/extension-model/unstable/sources/workspace";
-import { inlineMcpNotApplicablePlan } from "./inline-mcp-operation.js";
 import {
   decodeVersionRangeSync,
   type VersionRange,
@@ -214,7 +213,7 @@ type UpdateCandidate = PlannedUpdate | DeferredUpdatePlan;
 
 interface WorkspaceUpdateCollectionRequest extends WorkspaceUpdateNameSelection {
   readonly reinstall: boolean;
-  readonly entries: ReadonlyArray<readonly [string, { readonly source?: string | undefined }]>;
+  readonly entries: ReadonlyArray<readonly [string, { readonly source: string }]>;
   readonly releaseAgeEvaluation: ConfiguredReleaseAgePolicy;
 }
 
@@ -261,11 +260,6 @@ interface WorkspaceUpdateCollector {
     WorkspaceUpdateCollectorContext
   >;
 }
-
-const hasConfiguredSource = <TEntry extends { readonly source?: string | undefined }>(
-  entry: readonly [string, TEntry],
-): entry is readonly [string, TEntry & { readonly source: string }] =>
-  entry[1].source !== undefined;
 
 export interface LegacySkillIndex {
   readonly name: string;
@@ -921,7 +915,7 @@ const collectEntryPlans =
   (selection: WorkspaceUpdateCollectionRequest, graph: DesiredStateGraph) =>
     Effect.gen(function* () {
       const conversion = yield* StepFailureConversion;
-      const entries = selection.entries.filter(hasConfiguredSource);
+      const { entries } = selection;
       return yield* Effect.forEach(
         entries,
         ([name, entry]) =>
@@ -959,7 +953,6 @@ const collectMcpServerPlans = (
       const [name, configuredEntry] = entry;
       const desired = graph.nodes.find((node) => node.type === "mcp-server" && node.name === name);
       if (
-        configuredEntry.source === undefined ||
         isWorkspaceSourceLocator(configuredEntry.source) ||
         desired === undefined ||
         !isSourcedDesiredExtension(desired)
@@ -979,26 +972,24 @@ const collectMcpServerPlans = (
     return yield* Effect.forEach(
       entries,
       ([name, { source }]) =>
-        source === undefined
-          ? Effect.succeed(plannedUpdate(inlineMcpNotApplicablePlan(name)))
-          : isWorkspaceSourceLocator(source)
-            ? Effect.succeed(plannedUpdate(unchangedSelectionPlan({ type: "mcp-server", name })))
-            : withinEffectiveConstraint(graph, "mcp-server", name, (effective) =>
-                collectResolvedPlan(
-                  resolveMcpServerIntent(
-                    graph,
-                    name,
-                    source,
-                    selection.releaseAgeEvaluation,
-                    effective,
-                    selection.reinstall,
-                  ),
-                  (intent) => planMcpServerInstall(intent),
-                  (error) => workspacePlanningErrorPlan("mcp-server", name, error, conversion),
-                  { type: "mcp-server", name },
+        isWorkspaceSourceLocator(source)
+          ? Effect.succeed(plannedUpdate(unchangedSelectionPlan({ type: "mcp-server", name })))
+          : withinEffectiveConstraint(graph, "mcp-server", name, (effective) =>
+              collectResolvedPlan(
+                resolveMcpServerIntent(
+                  graph,
+                  name,
+                  source,
+                  selection.releaseAgeEvaluation,
+                  effective,
                   selection.reinstall,
                 ),
+                (intent) => planMcpServerInstall(intent),
+                (error) => workspacePlanningErrorPlan("mcp-server", name, error, conversion),
+                { type: "mcp-server", name },
+                selection.reinstall,
               ),
+            ),
       { concurrency: 16 },
     );
   });
@@ -1038,7 +1029,7 @@ const rejectedPackCandidatePlan = (
 const collectPackPlans = (selection: WorkspaceUpdateCollectionRequest) =>
   Effect.gen(function* () {
     const conversion = yield* StepFailureConversion;
-    const entries = selection.entries.filter(hasConfiguredSource);
+    const { entries } = selection;
 
     const requestBudget = yield* Effect.serviceOption(OperationRequestBudget);
     const prepared = yield* Effect.forEach(
@@ -1482,7 +1473,13 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
         ({ type, name }) =>
           matchesRequestedType(args.type, type) &&
           (requestedNames === undefined || requestedNames.has(name)) &&
-          priorGraph.nodes.some((node) => node.type === type && node.name === name && node.enabled),
+          priorGraph.nodes.some(
+            (node) =>
+              node.type === type &&
+              node.name === name &&
+              node.enabled &&
+              node.authority !== "inline",
+          ),
       )
       .map((binding) => binding.packageKey),
   );
@@ -1517,16 +1514,14 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
     ),
   );
   const declarations = [...selections].flatMap(([type, selection]) =>
-    selection.entries
-      .filter(hasConfiguredSource)
-      .map(([name, entry]) => ({ type, name, source: entry.source })),
+    selection.entries.map(([name, entry]) => ({ type, name, source: entry.source })),
   );
   yield* observeDeclaredRegistrySelections(declarations);
   const packSelection = selections.get("pack");
   // Pack advances resolve first: their proposed manifests are part of the one
   // graph every configured entry advances within.
   const packs =
-    packSelection !== undefined
+    packSelection !== undefined && packSelection.entries.length > 0
       ? yield* observeUnit(collectorUnit("pack"), collectPackPlans(packSelection))
       : undefined;
   const graph = packs?.graph ?? (yield* readProposedGraph([]));
@@ -1543,13 +1538,11 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
         )
         .map(({ name }) => name),
     );
-    const collected = yield* observeUnit(
-      collectorUnit(type),
-      collect(
-        { ...selection, entries: selection.entries.filter(([name]) => !blockedNames.has(name)) },
-        graph,
-      ),
-    );
+    const entries = selection.entries.filter(([name]) => !blockedNames.has(name));
+    const collected =
+      entries.length === 0
+        ? []
+        : yield* observeUnit(collectorUnit(type), collect({ ...selection, entries }, graph));
     entryCollections.set(type, [
       ...collected,
       ...[...blockedNames].map((name) =>

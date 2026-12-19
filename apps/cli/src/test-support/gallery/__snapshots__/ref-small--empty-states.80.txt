@@ -1,4 +1,4 @@
-No extensions installed in this project
+No extensions or MCP connections in this project
 
 Next
      axm discover   Find your first extension

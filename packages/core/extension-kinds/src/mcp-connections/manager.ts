@@ -270,7 +270,7 @@ export const McpServerManagerLive = Layer.effect(
         nativeInsertionEligible: nativeInsertionEligible === true,
         copyFailure: {
           code: "internal",
-          detail: (target) => `Failed to copy MCP server package files to ${target}`,
+          detail: (target) => `Failed to copy MCP extension files to ${target}`,
         },
       });
       return acquired(Option.some(packageContent.treeIntegrity));
@@ -353,7 +353,7 @@ export const McpServerManagerLive = Layer.effect(
             Effect.mapError(
               (cause) =>
                 new McpConfigIoFailed({
-                  detail: `Failed to remove MCP server package: ${directory}`,
+                  detail: `Failed to remove MCP extension: ${directory}`,
                   cause,
                 }),
             ),

@@ -30,11 +30,24 @@ describe("Explicit parameter grammar", () => {
       );
       for (const { route, noun } of installableExtensionTypes.map(extensionTypePresentation)) {
         for (const [verb, description] of [
-          ["new", `Name of the ${noun.singular} to create, without owner`],
+          [
+            "new",
+            `Name of the ${route === "mcps" ? "MCP extension" : noun.singular} to create, without owner`,
+          ],
           ["enable", `Name or FQN of the ${noun.singular} to enable`],
           ["disable", `Name or FQN of the ${noun.singular} to disable`],
-          ["uninstall", `Name or glob of the ${noun.singular} to uninstall`],
-          ["update", "Installed name or glob; omit to update all"],
+          [
+            "uninstall",
+            route === "mcps"
+              ? "Local name of the MCP connection to remove"
+              : `Name or glob of the ${noun.singular} to uninstall`,
+          ],
+          [
+            "update",
+            route === "mcps"
+              ? "Local connection name or glob. Omit to update all MCP extensions"
+              : "Installed name or glob; omit to update all",
+          ],
           ["show", "Exact local name or full extension name. Repeat to list several in order"],
         ]) {
           expect(
@@ -57,7 +70,7 @@ describe("Explicit parameter grammar", () => {
         "Declared dependency FQN or glob over FQNs",
       );
       expect(files.get("axm mcps add")?.args?.[0]?.description).toBe(
-        "Name of the MCP server to add",
+        "Name of the MCP connection to add",
       );
       expect(files.get("axm hooks configure")?.args?.[0]?.description).toBe(
         "Name of the hook extension to configure",

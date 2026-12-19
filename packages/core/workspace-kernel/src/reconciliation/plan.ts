@@ -2,7 +2,7 @@ import { NativeEntryRemoval } from "../locations/index.js";
 /**
  * Sync plan policy: recovery identities, aggregate-unit reconciliation steps
  * (knowledge discovery, managed hook projections, instruction files, stale
- * managed-projection cleanup, inline MCP servers and managed-entry pruning),
+ * managed-projection cleanup, inline MCP connections and managed-entry pruning),
  * and the plan-assembly ordering that realizes desired state. The CLI keeps
  * argument parsing, confirmation, rendering, and plan execution.
  *
@@ -390,8 +390,8 @@ export const buildInlineMcpServerSyncOperation = ({
       result: "success",
       message:
         warnings.length === 0
-          ? `Synced inline MCP server ${name}`
-          : `Synced inline MCP server ${name} with ${count(warnings.length, "warning")}`,
+          ? `Synced inline MCP connection ${name}`
+          : `Synced inline MCP connection ${name} with ${count(warnings.length, "warning")}`,
       ...(warnings.length > 0 ? { warnings } : {}),
       ...(firstNative === undefined
         ? { disposition: "skipped" as const }

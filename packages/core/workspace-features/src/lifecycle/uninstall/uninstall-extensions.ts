@@ -1,3 +1,4 @@
+import { workspaceSubjectNoun } from "@agentxm/extension-model/unstable/extensions";
 import type { PlanSources } from "@agentxm/workspace-kernel/planning";
 /**
  * Uninstalling extensions.
@@ -45,7 +46,6 @@ import {
 
 import type { InstallableExtensionType } from "@agentxm/extension-model/unstable/extensions/installable-types";
 import {
-  operationPresentation,
   successfulStepState,
   withStepArtifact,
   withResultArtifact,
@@ -153,6 +153,28 @@ interface PlannedCanonical {
     readonly sharedPackage: boolean;
   }>;
 }
+
+/** Both progress and the final report describe removal of the local connection. */
+const uninstallPresentation = (type?: InstallableExtensionType) => ({
+  verb:
+    type === "mcp-server"
+      ? {
+          imperative: "remove",
+          past: "Removed",
+          gerund: "Removing",
+          unchanged: "Nothing to remove",
+        }
+      : {
+          imperative: "uninstall",
+          past: "Uninstalled",
+          gerund: "Uninstalling",
+          unchanged: "Nothing to uninstall",
+        },
+  subject:
+    type === undefined
+      ? { singular: "extension", plural: "extensions" }
+      : workspaceSubjectNoun(type),
+});
 
 const planForType = (
   type: InstallableExtensionType,
@@ -265,6 +287,7 @@ const settleUninstallExtensions: <Execution>(
     resolved.type === "pack" || resolved.subject === undefined
       ? resolved.selector
       : yield* resolveUninstallName(resolved.subject);
+  const presentation = uninstallPresentation(resolved.type);
   const planned = yield* planForType(resolved.type, selector);
   const proposal = yield* proposeDesiredState(
     planned.names.map((name) => ({ kind: "remove", type: resolved.type, name })),
@@ -484,8 +507,8 @@ const settleUninstallExtensions: <Execution>(
                   reference.state === "retained" &&
                   reference.reason === "required by resulting desired state",
               )
-                ? `Uninstalled ${step.label}; retained its package for remaining desired routes`
-                : `Uninstalled ${step.label}`,
+                ? `${presentation.verb.past} ${step.label}; retained its package for remaining desired routes`
+                : `${presentation.verb.past} ${step.label}`,
               artifact,
               children: [
                 ...Option.toArray(cleanup).map((step) => ({
@@ -552,15 +575,7 @@ const settleUninstallExtensions: <Execution>(
         };
       }),
     })),
-    presentation: operationPresentation(
-      {
-        imperative: "uninstall",
-        past: "Uninstalled",
-        gerund: "Uninstalling",
-        unchanged: "Nothing to uninstall",
-      },
-      resolved.type,
-    ),
+    presentation,
   };
   // Every removal withdraws the extension's per-agent projection, so the
   // candidate carries the configured-agent operation the resolution projects
@@ -633,6 +648,7 @@ const previewOrApplyUninstallExtensions = (
  * ```
  */
 export const UninstallExtensions = {
+  presentation: uninstallPresentation,
   prepare: prepareUninstallExtensions,
   previewOrApply: previewOrApplyUninstallExtensions,
 } as const;

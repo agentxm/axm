@@ -396,7 +396,7 @@ const workspaceStateFailureToStepFailure = (error: WorkspaceStateFailure): StepF
         detail:
           error.entryType === "skill"
             ? `Skill "${error.name}" not found in settings`
-            : `MCP server "${error.name}" not found in settings`,
+            : `MCP connection "${error.name}" not found in settings`,
       });
     case "InvalidAgentId":
       return makeStepFailure({
@@ -453,7 +453,7 @@ const workspaceStateFailureToStepFailure = (error: WorkspaceStateFailure): StepF
     case "InlineExtensionSourceMissing":
       return makeStepFailure({
         category: "validation",
-        detail: `Inline MCP server "${error.name}" has no package source to resolve.`,
+        detail: `Inline MCP connection "${error.name}" has no package source to resolve.`,
       });
     case "SupersededCanonicalRemovalFailed":
       return makeStepFailure({

@@ -81,15 +81,25 @@ const makePerTypePublishCommand = (type: PublishableType) => {
   ) =>
     command.pipe(
       withCommandCapabilities(publishCapabilities),
-      Command.withDescription(`Publish project-workspace ${route} to a registry`),
+      Command.withDescription(
+        type === "mcp-server"
+          ? "Publish project-workspace MCP extensions to a registry"
+          : `Publish project-workspace ${route} to a registry`,
+      ),
       Command.withExamples([
         {
           command: `axm ${route} publish`,
-          description: `Publish every workspace-sourced ${route} package`,
+          description:
+            type === "mcp-server"
+              ? "Publish every project-workspace MCP extension"
+              : `Publish every workspace-sourced ${route} package`,
         },
         {
           command: `axm ${route} publish example-*`,
-          description: `Publish matching ${route} packages`,
+          description:
+            type === "mcp-server"
+              ? "Publish matching MCP extensions"
+              : `Publish matching ${route} packages`,
         },
       ]),
     );

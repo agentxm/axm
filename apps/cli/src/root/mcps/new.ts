@@ -39,7 +39,7 @@ const handleMcpServersNew = (args: NewExtensionArgs) =>
   });
 
 export const newCommand = makePerTypeNewCommand("mcp-server", {
-  description: "Create a disabled project-workspace MCP package without a distribution",
+  description: "Create a project-workspace MCP extension with a disabled connection",
   extraConfig: {},
   examples: [
     {

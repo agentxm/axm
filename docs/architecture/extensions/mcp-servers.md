@@ -1,26 +1,25 @@
 ---
 type: Architecture
 status: stable
-description: How AXM manages MCP server definitions from extension content or inline configuration across native agent configuration.
+description: How AXM projects inline and package-backed MCP connections into agent configuration.
 depends-on:
   - ./overview.md
   - ../workspace/settings.md
   - ../workspace/managed-file-ownership.md
 ---
 
-# MCP Servers
+# MCP connections
 
-An MCP Server extension describes a connection that AXM translates into each
-configured agent's native Model Context Protocol configuration.
+AXM translates a connection into each configured agent's native Model Context
+Protocol configuration. An MCP extension can supply the connection definition,
+or the workspace can declare the connection inline in `axm.json`.
 
 ## Responsibilities
 
-AXM preserves the MCP server definition, binds workspace-specific inputs, and
-projects a declared server entry into each supported native configuration. It
-supports both published extension content and explicit inline workspace
-configuration because local server connections are a routine MCP use case.
+AXM preserves the connection definition, binds workspace-specific inputs,
+and projects each declared entry into supported native configurations.
 
-A sourced connection has three related identities:
+A connection backed by an acquired package has three related identities.
 
 - its **local connection name**, used as the `mcpServers` settings key and the
   agent-native server key;
@@ -33,16 +32,16 @@ The local name is chosen with `axm mcps install <source> --as <name>`. Omitting
 `--as` uses the published package name. Local names use the ordinary extension
 name grammar and are unique within the selected workspace scope.
 
-The MCP command group may add, import, or inspect server definitions. Import is
-a separately invoked authoring capability outside the workspace-recovery
-contract; observation and reconciliation never invoke it or infer its intent.
-Import reads native configuration through the agent-adapter readers and adopts
-JSON-like, YAML and independently editable TOML entries through the same
-writers. Import accounts for every native field, preserves activation and
-literal meaning, and refuses unsupported semantics. A batch rechecks source
-fingerprints and configured reader interpretations inside one rollback boundary.
-Explicit name selection narrows that batch; a blocker prevents the selected
-batch from committing.
+`mcps add` defines an inline connection. `mcps adopt` records selected
+connections from existing agent configuration inline. `mcps import` converts
+one native connection into a workspace extension. Observation and
+reconciliation never infer permission to adopt or import.
+
+Adoption and import read native configuration through agent adapters. They
+account for every native field, preserve literal meaning and refuse unsupported
+semantics. Adoption rechecks source fingerprints and configured reader
+interpretations inside one rollback boundary. Explicit name selection narrows
+that batch. A blocker prevents the selected batch from committing.
 
 ## Non-responsibilities
 
@@ -54,12 +53,11 @@ headers, or authentication requirements.
 
 ## State and realization
 
-A server definition from an extension is canonical extension content. An inline
-server definition is authoritative workspace configuration. Native MCP entries
-are derived outputs in both cases. An inline definition has no fabricated
-extension archive, canonical extension content, or resolved extension version;
-no artificial lock row is created. A declaration authorizes the exact named
-native entry; unrelated entries and surrounding configuration remain untouched.
+An MCP extension supplies canonical extension content. An inline connection
+is authoritative workspace configuration with no package, version or lock
+row. Native MCP entries are derived outputs in both cases. A declaration
+authorizes the exact named native entry. Unrelated entries and surrounding
+configuration remain untouched.
 
 Authority is structural in the workspace model. A sourced definition carries a
 source locator. An inline definition carries an explicit `connection` and no
@@ -86,7 +84,7 @@ those connections and any depending Pack contributes to one source closure. An
 update selected by any local name or by exact source advances and reprojects the
 whole closure.
 
-For a publishable MCP Server extension, the server name, transport, external
+For a publishable MCP extension, the server name, transport, external
 software-package or endpoint identity, inputs, and runtime requirements are
 author declarations. AXM may validate them or import them from an explicit
 native source, but it does not invent a package name, endpoint, or connection
@@ -134,7 +132,7 @@ environment availability, OAuth and reload requirements remain host actions.
 
 ## Invariants
 
-- The projected server preserves the meaning supported by the target agent's
+- The projected connection preserves the meaning supported by the target agent's
   MCP dialect.
 - Workspace input values and secrets never appear in diagnostics, plans, or
   machine results.
@@ -143,12 +141,12 @@ environment availability, OAuth and reload requirements remain host actions.
 - Source-closure updates resolve once and refresh every local connection in the
   closure.
 - Unsupported lossless realization is a blocker, not permission to degrade the
-  server definition.
+  connection definition.
 
 ## Testing strategy
 
 Behavior tests cover effective declaration authority, complete replacement,
-secret-safe output, import batch revalidation, shared-reader compatibility,
+secret-safe output, adoption batch revalidation, shared-reader compatibility,
 physical containment, retained entries, explicit cleanup and disable, source
 closures, repeat reconciliation and transaction rollback. Native-host exercises
 separately establish startup and connection state; serializer tests do not.

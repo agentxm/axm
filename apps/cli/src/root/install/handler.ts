@@ -87,7 +87,7 @@ const validateGrammar = (args: InstallHandlerArgs) =>
       if (Option.isNone(args.source) || nonMcpSelections.length > 0) {
         return yield* makeAppError({
           code: "usage",
-          detail: "--as is only valid for an MCP server selected from a source",
+          detail: "--as is only valid for an MCP extension selected from a source",
         });
       }
     }

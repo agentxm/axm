@@ -215,7 +215,7 @@ const rows: ReadonlyArray<PreviewRow> = [
     },
   },
   {
-    label: "MCP server",
+    label: "MCP extension",
     type: "mcp-server",
     name: CONTEXT,
     seed: ({ registry }) =>

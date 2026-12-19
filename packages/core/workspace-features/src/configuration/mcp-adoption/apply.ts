@@ -231,7 +231,7 @@ export const collectMcpNativeSources = (
         if (!Schema.is(McpServersPathSchema)(serversPath)) {
           const finding = {
             name: resolved.path,
-            reason: "This native MCP servers-container path is not supported for import",
+            reason: "This native MCP connections-container path is not supported for import",
           };
           skipped.set(`${finding.name}\0${finding.reason}`, finding);
           continue;
@@ -322,7 +322,7 @@ const adoptNativeMcpEntry = (
         if (Option.isNone(entry) || !Equal.equals(entry.value, adoption.expectedEntry)) {
           return yield* configurationRefused({
             category: "conflict",
-            detail: `MCP server ${adoption.name} changed before import`,
+            detail: `MCP connection ${adoption.name} changed before import`,
           });
         }
         const write = {
@@ -388,7 +388,7 @@ const validateAdoption = (
     if (Option.isNone(entry)) {
       return yield* configurationRefused({
         category: "validation",
-        detail: `Failed to validate adopted MCP server ${adoption.name}`,
+        detail: `Failed to validate adopted MCP connection ${adoption.name}`,
       });
     }
   });
@@ -645,7 +645,7 @@ export const applyMcpAdoption = (
             if (!candidateMatchesSettings(candidate, configured[candidate.name])) {
               return yield* configurationRefused({
                 category: "validation",
-                detail: `Failed to validate imported MCP server ${candidate.name}`,
+                detail: `Failed to validate imported MCP connection ${candidate.name}`,
               });
             }
             const inspection = yield* inspectDesiredMcpServer({
@@ -660,7 +660,7 @@ export const applyMcpAdoption = (
             if (!inspection.current)
               return yield* configurationRefused({
                 category: "validation",
-                detail: `Imported MCP server ${candidate.name} failed native value readback`,
+                detail: `Imported MCP connection ${candidate.name} failed native value readback`,
               });
           }
           yield* Effect.forEach(adoptions, validateAdoption, {

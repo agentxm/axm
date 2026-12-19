@@ -97,11 +97,15 @@ constraints is a choice to make, not a step to repeat: the report points at the
 declarations that disagree rather than implying that rerunning the sweep or
 running sync would settle them.
 
-Inline MCP definitions have no accepted external resolution to advance or
-reinstall. Workspace-wide update reports each as not applicable, continues with
-independent sourced entries, and points to sync for projection reconciliation.
-A targeted inline MCP update blocks before source lookup as a source-authority
-mismatch.
+Inline MCP connections have no package to update or reinstall. Workspace
+and typed sweeps, globs and source filters exclude them before planning.
+They contribute no operation units, progress or counts in preview or apply.
+
+When a caller explicitly names an inline connection with `mcps update`,
+AXM explains that the definition lives in `axm.json` and directs the caller
+to edit it and run [sync](sync.md). That selection succeeds without a source
+lookup or mutation, including with `--reinstall`. Package selections in the
+same request retain their own outcomes.
 
 ## Reinstall
 

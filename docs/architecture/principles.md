@@ -113,7 +113,7 @@ Local edits to an installed external extension do not make that extension
 workspace-authored, but ordinary reconciliation also does not erase those
 edits. AXM does not adopt unowned file artifacts. Explicit `mcps adopt` records
 selected, losslessly representable native MCP entries as inline declarations;
-`mcps import <name> <extension>` converts one named native MCP server into a
+`mcps import <name> <extension>` converts one named native MCP connection into a
 project-workspace package. Neither operation stamps native entries with ownership
 metadata. Otherwise, manual preservation, relocation, or removal owns recovery
 from an unowned collision.

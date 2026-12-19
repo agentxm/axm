@@ -17,7 +17,7 @@ export const specification = defineSpecification({
   requirement: "cli/mcps/list/local-name-source-and-resolution-are-distinct",
   title: "The machine MCP inventory distinguishes local connection identity from source resolution",
   statement:
-    "When MCP servers are listed in machine output, AXM shall report each connection's local name, its source, and its accepted resolution as distinct fields, so that connections sharing one source remain individually identifiable. Canonical package observations shall count only for connections bound to the observed source, even when another Registry publishes the same qualified name. Show --all shall report every configured agent's outcome for the connection — naming an agent that cannot represent it as unsupported rather than omitting it.",
+    "When listing MCP connections, AXM shall report each local name and source separately, including aliases sharing a package. Package-backed connections shall report package installation and resolution. Inline connections shall report observed native configuration presence instead (null when unreadable and no positive observation exists), omitting installation, version, resolution and source lock claims from list and show. Canonical package observations shall count only for connections bound to the observed source, even when another Registry publishes the same qualified name. Show --all shall report every configured agent's outcome for the connection — naming an agent that cannot represent it as unsupported rather than omitting it.",
   class: "functional",
   role: "interface",
   goals: ["workspace-intent-fidelity", "actionable-diagnostics", "agent-interoperability"],
@@ -44,6 +44,30 @@ const acceptedResolution = makeRegistryMcpServerLockEntry({
 });
 
 describe("List locally named MCP connections as a machine document", () => {
+  it.effect("keeps unknown native presence distinct from missing configuration", () => {
+    const fixture = makeInspectionFixture({
+      settings: {
+        agents: ["codex"],
+        mcpServers: {
+          local: { connection: { transport: "stdio", command: "example" } },
+          sourced: { source: "@acme/mcps/example" },
+        },
+      },
+      files: { ".codex/config.toml": "invalid [toml" },
+    });
+    return fixture
+      .provide(
+        Effect.gen(function* () {
+          const document = yield* listByType({ type: "mcp-server" });
+          expect(document.items).toMatchObject([
+            { name: "local", configurationPresent: null },
+            { name: "sourced", installed: false },
+          ]);
+        }),
+      )
+      .pipe(Effect.provide(NativePlatformTest), Effect.ensuring(Effect.sync(fixture.cleanup)));
+  });
+
   it.effect("shares a canonical package only among connections bound to its Registry", () => {
     const other = decodeRegistryEndpointSync("https://other.example.test");
     const separateResolution = makeRegistryMcpServerLockEntry({
@@ -53,10 +77,11 @@ describe("List locally named MCP connections as a machine document", () => {
       resolvedVersion: decodeVersionSync("2.0.0"),
     });
     const packageRoot = `agent_extensions/${new URL(inspectionRegistryUrl).hostname}/@acme/mcps/context`;
-    // Only the shared resolution has material. No native config can mask a
-    // mistaken attribution of that tree to the same package on another host.
+    // A native entry for the missing other-context package cannot establish
+    // that its source exists, even when the same name is installed elsewhere.
     const fixture = makeInspectionFixture({
       settings: {
+        agents: ["codex"],
         defaultRegistry: "other",
         sources: [
           { name: "test", type: "registry", location: inspectionRegistryUrl },
@@ -75,6 +100,7 @@ describe("List locally named MCP connections as a machine document", () => {
         },
       },
       files: {
+        ".codex/config.toml": '[mcp_servers.other-context]\ncommand = "example"\n',
         [packageRoot + "/mcp.json"]: JSON.stringify({
           owner: "@acme",
           type: "mcp-server",
@@ -91,7 +117,7 @@ describe("List locally named MCP connections as a machine document", () => {
           expect(document.count).toBe(3);
           const rows = yield* (yield* WorkspaceRecords).rows("mcp-server");
           expect(rows).toMatchObject([
-            { name: "other-context", installed: false, paths: [] },
+            { name: "other-context", installed: false, observedAgents: ["codex"] },
             { name: "personal-context", installed: true, paths: [packageRoot] },
             { name: "work-context", installed: true, paths: [packageRoot] },
           ]);
@@ -103,16 +129,18 @@ describe("List locally named MCP connections as a machine document", () => {
           ]);
           for (const item of connections) {
             const shared = item.localName !== "other-context";
-            expect(item.installed).toBe(shared);
+            expect(item).toMatchObject({ installed: shared });
             expect(item.source).toMatchObject({
               kind: "registry",
               locator: shared ? "test:@acme/mcps/context" : "@acme/mcps/context",
               identity: expect.stringContaining("@acme/mcps/context"),
             });
-            expect(item.resolution).toMatchObject({
-              kind: "registry",
-              version: shared ? "1.0.0" : "2.0.0",
-              integrity: `sha512-${"A".repeat(86)}==`,
+            expect(item).toMatchObject({
+              resolution: {
+                kind: "registry",
+                version: shared ? "1.0.0" : "2.0.0",
+                integrity: `sha512-${"A".repeat(86)}==`,
+              },
             });
           }
         }),
@@ -173,6 +201,14 @@ describe("Report every configured agent's outcome for a connection", () => {
             Effect.gen(function* () {
               const document = yield* listByType({ type: "mcp-server" });
               const [item] = document.items;
+              expect(item).toMatchObject({
+                localName: "demo",
+                source: { kind: "inline" },
+                management: "direct",
+                configurationPresent: true,
+              });
+              for (const field of ["installed", "version", "resolution"])
+                expect(item).not.toHaveProperty(field);
               expect(item?.agents.observed).toEqual(["codex"]);
               expect(document.nativeLocations).toMatchObject([
                 {
@@ -216,7 +252,12 @@ describe("Report every configured agent's outcome for a connection", () => {
             types: ["mcp-server"],
           });
           const item = document.items.find((candidate) => candidate.identity.name === "demo");
-          expect(item).toBeDefined();
+          expect(item).toMatchObject({
+            accepted: { state: "not-applicable" },
+            observed: { state: "not-applicable" },
+            editing: { kind: "inline-configuration" },
+          });
+          expect(item?.mcp).not.toHaveProperty("sourceVersionLocked");
           const outcomes = item?.agentOutputStatuses ?? [];
 
           expect(outcomes.map((outcome) => outcome.agentId).sort()).toEqual(

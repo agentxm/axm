@@ -224,14 +224,14 @@ const mcpOutcome = (
     return capabilityUnavailableOutcome({
       agentId,
       agentName: agent.name,
-      typeLabel: "MCP servers",
+      typeLabel: "MCP connections",
     });
   }
   if (!isCapabilitySupported(capability) || capability.axm.writer === null) {
     return capabilityUnavailableOutcome({
       agentId,
       agentName: agent.name,
-      typeLabel: "MCP servers",
+      typeLabel: "MCP connections",
       axmReason: capabilityReason(
         capability.axm,
         `AXM has no supported MCP writer for ${agent.name}.`,
@@ -259,16 +259,16 @@ const mcpOutcome = (
     return scopeNotModeledOutcome({
       agentId,
       agentName: agent.name,
-      typeLabel: "MCP servers",
+      typeLabel: "MCP connections",
       reason: `AXM manages only project-scope MCP configuration for ${agent.name}; the native user-scope surface is not modeled.`,
     });
   }
   return scope === "user" && hasProjectTarget
-    ? projectOnlyOutcome({ agentId, agentName: agent.name, typeLabel: "MCP servers" })
+    ? projectOnlyOutcome({ agentId, agentName: agent.name, typeLabel: "MCP connections" })
     : capabilityUnavailableOutcome({
         agentId,
         agentName: agent.name,
-        typeLabel: "MCP servers",
+        typeLabel: "MCP connections",
       });
 };
 

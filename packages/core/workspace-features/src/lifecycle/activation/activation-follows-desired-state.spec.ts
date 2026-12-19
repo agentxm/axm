@@ -778,43 +778,46 @@ describe("Activation follows desired state", () => {
       .pipe(Effect.provide(NodeServices.layer));
   });
 
-  it.effect("disabling and enabling an inline MCP server changes only its agent projection", () => {
-    // An inline server is declared in settings and has no acquired package, so
-    // it is seeded as the settings entry the workspace records, not installed.
-    const fixture = track(
-      makeLifecycleFixture({
-        settings: {
-          agents: ["claude-code"],
-          mcpServers: {
-            context: {
-              connection: { transport: "stdio", command: "npx", args: ["context-server"] },
-              enabled: false,
+  it.effect(
+    "disabling and enabling an inline MCP connection changes only its agent projection",
+    () => {
+      // An inline server is declared in settings and has no acquired package, so
+      // it is seeded as the settings entry the workspace records, not installed.
+      const fixture = track(
+        makeLifecycleFixture({
+          settings: {
+            agents: ["claude-code"],
+            mcpServers: {
+              context: {
+                connection: { transport: "stdio", command: "npx", args: ["context-server"] },
+                enabled: false,
+              },
             },
           },
-        },
-      }),
-    );
-    return fixture
-      .provide(
-        Effect.gen(function* () {
-          const lockBefore = fixture.readFile("axm.lock");
-
-          yield* applyActivation({ type: "mcp-server", name: "context", enabled: true });
-          expect(fixture.readFile(".mcp.json")).toContain('"context"');
-          expect(fixture.readFile("axm.lock")).toBe(lockBefore);
-
-          yield* applyActivation({ type: "mcp-server", name: "context", enabled: false });
-          expect(fixture.readFile(".mcp.json")).not.toContain('"context"');
-          expect(JSON.parse(fixture.readFile("axm.json"))).toMatchObject({
-            mcpServers: { context: { connection: { command: "npx" }, enabled: false } },
-          });
-          // The lockfile never moved: an inline server has no acquired package
-          // and therefore no accepted resolution to change.
-          expect(fixture.readFile("axm.lock")).toBe(lockBefore);
         }),
-      )
-      .pipe(Effect.provide(NodeServices.layer));
-  });
+      );
+      return fixture
+        .provide(
+          Effect.gen(function* () {
+            const lockBefore = fixture.readFile("axm.lock");
+
+            yield* applyActivation({ type: "mcp-server", name: "context", enabled: true });
+            expect(fixture.readFile(".mcp.json")).toContain('"context"');
+            expect(fixture.readFile("axm.lock")).toBe(lockBefore);
+
+            yield* applyActivation({ type: "mcp-server", name: "context", enabled: false });
+            expect(fixture.readFile(".mcp.json")).not.toContain('"context"');
+            expect(JSON.parse(fixture.readFile("axm.json"))).toMatchObject({
+              mcpServers: { context: { connection: { command: "npx" }, enabled: false } },
+            });
+            // The lockfile never moved: an inline server has no acquired package
+            // and therefore no accepted resolution to change.
+            expect(fixture.readFile("axm.lock")).toBe(lockBefore);
+          }),
+        )
+        .pipe(Effect.provide(NodeServices.layer));
+    },
+  );
 
   /**
    * The two entry-document layouts a Skill can be authored in. Re-enabling
@@ -1055,7 +1058,7 @@ describe("Activation follows desired state", () => {
   });
 
   it.effect(
-    "disabling an MCP server fails when a configured agent refuses the manifest write",
+    "disabling an MCP connection fails when a configured agent refuses the manifest write",
     () => {
       const world = makeInstallWorld();
       cleanups.push(world.cleanup);

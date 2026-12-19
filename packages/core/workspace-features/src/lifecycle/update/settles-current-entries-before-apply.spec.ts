@@ -42,7 +42,7 @@ export const specification = defineSpecification({
   requirement: "cli/update/settles-current-entries-before-apply",
   title: "Update reports unchanged resolutions without inspecting installed outputs",
   statement:
-    "Update and preview shall settle matching constraints, bindings, accepted identity and dependencies as unchanged without installation, exposure, inspection, repair or repeated install diagnostics, permit HTTP content comparison only when metadata cannot establish identity and never accept incomplete comparisons, report workspace-authoritative entries and pinned selectors as unchanged without claiming installed output, skip inline MCP entries as not applicable, retain selection warnings and refusals and plan material changes with all affected owners and dependencies.",
+    "Update and preview shall settle matching constraints, bindings, accepted identity and dependencies as unchanged without installation, exposure, inspection, repair or repeated install diagnostics, permit HTTP content comparison only when metadata cannot establish identity and never accept incomplete comparisons, report workspace-authoritative entries and pinned selectors as unchanged without claiming installed output, exclude inline MCP connections from package plans, retain selection warnings and refusals and plan material changes with all affected owners and dependencies.",
   class: "functional",
   role: "experience",
   goals: ["safe-repetition", "workspace-intent-fidelity"],
@@ -98,18 +98,13 @@ it.effect(
               "skill:review": "unchanged",
               "knowledge:handbook": "unchanged",
               "pack:toolkit": "unchanged",
-              "not-applicable:mcp-server:demo": "not-applicable",
             },
           );
 
           const applied = expectResolved(yield* applyUpdate(request));
           expect(deriveOperationOutcome(applied)).toBe("no-op");
           expect(applied.units.map(({ id, state, message }) => [id, state, message])).toEqual(
-            preview.units.map(({ id, proposal, message }) => [
-              id,
-              proposal === "not-applicable" ? "skipped" : proposal,
-              message,
-            ]),
+            preview.units.map(({ id, proposal, message }) => [id, proposal, message]),
           );
           for (const unit of [...preview.units, ...applied.units]) {
             expect(unit.artifact).toBeUndefined();

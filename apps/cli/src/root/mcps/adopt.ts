@@ -32,15 +32,15 @@ const adoptedCount = (
   operationResult: OperationResult<unknown>,
   candidateCount: number,
 ): number => {
-  const adoptionUnit = operationResult.units.find((unit) => unit.label.startsWith("Adopt "));
-  return adoptionUnit?.state === "committed" ? candidateCount : 0;
+  // The selected connections commit in one atomic step.
+  return operationResult.units.some((unit) => unit.state === "committed") ? candidateCount : 0;
 };
 
 export const handleMcpsAdopt = (args: McpsAdoptArgs) =>
   withOperationLifecycle(
     {
       mode: args.preview ? "preview" : "apply",
-      planName: "Adopt MCP servers",
+      planName: "Adopt MCP connections",
     },
     handleMcpsAdoptBody(args),
   );
@@ -72,7 +72,7 @@ const handleMcpsAdoptBody = Effect.fn("Mcps.adopt")(function* (args: McpsAdoptAr
     recovery,
     suggestions,
     ...(preflight.candidates.length === 0 && preflight.conflicts.length === 0
-      ? { message: "No unmanaged MCP servers adopted" }
+      ? { message: "No unmanaged MCP connections adopted" }
       : {}),
     adoptions: {
       adopted: appliedCount,
@@ -98,15 +98,15 @@ export const adoptCommand = Command.make("adopt", adoptConfig, ({ scope, preview
 ).pipe(
   withArgvTracking(adoptConfig),
   withCommandCapabilities(previewableCapabilities("workspace")),
-  Command.withDescription("Adopt unmanaged MCP servers as inline settings entries"),
+  Command.withDescription("Manage existing agent MCP connections directly in axm.json"),
   Command.withExamples([
     {
       command: "axm mcps adopt",
-      description: "Adopt unmanaged MCP servers from workspace and configured agent MCP configs",
+      description: "Adopt unmanaged connections from agent configuration",
     },
     {
       command: "axm mcps adopt --preview",
-      description: "Preview unmanaged MCP server adoption",
+      description: "Preview unmanaged MCP connection adoption",
     },
   ]),
 );

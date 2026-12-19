@@ -19,7 +19,7 @@ import {
 } from "@agentxm/workspace-kernel/agent-adapters";
 export const McpFactsSchema = Schema.Struct({
   authentication: Schema.optionalKey(Schema.String),
-  sourceVersionLocked: Schema.Boolean,
+  sourceVersionLocked: Schema.optionalKey(Schema.Boolean),
   runtimeArtifactPinned: Schema.NullOr(Schema.Boolean),
   cwd: Schema.Literals(["host-default", "directory", "missing", "unverified", "not-applicable"]),
   runtime: Schema.Literal("not-checked"),
@@ -129,7 +129,7 @@ export const inspectMcpPackageFacts = Effect.fn("Inspection.mcpPackageFacts")(fu
   }
   return {
     authentication: describeMcpAuthentication(connection, entry?.auth),
-    sourceVersionLocked: args.accepted,
+    ...(entry?.kind === "inline" ? {} : { sourceVersionLocked: args.accepted }),
     runtimeArtifactPinned,
     cwd,
     runtime: "not-checked",

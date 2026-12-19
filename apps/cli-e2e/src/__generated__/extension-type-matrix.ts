@@ -21,8 +21,8 @@ export const EXTENSION_TYPE_MATRIX = [
   {
     type: "mcp-server",
     plural: "mcps",
-    label: "MCP Server",
-    sentenceLabel: "MCP server",
+    label: "MCP Extension",
+    sentenceLabel: "MCP extension",
     workspaceCapability: null,
     updateSelection: "name-filter",
     agentOutputPolicy: "per-agent",

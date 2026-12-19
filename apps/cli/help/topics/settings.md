@@ -110,10 +110,10 @@ stay exempt, and `minimumReleaseAge` only to change the window itself.
 this array; the commands also reconcile per-agent managed artifacts for
 installed extensions. `sources` names registries that entries can reference.
 
-Extension entries live under `skills`, `mcpServers`, `subagents`, `rules`,
-`hooks`, `knowledge`, and `packs`. MCP entries use the explicit object
-contract described below. Other entries can be a source string or an object
-with metadata such as `enabled`.
+`mcpServers` holds package-backed and inline connections as objects.
+Other settings maps (`skills`, `subagents`, `rules`, `hooks`, `knowledge`,
+and `packs`) accept a source string or an object with metadata such as
+`enabled`.
 
 For those other extension types, prefer the plain source string. Use the object form when you need metadata such
 as `enabled: false`. A project-authored package uses the exact intrinsic source
@@ -239,12 +239,17 @@ other authored roots, and direct package directories cannot be symlinks. The
 defaults are `skills`, `mcps`, `subagents`, `rules`, `hooks`, `knowledge`, and
 `packs`.
 
-## MCP servers
+## MCP connections
 
-MCP entries use objects under `mcpServers`. A sourced entry declares `source`,
-a stable `distribution` selection and optional `bindings`. An inline entry
-declares `connection` with an explicit `stdio`, `streamable-http` or `sse`
-transport. Strings are literal; `{ "env": "NAME" }` declares a symbolic host
+Under `mcpServers`, use one object per local connection.
+
+- A package-backed connection declares `source`, a stable `distribution`
+  selection and optional `bindings`. Use `axm update` for external packages.
+- An inline connection declares `connection` with an explicit `stdio`,
+  `streamable-http` or `sse` transport. Edit it here and run `axm sync`.
+  It has no package version or lockfile entry.
+
+Strings are literal. `{ "env": "NAME" }` declares a symbolic host
 environment reference. Source strings and flat command/URL entries are not
 accepted MCP settings.
 

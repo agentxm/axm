@@ -855,8 +855,8 @@ const nativeConfigReferenceIssues = (
 /** @experimental This API is unstable and may change without notice. */
 export const McpServersPathSchema = Schema.NonEmptyArray(Schema.NonEmptyString).annotate({
   identifier: "McpServersPath",
-  title: "MCP Servers Path",
-  description: "Object key path containing MCP server entries in a native config file.",
+  title: "MCP Connections Path",
+  description: "Object key path containing MCP connection entries in a native config file.",
   examples: [["mcpServers"], ["mcp", "servers"]],
 });
 
@@ -886,7 +886,7 @@ export const McpConfigTargetSchema = Schema.Struct({
   identifier: "McpConfigTarget",
   title: "MCP Config Target",
   description:
-    "A config file target where MCP server entries can be written, with explicit presence attribution.",
+    "A config file target where MCP connection entries can be written, with explicit presence attribution.",
 });
 
 /** @experimental This API is unstable and may change without notice. */
@@ -972,7 +972,7 @@ const McpStdioDialectSchema = Schema.Struct({
 }).annotate({
   identifier: "McpStdioDialect",
   title: "MCP Stdio Dialect",
-  description: "How an agent represents local stdio MCP server entries.",
+  description: "How an agent represents local stdio MCP connection entries.",
 });
 
 /** @experimental This API is unstable and may change without notice. */
@@ -1021,7 +1021,7 @@ const McpRemoteDialectSchema = Schema.Struct({
   .annotate({
     identifier: "McpRemoteDialect",
     title: "MCP Remote Dialect",
-    description: "How an agent represents remote MCP server entries.",
+    description: "How an agent represents remote MCP connection entries.",
   });
 
 /** @experimental This API is unstable and may change without notice. */
@@ -1178,7 +1178,7 @@ const McpExtensionCapabilitySchemaWithChecks = McpExtensionCapabilityStruct.pipe
 export const McpExtensionCapabilitySchema = McpExtensionCapabilitySchemaWithChecks.annotate({
   identifier: "McpExtensionCapability",
   title: "MCP Capability",
-  description: "Agent support for MCP server extensions.",
+  description: "Agent support for MCP connections.",
 });
 
 /** @experimental This API is unstable and may change without notice. */

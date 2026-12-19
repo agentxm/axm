@@ -62,7 +62,7 @@ export const observeConfiguredTargets = Effect.fnUntraced(function* (
   // perfectly usable. Hashing that package cannot establish the postcondition.
   for (const node of selected) {
     if (node.enabled) continue;
-    const reason = `${node.type} ${node.name} is disabled in the workspace.`;
+    const reason = `${node.type === "mcp-server" ? "MCP connection" : node.type} ${node.name} is disabled in the workspace.`;
     result.set(`${node.type}:${node.name}`, {
       activationFailure: reason,
       nativeLocations: [],
@@ -71,7 +71,7 @@ export const observeConfiguredTargets = Effect.fnUntraced(function* (
         name: node.name,
         agentId,
         outcome: "failed",
-        reasonCode: "extension-disabled",
+        reasonCode: node.type === "mcp-server" ? "mcp-disabled" : "extension-disabled",
         reason,
       })),
     });

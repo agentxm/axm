@@ -24,9 +24,9 @@ import { ImportNativeExtension } from "./import-native-extension.js";
 
 export const specification = defineSpecification({
   requirement: "cli/mcps/import/creates-authored-package-from-native-server",
-  title: "A native MCP server can become an authored package",
+  title: "A native MCP connection can become an authored package",
   statement:
-    "Given one unmanaged native server defined by an HTTP URL and optional non-secret literal headers, mcps import <name> <extension> shall create a workspace-authored MCP package under the supplied fully qualified MCP name with the same URL and headers.",
+    "Given one unmanaged native connection defined by an HTTP URL and optional non-secret literal headers, mcps import <name> <extension> shall create a workspace-authored MCP package under the supplied fully qualified MCP name with the same URL and headers.",
   class: "functional",
   role: "experience",
   goals: ["authoring-and-creation", "workspace-intent-fidelity"],
@@ -56,7 +56,7 @@ export const specification = defineSpecification({
   ],
 });
 
-describe("Converting a native MCP server into an authored package", () => {
+describe("Converting a native MCP connection into an authored package", () => {
   const cleanups: Array<() => void> = [];
   afterEach(() => {
     for (const cleanup of cleanups.splice(0)) cleanup();

@@ -52,7 +52,11 @@ type ConfiguredUpdateSelection =
   /** No selector was given: every configured entry of the type is in scope. */
   | { readonly _tag: "All" }
   /** The selector matched these installed names. */
-  | { readonly _tag: "Names"; readonly names: ReadonlyArray<string> }
+  | {
+      readonly _tag: "Names";
+      readonly names: ReadonlyArray<string>;
+      readonly inlineConnections?: ReadonlyArray<string>;
+    }
   /** The selector matched nothing, and this says which selector and why. */
   | { readonly _tag: "NoMatch"; readonly message: string };
 
@@ -182,7 +186,15 @@ export const resolveConfiguredUpdateSelection = Effect.fnUntraced(function* (
   const source = Option.getOrUndefined(selector.source);
   const match = source === undefined ? undefined : yield* sourcePredicate(source, type, inputs);
   const declarations: DesiredExtensionNode[] = [];
+  const requestedNames = new Set(selector.nameFilters.map((input) => input.trim()));
+  const inline = new Set<string>();
   for (const node of graph.nodes) {
+    // Local connection names take precedence over package identifiers. Only
+    // literal selections need editing guidance, even if currently disabled.
+    if (node.type === type && node.authority === "inline") {
+      if (source === undefined && requestedNames.has(node.name)) inline.add(node.name);
+      continue;
+    }
     if (
       node.type !== type ||
       !node.enabled ||
@@ -194,25 +206,21 @@ export const resolveConfiguredUpdateSelection = Effect.fnUntraced(function* (
   }
   const names = new Set(declarations.map(({ name }) => name));
   const selected = [...names].sort();
-  const filters = yield* Effect.forEach(
-    new Set(selector.nameFilters.map((input) => input.trim())),
-    (input) => {
-      if (
-        !input ||
-        ((input.includes("@") || input.includes("/")) &&
-          parseExtensionFqnParts(input)?.type !== type)
-      )
-        return Effect.fail(
-          new SourceSyntaxInvalid({ detail: `Invalid ${type} name or glob: "${input}"` }),
-        );
-      if (input.includes("*") || names.has(input)) return Effect.succeed(input);
-      return resolveInstalledIdentifierNameOrInput({
-        input,
-        resourceType: type,
-        declarations,
-      });
-    },
-  );
+  const filters = yield* Effect.forEach(requestedNames, (input) => {
+    if (
+      !input ||
+      ((input.includes("@") || input.includes("/")) && parseExtensionFqnParts(input)?.type !== type)
+    )
+      return Effect.fail(
+        new SourceSyntaxInvalid({ detail: `Invalid ${type} name or glob: "${input}"` }),
+      );
+    if (input.includes("*") || names.has(input) || inline.has(input)) return Effect.succeed(input);
+    return resolveInstalledIdentifierNameOrInput({
+      input,
+      resourceType: type,
+      declarations,
+    });
+  });
   if (source !== undefined && selected.length === 0)
     return {
       _tag: "NoMatch",
@@ -221,6 +229,12 @@ export const resolveConfiguredUpdateSelection = Effect.fnUntraced(function* (
   if (filters.length === 0)
     return { _tag: "Names", names: selected } satisfies ConfiguredUpdateSelection;
   const matched = expandGlobs(filters, selected);
+  if (inline.size > 0)
+    return {
+      _tag: "Names",
+      names: matched,
+      inlineConnections: [...inline],
+    } satisfies ConfiguredUpdateSelection;
   if (matched.length === 0)
     return {
       _tag: "NoMatch",

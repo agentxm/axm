@@ -995,7 +995,7 @@
               },
               {
                 "command": "axm skills check --path AGENTS.md --json",
-                "description": "Check extensions that manage this path"
+                "description": "Check what AXM manages at this path"
               }
             ],
             "subcommands": []
@@ -1426,22 +1426,22 @@
       {
         "name": "mcps",
         "aliases": [],
-        "description": "Manage MCP servers",
+        "description": "Manage MCP connections and extensions",
         "arguments": [],
         "options": [],
         "globalOptions": [],
         "examples": [
           {
             "command": "axm mcps install @acme/mcps/my-server",
-            "description": "Add an MCP server from the registry"
+            "description": "Install an MCP extension from the registry"
           },
-          { "command": "axm mcps uninstall my-server", "description": "Remove an MCP server" }
+          { "command": "axm mcps uninstall my-server", "description": "Remove an MCP connection" }
         ],
         "subcommands": [
           {
             "name": "install",
             "aliases": [],
-            "description": "Install MCP servers from a registry, Git, or path source",
+            "description": "Install an MCP extension and configure a connection",
             "arguments": [
               {
                 "name": "source",
@@ -1543,7 +1543,7 @@
                 "aliases": [],
                 "type": "string",
                 "required": false,
-                "description": "Select an MCP server by name or glob",
+                "description": "Select an MCP connection by name or glob",
                 "variadic": { "min": 0 }
               },
               {
@@ -1598,7 +1598,7 @@
                 "aliases": [],
                 "type": "string",
                 "required": false,
-                "description": "Install one MCP server using this local name"
+                "description": "Configure the MCP connection under this local name"
               },
               {
                 "name": "ignore-release-age",
@@ -1633,14 +1633,14 @@
           {
             "name": "update",
             "aliases": [],
-            "description": "Update extensions within their configured version ranges. Exact pins stay fixed. Interactive updates offer to review deprecated extensions. An unchanged result covers only the selected sources, versions, and settings. Use axm check --all to inspect local files and axm sync to restore managed files.",
+            "description": "Update the extensions that supply MCP connections within their configured version ranges. Edit inline connections in axm.json and run axm sync to apply changes. Exact pins stay fixed. Interactive updates offer to review deprecated extensions. An unchanged result covers only the selected sources, versions, and settings. Use axm check --all to inspect local files and axm sync to restore managed files.",
             "arguments": [
               {
                 "name": "name",
                 "aliases": [],
                 "type": "string",
                 "required": false,
-                "description": "Installed name or glob; omit to update all",
+                "description": "Local connection name or glob. Omit to update all MCP extensions",
                 "variadic": { "min": 0 }
               }
             ],
@@ -1704,14 +1704,14 @@
             ],
             "globalOptions": [],
             "examples": [
-              { "command": "axm mcps update", "description": "Update configured MCP servers" },
+              { "command": "axm mcps update", "description": "Update configured MCP extensions" },
               {
                 "command": "axm mcps update context",
-                "description": "Update one MCP server by name"
+                "description": "Update an MCP extension by local connection name"
               },
               {
                 "command": "axm mcps update --source owner/repo",
-                "description": "Update MCP servers from one source"
+                "description": "Update MCP extensions from one source"
               },
               {
                 "command": "axm mcps update --reinstall --preview",
@@ -1723,14 +1723,14 @@
           {
             "name": "uninstall",
             "aliases": [],
-            "description": "Uninstall an MCP server and explicitly withdraw its selected native registrations",
+            "description": "Remove an MCP connection and release its extension when no longer needed",
             "arguments": [
               {
                 "name": "name",
                 "aliases": [],
                 "type": "string",
                 "required": true,
-                "description": "Name or glob of the MCP server to uninstall"
+                "description": "Local name of the MCP connection to remove"
               }
             ],
             "options": [
@@ -1764,7 +1764,7 @@
             "examples": [
               {
                 "command": "axm mcps uninstall context",
-                "description": "Remove an MCP server you no longer need"
+                "description": "Remove an MCP connection you no longer need"
               },
               {
                 "command": "axm mcps uninstall context --preview",
@@ -1776,7 +1776,7 @@
           {
             "name": "list",
             "aliases": [],
-            "description": "List detected MCP servers and how AXM manages them",
+            "description": "List detected MCP connections and how AXM manages them",
             "arguments": [],
             "options": [
               {
@@ -1793,7 +1793,7 @@
                 "aliases": [],
                 "type": "choice",
                 "required": false,
-                "description": "Show only MCP servers found in or configured for any of these coding agents",
+                "description": "Show only MCP connections found in or configured for any of these coding agents",
                 "variadic": { "min": 0 },
                 "choices": [
                   { "value": "adal" },
@@ -1868,14 +1868,14 @@
             ],
             "globalOptions": [],
             "examples": [
-              { "command": "axm mcps list", "description": "Inventory detected MCP servers" },
+              { "command": "axm mcps list", "description": "Inventory detected MCP connections" },
               {
                 "command": "axm mcps list --scope user",
-                "description": "Check user-level MCP servers"
+                "description": "Check user-level MCP connections"
               },
               {
                 "command": "axm mcps list --agent claude-code",
-                "description": "See MCP servers for a specific agent"
+                "description": "See MCP connections for a specific agent"
               }
             ],
             "subcommands": []
@@ -1883,7 +1883,7 @@
           {
             "name": "show",
             "aliases": [],
-            "description": "See where extensions are installed, where to edit them, and what requires them",
+            "description": "Inspect MCP connections, their sources and agent configuration",
             "arguments": [
               {
                 "name": "name",
@@ -2001,15 +2001,15 @@
             "globalOptions": [],
             "examples": [
               {
-                "command": "axm mcps show review --json",
-                "description": "Inspect one local extension"
+                "command": "axm mcps show context --json",
+                "description": "Inspect one MCP connection"
               },
               {
                 "command": "axm mcps show --all --json",
                 "description": "Inspect the complete local inventory"
               },
               {
-                "command": "axm mcps show --path AGENTS.md --json",
+                "command": "axm mcps show --path .mcp.json --json",
                 "description": "Show what AXM manages at this path"
               }
             ],
@@ -2151,16 +2151,16 @@
             "globalOptions": [],
             "examples": [
               {
-                "command": "axm mcps check review --json",
-                "description": "Check a local extension and its contributors"
+                "command": "axm mcps check context --json",
+                "description": "Check an MCP connection and its contributors"
               },
               {
                 "command": "axm mcps check --all --checks lint --strict",
                 "description": "Run local lint checks and fail on warnings"
               },
               {
-                "command": "axm mcps check --path AGENTS.md --json",
-                "description": "Check extensions that manage this path"
+                "command": "axm mcps check --path .mcp.json --json",
+                "description": "Check what AXM manages at this path"
               }
             ],
             "subcommands": []
@@ -2168,14 +2168,14 @@
           {
             "name": "enable",
             "aliases": [],
-            "description": "Enable a previously disabled MCP server",
+            "description": "Enable an MCP connection",
             "arguments": [
               {
                 "name": "name",
                 "aliases": [],
                 "type": "string",
                 "required": true,
-                "description": "Name or FQN of the MCP server to enable"
+                "description": "Name or FQN of the MCP connection to enable"
               }
             ],
             "options": [
@@ -2215,7 +2215,7 @@
             ],
             "globalOptions": [],
             "examples": [
-              { "command": "axm mcps enable context", "description": "Enable an MCP server" },
+              { "command": "axm mcps enable context", "description": "Enable an MCP connection" },
               {
                 "command": "axm mcps enable context --preview",
                 "description": "Preview enable effects"
@@ -2226,14 +2226,14 @@
           {
             "name": "disable",
             "aliases": [],
-            "description": "Disable an MCP server without uninstalling it",
+            "description": "Disable an MCP connection",
             "arguments": [
               {
                 "name": "name",
                 "aliases": [],
                 "type": "string",
                 "required": true,
-                "description": "Name or FQN of the MCP server to disable"
+                "description": "Name or FQN of the MCP connection to disable"
               }
             ],
             "options": [
@@ -2265,7 +2265,7 @@
             ],
             "globalOptions": [],
             "examples": [
-              { "command": "axm mcps disable context", "description": "Disable an MCP server" },
+              { "command": "axm mcps disable context", "description": "Disable an MCP connection" },
               {
                 "command": "axm mcps disable context --preview",
                 "description": "Preview disable effects"
@@ -2276,14 +2276,14 @@
           {
             "name": "add",
             "aliases": [],
-            "description": "Add an inline MCP server",
+            "description": "Define an MCP connection directly in axm.json",
             "arguments": [
               {
                 "name": "name",
                 "aliases": [],
                 "type": "string",
                 "required": true,
-                "description": "Name of the MCP server to add"
+                "description": "Name of the MCP connection to add"
               }
             ],
             "options": [
@@ -2397,11 +2397,11 @@
             "examples": [
               {
                 "command": "axm mcps add linear --command npx --arg=-y --arg=linear-mcp-server --env LINEAR_API_KEY",
-                "description": "Add an inline stdio MCP server"
+                "description": "Add an inline stdio MCP connection"
               },
               {
                 "command": "axm mcps add service --url https://example.com/mcp --native-oauth",
-                "description": "Add an inline remote MCP server"
+                "description": "Add an inline remote MCP connection"
               }
             ],
             "subcommands": []
@@ -2409,7 +2409,7 @@
           {
             "name": "adopt",
             "aliases": [],
-            "description": "Adopt unmanaged MCP servers as inline settings entries",
+            "description": "Manage existing agent MCP connections directly in axm.json",
             "arguments": [],
             "options": [
               {
@@ -2442,11 +2442,11 @@
             "examples": [
               {
                 "command": "axm mcps adopt",
-                "description": "Adopt unmanaged MCP servers from workspace and configured agent MCP configs"
+                "description": "Adopt unmanaged connections from agent configuration"
               },
               {
                 "command": "axm mcps adopt --preview",
-                "description": "Preview unmanaged MCP server adoption"
+                "description": "Preview unmanaged MCP connection adoption"
               }
             ],
             "subcommands": []
@@ -2454,14 +2454,14 @@
           {
             "name": "new",
             "aliases": [],
-            "description": "Create a disabled project-workspace MCP package without a distribution",
+            "description": "Create a project-workspace MCP extension with a disabled connection",
             "arguments": [
               {
                 "name": "name",
                 "aliases": [],
                 "type": "string",
                 "required": true,
-                "description": "Name of the MCP server to create, without owner"
+                "description": "Name of the MCP extension to create, without owner"
               }
             ],
             "options": [
@@ -2491,7 +2491,7 @@
             ],
             "globalOptions": [],
             "examples": [
-              { "command": "axm mcps new context", "description": "Scaffold a new MCP server" },
+              { "command": "axm mcps new context", "description": "Scaffold a new MCP extension" },
               {
                 "command": "axm mcps new context --owner @acme",
                 "description": "Create under a specific owner"
@@ -2506,14 +2506,14 @@
           {
             "name": "import",
             "aliases": [],
-            "description": "Convert one native MCP server into a project-workspace MCP package",
+            "description": "Convert a native MCP connection into a project-workspace MCP extension",
             "arguments": [
               {
                 "name": "name",
                 "aliases": [],
                 "type": "string",
                 "required": true,
-                "description": "Native MCP server name to convert"
+                "description": "Native MCP connection name to convert"
               },
               {
                 "name": "extension",
@@ -2529,7 +2529,7 @@
                 "aliases": [],
                 "type": "boolean",
                 "required": false,
-                "description": "Enable and sync the imported MCP package",
+                "description": "Enable and sync the imported MCP extension",
                 "default": false
               },
               {
@@ -2545,11 +2545,11 @@
             "examples": [
               {
                 "command": "axm mcps import context @me/mcps/context --preview",
-                "description": "Preview conversion of one named native server"
+                "description": "Preview conversion of one named native connection"
               },
               {
                 "command": "axm mcps import context @me/mcps/context --enable",
-                "description": "Convert and enable the named native server"
+                "description": "Convert and enable the named native connection"
               }
             ],
             "subcommands": []
@@ -2557,7 +2557,7 @@
           {
             "name": "publish",
             "aliases": [],
-            "description": "Publish project-workspace mcps to a registry",
+            "description": "Publish project-workspace MCP extensions to a registry",
             "arguments": [
               {
                 "name": "name",
@@ -2630,11 +2630,11 @@
             "examples": [
               {
                 "command": "axm mcps publish",
-                "description": "Publish every workspace-sourced mcps package"
+                "description": "Publish every project-workspace MCP extension"
               },
               {
                 "command": "axm mcps publish example-*",
-                "description": "Publish matching mcps packages"
+                "description": "Publish matching MCP extensions"
               }
             ],
             "subcommands": []
@@ -3416,7 +3416,7 @@
               },
               {
                 "command": "axm subagents check --path AGENTS.md --json",
-                "description": "Check extensions that manage this path"
+                "description": "Check what AXM manages at this path"
               }
             ],
             "subcommands": []
@@ -4483,7 +4483,7 @@
               },
               {
                 "command": "axm rules check --path AGENTS.md --json",
-                "description": "Check extensions that manage this path"
+                "description": "Check what AXM manages at this path"
               }
             ],
             "subcommands": []
@@ -5443,7 +5443,7 @@
               },
               {
                 "command": "axm hooks check --path AGENTS.md --json",
-                "description": "Check extensions that manage this path"
+                "description": "Check what AXM manages at this path"
               }
             ],
             "subcommands": []
@@ -6672,7 +6672,7 @@
               },
               {
                 "command": "axm knowledge check --path AGENTS.md --json",
-                "description": "Check extensions that manage this path"
+                "description": "Check what AXM manages at this path"
               }
             ],
             "subcommands": []
@@ -7997,7 +7997,7 @@
               },
               {
                 "command": "axm packs check --path AGENTS.md --json",
-                "description": "Check extensions that manage this path"
+                "description": "Check what AXM manages at this path"
               }
             ],
             "subcommands": []
@@ -8561,7 +8561,7 @@
             "aliases": [],
             "type": "string",
             "required": false,
-            "description": "Select an MCP server by name or glob",
+            "description": "Select an MCP connection by name or glob",
             "variadic": { "min": 0 }
           },
           {
@@ -8927,7 +8927,7 @@
       {
         "name": "list",
         "aliases": [],
-        "description": "List extensions across all types",
+        "description": "List local extensions and MCP connections",
         "arguments": [],
         "options": [
           {
@@ -8944,7 +8944,7 @@
             "aliases": [],
             "type": "choice",
             "required": false,
-            "description": "Show only extensions found in or configured for any of these coding agents",
+            "description": "Show only entries found in or configured for any of these coding agents",
             "variadic": { "min": 0 },
             "choices": [
               { "value": "adal" },
@@ -9021,7 +9021,7 @@
             "aliases": [],
             "type": "boolean",
             "required": false,
-            "description": "Group extensions by pack and list direct installs separately",
+            "description": "Group by pack, with separate groups for direct installs and inline MCP connections",
             "default": false
           },
           {
@@ -9088,14 +9088,17 @@
             "command": "axm list --deprecated --archived",
             "description": "Find deprecated or archived extensions"
           },
-          { "command": "axm list --scope user", "description": "List user-level extensions" }
+          {
+            "command": "axm list --scope user",
+            "description": "List user-level extensions and MCP connections"
+          }
         ],
         "subcommands": []
       },
       {
         "name": "show",
         "aliases": [],
-        "description": "See where extensions are installed, where to edit them, and what requires them",
+        "description": "Inspect local extensions and MCP connections, including where to edit them",
         "arguments": [
           {
             "name": "name",
@@ -9403,7 +9406,7 @@
           },
           {
             "command": "axm check --path AGENTS.md --json",
-            "description": "Check extensions that manage this path"
+            "description": "Check what AXM manages at this path"
           }
         ],
         "subcommands": []
@@ -9763,7 +9766,7 @@
           },
           {
             "command": "axm version @acme/mcps/my-server minor",
-            "description": "Bump an MCP server's minor version"
+            "description": "Bump an MCP extension's minor version"
           },
           {
             "command": "axm version @acme/packs/frontend-tools 1.2.3",

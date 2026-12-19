@@ -305,6 +305,7 @@ const scanMcpConfig = Effect.fn("workspace.read-model.scanner.mcp-config")(funct
   const collectedWarnings = (): ReadonlyArray<Warning> =>
     [...warnings.values()].map(({ warning, messages }) => ({
       ...warning,
+      surface: SCANNER_NAME,
       message: [...messages].join("; "),
     }));
   const diagnostics: Diagnostics = {

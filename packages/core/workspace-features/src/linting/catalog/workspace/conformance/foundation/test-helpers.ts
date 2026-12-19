@@ -187,7 +187,7 @@ export const mcpTransportExclusivityConformance: WorkspaceRuleConformanceCase = 
   expectedFindings: [
     {
       message:
-        "MCP server 'demo' must declare one explicit stdio, streamable-http, or sse connection with fields valid for that transport. Edit `axm.json` so each MCP server uses one transport.",
+        "MCP connection 'demo' must declare one explicit stdio, streamable-http, or sse connection with fields valid for that transport. Edit `axm.json` so each MCP connection uses one transport.",
       location: { file: "axm.json" },
     },
   ],
@@ -233,7 +233,7 @@ export const mcpNoSecretLiteralConformance: WorkspaceRuleConformanceCase = {
   expectedFindings: [
     {
       message:
-        'MCP server \'demo\' stores a secret-looking literal in connection.env.API_TOKEN. Use a structured {"env":"VAR"} reference so axm.json does not contain the secret.',
+        'MCP connection \'demo\' stores a secret-looking literal in connection.env.API_TOKEN. Use a structured {"env":"VAR"} reference so axm.json does not contain the secret.',
       location: { file: "axm.json" },
     },
   ],

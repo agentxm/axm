@@ -75,7 +75,7 @@ manifests, and acquired Pack dependencies from matching accepted declarations.
 Lock rows never create roots. Canonical content and native output never create
 reachability or cleanup authority; physical removal still needs the applicable unit authority.
 
-For sourced MCP servers, the graph distinguishes each local connection node
+For package-backed MCP connections, the graph distinguishes each local connection node
 from its source-resolution closure. Connection nodes own local names and
 per-connection realization choices. A closure groups every node and Pack route
 that resolves the same source identity, intersects all of their constraints,

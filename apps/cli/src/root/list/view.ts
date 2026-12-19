@@ -45,6 +45,7 @@ import { extensionTypePresentation } from "../extension-type-presentation.js";
 import {
   extensionTitle,
   inventoryAgentNames,
+  inventoryCounts,
   inventoryDetails,
   type InventoryItem,
 } from "../inventory-view.js";
@@ -65,7 +66,7 @@ interface ListTableRow {
   readonly packs: ReadonlyArray<string>;
   readonly type: InstallableExtensionType;
   readonly management: ListItem["management"];
-  readonly installed: boolean | null;
+  readonly present: boolean | null;
   readonly enabled: boolean | null;
   readonly version: string;
   readonly source: string;
@@ -77,12 +78,17 @@ interface ListTableRow {
   readonly observedCount: number;
 }
 
-/** What `axm lint` reports on: an installation desired state no longer reaches, or one that is missing. */
-const lintExplains = (row: Pick<ListTableRow, "management" | "installed">): boolean =>
-  row.management === "leftover" || row.installed === false;
+const presence = (item: ListItem) =>
+  "configurationPresent" in item ? item.configurationPresent : item.installed;
+
+/** Disabled inline connections can legitimately have no native entry. */
+const missing = (item: ListItem) =>
+  presence(item) === false && (!("configurationPresent" in item) || item.enabled === true);
+
+const lintExplains = (item: ListItem): boolean => item.management === "leftover" || missing(item);
 
 const needsAttention = (row: ListTableRow): boolean =>
-  lintExplains(row) || row.state === "deprecated" || row.state === "archived";
+  lintExplains(row.item) || row.state === "deprecated" || row.state === "archived";
 
 const attention = (value: string, flagged: boolean): Text =>
   flagged ? [{ text: value, tone: "warn" }] : value;
@@ -136,8 +142,8 @@ const managementText = (
 const statusText = (row: ListTableRow): Text => {
   const parts: Span[] = [];
   if (row.management === "leftover") parts.push({ text: "unexpected", tone: "warn" });
-  if (row.installed === false) parts.push({ text: "missing", tone: "warn" });
-  if (row.installed === null) parts.push({ text: "unknown", tone: "warn" });
+  if (missing(row.item)) parts.push({ text: "missing", tone: "warn" });
+  if (row.present === null) parts.push({ text: "unknown", tone: "warn" });
   if (row.enabled === false) parts.push({ text: "disabled" });
   return parts.flatMap((part, index) => (index === 0 ? [part] : [{ text: PROSE_SEPARATOR }, part]));
 };
@@ -180,6 +186,7 @@ const extensionListColumns = (
   verbose: boolean,
   type: InstallableExtensionType | undefined,
   compactObservations: boolean,
+  includesConnections: boolean,
 ) => {
   const mcp = type === "mcp-server";
   const version: ViewColumn<ListTableRow> = {
@@ -194,7 +201,7 @@ const extensionListColumns = (
   };
   return [
     {
-      header: mcp ? "Local name" : "Extension",
+      header: mcp ? "Local name" : includesConnections ? "Item" : "Extension",
       role: "name",
       priority: "required",
       value: (row: ListTableRow) => (mcp ? row.item.name : row.extension),
@@ -304,7 +311,7 @@ const toRow = (
   extension: extensionName(itemRef(item)),
   type: item.type,
   management: item.management,
-  installed: item.installed,
+  present: presence(item),
   enabled: item.enabled,
   version: item.version ?? ABSENT,
   source: sourceText(item, verbose || item.type === "mcp-server"),
@@ -324,32 +331,45 @@ const inventorySummary = (
   type: InstallableExtensionType | undefined,
 ): ReadonlyArray<Text> => {
   const flagged = rows.filter(needsAttention).length;
-  const uncertain = rows.filter((row) => row.installed === null).length;
+  const uncertain = rows.filter((row) => row.present === null).length;
+  const inline = new Set(
+    rows.flatMap(({ item }) => (item.source.kind === "inline" ? [item.name] : [])),
+  );
   const enabled = rows.filter((row) => row.enabled === true).length;
   return [
-    type === undefined
-      ? emphatic(count(rows.length, "extension"))
-      : [extensionHeading(type, count(rows.length, extensionTypePresentation(type).noun.singular))],
+    ...(type === undefined
+      ? inventoryCounts(
+          rows.map(({ item }) => item),
+          inline,
+        ).map((part) => emphatic(part))
+      : [
+          [
+            extensionHeading(
+              type,
+              count(rows.length, extensionTypePresentation(type).noun.singular),
+            ),
+          ],
+        ]),
     flagged > 0
       ? attention(`${String(flagged)} ${flagged === 1 ? "needs" : "need"} attention`, true)
       : enabled === rows.length
         ? "All enabled"
         : `${String(enabled)} enabled`,
-    ...(uncertain === 0 ? [] : [`${String(uncertain)} with unknown install status`]),
+    ...(uncertain === 0 ? [] : [`${String(uncertain)} with unknown presence`]),
   ];
 };
 
 /** Inspect a specific affected source when there is one. */
 const listNext = (items: ReadonlyArray<ListItem>): ReadonlyArray<FailureSuggestedAction> => {
-  const missing = items.find(
+  const missingSkill = items.find(
     (item) =>
       item.type === "skill" &&
       item.source.kind === "bundled" &&
       item.fqn === AXM_SKILL_FQN &&
       item.installed === false,
   );
-  const item = items.find((candidate) => candidate !== missing && lintExplains(candidate));
-  const recovery = missing === undefined ? [] : [restoreBundledAxmSkill(missing.scope)];
+  const item = items.find((candidate) => candidate !== missingSkill && lintExplains(candidate));
+  const recovery = missingSkill === undefined ? [] : [restoreBundledAxmSkill(missingSkill.scope)];
   if (item === undefined) return recovery;
   const fqn = selectionFqn(item);
   const scope =
@@ -389,7 +409,7 @@ export const emptyInventory = (state: EmptyInventory): EmptyResult => {
       };
     case "empty-project":
       return {
-        statement: "No extensions installed in this project",
+        statement: "No extensions or MCP connections in this project",
         next: [
           {
             description: "Find your first extension",
@@ -398,7 +418,7 @@ export const emptyInventory = (state: EmptyInventory): EmptyResult => {
         ],
       };
     case "empty-user":
-      return { statement: "No extensions installed for this user" };
+      return { statement: "No extensions or MCP connections for this user" };
   }
 };
 
@@ -419,7 +439,8 @@ const noMatches = (options: ListOptions): EmptyResult => {
   const types = options.types ?? [];
   const agents = options.agents ?? [];
   const plural =
-    list(types.map((type) => extensionTypePresentation(type).noun.plural)) || "extensions";
+    list(types.map((type) => extensionTypePresentation(type).noun.plural)) ||
+    (options.filter === "all" ? "extensions or MCP connections" : "extensions");
   const selectedAgents = agents.length > 0 ? inventoryAgentNames(agents) : undefined;
   if (options.filter !== "all") {
     const unknown = options.coverage?.unknown ?? 0;
@@ -454,7 +475,10 @@ const noMatches = (options: ListOptions): EmptyResult => {
   return {
     statement: `No ${plural} match this selection`,
     next: [
-      { description: "Show all extensions", invocation: { command: ["list"], arguments: [] } },
+      {
+        description: "Show the complete inventory",
+        invocation: { command: ["list"], arguments: [] },
+      },
     ],
   };
 };
@@ -469,7 +493,10 @@ export const listSuggestions = (options: ListOptions): ReadonlyArray<FailureSugg
 const typeGroups = (rows: ReadonlyArray<ListTableRow>) =>
   Object.values(Arr.groupBy(rows, (row) => row.type)).map((members) => {
     const type = members[0].type;
-    const label = extensionTypePluralLabels[extensionTypeToPlural[type]];
+    const label =
+      type === "mcp-server"
+        ? "MCP connections"
+        : extensionTypePluralLabels[extensionTypeToPlural[type]];
     const title: ReadonlyArray<Span> = [
       extensionHeading(type, label),
       { text: ` (${String(members.length)})`, tone: "dim" },
@@ -481,9 +508,14 @@ const typeGroups = (rows: ReadonlyArray<ListTableRow>) =>
 const packGroups = (rows: ReadonlyArray<ListTableRow>) => {
   const groups = new Map<string, ListTableRow[]>();
   const direct: ListTableRow[] = [];
+  const inline: ListTableRow[] = [];
   const other: ListTableRow[] = [];
   for (const row of rows) {
     if (row.type === "pack") continue;
+    if (row.item.source.kind === "inline") {
+      inline.push(row);
+      continue;
+    }
     if (row.packs.length === 0) {
       if (row.management === "direct") direct.push(row);
       else other.push(row);
@@ -504,6 +536,7 @@ const packGroups = (rows: ReadonlyArray<ListTableRow>) => {
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([ref, members]) => ({ title: extensionTitle("pack", ref), members })),
     { title: emphatic("Direct only"), members: direct },
+    { title: emphatic("Inline MCP connections"), members: inline },
     { title: emphatic("Other extensions"), members: other },
   ].filter(({ members }) => members.length > 0);
 };
@@ -547,7 +580,14 @@ export const listDoc = (
   const coverage = options.coverage;
   const next = options.next ?? listSuggestions(options);
   const native = options.nativeLocationCounts;
-  const columns = extensionListColumns(verbose, type, compactObservations).filter(({ header }) => {
+  const includesConnections = rows.some((row) => row.type === "mcp-server");
+  const filterLabel = options.filter === "lifecycle" ? "deprecated or archived" : options.filter;
+  const columns = extensionListColumns(
+    verbose,
+    type,
+    compactObservations,
+    includesConnections,
+  ).filter(({ header }) => {
     if ((header === "Found in" || header === "Found directly in") && groupObservations)
       return false;
     if (header === "Assessment" || header === "Guidance") return options.filter !== "all";
@@ -570,9 +610,9 @@ export const listDoc = (
             count(native.units, "agent entry", "agent entries"),
             count(native.physicalLocations, "path"),
             count(native.configuredConsumers, "configured agent"),
-            ...(native.unverifiedExtensions === 0
+            ...(native.unverifiedItems === 0
               ? []
-              : [`${String(native.unverifiedExtensions)} with unverified agent paths`]),
+              : [`${String(native.unverifiedItems)} with unverified agent paths`]),
           ]),
     ],
     summary:
@@ -581,7 +621,7 @@ export const listDoc = (
         : [
             count(
               rows.filter((row) => row.state !== "unknown").length,
-              `${options.filter === "lifecycle" ? "deprecated or archived" : options.filter} extension`,
+              `${filterLabel} ${includesConnections ? "item" : "extension"}`,
             ),
             `checked ${String(coverage.checked)}/${String(coverage.eligible)}`,
             `${String(coverage.unknown)} unknown`,

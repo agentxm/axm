@@ -52,8 +52,8 @@ private package names remain visible in this locally produced document.
 
 ## Review external execution changes
 
-When AXM makes new or changed external Hooks or MCP servers available, review
-the candidate's package identity, affected agents, execution or remote
+When AXM makes new or changed external Hooks or package-backed MCP connections
+available, review the candidate's package identity, affected agents, execution or remote
 destination, and symbolic input references. Interactive apply asks for
 acceptance; unattended apply requires `--accept-execution-changes`. Generic
 `--yes` and warning acceptance do not grant it. The flag applies to this
@@ -514,7 +514,7 @@ Git-index comparison to diagnose them.
 
 ## Extension coverage
 
-The model covers skills, MCP servers, subagents, rules, hooks, knowledge
+The model covers skills, MCP extensions, subagents, rules, hooks, knowledge
 bundles, and packs. Packs contribute desired members only through a configured
 Pack and its authoritative dependency declaration. A lock-only Pack or member
 is not reachable.
@@ -522,6 +522,19 @@ is not reachable.
 A direct `enabled: false` declaration wins over pack activation. Retained
 canonical content and accepted resolution may remain while agent outputs
 and Knowledge discovery are absent.
+
+## MCP connections
+
+`axm mcps list` shows one row per local connection. Multiple connections
+can share one MCP extension. Updating that extension affects all of them.
+An inline connection is defined entirely in `axm.json`. It participates in
+`axm check`, `axm lint`, and `axm sync` but has no package to update or
+reinstall. See `axm help mcps` for examples.
+
+To check the agent’s actual settings, use `axm mcps show <name>`. A declared
+connection can be disabled or missing from an agent. An entry can also
+exist but differ from the declaration. Use `axm sync --preview` to inspect
+the proposed reconciliation before applying it.
 
 ## Agent output status
 

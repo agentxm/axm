@@ -187,7 +187,11 @@ export const projectWorkspaceRecords = (
         name: row.key.name,
         management: directOrigin ? "direct" : "pack",
         enabled: row.activation === "enabled",
-        installed: row.observed.length > 0,
+        // A native registration cannot establish that its supplying package is present.
+        installed:
+          type === "mcp-server" && (!directOrigin || source !== undefined)
+            ? row.observed.some((entry) => entry.origin._tag === "canonical-axm-mcp-server")
+            : row.observed.length > 0,
         ...observed,
         configuredAgents: deps.configuredAgents,
         ...(source === undefined ? {} : { source }),
@@ -217,10 +221,13 @@ export const projectWorkspaceRecords = (
     const diagnostics = yield* scoped.diagnostics;
     return aggregateWorkspaceRecords(candidates).map((row) => {
       const expected = deps.expectedPaths?.get(`${type}:${row.name}`);
+      const inline =
+        type === "mcp-server" && row.management === "direct" && row.source === undefined;
       const warnings = diagnostics.filter(
         (warning) =>
           (warning.code === "scanner-io" || warning.code === "scanner-parse") &&
-          (warning.path === undefined ||
+          ((inline && warning.surface === "mcp-config") ||
+            warning.path === undefined ||
             (expected !== undefined &&
               (deps.isWithin(expected, warning.path) || deps.isWithin(warning.path, expected)))),
       );

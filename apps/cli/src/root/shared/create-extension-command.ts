@@ -7,6 +7,7 @@
  * an author takes.
  */
 
+import { extensionTypeSentenceLabels } from "@agentxm/extension-model/unstable/extensions";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { Param, Argument, Command } from "effect/cli";
@@ -106,8 +107,9 @@ export const makePerTypeNewCommand = <const Extras extends Command.Command.Confi
     ) => Effect.Effect<void, ExpectedCliError, R>;
   },
 ) => {
-  const { route, noun, exampleName } = extensionTypePresentation(type);
-  const config = { ...newConfig(noun.singular), ...definition.extraConfig };
+  const { route, exampleName } = extensionTypePresentation(type);
+  const noun = extensionTypeSentenceLabels[type];
+  const config = { ...newConfig(noun), ...definition.extraConfig };
   return Command.make("new", config, (parsed) =>
     definition.handle(parsed).pipe(withWorkspace(DEFAULT_WORKSPACE_SCOPE), withRuntime()),
   ).pipe(
@@ -117,7 +119,7 @@ export const makePerTypeNewCommand = <const Extras extends Command.Command.Confi
     Command.withExamples([
       {
         command: `axm ${route} new ${exampleName}`,
-        description: `Scaffold a new ${noun.singular}`,
+        description: `Scaffold a new ${noun}`,
       },
       {
         command: `axm ${route} new ${exampleName} --owner @acme`,

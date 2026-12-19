@@ -16,7 +16,7 @@ export const PACK_MANIFEST_SCHEMA_URL = "https://axm.sh/schemas/pack.schema.json
 /**
  * Schema for pack manifest files (pack.json).
  *
- * Packs bundle multiple extensions (skills, MCP servers, subagents, rules,
+ * Packs bundle multiple extensions (skills, MCP extensions, subagents, rules,
  * hooks, and knowledge bundles) for convenient distribution and installation. Each extension entry
  * maps a fully qualified name to a semver version range.
  *
@@ -44,7 +44,7 @@ export const PackManifestSchema = Schema.Struct({
   identifier: "PackManifest",
   title: "Pack Manifest",
   description:
-    "Extension manifest file for extension packs. Bundles a curated set of skills, MCP servers, subagents, rules, hooks, and knowledge bundles into a single installable unit.",
+    "Extension manifest file for extension packs. Bundles a curated set of skills, MCP extensions, subagents, rules, hooks, and knowledge bundles into a single installable unit.",
 });
 
 /**

@@ -14,10 +14,21 @@
 
 import * as Result from "effect/Result";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 
-import { type OperationRefused, installRefused } from "@agentxm/workspace-kernel/operations";
+import {
+  type OperationRefused,
+  installRefused,
+  publicRecoveryValue,
+  recoveryPositional,
+  recoverySwitch,
+} from "@agentxm/workspace-kernel/operations";
 import type { InstallableExtensionType } from "@agentxm/extension-model/unstable/extensions/installable-types";
-import type { ExtensionName, Handle } from "@agentxm/extension-model/unstable/extensions";
+import {
+  type ExtensionName,
+  ExtensionNameSchema,
+  type Handle,
+} from "@agentxm/extension-model/unstable/extensions";
 import { parseInputPattern } from "@agentxm/extension-model/unstable/sources/parser";
 import type { VersionRange } from "@agentxm/extension-model/unstable/version-constraints";
 
@@ -66,11 +77,25 @@ export const resolveRootUpdateIntent = (
   const source = input.trim();
 
   if (!source.startsWith("@")) {
+    const connection = source.startsWith("mcps/") ? source.slice("mcps/".length) : undefined;
     return Result.fail(
       installRefused({
         category: "usage",
         detail: "Root update only accepts registry FQNs",
-        suggestions: [{ description: rootUpdateRegistryOnlyHowToFix(source) }],
+        suggestions: Schema.is(ExtensionNameSchema)(connection)
+          ? [
+              {
+                description: "Preview an update by local MCP connection name",
+                invocation: {
+                  command: ["mcps", "update"],
+                  arguments: [
+                    recoveryPositional(publicRecoveryValue(connection)),
+                    recoverySwitch("--preview", true),
+                  ],
+                },
+              },
+            ]
+          : [{ description: rootUpdateRegistryOnlyHowToFix(source) }],
       }),
     );
   }

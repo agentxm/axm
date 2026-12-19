@@ -334,7 +334,7 @@ const route = (
     case "pack":
       return { subject: "pack", command: "packs new" };
     case "mcp-server":
-      return { subject: "MCP server", command: "mcps new" };
+      return { subject: "MCP extension", command: "mcps new" };
   }
 };
 
@@ -799,7 +799,7 @@ const prepareCreateExtension: (
       )}`,
     ),
     presentation: operationPresentation(
-      { imperative: "create", past: "Created", gerund: "Creating" },
+      { imperative: "create", create: "create", past: "Created", gerund: "Creating" },
       request.type,
     ),
     jobs: [{ concurrency: 1, steps: [step] }],

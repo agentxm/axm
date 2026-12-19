@@ -27,7 +27,7 @@ export const specification = defineSpecification({
   requirement: "cli/enable/preview-is-pure",
   title: "Enable preview describes the activation without changing any state",
   statement:
-    "When enable runs in preview mode against an extension of any managed type — skill, subagent, MCP server, rule, hook extension, Knowledge bundle, or Pack — it shall not change settings, the lockfile, canonical content, agent projections, or any other workspace state; it shall report the activation it would apply with a previewed outcome when the extension is disabled, report the request as unchanged when the extension is already enabled, and, when the workspace holds no such extension, refuse the request for a skill, subagent, Knowledge bundle, or Pack and report it as unchanged for an MCP server, rule, or hook extension.",
+    "When enable runs in preview mode against a workspace entry of any managed type — skill, subagent, MCP connection, rule, hook extension, Knowledge bundle, or Pack — it shall not change settings, the lockfile, canonical content, agent projections, or any other workspace state; it shall report the activation it would apply with a previewed outcome when the entry is disabled, report the request as unchanged when the entry is already enabled, and, when the workspace holds no such entry, refuse the request for a skill, subagent, Knowledge bundle, or Pack and report it as unchanged for an MCP connection, rule, or hook extension.",
   class: "functional",
   role: "experience",
   goals: ["safe-repetition", "workspace-intent-fidelity"],
@@ -83,7 +83,7 @@ const TYPES: ReadonlyArray<{
   {
     type: "mcp-server",
     name: "context",
-    unconfigured: { kind: "unchanged", message: 'MCP server "context" is not configured' },
+    unconfigured: { kind: "unchanged", message: 'MCP connection "context" is not configured' },
   },
   {
     type: "rule",
@@ -375,7 +375,7 @@ describe("Enable preview purity", () => {
   );
 
   // Rules and Knowledge settle as already enabled through the same leaf path
-  // as Skills, Subagents, and Hooks; an MCP server re-projects and a Pack
+  // as Skills, Subagents, and Hooks; an MCP connection re-projects and a Pack
   // settles through its own route.
   it.effect.each(TYPES.filter(({ type }) => type !== "rule" && type !== "knowledge"))(
     "a previewed enable of an already-enabled $type reports it unchanged and writes nothing",
@@ -409,7 +409,7 @@ describe("Enable preview purity", () => {
           Effect.gen(function* () {
             // The split is the product's, not this example's: a skill,
             // subagent, Knowledge bundle, or Pack the workspace does not hold
-            // is refused, while an MCP server, rule, or hook extension settles
+            // is refused, while an MCP connection, rule, or hook extension settles
             // as unchanged. Both leave the workspace exactly as it was.
             if (unconfigured.kind === "refused") {
               const failure = yield* previewActivation({

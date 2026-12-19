@@ -94,12 +94,14 @@ const handleMcpsImportBody = Effect.fn("Mcps.import")(function* (args: McpsImpor
 });
 
 const importConfig = {
-  name: Argument.String("name").pipe(Param.withDescription("Native MCP server name to convert")),
+  name: Argument.String("name").pipe(
+    Param.withDescription("Native MCP connection name to convert"),
+  ),
   target: Argument.String("extension").pipe(
     Param.withDescription("Fully qualified extension name, such as @owner/mcps/name"),
   ),
   enable: Flag.Boolean("enable").pipe(
-    Param.withDescription("Enable and sync the imported MCP package"),
+    Param.withDescription("Enable and sync the imported MCP extension"),
     Param.withDefault(false),
   ),
   preview: previewCapabilityFlag(),
@@ -110,15 +112,15 @@ export const importCommand = Command.make("import", importConfig, (args) =>
 ).pipe(
   withArgvTracking(importConfig),
   withCommandCapabilities(previewableCapabilities("authored-source")),
-  Command.withDescription("Convert one native MCP server into a project-workspace MCP package"),
+  Command.withDescription("Convert a native MCP connection into a project-workspace MCP extension"),
   Command.withExamples([
     {
       command: "axm mcps import context @me/mcps/context --preview",
-      description: "Preview conversion of one named native server",
+      description: "Preview conversion of one named native connection",
     },
     {
       command: "axm mcps import context @me/mcps/context --enable",
-      description: "Convert and enable the named native server",
+      description: "Convert and enable the named native connection",
     },
   ]),
 );

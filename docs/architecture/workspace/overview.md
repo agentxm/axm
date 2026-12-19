@@ -112,6 +112,12 @@ counts once under `pack`. An accepted
 resolution contributes source and version evidence. Neither a lock row nor a
 configured agent proves that a file exists or that an agent can use it.
 
+Each MCP connection has its own inventory record, even when several
+connections share an extension. A direct inline connection contributes to
+inventory and configuration checks, never to package totals. Its observed
+presence describes a native entry. Only inspection can establish whether
+that entry matches the workspace declaration.
+
 Each logical agent occurs once in each set of configured and observed agents.
 Multiple scanners, paths and native units can explain the same observation.
 Keep those locations and their reader declarations available independently.

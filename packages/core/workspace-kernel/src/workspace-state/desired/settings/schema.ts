@@ -218,7 +218,7 @@ const mcpWorkspaceEntriesMatch = Schema.makeFilter(
   (entries: Readonly<Record<string, CanonicalMcpServerEntry>>) => {
     for (const [entryName, entry] of Object.entries(entries)) {
       if (entry.kind !== "sourced") continue;
-      const issue = sourceGrammarIssue("MCP server", "mcps", entry.source);
+      const issue = sourceGrammarIssue("MCP extension", "mcps", entry.source);
       if (issue !== undefined) return issue;
       if (entry.source.startsWith("workspace:") || entry.source === "authored") {
         return `Workspace package "${entryName}" must use the compact source "workspace" in mcps`;
@@ -850,7 +850,7 @@ const KnowledgeMapSchema = Schema.Record(Schema.String, KnowledgeEntrySchema)
 export type KnowledgeMap = Schema.Schema.Type<typeof KnowledgeMapSchema>;
 
 // -----------------------------------------------------------------------------
-// MCP Server Entry Schemas
+// MCP Connection Entry Schemas
 // -----------------------------------------------------------------------------
 
 /**
@@ -876,7 +876,7 @@ const mcpPreferences = {
 const McpServerEntryObjectSchema = Schema.Union([
   Schema.Struct({
     ...forbiddenFlatMcpFields,
-    source: entrySourceFieldSchema("MCP server", "mcps"),
+    source: entrySourceFieldSchema("MCP extension", "mcps"),
     nativeComponent: Schema.optionalKey(NativeMcpComponentSchema),
     connection: absentFieldSchema,
     enabled: enabledFieldSchema,
@@ -915,7 +915,7 @@ const McpServerEntryObjectSchema = Schema.Union([
     ...mcpPreferences,
   }).check(
     Schema.makeFilter((entry) =>
-      memberConfigurationIssue("MCP server", entry, [
+      memberConfigurationIssue("MCP connection", entry, [
         "enabled",
         "distribution",
         "bindings",
@@ -981,7 +981,7 @@ const McpServerEntrySchema = McpServerEntryObjectSchema.pipe(
       },
     }),
   ),
-).annotate({ identifier: "McpServerEntry", title: "MCP Server Entry" });
+).annotate({ identifier: "McpServerEntry", title: "MCP Connection Entry" });
 
 /**
  * Inferred type for McpServerEntry schema.
@@ -1002,8 +1002,8 @@ const McpServersMapSchema = Schema.Record(Schema.String, McpServerEntrySchema)
   .check(mcpWorkspaceEntriesMatch)
   .annotate({
     identifier: "McpServersMap",
-    title: "MCP Servers Map",
-    description: "A map of MCP server names to MCP server entries.",
+    title: "MCP Connections",
+    description: "Maps local connection names to inline or package-backed MCP connections.",
   });
 
 // -----------------------------------------------------------------------------
@@ -1197,7 +1197,7 @@ const HooksConfigSchema = authoredDirectoryConfigSchema("HooksConfig", "Hooks Co
 const SubagentsConfigSchema = authoredDirectoryConfigSchema("SubagentsConfig", "Subagents Config");
 const McpServersConfigSchema = authoredDirectoryConfigSchema(
   "McpServersConfig",
-  "MCP Servers Config",
+  "MCP Connection Preferences",
 );
 const PacksConfigSchema = authoredDirectoryConfigSchema("PacksConfig", "Packs Config");
 

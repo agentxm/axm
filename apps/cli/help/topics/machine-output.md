@@ -152,6 +152,10 @@ no change. Neither that result nor the absence of
 `axm check` for diagnostics and `axm sync --preview --fail-on-change --json`
 for a convergence assertion.
 
+General update and reinstall plans exclude inline MCP connections from
+operation units and counts. Naming an inline connection explicitly with
+`axm mcps update <name>` yields guidance without changing that connection.
+
 In targeted update results, `effects.managedOutputs` describes the expected
 effect on agent files and configuration. Source switches report their
 `managedOutputs` separately from changes to the selected source.
@@ -205,14 +209,15 @@ optional `lastWrite` when a planned rewrite or removal replaces existing bytes:
 decides currency. Human output marks a `modified` target "(modified since last
 write)".
 
-Every root and typed extension list uses the same inventory envelope:
-`filter`, `items[]`, `count`, `totalCount`, and `managementCounts`.
-`nativeLocationCounts` is present when native locations were observed; root
-lifecycle filters also include assessment `coverage`. Counts describe the
+Root and typed lists share an inventory envelope with `filter`, `items[]`,
+`count`, `totalCount`, and `managementCounts`. When AXM observes native
+locations, `nativeLocationCounts.unverifiedItems` counts entries without
+native location references, excluding packs. Root lifecycle filters also
+include assessment `coverage`. Counts describe the
 selected items. Type and agent filters apply before `totalCount` and assessment
 `coverage` are computed. The lifecycle filter then narrows the reported items.
 
-Inventory items carry identity, scope, management, installed/enabled state,
+Inventory items carry identity, scope, management, presence, activation,
 source, and separate configured/observed agent sets. Ordinary listing does not
 perform detailed native inspection. `management` is `direct`, `pack`,
 `leftover`, `undeclared`, or `unmanaged`. Counts use these same keys.
@@ -342,10 +347,20 @@ statuses are input, not observations. The result is a query: when
 `ok: false`, and exit 1. A failure that leaves no Registry observation
 emits the ordinary error document instead of a verdict.
 
-`axm mcps list --json` keeps connection, source, and resolution identities
-separate. Each item includes `localName`, a discriminated `source` object, and
-either a Registry `resolution` with exact version and integrity or `null`.
-Automation should not infer the published source from the local name.
+In `axm list --json` and `axm mcps list --json`, counts describe inventory
+entries. Each local MCP connection has a `localName` and a `source` object.
+Two aliases of one extension count as two connections. Use the source to
+identify the shared package.
+
+- Package-backed connections carry `installed` and either a Registry
+  `resolution` with exact version and integrity or `null`.
+- Inline connections have `source.kind: "inline"` and `management: "direct"`.
+  They omit `installed`, `version` and `resolution`. `configurationPresent` is
+  `true` when AXM observed a native entry, `false` when none was found, or
+  `null` when presence is unknown. Presence alone does not establish that
+  the entry matches the declaration or that the server is running.
+  For inline connections, `show` omits `mcp.sourceVersionLocked` and marks
+  package checks as inapplicable.
 
 Built-in formatter help/version, schema exports, external-standard documents,
 and credential delivery follow their declared special contracts:

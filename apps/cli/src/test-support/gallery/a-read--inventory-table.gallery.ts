@@ -4,7 +4,10 @@ import type { Lines } from "../../screen/doc.js";
 import { listDoc } from "../../root/list/view.js";
 import { galleryModule } from "./fixture.js";
 
-type ListItem = ExtensionListDocument["items"][number];
+type ListItem = Extract<
+  ExtensionListDocument["items"][number],
+  { readonly installed: boolean | null }
+>;
 
 const item = (
   ref: string,
@@ -38,7 +41,7 @@ const item = (
  * An inventory that points at the row needing attention (*Interaction
  * patterns*, board `A · Read`, frame *Inventory table*).
  *
- * Groups share columns. A leftover carries a warning, a disabled server
+ * Groups share columns. A leftover carries a warning, a disabled connection
  * retains its management, and a pack member is distinguished from both.
  */
 const aReadInventoryTable: Lines = listDoc({

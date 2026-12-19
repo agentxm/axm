@@ -180,9 +180,11 @@ const makeActivationCommand = (type: InstallableExtensionType, enabled: boolean)
     command.pipe(
       withCommandCapabilities(previewableCapabilities("workspace")),
       Command.withDescription(
-        enabled
-          ? `Enable a previously disabled ${noun.singular}`
-          : `Disable ${noun.article} ${noun.singular} without uninstalling it`,
+        type === "mcp-server"
+          ? `${verbTitle} an MCP connection`
+          : enabled
+            ? `Enable a previously disabled ${noun.singular}`
+            : `Disable ${noun.article} ${noun.singular} without uninstalling it`,
       ),
       Command.withExamples([
         {

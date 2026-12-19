@@ -49,10 +49,10 @@ or activation.
 Leaf extensions retain canonical content and may produce agent or workspace
 outputs. Packs supply dependencies. Enabling or disabling a pack activates or
 suspends that route to its members. Members included through another route
-remain in the workspace. Inline MCP definitions are an explicit exception
-to the sourced-extension path: settings are authoritative and no extension
-archive, canonical extension content, or resolved extension version is
-fabricated, and no artificial lock row is created.
+remain in the workspace. [MCP connections](mcp-servers.md) can also come
+directly from workspace settings. These inline connections share the native
+output rules of package-backed connections and have no extension package,
+version or lock row.
 Type-specific commands may add authoring, inspection, or discovery
 capabilities, but do not redefine lifecycle policy.
 
@@ -78,15 +78,15 @@ help remain authoritative for exact manifest fields and command inputs.
 
 ## Architectural differences
 
-| Type       | Placement | Canonical state                                    | Realization                                       |
-| ---------- | --------- | -------------------------------------------------- | ------------------------------------------------- |
-| Skill      | Per agent | Extension content                                  | Agent skill directories                           |
-| MCP Server | Per agent | Extension content; settings for inline definitions | Native MCP configuration                          |
-| Subagent   | Per agent | Extension content                                  | Selected native profiles                          |
-| Rule       | Workspace | Extension content                                  | Managed Rule contribution to instruction files    |
-| Hook       | Per agent | Extension content                                  | Native hook configuration                         |
-| Knowledge  | Workspace | Extension content                                  | Knowledge index and compact discovery surface     |
-| Pack       | Container | Pack manifest                                      | Activated route into the desired dependency graph |
+| Type      | Placement | Canonical state                           | Realization                                       |
+| --------- | --------- | ----------------------------------------- | ------------------------------------------------- |
+| Skill     | Per agent | Extension content                         | Agent skill directories                           |
+| MCP       | Per agent | Extension content or inline configuration | Native MCP configuration                          |
+| Subagent  | Per agent | Extension content                         | Selected native profiles                          |
+| Rule      | Workspace | Extension content                         | Managed Rule contribution to instruction files    |
+| Hook      | Per agent | Extension content                         | Native hook configuration                         |
+| Knowledge | Workspace | Extension content                         | Knowledge index and compact discovery surface     |
+| Pack      | Container | Pack manifest                             | Activated route into the desired dependency graph |
 
 Placement defines where realized state belongs, not where authors edit it.
 Canonical content remains authoritative over managed outputs. Existing native or
@@ -101,22 +101,22 @@ treating every type as an AXM-specific file format.
 
 Each extension type defines the smallest native unit AXM may change. That unit is
 the boundary for observation, collision detection, reconciliation, and removal.
-A unit's **contributor set** is the set of extensions whose realization it
-carries. A **single-contributor unit** carries exactly one extension; an
-**aggregate unit** carries every extension its membership rule reaches:
+A unit's **contributor set** identifies the extensions or inline configuration
+that supply its content. A **single-contributor unit** has exactly one contributor.
+An **aggregate unit** carries every extension its membership rule reaches.
 
-| Type       | Native authority unit                                                 | Contributors | Contributor set                                    |
-| ---------- | --------------------------------------------------------------------- | ------------ | -------------------------------------------------- |
-| Skill      | One agent-facing Skill directory                                      | One          | That Skill                                         |
-| MCP Server | One named native configuration entry                                  | One          | That MCP Server or inline definition               |
-| Subagent   | One native profile file or named entry                                | One          | That Subagent                                      |
-| Hook       | Declaration-selected registrations under exact canonical script roots | Many         | Every active Hook realized natively for that agent |
-| Rule       | The managed Rule contribution region                                  | Many         | Every active Rule                                  |
-| Knowledge  | The managed discovery region                                          | Many         | Every active bundle admitted to publish discovery  |
-| Pack       | None; a Pack realizes only desired-state relationships                | —            | —                                                  |
+| Type      | Native authority unit                                                 | Contributors | Contributor set                                    |
+| --------- | --------------------------------------------------------------------- | ------------ | -------------------------------------------------- |
+| Skill     | One agent-facing Skill directory                                      | One          | That Skill                                         |
+| MCP       | One named native configuration entry                                  | One          | That connection, inline or package-backed          |
+| Subagent  | One native profile file or named entry                                | One          | That Subagent                                      |
+| Hook      | Declaration-selected registrations under exact canonical script roots | Many         | Every active Hook realized natively for that agent |
+| Rule      | The managed Rule contribution region                                  | Many         | Every active Rule                                  |
+| Knowledge | The managed discovery region                                          | Many         | Every active bundle admitted to publish discovery  |
+| Pack      | None; a Pack realizes only desired-state relationships                | —            | —                                                  |
 
-A single-contributor unit's content is a function of one extension, so
-per-extension work composes safely. An aggregate unit's content is a function
+A single-contributor unit's content depends on one contributor, so AXM can
+reconcile it independently. An aggregate unit's content is a function
 of its whole contributor set, so it is always rendered whole from that set; no
 operation can produce correct content from one member's view. This table is
 authoritative for each unit's classification. A type document that declares an

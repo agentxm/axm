@@ -319,7 +319,7 @@ const importStep = <TRef extends ExtensionRef, TFacts>(
 
 /** The plan a native import resolves. */
 export const importNativeExtensionPlanName = (type: NativeImportType): string =>
-  type === "mcp-server" ? "Import MCP server package" : "Import native extension";
+  type === "mcp-server" ? "Import MCP extension" : "Import native extension";
 
 /**
  * The one connection a package conversion may represent.
@@ -344,7 +344,7 @@ const selectNativeMcpCandidate = (
     return Effect.fail(
       authoringRefused({
         category: "conflict",
-        detail: `MCP package import has ${discovery.conflicts.length} conflicted native candidate(s)`,
+        detail: `MCP extension import has ${discovery.conflicts.length} conflicted native candidate(s)`,
       }),
     );
   }
@@ -355,8 +355,8 @@ const selectNativeMcpCandidate = (
         category: "validation",
         detail:
           discovery.candidates.length === 0
-            ? "No losslessly importable unmanaged MCP server was found"
-            : "MCP package import requires exactly one unmanaged server candidate",
+            ? "No losslessly importable unmanaged MCP connection was found"
+            : "MCP extension import requires exactly one unmanaged connection candidate",
       }),
     );
   }
@@ -399,11 +399,11 @@ const convertedMcpManifest = (args: {
   type: "mcp-server",
   name: args.name,
   version: INITIAL_IMPORT_VERSION,
-  description: `Imported MCP server ${args.nativeName}`,
+  description: `Imported MCP connection ${args.nativeName}`,
   server: {
     $schema: MCP_SERVER_REGISTRY_SERVER_SCHEMA_URL,
     name: `local.axm/${args.name}`,
-    description: `Imported MCP server ${args.nativeName}`,
+    description: `Imported MCP connection ${args.nativeName}`,
     version: INITIAL_IMPORT_VERSION,
     remotes: [
       {
@@ -615,7 +615,7 @@ const mcpConversion = Effect.fnUntraced(function* (args: {
             Effect.mapError((cause) =>
               authoringRefused({
                 category: "internal",
-                detail: "MCP package manifest could not be staged",
+                detail: "MCP extension manifest could not be staged",
                 cause,
               }),
             ),
@@ -722,7 +722,7 @@ const prepareImportNativeExtension: (
   const targetDir = path.join(layout.authoredRoot(target.type), name);
   const authoredPath = path.relative(location.baseDir, targetDir);
   const settingsPath = settingsRelativePath(path, location, layout);
-  const subject = request.type === "mcp-server" ? "MCP package" : "Import target";
+  const subject = request.type === "mcp-server" ? "MCP extension" : "Import target";
 
   const createOnly = preflightCreateOnly({
     subject,
@@ -982,7 +982,7 @@ const prepareImportNativeExtension: (
         : `Losslessly convert ${settled.origin} into ${fqn}; the native source remains unchanged and the import starts ${enabled ? "enabled" : "disabled"}`,
     ),
     presentation: operationPresentation(
-      { imperative: "import", past: "Imported", gerund: "Importing" },
+      { imperative: "import", create: "import", past: "Imported", gerund: "Importing" },
       target.type,
     ),
     jobs: [{ concurrency: 1, steps: [step] }],

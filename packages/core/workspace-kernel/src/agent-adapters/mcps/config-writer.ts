@@ -369,7 +369,7 @@ const assertAdoptionCurrent = (
     ? Effect.void
     : Effect.fail(
         new McpConfigInvalid({
-          detail: `MCP server ${serverName} changed before adoption at ${configPath}`,
+          detail: `MCP connection ${serverName} changed before adoption at ${configPath}`,
         }),
       );
 
@@ -466,7 +466,7 @@ export const prepareMcpWrite = (args: WriteAgentMcpConfigArgs, configPath: strin
       !isStructuralInsertion(raw, next)
     ) {
       return yield* new McpConfigInvalid({
-        detail: `Cannot insert MCP server ${args.serverName} without changing unrelated content at ${configPath}`,
+        detail: `Cannot insert MCP connection ${args.serverName} without changing unrelated content at ${configPath}`,
       });
     }
     return next;

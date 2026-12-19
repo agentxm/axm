@@ -35,7 +35,7 @@ an entry is reported as unsupported rather than silently skipped.
 ## Context
 
 Earlier releases let `mcps add` and `mcps install` record an `agents` inclusion
-list on an MCP server entry and offered `--agent` on `skills new`,
+list on an MCP connection entry and offered `--agent` on `skills new`,
 `subagents new`, `skills update`, and `subagents update`. Those flags carried
 four different meanings: a durable MCP subset, a one-shot narrowing of the first
 materialization that the next `sync` reversed, a value that was never read, and
@@ -62,7 +62,7 @@ preservation of unowned native entries covers the residual need.
   dual read.
 - MCP install, add, enable, disable, and uninstall iterate the configured
   agents. The per-entry "not applicable" outcome no longer exists; `unsupported`
-  reports an agent whose capability cannot represent the server.
+  reports an agent whose capability cannot represent the connection.
 - The lint rule `workspace/mcps-shared-target-compatible` is retired. With no
   subset able to split a shared file, dialect compatibility across agents that
   share one file is a property of the shipped catalog, proven by the catalog's
@@ -70,7 +70,7 @@ preservation of unowned native entries covers the residual need.
 - A skill or subagent created in the workspace materializes for every
   configured agent that can represent it, skills also to the universal
   location, and preview lists the targets that apply realizes.
-- An MCP server imported from one agent's native configuration is recorded once
+- An MCP connection imported from one agent's native configuration is recorded once
   and reaches every configured, capable agent on the next reconciliation.
 - Bounded agent-specific extension content — capability-conditioned enhancements
   and agent overrides — is unaffected. It adapts content for a target; it does

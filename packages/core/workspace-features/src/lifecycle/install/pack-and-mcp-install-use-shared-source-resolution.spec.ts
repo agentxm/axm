@@ -22,7 +22,7 @@ export const specification = defineSpecification({
   requirement: "install/pack-and-mcp-use-shared-source-resolution",
   title: "Pack and MCP installs use the shared source grammar",
   statement:
-    "Pack and MCP server install shall resolve Registry, Git, and path locators through the shared source resolver, shall persist accepted external source authority, and shall reject unsupported per-type settings sources during schema parsing.",
+    "Pack and MCP extension install shall resolve Registry, Git, and path locators through the shared source resolver, shall persist accepted external source authority, and shall reject unsupported per-type settings sources during schema parsing.",
   class: "functional",
   role: "interface",
   goals: ["extension-adoption", "trustworthy-distribution"],
@@ -51,7 +51,7 @@ describe("Pack and MCP shared source resolution", () => {
     return created;
   };
 
-  it.effect("installs and repeats an MCP server from a local package path", () => {
+  it.effect("installs and repeats an MCP extension from a local package path", () => {
     const created = world();
     const source = nodePath.join(created.workspace.root, "fixtures", "local-server");
     fs.mkdirSync(source, { recursive: true });
@@ -64,7 +64,7 @@ describe("Pack and MCP shared source resolution", () => {
         version: "1.0.0",
         server: {
           name: "io.acme/local-server",
-          description: "A local MCP server",
+          description: "A local MCP extension",
           version: "1.0.0",
           remotes: [{ type: "streamable-http", url: "https://example.com/mcp" }],
         },

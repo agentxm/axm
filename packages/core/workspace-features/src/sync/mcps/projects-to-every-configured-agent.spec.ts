@@ -31,9 +31,9 @@ import { inspectedMcpServer, shownMcpServer } from "../../testing/mcp-inspection
 
 export const specification = defineSpecification({
   requirement: "cli/mcps/projects-to-every-configured-agent",
-  title: "MCP servers reach every configured agent that can represent them",
+  title: "MCP connections reach every configured agent that can represent them",
   statement:
-    "When an MCP server is desired and enabled, however it entered the workspace — added, authored inline, adopted from one agent's own native configuration, or supplied by an installed Pack — reconciliation shall write it to the native configuration of every configured agent that can represent it, shall account for every configured agent and distinguish unsupported native scope from known native support whose AXM writer or destination is unverified rather than omitting either, shall judge whether each agent's entry is current from its decoded native value and report a hand-edited entry as stale under one reason code in every inspection surface, shall repair it without further change on the next run, shall write no server that is configured as disabled, and shall disable or remove only selected named entries when desired state explicitly disables them or a targeted withdrawal captures the declaration before removing it. Removing a declaration or agent, renaming, and lost Pack reachability alone shall preserve native registrations. Declaration authority shall create missing entries, leave equal decoded entries unchanged, and completely replace different or previously marked entries without adoption.",
+    "When an MCP connection is desired and enabled, however it entered the workspace — added, authored inline, adopted from one agent's own native configuration, or supplied by an installed Pack — reconciliation shall write it to the native configuration of every configured agent that can represent it, shall account for every configured agent and distinguish unsupported native scope from known native support whose AXM writer or destination is unverified rather than omitting either, shall judge whether each agent's entry is current from its decoded native value and report a hand-edited entry as stale under one reason code in every inspection surface, shall repair it without further change on the next run, shall write no connection that is configured as disabled, and shall disable or remove only selected named entries when desired state explicitly disables them or a targeted withdrawal captures the declaration before removing it. Removing a declaration or agent, renaming, and lost Pack reachability alone shall preserve native registrations. Declaration authority shall create missing entries, leave equal decoded entries unchanged, and completely replace different or previously marked entries without adoption.",
   class: "functional",
   role: "experience",
   goals: ["agent-interoperability", "workspace-intent-fidelity"],
@@ -94,7 +94,7 @@ const nativeHasServer = (workspace: SyncFixture, file: string, name: string): bo
 const nativeServers = (workspace: SyncFixture, file: string): unknown =>
   JSON.parse(workspace.readFile(file));
 
-describe("MCP servers project to every configured agent", () => {
+describe("MCP connections project to every configured agent", () => {
   const cleanups: Array<() => void> = [];
   afterEach(() => {
     for (const cleanup of cleanups.splice(0)) {
@@ -294,7 +294,7 @@ describe("MCP servers project to every configured agent", () => {
       .pipe(Effect.provide(NodeServices.layer));
   });
 
-  /** A Pack whose only member is a Registry MCP server the workspace never declares itself. */
+  /** A Pack whose only member is a Registry MCP extension the workspace never declares itself. */
   const packSuppliedWorkspace = (agents: ReadonlyArray<string>) => {
     const registry = makeFileRegistry();
     cleanups.push(registry.cleanup);

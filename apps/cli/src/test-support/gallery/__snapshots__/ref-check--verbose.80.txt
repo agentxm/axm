@@ -1,6 +1,6 @@
  ✔   All selected checks passed    2 extensions checked, no changes made
 
-     Extension           Included because
+     Item                Included because
      skill:code-review   requested
      skill:triage        pack member: @acme/packs/review-kit
 

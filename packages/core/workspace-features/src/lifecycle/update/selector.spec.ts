@@ -26,7 +26,7 @@ export const specification = defineSpecification({
   requirement: "cli/update/selects-configured-sources",
   title: "Update selects configured declarations within a bound identity",
   statement:
-    "A typed update shall intersect its exact source selector with the union of distinct local names and globs, selecting only enabled direct declarations before expanding shared ownership and dependencies. It shall bind a selector once per invocation. Registry identity includes the effective endpoint and fully qualified name. A root update shall follow that bound endpoint and refuse to substitute another Registry or replace a non-Registry source. A Git selector shall match only the same repository and every specified package path and ref, with each omitted component unconstrained. Invalid or unbound selectors shall fail distinctly from a valid empty selection. Neither preview nor execution shall acquire or change unrelated packages.",
+    "A typed update shall intersect its exact source selector with the union of distinct local names and globs, selecting only enabled direct declarations with a package source before expanding shared ownership and dependencies. It shall bind a selector once per invocation. Registry identity includes the effective endpoint and fully qualified name. A root update shall reject a local MCP connection label with guidance to preview the typed update, follow the bound endpoint for a Registry identity and refuse to substitute another Registry or replace a non-Registry source. A Git selector shall match only the same repository and every specified package path and ref, with each omitted component unconstrained. Invalid or unbound selectors shall fail distinctly from a valid empty selection. Neither preview nor execution shall acquire or change unrelated packages.",
   class: "functional",
   role: "experience",
   goals: ["workspace-intent-fidelity", "safe-repetition"],
@@ -227,33 +227,43 @@ describe(specification.title, () => {
     },
   );
 
-  it.effect(
-    "matches enabled MCP names while excluding preferences and disabled connections",
-    () => {
-      const workspace = makeLifecycleFixture({
-        settings: {
-          agents: [],
-          mcpServers: {
-            remote: { source: "@acme/mcps/context" },
-            local: { connection: { transport: "stdio", command: "node" } },
-            preference: { enabled: true },
-            disabled: { source: "@acme/mcps/other", enabled: false },
-          },
+  it.effect("matches only package-backed MCP connections in globs and source filters", () => {
+    const workspace = makeLifecycleFixture({
+      settings: {
+        agents: [],
+        defaultRegistry: "corp",
+        sources: [{ name: "corp", type: "registry", location: "https://corp.example.test" }],
+        mcpServers: {
+          remote: { source: "@acme/mcps/context" },
+          local: { connection: { transport: "stdio", command: "node" } },
+          preference: { enabled: true },
+          disabled: { source: "@acme/mcps/other", enabled: false },
         },
-      });
-      cleanups.push(workspace.cleanup);
-      return workspace
-        .provide(
-          Effect.gen(function* () {
-            const selection = yield* resolveConfiguredUpdateSelection({
+      },
+    });
+    cleanups.push(workspace.cleanup);
+    return workspace
+      .provide(
+        Effect.gen(function* () {
+          const selectMcp = (nameFilters: ReadonlyArray<string>, source?: string) =>
+            resolveConfiguredUpdateSelection({
               resourceType: "mcp-server",
-              source: Option.none(),
-              nameFilters: ["*"],
+              source: Option.fromUndefinedOr(source),
+              nameFilters,
             });
-            expect(selection).toEqual({ _tag: "Names", names: ["local", "remote"] });
-          }),
-        )
-        .pipe(Effect.provide(NodeServices.layer));
-    },
-  );
+          const remoteOnly = { _tag: "Names", names: ["remote"] };
+          expect(yield* selectMcp(["*"])).toEqual(remoteOnly);
+          expect(yield* selectMcp(["local", "*"], "@acme/mcps/context")).toEqual(remoteOnly);
+          expect((yield* selectMcp(["loc*"]))._tag).toBe("NoMatch");
+          const refusal = yield* Effect.flip(
+            previewUpdate(targetedUpdateRequest({ source: "mcps/local" })),
+          );
+          expect(refusal).toMatchObject({
+            category: "usage",
+            suggestions: [{ invocation: { command: ["mcps", "update"] } }],
+          });
+        }),
+      )
+      .pipe(Effect.provide(NodeServices.layer));
+  });
 });

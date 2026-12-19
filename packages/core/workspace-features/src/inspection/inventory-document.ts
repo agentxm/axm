@@ -52,10 +52,12 @@ const ExtensionListSourceSchema = Schema.Union([
     kind: Schema.Literals(["workspace", "bundled"]),
     locator: Schema.optionalKey(Schema.String),
   }),
-  Schema.Struct({ kind: Schema.Literals(["inline", "unmanaged"]) }),
+  Schema.Struct({ kind: Schema.Literal("unmanaged") }),
   Schema.Struct({ kind: Schema.Literal("unknown"), locator: Schema.optionalKey(Schema.String) }),
 ]);
-export type ExtensionListSource = typeof ExtensionListSourceSchema.Type;
+const InlineSourceSchema = Schema.Struct({ kind: Schema.Literal("inline") });
+export type ExtensionListSource =
+  typeof ExtensionListSourceSchema.Type | typeof InlineSourceSchema.Type;
 
 export const InventoryAgentsSchema = Schema.Struct({
   configured: ExtensionInventoryRowSchema.fields.configuredAgents.check(Schema.isUnique()),
@@ -100,10 +102,8 @@ const inventoryFields = {
   packOrigins: Schema.optionalKey(Schema.Array(Schema.String)),
   /** Pack rows only. Unknown membership is distinct from an empty pack. */
   activeMemberCount: Schema.optionalKey(Schema.NullOr(Schema.Number)),
-  installed: Schema.NullOr(Schema.Boolean),
   enabled: Schema.NullOr(Schema.Boolean),
   version: Schema.optionalKey(Schema.String),
-  source: ExtensionListSourceSchema,
   agents: InventoryAgentsSchema,
   inspection: InspectionSchema,
   observationDiagnostics: ExtensionInventoryRowSchema.fields.observationDiagnostics,
@@ -114,13 +114,18 @@ const inventoryFields = {
   owner: Schema.optionalKey(Schema.String),
 } as const;
 
+const extensionFields = {
+  ...inventoryFields,
+  installed: Schema.NullOr(Schema.Boolean),
+  source: ExtensionListSourceSchema,
+};
 export const ExtensionListItemSchema = Schema.Union([
   Schema.Struct({
-    ...inventoryFields,
+    ...extensionFields,
     type: Schema.Literals(ExtensionTypeSchema.literals.filter((type) => type !== "mcp-server")),
   }),
   Schema.Struct({
-    ...inventoryFields,
+    ...extensionFields,
     type: Schema.Literal("mcp-server"),
     localName: Schema.String,
     resolution: Schema.NullOr(
@@ -130,6 +135,17 @@ export const ExtensionListItemSchema = Schema.Union([
         integrity: Schema.String,
       }),
     ),
+  }),
+  Schema.Struct({
+    ...inventoryFields,
+    type: Schema.Literal("mcp-server"),
+    localName: Schema.String,
+    management: Schema.Literal("direct"),
+    source: InlineSourceSchema,
+    configurationPresent: Schema.NullOr(Schema.Boolean).annotate({
+      description:
+        "Presence of the named connection in native configuration. Null means unknown. Presence alone does not establish agreement with axm.json.",
+    }),
   }),
 ]);
 export type ExtensionListItem = typeof ExtensionListItemSchema.Type;
@@ -151,7 +167,7 @@ export const ExtensionInventoryDocumentFields = {
       units: Schema.Number,
       physicalLocations: Schema.Number,
       configuredConsumers: Schema.Number,
-      unverifiedExtensions: Schema.Number,
+      unverifiedItems: Schema.Number,
     }),
   ),
   nativeLocations: Schema.optionalKey(Schema.Array(NativeLocationRecordSchema)),
@@ -203,7 +219,7 @@ const inventoryEnvelope = (
               native.map((unit) => JSON.stringify([unit.scope, unit.address.path])),
             ).size,
             configuredConsumers: new Set(native.flatMap((unit) => unit.configuredConsumers)).size,
-            unverifiedExtensions: items.filter(
+            unverifiedItems: items.filter(
               (item) =>
                 item.type !== "pack" &&
                 (!("nativeLocationRefs" in item.inspection) ||
@@ -318,7 +334,8 @@ export const projectInventoryDocument = Effect.fnUntraced(function* (
           ? (locked?.identity.owner ??
             (fqn === undefined ? undefined : parseExtensionFqnParts(fqn)?.owner))
           : undefined;
-      const version = locked === undefined ? undefined : lockEntryVersion(locked);
+      const version =
+        node?.authority === "inline" || locked === undefined ? undefined : lockEntryVersion(locked);
       const locations = row.nativeLocations ?? row.sharedMcpLocations;
       let inspection: ExtensionListItem["inspection"] =
         row.inspectionState === undefined
@@ -413,10 +430,8 @@ export const projectInventoryDocument = Effect.fnUntraced(function* (
         ...(row.type === "pack"
           ? { activeMemberCount: fqn === undefined ? null : (memberCounts.get(fqn) ?? null) }
           : {}),
-        installed: row.installed,
         enabled: row.enabled,
         ...(version === undefined ? {} : { version }),
-        source: sourceFor(row, node, locked),
         agents: {
           configured: row.configuredAgents,
           observed: row.observedAgents,
@@ -429,9 +444,22 @@ export const projectInventoryDocument = Effect.fnUntraced(function* (
         ...(row.type === "hook" || row.type === "rule" ? { locked: locked !== undefined } : {}),
         ...(owner === undefined ? {} : { owner }),
       };
-      if (row.type !== "mcp-server") return { ...core, type: row.type } satisfies ExtensionListItem;
+      const source = sourceFor(row, node, locked);
+      if (source.kind === "inline") {
+        return {
+          ...core,
+          type: "mcp-server",
+          localName: row.name,
+          management: "direct",
+          source,
+          configurationPresent: row.installed,
+        } satisfies ExtensionListItem;
+      }
+      const extension = { ...core, source, installed: row.installed };
+      if (row.type !== "mcp-server")
+        return { ...extension, type: row.type } satisfies ExtensionListItem;
       return {
-        ...core,
+        ...extension,
         type: row.type,
         localName: row.name,
         resolution:

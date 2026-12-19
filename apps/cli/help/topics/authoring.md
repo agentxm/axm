@@ -50,16 +50,17 @@ states:
 - `axm hooks import <source> <extension>` packages a supported native hook
   registration and starts it inactive. See `axm help hooks` for its source
   and configuration selectors.
-- `axm mcps adopt` takes unmanaged native MCP servers into inline management
-  in the selected project or user scope. Repeat `--name` to select a subset.
-- `axm mcps import <name> <extension>` converts one named native MCP server
-  into a project-workspace package when it has a lossless package form. It
-  starts disabled unless `--enable` is supplied.
+- `axm mcps adopt` records existing native MCP connections directly in
+  `axm.json` in the selected project or user scope. Repeat `--name` to select
+  a subset. These inline connections have no package to publish.
+- `axm mcps import <name> <extension>` converts one native MCP connection into
+  a workspace MCP extension when the package can preserve its configuration.
+  It starts disabled unless `--enable` is supplied.
 
 The fork and native-import commands above create target version `0.1.0` and start a fresh target disabled
 unless `--enable` is supplied. Disabled `fork`, `skills import`, and `subagents
-import` operations leave the original agent files untouched. MCP package import is the
-explicit adoption case: after the managed package validates, it replaces the
+import` operations leave the original agent files untouched. MCP import
+validates the package, then replaces the
 selected native config entry and leaves the managed target disabled unless
 `--enable` is supplied. Use
 `--preview` to inspect canonical and configuration changes without mutating the

@@ -142,7 +142,7 @@ const nextLines = (
   return start === -1 ? [] : lines.slice(start + 1).filter((line) => line.trim().length > 0);
 };
 
-const INVENTORY = { description: "Inspect installed extensions", cmd: "axm list" } as const;
+const INVENTORY = { description: "Inspect workspace inventory", cmd: "axm list" } as const;
 const RETRY = { description: "Try the extensions that did not update again", cmd: "axm update" };
 
 describe("A non-success result names a fitting recovery", () => {

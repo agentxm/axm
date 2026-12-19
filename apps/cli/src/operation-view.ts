@@ -1025,7 +1025,11 @@ const changeStatus = (
   settled: boolean,
 ) => {
   const verb = presentation.verb.imperative;
-  if (verb === "uninstall" && change === "updated" && !artifact?.packMembership) {
+  if (
+    (verb === "uninstall" || verb === "remove") &&
+    change === "updated" &&
+    !artifact?.packMembership
+  ) {
     return {
       mark: artifactChangeMark("removed"),
       word: artifact?.retainedByPacks
@@ -1038,6 +1042,10 @@ const changeStatus = (
     };
   }
   const mark = artifactChangeMark(change);
+  if (verb === "adopt" && change === "updated")
+    return { mark, word: settled ? "adopted" : "adopt" };
+  if (verb === "configure" && change === "created")
+    return { mark, word: settled ? "configured" : "configure" };
   if (verb === "reinstall" && (change === "updated" || change === "created"))
     return { mark, word: settled ? "reinstalled" : "reinstall" };
   if (change === "created") {

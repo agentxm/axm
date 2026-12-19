@@ -1,3 +1,4 @@
+import { SETTINGS_FILENAME } from "@agentxm/extension-model/unstable/workspace-files";
 import { withReleaseAge } from "../release-age.js";
 import {
   collectSkillAcquisitions,
@@ -214,6 +215,8 @@ interface PlannedUpdateCandidate {
    * these rather than the selector that found them.
    */
   readonly selectedNames?: ReadonlyArray<string>;
+  /** Guidance for explicit selections outside the package operation. */
+  readonly inlineNotice?: string;
   readonly legacySkillIndexes?: ReadonlyArray<LegacySkillIndex>;
   /** The ownership context a targeted update was classified against. */
   readonly targetedContext?: TargetedUpdatePublicContext;
@@ -246,6 +249,7 @@ interface PreservedUpdateCandidate {
 /** A settled sweep that found nothing configured to advance. */
 export interface NothingConfiguredUpdateCandidate {
   readonly outcome: "nothing-configured";
+  readonly inlineNotice?: string;
   readonly message: string;
   readonly subjectType: UpdateSubjectType;
   readonly planDescription: Option.Option<string>;
@@ -857,17 +861,24 @@ const agentOutputOperations = (
 
 const prepareConfigured = Effect.fnUntraced(function* (request: ConfiguredUpdateRequest) {
   const type = Option.fromUndefinedOr(request.selector?.resourceType);
+  const selection = yield* resolveConfiguredUpdateSelection(request.selector);
+  const inline = "inlineConnections" in selection ? selection.inlineConnections : undefined;
+  const inlineNotice =
+    inline === undefined
+      ? undefined
+      : `${inline.map((name) => `mcps/${name}`).join(", ")} ${inline.length === 1 ? "is" : "are"} configured directly in ${SETTINGS_FILENAME}. There is no package to ${request.reinstall ? "reinstall" : "update"}.`;
   const nothingToAdvance = (message: string) =>
     ({
       outcome: "nothing-configured",
       message,
+      ...(inlineNotice === undefined ? {} : { inlineNotice }),
       subjectType: Option.getOrElse(type, (): UpdateSubjectType => "mixed"),
       planDescription: request.planDescription,
     }) satisfies NothingConfiguredUpdateCandidate;
 
-  const selection = yield* resolveConfiguredUpdateSelection(request.selector);
   if (selection._tag === "NoMatch") return nothingToAdvance(selection.message);
   const names = selection._tag === "Names" ? selection.names : undefined;
+  if (names?.length === 0 && inlineNotice !== undefined) return nothingToAdvance(inlineNotice);
   const result = yield* buildWorkspaceUpdatePlan({
     type,
     planName: request.planName,
@@ -877,7 +888,7 @@ const prepareConfigured = Effect.fnUntraced(function* (request: ConfiguredUpdate
   });
 
   if (result._tag === "NoConfiguredExtensions") {
-    return nothingToAdvance(result.message);
+    return nothingToAdvance(inlineNotice ?? result.message);
   }
 
   // Every Registry acceptance the sweep proposed is classified against the
@@ -894,6 +905,7 @@ const prepareConfigured = Effect.fnUntraced(function* (request: ConfiguredUpdate
     execution,
     skillCandidates: request.reinstall === true ? yield* collectSkillAcquisitions(plan, false) : [],
     ...(names === undefined ? {} : { selectedNames: names }),
+    ...(inlineNotice === undefined ? {} : { inlineNotice }),
   } satisfies PlannedUpdateCandidate;
 });
 

@@ -2,35 +2,29 @@ Would install 2 and update 4 extensions
   no changes made, in this project, for Claude Code, Codex, OpenCode, Cursor, and Grok Build, 2
   unchanged
 
-     Extension                   Version              Plan          Detail
- ~   skills/react-router         954972d → 0cdfce8    update        .agents/skills/react-router,
+     Extension                     Version              Plan        Detail
+ ~   skills/react-router           954972d → 0cdfce8    update      .agents/skills/react-router,
                                                                     .claude/skills/react-router,
                                                                     .opencode/skills/react-router,
                                                                     .cursor/skills/react-router
- ●   mcps/betterstack            -                    not updated   Set up directly in axm.json, so
-                                                                    there is no package to update
- ●   mcps/planetscale            -                    not updated   Set up directly in axm.json, so
-                                                                    there is no package to update
- ●   mcps/linear                 -                    not updated   Set up directly in axm.json, so
-                                                                    there is no package to update
- ~   @acme/packs/maintenance     0.4.0 → 0.6.0        update
- +   ├ skills/generalize         0.2.0                install       agent_extensions/
+ ~   @acme/packs/maintenance       0.4.0 → 0.6.0        update
+ +   ├ skills/generalize           0.2.0                install     agent_extensions/
                                                                     registry.agentxm.ai/skills/
                                                                     generalize
- +   ├ skills/reconcile          0.2.0                install       agent_extensions/
+ +   ├ skills/reconcile            0.2.0                install     agent_extensions/
                                                                     registry.agentxm.ai/skills/
                                                                     reconcile
- ~   ├ skills/align              0.1.2 → 0.2.0        update        agent_extensions/
+ ~   ├ skills/align                0.1.2 → 0.2.0        update      agent_extensions/
                                                                     registry.agentxm.ai/skills/align
- ~   ├ skills/prune              0.2.2 → 0.3.0        update        agent_extensions/
+ ~   ├ skills/prune                0.2.2 → 0.3.0        update      agent_extensions/
                                                                     registry.agentxm.ai/skills/prune
- =   └ rules/complexity          0.1.2                unchanged     agent_extensions/
+ =   └ rules/complexity            0.1.2                unchanged   agent_extensions/
                                                                     registry.agentxm.ai/rules/
                                                                     complexity
- =   @acme/skills/okf            0.4.2                unchanged     agent_extensions/
+ =   @acme/skills/okf              0.4.2                unchanged   agent_extensions/
                                                                     registry.agentxm.ai/@acme/
                                                                     skills/okf
- =   @acme/skills/testing        0.3.0                unchanged     agent_extensions/
+ =   @acme/skills/testing          0.3.0                unchanged   agent_extensions/
                                                                     registry.agentxm.ai/@acme/
                                                                     skills/testing
 

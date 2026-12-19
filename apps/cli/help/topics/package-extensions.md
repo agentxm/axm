@@ -54,7 +54,7 @@ A malformed recommendation is diagnosed and ignored without hiding valid sibling
 
 Default to identity-only for Registry recommendations. Add a semver `versionRange` only when the package genuinely pairs with a bounded extension release line. Avoid exact pins and `"*"`; an omitted range stays current without needless package republishing.
 
-A recommendation can target any extension type: skill, MCP server, subagent, rule, hook, knowledge bundle, or pack. When recommending several extensions, prefer a pack so package authors can publish one stable reference while the pack evolves.
+A recommendation can target any extension type: skill, MCP extension, subagent, rule, hook, knowledge bundle, or pack. When recommending several extensions, prefer a pack so package authors can publish one stable reference while the pack evolves.
 
 ## Emit metadata from a tagged checkout
 

@@ -13,9 +13,9 @@ import { runMcpAdoption } from "../inline-mcp/test-helpers.js";
 
 export const specification = defineSpecification({
   requirement: "cli/mcps/adopt/adoption-reaches-every-configured-agent",
-  title: "An imported MCP server is adopted once and reaches every configured agent",
+  title: "An imported MCP connection is adopted once and reaches every configured agent",
   statement:
-    "When an MCP server found in one agent's native configuration is explicitly adopted with mcps adopt, AXM shall record it once without an agent subset and shall report every native target it will write in preview and apply.",
+    "When an MCP connection found in one agent's native configuration is explicitly adopted with mcps adopt, AXM shall record it once without an agent subset and shall report every native target it will write in preview and apply.",
   class: "functional",
   role: "experience",
   goals: ["workspace-intent-fidelity", "agent-interoperability"],
@@ -46,7 +46,7 @@ const settingsEntry = (fixture: ConfigurationFixture, name: string): unknown => 
   }
   const servers = settings.mcpServers;
   if (typeof servers !== "object" || servers === null || !(name in servers)) {
-    throw new Error(`Expected axm.json to configure MCP server ${name}`);
+    throw new Error(`Expected axm.json to configure MCP connection ${name}`);
   }
   return Object.entries(servers).find(([key]) => key === name)?.[1];
 };
@@ -72,7 +72,7 @@ const targetPaths = (operationResult: {
  * `cli/mcps/projects-to-every-configured-agent` imports a server declared in
  * one agent's file, syncs, and finds it in both.
  */
-describe("Importing a natively configured MCP server", () => {
+describe("Importing a natively configured MCP connection", () => {
   const cleanups: Array<() => void> = [];
   afterEach(() => {
     for (const cleanup of cleanups.splice(0)) {
@@ -101,7 +101,7 @@ describe("Importing a natively configured MCP server", () => {
 
             expect(previewed).toMatchObject({
               outcome: "previewed",
-              operationResult: { name: "Adopt MCP servers" },
+              operationResult: { name: "Adopt MCP connections" },
             });
             expect(fs.existsSync(path.join(fixture.root, CLAUDE_CODE_CONFIG))).toBe(false);
 
@@ -109,7 +109,7 @@ describe("Importing a natively configured MCP server", () => {
 
             expect(applied).toMatchObject({
               outcome: "applied",
-              operationResult: { name: "Adopt MCP servers" },
+              operationResult: { name: "Adopt MCP connections" },
             });
             expect(targetPaths(applied.operationResult)).toEqual(
               targetPaths(previewed.operationResult),

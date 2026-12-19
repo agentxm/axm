@@ -2,7 +2,8 @@ import { galleryModule } from "../test-support/gallery/fixture.js";
 import { inventoryDiagnosticsDoc, type InventoryItem } from "./inventory-view.js";
 import { listDoc } from "./list/view.js";
 
-const hook = (name: string, facts: Partial<Omit<InventoryItem, "type">>): InventoryItem => ({
+type HookFacts = Partial<Omit<Exclude<InventoryItem, { type: "mcp-server" }>, "type">>;
+const hook = (name: string, facts: HookFacts): InventoryItem => ({
   name,
   type: "hook",
   scope: "project",

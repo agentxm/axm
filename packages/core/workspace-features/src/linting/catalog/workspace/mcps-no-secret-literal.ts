@@ -19,14 +19,14 @@ const findingFor = (serverName: string, field: string, settingsPath: string): Ad
   ruleId: RULE_ID,
   severity: "warning",
   message:
-    `MCP server '${serverName}' stores a secret-looking literal in ${field}. ` +
+    `MCP connection '${serverName}' stores a secret-looking literal in ${field}. ` +
     'Use a structured {"env":"VAR"} reference so axm.json does not contain the secret.',
   location: { file: settingsPath },
 });
 
 export const mcpServerNoSecretLiteralRule: AdvisoryRule<WorkspaceRuleContext> = {
   id: RULE_ID,
-  description: "MCP server settings use env references instead of secret literals.",
+  description: "MCP connection settings use env references instead of secret literals.",
   kind: "advisory",
   severity: "warning",
   check: (context) =>

@@ -27,20 +27,20 @@ export interface ConfiguredEntryAcquisitionState extends ConfiguredEntryEnabledS
 /**
  * The enabled entries that declare acquisition.
  *
- * A Pack-member configuration entry carries preferences only: it is no
- * dependency root, contributes no constraint, and is never a unit an install
- * or update sweep schedules. Acquisition enumeration asks for this list so a
- * preference can never be mistaken for intent to acquire.
+ * Pack-member preferences and inline MCP connections are configuration.
+ * Neither declares a source for a package operation to acquire.
  */
-export type AcquisitionEntry<TEntry> = Exclude<TEntry, { readonly kind: "configuration" }>;
+export type AcquisitionEntry<TEntry> = Exclude<
+  TEntry,
+  { readonly kind: "configuration" | "inline" }
+>;
 
 const isAcquisitionEntry = <TEntry extends ConfiguredEntryAcquisitionState>(
   entry: TEntry,
-): entry is AcquisitionEntry<TEntry> => entry.kind !== "configuration";
+): entry is AcquisitionEntry<TEntry> => entry.kind !== "configuration" && entry.kind !== "inline";
 
 /**
- * Enumerate enabled or retained acquisition entries, excluding preference-only Pack member
- * configuration.
+ * Enumerate enabled or retained acquisition entries.
  */
 export const acquisitionConfiguredEntries = <TEntry extends ConfiguredEntryAcquisitionState>(
   entries: Readonly<Record<string, TEntry>>,

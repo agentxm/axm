@@ -46,7 +46,7 @@ export const ownershipUnits = [
     unitId: "mcp-server:native-config-entry",
     type: "mcp-server",
     contributors: "one",
-    membership: "That MCP server or inline definition.",
+    membership: "That MCP connection.",
   },
   {
     unitId: "subagent:native-profile",

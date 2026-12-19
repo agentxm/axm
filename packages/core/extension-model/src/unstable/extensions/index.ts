@@ -57,6 +57,7 @@ export {
   PublishOptionsSchema,
   type WorkspaceCapabilityType,
   decodeExtensionNameSync,
+  workspaceSubjectNoun,
   extensionTypeFromPlural,
   extensionTypeLabels,
   extensionTypePluralLabels,

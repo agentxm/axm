@@ -4,7 +4,7 @@ AXM is the agent extension manager for coding agents and AI assistants.
 
 <!-- axm:extension-type-list -->
 
-AXM manages skills, MCP servers, subagents, rules, hook extensions, knowledge bundles, and packs.
+AXM manages skills, MCP extensions, subagents, rules, hook extensions, knowledge bundles, and packs.
 
 <!-- /axm:extension-type-list -->
 
@@ -54,10 +54,10 @@ then edit it only when the workspace owns that authored source. Registry, Git,
 and local-source packages are immutable accepted state; use `axm fork` to create
 an authored copy before customizing one. Edit the source of a generated agent file.
 
-For MCP, AXM owns connection configuration and packaging: commands, URLs,
-arguments, environment-variable references, headers, installation, and
-projection. Implementing or debugging the MCP server software itself is an
-ordinary software-development task, not an AXM management operation.
+AXM manages MCP connections across your configured agents. You can define
+a connection directly in `axm.json` or install an MCP extension that supplies
+its definition. The agent runs the local MCP server or connects to the remote
+service.
 
 Command help (`axm <command> --help`) describes the installed command's syntax,
 output meanings, and schema discovery route. Consult a topic with `axm help <topic>`
@@ -65,7 +65,9 @@ when you need additional explanation.
 
 ## How AXM works
 
-_Extensions_ are agent extensions managed by AXM: skills, MCP servers, subagents, rules, hooks, knowledge bundles, and extension packs.
+Use `axm list` to see both extension packages and inline MCP connections.
+Use `axm update` to update extensions. For an inline connection, edit
+`axm.json` and run `axm sync` to apply your changes.
 
 After running `axm init`, AXM configures project desired state in
 [`axm.json`](https://axm.sh/schemas/settings.schema.json) and accepted external
@@ -228,15 +230,16 @@ AXM makes it easy to enable or disable extensions on the fly.
 - `axm skills disable doomscroll`
 - `axm subagents enable karate-shihan`
 
-### MCP servers
+### MCP connections
 
-Use `axm mcps add` to configure MCP servers you already know about without
-publishing them first.
+Use `axm mcps add` for a command or URL you already know. Use `axm mcps adopt`
+for existing connections in an agent’s settings. Both record inline connections.
+Use `axm mcps install` when you have a package. See `axm help mcps` for examples.
 
 ```bash
 axm mcps add linear --command npx --arg=-y --arg=linear-mcp-server --env LINEAR_API_KEY
 axm mcps add service --url https://example.com/mcp --native-oauth
-axm mcps adopt
+axm mcps adopt --preview
 axm sync
 ```
 

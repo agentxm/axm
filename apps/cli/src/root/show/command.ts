@@ -44,7 +44,7 @@ export const inspectionNavigation = Effect.fnUntraced(function* (
   const type = types?.length === 1 ? types[0] : undefined;
   const suggestions = yield* suggestionsForCurrentWorkspace([
     {
-      description: "List local extensions",
+      description: type === "mcp-server" ? "List MCP connections" : "List local inventory",
       invocation: {
         command: type === undefined ? ["list"] : [extensionTypePresentation(type).route, "list"],
         arguments: [],
@@ -160,19 +160,24 @@ export const makeLocalShowCommand = (type?: InstallableExtensionType) => {
     withArgvTracking(config),
     withCommandCapabilities(readOnlyCapabilities()),
     Command.withDescription(
-      "See where extensions are installed, where to edit them, and what requires them",
+      type === "mcp-server"
+        ? "Inspect MCP connections, their sources and agent configuration"
+        : type === undefined
+          ? "Inspect local extensions and MCP connections, including where to edit them"
+          : "See where extensions are installed, where to edit them, and what requires them",
     ),
     Command.withExamples([
       {
-        command: `axm ${[...route, "show", "review"].join(" ")} --json`,
-        description: "Inspect one local extension",
+        command: `axm ${[...route, "show", type === "mcp-server" ? "context" : "review"].join(" ")} --json`,
+        description:
+          type === "mcp-server" ? "Inspect one MCP connection" : "Inspect one local extension",
       },
       {
         command: `axm ${[...route, "show"].join(" ")} --all --json`,
         description: "Inspect the complete local inventory",
       },
       {
-        command: `axm ${[...route, "show"].join(" ")} --path AGENTS.md --json`,
+        command: `axm ${[...route, "show"].join(" ")} --path ${type === "mcp-server" ? ".mcp.json" : "AGENTS.md"} --json`,
         description: "Show what AXM manages at this path",
       },
     ]),

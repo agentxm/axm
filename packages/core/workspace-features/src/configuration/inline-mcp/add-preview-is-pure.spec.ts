@@ -11,9 +11,9 @@ import { runInlineMcpAdd } from "./test-helpers.js";
 
 export const specification = defineSpecification({
   requirement: "cli/mcps/add/preview-is-pure",
-  title: "Inline MCP server add preview describes the entry without changing any state",
+  title: "Inline MCP connection add preview describes the entry without changing any state",
   statement:
-    "When mcps add runs in preview mode for an inline MCP server the workspace does not yet configure, it shall report the settings entry and native realization it would apply with a previewed outcome and shall not change settings, native MCP configuration, or any other workspace state.",
+    "When mcps add runs in preview mode for an inline MCP connection the workspace does not yet configure, it shall describe configuring a connection and report the settings entry and native realization it would apply with a previewed outcome and shall not change settings, native MCP configuration, or any other workspace state.",
   class: "functional",
   role: "experience",
   goals: ["safe-repetition", "workspace-intent-fidelity"],
@@ -27,7 +27,7 @@ export const specification = defineSpecification({
   openQuestions: [],
 });
 
-describe("Inline MCP server add preview purity", () => {
+describe("Inline MCP connection add preview purity", () => {
   const cleanups: Array<() => void> = [];
   afterEach(() => {
     for (const cleanup of cleanups.splice(0)) {
@@ -113,10 +113,10 @@ describe("Inline MCP server add preview purity", () => {
           expect(outcome).toMatchObject({
             outcome: "previewed",
             operationResult: {
-              name: "Add MCP server",
+              name: "Add MCP connection",
               units: [
                 expect.objectContaining({
-                  label: "Configure and project demo",
+                  label: "mcps/demo",
                   state: "ready",
                   proposal: "created",
                 }),
@@ -150,7 +150,7 @@ describe("Inline MCP server add preview purity", () => {
               _tag: "OperationRefused",
               diagnostic: { kind: "workspace-configuration-failed" },
               category: "usage",
-              detail: expect.stringContaining("only configures inline MCP servers"),
+              detail: expect.stringContaining("only configures inline MCP connections"),
             });
             expect(workspace.snapshot()).toEqual(before);
             expect(workspace.interactionState().confirmApplyChangesCalls).toEqual([]);

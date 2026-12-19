@@ -105,7 +105,7 @@ export const mcpAgentDriftConformance: WorkspaceRuleConformanceCase = {
   violated: () => mcpAgentDriftContext(),
   expectedFindings: [
     {
-      message: "MCP server 'demo' has drifted agent config for cursor (command).",
+      message: "MCP connection 'demo' has drifted agent config for cursor (command).",
       location: { file: ".cursor/mcp.json" },
     },
   ],

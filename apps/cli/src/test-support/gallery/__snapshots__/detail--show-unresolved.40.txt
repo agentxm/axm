@@ -5,4 +5,4 @@
 
 Next
      axm skills list
-       List local extensions
+       List local inventory

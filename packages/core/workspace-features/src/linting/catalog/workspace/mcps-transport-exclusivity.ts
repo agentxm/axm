@@ -36,13 +36,13 @@ const findingFor = (name: string, reason: string, settingsPath: string): Advisor
   kind: "advisory",
   ruleId: RULE_ID,
   severity: "warning",
-  message: `MCP server '${name}' ${reason}. Edit \`${settingsPath}\` so each MCP server uses one transport.`,
+  message: `MCP connection '${name}' ${reason}. Edit \`${settingsPath}\` so each MCP connection uses one transport.`,
   location: { file: settingsPath },
 });
 
 export const mcpServerTransportExclusivityRule: AdvisoryRule<WorkspaceRuleContext> = {
   id: RULE_ID,
-  description: "MCP server settings entries use exactly one transport.",
+  description: "MCP connection settings entries use exactly one transport.",
   kind: "advisory",
   severity: "warning",
   check: (context) =>

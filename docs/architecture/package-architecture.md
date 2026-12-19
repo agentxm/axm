@@ -407,7 +407,7 @@ Nx tags.
 | `@agentxm/workspace-features/authoring`       | `role:feature` | New, fork, native import, adopt identity policy, version, and authored Pack membership                                                                   |
 | `@agentxm/workspace-features/publishing`      | `role:feature` | Publish selection, publication validation, archive planning, authentication requirements, upload settlement, recovery, visibility, yank, and deprecation |
 | `@agentxm/workspace-features/discovery`       | `role:feature` | Project package detectors, local extension declarations, Registry recommendations, and discovery results                                                 |
-| `@agentxm/workspace-features/configuration`   | `role:feature` | Setup, configured-agent membership, instruction management, and inline workspace capabilities such as MCP servers                                        |
+| `@agentxm/workspace-features/configuration`   | `role:feature` | Setup, configured-agent membership, instruction management, and inline workspace capabilities such as MCP connections                                    |
 | `@agentxm/workspace-features/inspection`      | `role:feature` | List, view, show, Pack inventory, and update-availability assessment                                                                                     |
 | `@agentxm/workspace-features/knowledge-query` | `role:feature` | Knowledge concept resolution, retrieval, search, related concepts, and status                                                                            |
 | `@agentxm/workspace-features/sharing`         | `role:feature` | The read-only repository sharing document for one authored workspace                                                                                     |
@@ -440,8 +440,8 @@ prepared execution:
 - Publishing plans at upload time. Its steps close over per-invocation `Ref`s
   and a journal and footprint recorder scoped to the run, and apply revalidates
   the sources it planned against before it uploads.
-- MCP server adoption plans in `previewOrApply` because `axm mcps import` calls
-  its `prepare` only to discover native servers. Planning in `prepare` would
+- MCP connection adoption plans in `previewOrApply` because `axm mcps import` calls
+  its `prepare` only to discover native connections. Planning in `prepare` would
   run lockfile reconciliation and report a planning phase for a candidate that
   command discards.
 

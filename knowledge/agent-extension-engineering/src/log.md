@@ -1,5 +1,9 @@
 # Update log
 
+## 2026-12-19
+
+- Distinguished [MCP servers](glossary.md#mcp-server), [MCP connections](glossary.md#mcp-connection), and [MCP extensions](glossary.md#mcp-extension) in the glossary.
+
 ## 2026-11-29
 
 - Restored `@agentxm/knowledge/agent-extension-engineering` as the bundle identity. Concept IDs are unchanged.

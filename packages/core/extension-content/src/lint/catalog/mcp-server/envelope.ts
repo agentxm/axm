@@ -12,8 +12,8 @@ export const mcpServerEnvelopeRules = makeManifestEnvelopeRules({
   manifestFile: manifestFilenameForType("mcp-server"),
   schema: McpServerManifestSchema,
   manifestJson: (context: ManifestRuleContext<McpServerContent>) => context.subject.mcpServerJson,
-  presentDescription: "MCP servers include a root mcp.json manifest.",
+  presentDescription: "MCP extensions include a root mcp.json manifest.",
   presentMissingMessage:
     "mcp.json is missing. Create mcp.json with the required manifest fields (`owner`, `type`, `name`, `version`).",
-  schemaDescription: "mcp.json defines a valid MCP server manifest.",
+  schemaDescription: "mcp.json defines a valid MCP extension manifest.",
 });

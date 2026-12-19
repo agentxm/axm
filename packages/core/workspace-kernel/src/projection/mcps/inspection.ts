@@ -488,7 +488,7 @@ const findManifestRoot = Effect.fnUntraced(function* (
       if (!isNotFound(exists.failure))
         diagnostics.push(
           new McpConfigIoFailed({
-            detail: `Failed to inspect MCP server manifest: ${manifestPath}`,
+            detail: `Failed to inspect MCP extension manifest: ${manifestPath}`,
             cause: exists.failure,
           }),
         );
@@ -654,7 +654,7 @@ const inspectEnabledMcpServer = (
     const declaration = inspectedDeclaration(args.node, args.entry);
     if (declaration === undefined) {
       return yield* new McpDefinitionInvalid({
-        detail: `Inline MCP server ${args.node.name} has no settings entry to render`,
+        detail: `Inline MCP connection ${args.node.name} has no settings entry to render`,
       });
     }
     const inline = declaration.connection !== undefined;

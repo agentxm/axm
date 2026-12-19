@@ -1,10 +1,10 @@
 import { recoverySwitch, type FailureSuggestedAction } from "@agentxm/workspace-kernel/operations";
+import { inventoryCounts } from "../inventory-view.js";
 import { agentDisplayName } from "../../operation-view.js";
 import * as textFormat from "../../screen/paint-text.js";
 import type { LocalCheckDocument } from "@agentxm/workspace-features/inspection";
 import {
   conditionDoc,
-  count,
   list,
   NO_CHANGES_MADE,
   suggestionsDoc,
@@ -97,7 +97,12 @@ export const localCheckDoc = (
   const assessed = result.assessments.filter((row) => row.coverage.state !== "not-requested");
   const allSatisfied =
     assessed.length > 0 && assessed.every((row) => row.conclusion === "satisfied");
-  const extensions = count(result.scope.subjects.length, "extension");
+  const inline = new Set(
+    result.inspection.items.flatMap(({ identity }) =>
+      identity.source.authority === "inline" ? [identity.name] : [],
+    ),
+  );
+  const subjects = inventoryCounts(result.scope.subjects, inline);
   const checked = assessed.length > 0 && assessed.every((row) => row.coverage.state === "complete");
   const compact = !detailed && result.verdict.ok && allSatisfied;
   return [
@@ -110,7 +115,7 @@ export const localCheckDoc = (
             ? "All selected checks passed"
             : "No issues requiring action"
         : "Selected checks need attention",
-      aside: factParts([`${extensions} ${checked ? "checked" : "in scope"}`, NO_CHANGES_MADE]),
+      aside: factParts([`${list(subjects)} ${checked ? "checked" : "in scope"}`, NO_CHANGES_MADE]),
     }),
     ...groupedCondition(
       "info",
@@ -125,12 +130,17 @@ export const localCheckDoc = (
         facts: [finding.ruleId],
       }),
     ),
-    ...groupedCondition("warn", "Couldn't identify some extensions", unresolvedSelections(result)),
+    ...groupedCondition("warn", "Couldn't identify some selections", unresolvedSelections(result)),
     ...groupedCondition("warn", "Compatibility needs attention", compatibilityIssues(result)),
     ...groupedCondition("warn", "Incomplete checks", coverageGaps(result, detailed)),
     ...(detailed
       ? tableDoc(result.scope.subjects, [
-          { header: "Extension", role: "name", value: (row) => `${row.type}:${row.name}` },
+          {
+            header: "Item",
+            role: "name",
+            value: (row) =>
+              row.type === "mcp-server" ? `mcps/${row.name}` : `${row.type}:${row.name}`,
+          },
           {
             header: "Included because",
             priority: "required",

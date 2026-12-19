@@ -302,8 +302,8 @@ describe("install source selection", () => {
     {
       type: "mcp-server",
       refs: [mcpServer("filesystem")],
-      detail: "No MCP servers matched: missing, other-*. Source contains: filesystem",
-      recover: "Check the MCP server names or patterns and try again",
+      detail: "No MCP extensions matched: missing, other-*. Source contains: filesystem",
+      recover: "Check the MCP extension names or patterns and try again",
     },
   ])("refuses a wholly unmatched $type selection as not found", ({ type, refs, detail, recover }) =>
     Effect.gen(function* () {
@@ -342,9 +342,9 @@ describe("install source selection", () => {
     {
       type: "mcp-server",
       refs: [mcpServer("filesystem")],
-      detail: "--mcp-server or --all is required to select MCP servers when no prompt can open",
+      detail: "--mcp-server or --all is required to select MCP extensions when no prompt can open",
       recover:
-        "Repeat --mcp-server for each name to install, pass --all to take every MCP server, or rerun from an interactive terminal",
+        "Repeat --mcp-server for each name to install, pass --all to take every MCP extension, or rerun from an interactive terminal",
     },
   ])(
     "requires a $type selector or --all when no prompt can open",

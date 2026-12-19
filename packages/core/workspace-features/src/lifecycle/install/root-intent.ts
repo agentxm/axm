@@ -14,7 +14,8 @@ export interface RootInstallIntent {
   readonly type: InstallableExtensionType | "locator";
 }
 
-const locatorDiscoveryTypes = "skills, MCP servers, subagents, rules, hooks, knowledge, and packs";
+const locatorDiscoveryTypes =
+  "skills, MCP extensions, subagents, rules, hooks, knowledge, and packs";
 
 const rootInstallRegistryOnlyHowToFix = (source: string): string => {
   const parsed = parseInputPattern(source);

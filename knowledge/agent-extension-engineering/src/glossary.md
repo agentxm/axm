@@ -2,9 +2,9 @@
 type: Reference
 title: Agent Extension Glossary
 description: Shared definitions for agent extensions, their types, distribution, and the AXM and AgentXM product surfaces.
-tags: [glossary, terminology, extensions, skills, knowledge, registry, axm, agentxm]
+tags: [glossary, terminology, extensions, skills, knowledge, mcp, registry, axm, agentxm]
 status: draft
-generated: { by: "codex/gpt-6", at: "2026-11-19T03:46:06Z" }
+generated: { by: "codex/gpt-6", at: "2026-12-19T19:01:08Z" }
 sources:
   - id: agent-skills-standard
     resource: https://agentskills.io/home
@@ -114,6 +114,19 @@ The practice of maintaining a workspace’s agent extensions and configuration s
 its intended users can reliably perform their work as the workspace changes.
 See [Managing an agent-extension workspace over time](guides/workspace-management.md).
 
+### MCP server
+
+Software or a remote service that exposes tools, resources, or prompts through
+the [Model Context Protocol (MCP)](https://modelcontextprotocol.io/).
+
+### MCP connection
+
+The configuration an agent application uses to reach an [MCP server](#mcp-server),
+such as a command and arguments or a URL and authentication settings.
+An **inline connection** is defined directly in workspace settings.
+A **package-backed connection** takes its definition from an
+[MCP extension](#mcp-extension).
+
 ## Extension types
 
 ### Agent Skill
@@ -143,12 +156,11 @@ A subagent extension provides the role's definition, including instructions,
 tools, and context as supported by the application running it.
 See [subagents](https://axm.sh/docs/subagents).
 
-### MCP server (connection)
+### MCP extension
 
-An MCP server exposes tools, resources, or prompts through the
-[Model Context Protocol (MCP)](https://modelcontextprotocol.io/). The extension configures an agent application's connection to that
-server; the connection configuration and server software are separate artifacts.
-See [MCP servers](https://axm.sh/docs/mcp-servers).
+A package that supplies an [MCP connection](#mcp-connection) definition.
+Several connections can use one extension with different names, inputs, or
+activation settings. See [MCP connections](https://axm.sh/docs/mcp-servers).
 
 ### Rule
 

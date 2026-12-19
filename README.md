@@ -98,7 +98,7 @@ Support varies by agent and extension type.
 | Type                | What it is                                                                   | Governing standard                                                                                          |
 | ------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | **Skills**          | Package reusable agent skills with SKILL.md metadata and instructions.       | [Agent Skills](https://agentskills.io)                                                                      |
-| **MCP Servers**     | Configure Model Context Protocol servers for agents.                         | [Model Context Protocol](https://modelcontextprotocol.io)                                                   |
+| **MCP Extensions**  | Supply Model Context Protocol connection definitions for agents.             | [Model Context Protocol](https://modelcontextprotocol.io)                                                   |
 | **Subagents**       | Install specialized agent profiles into an agent's native subagent system.   | —                                                                                                           |
 | **Rules**           | Sync instruction files and distribute rule extensions that inject into them. | [AGENTS.md](https://agents.md)                                                                              |
 | **Hook extensions** | Install lifecycle hook extensions into an agent's native hook system.        | —                                                                                                           |

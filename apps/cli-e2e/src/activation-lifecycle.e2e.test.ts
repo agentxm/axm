@@ -370,7 +370,7 @@ describe("extension activation lifecycle", () => {
               enabled: true,
               management: "direct",
               source: { kind: "inline" },
-              resolution: null,
+              configurationPresent: true,
             },
           ],
         },

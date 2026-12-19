@@ -5005,7 +5005,7 @@
         {
           "parameters": ["flag:preview"],
           "requirements": ["cli/disable/preview-is-pure"],
-          "when": "When mcps disable runs in preview mode against an enabled MCP server."
+          "when": "When mcps disable runs in preview mode against an enabled MCP connection."
         },
         {
           "parameters": ["argument:name"],
@@ -5090,7 +5090,7 @@
         {
           "parameters": ["flag:preview"],
           "requirements": ["cli/enable/preview-is-pure"],
-          "when": "When mcps enable runs in preview mode against a disabled MCP server."
+          "when": "When mcps enable runs in preview mode against a disabled MCP connection."
         },
         {
           "parameters": ["flag:ignore-release-age"],
@@ -5328,7 +5328,7 @@
         {
           "parameters": ["flag:preview"],
           "requirements": ["cli/install/preview-is-pure"],
-          "when": "When mcps install runs in preview mode against a Registry MCP server that is not yet installed."
+          "when": "When mcps install runs in preview mode against a Registry MCP extension that is not yet installed."
         },
         {
           "parameters": ["flag:as"],
@@ -5787,7 +5787,7 @@
         {
           "parameters": ["flag:preview"],
           "requirements": ["cli/uninstall/preview-is-pure"],
-          "when": "When mcps uninstall runs in preview mode against an installed MCP server."
+          "when": "When mcps uninstall runs in preview mode against a configured MCP connection."
         },
         {
           "parameters": ["argument:name"],
@@ -5884,6 +5884,7 @@
         }
       ],
       "relatedRequirements": [
+        "cli/update/inline-mcp-selection",
         "cli/update/refuses-undesired-extensions",
         "cli/update/typed-selectors-are-unambiguous",
         "cli/update/reinstall-reacquires-accepted-content"
@@ -5904,7 +5905,7 @@
         {
           "parameters": ["flag:preview"],
           "requirements": ["cli/update/preview-is-pure"],
-          "when": "When mcps update runs in preview mode against an installed MCP server whose source publishes a newer eligible version."
+          "when": "When mcps update runs in preview mode against an installed MCP extension whose source publishes a newer eligible version."
         },
         {
           "parameters": ["flag:ignore-release-age"],
@@ -10912,6 +10913,7 @@
         }
       ],
       "relatedRequirements": [
+        "cli/update/inline-mcp-selection",
         "cli/update/bundled-source-routes-to-recovery",
         "cli/migrate/review-deprecated-extensions"
       ],
@@ -11489,6 +11491,7 @@
         }
       ],
       "relatedRequirements": [
+        "cli/check/inline-connection-evidence",
         "cli/invalid-workspace-state-gates-operations",
         "cli/check/includes-required-contributors",
         "cli/check/verdict-requires-complete-selected-evidence",
@@ -11801,6 +11804,7 @@
         }
       ],
       "relatedRequirements": [
+        "cli/check/inline-connection-evidence",
         "cli/invalid-workspace-state-gates-operations",
         "cli/check/includes-required-contributors",
         "cli/check/verdict-requires-complete-selected-evidence",

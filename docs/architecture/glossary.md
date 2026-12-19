@@ -168,7 +168,7 @@ source is managed extension content.
 
 The workspace-local identity of one MCP connection. It is the key in
 `mcpServers` settings and in an agent's native MCP map or marked region. It may
-differ from the published MCP Server extension name, and multiple local names
+differ from the published MCP extension name, and multiple local names
 may reference one source identity while retaining separate realization choices
 and secret namespaces.
 
@@ -234,7 +234,7 @@ the validity of the workspace. Depending on its type and location, unowned
 content may coexist independently, collide with desired output, or make
 authority ambiguous. Reconciliation does not adopt, rewrite, or remove it.
 Explicit `mcps adopt` or `mcps import <name> <extension>` can transfer ownership
-of a selected, losslessly representable native MCP server. Otherwise, manual
+of a selected, losslessly representable native MCP connection. Otherwise, manual
 preservation, relocation, or removal owns recovery when it blocks required AXM
 output.
 

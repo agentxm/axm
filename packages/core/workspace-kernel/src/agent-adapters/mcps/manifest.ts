@@ -28,7 +28,7 @@ export const decodeMcpServerManifestRead = <R>(
       Effect.mapError(
         (cause) =>
           new McpConfigIoFailed({
-            detail: `Failed to read MCP server manifest: ${manifestPath}`,
+            detail: `Failed to read MCP extension manifest: ${manifestPath}`,
             cause,
           }),
       ),
@@ -38,7 +38,7 @@ export const decodeMcpServerManifestRead = <R>(
         Effect.mapError(
           () =>
             new McpConfigInvalid({
-              detail: `Invalid JSON in MCP server manifest: ${manifestPath}`,
+              detail: `Invalid JSON in MCP extension manifest: ${manifestPath}`,
             }),
         ),
       );
@@ -46,7 +46,7 @@ export const decodeMcpServerManifestRead = <R>(
         Effect.mapError(
           () =>
             new McpConfigInvalid({
-              detail: `Invalid MCP server manifest: ${manifestPath}; input values are withheld`,
+              detail: `Invalid MCP extension manifest: ${manifestPath}; input values are withheld`,
             }),
         ),
       );
@@ -89,7 +89,7 @@ export const readMcpServerManifestAt = (
       Effect.mapError(
         (cause) =>
           new McpConfigIoFailed({
-            detail: `Failed to inspect MCP server manifest: ${manifestPath}`,
+            detail: `Failed to inspect MCP extension manifest: ${manifestPath}`,
             cause,
           }),
       ),

@@ -43,6 +43,8 @@ export const AgentOutputReasonCodeSchema = Schema.Literals([
   "hook-native-conditional",
   "hook-native",
   "stale-projection",
+  "mcp-absent",
+  "mcp-disabled",
   "mcp-unmanaged",
   "mcp-unsupported",
   "mcp-unverified",

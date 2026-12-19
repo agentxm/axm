@@ -33,9 +33,9 @@ bundle imports use a directory as that source. Authority-changing commands
 lead with the existing subject; `demote` then takes its replacement source, so
 it is not an inverse fork operation.
 
-MCP import has a separate responsibility: discover native server configuration
-and bring the selected configuration under management. Its package-conversion
-path is described by the MCP specifications.
+`mcps import` converts a selected native connection into a workspace MCP
+extension. To manage the same connection inline without authoring a package,
+use `mcps adopt`. Both operations require a lossless representation.
 
 Authoring orchestrates package edits through the shared reconciliation capability. That keeps
 content, declarations, and immediate agent outputs in the same execution

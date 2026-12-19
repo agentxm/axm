@@ -55,7 +55,7 @@ const findingFor = (args: {
     ruleId: RULE_ID,
     severity: "warning",
     message:
-      `MCP server '${args.name}' has drifted ${args.observed.origin._tag === "agent-mcp-config" ? `agent config for ${args.observed.origin.agentId}` : `shared config for ${args.consumers.join(", ")}`} ` +
+      `MCP connection '${args.name}' has drifted ${args.observed.origin._tag === "agent-mcp-config" ? `agent config for ${args.observed.origin.agentId}` : `shared config for ${args.consumers.join(", ")}`} ` +
       `(${args.fields.join(", ")}).`,
   } satisfies Omit<AdvisoryFinding, "location">;
   return args.observed.configFile === null
@@ -150,7 +150,7 @@ const findingsForRows = (
 
 export const mcpServerAgentDriftRule: AdvisoryRule<WorkspaceRuleContext> = {
   id: RULE_ID,
-  description: "Managed MCP server agent configs match AXM settings.",
+  description: "Managed MCP connection agent configs match AXM settings.",
   kind: "advisory",
   severity: "warning",
   check: (context) =>

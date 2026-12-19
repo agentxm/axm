@@ -25,7 +25,7 @@ export const specification = defineSpecification({
   requirement: "cli/mcps/update/shared-source-update-is-closure-wide",
   title: "Updating one locally named connection advances every connection sharing its source",
   statement:
-    "When an update targets one locally named MCP connection, AXM shall advance the single accepted resolution of its shared source and refresh the agent configuration of every connection to that source, rather than advancing the named connection alone.",
+    "When an update targets one locally named package-backed MCP connection, AXM shall advance the single accepted resolution of its shared source and refresh the agent configuration of every connection to that source, rather than advancing the named connection alone.",
   class: "functional",
   role: "experience",
   goals: ["workspace-intent-fidelity", "safe-repetition", "agent-interoperability"],
@@ -248,8 +248,8 @@ describe("Update a shared MCP source closure", () => {
               configuredUpdateRequest({
                 type: "mcp-server",
                 nameFilters: [NAMED],
-                planName: "Update configured MCP servers",
-                planDescription: "Update configured MCP servers",
+                planName: "Update configured MCP extensions",
+                planDescription: "Update configured MCP extensions",
               }),
             ),
           );

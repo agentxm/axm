@@ -1,6 +1,7 @@
+import { workspaceSubjectNoun } from "@agentxm/extension-model/unstable/extensions";
 import type { PlanSources } from "@agentxm/workspace-kernel/planning";
 /**
- * Inline MCP servers: an MCP server this workspace defines in its own
+ * Inline MCP connections: an MCP connection this workspace defines in its own
  * settings rather than acquiring as a package.
  *
  * An inline entry is authored, not resolved: the workspace is the authority
@@ -16,7 +17,6 @@ import {
   recoveryPositional,
   OperationJournal,
   ResolvePlanInteraction,
-  operationPresentation,
   type JobStepArtifact,
   type JobStepResult,
   type OperationResult,
@@ -144,10 +144,10 @@ const prepareAddInlineMcpServer = (
     ) {
       return yield* configurationRefused({
         category: "usage",
-        detail: `mcps add only configures inline MCP servers. Use axm mcps install ${request.name} for package or source locators.`,
+        detail: `mcps add only configures inline MCP connections. Use axm mcps install ${request.name} for package or source locators.`,
         suggestions: [
           {
-            description: "Install the MCP server package",
+            description: "Install the MCP extension",
             invocation: {
               command: ["mcps", "install"],
               arguments: [recoveryPositional(publicRecoveryValue(request.name))],
@@ -181,7 +181,7 @@ const prepareAddInlineMcpServer = (
       return {
         _tag: "Unchanged",
         name: request.name,
-        message: `MCP server ${request.name} is already configured`,
+        message: `MCP connection ${request.name} is already configured`,
       } satisfies InlineMcpServerUnchanged;
     }
 
@@ -302,7 +302,7 @@ const planAddition = (candidate: InlineMcpServerAddition) =>
         : [
             {
               readiness: "ready",
-              label: `Configure and project ${candidate.name}`,
+              label: `mcps/${candidate.name}`,
               materialPaths: preflight.success.writes.map((write) => write.path),
               artifact,
               run: Effect.gen(function* () {
@@ -324,7 +324,7 @@ const planAddition = (candidate: InlineMcpServerAddition) =>
         : undefined;
     const plan: Plan<AddInlineMcpServerRequirements> = {
       _tag: "Plan",
-      name: "Add MCP server",
+      name: "Add MCP connection",
       description: Option.some(
         [
           `Configure ${candidate.name} and sync agent MCP configs`,
@@ -335,10 +335,10 @@ const planAddition = (candidate: InlineMcpServerAddition) =>
             : [`Inputs: ${[...new Set(review.references)].join(", ")}`]),
         ].join("\n"),
       ),
-      presentation: operationPresentation(
-        { imperative: "configure", past: "Configured", gerund: "Configuring" },
-        "mcp-server",
-      ),
+      presentation: {
+        verb: { imperative: "configure", past: "Configured", gerund: "Configuring" },
+        subject: workspaceSubjectNoun("mcp-server"),
+      },
       jobs: [{ concurrency: 1, steps }],
     };
     return {

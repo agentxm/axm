@@ -82,6 +82,13 @@ describe("axm mcps", () => {
       expect(setup.exitCode).toBe(0);
 
       const addArgs = ["mcps", "add", "demo", "--command", "node", "--arg", "server.js", "--json"];
+      const addPreview = await runCli([...addArgs.slice(0, -1), "--preview"], {
+        cwd: workspace.path,
+      });
+      expect(addPreview.exitCode).toBe(0);
+      expect(addPreview.stdout).toMatch(/Would configure 1 MCP connection/u);
+      expect(addPreview.stdout).toMatch(/mcps\/demo\s+configure/u);
+      expect(addPreview.stdout).not.toContain("install");
       const firstAdd = await runCli(addArgs, { cwd: workspace.path });
       const secondAdd = await runCli(addArgs, { cwd: workspace.path });
       expect(firstAdd.exitCode).toBe(0);
@@ -98,16 +105,33 @@ describe("axm mcps", () => {
       fs.writeFileSync(nativeConfigPath, `${JSON.stringify(nativeConfig, null, 2)}\n`);
 
       const uninstallArgs = ["mcps", "uninstall", "demo", "--json"];
+      const removePreview = await runCli([...uninstallArgs.slice(0, -1), "--preview"], {
+        cwd: workspace.path,
+      });
+      expect(removePreview.exitCode).toBe(0);
+      expect(removePreview.stdout).toContain("Would remove 1 MCP connection");
+      expect(removePreview.stdout).toMatch(/mcps\/demo\s+remove/u);
       const firstUninstall = await runCli(uninstallArgs, { cwd: workspace.path });
       const secondUninstall = await runCli(uninstallArgs, { cwd: workspace.path });
       expect(firstUninstall.exitCode).toBe(0);
-      expect(JSON.parse(firstUninstall.stdout)).toMatchObject({ outcome: "applied" });
+      expect(JSON.parse(firstUninstall.stdout)).toMatchObject({
+        outcome: "applied",
+        result: { units: [{ agentOutputStatuses: [{ reasonCode: "mcp-absent" }] }] },
+      });
       expect(secondUninstall.exitCode).toBe(0);
       expect(JSON.parse(secondUninstall.stdout)).toMatchObject({ outcome: "no-op" });
 
       const afterUninstall = JSON.parse(fs.readFileSync(nativeConfigPath, "utf8"));
       expect(afterUninstall.mcpServers.demo).toBeUndefined();
       expect(afterUninstall.mcpServers.keep).toEqual({ command: "node", args: ["keep.js"] });
+
+      afterUninstall.mcpServers.second = { command: "node", args: ["second.js"] };
+      const original = JSON.stringify(afterUninstall);
+      fs.writeFileSync(nativeConfigPath, original);
+      const adoption = await runCli(["mcps", "adopt", "--preview"], { cwd: workspace.path });
+      expect(adoption.exitCode).toBe(0);
+      expect(adoption.stdout).toContain("Would adopt 2 MCP connections");
+      expect(fs.readFileSync(nativeConfigPath, "utf8")).toBe(original);
     } finally {
       workspace.cleanup();
     }

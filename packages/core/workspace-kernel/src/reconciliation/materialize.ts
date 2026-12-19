@@ -4,7 +4,7 @@ import { resolveNativeReferent, type NativeLocationOutcome } from "../locations/
  * Desired-state materialization planning: select desired nodes, judge
  * observed-materialization currency, and assemble the per-extension
  * materialize steps of a sync plan. Configured-entry resolution comes from
- * the resolution capability and MCP server installation from the MCP
+ * the resolution capability and MCP connection installation from the MCP
  * manager's port, so this module reaches for a capability rather than asking
  * the application to hand it another feature's policy.
  *
@@ -380,7 +380,7 @@ const subagentSyncArtifact = (args: {
   });
 
 /**
- * Reconciling an MCP server means re-running its install operation: a server
+ * Reconciling an MCP connection means re-running its install operation: a server
  * is realized into each agent's native configuration rather than into a
  * canonical tree, so there is nothing to copy into place. Settings are
  * skipped because a sweep never changes what the workspace declared.
@@ -1268,7 +1268,7 @@ export const collectMaterializeSteps = (
                     );
                   return Effect.succeed({
                     result: "success" as const,
-                    message: `Disabled MCP server ${node.name}`,
+                    message: `Disabled MCP connection ${node.name}`,
                     artifact: {
                       path: nativeLocations[0]?.address.path ?? node.name,
                       scope: location.scope,

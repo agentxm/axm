@@ -50,12 +50,12 @@ const steady: UnitResult<never> = {
   state: "ready",
   proposal: "unchanged",
 };
-const inline: UnitResult<never> = {
-  id: "mcp-server:inline",
-  label: "mcps/inline",
+const excluded: UnitResult<never> = {
+  id: "skill:excluded",
+  label: "skills/excluded",
   state: "ready",
   proposal: "not-applicable",
-  message: "Set up directly in axm.json, so there is no package to update",
+  message: "Outside the selected source",
 };
 
 describe("Review of a prepared update", () => {
@@ -131,7 +131,7 @@ describe("Review of a prepared update", () => {
   it.each(["preview", "apply"] as const)("separates intent from eligibility during %s", (mode) => {
     const candidate = review(
       steady,
-      inline,
+      excluded,
       { id: "rule:selected", label: "rules/selected", state: "ready", proposal: "updated" },
       { id: "skill:other", label: "skills/other", state: "ready", proposal: "skipped" },
       { id: "skill:unresolved", label: "skills/unresolved", state: "ready", proposal: "unknown" },
@@ -162,12 +162,12 @@ describe("Review of a prepared update", () => {
     // its producer's reason: on its own row where review lists every unit, and
     // counted and named beneath the ledger otherwise.
     if (mode === "apply") {
-      expect(text).toMatch(/mcps\/inline\s+not updated\s+Set up directly in axm\.json/u);
+      expect(text).toMatch(/skills\/excluded\s+not updated\s+Outside the selected source/u);
     } else {
       expect(text).toContain(
-        "1 extension not updated (mcps/inline): set up directly in axm.json, so there is no package to update",
+        "1 extension not updated (skills/excluded): outside the selected source",
       );
-      expect(text).not.toMatch(/mcps\/inline\s+not updated/u);
+      expect(text).not.toMatch(/skills\/excluded\s+not updated/u);
     }
     expect(text).toMatch(/skills\/other\s+not selected/u);
     expect(text).toMatch(/skills\/unresolved\s+unknown/u);
@@ -230,13 +230,13 @@ describe("Review of a prepared update", () => {
         makeOperationResult({
           ...operation,
           mode: "apply",
-          units: [{ ...inline, state: "skipped" }],
+          units: [{ ...excluded, state: "skipped" }],
         }),
         { verbosity: "normal" },
       ),
     );
     expect(receipt).toContain(
-      "1 extension not updated (mcps/inline): set up directly in axm.json, so there is no package to update",
+      "1 extension not updated (skills/excluded): outside the selected source",
     );
     expect(receipt).not.toContain("not selected");
   });

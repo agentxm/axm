@@ -29,7 +29,7 @@ export const specification = defineSpecification({
   requirement: "cli/type-shows-report-source-and-version",
   title: "Type inspection distinguishes source and observed version",
   statement:
-    "When inspecting one configured skill, MCP server, subagent, rule, hook, or Knowledge bundle, AXM shall report its local identity, activation, source, and accepted version separately from the matching observed manifest version.",
+    "When inspecting one configured skill, package-backed MCP connection, subagent, rule, hook, or Knowledge bundle, AXM shall report its local identity, activation, source, and accepted version separately from the matching observed manifest version.",
   class: "functional",
   role: "interface",
   goals: ["workspace-intent-fidelity", "machine-automation", "actionable-diagnostics"],

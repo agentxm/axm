@@ -1,9 +1,9 @@
-10 extensions · All enabled
+9 extensions · 1 MCP connection · All enabled
 Configured for Claude Code and Codex
 
 Knowledge (1)
 
-     Extension                    Management           Version   Source
+     Item                         Management           Version   Source
      @acme/knowledge/team-guide   direct               2.3.0     agentxm
 
 Packs (1)
@@ -29,6 +29,6 @@ Hook extensions (1)
 
      @acme/hooks/check-diff       via review-kit       1.0.0     agentxm
 
-MCP Servers (1)
+MCP connections (1)
 
      mcps/github                  direct               1.0.0     ./github

@@ -75,7 +75,7 @@ for (const role of roles) {
         })),
       ).toEqual([
         {
-          group: `MANAGE ${role.type.toUpperCase()}`,
+          group: role.type === "mcps" ? "MANAGE CONNECTIONS" : `MANAGE ${role.type.toUpperCase()}`,
           names: [
             "install",
             "update",
@@ -88,7 +88,10 @@ for (const role of roles) {
             ...role.manage,
           ],
         },
-        { group: `AUTHOR ${role.type.toUpperCase()}`, names: ["new", ...role.author, "publish"] },
+        {
+          group: role.type === "mcps" ? "AUTHOR EXTENSIONS" : `AUTHOR ${role.type.toUpperCase()}`,
+          names: ["new", ...role.author, "publish"],
+        },
       ]);
     }),
   );

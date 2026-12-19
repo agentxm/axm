@@ -18,11 +18,11 @@ const skill = {
 
 const mcpServer = {
   id: "mcp-server",
-  summary: "Configure Model Context Protocol servers for agents.",
+  summary: "Supply Model Context Protocol connection definitions for agents.",
   description:
-    "MCP server connections installed into each agent's native MCP configuration. The Model Context Protocol is the authoritative standard for this capability.",
+    "An MCP extension supplies a connection definition that AXM writes to each configured agent's native settings. The Model Context Protocol is the authoritative standard for this capability.",
   standard: STANDARDS.mcp,
-  docs: [{ label: "MCP server manifest schema", url: "https://axm.sh/schemas/mcp.schema.json" }],
+  docs: [{ label: "MCP extension manifest schema", url: "https://axm.sh/schemas/mcp.schema.json" }],
 } satisfies ExtensionTypeDefinition;
 
 const subagent = {

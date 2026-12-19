@@ -6,6 +6,8 @@ import * as Ref from "effect/Ref";
 /** A degraded-state observation surfaced through a scoped diagnostics buffer. */
 export interface Warning {
   readonly source: "settings" | "lockfile" | "scanner";
+  /** Native entry names are unknown when this surface could not be read. */
+  readonly surface?: "mcp-config";
   readonly message: string;
   readonly path?: string;
   readonly code?: string;

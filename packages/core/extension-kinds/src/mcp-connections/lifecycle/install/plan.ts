@@ -2,7 +2,7 @@ import { printSourceParams } from "@agentxm/extension-model/unstable/sources/pri
 /**
  * Installing an MCP connection from a resolved source.
  *
- * An MCP server is acquired once and referenced by a local connection name, so
+ * An MCP extension is acquired once and referenced by a local connection name, so
  * this decides who owns that name, which version constraint every origin
  * referencing the same server agrees on, and whether the selected workspace
  * scope can hold an MCP configuration at all.
@@ -246,13 +246,13 @@ export const parseMcpServerInstallRequest: (
         case "wrong-type":
           return yield* installRefused({
             category: "validation",
-            detail: "MCP server source must include /mcps/ segment",
+            detail: "MCP extension source must include /mcps/ segment",
             suggestions: [{ description: "Use @owner/mcps/server-name format." }],
           });
         case "missing-name":
           return yield* installRefused({
             category: "not_found",
-            detail: "MCP server source must include a server name",
+            detail: "MCP extension source must include an extension name",
             suggestions: [{ description: "Use @owner/mcps/server-name format." }],
           });
         default:
@@ -294,7 +294,7 @@ export const parseMcpServerInstallRequest: (
             Effect.fail(
               installRefused({
                 category: "validation",
-                detail: `Cannot resolve bare MCP server name "${parsed.success.name}" without a configured owner`,
+                detail: `Cannot resolve bare MCP extension name "${parsed.success.name}" without a configured owner`,
                 suggestions: [
                   {
                     description:
@@ -437,7 +437,7 @@ export const resolveMcpServerSourceRequest: (
     };
   });
 
-/** Discover the MCP server the resolved request names. */
+/** Discover the MCP extension the resolved request names. */
 export const discoverMcpServerRefs: (
   request: McpServerInstallSourceRequest,
 ) => Effect.Effect<
@@ -492,9 +492,9 @@ export const finalizeMcpServerInstallIntent: (
           : [];
       return yield* installRefused({
         category: "not_found",
-        detail: "No MCP server was found in the source",
+        detail: "No MCP extension was found in the source",
         suggestions: [
-          { description: "Verify the source and check its MCP server manifest." },
+          { description: "Verify the source and check its MCP extension manifest." },
           ...loginSuggestions,
         ],
       });
@@ -503,7 +503,7 @@ export const finalizeMcpServerInstallIntent: (
       return yield* installRefused({
         category: "usage",
         detail: `MCP source contains multiple servers: ${refs.map((candidate) => candidate.server.name).join(", ")}`,
-        suggestions: [{ description: "Use a source locator that selects one MCP server package." }],
+        suggestions: [{ description: "Use a source locator that selects one MCP extension." }],
       });
     }
     const localName = Option.getOrElse(request.localName, () => ref.server.name);
@@ -585,7 +585,7 @@ export const planMcpServerInstall: (
     if (refused.length > 0) {
       return yield* installRefused({
         category: "validation",
-        detail: `Cannot install MCP servers for this user with the configured agent locations: ${refused.join("; ")}`,
+        detail: `Cannot install MCP extensions for this user with the configured agent locations: ${refused.join("; ")}`,
       });
     }
   }
@@ -787,8 +787,8 @@ export const planMcpServerInstall: (
 
   return {
     _tag: "Plan",
-    name: "Install MCP server",
-    description: Option.some(`Install MCP server ${intent.localName}`),
+    name: "Install MCP extension",
+    description: Option.some(`Configure MCP connection ${intent.localName}`),
     presentation: operationPresentation(
       { imperative: "install", past: "Installed", gerund: "Installing" },
       "mcp-server",

@@ -331,7 +331,11 @@ export const agentOutputStatusLabel = (value: AgentOutputStatus["outcome"]): str
 };
 
 const subjectCount = (presentation: OperationPresentation, value: number): string =>
-  count(value, presentation.subject.singular, presentation.subject.plural);
+  count(
+    presentation.subject.batchSize ?? value,
+    presentation.subject.singular,
+    presentation.subject.plural,
+  );
 
 /**
  * The title line every plan-family command opens with: what it is doing, in

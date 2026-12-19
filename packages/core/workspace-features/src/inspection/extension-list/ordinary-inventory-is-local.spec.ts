@@ -296,8 +296,12 @@ describe("Lightweight inventory", () => {
         .provide(
           Effect.gen(function* () {
             const document = yield* ListExtensions.query({ filter: "all" });
-            expect(document.items.find((item) => item.name === "healthy")?.installed).toBe(true);
-            expect(document.items.find((item) => item.name === "unreadable")?.installed).toBeNull();
+            expect(document.items.find((item) => item.name === "healthy")).toMatchObject({
+              installed: true,
+            });
+            expect(document.items.find((item) => item.name === "unreadable")).toMatchObject({
+              installed: null,
+            });
             const records = yield* WorkspaceRecords;
             const failure = yield* Effect.flip(isObservedInstalled(records, "skill", "unreadable"));
             expect(failure).toMatchObject({

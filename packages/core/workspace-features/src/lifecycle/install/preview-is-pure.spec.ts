@@ -110,7 +110,7 @@ const rows: ReadonlyArray<PreviewRow> = [
     unrealized: [],
   },
   {
-    label: "MCP server",
+    label: "MCP extension",
     type: "mcp-server",
     source: ({ registry }) => {
       registry.writeMcp(NAME, [{ version: "1.0.0" }]);
@@ -148,7 +148,7 @@ const unresolvableRows: ReadonlyArray<{
     type: "skill",
     unresolvable: (workspace) => path.join(workspace.root, "vendor", "absent"),
   },
-  { label: "MCP server", type: "mcp-server", unresolvable: () => "@acme/mcps/absent" },
+  { label: "MCP extension", type: "mcp-server", unresolvable: () => "@acme/mcps/absent" },
   { label: "pack", type: "pack", unresolvable: () => "@acme/packs/absent" },
 ];
 

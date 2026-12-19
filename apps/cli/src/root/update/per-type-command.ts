@@ -1,6 +1,10 @@
 /** Generate the seven typed update routes over one configured workspace sweep. */
 import * as Effect from "effect/Effect";
 import { Param, Argument, Command, Flag } from "effect/cli";
+import {
+  extensionTypePluralSentenceLabels,
+  extensionTypeSentenceLabels,
+} from "@agentxm/extension-model/unstable/extensions";
 import type { WorkspaceUpdatableType } from "@agentxm/workspace-features/lifecycle";
 
 import {
@@ -26,18 +30,29 @@ import {
 } from "../shared/command-capabilities.js";
 import { handleWorkspaceUpdate } from "./workspace-update-handler.js";
 
-export const updateDescription =
-  "Update extensions within their configured version ranges. Exact pins stay fixed. Interactive updates offer to review deprecated extensions. An unchanged result covers only the selected sources, versions, and settings. Use axm check --all to inspect local files and axm sync to restore managed files.";
+const updateLimits =
+  "Exact pins stay fixed. Interactive updates offer to review deprecated extensions. An unchanged result covers only the selected sources, versions, and settings. Use axm check --all to inspect local files and axm sync to restore managed files.";
+
+export const updateDescription = `Update extensions within their configured version ranges. ${updateLimits}`;
 
 export const makePerTypeUpdateCommand = (type: WorkspaceUpdatableType) => {
-  const { route, noun, exampleName } = extensionTypePresentation(type);
+  const { route, exampleName } = extensionTypePresentation(type);
+  const plural = extensionTypePluralSentenceLabels[route];
+  const mcp = type === "mcp-server";
+  const summary = mcp
+    ? "Update the extensions that supply MCP connections"
+    : `Update configured ${plural} within their constraints`;
   const config = {
     source: Flag.String("source").pipe(
       Param.withDescription("Filter by source. Omitted Git paths and refs match all values"),
       Flag.optional,
     ),
     name: Argument.String("name").pipe(
-      Param.withDescription("Installed name or glob; omit to update all"),
+      Param.withDescription(
+        mcp
+          ? "Local connection name or glob. Omit to update all MCP extensions"
+          : "Installed name or glob; omit to update all",
+      ),
       Argument.atLeast(0),
     ),
     scope: scopeFlag,
@@ -61,7 +76,7 @@ export const makePerTypeUpdateCommand = (type: WorkspaceUpdatableType) => {
       discardModified,
     }) =>
       handleWorkspaceUpdate({
-        planName: `Update ${noun.plural}`,
+        planName: `Update ${plural}`,
         flags: { preview, reinstall },
         selector: { resourceType: type, source, nameFilters: name },
       }).pipe(
@@ -74,17 +89,23 @@ export const makePerTypeUpdateCommand = (type: WorkspaceUpdatableType) => {
   ).pipe(
     withArgvTracking(config),
     withCommandCapabilities(previewableCapabilities("workspace", { trust: ["publisher-change"] })),
-    Command.withDescription(updateDescription),
-    Command.withShortDescription(`Update configured ${noun.plural} within their constraints`),
+    Command.withDescription(
+      mcp
+        ? `${summary} within their configured version ranges. Edit inline connections in axm.json and run axm sync to apply changes. ${updateLimits}`
+        : updateDescription,
+    ),
+    Command.withShortDescription(summary),
     Command.withExamples([
-      { command: `axm ${route} update`, description: `Update configured ${noun.plural}` },
+      { command: `axm ${route} update`, description: `Update configured ${plural}` },
       {
         command: `axm ${route} update ${exampleName}`,
-        description: `Update one ${noun.singular} by name`,
+        description: mcp
+          ? "Update an MCP extension by local connection name"
+          : `Update one ${extensionTypeSentenceLabels[type]} by name`,
       },
       {
         command: `axm ${route} update --source owner/repo`,
-        description: `Update ${noun.plural} from one source`,
+        description: `Update ${plural} from one source`,
       },
       {
         command: `axm ${route} update --reinstall --preview`,

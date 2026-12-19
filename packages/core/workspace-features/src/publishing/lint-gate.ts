@@ -209,7 +209,7 @@ const renderPublishLintFailure = (
   type: PublishLintArgs["type"],
   findings: ReadonlyArray<PublishLintFinding>,
 ): string => {
-  const noun = type === "mcp-server" ? "MCP server" : type;
+  const noun = type === "mcp-server" ? "MCP extension" : type;
   const lines = findings.map(
     ({ path, finding }) => `- ${path} [${finding.ruleId}]: ${finding.message}`,
   );

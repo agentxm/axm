@@ -5,7 +5,6 @@ import {
   recoverySwitch,
   renderSuggestedAction,
   type OperationResult,
-  type UnitResult,
 } from "@agentxm/workspace-kernel/operations";
 import * as Option from "effect/Option";
 
@@ -17,21 +16,11 @@ import { anArtifact, aPackMember, anUnchangedUnit, updateVerb } from "./samples/
 const pack = "@acme/packs/maintenance";
 const agents = ["claude-code", "codex", "opencode", "cursor"];
 
-const inlineServer = (name: string): UnitResult<unknown> => ({
-  id: `mcp-server:${name}`,
-  label: `mcps/${name}`,
-  state: "ready",
-  proposal: "not-applicable",
-  message: "Set up directly in axm.json, so there is no package to update",
-});
-
 /**
  * `axm update --preview` over a workspace with a pack whose new release adds
- * members and advances others, a skill that follows a Git branch, and servers
- * set up directly in settings. Rows are the changes, a pack's additions
- * before its updates, each with the version or commit it leaves; unchanged
- * units and the servers the update does not apply to are counted beneath the
- * ledger, and `Next` applies the preview with the check apply still makes.
+ * members and advances others, and a skill that follows a Git branch.
+ * Rows show a pack's additions before its updates. The ledger counts
+ * unchanged extensions and excludes inline connections.
  */
 const preview: OperationResult<unknown> = makeOperationResult({
   name: "Update configured extensions",
@@ -59,9 +48,6 @@ const preview: OperationResult<unknown> = makeOperationResult({
         })),
       },
     },
-    inlineServer("betterstack"),
-    inlineServer("planetscale"),
-    inlineServer("linear"),
     {
       id: pack,
       label: pack,

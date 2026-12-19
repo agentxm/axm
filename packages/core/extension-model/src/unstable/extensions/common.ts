@@ -245,10 +245,10 @@ export const EXTENSION_TYPE_TABLE = {
   "mcp-server": {
     plural: "mcps",
     manifestFile: "mcp.json",
-    label: "MCP Server",
-    pluralLabel: "MCP Servers",
-    sentenceLabel: "MCP server",
-    pluralSentenceLabel: "MCP servers",
+    label: "MCP Extension",
+    pluralLabel: "MCP Extensions",
+    sentenceLabel: "MCP extension",
+    pluralSentenceLabel: "MCP extensions",
     sourceDirectory: null,
     distribution: "registry",
     placement: "per-agent",
@@ -453,6 +453,15 @@ export const extensionTypeSentenceLabels: Readonly<Record<ExtensionType, string>
 
 export const extensionTypePluralSentenceLabels: Readonly<Record<ExtensionTypePlural, string>> =
   EffectRecord.map(tableByPlural, (row) => row.pluralSentenceLabel);
+
+/** Workspace actions address local connections, including those defined inline. */
+export const workspaceSubjectNoun = (type: ExtensionType) =>
+  type === "mcp-server"
+    ? { singular: "MCP connection", plural: "MCP connections" }
+    : {
+        singular: extensionTypeSentenceLabels[type],
+        plural: extensionTypePluralSentenceLabels[extensionTypeToPlural[type]],
+      };
 
 const EXTENSION_TYPE_PLURAL_PATTERN_SOURCE = extensionTypePluralSegments.join("|");
 

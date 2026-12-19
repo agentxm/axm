@@ -5,7 +5,7 @@
  * decides the words their routes share.
  *
  * The extension model's type table owns every name a type carries: the route
- * is its plural, the nouns are its sentence labels, and the selector flag is
+ * is its plural, the nouns name workspace subjects, and the selector flag is
  * its id. Only the article and the example name belong to the command line.
  */
 
@@ -16,8 +16,7 @@ import {
 } from "@agentxm/workspace-kernel/operations";
 
 import {
-  extensionTypePluralSentenceLabels,
-  extensionTypeSentenceLabels,
+  workspaceSubjectNoun,
   extensionTypeToPlural,
   type ExtensionTypePlural,
 } from "@agentxm/extension-model/unstable/extensions";
@@ -61,15 +60,16 @@ export const extensionTypePresentation = (
   type: InstallableExtensionType,
 ): ExtensionTypePresentation => {
   const route = extensionTypeToPlural[type];
-  const plural = extensionTypePluralSentenceLabels[route];
+  const noun = workspaceSubjectNoun(type);
   const { article, exampleName } = COMMAND_LINE_WORDS[type];
   return {
-    noun: { singular: extensionTypeSentenceLabels[type], plural, article },
+    noun: { ...noun, article },
     route,
     selectorFlag: type,
     exampleName,
     inspect: {
-      description: `Inspect installed ${plural}`,
+      description:
+        type === "mcp-server" ? `Inspect ${noun.plural}` : `Inspect installed ${noun.plural}`,
       invocation: { command: [route, "list"], arguments: [] },
     },
   };

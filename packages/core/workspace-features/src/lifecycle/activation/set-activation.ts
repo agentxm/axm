@@ -1,3 +1,7 @@
+import {
+  workspaceSubjectNoun,
+  type ExtensionType,
+} from "@agentxm/extension-model/unstable/extensions";
 import { instructionReadiness } from "../instruction-readiness.js";
 import type { PlanSources } from "@agentxm/workspace-kernel/planning";
 import { combineNativeLocationOutcomes } from "@agentxm/workspace-kernel/locations";
@@ -35,7 +39,6 @@ import * as Path from "effect/Path";
 import type * as Scope from "effect/Scope";
 import type { RegistryClientFactory } from "@agentxm/registry-client";
 
-import type { ExtensionType } from "@agentxm/extension-model/unstable/extensions";
 import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
 import {
   resolveInstalledIdentifierNameOrInput,
@@ -85,7 +88,6 @@ import {
 } from "@agentxm/workspace-kernel/projection";
 import {
   OperationJournal,
-  operationPresentation,
   ResolvePlanInteraction,
   type AgentOutputOperation,
   type JobStepArtifact,
@@ -243,7 +245,7 @@ export type ActivationRequirements =
 const PLAN_SUBJECT = {
   skill: "skill",
   subagent: "subagent",
-  "mcp-server": "MCP server",
+  "mcp-server": "MCP connection",
   rule: "rules",
   hook: "hooks",
   knowledge: "knowledge bundle",
@@ -258,7 +260,7 @@ const quotedSubject = (type: ExtensionType, name: string): string => {
     case "subagent":
       return `Subagent '${name}'`;
     case "mcp-server":
-      return `MCP server "${name}"`;
+      return `MCP connection "${name}"`;
     case "rule":
       return `rule "${name}"`;
     case "hook":
@@ -527,7 +529,7 @@ const settleLeaf = <R>(
       { kind: "activation", type: request.type, name, enabled: request.enabled },
     ]);
     yield* requireDecidableProposal(proposal, { type: request.type, name });
-    // Enabling an MCP server always re-projects it, so an agent whose native
+    // Enabling an MCP connection always re-projects it, so an agent whose native
     // entry drifted is brought back even when desired state already agrees.
     const reprojects = request.type === "mcp-server" && request.enabled;
     if (current.enabled === request.enabled && !reprojects) return alreadySettled(request, name);
@@ -1015,12 +1017,12 @@ const prepareActivationExecution = (candidate: SettledActivation) =>
               .join("\n")
           : candidate.connectionReview,
       ),
-      presentation: operationPresentation(
-        candidate.enabled
+      presentation: {
+        verb: candidate.enabled
           ? { imperative: "enable", past: "Enabled", gerund: "Enabling" }
           : { imperative: "disable", past: "Disabled", gerund: "Disabling" },
-        candidate.type,
-      ),
+        subject: workspaceSubjectNoun(candidate.type),
+      },
       jobs: [{ concurrency: 1, steps: [activationStep(candidate)] }],
       ...Option.match(candidate.realization.materialization, {
         onNone: () => ({}),

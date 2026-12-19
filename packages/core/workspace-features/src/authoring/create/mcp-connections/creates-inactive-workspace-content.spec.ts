@@ -17,7 +17,7 @@ import {
 
 export const specification = defineSpecification({
   requirement: "cli/mcps/new/creates-inactive-workspace-content",
-  title: "Creating an MCP server leaves the connection inactive",
+  title: "Creating an MCP extension leaves the connection inactive",
   statement:
     "For a free name, mcps new shall create an editable workspace manifest without an inferred distribution and a disabled declaration without modifying native configuration or claiming an existing native registration.",
   class: "functional",
@@ -33,7 +33,7 @@ export const specification = defineSpecification({
   openQuestions: [],
 });
 
-describe("Creating an MCP server", () => {
+describe("Creating an MCP extension", () => {
   const cleanups: Array<() => void> = [];
   afterEach(() => {
     for (const cleanup of cleanups.splice(0)) cleanup();

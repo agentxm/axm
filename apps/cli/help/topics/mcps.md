@@ -1,30 +1,21 @@
-# MCP servers
+# MCP connections
 
-Before distributing package-root files, read `axm help publish` for the
-Registry-only archive policy and effective preview.
+AXM writes each connection to the native settings of your configured agents.
+Your agent starts the local MCP server or connects to the remote service.
+Choose how to supply the connection based on what you have.
 
-An MCP server extension registers a Model Context Protocol server that your
-coding agents connect to for extra tools and resources. AXM tracks the server
-once and writes it into the native MCP config of every configured agent that
-can represent it, so you do not hand-maintain `.mcp.json`, `.cursor/mcp.json`,
-`.vscode/mcp.json`, and friends in parallel.
+- **A command or URL** — use `axm mcps add` to record an inline connection
+  in `axm.json`. To change it, edit `mcpServers.<name>.connection`, review
+  `axm sync --preview`, then run `axm sync`.
+- **An existing agent configuration** — use `axm mcps adopt --preview` to
+  review which connections AXM can manage inline. Use `axm mcps import` if
+  you want to create a reusable workspace extension instead.
+- **A package** — use `axm mcps install` to install an MCP extension and
+  configure a connection. Use `axm update` to update the supplying package.
 
-AXM manages the connection definition and its lifecycle, including command or
-URL, arguments, environment-variable references, headers, installation,
-projection, packaging, and publication. It does not implement or debug the MCP
-server software behind that connection.
-
-MCP server packages live in
-`./mcps/<name>/mcp.json`; acquired packages live under
-`./agent_extensions/registry.agentxm.ai/<@owner>/mcps/<name>`. This is the Registry case of
-the source-addressed retained-package scheme. Unlike skills and
-subagents, an MCP server has no `src/` body — the whole definition lives in the
-manifest.
-
-The governing standard for this extension type is the
-[Model Context Protocol](https://modelcontextprotocol.io). AXM stores server
-definitions in the protocol's own registry shape rather than an AXM-specific
-one, so a manifest stays portable across agents and registries.
+Run `axm mcps list` to see both inline and package-backed connections.
+Use `axm mcps show <name>` to see where to edit one and how it appears in
+your agents’ settings.
 
 ## Install a portable plugin connection
 
@@ -44,8 +35,8 @@ manifest is required. For duplicate names in a repository, select
 AXM retains the complete package unchanged and activates only selected
 connections. When an update advances a shared package, AXM reconciles all
 its connections. A missing file in that package affects every alias. See
-`axm help workspace-state` for recovery. Removing the last connection releases
-its package.
+`axm help workspace-state` for recovery. Removing a connection releases its package
+only when no other connection, Pack route or retained reference needs it.
 
 Supported portable connections declare `streamable-http` or `sse` explicitly.
 AXM preserves that transport and literal URL/header values, and reports a host
@@ -56,6 +47,14 @@ loaders and unknown plugin runtime components are not activated. Retaining
 those files does not claim runtime compatibility.
 
 ## Registry mcp.json
+
+An authored MCP extension stores its connection definition in
+`./mcps/<name>/mcp.json`. The manifest uses the
+[Model Context Protocol](https://modelcontextprotocol.io) registry shape.
+There is no `src/` directory. AXM keeps acquired Registry packages under
+`./agent_extensions/registry.agentxm.ai/<@owner>/mcps/<name>`.
+Before distributing package-root files, read `axm help publish` for the
+Registry-only archive policy and effective preview.
 
 [`mcp.json`](https://axm.sh/schemas/mcp.schema.json)
 
@@ -96,10 +95,11 @@ which holds the actual transports:
 
 ## Installing and managing
 
-Installed-state commands accept `--scope project` (default) or `--scope user`.
+Connection commands accept `--scope project` (default) or `--scope user`.
 Package creation and conversion use the project workspace.
 
-- `axm mcps install @owner/mcps/<name>` — install a Registry MCP server.
+- `axm mcps install @owner/mcps/<name>` — install a Registry MCP extension
+  and configure a connection.
   Use `--as <local-name>` for another connection to the same package. Select
   one distribution with `--distribution <id>` when the manifest offers several;
   a single candidate can be selected automatically by install. Sync never
@@ -123,29 +123,34 @@ Package creation and conversion use the project workspace.
   compose with either connection form, but excludes an Authorization header.
 - `axm mcps adopt --preview` — inspect native entries, fingerprints,
   desired declarations, configured readers, planned writes and blockers.
-  Apply records the entire selected batch atomically without stamping native entries. Any selected blocker
+  Apply records the selected connections inline in `axm.json` as one atomic
+  change without stamping native entries. Any selected blocker
   refuses the batch; repeat `--name <entry>` to select an explicit subset.
   Unsupported native fields and literal credentials remain untouched.
-- `axm mcps import <name> <extension>` — convert one named native MCP server
-  into a project-workspace package, disabled unless `--enable` is supplied.
-  The selected name must resolve to exactly one losslessly representable
-  server. `--preview` describes the conversion without changing any files.
-- `axm mcps update` — advance configured servers to an eligible Registry resolution or
-  the current selected Git/local source. Pass local names or globs to select connections,
-  or `--source @owner/mcps/<name>` to select an exact source. Every selected
-  connection that shares a source advances together.
-- `axm mcps list` — show connection names, sources and accepted resolutions.
+- `axm mcps import <name> <extension>` — convert one named native connection
+  into a workspace MCP extension, disabled unless `--enable` is supplied.
+  The name must identify one connection the package can represent losslessly.
+  `--preview` describes the conversion without changing any files.
+- `axm mcps update` — update the extensions that supply connections. Select by
+  local name, glob or exact source (`--source @owner/mcps/<name>`). Updating a
+  package updates all connections that share it. General updates, globs and
+  reinstalls exclude inline connections. If you name one explicitly, for
+  example `axm mcps update linear`, AXM explains how to edit and sync it.
+  That connection has no package to update or reinstall, so the command
+  succeeds without changing it.
+- `axm mcps list` — show connection names, sources and any accepted resolutions.
   A shared file lists its configured readers separately from direct observations.
   List skips comparing agent settings. `axm mcps show <name> --agent <agent>`
   checks the native entry even when disabled. It reports configuration validity,
   whether the entry matches, and any steps to complete in the host. Runtime
   availability and authentication remain unverified. Inspection never executes a host, retrieves
   credentials, starts OAuth or contacts an MCP endpoint.
-- `axm mcps enable <name>` / `axm mcps disable <name>` — keep a server installed
-  while toggling whether AXM materializes it.
+- `axm mcps enable <name>` / `axm mcps disable <name>` — change whether the
+  connection is active while keeping its declaration.
 - `axm mcps uninstall <local-name>` — remove one connection and its exact named
-  entries from configured agents in the selected scope. Shared package content and resolution remain until their last
-  connection or Pack route is removed.
+  entries from configured agents in the selected scope. Shared package
+  content and resolution remain while another connection or Pack route
+  needs them.
 
 Authoring commands mirror the other extension types:
 
@@ -165,9 +170,8 @@ Authoring commands mirror the other extension types:
 
 ## Materialization
 
-MCP servers are not symlinked like skills. `axm sync` and the `axm mcps`
-commands write each server into the configured agents' native MCP config files
-under that agent's servers key:
+`axm sync` writes each active connection into the agent’s native MCP
+configuration. The file and key depend on the agent.
 
 - **Antigravity App and CLI** — project `.agents/mcp_config.json`, user
   `~/.gemini/config/mcp_config.json`, key `mcpServers`. Selecting both agents
@@ -204,16 +208,15 @@ If an Antigravity entry uses native options such as tool filters, timeouts or
 OAuth settings, keep it under a separate name. AXM refuses to replace or
 remove an entry when it cannot retain those options.
 
-Every configured agent whose transport and
-config capability can represent the server receives it; there is no per-server
-agent list. A configured agent that cannot represent the transport or secret
+Every configured agent that supports the connection receives it.
+Connections have no separate agent list. A configured agent that cannot represent the transport or secret
 reference is reported as unsupported with an explicit reason. A missing required input
 blocks the agent output. Neither case is silently
 skipped.
 
 Some agents share one native config file. AXM writes one entry that every
-sharing agent reads; a genuine dialect conflict between sharing agents blocks
-the server with an explicit reason. Removing or renaming a declaration,
+sharing agent reads. Conflicting dialect requirements block the connection
+with an explicit reason. Removing or renaming a declaration,
 removing an agent, or losing a Pack route retains native entries and does not
 prove execution stopped. Use explicit `mcps disable` or `mcps uninstall` while
 the declaration exists to withdraw its exact key from configured agents. After
@@ -224,11 +227,11 @@ code. Projection capability and actual host connection state are separate checks
 
 ## Settings and lockfile
 
-Installed servers are tracked in `axm.json` under `mcpServers`, with
-shared resolution state in `axm.lock` as `[[mcp]]` rows identified by package
-and declared name. Local connection names stay in `axm.json`, and the lockfile
-does not persist which agents received materialized configuration. Each entry
-declares a `source` with a persisted `distribution`, or an inline `connection`:
+`axm.json` stores local connection names under `mcpServers`. In this example,
+`database` uses a Registry extension, `linear` is inline, and `service` uses a
+disabled workspace extension. Only the acquired extension needs an accepted
+resolution in `axm.lock`. Its `[[mcp]]` row identifies the package and declared
+name. Local aliases and agent observations stay out of the lockfile.
 
 ```json
 {
@@ -301,7 +304,7 @@ headers and secret arguments. Explicit native OAuth cannot coexist with an
 Authorization header. The native host owns environment availability, login,
 tokens, helpers and consent. Omitted auth retains host defaults.
 
-After installation use `axm mcps show <local-name>` for the next step. For
+After configuring a connection, use `axm mcps show <local-name>` for the next step. For
 example, if the local name is `design` and sign-in is needed, run
 `codex mcp login design` in Codex CLI or open `/mcp` in Claude Code and select
 `design`. A matching file does not establish sign-in or tool access.
@@ -315,7 +318,7 @@ native-host authentication are separate and must be retained as needed.
 
 ## Recommended packs
 
-Name the pack(s) your server ships with in `mcp.json` `recommendedPacks`,
+Name the packs your MCP extension ships with in `mcp.json` `recommendedPacks`,
 using the bare pack reference — no version range:
 
 ```json
@@ -324,17 +327,17 @@ using the bare pack reference — no version range:
 }
 ```
 
-When a pack lists this server as a dependency and the server lists that pack as
+When a pack lists this extension as a dependency and the extension lists that pack as
 recommended, the registry marks both sides of the relationship **official**.
-Keep the MCP server self-contained. `recommendedPacks` does not install the pack
-or its members. If the server requires another extension, name that sibling by
+Keep the MCP extension self-contained. `recommendedPacks` does not install the pack
+or its members. If the MCP extension requires another extension, name that sibling by
 its extension identity and let the agent resolve it through its own discovery —
 never by file path. See `axm help packs` for pack composition.
 
 ## Where to go next
 
-- `axm mcps --help` — full MCP server subcommand surface
+- `axm mcps --help` — all MCP connection and package commands
 - `axm help mcp-schema` — raw `mcp.json` JSON Schema
-- `axm help settings` — workspace state, `mcpServers`, and `mcpServersConfig`
-- `axm help workspace-state` — packaged and inline MCP observation semantics
-- `axm help packs` — bundling MCP server extensions with extension packs
+- `axm help settings` — workspace state and `mcpServers`
+- `axm help workspace-state` — observing agent configuration
+- `axm help packs` — bundling MCP extensions with extension packs

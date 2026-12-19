@@ -10,9 +10,9 @@ import { runInlineMcpAdd } from "./test-helpers.js";
 
 export const specification = defineSpecification({
   requirement: "cli/mcps/add/records-and-realizes-inline-configuration",
-  title: "Adding an inline MCP server records it as authored configuration and realizes it",
+  title: "Adding an inline MCP connection records it as authored configuration and realizes it",
   statement:
-    "When an inline MCP server is added by command or url, AXM shall record it in axm.json as authored configuration, realize it in the native configuration of configured agents that can represent it, and report the applied change.",
+    "When an inline MCP connection is added by command or url, AXM shall record it in axm.json as authored configuration, realize it in the native configuration of configured agents that can represent it, and report the applied change.",
   class: "functional",
   role: "experience",
   goals: ["workspace-intent-fidelity", "agent-interoperability"],
@@ -81,7 +81,7 @@ const inlineAddRows: ReadonlyArray<InlineAddRow> = [
   },
 ];
 
-describe("Add an inline MCP server", () => {
+describe("Add an inline MCP connection", () => {
   const cleanups: Array<() => void> = [];
   afterEach(() => {
     for (const cleanup of cleanups.splice(0)) {
@@ -119,7 +119,7 @@ describe("Add an inline MCP server", () => {
             });
             expect(outcome).toMatchObject({
               outcome: "applied",
-              operationResult: { name: "Add MCP server" },
+              operationResult: { name: "Add MCP connection" },
             });
             expect(
               "operationResult" in outcome

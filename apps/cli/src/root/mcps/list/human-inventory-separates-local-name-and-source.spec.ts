@@ -16,7 +16,7 @@ export const specification = defineSpecification({
   requirement: "cli/mcps/list/human-inventory-separates-local-name-and-source",
   title: "The human MCP inventory shows local name and source as separate columns",
   statement:
-    "When MCP servers are listed in human output, AXM shall present each connection's local name, its source, and its resolved version as separate columns, so that connections sharing one source remain individually identifiable.",
+    "When listing MCP connections, AXM shall count each local name once and present local names, sources and available package versions as separate columns so connections sharing one source remain individually identifiable.",
   class: "functional",
   role: "experience",
   goals: ["workspace-intent-fidelity", "actionable-diagnostics"],
@@ -69,6 +69,7 @@ describe("List locally named MCP connections for a person", () => {
       yield* handleList().pipe(Effect.provide(workspace.layer));
 
       const text = rendered(workspace.rendererState);
+      expect(text).toContain("2 MCP connections");
       expect(text).toMatch(/Local name.*Source.*Version/u);
       expect(text).toContain("Agent configuration not checked");
       expect(text).toContain(".mcp.json");

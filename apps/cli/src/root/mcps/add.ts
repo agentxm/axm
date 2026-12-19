@@ -33,7 +33,7 @@ export interface McpsAddArgs {
   readonly preview: boolean;
 }
 
-const PLAN_NAME = "Add MCP server";
+const PLAN_NAME = "Add MCP connection";
 
 export const handleMcpsAdd = (args: McpsAddArgs) =>
   withOperationLifecycle(
@@ -84,7 +84,7 @@ const handleMcpsAddBody = Effect.fn("Mcps.add")(function* (args: McpsAddArgs) {
 });
 
 const addConfig = {
-  name: Argument.String("name").pipe(Param.withDescription("Name of the MCP server to add")),
+  name: Argument.String("name").pipe(Param.withDescription("Name of the MCP connection to add")),
   scope: scopeFlag,
   connection: Flag.String("connection").pipe(
     Flag.optional,
@@ -137,16 +137,16 @@ export const addCommand = Command.make("add", addConfig, ({ scope, ...args }) =>
 ).pipe(
   withArgvTracking(addConfig),
   withCommandCapabilities(previewableCapabilities("workspace")),
-  Command.withDescription("Add an inline MCP server"),
+  Command.withDescription("Define an MCP connection directly in axm.json"),
   Command.withExamples([
     {
       command:
         "axm mcps add linear --command npx --arg=-y --arg=linear-mcp-server --env LINEAR_API_KEY",
-      description: "Add an inline stdio MCP server",
+      description: "Add an inline stdio MCP connection",
     },
     {
       command: "axm mcps add service --url https://example.com/mcp --native-oauth",
-      description: "Add an inline remote MCP server",
+      description: "Add an inline remote MCP connection",
     },
   ]),
 );

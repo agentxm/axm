@@ -26,6 +26,27 @@ export const extensionTitle = (type: string | undefined, ref: string): ReadonlyA
 
 export type InventoryItem = ExtensionInventoryDocument["items"][number];
 
+/** Count local connections once per name, even when several names share a package. */
+export const inventoryCounts = (
+  subjects: ReadonlyArray<{ readonly type: string; readonly name: string }>,
+  inline: ReadonlySet<string>,
+): ReadonlyArray<string> => {
+  const connections = subjects.filter((subject) => subject.type === "mcp-server");
+  const extensions = subjects.length - connections.length;
+  const configuredInline = connections.filter(({ name }) => inline.has(name)).length;
+  return [
+    ...(extensions > 0 || connections.length === 0 ? [count(extensions, "extension")] : []),
+    ...(connections.length > 0
+      ? [
+          count(
+            connections.length,
+            configuredInline === connections.length ? "inline MCP connection" : "MCP connection",
+          ),
+        ]
+      : []),
+  ];
+};
+
 export const inventoryAgentNames = (ids: ReadonlyArray<string>) =>
   list(ids.map(agentDisplayName)) || ABSENT;
 

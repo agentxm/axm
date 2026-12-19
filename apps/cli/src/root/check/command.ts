@@ -107,16 +107,19 @@ export const makeLocalCheckCommand = (type?: InstallableExtensionType) => {
     ),
     Command.withExamples([
       {
-        command: `axm ${[...route, "check", "review"].join(" ")} --json`,
-        description: "Check a local extension and its contributors",
+        command: `axm ${[...route, "check", type === "mcp-server" ? "context" : "review"].join(" ")} --json`,
+        description:
+          type === "mcp-server"
+            ? "Check an MCP connection and its contributors"
+            : "Check a local extension and its contributors",
       },
       {
         command: `axm ${[...route, "check"].join(" ")} --all --checks lint --strict`,
         description: "Run local lint checks and fail on warnings",
       },
       {
-        command: `axm ${[...route, "check"].join(" ")} --path AGENTS.md --json`,
-        description: "Check extensions that manage this path",
+        command: `axm ${[...route, "check"].join(" ")} --path ${type === "mcp-server" ? ".mcp.json" : "AGENTS.md"} --json`,
+        description: "Check what AXM manages at this path",
       },
     ]),
   );

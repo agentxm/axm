@@ -53,7 +53,7 @@ export const handleList = Effect.fn("List.handle")(function* (args: ListHandlerA
     agents: [...new Set(args.agents)],
   };
   const document = yield* withLiveOperation(
-    { name: "List extensions", mode: "query" },
+    { name: "List extensions and MCP connections", mode: "query" },
     observeUnit(
       {
         id: filter === "all" ? "inventory" : "assessment",
@@ -77,9 +77,11 @@ export const handleList = Effect.fn("List.handle")(function* (args: ListHandlerA
 
 const listConfig = {
   scope: scopeFlag,
-  agent: inventoryAgentFlag("extensions"),
+  agent: inventoryAgentFlag("entries"),
   byPack: Flag.Boolean("by-pack").pipe(
-    Param.withDescription("Group extensions by pack and list direct installs separately"),
+    Param.withDescription(
+      "Group by pack, with separate groups for direct installs and inline MCP connections",
+    ),
     Param.withDefault(false),
   ),
   type: Flag.Literals("type", [...installableExtensionTypes]).pipe(
@@ -113,8 +115,8 @@ export const listCommand = Command.make(
 ).pipe(
   withArgvTracking(listConfig),
   withCommandCapabilities(readOnlyCapabilities()),
-  Command.withDescription("List extensions across all types"),
-  Command.withShortDescription("List installed extensions"),
+  Command.withDescription("List local extensions and MCP connections"),
+  Command.withShortDescription("List extensions and MCP connections"),
   Command.withExamples([
     { command: "axm list", description: "List the local project inventory" },
     { command: "axm list --by-pack", description: "See which extensions each pack contributes" },
@@ -130,6 +132,9 @@ export const listCommand = Command.make(
       command: "axm list --deprecated --archived",
       description: "Find deprecated or archived extensions",
     },
-    { command: "axm list --scope user", description: "List user-level extensions" },
+    {
+      command: "axm list --scope user",
+      description: "List user-level extensions and MCP connections",
+    },
   ]),
 );

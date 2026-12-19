@@ -1,4 +1,5 @@
-10 extensions · All enabled
+9 extensions · 1 MCP connection · All
+enabled
 Configured for Claude Code and Codex
 
 Knowledge (1)
@@ -49,7 +50,7 @@ Hook extensions (1)
      Management  via review-kit
      Version     1.0.0
 
-MCP Servers (1)
+MCP connections (1)
 
      mcps/github
      Management  direct

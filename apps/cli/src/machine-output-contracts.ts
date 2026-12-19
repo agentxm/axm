@@ -320,7 +320,7 @@ const inventoryFamily = defineResultFamily({
   id: "extension-inventory",
   assessment: queryAssessment,
   liveness: "progress",
-  rationale: "Lists matching extensions and their current workspace state.",
+  rationale: "Lists matching entries and their current workspace state.",
 });
 
 const localCheckFamily = defineResultFamily({
@@ -350,7 +350,7 @@ const extensionShowFamily = defineResultFamily({
   assessment: queryAssessment,
   liveness: "progress",
   rationale:
-    "Shows ownership, where to edit, why an extension is retained and what AXM could inspect.",
+    "Shows ownership, where to edit, why each entry is retained and what AXM could inspect.",
 });
 
 const subagentShowFamily: StructuredResultFamily = {
@@ -450,7 +450,7 @@ const extensionListFamily = defineResultFamily({
   id: "extension-list",
   assessment: queryAssessment,
   liveness: "progress",
-  rationale: "Lists installed extensions and their state. Remote filters can contact the registry.",
+  rationale: "Lists extensions and MCP connections. Remote filters can contact the registry.",
 });
 
 const instructionsFamily = defineResultFamily({

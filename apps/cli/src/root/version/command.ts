@@ -142,7 +142,7 @@ export const versionCommand = Command.make(
     },
     {
       command: "axm version @acme/mcps/my-server minor",
-      description: "Bump an MCP server's minor version",
+      description: "Bump an MCP extension's minor version",
     },
     {
       command: "axm version @acme/packs/frontend-tools 1.2.3",

@@ -51,7 +51,7 @@ export interface MinimalPackageOptions {
 
 const typeNoun: Record<ExtensionType, string> = {
   skill: "skill",
-  "mcp-server": "MCP server",
+  "mcp-server": "MCP extension",
   subagent: "subagent",
   rule: "rule",
   hook: "hook",

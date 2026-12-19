@@ -27,7 +27,7 @@ export const specification = defineSpecification({
   requirement: "cli/uninstall/preview-is-pure",
   title: "Uninstall preview describes the removal without changing any state",
   statement:
-    "When an uninstall of any extension type runs in preview mode, it shall not change settings, the lockfile, canonical content, or agent projections; when the request names a desired extension and passes the applicable checks, it shall report the removal it would apply with a previewed outcome; and when it names a target the workspace does not desire, it shall withdraw nothing and still change nothing, settling as a no-op with no unit for a skill, subagent, rule, hook extension, Knowledge bundle, or Pack and as a previewed unit that declares no removal for an MCP server.",
+    "When an uninstall of any extension type runs in preview mode, it shall not change settings, the lockfile, canonical content, or agent projections; when the request names a desired extension and passes the applicable checks, it shall report the removal it would apply with a previewed outcome; and when it names a target the workspace does not desire, it shall withdraw nothing and still change nothing, settling as a no-op with no unit for a skill, subagent, rule, hook extension, Knowledge bundle, or Pack and as a previewed unit that declares no removal for an MCP connection.",
   class: "functional",
   role: "experience",
   goals: ["safe-repetition", "workspace-intent-fidelity"],
@@ -64,7 +64,7 @@ export const specification = defineSpecification({
     },
   ],
   openQuestions: [
-    "Whether previewing the removal of a target the workspace does not desire should settle as a no-op for every type, rather than as a previewed unit for an MCP server, is undecided; the example table records the split as it stands.",
+    "Whether previewing the removal of a target the workspace does not desire should settle as a no-op for every type, rather than as a previewed unit for an MCP connection, is undecided; the example table records the split as it stands.",
   ],
 });
 
@@ -88,7 +88,7 @@ interface UninstallRow {
   /**
    * A selector of this type the workspace does not desire, and what previewing
    * its removal reports. The report differs by type today — six settle as a
-   * no-op with no unit at all, while an MCP server settles a ready unit that
+   * no-op with no unit at all, while an MCP connection settles a ready unit that
    * withdraws nothing — so each row carries its own expectation rather than
    * one shared sentence hiding the difference.
    */
@@ -142,7 +142,7 @@ const rows: ReadonlyArray<UninstallRow> = [
     absent: { selector: "absent-bundle", reports: "nothing-at-all" },
   },
   {
-    label: "MCP server",
+    label: "MCP connection",
     type: "mcp-server",
     source: ({ registry }) => {
       registry.writeMcp(NAME, [{ version: "1.0.0" }]);

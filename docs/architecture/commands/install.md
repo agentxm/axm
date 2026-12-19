@@ -37,8 +37,10 @@ acquisition, approval, or write. Otherwise
 governs the accepted tree. A different constraint explicitly authorizes
 changing that durable choice.
 
-Inline MCP definitions are authoritative configuration and have no external
-source to acquire. Sync reconciles their managed outputs.
+`mcps install` installs an MCP extension and configures a local connection.
+`mcps add` and `mcps adopt` record inline connections directly in
+`axm.json` without acquiring a package. [Sync](sync.md) reconciles their
+managed outputs.
 
 ## Non-responsibilities
 

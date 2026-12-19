@@ -12,11 +12,12 @@ publishing have their own sign-in steps.
 
 <!-- axm:extension-type-list -->
 
-AXM manages skills, MCP servers, subagents, rules, hook extensions, knowledge bundles, and packs.
+AXM manages skills, MCP extensions, subagents, rules, hook extensions, knowledge bundles, and packs.
 
 <!-- /axm:extension-type-list -->
 
-A workspace is the project (or user) directory whose extensions AXM tracks.
+A workspace is the project or user directory where AXM manages extensions
+and settings, including inline MCP connections.
 
 ## Choose the workspace
 
@@ -110,7 +111,7 @@ selected agent. Each `result.scopeSupport[*].outcomes[*]` row has a stable
 - `refused` — the agent has a native surface, but AXM has not modeled a safe
   target for the selected scope.
 
-Skills, MCP servers, subagents, and hooks report per-agent outcomes. Rules also
+Skills, MCP connections, subagents, and hooks report per-agent outcomes. Rules also
 report per-agent instruction-file projection alongside their workspace-owned
 package outcome. Knowledge bundles and packs report workspace/container
 outcomes. Preview and apply derive this matrix from the same selected agents and

@@ -47,7 +47,7 @@ export const specification = defineSpecification({
   requirement: "cli/mcps/install/local-connection-names-share-source-resolution",
   title: "One registry MCP source supports multiple independently named local connections",
   statement:
-    "Installing a Registry, Git, or local-path MCP server under a local name with --as shall add one connection per name, sharing one accepted resolution per source, and shall use each local name verbatim as the agent-native key; updating or reinstalling any of those connections shall match its own accepted source rather than conflict with it.",
+    "Installing a Registry, Git, or local-path MCP extension under a local name with --as shall add one connection per name, sharing one accepted resolution per source, and shall use each local name verbatim as the agent-native key; updating or reinstalling any of those connections shall match its own accepted source rather than conflict with it.",
   class: "functional",
   role: "experience",
   goals: ["extension-adoption", "workspace-intent-fidelity", "agent-interoperability"],
@@ -324,7 +324,7 @@ describe("Install locally named MCP connections", () => {
       version: "1.0.0",
       server: {
         name: "ai.agentxm.spec/context",
-        description: "The context MCP server.",
+        description: "The context MCP extension.",
         version: "1.0.0",
         packages: [
           {

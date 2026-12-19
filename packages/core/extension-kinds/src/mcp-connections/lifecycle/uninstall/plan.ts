@@ -101,7 +101,9 @@ export const planMcpServerUninstall: (
             targets: unchanged
               ? []
               : [
-                  { path: lockfileDisplayPath(location.scope), change: "updated" },
+                  ...(lockEntry === undefined
+                    ? []
+                    : [{ path: lockfileDisplayPath(location.scope), change: "updated" as const }]),
                   { path: settingsDisplayPath(location.scope), change: "updated" },
                   ...(sourceTarget === undefined ? [] : [sourceTarget]),
                 ],
@@ -113,9 +115,9 @@ export const planMcpServerUninstall: (
 
   return {
     _tag: "Plan",
-    name: "Uninstall MCP server",
+    name: "Remove MCP connection",
     description: Option.some(
-      `Uninstall MCP server ${intent.targets.map((target) => target.name).join(", ")}`,
+      `Remove MCP connection ${intent.targets.map((target) => target.name).join(", ")}`,
     ),
     jobs: [{ concurrency: 1, steps }],
   } satisfies Plan<InstallStepRequirements>;

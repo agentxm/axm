@@ -113,7 +113,7 @@ content unchanged. Supplying a version range for a pack-only member is blocked;
 edit the authored pack constraint with `axm packs add`, or update a published
 owner pack with `axm update @owner/packs/name`.
 
-Configured Packs expand desired state across skills, MCP servers,
+Configured Packs expand desired state across skills, MCP extensions,
 subagents, rules, hooks, and knowledge bundles. Authored Packs use their current
 manifest; acquired Packs use their matching accepted dependency declaration. AXM
 keeps owner, type, locator, and constraints when combining direct and pack

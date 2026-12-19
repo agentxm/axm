@@ -16,11 +16,6 @@ Would install 2 and update 4 extensions
  ~   └ skills/prune
        0.2.2 → 0.3.0, update
  =   2 unchanged  --verbose to list
- ●   3 extensions not updated
-     (mcps/betterstack, mcps/linear,
-     mcps/planetscale): set up directly
-     in axm.json, so there is no package
-     to update
 
 Next
      axm update

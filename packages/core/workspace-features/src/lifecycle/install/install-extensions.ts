@@ -416,7 +416,7 @@ const openTypeChoice = (
             if (Option.isSome(request.localName) && selected.length > 1) {
               return yield* installRefused({
                 category: "usage",
-                detail: "--as can only be used when installing one MCP server",
+                detail: "--as can only be used when installing one MCP extension",
               });
             }
             const selectedRegistry = yield* resolveSelected(selected);
@@ -866,8 +866,8 @@ const selectInstallExtensions: (
     ) {
       return yield* installRefused({
         category: "usage",
-        detail: "--as and --env are only valid when installing MCP servers",
-        recover: "Select MCP servers with --mcp-server, or use an @owner/mcps/name source",
+        detail: "--as and --env are only valid when installing MCP extensions",
+        recover: "Select MCP extensions with --mcp-server, or use an @owner/mcps/name source",
       });
     }
 

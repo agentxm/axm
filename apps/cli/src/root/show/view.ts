@@ -191,13 +191,13 @@ const inspectionConditions = (result: LocalInspectionDocument): ReadonlyArray<Fo
 export const localInspectionDoc = (result: LocalInspectionDocument, detailed = false): Lines => {
   const next = suggestionsDoc(
     [...new Set(result.requests.flatMap((request) => request.navigation ?? []))].map((cmd) => ({
-      description: "List local extensions",
+      description: "List local inventory",
       cmd,
     })),
   );
   const conditions = inspectionConditions(result);
   if (result.items.length === 0 && conditions.length === 0 && result.coverage.state === "complete")
-    return [...emptyDoc({ statement: "No local extensions found" }), ...next];
+    return [...emptyDoc({ statement: "No local extensions or MCP connections found" }), ...next];
   return [
     ...conditions,
     ...(result.coverage.state === "complete"
@@ -225,11 +225,13 @@ const sourceValue = (item: Subject): Text => {
 
 const stateDetails = (item: Subject): Lines =>
   fieldsDoc(item, [
-    { label: "Local name", value: (value) => value.identity.name },
+    ...(item.mcp === undefined ? [{ label: "Local name", value: () => item.identity.name }] : []),
     {
       label: "Type",
       value: ({ identity: { type } }) =>
-        type === undefined ? "unmanaged" : [extensionLabel(type, type)],
+        type === undefined
+          ? "unmanaged"
+          : [extensionLabel(type, type === "mcp-server" ? "MCP connection" : type)],
     },
     { label: "Source type", value: (value) => value.identity.source.authority },
     {
@@ -243,24 +245,31 @@ const stateDetails = (item: Subject): Lines =>
         return origins.length === 0 ? "yes" : list(origins);
       },
     },
-    {
-      label: "Lockfile entry",
-      value: (value) =>
-        `${value.accepted.state.replaceAll("-", " ")}${value.accepted.version === undefined ? "" : ` (${value.accepted.version})`}`,
-    },
-    {
-      label: "Local files",
-      value: (value) =>
-        `${value.observed.state.replaceAll("-", " ")}${value.observed.path === undefined ? "" : `: ${value.observed.path}`}`,
-    },
-
+    ...(item.identity.source.authority === "inline"
+      ? []
+      : [
+          {
+            label: "Lockfile entry",
+            value: (value: Subject) =>
+              `${value.accepted.state.replaceAll("-", " ")}${value.accepted.version === undefined ? "" : ` (${value.accepted.version})`}`,
+          },
+          {
+            label: "Local files",
+            value: (value: Subject) =>
+              `${value.observed.state.replaceAll("-", " ")}${value.observed.path === undefined ? "" : `: ${value.observed.path}`}`,
+          },
+        ]),
     {
       label: "Coverage",
       value: (value) =>
         [
           { label: "Configuration", coverage: value.desired.coverage },
-          { label: "Lockfile entry", coverage: value.accepted.coverage },
-          { label: "Local files", coverage: value.observed.coverage },
+          ...(value.identity.source.authority === "inline"
+            ? []
+            : [
+                { label: "Lockfile entry", coverage: value.accepted.coverage },
+                { label: "Local files", coverage: value.observed.coverage },
+              ]),
           { label: "Reasons to keep", coverage: value.retention.coverage },
         ]
           .map(
@@ -305,20 +314,25 @@ const localInspectionGroups = (result: LocalInspectionDocument, detailed: boolea
   ...result.items.map((item) =>
     group(extensionTitle(item.identity.type, item.identity.fqn ?? item.identity.name), [
       ...fieldsDoc(item, [
-        {
-          label: "Local content",
-          value: ({ observed, accepted }) =>
-            [
-              observed.state.replaceAll("-", " "),
-              ...(observed.manifestVersion === undefined
-                ? []
-                : [`version ${observed.manifestVersion}`]),
-              ...(observed.drift === "detected" ? ["local changes detected"] : []),
-              ...(accepted.version === undefined || accepted.version === observed.manifestVersion
-                ? []
-                : [`expected version ${accepted.version}`]),
-            ].join(", "),
-        },
+        ...(item.identity.source.authority === "inline"
+          ? []
+          : [
+              {
+                label: "Local content",
+                value: ({ observed, accepted }: Subject) =>
+                  [
+                    observed.state.replaceAll("-", " "),
+                    ...(observed.manifestVersion === undefined
+                      ? []
+                      : [`version ${observed.manifestVersion}`]),
+                    ...(observed.drift === "detected" ? ["local changes detected"] : []),
+                    ...(accepted.version === undefined ||
+                    accepted.version === observed.manifestVersion
+                      ? []
+                      : [`expected version ${accepted.version}`]),
+                  ].join(", "),
+              },
+            ]),
         {
           label: "Kept because",
           value: (value) =>
@@ -361,7 +375,7 @@ const localInspectionGroups = (result: LocalInspectionDocument, detailed: boolea
               title: "Found in multiple locations",
               body: item.duplicateDiscoveries.map(
                 (duplicate) =>
-                  `${agentDisplayName(duplicate.agentId)} finds this extension in ${count(duplicate.nativeLocationRefs.length, "location")}`,
+                  `${agentDisplayName(duplicate.agentId)} finds this ${item.identity.type === "mcp-server" ? "connection" : "extension"} in ${count(duplicate.nativeLocationRefs.length, "location")}`,
               ),
             }),
           ]),
@@ -388,7 +402,14 @@ const localInspectionGroups = (result: LocalInspectionDocument, detailed: boolea
                       : "disabled",
               },
               { label: "Authentication", value: (mcp) => mcp.authentication ?? "Not established" },
-              { label: "Source version locked", value: (mcp) => String(mcp.sourceVersionLocked) },
+              ...(item.mcp.sourceVersionLocked === undefined
+                ? []
+                : [
+                    {
+                      label: "Source version locked",
+                      value: () => String(item.mcp?.sourceVersionLocked),
+                    },
+                  ]),
               {
                 label: "Runtime artifact pinned",
                 value: (mcp) =>
@@ -396,7 +417,9 @@ const localInspectionGroups = (result: LocalInspectionDocument, detailed: boolea
                     ? "not established"
                     : String(mcp.runtimeArtifactPinned),
               },
-              { label: "Working directory", value: (mcp) => mcp.cwd },
+              ...(item.mcp.cwd === "not-applicable"
+                ? []
+                : [{ label: "Working directory", value: () => item.mcp?.cwd ?? ABSENT }]),
             ]),
             ...tableDoc(item.mcp.distributions, [
               { header: "Distribution", role: "name", value: (distribution) => distribution.id },

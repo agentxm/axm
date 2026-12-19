@@ -54,13 +54,13 @@ resolution, publish content, claim file artifacts without ownership evidence, or
 workspace-authored inventory merely because it is not desired. It does not
 choose between conflicting explicit choices.
 
-Sync realizes configured agents, instruction-file behavior, and inline MCP
-definitions without inventing extension archives, canonical copies, or lock
-rows. It does not add detected agents, enable instruction management, choose a
+Sync realizes configured agents, instruction-file behavior and inline MCP
+connections. For an inline connection, sync reads the command or URL
+directly from `axm.json` and reconciles the named native entry. This requires
+no source resolution, canonical package or lock row.
+
+Sync does not add detected agents, enable instruction management, choose a
 different canonical instruction file, or activate a disabled contributor.
-Inline MCP definitions are sync-owned reconciliation inputs: their command or
-URL transport is projected directly from workspace configuration without a
-source-resolution step.
 
 ## Accepted resolution and source availability
 

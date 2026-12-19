@@ -30,13 +30,14 @@ specifications, never in these records.
 - [Official AXM skill is opt-in](official-axm-skill-is-opt-in.md) — workspaces
   declare the official skill directly or through a Pack before compatibility
   applies; undeclared absence remains informational
-- [CLI output view model and terminal ownership](cli-output-view-model-and-terminal-ownership.md) — Feature-owned human views and schema-backed machine output, amended to use Effect CLI and Stdio.
+- [CLI output view model and terminal ownership](cli-output-view-model-and-terminal-ownership.md) —
+  feature-owned lazy views with shared result shapes and grammar print ordinary
+  scrollback lines; Effect owns terminal mechanics and prompts; machine output
+  stays an independent schema-backed projection
 - [CLI vocabulary and machine contracts](cli-vocabulary-and-machine-contracts.md) —
   shared language follows input roles and state ownership, with common parameter
   metadata, published schema families, and explicit exceptions
 - [CLI live-event contract](cli-live-event-contract.md) — Long-running AXM operations publish one schema-backed lifecycle event stream that the human progress observer, the machine event writer, and telemetry consume independently.
-- [CLI ledger grammar and Effect CLI prompts](cli-ledger-grammar-and-effect-cli-prompts.md) — Effect CLI owns prompts and help. One transient activity line and width-aware results preserve scrollback. The original application-owned interaction model is superseded.
-- [CLI result shapes and one grammar](cli-result-shapes-and-one-grammar.md) — Shared wording, predictable result shapes and pure feature views, amended to use ordinary lines and Effect prompts.
 - [MCP local names are connection identity, not source identity](mcp-local-connection-identity.md) —
   MCP local names identify connections and native projections, while source
   authority and published package identity define shared resolution.

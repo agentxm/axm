@@ -6,8 +6,6 @@ depends-on:
   - ./output.md
   - ../decisions/cli-output-view-model-and-terminal-ownership.md
   - ../decisions/cli-live-event-contract.md
-  - ../decisions/cli-ledger-grammar-and-effect-cli-prompts.md
-  - ../decisions/cli-result-shapes-and-one-grammar.md
 ---
 
 # Terminal design

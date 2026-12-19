@@ -1,3 +1,13 @@
+## 0.57.0 (2026-12-19)
+
+### ⚠️ Breaking Changes
+
+- Review install and setup changes together, see which extensions and agent outputs will change, and follow progress and recovery in the terminal. Scripts reading list JSON must use direct and pack in management and managementCounts in place of configured and implicit. Update integrations that read agentOutcomes to use agentOutputStatuses. ([967b43f1a](https://github.com/agentxm/axm/commit/967b43f1a))
+
+### ❤️ Thank You
+
+- Craig Smitham
+
 ## 0.56.0 (2026-12-15)
 
 ### ⚠️ Breaking Changes

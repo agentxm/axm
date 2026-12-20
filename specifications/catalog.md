@@ -8120,6 +8120,23 @@ Publishing and acquiring extensions preserves integrity, provenance, and immutab
 - Additional evidence: process via [`apps/cli-e2e/src/windows/installer-probe.windows.e2e.test.ts`](../apps/cli-e2e/src/windows/installer-probe.windows.e2e.test.ts) — PowerShell's parser loads the actual installer probe helper, which invokes a native fixture executable recording its environment; the caller's absent, empty and set values are compared after a failing probe. Full PowerShell/cmd installation remains in the installed-product lane.
 - Source: [`apps/cli-e2e/src/installers/native-installers-probe-without-telemetry.spec.ts`](../apps/cli-e2e/src/installers/native-installers-probe-without-telemetry.spec.ts)
 
+#### Quality
+
+##### Changelog entries are read in time proportional to the file
+
+- Requirement: `changelog/entries/parse-cost-follows-input-size`
+- Owner: `extension-content`
+- Statement: When reading a package's root CHANGELOG.md, AXM shall take time proportional to the file's length whatever its line lengths, whitespace runs, closing sequences, or number of headings, so that it reads the entries of a 1 MiB changelog within one second.
+- Class: quality (performance)
+- Role: interface
+- Product goals: `trustworthy-distribution`, `machine-automation`
+- Boundary: memory; selection: per-change
+- Methods: example
+- Derived from: `changelog/entries/headings-lead-with-a-version`
+- Assumptions: A changelog is publisher-authored text that reaches other workspaces through `axm update`, so its shape is chosen by whoever publishes it.
+- Limitation: The evidence times adversarial 1 MiB files against a wall-clock budget rather than measuring growth across sizes; the shapes it samples took minutes to seconds under the quadratic reader this replaced. Retires when: A benchmark harness can assert growth rates for pure functions on the reference host.
+- Source: [`packages/core/extension-content/src/changelog/parse-cost-follows-input-size.spec.ts`](../packages/core/extension-content/src/changelog/parse-cost-follows-input-size.spec.ts)
+
 #### Constraints
 
 ##### Exact content admission binds each allowance to the submitted content

@@ -89,9 +89,10 @@ export const parseChangelogEntries = (markdown: string): ChangelogEntries => {
   );
   if (entryLevel === null) return { entryLevel, entries: [] };
   const last = lineCount(markdown);
-  const entries = headings.flatMap(({ level, line, version }, index): Array<ChangelogEntry> => {
+  const boundaries = headings.filter(({ level }) => level <= entryLevel);
+  const entries = boundaries.flatMap(({ level, line, version }, index): Array<ChangelogEntry> => {
     if (version === null || level !== entryLevel) return [];
-    const next = headings.slice(index + 1).find((heading) => heading.level <= entryLevel);
+    const next = boundaries[index + 1];
     return [{ version, level, line, endLine: next === undefined ? last : next.line - 1 }];
   });
   return { entryLevel, entries };

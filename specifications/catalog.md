@@ -4646,7 +4646,7 @@ Publishing and acquiring extensions preserves integrity, provenance, and immutab
 
 - Requirement: `cli/publish/warns-when-the-changelog-misses-the-version`
 - Owner: `workspace-features`
-- Statement: When an authored package being uploaded has a root CHANGELOG.md on disk, publish shall report, under both preview and apply, exactly one non-blocking archive warning when the planned archive leaves the file out or the file has no entry for the manifest version, and shall report none for a --path publish, an already published version, or a package without a root CHANGELOG.md.
+- Statement: When an authored package being uploaded has a root CHANGELOG.md on disk, publish shall report, under both preview and apply, exactly one non-blocking archive warning when the planned archive leaves the file out, naming the next step for the rule that left it out, or the file has no entry for the manifest version, suggesting a heading at the file's own entry level, and shall report none for a --path publish, an already published version, or a package without a root CHANGELOG.md.
 - Class: functional
 - Role: experience
 - Product goals: `trustworthy-distribution`, `actionable-diagnostics`

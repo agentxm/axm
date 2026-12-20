@@ -773,22 +773,42 @@ const developmentRootWarning = (
 const ROOT_CHANGELOG = "CHANGELOG.md";
 
 /**
+ * The next step that selects a left-out root CHANGELOG.md, from the rule that
+ * left it out. Only an include list's miss is fixed by adding to that list;
+ * without one, adding an include would turn the selection into an allowlist
+ * that drops the rest of the payload.
+ */
+const changelogSelectionStep = (origin: ArchivePlan["excluded"][number]["ruleOrigin"]): string => {
+  switch (origin?.kind) {
+    case "manifest":
+      return origin.field === "exclude"
+        ? `Narrow the publish.exclude pattern that matches ${ROOT_CHANGELOG}.`
+        : `Add /${ROOT_CHANGELOG} to publish.include.`;
+    case "gitignore":
+      return `Narrow the rule at ${origin.file}:${origin.line} that matches ${ROOT_CHANGELOG}.`;
+    case "builtin":
+    case undefined:
+      return `Add /${ROOT_CHANGELOG} to publish.include.`;
+  }
+};
+
+/**
  * The reminder an authored package gets when its root CHANGELOG.md will not
  * describe the version it publishes: the planned archive leaves the file out,
  * or its file has no entry for the version. A package without the file on
- * disk gets none, and the warning never blocks a publish.
+ * disk gets none, and the warning never blocks a publish. A missing entry's
+ * suggested heading takes the file's own entry level, since a heading at any
+ * other level would not become an entry.
  */
 const changelogEntryWarning = (plan: ArchivePlan, archive: ValidatedArchive, version: string) =>
   Effect.gen(function* () {
-    const onDisk = [...plan.included, ...plan.excluded].some(
-      (file) => file.sourcePath === ROOT_CHANGELOG,
-    );
-    if (!onDisk) return [];
-    if (!plan.included.some((file) => file.path === ROOT_CHANGELOG)) {
+    const excluded = plan.excluded.find((file) => file.sourcePath === ROOT_CHANGELOG);
+    if (excluded !== undefined) {
       return [
-        `${ROOT_CHANGELOG} is not selected for the archive, so version ${version} publishes without a changelog. Add /${ROOT_CHANGELOG} to publish.include.`,
+        `${ROOT_CHANGELOG} is not selected for the archive, so version ${version} publishes without a changelog. ${changelogSelectionStep(excluded.ruleOrigin)}`,
       ];
     }
+    if (!plan.included.some((file) => file.path === ROOT_CHANGELOG)) return [];
     const bytes = yield* archive.readEntry(ROOT_CHANGELOG).pipe(
       Effect.mapError((cause) =>
         publishRefused({
@@ -798,11 +818,11 @@ const changelogEntryWarning = (plan: ArchivePlan, archive: ValidatedArchive, ver
         }),
       ),
     );
-    const { entries } = parseChangelogEntries(new TextDecoder().decode(bytes));
+    const { entryLevel, entries } = parseChangelogEntries(new TextDecoder().decode(bytes));
     return entries.some((entry) => entry.version === version)
       ? []
       : [
-          `${ROOT_CHANGELOG} has no entry for version ${version}. Add a \`## ${version}\` heading to ${ROOT_CHANGELOG}.`,
+          `${ROOT_CHANGELOG} has no entry for version ${version}. Add a \`${"#".repeat(entryLevel ?? 2)} ${version}\` heading to ${ROOT_CHANGELOG}.`,
         ];
   });
 

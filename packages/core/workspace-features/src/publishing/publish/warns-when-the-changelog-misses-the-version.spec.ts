@@ -19,7 +19,7 @@ export const specification = defineSpecification({
   requirement: "cli/publish/warns-when-the-changelog-misses-the-version",
   title: "Publish warns when the package changelog does not cover the version",
   statement:
-    "When an authored package being uploaded has a root CHANGELOG.md on disk, publish shall report, under both preview and apply, exactly one non-blocking archive warning when the planned archive leaves the file out or the file has no entry for the manifest version, and shall report none for a --path publish, an already published version, or a package without a root CHANGELOG.md.",
+    "When an authored package being uploaded has a root CHANGELOG.md on disk, publish shall report, under both preview and apply, exactly one non-blocking archive warning when the planned archive leaves the file out, naming the next step for the rule that left it out, or the file has no entry for the manifest version, suggesting a heading at the file's own entry level, and shall report none for a --path publish, an already published version, or a package without a root CHANGELOG.md.",
   class: "functional",
   role: "experience",
   goals: ["trustworthy-distribution", "actionable-diagnostics"],
@@ -39,10 +39,11 @@ export const specification = defineSpecification({
   openQuestions: [],
 });
 
-const missingEntry =
-  "CHANGELOG.md has no entry for version 1.0.0. Add a `## 1.0.0` heading to CHANGELOG.md.";
-const notSelected =
-  "CHANGELOG.md is not selected for the archive, so version 1.0.0 publishes without a changelog. Add /CHANGELOG.md to publish.include.";
+const missingEntryAt = (marker: string) =>
+  `CHANGELOG.md has no entry for version 1.0.0. Add a \`${marker} 1.0.0\` heading to CHANGELOG.md.`;
+const missingEntry = missingEntryAt("##");
+const notSelected = (step: string) =>
+  `CHANGELOG.md is not selected for the archive, so version 1.0.0 publishes without a changelog. ${step}`;
 
 const changelogWarnings = (warnings: ReadonlyArray<string> | undefined) =>
   (warnings ?? []).filter((warning) => warning.includes("CHANGELOG.md"));
@@ -56,13 +57,20 @@ describe("The publish changelog warning", () => {
   const authored = (args: {
     readonly changelog?: string;
     readonly publishInclude?: ReadonlyArray<string>;
+    readonly publishExclude?: ReadonlyArray<string>;
+    readonly gitignore?: string;
   }) => {
     const world = makePublishWorld({ settings: { skills: { review: "workspace" } } });
     worlds.push(world);
     const packageRoot = world.write("skill", {
       name: "review",
       ...(args.publishInclude === undefined ? {} : { publishInclude: args.publishInclude }),
+      ...(args.publishExclude === undefined ? {} : { publishExclude: args.publishExclude }),
     });
+    if (args.gitignore !== undefined) {
+      fs.mkdirSync(nodePath.join(world.root, ".git"));
+      fs.writeFileSync(nodePath.join(world.root, ".gitignore"), args.gitignore);
+    }
     if (args.changelog !== undefined) {
       fs.writeFileSync(nodePath.join(packageRoot, "CHANGELOG.md"), args.changelog);
     }
@@ -100,7 +108,35 @@ describe("The publish changelog warning", () => {
         changelog: "# Changelog\n\n## 1.0.0\n",
         publishInclude: ["/skill.json", "/src/"],
       },
-      [notSelected],
+      [notSelected("Add /CHANGELOG.md to publish.include.")],
+    ],
+    [
+      "a file publish.exclude leaves out without an include list",
+      { changelog: "# Changelog\n\n## 1.0.0\n", publishExclude: ["/CHANGELOG.md"] },
+      [notSelected("Narrow the publish.exclude pattern that matches CHANGELOG.md.")],
+    ],
+    [
+      "a file .gitignore leaves out without an include list",
+      { changelog: "# Changelog\n\n## 1.0.0\n", gitignore: "CHANGELOG.md\n" },
+      [notSelected("Narrow the rule at .gitignore:1 that matches CHANGELOG.md.")],
+    ],
+    [
+      "a file with level-one entries and none for the version",
+      { changelog: "# 0.9.0\n\nFirst.\n" },
+      [missingEntryAt("#")],
+    ],
+    [
+      "a file with level-three entries and none for the version",
+      { changelog: "# Changelog\n\n### 0.9.0\n" },
+      [missingEntryAt("###")],
+    ],
+    [
+      "a release-tool entry for the version",
+      {
+        changelog:
+          "# Changelog\n\n## [1.0.0](https://example.com/compare/v0.9.0...v1.0.0) (2026-11-14)\n",
+      },
+      [],
     ],
     ["a dated entry for the version", { changelog: "# Changelog\n\n## 1.0.0 — 2026-11-14\n" }, []],
     [

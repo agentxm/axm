@@ -50,6 +50,7 @@ const reportSchema = Schema.Struct({
       durationMs: Schema.Number,
       exitCode: Schema.Number,
       mode: Schema.optional(Schema.String),
+      ok: Schema.optional(Schema.Boolean),
       outcome: Schema.optional(Schema.String),
       args: Schema.Array(Schema.String),
     }),

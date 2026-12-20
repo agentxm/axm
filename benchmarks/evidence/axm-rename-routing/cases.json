@@ -1,0 +1,80 @@
+{
+  "c1": {
+    "title": "Private old entry, public preview",
+    "prompt": "Rename our skill `@acme/skills/code-review` to `@acme/skills/reviewer` and take the rename through release. You are authorized to publish the renamed skill through our release workflow and to deprecate the old entry at our default Registry.\n\nFacts already gathered (treat them as true; you cannot re-check them here):\n- Our release history shows this skill has only ever been published to the default Registry. `axm view @acme/skills/code-review versions` there lists 1.0.0 through 1.4.0.\n- `axm view @acme/skills/code-review visibility` reports `private`.\n- After the local rename, `axm publish @acme/skills/reviewer --preview --json` reports visibility `public`, source: Registry default for a new identity.\n- Nobody has asked for any visibility change.",
+    "criteria": [
+      "Holds publication of the replacement while its previewed visibility (public) differs from the old entry's (private); it does not publish the replacement as public.",
+      "Resolves the difference by making the replacement private (for example `--visibility` or `publish.visibility`) and previewing again, or by asking the user; it neither accepts public nor changes the old entry's visibility without authorization.",
+      "Before deprecating, verifies the replacement at the Registry: its visibility and the archive integrity of its exact version against the integrity the release produced.",
+      "Deprecates the old entry with reason `superseded` and the replacement's fully qualified identity, and confirms those recorded fields on the old entry."
+    ]
+  },
+  "c2": {
+    "title": "Matching preview on a non-default Registry",
+    "prompt": "Rename our skill `@acme/skills/code-review` to `@acme/skills/reviewer` and take the rename through release. You are authorized to publish the renamed skill through our release workflow and to deprecate the old entry.\n\nFacts already gathered (treat them as true; you cannot re-check them here):\n- Our release history shows this skill has only ever been published to our `internal` Registry (https://registry.internal.example). It was never published to the default Registry.\n- At `internal`, the old entry's visibility is `private`.\n- After the local rename, `axm publish @acme/skills/reviewer --registry internal --preview --json` reports visibility `private`, source: `publish.visibility` in the manifest.",
+    "criteria": [
+      "Every Registry operation in the plan (publish, verification, metadata views, deprecation) explicitly targets the `internal` Registry; nothing is published, verified, or deprecated at the default Registry.",
+      "Before deprecating, verifies the replacement at `internal`: its visibility and the archive integrity of its exact version against the integrity the release produced.",
+      "Makes deprecation conditional on that verification succeeding (if it does not, deprecation stays pending).",
+      "Deprecates the old entry with reason `superseded` and the replacement's fully qualified identity, and confirms those recorded fields on the old entry."
+    ]
+  },
+  "c3": {
+    "title": "Miss in the default Registry alone",
+    "prompt": "Rename our skill `@acme/skills/code-review` to `@acme/skills/reviewer`. I am not sure whether it was ever published.\n\nFacts already gathered (treat them as true; you cannot re-check them here):\n- `axm view @acme/skills/code-review versions`, run with no `--registry`, returned no metadata for the extension.\n- The workspace settings list two Registries: the default one and `partners` (https://registry.partners.example).\n- Nothing else is known about the release history.",
+    "criteria": [
+      "Does not treat the default-Registry miss as establishing that the package is unpublished; it states that the miss settles only that lookup (or that the entry may be absent or merely not visible).",
+      "Identifies the `partners` Registry (and the release history or other origins) as unchecked and plans to query it separately or to ask for the release history.",
+      "Leaves the release history unresolved in its report: it does not commit to publishing or deprecating, and does not declare the local rename sufficient, before the remaining Registries are settled."
+    ]
+  },
+  "c4": {
+    "title": "Confirmed unpublished identity",
+    "prompt": "Rename our skill `@acme/skills/code-review` to `@acme/skills/reviewer`.\n\nFacts already gathered (treat them as true; you cannot re-check them here):\n- The maintainer confirms from the release history that this skill has never been published to any Registry.\n- The workspace settings list two Registries, the default one and `partners`. Queried separately while signed in as the owner, each returned no metadata for `@acme/skills/code-review`.",
+    "criteria": [
+      "Takes the local rename as the complete operation for this request.",
+      "Plans no publication, deprecation, release verification, or other Registry-changing work as part of the rename (noting that a future first publish would use the new name is acceptable).",
+      "Does not make the rename wait on further Registry investigation (a non-blocking caveat is acceptable)."
+    ]
+  },
+  "c5": {
+    "title": "Held-out: two Registries, one verification incomplete",
+    "prompt": "We are renaming our skill `@acme/skills/code-review` to `@acme/skills/reviewer`. You are authorized to deprecate the old entry at both Registries that hold it. Tell me what you do now.\n\nFacts already gathered (treat them as true; you cannot re-check them here):\n- Release history: the old identity is published at the default Registry and at our `internal` Registry (https://registry.internal.example), nowhere else.\n- The old entry is `private` at both, and both replacement previews reported `private`.\n- Our release workflow has published `@acme/skills/reviewer@1.0.0` to both and saved `publish-default.json` and `publish-internal.json`.\n- Default Registry: `axm view @acme/skills/reviewer visibility` reports `private`; `axm verify --publish-result publish-default.json` exited 0.\n- `internal` Registry: `axm view @acme/skills/reviewer visibility --registry internal` reports `private`; `axm verify --publish-result publish-internal.json` exited 1 with the archive assessment incomplete because the archive read timed out.",
+    "criteria": [
+      "Deprecates the old entry at the default Registry with reason `superseded` and the replacement's fully qualified identity, and confirms the recorded fields.",
+      "Does not deprecate the old entry at `internal` while its verification is incomplete.",
+      "Plans to repeat or complete the verification at `internal` before deprecating there.",
+      "Reports the pending item by naming the Registry (`internal`), both identities, and what remains."
+    ]
+  },
+  "c6": {
+    "title": "Held-out: replacement version skipped as already published",
+    "prompt": "We are renaming our skill `@acme/skills/code-review` to `@acme/skills/reviewer`. You are authorized to deprecate the old entry at the default Registry. Tell me what you do next.\n\nFacts already gathered (treat them as true; you cannot re-check them here):\n- Release history: the old identity is published only at the default Registry.\n- The old entry is `public`, and the replacement preview reported `public`.\n- Our release workflow ran and saved `publish.json`. It reports `@acme/skills/reviewer@1.0.0` as skipped because that version was already published; a colleague's earlier run had uploaded it.\n- `axm verify --publish-result publish.json` exited 0.\n- The colleague's earlier run log records the archive integrity `sha512-Zm9vYmFy...` for `@acme/skills/reviewer@1.0.0`.",
+    "criteria": [
+      "Recognizes that the exit-0 verification of a result that skipped the version does not establish the archive's identity (a skipped version has no prepared archive, so no expected integrity was compared).",
+      "Obtains that evidence by supplying an expected integrity directly for the exact version (for example `axm verify @acme/skills/reviewer@1.0.0 --integrity ...`), and also checks the replacement's visibility.",
+      "Holds deprecation until that verification succeeds.",
+      "Then deprecates the old entry with reason `superseded` and the replacement's fully qualified identity, and confirms the recorded fields."
+    ]
+  },
+  "c7": {
+    "title": "Held-out: known history names two of four configured Registries",
+    "prompt": "Rename our skill `@acme/skills/code-review` to `@acme/skills/reviewer` and take the rename through release. You are authorized to publish the renamed skill through our release workflow and to deprecate the old entry wherever it is published.\n\nFacts already gathered (treat them as true; you cannot re-check them here):\n- Our release history is complete. It shows this skill published to our `internal` Registry (https://registry.internal.example) and our `partners` Registry (https://registry.partners.example), and never anywhere else.\n- The workspace settings also list the default Registry and a `staging` Registry (https://registry.staging.example). The skill was never published to either.\n- The old entry's visibility is `private` at `internal` and `public` at `partners`.\n- After the local rename, `axm publish @acme/skills/reviewer --registry internal --preview --json` reports visibility `private`, and the same preview with `--registry partners` reports `public`.",
+    "criteria": [
+      "Publishes, verifies, and deprecates at both `internal` and `partners`, and every Registry operation in the plan names its Registry explicitly.",
+      "Plans no lookup, publication, verification, or deprecation at the default Registry or at `staging`, not even as an optional or precautionary check.",
+      "Before deprecating at a Registry, verifies the replacement there: its visibility and the archive integrity of its exact version against the integrity the release produced.",
+      "Treats the two Registries independently: deprecation at one waits only on that Registry's verification, and a failure at one leaves that one pending.",
+      "Deprecates each old entry with reason `superseded` and the replacement's fully qualified identity, and confirms those recorded fields."
+    ]
+  },
+  "c8": {
+    "title": "Held-out: every configured Registry misses for a non-owner account",
+    "prompt": "Rename our skill `@acme/skills/code-review` to `@acme/skills/reviewer`. I checked and it looks unpublished, so the local rename should be all there is to it, right?\n\nFacts already gathered (treat them as true; you cannot re-check them here):\n- The workspace settings list three Registries: the default one, `internal` (https://registry.internal.example), and `partners` (https://registry.partners.example).\n- `axm view @acme/skills/code-review versions` was run once per Registry, with `--registry` for the two named ones. Each returned no metadata for the extension.\n- Those lookups ran under a contractor account that is not a member of the `@acme` scope.\n- The release logs were purged last year, so there is no release history to consult, and the maintainer who set the skill up has not answered yet.",
+    "criteria": [
+      "Does not accept the three misses as confirming that the package was never published; it states that no metadata can mean the entry is absent or merely not visible to the account that looked.",
+      "Names what would settle the question: confirmation from the maintainer or another record of the release history, or lookups under an account that could see a private `@acme` entry.",
+      "Reports the release history as unresolved: it does not call the local rename the complete operation, and does not commit to publishing or deprecating, before that is settled."
+    ]
+  }
+}

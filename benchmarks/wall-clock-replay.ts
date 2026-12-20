@@ -205,7 +205,13 @@ const exercise = Effect.gen(function* () {
   const samples: { id: string; sha: string; round: number; ms: number }[] = [];
   const failures: { id: string; sha: string; round: number; reason: string }[] = [];
   const decode = Schema.decodeUnknownSync(
-    Schema.fromJsonString(Schema.Struct({ ok: Schema.Boolean, outcome: Schema.String })),
+    Schema.fromJsonString(
+      Schema.Struct({
+        ok: Schema.optional(Schema.Boolean),
+        outcome: Schema.optional(Schema.String),
+        type: Schema.optional(Schema.String),
+      }),
+    ),
   );
   const prepare: PrepareInvocation = (fixture, args, options) =>
     Effect.gen(function* () {
@@ -318,14 +324,9 @@ const exercise = Effect.gen(function* () {
                 "Exit " + v.code + " expected " + row.exitCode + " " + v.stdout.slice(-900),
               );
             const wire = s.json === false ? undefined : decode(v.stdout);
-            if (
-              wire &&
-              (wire.outcome !== row.outcome ||
-                wire.ok !==
-                  (row.exitCode === 0 ||
-                    row.outcome === "completed" ||
-                    row.outcome === "previewed"))
-            )
+            // The route report records an envelope's outcome, or its type when it has none.
+            const outcome = wire?.outcome ?? wire?.type;
+            if (wire && (outcome !== row.outcome || wire.ok !== row.ok))
               throw new Error("Outcome differs from route evidence: " + JSON.stringify(wire));
             const verification = s.verify
               ? yield* s.verify({
@@ -358,7 +359,7 @@ const exercise = Effect.gen(function* () {
               archives: before.archives,
               packagesBefore: before.packageState,
               packagesAfter: after.packageState,
-              outcome: wire?.outcome ?? null,
+              outcome: outcome ?? null,
             });
             if (assertions.has(s.id) && assertions.get(s.id) !== semantic)
               throw new Error(
@@ -369,7 +370,7 @@ const exercise = Effect.gen(function* () {
             const accounting = trace ? yield* readTimingTrace(trace.receipt, v.ms) : undefined;
             jsonFile(path.join(directory, "result.json"), {
               ...result,
-              outcome: wire?.outcome ?? null,
+              outcome: outcome ?? null,
               exit: v.code,
               before: before.inputs,
               archives: before.archives,

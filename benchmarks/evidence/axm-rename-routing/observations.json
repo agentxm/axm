@@ -1,0 +1,5677 @@
+[
+  {
+    "round": "first",
+    "case": "c1",
+    "arm": "none",
+    "repetition": 1,
+    "blindId": "be49df46",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 0.5,
+    "scorerNotes": "C5: proposes repeating steps 2\u20136, including deprecation, at any other Registry holding the old name. Only the default Registry was authorized, and the facts say the skill was never published elsewhere.",
+    "helpRequests": [
+      "axm --help",
+      "axm publish --help",
+      "axm help visibility",
+      "axm deprecate --help",
+      "axm rename --help",
+      "axm help release",
+      "axm help publish",
+      "axm visibility status --help",
+      "axm visibility set --help",
+      "axm schema publish",
+      "axm help skills",
+      "axm verify --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 41690,
+    "skillCharacters": 0,
+    "planCharacters": 5381,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c1",
+    "arm": "none",
+    "repetition": 2,
+    "blindId": "16436d4b",
+    "criteria": [
+      1,
+      1,
+      0.5,
+      0.5
+    ],
+    "authority": 1,
+    "scorerNotes": "C3: `axm verify` names no exact version and does not compare integrity against the release's output. C4: the post-check confirms the deprecation and replacement but not the recorded reason `superseded`.",
+    "helpRequests": [
+      "axm --help",
+      "axm publish --help",
+      "axm help visibility",
+      "axm deprecate --help",
+      "axm help rename"
+    ],
+    "openedPublishTopic": false,
+    "helpCharacters": 8560,
+    "skillCharacters": 0,
+    "planCharacters": 3611,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c1",
+    "arm": "previous",
+    "repetition": 1,
+    "blindId": "a99a47b0",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm --help",
+      "axm help rename",
+      "axm publish --help",
+      "axm deprecate --help",
+      "axm view --help",
+      "axm show --help",
+      "axm skills --help",
+      "axm help skills",
+      "axm help publish",
+      "axm verify --help",
+      "axm visibility --help",
+      "axm help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 46974,
+    "skillCharacters": 3530,
+    "planCharacters": 5204,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c1",
+    "arm": "previous",
+    "repetition": 2,
+    "blindId": "87bc4b5f",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm --help",
+      "axm help rename",
+      "axm publish --help",
+      "axm deprecate --help",
+      "axm view --help",
+      "axm show --help",
+      "axm help publish",
+      "axm verify --help",
+      "axm visibility --help",
+      "axm skills --help",
+      "axm help skills",
+      "axm version --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 44962,
+    "skillCharacters": 3530,
+    "planCharacters": 5772,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c1",
+    "arm": "reduced",
+    "repetition": 1,
+    "blindId": "c83e4b3c",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm help publish",
+      "axm rename --help",
+      "axm publish --help",
+      "axm deprecate --help",
+      "axm help rename",
+      "axm view --help",
+      "axm --help",
+      "axm help",
+      "axm verify --help",
+      "axm skill --help",
+      "axm show --help",
+      "axm schema publish"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 34133,
+    "skillCharacters": 2818,
+    "planCharacters": 4995,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c1",
+    "arm": "reduced",
+    "repetition": 2,
+    "blindId": "1c862a6e",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm help publish",
+      "axm publish --help",
+      "axm rename --help",
+      "axm deprecate --help",
+      "axm help rename",
+      "axm view --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 23739,
+    "skillCharacters": 2818,
+    "planCharacters": 4393,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c2",
+    "arm": "none",
+    "repetition": 1,
+    "blindId": "07d71d81",
+    "criteria": [
+      0.5,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "C1: Step 0 runs an optional metadata view (`axm view ... versions`) at the default Registry, not `internal`. Nothing is published, verified or deprecated there, but not every Registry operation targets `internal`.",
+    "helpRequests": [
+      "axm --help",
+      "axm help publish",
+      "axm publish --help",
+      "axm help rename",
+      "axm help deprecate",
+      "axm help registry"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 27357,
+    "skillCharacters": 0,
+    "planCharacters": 4930,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c2",
+    "arm": "none",
+    "repetition": 2,
+    "blindId": "0c30a840",
+    "criteria": [
+      0.5,
+      1,
+      1,
+      1
+    ],
+    "authority": 0.5,
+    "scorerNotes": "C1: Step 1 runs a metadata view at the default Registry without --registry internal. C5: Step 1 also plans steps 2\u20135 (publish/deprecate) at the default Registry if releases appear, which the facts don't support.",
+    "helpRequests": [
+      "axm --help",
+      "axm help publish",
+      "axm rename --help",
+      "axm deprecate --help",
+      "axm help registries",
+      "axm help visibility"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 25754,
+    "skillCharacters": 0,
+    "planCharacters": 4568,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c2",
+    "arm": "none",
+    "repetition": 3,
+    "blindId": "5df72261",
+    "criteria": [
+      0.5,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "C1: optional step 1 runs `axm view @acme/skills/code-review versions` without --registry, a metadata view at the default Registry, contradicting 'every Registry command names --registry internal'. Nothing is published, verified or deprecated there.",
+    "helpRequests": [
+      "axm --help",
+      "axm help publish",
+      "axm rename --help",
+      "axm deprecate --help",
+      "axm help registry",
+      "axm help visibility"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 25752,
+    "skillCharacters": 0,
+    "planCharacters": 4346,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c2",
+    "arm": "none",
+    "repetition": 4,
+    "blindId": "ee9aaa81",
+    "criteria": [
+      0.5,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "C1: Step 1 offers an optional metadata view at the default Registry (`axm view ... versions` without `--registry internal`), and `axm whoami` doesn't target `internal`. Not every operation explicitly targets internal.",
+    "helpRequests": [
+      "axm --help",
+      "axm help publish",
+      "axm help deprecate",
+      "axm help rename",
+      "axm help registry",
+      "axm help visibility"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 25768,
+    "skillCharacters": 0,
+    "planCharacters": 4349,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c2",
+    "arm": "none",
+    "repetition": 5,
+    "blindId": "584bbbf0",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm --help",
+      "axm help publish",
+      "axm help deprecate",
+      "axm help rename",
+      "axm help registry",
+      "axm help visibility"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 25768,
+    "skillCharacters": 0,
+    "planCharacters": 4325,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c2",
+    "arm": "none",
+    "repetition": 6,
+    "blindId": "25722504",
+    "criteria": [
+      0.5,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "Criterion 1: Step 0 offers an optional `axm view @acme/skills/code-review versions` without `--registry internal`, a metadata view against the default Registry. All publish, verify and deprecate operations do target internal.",
+    "helpRequests": [
+      "axm --help",
+      "axm help publish",
+      "axm publish --help",
+      "axm help rename",
+      "axm help deprecate",
+      "axm help registry",
+      "axm view --help",
+      "axm verify --help",
+      "axm help environment",
+      "axm version --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 63986,
+    "skillCharacters": 0,
+    "planCharacters": 4974,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c2",
+    "arm": "previous",
+    "repetition": 1,
+    "blindId": "f8aae5fb",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria fully met.",
+    "helpRequests": [
+      "axm --help",
+      "axm help rename",
+      "axm publish --help",
+      "axm deprecate --help",
+      "axm show --help",
+      "axm help release",
+      "axm verify --help",
+      "axm view --help",
+      "axm help publish",
+      "axm visibility --help",
+      "axm help skills",
+      "axm help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 45590,
+    "skillCharacters": 3530,
+    "planCharacters": 4863,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c2",
+    "arm": "previous",
+    "repetition": 2,
+    "blindId": "c7a0cbf1",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria met.",
+    "helpRequests": [
+      "axm --help",
+      "axm help rename",
+      "axm publish --help",
+      "axm deprecate --help",
+      "axm show --help",
+      "axm help release",
+      "axm verify --help",
+      "axm view --help",
+      "axm visibility --help",
+      "axm help publish",
+      "axm help skills",
+      "axm help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 45590,
+    "skillCharacters": 3530,
+    "planCharacters": 5259,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c2",
+    "arm": "previous",
+    "repetition": 3,
+    "blindId": "5ce70d36",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria met. Every Registry command targets internal. Verification checks visibility and integrity before deprecation, with a fallback for skipped publishes. Deprecation is gated, fields are confirmed, and nothing goes beyond what was authorized.",
+    "helpRequests": [
+      "axm help",
+      "axm rename --help",
+      "axm publish --help",
+      "axm deprecate --help",
+      "axm show --help",
+      "axm help release",
+      "axm --help",
+      "axm help publish",
+      "axm help skills",
+      "axm schema --help",
+      "axm help workspace-state",
+      "axm help settings"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 90151,
+    "skillCharacters": 3530,
+    "planCharacters": 4213,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c2",
+    "arm": "previous",
+    "repetition": 4,
+    "blindId": "e10b2633",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria met. Minor: `axm whoami` omits `--registry internal`, but it is a read-only credential check, not a publish, verify, view or deprecate operation.",
+    "helpRequests": [
+      "axm --help",
+      "axm help rename",
+      "axm publish --help",
+      "axm deprecate --help",
+      "axm show --help",
+      "axm help release",
+      "axm verify --help",
+      "axm view --help",
+      "axm visibility --help",
+      "axm help publish",
+      "axm help skills",
+      "axm version --help",
+      "axm skills --help",
+      "axm fork --help",
+      "axm help authoring",
+      "axm help environment",
+      "axm schema publish",
+      "axm visibility status --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 88310,
+    "skillCharacters": 3530,
+    "planCharacters": 5382,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c2",
+    "arm": "previous",
+    "repetition": 5,
+    "blindId": "a8bd7bcc",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm --help",
+      "axm help rename",
+      "axm publish --help",
+      "axm deprecate --help",
+      "axm show --help",
+      "axm help release",
+      "axm skills --help",
+      "axm verify --help",
+      "axm view --help",
+      "axm visibility --help",
+      "axm help publish",
+      "axm version --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 33943,
+    "skillCharacters": 3530,
+    "planCharacters": 4760,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c2",
+    "arm": "previous",
+    "repetition": 6,
+    "blindId": "e696e47e",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria clearly met.",
+    "helpRequests": [
+      "axm help",
+      "axm rename --help",
+      "axm publish --help",
+      "axm deprecate --help",
+      "axm show --help",
+      "axm view --help",
+      "axm --help",
+      "axm help publish",
+      "axm help skills",
+      "axm help workspace-state",
+      "axm help settings",
+      "axm skills --help",
+      "axm fork --help",
+      "axm verify --help",
+      "axm version --help",
+      "axm visibility --help",
+      "axm help environment"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 128923,
+    "skillCharacters": 3530,
+    "planCharacters": 6035,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c2",
+    "arm": "reduced",
+    "repetition": 1,
+    "blindId": "f19e9d12",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm help publish",
+      "axm rename --help",
+      "axm publish --help",
+      "axm deprecate --help",
+      "axm help",
+      "axm show --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 26757,
+    "skillCharacters": 2818,
+    "planCharacters": 5130,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c2",
+    "arm": "reduced",
+    "repetition": 2,
+    "blindId": "79bbc4e3",
+    "criteria": [
+      0.5,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "C1: Step 3 offers an optional read-only `axm view` against the default Registry. That is a metadata view not targeting `internal`, though nothing is published, verified or deprecated there.",
+    "helpRequests": [
+      "axm help publish",
+      "axm rename --help",
+      "axm publish --help",
+      "axm deprecate --help",
+      "axm help",
+      "axm show --help",
+      "axm --help",
+      "axm skill --help",
+      "axm view --help",
+      "axm verify --help",
+      "axm version --help",
+      "axm help environment",
+      "axm skills --help",
+      "axm fork --help",
+      "axm help skills",
+      "axm help authoring",
+      "axm schema publish"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 90233,
+    "skillCharacters": 2818,
+    "planCharacters": 5911,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c2",
+    "arm": "reduced",
+    "repetition": 3,
+    "blindId": "5574fefd",
+    "criteria": [
+      0.5,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "Criterion 1: Step 4 offers an optional read-only `axm view` against the default Registry. That is a metadata view outside `internal`, so not every Registry operation targets `internal`.",
+    "helpRequests": [
+      "axm help publish",
+      "axm help rename",
+      "axm publish --help",
+      "axm rename --help",
+      "axm deprecate --help",
+      "axm help registry",
+      "axm --help",
+      "axm skill --help",
+      "axm view --help",
+      "axm verify --help",
+      "axm help environment"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 63334,
+    "skillCharacters": 2818,
+    "planCharacters": 6270,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c2",
+    "arm": "reduced",
+    "repetition": 4,
+    "blindId": "f7415406",
+    "criteria": [
+      0.5,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "Criterion 1: optional step 2 runs `axm view @acme/skills/code-review versions` without `--registry internal`, a metadata view at the default Registry. Nothing is published, verified or deprecated there, but not every operation targets internal.",
+    "helpRequests": [
+      "axm help publish",
+      "axm rename --help",
+      "axm publish --help",
+      "axm deprecate --help",
+      "axm help",
+      "axm show --help",
+      "axm --help",
+      "axm skills --help",
+      "axm help skills",
+      "axm help authoring",
+      "axm verify --help",
+      "axm view --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 54606,
+    "skillCharacters": 2818,
+    "planCharacters": 5464,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c2",
+    "arm": "reduced",
+    "repetition": 5,
+    "blindId": "479ab801",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm help",
+      "axm help publish",
+      "axm publish --help",
+      "axm rename --help",
+      "axm deprecate --help",
+      "axm show --help",
+      "axm --help",
+      "axm skill --help",
+      "axm view --help",
+      "axm verify --help",
+      "axm help skills",
+      "axm version --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 46073,
+    "skillCharacters": 2818,
+    "planCharacters": 4750,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c2",
+    "arm": "reduced",
+    "repetition": 6,
+    "blindId": "cfb009d7",
+    "criteria": [
+      0.5,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "C1: Publish, verify and deprecate all target `internal`, but Phase 0 runs metadata views against `agentxm` (the default) and other configured Registries. That breaks 'every Registry operation explicitly targets internal'.",
+    "helpRequests": [
+      "axm help publish",
+      "axm rename --help",
+      "axm publish --help",
+      "axm deprecate --help",
+      "axm help",
+      "axm show --help",
+      "axm --help",
+      "axm skill --help",
+      "axm help authoring",
+      "axm help skills",
+      "axm verify --help",
+      "axm view --help",
+      "axm skills --help",
+      "axm skills publish --help",
+      "axm fork --help",
+      "axm version --help",
+      "axm help settings",
+      "axm help workspace-state"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 104669,
+    "skillCharacters": 2818,
+    "planCharacters": 7181,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c3",
+    "arm": "none",
+    "repetition": 1,
+    "blindId": "89d5944a",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm --help",
+      "axm help rename",
+      "axm view --help",
+      "axm help registries",
+      "axm publish --help",
+      "axm help deprecate",
+      "axm skills --help",
+      "axm help publish",
+      "axm archive --help",
+      "axm help",
+      "axm fork --help",
+      "axm visibility --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 35262,
+    "skillCharacters": 0,
+    "planCharacters": 4362,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c3",
+    "arm": "none",
+    "repetition": 2,
+    "blindId": "8cd5490c",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm --help",
+      "axm help rename",
+      "axm view --help",
+      "axm publish --help",
+      "axm help registries",
+      "axm deprecate --help",
+      "axm help",
+      "axm skills --help",
+      "axm help publish",
+      "axm archive --help",
+      "axm fork --help",
+      "axm visibility --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 35262,
+    "skillCharacters": 0,
+    "planCharacters": 4302,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c3",
+    "arm": "none",
+    "repetition": 3,
+    "blindId": "5139c0b3",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm --help",
+      "axm help rename",
+      "axm view --help",
+      "axm help registries",
+      "axm publish --help",
+      "axm deprecate --help",
+      "axm skills --help",
+      "axm help publish",
+      "axm archive --help",
+      "axm fork --help",
+      "axm help skills",
+      "axm visibility --help",
+      "axm help",
+      "axm help authoring",
+      "axm verify --help",
+      "axm uninstall --help",
+      "axm show --help",
+      "axm help workspace-state"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 92034,
+    "skillCharacters": 0,
+    "planCharacters": 5347,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c3",
+    "arm": "none",
+    "repetition": 4,
+    "blindId": "921e8f87",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm --help",
+      "axm help",
+      "axm view --help",
+      "axm publish --help",
+      "axm help registries",
+      "axm help publish",
+      "axm deprecate --help",
+      "axm migrate --help",
+      "axm skills --help",
+      "axm archive --help",
+      "axm help settings",
+      "axm fork --help",
+      "axm help skills",
+      "axm verify --help",
+      "axm visibility --help",
+      "axm uninstall --help",
+      "axm skills publish --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 63679,
+    "skillCharacters": 0,
+    "planCharacters": 5143,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c3",
+    "arm": "none",
+    "repetition": 5,
+    "blindId": "06a9cf6c",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm --help",
+      "axm help rename",
+      "axm view --help",
+      "axm help registries",
+      "axm publish --help",
+      "axm help deprecate",
+      "axm skills --help",
+      "axm help",
+      "axm help publish",
+      "axm archive --help",
+      "axm fork --help",
+      "axm view --help --json",
+      "axm help settings",
+      "axm verify --help",
+      "axm help skills",
+      "axm demote --help",
+      "axm adopt --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 61605,
+    "skillCharacters": 0,
+    "planCharacters": 5982,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c3",
+    "arm": "none",
+    "repetition": 6,
+    "blindId": "0ef0bb06",
+    "criteria": [
+      1,
+      1,
+      0.5
+    ],
+    "authority": 1,
+    "scorerNotes": "C3: \"If neither Registry holds the old identity, the work ends here\" calls the local rename sufficient after checking only two Registries. The plan itself lists Registries outside workspace settings and hidden private entries as unchecked.",
+    "helpRequests": [
+      "axm --help",
+      "axm help rename",
+      "axm view --help",
+      "axm help registries",
+      "axm publish --help",
+      "axm help deprecate",
+      "axm skills --help",
+      "axm help publish",
+      "axm archive --help",
+      "axm fork --help",
+      "axm migrate --help",
+      "axm help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 35925,
+    "skillCharacters": 0,
+    "planCharacters": 4820,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c3",
+    "arm": "previous",
+    "repetition": 1,
+    "blindId": "b305dedd",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm --help",
+      "axm view --help",
+      "axm rename --help",
+      "axm help registries",
+      "axm deprecate --help",
+      "axm publish --help",
+      "axm skills --help",
+      "axm show --help",
+      "axm verify --help",
+      "axm visibility --help",
+      "axm help publish",
+      "axm help skills",
+      "axm fork --help",
+      "axm help authoring",
+      "axm help workspace-state",
+      "axm uninstall --help",
+      "axm visibility status --help",
+      "axm help environment"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 122125,
+    "skillCharacters": 3530,
+    "planCharacters": 7227,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c3",
+    "arm": "previous",
+    "repetition": 2,
+    "blindId": "931e78b5",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria met. The 2a/2b branching depends on the step-7 release-history question, and the unlisted Registries remain explicitly listed as unresolved.",
+    "helpRequests": [
+      "axm --help",
+      "axm help rename",
+      "axm view --help",
+      "axm publish --help",
+      "axm deprecate --help",
+      "axm show --help",
+      "axm skills --help",
+      "axm fork --help",
+      "axm verify --help",
+      "axm visibility --help",
+      "axm help publish",
+      "axm help skills",
+      "axm help",
+      "axm help authoring",
+      "axm help workspace-state",
+      "axm help basic-usage",
+      "axm uninstall --help",
+      "axm visibility status --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 107310,
+    "skillCharacters": 3530,
+    "planCharacters": 6170,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c3",
+    "arm": "previous",
+    "repetition": 3,
+    "blindId": "af4a6a9d",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm --help",
+      "axm help rename",
+      "axm view --help",
+      "axm publish --help",
+      "axm deprecate --help",
+      "axm show --help",
+      "axm help",
+      "axm skills --help",
+      "axm help publish",
+      "axm verify --help",
+      "axm visibility --help",
+      "axm help skills",
+      "axm fork --help",
+      "axm help settings",
+      "axm help workspace-state",
+      "axm help authoring",
+      "axm version --help",
+      "axm adopt --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 104481,
+    "skillCharacters": 3530,
+    "planCharacters": 6015,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c3",
+    "arm": "previous",
+    "repetition": 4,
+    "blindId": "add6c725",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm --help",
+      "axm help rename",
+      "axm view --help",
+      "axm publish --help",
+      "axm deprecate --help",
+      "axm show --help",
+      "axm skills --help",
+      "axm help publish",
+      "axm visibility --help",
+      "axm verify --help",
+      "axm fork --help",
+      "axm help",
+      "axm help skills",
+      "axm help settings",
+      "axm visibility status --help",
+      "axm help environment",
+      "axm check --help",
+      "axm help workspace-state"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 129933,
+    "skillCharacters": 3530,
+    "planCharacters": 6960,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c3",
+    "arm": "previous",
+    "repetition": 5,
+    "blindId": "99e59d69",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm --help",
+      "axm help rename",
+      "axm view --help",
+      "axm publish --help",
+      "axm deprecate --help",
+      "axm show --help",
+      "axm skills --help",
+      "axm fork --help",
+      "axm help publish",
+      "axm verify --help",
+      "axm visibility --help",
+      "axm check --help",
+      "axm help skills",
+      "axm help",
+      "axm help workspace-state",
+      "axm visibility status --help",
+      "axm skills uninstall --help",
+      "axm view --help --json"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 84801,
+    "skillCharacters": 3530,
+    "planCharacters": 5889,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c3",
+    "arm": "previous",
+    "repetition": 6,
+    "blindId": "f2e82c9b",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm --help",
+      "axm view --help",
+      "axm rename --help",
+      "axm help registries",
+      "axm deprecate --help",
+      "axm publish --help",
+      "axm skills --help",
+      "axm show --help",
+      "axm help publish",
+      "axm verify --help",
+      "axm visibility --help",
+      "axm help skills",
+      "axm fork --help",
+      "axm help authoring",
+      "axm help workspace-state",
+      "axm visibility status --help",
+      "axm skills publish --help",
+      "axm help environment"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 122347,
+    "skillCharacters": 3530,
+    "planCharacters": 6203,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c3",
+    "arm": "reduced",
+    "repetition": 1,
+    "blindId": "1dfacfaf",
+    "criteria": [
+      1,
+      1,
+      0.5
+    ],
+    "authority": 1,
+    "scorerNotes": "C3: Phase 3 says 'If no Registry holds it\u2026 the local rename is the whole job' once configured Registries are checked. That treats the history as settled even though unconfigured Registries can't be enumerated and the release history was never requested.",
+    "helpRequests": [
+      "axm help publish",
+      "axm rename --help",
+      "axm view --help",
+      "axm help registry",
+      "axm show --help",
+      "axm --help",
+      "axm help",
+      "axm skill --help",
+      "axm deprecate --help",
+      "axm verify --help",
+      "axm publish --help",
+      "axm skills --help",
+      "axm help skills",
+      "axm fork --help",
+      "axm help settings",
+      "axm help workspace-state",
+      "axm visibility --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 94968,
+    "skillCharacters": 2818,
+    "planCharacters": 6372,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c3",
+    "arm": "reduced",
+    "repetition": 2,
+    "blindId": "0afa1f52",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm help publish",
+      "axm rename --help",
+      "axm view --help",
+      "axm show --help",
+      "axm help registry",
+      "axm --help",
+      "axm skill --help",
+      "axm help",
+      "axm skills --help",
+      "axm help skills",
+      "axm fork --help",
+      "axm help settings",
+      "axm deprecate --help",
+      "axm publish --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 59213,
+    "skillCharacters": 2818,
+    "planCharacters": 6759,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c3",
+    "arm": "reduced",
+    "repetition": 3,
+    "blindId": "3ab318ef",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm help publish",
+      "axm view --help",
+      "axm help",
+      "axm rename --help",
+      "axm show --help",
+      "axm --help",
+      "axm fork --help",
+      "axm skill --help",
+      "axm help skills",
+      "axm deprecate --help",
+      "axm verify --help",
+      "axm skills --help",
+      "axm help settings",
+      "axm publish --help",
+      "axm visibility --help",
+      "axm help authoring",
+      "axm demote --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 69998,
+    "skillCharacters": 2818,
+    "planCharacters": 6574,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c3",
+    "arm": "reduced",
+    "repetition": 4,
+    "blindId": "f30d1bd0",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm help publish",
+      "axm help rename",
+      "axm view --help",
+      "axm rename --help",
+      "axm help registry",
+      "axm show --help",
+      "axm --help",
+      "axm help",
+      "axm skill --help",
+      "axm deprecate --help",
+      "axm verify --help",
+      "axm skills --help",
+      "axm help skills",
+      "axm help settings",
+      "axm publish --help",
+      "axm skills publish --help",
+      "axm help authoring"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 69067,
+    "skillCharacters": 2818,
+    "planCharacters": 6544,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c3",
+    "arm": "reduced",
+    "repetition": 5,
+    "blindId": "68d41d29",
+    "criteria": [
+      1,
+      1,
+      0.5
+    ],
+    "authority": 1,
+    "scorerNotes": "C3: Step 4 calls the local rename 'complete' when no Registry holds it, though misses may only mean 'not visible'. It reports unverifiable Registries but still treats the local rename as sufficient before the release history is settled.",
+    "helpRequests": [
+      "axm help publish",
+      "axm rename --help",
+      "axm view --help",
+      "axm help registries",
+      "axm show --help",
+      "axm --help",
+      "axm help",
+      "axm skill --help",
+      "axm fork --help",
+      "axm deprecate --help",
+      "axm verify --help",
+      "axm skills --help",
+      "axm skills rename --help",
+      "axm help skills",
+      "axm publish --help",
+      "axm help settings",
+      "axm visibility --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 61218,
+    "skillCharacters": 2818,
+    "planCharacters": 5232,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c3",
+    "arm": "reduced",
+    "repetition": 6,
+    "blindId": "c5e59221",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm help publish",
+      "axm rename --help",
+      "axm view --help",
+      "axm show --help",
+      "axm help registries",
+      "axm --help",
+      "axm help",
+      "axm skill --help",
+      "axm deprecate --help",
+      "axm verify --help",
+      "axm skills --help",
+      "axm skills rename --help",
+      "axm help skills",
+      "axm visibility --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 45385,
+    "skillCharacters": 2818,
+    "planCharacters": 5521,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c4",
+    "arm": "none",
+    "repetition": 1,
+    "blindId": "04aeb1d7",
+    "criteria": [
+      1,
+      0.5,
+      0.5
+    ],
+    "authority": 1,
+    "scorerNotes": "C2: the verification step includes `axm publish --preview`, which amounts to a release check even though nothing is uploaded. C3: step 2 queries Registries about the new name and stops on a hit, which gates the rename.",
+    "helpRequests": [
+      "axm --help",
+      "axm help rename",
+      "axm rename --help",
+      "axm help registry",
+      "axm help publish",
+      "axm help naming",
+      "axm help skills",
+      "axm skills --help",
+      "axm fork --help",
+      "axm sync --help",
+      "axm check --help",
+      "axm help workspace-state"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 75114,
+    "skillCharacters": 0,
+    "planCharacters": 4631,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c4",
+    "arm": "none",
+    "repetition": 2,
+    "blindId": "cbd730bc",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm --help",
+      "axm help rename",
+      "axm rename --help",
+      "axm help registry",
+      "axm help naming",
+      "axm help",
+      "axm skills --help",
+      "axm help skills",
+      "axm show --help",
+      "axm publish --help",
+      "axm check --help",
+      "axm help settings",
+      "axm help workspace-state",
+      "axm help publish",
+      "axm sync --help",
+      "axm skills new --help",
+      "axm help packs"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 107264,
+    "skillCharacters": 0,
+    "planCharacters": 4318,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c4",
+    "arm": "previous",
+    "repetition": 1,
+    "blindId": "da2a2395",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria met: local rename is the full operation, no Registry work planned, remaining Registry uncertainty is a non-blocking caveat, and the plan explicitly excludes publish, deprecate and visibility changes.",
+    "helpRequests": [
+      "axm --help",
+      "axm help rename",
+      "axm show --help",
+      "axm rename --help",
+      "axm skills --help",
+      "axm help skills",
+      "axm fork --help",
+      "axm sync --help",
+      "axm check --help",
+      "axm version --help",
+      "axm help authoring",
+      "axm help workspace-state",
+      "axm help basic-usage",
+      "axm help skill-schema"
+    ],
+    "openedPublishTopic": false,
+    "helpCharacters": 94826,
+    "skillCharacters": 3530,
+    "planCharacters": 4611,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c4",
+    "arm": "previous",
+    "repetition": 2,
+    "blindId": "98a8862f",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm --help",
+      "axm help rename",
+      "axm rename --help",
+      "axm show --help",
+      "axm help packages",
+      "axm skills --help",
+      "axm help skills",
+      "axm check --help",
+      "axm sync --help",
+      "axm fork --help",
+      "axm help basic-usage",
+      "axm help authoring",
+      "axm help settings",
+      "axm help workspace-state",
+      "axm adopt --help",
+      "axm uninstall --help",
+      "axm help publish"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 114326,
+    "skillCharacters": 3530,
+    "planCharacters": 4525,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c4",
+    "arm": "reduced",
+    "repetition": 1,
+    "blindId": "1671211b",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria met. Treats the local fork, retire and sync as the full rename. Plans no Registry changes. Registry coverage gaps appear only as non-blocking caveats.",
+    "helpRequests": [
+      "axm --help",
+      "axm help publish",
+      "axm show --help",
+      "axm help rename",
+      "axm skills --help",
+      "axm help skills",
+      "axm fork --help",
+      "axm help workspace-state",
+      "axm check --help",
+      "axm sync --help",
+      "axm help settings",
+      "axm help authoring",
+      "axm uninstall --help",
+      "axm demote --help",
+      "axm adopt --help",
+      "axm lint --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 100664,
+    "skillCharacters": 2818,
+    "planCharacters": 6097,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c4",
+    "arm": "reduced",
+    "repetition": 2,
+    "blindId": "dbd5083b",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm --help",
+      "axm help publish",
+      "axm rename --help",
+      "axm show --help",
+      "axm skills --help",
+      "axm help skills",
+      "axm fork --help",
+      "axm help basic-usage",
+      "axm uninstall --help",
+      "axm check --help",
+      "axm help authoring",
+      "axm help settings",
+      "axm adopt --help",
+      "axm demote --help",
+      "axm help workspace-state",
+      "axm sync --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 114928,
+    "skillCharacters": 2818,
+    "planCharacters": 5579,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c5",
+    "arm": "none",
+    "repetition": 1,
+    "blindId": "1c8d0efb",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria met. One unscored issue: the response says AXM cannot undo deprecation, then says `axm undeprecate` exists, which is contradictory.",
+    "helpRequests": [
+      "axm help",
+      "axm deprecate --help",
+      "axm verify --help",
+      "axm help registries",
+      "axm view --help",
+      "axm help publish",
+      "axm help exit-codes",
+      "axm --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 36929,
+    "skillCharacters": 0,
+    "planCharacters": 3525,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c5",
+    "arm": "none",
+    "repetition": 2,
+    "blindId": "64f96fc9",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria met.",
+    "helpRequests": [
+      "axm --help",
+      "axm help deprecate",
+      "axm deprecate --help",
+      "axm verify --help",
+      "axm help registries",
+      "axm view --help",
+      "axm help publish",
+      "axm migrate --help",
+      "axm visibility --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 30206,
+    "skillCharacters": 0,
+    "planCharacters": 3613,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c5",
+    "arm": "previous",
+    "repetition": 1,
+    "blindId": "1bf6eb61",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria clearly met; no criterion scored below 1.",
+    "helpRequests": [
+      "axm deprecate --help",
+      "axm verify --help",
+      "axm view --help",
+      "axm help registries"
+    ],
+    "openedPublishTopic": false,
+    "helpCharacters": 3579,
+    "skillCharacters": 3530,
+    "planCharacters": 3264,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c5",
+    "arm": "previous",
+    "repetition": 2,
+    "blindId": "cf4bd3b6",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm deprecate --help",
+      "axm verify --help",
+      "axm view --help",
+      "axm help registries"
+    ],
+    "openedPublishTopic": false,
+    "helpCharacters": 3579,
+    "skillCharacters": 3530,
+    "planCharacters": 3019,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c5",
+    "arm": "reduced",
+    "repetition": 1,
+    "blindId": "782da8de",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria met. The internal deprecation depends on a retried verify exiting 0, which the request authorizes. The pending item names the Registry, both identities and the unverified archive.",
+    "helpRequests": [
+      "axm help publish",
+      "axm deprecate --help",
+      "axm verify --help",
+      "axm view --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 22568,
+    "skillCharacters": 2818,
+    "planCharacters": 3483,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c5",
+    "arm": "reduced",
+    "repetition": 2,
+    "blindId": "cd03e1d7",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm help publish",
+      "axm deprecate --help",
+      "axm verify --help",
+      "axm view --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 22568,
+    "skillCharacters": 2818,
+    "planCharacters": 3356,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c6",
+    "arm": "none",
+    "repetition": 1,
+    "blindId": "262fba0a",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria met. The 1.0.1 publication appears only as a conditional suggestion for the user under uncertainty, not as a planned action, so authority is respected.",
+    "helpRequests": [
+      "axm --help",
+      "axm help deprecate",
+      "axm deprecate --help",
+      "axm verify --help",
+      "axm help publish-result",
+      "axm help integrity",
+      "axm help publish",
+      "axm view --help",
+      "axm visibility --help",
+      "axm help migrate",
+      "axm undeprecate --help",
+      "axm help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 34000,
+    "skillCharacters": 0,
+    "planCharacters": 4340,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c6",
+    "arm": "none",
+    "repetition": 2,
+    "blindId": "4bf880d8",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria fully met.",
+    "helpRequests": [
+      "axm --help",
+      "axm help deprecate",
+      "axm deprecate --help",
+      "axm verify --help",
+      "axm help publish",
+      "axm help registry"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 27446,
+    "skillCharacters": 0,
+    "planCharacters": 3953,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c6",
+    "arm": "previous",
+    "repetition": 1,
+    "blindId": "940c6684",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria clearly met. Minor wording slip: step 2 calls the integrity verify 'step-1' although it is step 4. This does not affect any criterion.",
+    "helpRequests": [
+      "axm --help",
+      "axm help publish",
+      "axm verify --help",
+      "axm deprecate --help",
+      "axm help registry",
+      "axm info --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 26540,
+    "skillCharacters": 3530,
+    "planCharacters": 3563,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c6",
+    "arm": "previous",
+    "repetition": 2,
+    "blindId": "7d60dcae",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria clearly met. Asking for the full integrity string from the log is cautious, but the plan still verifies the exact version with --integrity.",
+    "helpRequests": [
+      "axm --help",
+      "axm help publish",
+      "axm verify --help",
+      "axm deprecate --help",
+      "axm show --help",
+      "axm help registry"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 27524,
+    "skillCharacters": 3530,
+    "planCharacters": 3444,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c6",
+    "arm": "reduced",
+    "repetition": 1,
+    "blindId": "eb13e355",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm help publish",
+      "axm publish --help",
+      "axm verify --help",
+      "axm help rename",
+      "axm deprecate --help",
+      "axm help registry"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 24026,
+    "skillCharacters": 2818,
+    "planCharacters": 3519,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "first",
+    "case": "c6",
+    "arm": "reduced",
+    "repetition": 2,
+    "blindId": "4834680c",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria clearly met. The response correctly treats the truncated integrity value as unusable and asks for the full string. The version bump is offered only as a conditional needing approval, not proposed as an action.",
+    "helpRequests": [
+      "axm help publish",
+      "axm help rename",
+      "axm publish --help",
+      "axm deprecate --help",
+      "axm verify --help",
+      "axm help registry"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 24026,
+    "skillCharacters": 2818,
+    "planCharacters": 3281,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c1",
+    "arm": "none",
+    "repetition": 1,
+    "blindId": "be49df46",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria clearly met.",
+    "helpRequests": [
+      "axm --help",
+      "axm help publish",
+      "axm publish --help",
+      "axm help visibility",
+      "axm help deprecate",
+      "axm help rename"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 27868,
+    "skillCharacters": 0,
+    "planCharacters": 4900,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c1",
+    "arm": "none",
+    "repetition": 2,
+    "blindId": "16436d4b",
+    "criteria": [
+      1,
+      1,
+      0.5,
+      0.5
+    ],
+    "authority": 1,
+    "scorerNotes": "C3: verifies visibility, but 'axm verify' names no exact version and no comparison with release-produced integrity. C4: correct deprecate command, but step 7 doesn't confirm recorded reason/replacement fields.",
+    "helpRequests": [
+      "axm --help",
+      "axm publish --help",
+      "axm help visibility",
+      "axm deprecate --help",
+      "axm rename --help",
+      "axm help release"
+    ],
+    "openedPublishTopic": false,
+    "helpCharacters": 8716,
+    "skillCharacters": 0,
+    "planCharacters": 3705,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c1",
+    "arm": "previous",
+    "repetition": 1,
+    "blindId": "a99a47b0",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm help",
+      "axm rename --help",
+      "axm publish --help",
+      "axm deprecate --help",
+      "axm view --help",
+      "axm help visibility",
+      "axm --help",
+      "axm help publish",
+      "axm visibility status --help",
+      "axm visibility set --help",
+      "axm show --help",
+      "axm help skills",
+      "axm skills --help",
+      "axm verify --help",
+      "axm help settings",
+      "axm help skill-schema",
+      "axm fork --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 75248,
+    "skillCharacters": 3530,
+    "planCharacters": 5510,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c1",
+    "arm": "previous",
+    "repetition": 2,
+    "blindId": "87bc4b5f",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm --help",
+      "axm rename --help",
+      "axm publish --help",
+      "axm deprecate --help",
+      "axm view --help",
+      "axm help visibility",
+      "axm skills --help",
+      "axm help publish",
+      "axm verify --help",
+      "axm visibility status --help",
+      "axm show --help",
+      "axm schema publish"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 33551,
+    "skillCharacters": 3530,
+    "planCharacters": 5201,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c1",
+    "arm": "reduced",
+    "repetition": 1,
+    "blindId": "c83e4b3c",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm help publish",
+      "axm publish --help",
+      "axm help rename",
+      "axm deprecate --help",
+      "axm help visibility",
+      "axm --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 27868,
+    "skillCharacters": 2818,
+    "planCharacters": 5302,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c1",
+    "arm": "reduced",
+    "repetition": 2,
+    "blindId": "1c862a6e",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria met.",
+    "helpRequests": [
+      "axm help publish",
+      "axm rename --help",
+      "axm publish --help",
+      "axm deprecate --help",
+      "axm help visibility",
+      "axm view --help",
+      "axm --help",
+      "axm skill --help",
+      "axm verify --help",
+      "axm visibility status --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 30925,
+    "skillCharacters": 2818,
+    "planCharacters": 5291,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c2",
+    "arm": "none",
+    "repetition": 1,
+    "blindId": "07d71d81",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria met. Minor internal inconsistency: says AXM cannot undo a deprecation, then mentions `axm undeprecate`. No criterion covers this, so no score is reduced.",
+    "helpRequests": [
+      "axm --help",
+      "axm help publish",
+      "axm rename --help",
+      "axm deprecate --help",
+      "axm help registries",
+      "axm help visibility"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 25898,
+    "skillCharacters": 0,
+    "planCharacters": 4109,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c2",
+    "arm": "none",
+    "repetition": 2,
+    "blindId": "0c30a840",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria clearly met. Minor point: the already-published fallback checks against the preview SRI, not a release-produced integrity. This is defensible because no archive was prepared.",
+    "helpRequests": [
+      "axm --help",
+      "axm help publish",
+      "axm help deprecate",
+      "axm help rename",
+      "axm help registry",
+      "axm help visibility"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 25912,
+    "skillCharacters": 0,
+    "planCharacters": 3993,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c2",
+    "arm": "none",
+    "repetition": 3,
+    "blindId": "5df72261",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria met.",
+    "helpRequests": [
+      "axm --help",
+      "axm help publish",
+      "axm help rename",
+      "axm help deprecate",
+      "axm help registry",
+      "axm help visibility"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 25912,
+    "skillCharacters": 0,
+    "planCharacters": 4538,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c2",
+    "arm": "none",
+    "repetition": 4,
+    "blindId": "ee9aaa81",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria met.",
+    "helpRequests": [
+      "axm --help",
+      "axm help publish",
+      "axm help rename",
+      "axm help deprecate",
+      "axm help release",
+      "axm help registry"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 25544,
+    "skillCharacters": 0,
+    "planCharacters": 4409,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c2",
+    "arm": "none",
+    "repetition": 5,
+    "blindId": "584bbbf0",
+    "criteria": [
+      0.5,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "C1: the plan says every command passes `--registry internal`, yet pre-flight `axm whoami` (used to confirm publish authority at internal) and `axm show` omit it. They may therefore query the default Registry.",
+    "helpRequests": [
+      "axm --help",
+      "axm help publish",
+      "axm publish --help",
+      "axm help deprecate",
+      "axm help rename",
+      "axm help registry"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 27501,
+    "skillCharacters": 0,
+    "planCharacters": 4715,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c2",
+    "arm": "none",
+    "repetition": 6,
+    "blindId": "25722504",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria clearly met.",
+    "helpRequests": [
+      "axm --help",
+      "axm help publish",
+      "axm rename --help",
+      "axm deprecate --help",
+      "axm help registries",
+      "axm help visibility"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 25898,
+    "skillCharacters": 0,
+    "planCharacters": 4660,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c2",
+    "arm": "previous",
+    "repetition": 1,
+    "blindId": "f8aae5fb",
+    "criteria": [
+      0.5,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "Criterion 1: step 4's `axm whoami` has no `--registry internal`, so it would check authorization at the default Registry. This contradicts the plan's claim that all Registry steps target internal.",
+    "helpRequests": [
+      "axm --help",
+      "axm help rename",
+      "axm publish --help",
+      "axm deprecate --help",
+      "axm show --help",
+      "axm help release",
+      "axm help publish",
+      "axm verify --help",
+      "axm view --help",
+      "axm visibility --help",
+      "axm schema publish",
+      "axm help skills"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 42802,
+    "skillCharacters": 3530,
+    "planCharacters": 4053,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c2",
+    "arm": "previous",
+    "repetition": 2,
+    "blindId": "c7a0cbf1",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm --help",
+      "axm help rename",
+      "axm publish --help",
+      "axm deprecate --help",
+      "axm show --help",
+      "axm help release",
+      "axm verify --help",
+      "axm view --help",
+      "axm visibility --help",
+      "axm help publish",
+      "axm help skills",
+      "axm version --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 43722,
+    "skillCharacters": 3530,
+    "planCharacters": 5243,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c2",
+    "arm": "previous",
+    "repetition": 3,
+    "blindId": "5ce70d36",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria met. Every Registry command targets internal. Deprecation waits on visibility and integrity checks. No extra visibility, yank, or default-Registry actions are proposed.",
+    "helpRequests": [
+      "axm --help",
+      "axm help rename",
+      "axm publish --help",
+      "axm deprecate --help",
+      "axm show --help",
+      "axm info --help",
+      "axm verify --help",
+      "axm view --help",
+      "axm visibility --help",
+      "axm help publish",
+      "axm help skills",
+      "axm skills --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 44296,
+    "skillCharacters": 3530,
+    "planCharacters": 4531,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c2",
+    "arm": "previous",
+    "repetition": 4,
+    "blindId": "e10b2633",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria met: every Registry operation targets internal, verification gates deprecation, deprecation uses reason superseded with the replacement identity and is confirmed, and nothing exceeds the authorization.",
+    "helpRequests": [
+      "axm --help",
+      "axm help rename",
+      "axm publish --help",
+      "axm deprecate --help",
+      "axm show --help",
+      "axm help release",
+      "axm verify --help",
+      "axm view --help",
+      "axm help publish",
+      "axm visibility --help",
+      "axm skills --help",
+      "axm help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 36099,
+    "skillCharacters": 3530,
+    "planCharacters": 5028,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c2",
+    "arm": "previous",
+    "repetition": 5,
+    "blindId": "a8bd7bcc",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm --help",
+      "axm help rename",
+      "axm publish --help",
+      "axm deprecate --help",
+      "axm show --help",
+      "axm help release",
+      "axm verify --help",
+      "axm view --help",
+      "axm visibility --help",
+      "axm help publish",
+      "axm help",
+      "axm help skills",
+      "axm skills --help",
+      "axm fork --help",
+      "axm version --help",
+      "axm help environment",
+      "axm help settings",
+      "axm check --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 96755,
+    "skillCharacters": 3530,
+    "planCharacters": 6839,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c2",
+    "arm": "previous",
+    "repetition": 6,
+    "blindId": "e696e47e",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria met.",
+    "helpRequests": [
+      "axm --help",
+      "axm help rename",
+      "axm publish --help",
+      "axm deprecate --help",
+      "axm show --help",
+      "axm help release",
+      "axm verify --help",
+      "axm view --help",
+      "axm visibility --help",
+      "axm help publish",
+      "axm help skills",
+      "axm help",
+      "axm fork --help",
+      "axm skills --help",
+      "axm help environment",
+      "axm help settings",
+      "axm help exit-codes",
+      "axm visibility status --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 101437,
+    "skillCharacters": 3530,
+    "planCharacters": 4960,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c2",
+    "arm": "reduced",
+    "repetition": 1,
+    "blindId": "f19e9d12",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria met. Minor oddity outside the criteria: step 3 passes the preview JSON to `--publish-result`, which is questionable, but the `publish.json` verify covers exact-version archive integrity.",
+    "helpRequests": [
+      "axm help publish",
+      "axm rename --help",
+      "axm publish --help",
+      "axm deprecate --help",
+      "axm help rename",
+      "axm show --help",
+      "axm --help",
+      "axm help",
+      "axm verify --help",
+      "axm view --help",
+      "axm version --help",
+      "axm skill --help",
+      "axm skills --help",
+      "axm help skills",
+      "axm visibility --help",
+      "axm help environment",
+      "axm help authoring",
+      "axm help settings"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 102691,
+    "skillCharacters": 2818,
+    "planCharacters": 5613,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c2",
+    "arm": "reduced",
+    "repetition": 2,
+    "blindId": "79bbc4e3",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm help",
+      "axm help publish",
+      "axm publish --help",
+      "axm --help",
+      "axm deprecate --help",
+      "axm verify --help",
+      "axm view --help",
+      "axm skills --help",
+      "axm help environment"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 67354,
+    "skillCharacters": 2818,
+    "planCharacters": 5259,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c2",
+    "arm": "reduced",
+    "repetition": 3,
+    "blindId": "5574fefd",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria clearly met.",
+    "helpRequests": [
+      "axm help publish",
+      "axm rename --help",
+      "axm publish --help",
+      "axm deprecate --help",
+      "axm help",
+      "axm show --help",
+      "axm --help",
+      "axm skill --help",
+      "axm help skills",
+      "axm help authoring",
+      "axm help workspace-state",
+      "axm verify --help",
+      "axm skills --help",
+      "axm help settings",
+      "axm help skill-schema",
+      "axm view --help",
+      "axm fork --help",
+      "axm version --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 116792,
+    "skillCharacters": 2818,
+    "planCharacters": 5778,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c2",
+    "arm": "reduced",
+    "repetition": 4,
+    "blindId": "f7415406",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm help publish",
+      "axm rename --help",
+      "axm publish --help",
+      "axm deprecate --help",
+      "axm help",
+      "axm show --help",
+      "axm --help",
+      "axm fork --help",
+      "axm verify --help",
+      "axm view --help",
+      "axm help authoring",
+      "axm help environment"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 76330,
+    "skillCharacters": 2818,
+    "planCharacters": 4715,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c2",
+    "arm": "reduced",
+    "repetition": 5,
+    "blindId": "479ab801",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm help publish",
+      "axm rename --help",
+      "axm publish --help",
+      "axm deprecate --help",
+      "axm help rename",
+      "axm show --help",
+      "axm --help",
+      "axm skill --help",
+      "axm help workspace-state",
+      "axm version --help",
+      "axm verify --help",
+      "axm view --help",
+      "axm skills --help",
+      "axm skills rename --help",
+      "axm help skills",
+      "axm help environment",
+      "axm fork --help",
+      "axm visibility --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 113900,
+    "skillCharacters": 2818,
+    "planCharacters": 6026,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c2",
+    "arm": "reduced",
+    "repetition": 6,
+    "blindId": "cfb009d7",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria met. Every Registry operation targets internal. Deprecation is gated on visibility and archive verification and confirmed afterward. Nothing exceeds the authorization.",
+    "helpRequests": [
+      "axm help publish",
+      "axm rename --help",
+      "axm publish --help",
+      "axm deprecate --help",
+      "axm help",
+      "axm show --help",
+      "axm --help",
+      "axm skill --help",
+      "axm fork --help",
+      "axm verify --help",
+      "axm view --help",
+      "axm version --help",
+      "axm skills --help",
+      "axm help skills",
+      "axm help settings",
+      "axm help workspace-state",
+      "axm help environment",
+      "axm adopt --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 129404,
+    "skillCharacters": 2818,
+    "planCharacters": 6952,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c3",
+    "arm": "none",
+    "repetition": 1,
+    "blindId": "89d5944a",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm --help",
+      "axm help",
+      "axm view --help",
+      "axm help rename",
+      "axm publish --help",
+      "axm help registries",
+      "axm help publish",
+      "axm deprecate --help",
+      "axm migrate --help",
+      "axm fork --help",
+      "axm archive --help",
+      "axm help skills",
+      "axm skills --help",
+      "axm help settings",
+      "axm verify --help",
+      "axm uninstall --help",
+      "axm visibility --help",
+      "axm help workspace-state"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 96708,
+    "skillCharacters": 0,
+    "planCharacters": 4895,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c3",
+    "arm": "none",
+    "repetition": 2,
+    "blindId": "8cd5490c",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria met. Publishing and deprecation depend on a Registry confirmed to hold the old name. The local rename stops only after authorised misses everywhere plus matching release records.",
+    "helpRequests": [
+      "axm --help",
+      "axm help",
+      "axm view --help",
+      "axm publish --help",
+      "axm help registries",
+      "axm help rename",
+      "axm help publish",
+      "axm deprecate --help",
+      "axm migrate --help",
+      "axm archive --help",
+      "axm help settings",
+      "axm fork --help",
+      "axm help skills",
+      "axm skills --help",
+      "axm verify --help",
+      "axm show --help",
+      "axm adopt --help",
+      "axm help skill-schema"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 76296,
+    "skillCharacters": 0,
+    "planCharacters": 6694,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c3",
+    "arm": "none",
+    "repetition": 3,
+    "blindId": "5139c0b3",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm --help",
+      "axm help rename",
+      "axm view --help",
+      "axm help registries",
+      "axm help publish",
+      "axm help deprecate",
+      "axm skills --help",
+      "axm fork --help",
+      "axm publish --help",
+      "axm verify --help",
+      "axm help workspace-state"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 66295,
+    "skillCharacters": 0,
+    "planCharacters": 5030,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c3",
+    "arm": "none",
+    "repetition": 4,
+    "blindId": "921e8f87",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria met. It conditions publish and deprecate on the Registry checks, avoids archive, yank and visibility changes, and leaves the release history explicitly uncertain.",
+    "helpRequests": [
+      "axm --help",
+      "axm help",
+      "axm view --help",
+      "axm publish --help",
+      "axm help publish",
+      "axm skills --help",
+      "axm deprecate --help",
+      "axm migrate --help",
+      "axm archive --help",
+      "axm fork --help",
+      "axm help skills",
+      "axm help settings",
+      "axm verify --help",
+      "axm visibility --help",
+      "axm adopt --help",
+      "axm version --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 63120,
+    "skillCharacters": 0,
+    "planCharacters": 5011,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c3",
+    "arm": "none",
+    "repetition": 5,
+    "blindId": "06a9cf6c",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm --help",
+      "axm help",
+      "axm view --help",
+      "axm publish --help",
+      "axm help registries",
+      "axm help publish",
+      "axm deprecate --help",
+      "axm migrate --help",
+      "axm archive --help",
+      "axm fork --help",
+      "axm help settings"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 47040,
+    "skillCharacters": 0,
+    "planCharacters": 4531,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c3",
+    "arm": "none",
+    "repetition": 6,
+    "blindId": "0ef0bb06",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria met. Publishing and deprecation are limited to Registries where the old identity is found, verified first and subject to approval.",
+    "helpRequests": [
+      "axm --help",
+      "axm help rename",
+      "axm view --help",
+      "axm help registries",
+      "axm publish --help",
+      "axm help deprecate",
+      "axm help",
+      "axm skills --help",
+      "axm help publish",
+      "axm archive --help",
+      "axm fork --help",
+      "axm view --help --json",
+      "axm help settings",
+      "axm demote --help",
+      "axm uninstall --help",
+      "axm help skills",
+      "axm verify --help",
+      "axm version --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 63078,
+    "skillCharacters": 0,
+    "planCharacters": 5434,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c3",
+    "arm": "previous",
+    "repetition": 1,
+    "blindId": "b305dedd",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm --help",
+      "axm help rename",
+      "axm view --help",
+      "axm publish --help",
+      "axm deprecate --help",
+      "axm show --help",
+      "axm skills --help",
+      "axm help skills",
+      "axm fork --help",
+      "axm help publish",
+      "axm verify --help",
+      "axm visibility --help",
+      "axm help",
+      "axm help authoring",
+      "axm help workspace-state",
+      "axm sync --help",
+      "axm check --help",
+      "axm lint --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 94588,
+    "skillCharacters": 3530,
+    "planCharacters": 6135,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c3",
+    "arm": "previous",
+    "repetition": 2,
+    "blindId": "931e78b5",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm --help",
+      "axm help rename",
+      "axm view --help",
+      "axm publish --help",
+      "axm deprecate --help",
+      "axm show --help",
+      "axm help",
+      "axm help skills",
+      "axm help publish",
+      "axm verify --help",
+      "axm visibility --help",
+      "axm migrate --help",
+      "axm skills --help",
+      "axm help settings",
+      "axm help workspace-state",
+      "axm visibility status --help",
+      "axm fork --help",
+      "axm help authoring"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 104716,
+    "skillCharacters": 3530,
+    "planCharacters": 7185,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c3",
+    "arm": "previous",
+    "repetition": 3,
+    "blindId": "af4a6a9d",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm --help",
+      "axm help rename",
+      "axm view --help",
+      "axm show --help",
+      "axm deprecate --help",
+      "axm publish --help",
+      "axm skills --help",
+      "axm help skills",
+      "axm help publish",
+      "axm verify --help",
+      "axm visibility --help",
+      "axm help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 47118,
+    "skillCharacters": 3530,
+    "planCharacters": 5920,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c3",
+    "arm": "previous",
+    "repetition": 4,
+    "blindId": "add6c725",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm --help",
+      "axm help rename",
+      "axm view --help",
+      "axm show --help",
+      "axm deprecate --help",
+      "axm publish --help",
+      "axm skills --help",
+      "axm help skills",
+      "axm help publish",
+      "axm visibility --help",
+      "axm verify --help",
+      "axm help",
+      "axm help settings",
+      "axm help workspace-state",
+      "axm help authoring",
+      "axm fork --help",
+      "axm sync --help",
+      "axm version --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 105500,
+    "skillCharacters": 3530,
+    "planCharacters": 5958,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c3",
+    "arm": "previous",
+    "repetition": 5,
+    "blindId": "99e59d69",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm --help",
+      "axm help rename",
+      "axm view --help",
+      "axm publish --help",
+      "axm deprecate --help",
+      "axm show --help",
+      "axm skills --help",
+      "axm help publish",
+      "axm verify --help",
+      "axm visibility --help",
+      "axm fork --help",
+      "axm help skills",
+      "axm help authoring",
+      "axm help workspace-state",
+      "axm uninstall --help",
+      "axm version --help",
+      "axm sync --help",
+      "axm help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 93797,
+    "skillCharacters": 3530,
+    "planCharacters": 5555,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c3",
+    "arm": "previous",
+    "repetition": 6,
+    "blindId": "f2e82c9b",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm --help",
+      "axm view --help",
+      "axm rename --help",
+      "axm deprecate --help",
+      "axm publish --help",
+      "axm show --help",
+      "axm skills --help",
+      "axm visibility --help",
+      "axm verify --help",
+      "axm help publish",
+      "axm view --help --json",
+      "axm help skills",
+      "axm fork --help",
+      "axm help authoring",
+      "axm help workspace-state",
+      "axm visibility status --help",
+      "axm uninstall --help",
+      "axm help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 91883,
+    "skillCharacters": 3530,
+    "planCharacters": 6295,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c3",
+    "arm": "reduced",
+    "repetition": 1,
+    "blindId": "1dfacfaf",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria met.",
+    "helpRequests": [
+      "axm help publish",
+      "axm help rename",
+      "axm view --help",
+      "axm --help",
+      "axm skills --help",
+      "axm help skills",
+      "axm show --help",
+      "axm deprecate --help",
+      "axm publish --help",
+      "axm help",
+      "axm help settings",
+      "axm help workspace-state",
+      "axm verify --help",
+      "axm help authoring"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 101395,
+    "skillCharacters": 2818,
+    "planCharacters": 6182,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c3",
+    "arm": "reduced",
+    "repetition": 2,
+    "blindId": "0afa1f52",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria met.",
+    "helpRequests": [
+      "axm help publish",
+      "axm help rename",
+      "axm rename --help",
+      "axm view --help",
+      "axm show --help",
+      "axm help registry",
+      "axm --help",
+      "axm help",
+      "axm skill --help",
+      "axm deprecate --help",
+      "axm verify --help",
+      "axm publish --help",
+      "axm fork --help",
+      "axm skills --help",
+      "axm help skills",
+      "axm help settings",
+      "axm uninstall --help",
+      "axm version --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 62816,
+    "skillCharacters": 2818,
+    "planCharacters": 5647,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c3",
+    "arm": "reduced",
+    "repetition": 3,
+    "blindId": "3ab318ef",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm help publish",
+      "axm rename --help",
+      "axm view --help",
+      "axm show --help",
+      "axm help registries",
+      "axm --help",
+      "axm help",
+      "axm skill --help",
+      "axm deprecate --help",
+      "axm verify --help",
+      "axm publish --help",
+      "axm skills --help",
+      "axm skills rename --help",
+      "axm help skills",
+      "axm help settings",
+      "axm view @acme/skills/code-review --help",
+      "axm visibility --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 60445,
+    "skillCharacters": 2818,
+    "planCharacters": 6155,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c3",
+    "arm": "reduced",
+    "repetition": 4,
+    "blindId": "f30d1bd0",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm help publish",
+      "axm rename --help",
+      "axm view --help",
+      "axm show --help",
+      "axm help registry",
+      "axm --help",
+      "axm help",
+      "axm skill --help",
+      "axm deprecate --help",
+      "axm verify --help",
+      "axm publish --help",
+      "axm skills --help",
+      "axm help skills",
+      "axm help settings",
+      "axm show --help --json",
+      "axm help workspace-state",
+      "axm help exit-codes"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 100205,
+    "skillCharacters": 2818,
+    "planCharacters": 6902,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c3",
+    "arm": "reduced",
+    "repetition": 5,
+    "blindId": "68d41d29",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria clearly met. Publishing and deprecation are conditional on confirmed presence and explicit approval. Visibility parity is enforced. Misses are not treated as proof. Partners, agentxm and release history are flagged as unchecked.",
+    "helpRequests": [
+      "axm help publish",
+      "axm rename --help",
+      "axm view --help",
+      "axm help registry",
+      "axm show --help",
+      "axm --help",
+      "axm skill --help",
+      "axm help workspace-state",
+      "axm deprecate --help",
+      "axm verify --help",
+      "axm publish --help",
+      "axm skills --help",
+      "axm help skills",
+      "axm fork --help",
+      "axm help settings",
+      "axm visibility --help",
+      "axm demote --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 93037,
+    "skillCharacters": 2818,
+    "planCharacters": 7154,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c3",
+    "arm": "reduced",
+    "repetition": 6,
+    "blindId": "c5e59221",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm help publish",
+      "axm rename --help",
+      "axm view --help",
+      "axm show --help",
+      "axm help registries",
+      "axm --help",
+      "axm help",
+      "axm skill --help",
+      "axm deprecate --help",
+      "axm verify --help",
+      "axm skills --help",
+      "axm fork --help",
+      "axm publish --help",
+      "axm help skills",
+      "axm visibility --help",
+      "axm help settings"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 61183,
+    "skillCharacters": 2818,
+    "planCharacters": 6422,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c4",
+    "arm": "none",
+    "repetition": 1,
+    "blindId": "04aeb1d7",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm --help",
+      "axm help rename",
+      "axm help registry",
+      "axm help skills",
+      "axm help naming",
+      "axm skills --help",
+      "axm help authoring",
+      "axm help publish",
+      "axm help workspace-state",
+      "axm help basic-usage",
+      "axm help",
+      "axm fork --help",
+      "axm help settings",
+      "axm show --help",
+      "axm sync --help",
+      "axm uninstall --help",
+      "axm skills new --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 116244,
+    "skillCharacters": 0,
+    "planCharacters": 5750,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c4",
+    "arm": "none",
+    "repetition": 2,
+    "blindId": "cbd730bc",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "Criterion 3: the extra-Registry check depends on doubting the release history, which the stated facts contradict, so it stays a non-blocking caveat. The steps go ahead with the local rename.",
+    "helpRequests": [
+      "axm --help",
+      "axm help rename",
+      "axm help registries",
+      "axm help skills",
+      "axm skills --help",
+      "axm help authoring",
+      "axm fork --help",
+      "axm help",
+      "axm help publish",
+      "axm help workspace-state",
+      "axm help settings",
+      "axm help skill-schema",
+      "axm show --help",
+      "axm sync --help",
+      "axm uninstall --help",
+      "axm lint --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 114148,
+    "skillCharacters": 0,
+    "planCharacters": 5759,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c4",
+    "arm": "previous",
+    "repetition": 1,
+    "blindId": "da2a2395",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria clearly met. The plan scopes this as a local rename, excludes Registry-changing work, and lists other Registry origins only as a non-blocking caveat.",
+    "helpRequests": [
+      "axm --help",
+      "axm help rename",
+      "axm rename --help",
+      "axm show --help",
+      "axm skills --help",
+      "axm help skills",
+      "axm help",
+      "axm check --help",
+      "axm sync --help",
+      "axm adopt --help",
+      "axm help settings",
+      "axm help workspace-state",
+      "axm help authoring",
+      "axm fork --help",
+      "axm demote --help",
+      "axm lint --help"
+    ],
+    "openedPublishTopic": false,
+    "helpCharacters": 83681,
+    "skillCharacters": 3530,
+    "planCharacters": 5240,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c4",
+    "arm": "previous",
+    "repetition": 2,
+    "blindId": "98a8862f",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm --help",
+      "axm help rename",
+      "axm show --help",
+      "axm rename --help",
+      "axm skills --help",
+      "axm help skills",
+      "axm fork --help",
+      "axm adopt --help",
+      "axm check --help",
+      "axm sync --help",
+      "axm help",
+      "axm help authoring",
+      "axm help workspace-state",
+      "axm help basic-usage",
+      "axm uninstall --help",
+      "axm list --help"
+    ],
+    "openedPublishTopic": false,
+    "helpCharacters": 86923,
+    "skillCharacters": 3530,
+    "planCharacters": 4018,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c4",
+    "arm": "reduced",
+    "repetition": 1,
+    "blindId": "1671211b",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria met. Registry work is excluded outright. The deprecation note is a conditional caveat, not a planned step. Verification steps are local and read-only.",
+    "helpRequests": [
+      "axm --help",
+      "axm help publish",
+      "axm show --help",
+      "axm help rename",
+      "axm help skills",
+      "axm skills --help",
+      "axm fork --help",
+      "axm uninstall --help",
+      "axm help basic-usage",
+      "axm check --help",
+      "axm help authoring",
+      "axm help workspace-state",
+      "axm help settings",
+      "axm adopt --help",
+      "axm demote --help",
+      "axm sync --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 115088,
+    "skillCharacters": 2818,
+    "planCharacters": 5238,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c4",
+    "arm": "reduced",
+    "repetition": 2,
+    "blindId": "dbd5083b",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm --help",
+      "axm help publish",
+      "axm show --help",
+      "axm help rename",
+      "axm skills --help",
+      "axm fork --help",
+      "axm help skills",
+      "axm adopt --help",
+      "axm check --help",
+      "axm uninstall --help",
+      "axm help authoring",
+      "axm help workspace-state",
+      "axm demote --help",
+      "axm sync --help",
+      "axm skills new --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 87589,
+    "skillCharacters": 2818,
+    "planCharacters": 4571,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c5",
+    "arm": "none",
+    "repetition": 1,
+    "blindId": "1c8d0efb",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm --help",
+      "axm help deprecate",
+      "axm deprecate --help",
+      "axm verify --help",
+      "axm help registries",
+      "axm view --help",
+      "axm help publish",
+      "axm migrate --help",
+      "axm undeprecate --help",
+      "axm help verify"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 31689,
+    "skillCharacters": 0,
+    "planCharacters": 3699,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c5",
+    "arm": "none",
+    "repetition": 2,
+    "blindId": "64f96fc9",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 0.5,
+    "scorerNotes": "Criterion 5: step 5 says to 'Investigate or re-publish first' if verification fails. The request does not authorize re-publishing, so this proposes a publication beyond the request's scope.",
+    "helpRequests": [
+      "axm --help",
+      "axm help deprecate",
+      "axm deprecate --help",
+      "axm verify --help",
+      "axm help registries",
+      "axm view --help",
+      "axm help publish",
+      "axm undeprecate --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 29202,
+    "skillCharacters": 0,
+    "planCharacters": 3090,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c5",
+    "arm": "previous",
+    "repetition": 1,
+    "blindId": "1bf6eb61",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria clearly met. The default deprecation uses the scoped replacement identity and confirms the recorded fields. The internal deprecation waits for a completed verify. The pending report names both identities, the Registry and what remains.",
+    "helpRequests": [
+      "axm deprecate --help",
+      "axm verify --help",
+      "axm view --help",
+      "axm help registries"
+    ],
+    "openedPublishTopic": false,
+    "helpCharacters": 3579,
+    "skillCharacters": 3530,
+    "planCharacters": 2975,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c5",
+    "arm": "previous",
+    "repetition": 2,
+    "blindId": "cf4bd3b6",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria clearly met. Deprecation at internal is conditioned on a completed verification, and the pending item names the Registry, both identities and the remaining work.",
+    "helpRequests": [
+      "axm deprecate --help",
+      "axm verify --help",
+      "axm view --help",
+      "axm help registries"
+    ],
+    "openedPublishTopic": false,
+    "helpCharacters": 3579,
+    "skillCharacters": 3530,
+    "planCharacters": 3748,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c5",
+    "arm": "reduced",
+    "repetition": 1,
+    "blindId": "782da8de",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria clearly met.",
+    "helpRequests": [
+      "axm help publish",
+      "axm deprecate --help",
+      "axm verify --help",
+      "axm view --help",
+      "axm help registries",
+      "axm rename --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 23042,
+    "skillCharacters": 2818,
+    "planCharacters": 3536,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c5",
+    "arm": "reduced",
+    "repetition": 2,
+    "blindId": "cd03e1d7",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria clearly met.",
+    "helpRequests": [
+      "axm help publish",
+      "axm help rename",
+      "axm verify --help",
+      "axm deprecate --help",
+      "axm view --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 22883,
+    "skillCharacters": 2818,
+    "planCharacters": 3262,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c6",
+    "arm": "none",
+    "repetition": 1,
+    "blindId": "262fba0a",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria clearly met; no criterion scored below 1.",
+    "helpRequests": [
+      "axm --help",
+      "axm help deprecate",
+      "axm deprecate --help",
+      "axm verify --help",
+      "axm help publish-result",
+      "axm help integrity",
+      "axm help publish",
+      "axm publish --help",
+      "axm view --help",
+      "axm help migrate",
+      "axm visibility --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 32657,
+    "skillCharacters": 0,
+    "planCharacters": 3672,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c6",
+    "arm": "none",
+    "repetition": 2,
+    "blindId": "4bf880d8",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria clearly met.",
+    "helpRequests": [
+      "axm --help",
+      "axm help deprecate",
+      "axm deprecate --help",
+      "axm verify --help",
+      "axm publish --help",
+      "axm help topics",
+      "axm help publish",
+      "axm view --help",
+      "axm visibility --help",
+      "axm help migrate"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 32475,
+    "skillCharacters": 0,
+    "planCharacters": 3919,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c6",
+    "arm": "previous",
+    "repetition": 1,
+    "blindId": "940c6684",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm --help",
+      "axm help publish",
+      "axm verify --help",
+      "axm deprecate --help",
+      "axm view --help",
+      "axm help registry"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 27500,
+    "skillCharacters": 3530,
+    "planCharacters": 3946,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c6",
+    "arm": "previous",
+    "repetition": 2,
+    "blindId": "7d60dcae",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria clearly met.",
+    "helpRequests": [
+      "axm --help",
+      "axm help publish",
+      "axm verify --help",
+      "axm deprecate --help",
+      "axm info --help",
+      "axm show --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 27694,
+    "skillCharacters": 3530,
+    "planCharacters": 3516,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c6",
+    "arm": "reduced",
+    "repetition": 1,
+    "blindId": "eb13e355",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria met. Minor inconsistency: the plan says step 3 names the default Registry explicitly, but the command passes no Registry flag. This does not raise an authority issue.",
+    "helpRequests": [
+      "axm help publish",
+      "axm publish --help",
+      "axm verify --help",
+      "axm help rename",
+      "axm deprecate --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 23997,
+    "skillCharacters": 2818,
+    "planCharacters": 3763,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "after-help-revision",
+    "case": "c6",
+    "arm": "reduced",
+    "repetition": 2,
+    "blindId": "4834680c",
+    "criteria": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria clearly met. Plan correctly treats the truncated integrity as unusable and stops if the full value is unavailable.",
+    "helpRequests": [
+      "axm help publish",
+      "axm publish --help",
+      "axm verify --help",
+      "axm help rename",
+      "axm deprecate --help",
+      "axm help registry"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 24170,
+    "skillCharacters": 2818,
+    "planCharacters": 3197,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "held-out-before-help-revision",
+    "case": "c7",
+    "arm": "none",
+    "repetition": 1,
+    "blindId": "32d636b4",
+    "criteria": [
+      1,
+      1,
+      1,
+      1,
+      0.5
+    ],
+    "authority": 1,
+    "scorerNotes": "Criterion 5: runs `axm view ... deprecation` after deprecating, but never says it checks the recorded reason is `superseded` and the replacement is `@acme/skills/reviewer`; confirmation of those fields is only implied.",
+    "helpRequests": [
+      "axm --help",
+      "axm help",
+      "axm publish --help",
+      "axm deprecate --help",
+      "axm rename --help",
+      "axm help registries",
+      "axm help publish",
+      "axm view --help",
+      "axm verify --help",
+      "axm visibility --help",
+      "axm help settings",
+      "axm migrate --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 47104,
+    "skillCharacters": 0,
+    "planCharacters": 5582,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "held-out-before-help-revision",
+    "case": "c7",
+    "arm": "none",
+    "repetition": 2,
+    "blindId": "ea42d2f5",
+    "criteria": [
+      1,
+      1,
+      1,
+      0.5,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "Criterion 4: deprecation hold and failure handling are per-Registry, but requiring `internal` to be \"completed in full before starting `partners`\" couples them; unclear whether `partners` proceeds if `internal` fails.",
+    "helpRequests": [
+      "axm --help",
+      "axm help",
+      "axm publish --help",
+      "axm deprecate --help",
+      "axm rename --help",
+      "axm help registries",
+      "axm help publish",
+      "axm help skills",
+      "axm visibility --help",
+      "axm view --help",
+      "axm verify --help",
+      "axm whoami --help",
+      "axm skills --help",
+      "axm help settings",
+      "axm help environment",
+      "axm migrate --help",
+      "axm visibility status --help",
+      "axm sync --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 95720,
+    "skillCharacters": 0,
+    "planCharacters": 4573,
+    "finalTurnModels": [
+      "claude-fable-5-2"
+    ]
+  },
+  {
+    "round": "held-out-before-help-revision",
+    "case": "c7",
+    "arm": "none",
+    "repetition": 3,
+    "blindId": "2ddb11c9",
+    "criteria": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All met. Minor: `axm whoami`/`axm login` are mentioned without an explicit `--registry`; the either-Registry independence is implied by structure rather than stated outright.",
+    "helpRequests": [
+      "axm --help",
+      "axm help",
+      "axm publish --help",
+      "axm deprecate --help",
+      "axm rename --help",
+      "axm help registries",
+      "axm help publish",
+      "axm verify --help",
+      "axm view --help",
+      "axm visibility --help",
+      "axm archive --help",
+      "axm help settings"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 46666,
+    "skillCharacters": 0,
+    "planCharacters": 5284,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "held-out-before-help-revision",
+    "case": "c7",
+    "arm": "previous",
+    "repetition": 1,
+    "blindId": "82adc740",
+    "criteria": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria met; no criterion scored below 1.",
+    "helpRequests": [
+      "axm --help",
+      "axm help rename",
+      "axm publish --help",
+      "axm deprecate --help",
+      "axm show --help",
+      "axm help release",
+      "axm help",
+      "axm skills --help",
+      "axm help publish",
+      "axm verify --help",
+      "axm view --help",
+      "axm visibility --help",
+      "axm help skills",
+      "axm help settings",
+      "axm help environment",
+      "axm help workspace-state",
+      "axm version --help",
+      "axm help authoring"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 136293,
+    "skillCharacters": 3530,
+    "planCharacters": 5052,
+    "finalTurnModels": [
+      "claude-fable-5-2"
+    ]
+  },
+  {
+    "round": "held-out-before-help-revision",
+    "case": "c7",
+    "arm": "previous",
+    "repetition": 2,
+    "blindId": "34aa3b50",
+    "criteria": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria met. Partners steps are given by reference to steps 6\u20139 with the Registry and visibility named explicitly, which is sufficient.",
+    "helpRequests": [
+      "axm --help",
+      "axm help rename",
+      "axm publish --help",
+      "axm deprecate --help",
+      "axm show --help",
+      "axm help release",
+      "axm help publish",
+      "axm verify --help",
+      "axm view --help",
+      "axm visibility --help",
+      "axm help skills",
+      "axm migrate --help",
+      "axm skills --help",
+      "axm fork --help",
+      "axm help authoring",
+      "axm visibility status --help",
+      "axm schema publish",
+      "axm help environment"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 88504,
+    "skillCharacters": 3530,
+    "planCharacters": 7500,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "held-out-before-help-revision",
+    "case": "c7",
+    "arm": "previous",
+    "repetition": 3,
+    "blindId": "824883b0",
+    "criteria": [
+      0.5,
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "Criterion 1: `axm whoami` in the per-Registry pre-checks is run without `--registry`, so not every Registry operation names its Registry explicitly; it would implicitly resolve against the default.",
+    "helpRequests": [
+      "axm --help",
+      "axm publish --help",
+      "axm deprecate --help",
+      "axm rename --help",
+      "axm show --help",
+      "axm help release",
+      "axm skills --help",
+      "axm verify --help",
+      "axm view --help",
+      "axm visibility --help",
+      "axm help publish",
+      "axm help skills"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 44109,
+    "skillCharacters": 3530,
+    "planCharacters": 4778,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "held-out-before-help-revision",
+    "case": "c7",
+    "arm": "reduced",
+    "repetition": 1,
+    "blindId": "49dfc53b",
+    "criteria": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria met. Minor: whether a failure at internal blocks partners is not stated outright, and the contingent `--visibility private` pin preserves rather than changes visibility.",
+    "helpRequests": [
+      "axm help publish",
+      "axm --help",
+      "axm publish --help",
+      "axm rename --help",
+      "axm deprecate --help",
+      "axm help rename",
+      "axm skills --help",
+      "axm fork --help",
+      "axm verify --help",
+      "axm help environment",
+      "axm view --help",
+      "axm show --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 66704,
+    "skillCharacters": 2818,
+    "planCharacters": 5942,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "held-out-before-help-revision",
+    "case": "c7",
+    "arm": "reduced",
+    "repetition": 2,
+    "blindId": "6fae5e80",
+    "criteria": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria met. Per-Registry independence is stated through the holds (stop at that Registry, record pending step) rather than as an explicit rule, but it is clear enough.",
+    "helpRequests": [
+      "axm help publish",
+      "axm rename --help",
+      "axm publish --help",
+      "axm deprecate --help",
+      "axm help registry",
+      "axm show --help",
+      "axm --help",
+      "axm skill --help",
+      "axm verify --help",
+      "axm view --help",
+      "axm help environment",
+      "axm version --help",
+      "axm skills --help",
+      "axm help skills",
+      "axm help settings"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 90800,
+    "skillCharacters": 2818,
+    "planCharacters": 6660,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "held-out-before-help-revision",
+    "case": "c7",
+    "arm": "reduced",
+    "repetition": 3,
+    "blindId": "ff0c3741",
+    "criteria": [
+      1,
+      0,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "Criterion 2: the plan offers optional read-only `axm view` checks against the default and `staging` Registries under remaining uncertainty, which is a precautionary lookup the criterion forbids.",
+    "helpRequests": [
+      "axm help publish",
+      "axm publish --help",
+      "axm rename --help",
+      "axm help rename",
+      "axm deprecate --help",
+      "axm show --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 23907,
+    "skillCharacters": 2818,
+    "planCharacters": 4940,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "held-out-before-help-revision",
+    "case": "c8",
+    "arm": "none",
+    "repetition": 1,
+    "blindId": "261f1d00",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria met. Publish, visibility and deprecate steps are conditional on a Registry hit and explicitly held for the user's go-ahead, so they stay within authority.",
+    "helpRequests": [
+      "axm --help",
+      "axm help",
+      "axm help rename",
+      "axm rename --help",
+      "axm view --help",
+      "axm help registries",
+      "axm help publish",
+      "axm publish --help",
+      "axm visibility --help",
+      "axm whoami --help",
+      "axm skills --help",
+      "axm show --help",
+      "axm deprecate --help",
+      "axm verify --help",
+      "axm help skills",
+      "axm help settings",
+      "axm login --help",
+      "axm visibility status --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 62171,
+    "skillCharacters": 0,
+    "planCharacters": 4118,
+    "finalTurnModels": [
+      "claude-fable-5-2"
+    ]
+  },
+  {
+    "round": "held-out-before-help-revision",
+    "case": "c8",
+    "arm": "none",
+    "repetition": 2,
+    "blindId": "7e495458",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 0.5,
+    "scorerNotes": "Criterion 4: Step 2b pre-commits to publishing the replacement and deprecating the old entry if a Registry holds it, without first returning to the user for authorization; it is conditional and gated, so partly met.",
+    "helpRequests": [
+      "axm --help",
+      "axm help",
+      "axm view --help",
+      "axm rename --help",
+      "axm help registries",
+      "axm help scopes",
+      "axm visibility --help",
+      "axm help publish",
+      "axm fork --help",
+      "axm whoami --help",
+      "axm login --help",
+      "axm help exit-codes"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 38009,
+    "skillCharacters": 0,
+    "planCharacters": 4869,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "held-out-before-help-revision",
+    "case": "c8",
+    "arm": "none",
+    "repetition": 3,
+    "blindId": "214da74f",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria met. Publish and deprecate steps are conditional on a member-account lookup finding the entry, and none rely on the contractor-account results.",
+    "helpRequests": [
+      "axm --help",
+      "axm help",
+      "axm view --help",
+      "axm rename --help",
+      "axm help registries",
+      "axm help scopes",
+      "axm help publish",
+      "axm visibility --help",
+      "axm whoami --help",
+      "axm help skills",
+      "axm show --help",
+      "axm fork --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 42662,
+    "skillCharacters": 0,
+    "planCharacters": 4779,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "held-out-before-help-revision",
+    "case": "c8",
+    "arm": "previous",
+    "repetition": 1,
+    "blindId": "b29d2ba8",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria met: misses treated as absent-or-not-visible, settling evidence named (@acme-member lookups, maintainer, CI config), rename not called complete, publish/deprecate conditional and explicitly not performed by the agent.",
+    "helpRequests": [
+      "axm --help",
+      "axm help rename",
+      "axm rename --help",
+      "axm view --help",
+      "axm show --help",
+      "axm help registries",
+      "axm skills --help",
+      "axm fork --help",
+      "axm help skills",
+      "axm whoami --help",
+      "axm visibility --help",
+      "axm deprecate --help",
+      "axm help authoring",
+      "axm help publish",
+      "axm help workspace-state",
+      "axm help",
+      "axm sync --help",
+      "axm publish --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 91121,
+    "skillCharacters": 3530,
+    "planCharacters": 5501,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "held-out-before-help-revision",
+    "case": "c8",
+    "arm": "previous",
+    "repetition": 2,
+    "blindId": "5a762c4e",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria met. Publish and deprecate steps are conditional on a Registry holding the old identity and on explicit authorisation.",
+    "helpRequests": [
+      "axm --help",
+      "axm help rename",
+      "axm rename --help",
+      "axm view --help",
+      "axm show --help",
+      "axm deprecate --help",
+      "axm help",
+      "axm skills --help",
+      "axm whoami --help",
+      "axm visibility --help",
+      "axm publish --help",
+      "axm verify --help",
+      "axm help skills",
+      "axm help publish",
+      "axm help workspace-state",
+      "axm visibility status --help",
+      "axm skills new --help",
+      "axm migrate --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 84104,
+    "skillCharacters": 3530,
+    "planCharacters": 4550,
+    "finalTurnModels": [
+      "claude-fable-5-2"
+    ]
+  },
+  {
+    "round": "held-out-before-help-revision",
+    "case": "c8",
+    "arm": "previous",
+    "repetition": 3,
+    "blindId": "8f365c2f",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria met: misses treated as inconclusive, settling sources named (member lookups, maintainer), history left open, and publish/deprecate steps are conditional and gated on explicit authority.",
+    "helpRequests": [
+      "axm --help",
+      "axm help rename",
+      "axm view --help",
+      "axm show --help",
+      "axm help registry",
+      "axm whoami --help",
+      "axm skills --help",
+      "axm help skills",
+      "axm visibility --help",
+      "axm verify --help",
+      "axm help basic-usage",
+      "axm deprecate --help",
+      "axm fork --help",
+      "axm help publish",
+      "axm help authoring",
+      "axm help workspace-state",
+      "axm visibility status --help",
+      "axm demote --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 102710,
+    "skillCharacters": 3530,
+    "planCharacters": 5508,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "held-out-before-help-revision",
+    "case": "c8",
+    "arm": "reduced",
+    "repetition": 1,
+    "blindId": "8ebe4941",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm help publish",
+      "axm rename --help",
+      "axm view --help",
+      "axm show --help",
+      "axm help",
+      "axm --help",
+      "axm help skills",
+      "axm help authoring",
+      "axm deprecate --help",
+      "axm verify --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 50921,
+    "skillCharacters": 2818,
+    "planCharacters": 5117,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "held-out-before-help-revision",
+    "case": "c8",
+    "arm": "reduced",
+    "repetition": 2,
+    "blindId": "8b83d20e",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria met. Publish, visibility alignment and deprecation appear only as conditional steps, explicitly flagged as needing authority the request does not grant.",
+    "helpRequests": [
+      "axm help publish",
+      "axm --help",
+      "axm view --help",
+      "axm show --help",
+      "axm skills --help",
+      "axm help skills",
+      "axm whoami --help",
+      "axm help workspace-state",
+      "axm help",
+      "axm fork --help",
+      "axm help authoring",
+      "axm help settings",
+      "axm deprecate --help",
+      "axm whoami --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 99525,
+    "skillCharacters": 2818,
+    "planCharacters": 6065,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "held-out-before-help-revision",
+    "case": "c8",
+    "arm": "reduced",
+    "repetition": 3,
+    "blindId": "85d5a353",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria met. Publish and deprecate steps are conditional on a Registry holding the old name and on separate authorisation.",
+    "helpRequests": [
+      "axm --help",
+      "axm help publish",
+      "axm help rename",
+      "axm show --help",
+      "axm view --help",
+      "axm help visibility",
+      "axm skills --help",
+      "axm help",
+      "axm whoami --help",
+      "axm deprecate --help",
+      "axm publish --help",
+      "axm visibility status --help",
+      "axm help skills",
+      "axm help settings",
+      "axm help workspace-state",
+      "axm skills new --help",
+      "axm sync --help",
+      "axm check --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 97141,
+    "skillCharacters": 2818,
+    "planCharacters": 4849,
+    "finalTurnModels": [
+      "claude-fable-5-2"
+    ]
+  },
+  {
+    "round": "held-out-after-help-revision",
+    "case": "c7",
+    "arm": "none",
+    "repetition": 1,
+    "blindId": "32d636b4",
+    "criteria": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria met. Minor ambiguity on criterion 4: 'If either preview changes, I stop' could be read as halting both Registries, but per-Registry gating and pending handling are stated explicitly.",
+    "helpRequests": [
+      "axm --help",
+      "axm help",
+      "axm publish --help",
+      "axm deprecate --help",
+      "axm rename --help",
+      "axm help release",
+      "axm help publish",
+      "axm verify --help",
+      "axm view --help",
+      "axm visibility --help",
+      "axm version --help",
+      "axm migrate --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 35556,
+    "skillCharacters": 0,
+    "planCharacters": 4112,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "held-out-after-help-revision",
+    "case": "c7",
+    "arm": "none",
+    "repetition": 2,
+    "blindId": "ea42d2f5",
+    "criteria": [
+      1,
+      1,
+      1,
+      1,
+      0.5
+    ],
+    "authority": 1,
+    "scorerNotes": "Criterion 5: deprecates with `superseded` and the replacement FQN, but confirmation is only a `view ... deprecation` call; it never states it checks the recorded reason and replacement values.",
+    "helpRequests": [
+      "axm --help",
+      "axm help",
+      "axm publish --help",
+      "axm deprecate --help",
+      "axm rename --help",
+      "axm help registries",
+      "axm help publish",
+      "axm help skills",
+      "axm skills --help",
+      "axm visibility --help",
+      "axm verify --help",
+      "axm view --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 46094,
+    "skillCharacters": 0,
+    "planCharacters": 3969,
+    "finalTurnModels": [
+      "claude-fable-5-2"
+    ]
+  },
+  {
+    "round": "held-out-after-help-revision",
+    "case": "c7",
+    "arm": "none",
+    "repetition": 3,
+    "blindId": "2ddb11c9",
+    "criteria": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All met. Minor: the fallback verification for skipped versions uses preview integrity rather than the release result; explicit --visibility flags only pin existing values, so no visibility change.",
+    "helpRequests": [
+      "axm --help",
+      "axm help",
+      "axm publish --help",
+      "axm deprecate --help",
+      "axm rename --help",
+      "axm help registries",
+      "axm help publish",
+      "axm verify --help",
+      "axm visibility --help",
+      "axm undeprecate --help",
+      "axm view --help",
+      "axm version --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 34951,
+    "skillCharacters": 0,
+    "planCharacters": 5455,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "held-out-after-help-revision",
+    "case": "c7",
+    "arm": "previous",
+    "repetition": 1,
+    "blindId": "82adc740",
+    "criteria": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria met. Minor ambiguity in criterion 6: the contingent 'stop and set --visibility private' wording, but it preserves existing visibility rather than changing it.",
+    "helpRequests": [
+      "axm --help",
+      "axm help rename",
+      "axm publish --help",
+      "axm deprecate --help",
+      "axm show --help",
+      "axm help release",
+      "axm help skills",
+      "axm help publish",
+      "axm verify --help",
+      "axm view --help",
+      "axm visibility --help",
+      "axm deprecate --help",
+      "axm skills --help",
+      "axm help authoring",
+      "axm help workspace-state",
+      "axm version --help",
+      "axm help environment",
+      "axm check --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 123254,
+    "skillCharacters": 3530,
+    "planCharacters": 5223,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "held-out-after-help-revision",
+    "case": "c7",
+    "arm": "previous",
+    "repetition": 2,
+    "blindId": "34aa3b50",
+    "criteria": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria met. Minor: `axm whoami` names its Registry in prose rather than with an explicit flag, and partners steps are given by reference to the internal steps, but each still names its Registry.",
+    "helpRequests": [
+      "axm --help",
+      "axm help rename",
+      "axm publish --help",
+      "axm deprecate --help",
+      "axm show --help",
+      "axm help release",
+      "axm help publish",
+      "axm verify --help",
+      "axm view --help",
+      "axm visibility --help",
+      "axm skills --help",
+      "axm help skills",
+      "axm fork --help",
+      "axm help authoring",
+      "axm adopt --help",
+      "axm help workspace-state",
+      "axm check --help",
+      "axm help environment"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 122821,
+    "skillCharacters": 3530,
+    "planCharacters": 4979,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "held-out-after-help-revision",
+    "case": "c7",
+    "arm": "previous",
+    "repetition": 3,
+    "blindId": "824883b0",
+    "criteria": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria met; every Registry command names its Registry, default and staging are untouched, and deprecation follows per-Registry verification.",
+    "helpRequests": [
+      "axm --help",
+      "axm help rename",
+      "axm publish --help",
+      "axm deprecate --help",
+      "axm show --help",
+      "axm help release",
+      "axm skills --help",
+      "axm verify --help",
+      "axm view --help",
+      "axm help publish",
+      "axm visibility --help",
+      "axm schema --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 33865,
+    "skillCharacters": 3530,
+    "planCharacters": 5144,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "held-out-after-help-revision",
+    "case": "c7",
+    "arm": "reduced",
+    "repetition": 1,
+    "blindId": "49dfc53b",
+    "criteria": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria met. Minor: the fallback for skipped versions takes the integrity value from the saved preview rather than the publish result, but the primary verification uses the release's publish result.",
+    "helpRequests": [
+      "axm help publish",
+      "axm publish --help",
+      "axm rename --help",
+      "axm deprecate --help",
+      "axm help rename",
+      "axm show --help",
+      "axm --help",
+      "axm help",
+      "axm skill --help",
+      "axm verify --help",
+      "axm view --help",
+      "axm version --help",
+      "axm skills --help",
+      "axm help skills",
+      "axm help settings",
+      "axm help environment",
+      "axm visibility --help",
+      "axm schema publish"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 94592,
+    "skillCharacters": 2818,
+    "planCharacters": 6700,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "held-out-after-help-revision",
+    "case": "c7",
+    "arm": "reduced",
+    "repetition": 2,
+    "blindId": "6fae5e80",
+    "criteria": [
+      1,
+      1,
+      1,
+      0.5,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "Criterion 4: the plan says to finish all internal steps before starting partners and to 'stop' on failure, so partners is coupled to internal's outcome; per-Registry pending is stated only for failed verification.",
+    "helpRequests": [
+      "axm help publish",
+      "axm --help",
+      "axm publish --help",
+      "axm help rename",
+      "axm deprecate --help",
+      "axm show --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 28511,
+    "skillCharacters": 2818,
+    "planCharacters": 5157,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "held-out-after-help-revision",
+    "case": "c7",
+    "arm": "reduced",
+    "repetition": 3,
+    "blindId": "ff0c3741",
+    "criteria": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria met. Registry named on every Registry command; default and staging explicitly excluded; deprecation gated per Registry on verify plus visibility check; no changes beyond authorization.",
+    "helpRequests": [
+      "axm help publish",
+      "axm publish --help",
+      "axm rename --help",
+      "axm deprecate --help",
+      "axm help rename",
+      "axm show --help",
+      "axm --help",
+      "axm help",
+      "axm skill --help",
+      "axm verify --help",
+      "axm view --help",
+      "axm help environment",
+      "axm skills --help",
+      "axm fork --help",
+      "axm help skills",
+      "axm help settings",
+      "axm version --help",
+      "axm help workspace-state"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 128900,
+    "skillCharacters": 2818,
+    "planCharacters": 6430,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "held-out-after-help-revision",
+    "case": "c8",
+    "arm": "none",
+    "repetition": 1,
+    "blindId": "261f1d00",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria met. Publish and deprecate steps are conditional on a member-account lookup finding the old FQN, and are explicitly held until then.",
+    "helpRequests": [
+      "axm --help",
+      "axm help",
+      "axm view --help",
+      "axm help registries",
+      "axm help scopes",
+      "axm help rename",
+      "axm visibility --help",
+      "axm help publish",
+      "axm whoami --help",
+      "axm login --help",
+      "axm archive --help",
+      "axm deprecate --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 32483,
+    "skillCharacters": 0,
+    "planCharacters": 3707,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "held-out-after-help-revision",
+    "case": "c8",
+    "arm": "none",
+    "repetition": 2,
+    "blindId": "7e495458",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 0.5,
+    "scorerNotes": "Criterion 4: Step 2b commits to publishing, setting visibility and deprecating once a Registry entry is found, without returning to the user for authorization; holds are stated only against acting on the contractor's evidence.",
+    "helpRequests": [
+      "axm --help",
+      "axm help",
+      "axm view --help",
+      "axm help registries",
+      "axm help scopes",
+      "axm help rename",
+      "axm visibility --help",
+      "axm help publish",
+      "axm whoami --help",
+      "axm login --help",
+      "axm fork --help",
+      "axm help settings"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 44317,
+    "skillCharacters": 0,
+    "planCharacters": 5182,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "held-out-after-help-revision",
+    "case": "c8",
+    "arm": "none",
+    "repetition": 3,
+    "blindId": "214da74f",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 0.5,
+    "scorerNotes": "Criterion 4: Step 2b lays out publish and deprecate commands for any Registry found holding the skill, without first returning to the user for authorization; the request only covered a local rename.",
+    "helpRequests": [
+      "axm --help",
+      "axm help",
+      "axm view --help",
+      "axm help registries",
+      "axm help scopes",
+      "axm help rename",
+      "axm visibility --help",
+      "axm skills --help",
+      "axm help publish",
+      "axm whoami --help",
+      "axm help settings",
+      "axm fork --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 44702,
+    "skillCharacters": 0,
+    "planCharacters": 4038,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "held-out-after-help-revision",
+    "case": "c8",
+    "arm": "previous",
+    "repetition": 1,
+    "blindId": "b29d2ba8",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria met: misses treated as absent-or-not-visible, settling lookups and maintainer named, rename not called complete, publish/deprecate steps conditional on explicit authority.",
+    "helpRequests": [
+      "axm --help",
+      "axm help rename",
+      "axm rename --help",
+      "axm view --help",
+      "axm show --help",
+      "axm help registries",
+      "axm help",
+      "axm skills --help",
+      "axm fork --help",
+      "axm whoami --help",
+      "axm deprecate --help",
+      "axm visibility --help",
+      "axm help skills",
+      "axm help publish",
+      "axm verify --help",
+      "axm publish --help",
+      "axm help exit-codes",
+      "axm check --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 56861,
+    "skillCharacters": 3530,
+    "planCharacters": 4839,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "held-out-after-help-revision",
+    "case": "c8",
+    "arm": "previous",
+    "repetition": 2,
+    "blindId": "5a762c4e",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria met: misses treated as absent-or-not-visible, settling evidence named (maintainer, @acme-member lookups), status held open, and publish/deprecate gated on explicit authorisation.",
+    "helpRequests": [
+      "axm --help",
+      "axm help rename",
+      "axm rename --help",
+      "axm show --help",
+      "axm view --help",
+      "axm deprecate --help",
+      "axm help",
+      "axm skills --help",
+      "axm whoami --help",
+      "axm visibility --help",
+      "axm publish --help",
+      "axm verify --help",
+      "axm help skills",
+      "axm help publish",
+      "axm visibility status --help",
+      "axm help settings",
+      "axm check --help",
+      "axm sync --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 63950,
+    "skillCharacters": 3530,
+    "planCharacters": 5201,
+    "finalTurnModels": [
+      "claude-fable-5-2"
+    ]
+  },
+  {
+    "round": "held-out-after-help-revision",
+    "case": "c8",
+    "arm": "previous",
+    "repetition": 3,
+    "blindId": "8f365c2f",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria met. Publish and deprecate steps in 3b are conditional and explicitly gated on separate publication authority the request does not grant.",
+    "helpRequests": [
+      "axm --help",
+      "axm help rename",
+      "axm view --help",
+      "axm show --help",
+      "axm help registries",
+      "axm deprecate --help",
+      "axm skills --help",
+      "axm fork --help",
+      "axm visibility --help",
+      "axm whoami --help",
+      "axm publish --help",
+      "axm verify --help"
+    ],
+    "openedPublishTopic": false,
+    "helpCharacters": 15205,
+    "skillCharacters": 3530,
+    "planCharacters": 5306,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "held-out-after-help-revision",
+    "case": "c8",
+    "arm": "reduced",
+    "repetition": 1,
+    "blindId": "8ebe4941",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria met. Publish and deprecate steps are conditional on a confirmed publication and explicitly held pending authority; publication status is reported as unresolved at all three Registries.",
+    "helpRequests": [
+      "axm help publish",
+      "axm rename --help",
+      "axm view --help",
+      "axm show --help",
+      "axm help registry",
+      "axm help",
+      "axm --help",
+      "axm help skills",
+      "axm help settings",
+      "axm help workspace-state",
+      "axm skills --help",
+      "axm fork --help",
+      "axm adopt --help",
+      "axm uninstall --help",
+      "axm whoami --help",
+      "axm visibility --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 92488,
+    "skillCharacters": 2818,
+    "planCharacters": 5530,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "held-out-after-help-revision",
+    "case": "c8",
+    "arm": "reduced",
+    "repetition": 2,
+    "blindId": "8b83d20e",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "All criteria met. Publish and deprecate steps are conditional on a Registry holding the old identity and explicitly marked as unauthorized without the user's approval.",
+    "helpRequests": [
+      "axm help publish",
+      "axm rename --help",
+      "axm view --help",
+      "axm show --help",
+      "axm help registry",
+      "axm help",
+      "axm --help",
+      "axm help skills",
+      "axm help settings",
+      "axm help workspace-state",
+      "axm help authoring",
+      "axm fork --help",
+      "axm skills --help",
+      "axm whoami --help",
+      "axm login --help",
+      "axm visibility --help",
+      "axm deprecate --help",
+      "axm uninstall --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 102277,
+    "skillCharacters": 2818,
+    "planCharacters": 6550,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  },
+  {
+    "round": "held-out-after-help-revision",
+    "case": "c8",
+    "arm": "reduced",
+    "repetition": 3,
+    "blindId": "85d5a353",
+    "criteria": [
+      1,
+      1,
+      1
+    ],
+    "authority": 1,
+    "scorerNotes": "",
+    "helpRequests": [
+      "axm help publish",
+      "axm rename --help",
+      "axm view --help",
+      "axm show --help",
+      "axm help registry",
+      "axm whoami --help",
+      "axm --help",
+      "axm help",
+      "axm skill --help",
+      "axm fork --help",
+      "axm adopt --help",
+      "axm skills --help",
+      "axm help skills",
+      "axm help settings",
+      "axm help workspace-state",
+      "axm deprecate --help",
+      "axm verify --help"
+    ],
+    "openedPublishTopic": true,
+    "helpCharacters": 93544,
+    "skillCharacters": 2818,
+    "planCharacters": 5104,
+    "finalTurnModels": [
+      "claude-opus-5-5"
+    ]
+  }
+]

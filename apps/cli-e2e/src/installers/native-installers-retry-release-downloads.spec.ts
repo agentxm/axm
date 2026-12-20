@@ -30,9 +30,9 @@ export const specification = defineSpecification({
     },
     {
       limitation:
-        "These examples run only the shell installer. The PowerShell installer has been parsed and run by hand under PowerShell 7 on Linux against the same response sequences, where it retried and stopped after three attempts as the shell installer does and then halted at the version probe, which cannot start a Windows executable there. No repeatable example executes it, and it has not run on a Windows host or under Windows PowerShell 5.1.",
+        "The examples in this file run only the shell installer. PowerShell installer evidence comes from the bound Windows end-to-end file, which the hosted Windows lane runs under Windows PowerShell 5.1 and PowerShell 7 through a completed installation; verification on macOS or Linux does not execute it.",
       retirementCondition:
-        "Exercise the PowerShell installer on Windows, through a completed installation, with the same controlled response sequence in a repeatable example.",
+        "Run the PowerShell installer examples on every host that verifies this requirement.",
     },
   ],
 });

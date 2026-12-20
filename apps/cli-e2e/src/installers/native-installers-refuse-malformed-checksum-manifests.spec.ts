@@ -25,9 +25,9 @@ export const specification = defineSpecification({
   limitations: [
     {
       limitation:
-        "These examples run only the shell installer. The PowerShell installer has been parsed and run by hand under PowerShell 7 on Linux against well-formed, CRLF, malformed, duplicate-entry, and missing-entry manifests, where it accepted and refused the same manifests as the shell installer; an accepted manifest then halted at the version probe, which cannot start a Windows executable there. No repeatable example executes it, and it has not run on a Windows host or under Windows PowerShell 5.1.",
+        "The examples in this file run only the shell installer. PowerShell installer evidence comes from the bound Windows end-to-end file, which the hosted Windows lane runs under Windows PowerShell 5.1 and PowerShell 7 against malformed manifests and a CRLF manifest; verification on macOS or Linux does not execute it.",
       retirementCondition:
-        "Exercise the PowerShell installer on Windows with the same malformed manifest in a repeatable example.",
+        "Run the PowerShell installer examples on every host that verifies this requirement.",
     },
   ],
 });

@@ -262,13 +262,10 @@ jobs:
 
       # A documentation-only change selects no source verification, so the
       # checks that hold Markdown to the command surface and the specification
-      # corpus run here. The target owns its prerequisites, so the task graph
-      # orders them.
+      # corpus run here. The target owns exactly their prerequisites, so the
+      # task graph orders them.
       - name: Verify documentation command references and requirement citations
-        run: >-
-          pnpm exec nx run axm:test --outputStyle=static --
-          scripts/markdown-command-references.test.ts
-          scripts/documentation-requirement-citations.test.ts
+        run: pnpm exec nx run axm:test:documentation --outputStyle=static
 
   verify-pr-preflight:
     name: Check proposed change

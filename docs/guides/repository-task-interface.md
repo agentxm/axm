@@ -549,11 +549,15 @@ every hosted job.
 runs in all three; the hosted `extension-lint` job additionally runs it when
 the classifier selects it. Classifier-selected host jobs for workflow security,
 the specification verdict, documentation patch integrity, and native platforms
-have no local-gate counterpart. The hosted `documentation` job also runs the
-two `axm:test` files that hold Markdown to the command surface and the
-specification corpus, with the prerequisites `axm:test` owns, because a
-documentation-only change selects no source verification; locally they run
-with the rest of `axm:test`. Changing a cell changes `package.json` or
+have no local-gate counterpart. The hosted `documentation` job also runs
+`axm:test:documentation`, because a documentation-only change selects no source
+verification. That target runs the two `axm:test` files that hold Markdown to
+the command surface and the specification corpus and depends only on the
+builds the run loads, which `check:ci-toolchain` derives from the imports of
+those files, their Vitest configuration, and the setup and reporter files it
+loads by path. It reports to its own `test-results/scripts-documentation`
+suite, so a run leaves the `axm:test` receipts in place. Locally the files run
+with the rest of `axm:test`, so no gate names both targets. Changing a cell changes `package.json` or
 [CI](../../.github/workflows/ci.yml) and this table together.
 
 ## Entrypoints and host adapters

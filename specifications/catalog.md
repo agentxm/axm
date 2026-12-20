@@ -7914,14 +7914,14 @@ Publishing and acquiring extensions preserves integrity, provenance, and immutab
 
 - Requirement: `changelog/entries/headings-lead-with-a-version`
 - Owner: `extension-content`
-- Statement: When reading a package's root CHANGELOG.md, AXM shall treat as entries exactly the headings outside code, at the shallowest level where any heading leads with a semantic version, whose text is that version, optionally in brackets, followed by nothing, an em dash and a date, a parenthesised date, or a hyphen and a date, and shall keep each version exactly as written.
+- Statement: When reading a package's root CHANGELOG.md, AXM shall treat as entries exactly the headings outside code, at the shallowest level where any heading leads with a semantic version, whose text is that version, optionally in brackets that may carry an inline link, followed by nothing, an em dash and a date, a parenthesised date, or a hyphen and a date, and shall keep each version exactly as written.
 - Class: functional
 - Role: interface
 - Product goals: `trustworthy-distribution`, `machine-automation`
 - Boundary: memory; selection: per-change
 - Methods: decision-table, example
 - Derived from: `apps/cli/help/topics/authoring.md`, `apps/cli/help/topics/publish.md`
-- Assumptions: Keep a Changelog headings such as `## [1.2.0] - 2025-01-02` and plain `## 1.2.0` headings are the forms publishers write.
+- Assumptions: Keep a Changelog headings such as `## [1.2.0] - 2025-01-02`, release-tool headings such as `## [1.2.0](https://example.com/compare/v1.1.0...v1.2.0) (2025-01-02)`, and plain `## 1.2.0` headings are the forms publishers write.
 - Source: [`packages/core/extension-content/src/changelog/entry-headings-lead-with-a-version.spec.ts`](../packages/core/extension-content/src/changelog/entry-headings-lead-with-a-version.spec.ts)
 
 ##### The publication archive matches its complete reported inventory

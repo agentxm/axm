@@ -26,15 +26,20 @@ export interface ChangelogEntries {
   readonly entries: ReadonlyArray<ChangelogEntry>;
 }
 
-const DATED_SUFFIX =
-  /^[ \t]+(?:—[ \t]+\d{4}-\d{2}-\d{2}|\(\d{4}-\d{2}-\d{2}\)|-[ \t]+\d{4}-\d{2}-\d{2})$/u;
+/**
+ * A version token, then an optional dated suffix. A bracketed token may carry
+ * an inline link destination, as release tools write `[1.2.0](compare-url)`.
+ */
+const ENTRY_HEADING =
+  /^(?:\[([^\]]*)\](?:\((?:<[^<>\r\n]*>|[^\s()<>]*)\))?|([^\s[]\S*))(?:[ \t]+(?:—[ \t]+\d{4}-\d{2}-\d{2}|\(\d{4}-\d{2}-\d{2}\)|-[ \t]+\d{4}-\d{2}-\d{2}))?$/u;
 
 /**
  * The version a heading's text leads with, or null when it is not one. The
- * text is a semantic version, optionally in brackets, followed by nothing, an
- * em dash and a date, a parenthesised date, or a hyphen and a date. Raw
- * source (`[0.3.0] - 2025-01-02`) and rendered text (`0.3.0 - 2025-01-02`)
- * both qualify.
+ * text is a semantic version, optionally in brackets that may carry an inline
+ * link, followed by nothing, an em dash and a date, a parenthesised date, or a
+ * hyphen and a date. Raw source (`[0.3.0] - 2025-01-02`,
+ * `[0.3.0](https://example.com/compare) (2025-01-02)`) and rendered text
+ * (`0.3.0 - 2025-01-02`) all qualify.
  *
  * @example
  * ```ts
@@ -45,18 +50,9 @@ const DATED_SUFFIX =
  * ```
  */
 export const entryVersionFromHeadingText = (text: string): string | null => {
-  const trimmed = text.trim();
-  const bracketed = trimmed.startsWith("[");
-  const tokenEnd = bracketed ? trimmed.indexOf("]") : trimmed.search(/[ \t]/u);
-  if (bracketed && tokenEnd === -1) return null;
-  const version = bracketed
-    ? trimmed.slice(1, tokenEnd)
-    : tokenEnd === -1
-      ? trimmed
-      : trimmed.slice(0, tokenEnd);
-  const suffix = tokenEnd === -1 ? "" : trimmed.slice(bracketed ? tokenEnd + 1 : tokenEnd);
-  if (!SEMVER_PATTERN.test(version)) return null;
-  return suffix.length === 0 || DATED_SUFFIX.test(suffix) ? version : null;
+  const match = ENTRY_HEADING.exec(text.trim());
+  const version = match?.[1] ?? match?.[2];
+  return version !== undefined && SEMVER_PATTERN.test(version) ? version : null;
 };
 
 /** The number of lines a document has, not counting the empty one after a final newline. */

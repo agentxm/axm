@@ -7,7 +7,7 @@ export const specification = defineSpecification({
   requirement: "changelog/entries/headings-lead-with-a-version",
   title: "Changelog entries are the shallowest headings that lead with a version",
   statement:
-    "When reading a package's root CHANGELOG.md, AXM shall treat as entries exactly the headings outside code, at the shallowest level where any heading leads with a semantic version, whose text is that version, optionally in brackets, followed by nothing, an em dash and a date, a parenthesised date, or a hyphen and a date, and shall keep each version exactly as written.",
+    "When reading a package's root CHANGELOG.md, AXM shall treat as entries exactly the headings outside code, at the shallowest level where any heading leads with a semantic version, whose text is that version, optionally in brackets that may carry an inline link, followed by nothing, an em dash and a date, a parenthesised date, or a hyphen and a date, and shall keep each version exactly as written.",
   class: "functional",
   role: "interface",
   goals: ["trustworthy-distribution", "machine-automation"],
@@ -15,7 +15,7 @@ export const specification = defineSpecification({
   derivedFrom: ["apps/cli/help/topics/authoring.md", "apps/cli/help/topics/publish.md"],
   supersedes: [],
   assumptions: [
-    "Keep a Changelog headings such as `## [1.2.0] - 2025-01-02` and plain `## 1.2.0` headings are the forms publishers write.",
+    "Keep a Changelog headings such as `## [1.2.0] - 2025-01-02`, release-tool headings such as `## [1.2.0](https://example.com/compare/v1.1.0...v1.2.0) (2025-01-02)`, and plain `## 1.2.0` headings are the forms publishers write.",
   ],
   openQuestions: [],
 });
@@ -29,6 +29,8 @@ describe("Changelog entry headings", () => {
     ["## 0.4.0 — 2026-11-14", ["0.4.0"]],
     ["## 0.56.0 (2026-12-15)", ["0.56.0"]],
     ["## [1.2.0] - 2025-01-02", ["1.2.0"]],
+    ["## [1.2.0](https://example.com/compare/v1.1.0...v1.2.0) (2025-01-02)", ["1.2.0"]],
+    ["## [1.2.0](https://example.com/compare/v1.1.0...v1.2.0)", ["1.2.0"]],
     ["## 1.0.0-beta.1", ["1.0.0-beta.1"]],
     ["## Unreleased", []],
     ["## Candidate 0.2.0", []],
@@ -92,6 +94,10 @@ describe("Changelog entry headings", () => {
     ["[0.3.0] - 2025-01-02", "0.3.0"],
     ["0.3.0 - 2025-01-02", "0.3.0"],
     ["  0.3.0\t—\t2025-01-02  ", "0.3.0"],
+    ["[0.3.0](<https://example.com/a b>) - 2025-01-02", "0.3.0"],
+    ["[0.3.0](https://example.com) notes", null],
+    ["[0.3.0](https://example.com", null],
+    ["[Release 0.3.0](https://example.com)", null],
     ["0.3.0 — 2025-1-2", null],
     ["0.3.0(2025-01-02)", null],
     ["Release 0.3.0", null],

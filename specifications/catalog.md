@@ -1226,7 +1226,7 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 
 - Requirement: `cli/fork/creates-distinct-workspace-package`
 - Owner: `workspace-features`
-- Statement: When a person forks one managed AXM package, AXM shall preserve the source and all payload bytes except the source's root CHANGELOG.md, which the fork leaves out and reports, while creating a workspace-authored package of the same type under the requested identity, initially disabled unless activation is requested or already configured.
+- Statement: When a person forks one managed AXM package, AXM shall preserve the source and all payload bytes except the source's root CHANGELOG.md, which the fork leaves out and reports unless the manifest names it as content, while creating a workspace-authored package of the same type under the requested identity, initially disabled unless activation is requested or already configured.
 - Class: functional
 - Role: experience
 - Product goals: `authoring-and-creation`, `workspace-intent-fidelity`

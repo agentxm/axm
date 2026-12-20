@@ -27,7 +27,7 @@ export const specification = defineSpecification({
   requirement: "cli/fork/creates-distinct-workspace-package",
   title: "Fork creates a distinct workspace package while preserving its source",
   statement:
-    "When a person forks one managed AXM package, AXM shall preserve the source and all payload bytes except the source's root CHANGELOG.md, which the fork leaves out and reports, while creating a workspace-authored package of the same type under the requested identity, initially disabled unless activation is requested or already configured.",
+    "When a person forks one managed AXM package, AXM shall preserve the source and all payload bytes except the source's root CHANGELOG.md, which the fork leaves out and reports unless the manifest names it as content, while creating a workspace-authored package of the same type under the requested identity, initially disabled unless activation is requested or already configured.",
   class: "functional",
   role: "experience",
   goals: ["authoring-and-creation", "workspace-intent-fidelity"],
@@ -191,6 +191,35 @@ describe("Forking a managed package", () => {
       expect(created.exists("skills/custom/CHANGELOG.md")).toBe(false);
       expect(created.read("skills/custom/README.md")).toBe("# Original\n");
       expect(created.read("skills/custom/src/CHANGELOG.md")).toBe("Payload history.\n");
+    }),
+  );
+
+  it.effect("keeps a root changelog the manifest names as a subagent's instructions", () =>
+    Effect.gen(function* () {
+      const created = workspace();
+      const row = authoringTypeFor("subagent");
+      const original = writeAuthoringPackage(created.root, row, "original");
+      const manifestPath = nodePath.join(original, row.manifest);
+      const manifest = readJson(manifestPath);
+      fs.writeFileSync(
+        manifestPath,
+        JSON.stringify({
+          ...(typeof manifest === "object" && manifest !== null ? manifest : {}),
+          core: { instructions: "CHANGELOG.md" },
+        }),
+      );
+      fs.writeFileSync(nodePath.join(original, "CHANGELOG.md"), "# Original\n\nReview code.\n");
+      const request = { source: original, target: "@acme/subagents/custom", enable: false };
+
+      const candidate = yield* ForkExtension.prepare({ ...request, from: Option.none() }).pipe(
+        Effect.scoped,
+        Effect.provide(authoringWorkspaceLayer(created)),
+      );
+      expect(candidate.notice).toBeUndefined();
+      const resolution = yield* fork(created, request);
+
+      expect(deriveOperationOutcome(resolution)).toBe("applied");
+      expect(created.read("subagents/custom/CHANGELOG.md")).toBe("# Original\n\nReview code.\n");
     }),
   );
 

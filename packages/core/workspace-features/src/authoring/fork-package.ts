@@ -81,15 +81,27 @@ const validateSourceIdentity = (
       });
 
 /**
+ * Whether a manifest names `file` anywhere, as a subagent's instructions or a
+ * hook's entrypoint may name a root file. Such a file is content, not history.
+ */
+const manifestNames = (value: unknown, file: string): boolean =>
+  value === file ||
+  (typeof value === "object" &&
+    value !== null &&
+    Object.values(value).some((child) => manifestNames(child, file)));
+
+/**
  * Refuse links that do not resolve inside the source, returning what the walk
  * observed so the copy that immediately follows need not list the tree or read
- * its links again. The source's root CHANGELOG.md describes releases the fork
- * never made, so the observation leaves it out and the copy never writes it; a
- * nested src/CHANGELOG.md is payload and stays.
+ * its links again. Unless the manifest names it as content, the source's root
+ * CHANGELOG.md describes releases the fork never made, so the observation
+ * leaves it out and the copy never writes it; a nested src/CHANGELOG.md is
+ * payload and stays.
  */
 const validateContainedSymlinks = (
   sourceRoot: string,
   manifest: { readonly relativePath: string; readonly bytes: Uint8Array },
+  keepRootChangelog: boolean,
 ) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -123,7 +135,8 @@ const validateContainedSymlinks = (
               cause,
             });
           const info = yield* fs.lstat(entry).pipe(Effect.mapError(unreadable));
-          if (relativePath === ROOT_CHANGELOG && info.type !== "Directory") return undefined;
+          if (relativePath === ROOT_CHANGELOG && info.type !== "Directory" && !keepRootChangelog)
+            return undefined;
           if (info.type !== "SymbolicLink") return [relativePath, Option.none<string>()] as const;
           const link = yield* fs.readLink(entry).pipe(Effect.mapError(unreadable));
           const realTarget = yield* fs.realPath(entry).pipe(
@@ -223,6 +236,7 @@ export const forkExtensionPackage = (
         relativePath: path.basename(sourceManifestPath),
         bytes,
       },
+      manifestNames(raw, ROOT_CHANGELOG),
     ).pipe(
       Effect.provideService(FileSystem.FileSystem, fs),
       Effect.provideService(Path.Path, path),

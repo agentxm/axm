@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { globSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, globSync, readdirSync, readFileSync } from "node:fs";
 
 import YAML from "yaml";
 import { nodeLineErrors, runtimePinsFromMise } from "./ci-toolchain.ts";
@@ -341,21 +341,113 @@ requireText(
 
 // Documentation-only changes select no source verification, so the hosted
 // documentation job runs the checks that hold Markdown to the command surface
-// and the specification corpus.
-const documentationChecks = (ciJobs.documentation?.steps ?? [])
-  .map((step) => step.run ?? "")
-  .find((run) => run.includes("nx run axm:test"));
-for (const file of [
+// and the specification corpus through a target that owns exactly the builds
+// those files import. Its own Vitest configuration names the two files and a
+// suite of its own, so a run leaves the receipts of the scripts suite alone.
+const documentationTarget = projectManifest.targets["test:documentation"];
+const documentationFiles = [
   "scripts/markdown-command-references.test.ts",
   "scripts/documentation-requirement-citations.test.ts",
-]) {
-  read(file);
-  if (!documentationChecks?.includes(file)) {
-    errors.push(`ci.yml documentation must run ${file} through axm:test`);
+];
+const documentationCommand = documentationTarget?.options?.command ?? "";
+const documentationConfig = /^pnpm exec vitest run --config (\S+)$/u.exec(
+  documentationCommand,
+)?.[1];
+const documentationConfigSource =
+  documentationConfig === undefined ? undefined : read(documentationConfig);
+if (documentationConfigSource === undefined) {
+  errors.push("axm:test:documentation must run Vitest with only its own configuration");
+} else {
+  const included = /\binclude: \[([^\]]*)\]/u.exec(documentationConfigSource)?.[1] ?? "";
+  const includedFiles = [...included.matchAll(/["']([^"']+)["']/gu)]
+    .map((match) => `scripts/${match[1]}`)
+    .toSorted();
+  if (includedFiles.join() !== documentationFiles.toSorted().join()) {
+    errors.push(`${documentationConfig} must include exactly ${documentationFiles.join(" and ")}`);
+  }
+  if (!documentationConfigSource.includes('suite: "scripts-documentation"')) {
+    errors.push(`${documentationConfig} must report to the scripts-documentation suite`);
+  }
+  if (/\bconditions\b/u.test(documentationConfigSource)) {
+    // Export resolution below assumes the default condition set.
+    errors.push(`${documentationConfig} must not set export conditions`);
   }
 }
-if (/--excludeTaskDependencies|--exclude-task-dependencies/u.test(documentationChecks ?? "")) {
-  errors.push("ci.yml documentation must let axm:test order its own prerequisites");
+if (!documentationTarget?.outputs?.includes("{workspaceRoot}/test-results/scripts-documentation")) {
+  errors.push("axm:test:documentation must declare its own results directory");
+}
+const documentationSteps = (ciJobs.documentation?.steps ?? []).map((step) => step.run ?? "");
+if (
+  !documentationSteps.some((run) =>
+    /^pnpm exec nx run axm:test:documentation(?: --outputStyle=static)?$/u.test(run.trim()),
+  )
+) {
+  errors.push("ci.yml documentation must run axm:test:documentation and let it order its builds");
+}
+
+// Follows the runtime imports of the documentation checks and their Vitest
+// configuration. A workspace entry that resolves to source is followed; one
+// that resolves to build output is a prerequisite the target must own. Vitest
+// loads setup files and reporters by path, so a string that names an existing
+// sibling TypeScript file is followed as well.
+const workspaceEntries = new Map(
+  globSync((workspaceManifest.packages ?? []).map((pattern) => `${pattern}/package.json`)).map(
+    (manifestPath) => {
+      const root = manifestPath.slice(0, -"/package.json".length);
+      const manifest = JSON.parse(read(manifestPath));
+      return [manifest.name, { root, exports: manifest.exports ?? {} }];
+    },
+  ),
+);
+const runtimeImports = (source) =>
+  [
+    ...source.matchAll(/^(?:import|export)\s+(?!type\s)(?:[^"';]*?\sfrom\s+)?["']([^"']+)["']/gmu),
+    ...source.matchAll(/\bimport\(\s*["']([^"']+)["']\s*\)/gu),
+  ].map((match) => match[1]);
+const pathLoadedSources = (file, source) =>
+  [...source.matchAll(/["']([\w.-]+\.ts)["']/gu)]
+    .map((match) => new URL(match[1], `file:///${file}`).pathname.slice(1))
+    .filter((candidate) => existsSync(candidate));
+const builtDocumentationImports = new Set();
+const visitedDocumentationSources = new Set();
+const pendingDocumentationSources = [...documentationFiles, documentationConfig ?? []].flat();
+while (pendingDocumentationSources.length > 0) {
+  const file = pendingDocumentationSources.pop();
+  if (visitedDocumentationSources.has(file)) continue;
+  visitedDocumentationSources.add(file);
+  const source = read(file);
+  pendingDocumentationSources.push(...pathLoadedSources(file, source));
+  for (const specifier of runtimeImports(source)) {
+    if (specifier.startsWith(".")) {
+      pendingDocumentationSources.push(
+        new URL(specifier.replace(/\.js$/u, ".ts"), `file:///${file}`).pathname.slice(1),
+      );
+      continue;
+    }
+    const name = specifier.split("/", specifier.startsWith("@") ? 2 : 1).join("/");
+    const entry = workspaceEntries.get(name);
+    if (entry === undefined) continue;
+    const exported = entry.exports[`.${specifier.slice(name.length)}`];
+    const resolved = typeof exported === "string" ? exported : exported?.default;
+    if (typeof resolved !== "string") {
+      errors.push(`${file} imports ${specifier}, which ${name} does not export`);
+    } else if (resolved.startsWith("./dist/")) {
+      builtDocumentationImports.add(`${JSON.parse(read(`${entry.root}/project.json`)).name}:build`);
+    } else {
+      pendingDocumentationSources.push(`${entry.root}/${resolved.slice(2)}`);
+    }
+  }
+}
+const ownedDocumentationBuilds = new Set(documentationTarget?.dependsOn ?? []);
+for (const build of builtDocumentationImports) {
+  if (!ownedDocumentationBuilds.has(build)) {
+    errors.push(`axm:test:documentation imports build output it does not depend on: ${build}`);
+  }
+}
+for (const build of ownedDocumentationBuilds) {
+  if (!builtDocumentationImports.has(build)) {
+    errors.push(`axm:test:documentation depends on a build its files do not import: ${build}`);
+  }
 }
 
 if (cliE2eTargets["e2e-main"]?.cache !== false) {

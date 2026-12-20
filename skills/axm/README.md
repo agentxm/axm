@@ -58,9 +58,8 @@ sentence that routes to it, holds the old entry's visibility unless the user
 authorized a change, and asks for unchecked Registries to be reported.
 
 [A 2026-11-18 rename planning walkthrough](https://github.com/agentxm/axm/blob/b2a8c76fbaf9e241813514c74fe8341c80bcb4c0/skills/axe/evals/2026-11-18/review-follow-up.md)
-is the only agent trial of that guidance. It ran against an earlier wording of
-the full procedure in the skill, used supplied release facts, and changed no
-Registry. Four cases passed:
+ran against an earlier wording of the full procedure in the skill. It used
+supplied release facts and changed no Registry. Four cases passed:
 
 - A private old entry with a public preview held publication.
 - A matching preview on a non-default Registry kept publication, deprecation,
@@ -68,7 +67,13 @@ Registry. Four cases passed:
 - A miss in the default Registry alone left the release history unresolved.
 - A confirmed unpublished identity took the local rename.
 
-The walkthrough had no arm without the skill or with a minimal skill, so it
-does not show that the skill needed the procedure. The routing sentence and
-the help section were checked against the four cases by reading only. A future
-trial of the skill must reproduce them.
+[The 2026-12-20 rename-routing trial](https://github.com/agentxm/axm/blob/main/benchmarks/evidence/axm-rename-routing/README.md)
+repeated those cases and four held-out variations with the previous skill, no
+skill, and the routing sentence. Each arm planned from supplied facts with
+access to CLI help alone, and a separate scorer graded the plans without the
+arm. The routing sentence first lost ground on the non-default Registry and
+default-miss cases. The cause was in the help section, which was revised. With
+the revised help the routing sentence met every criterion in all 20 plans of
+the repeated round and in 5 of 6 held-out plans written after the revision.
+The record states what the held-out cases do and do not show, and how the
+trial falls short of a frozen-binary comparison.

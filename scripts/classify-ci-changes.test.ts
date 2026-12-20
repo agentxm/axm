@@ -224,6 +224,19 @@ describe("classifyCiChanges", () => {
     ).toMatchObject({ checks: { source: { selected: true } } });
   });
 
+  it.each([
+    "apps/cli/site-content/install.ps1",
+    "apps/cli-e2e/src/windows/installer-downloads.windows.e2e.test.ts",
+    "apps/cli-e2e/src/test-support/powershell-installer-fixture.ts",
+  ])("selects the Windows lane when %s changes", (entry) => {
+    const classification = classifyCiChanges([entry]);
+    expect(classification).toMatchObject({
+      full: false,
+      checks: { windows: { selected: true } },
+    });
+    expect(requiredCiJobs(classification, "pull_request")).toContain("windows-workspace");
+  });
+
   it("uses full verification for unknown paths", () => {
     expect(classifyCiChanges(["unowned/new-input.data"])).toMatchObject({ full: true });
   });

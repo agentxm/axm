@@ -282,13 +282,14 @@ its ordinary error and exit code.
 ## Rename a published extension
 
 A Registry identifies an extension by its FQN and its releases are immutable,
-so no Registry operation renames an entry. A package that no Registry holds
-needs only the local rename. A published one is released under the new FQN at
-each Registry that holds the old one, and the old entry is then deprecated in
-favor of the replacement.
+so no Registry operation renames an entry. A package confirmed as never
+published needs only the local rename. A published one is released under the
+new FQN at each Registry that holds the old one, and the old entry is then
+deprecated in favor of the replacement.
 
-Establish which Registries hold the old identity from its release history,
-asking each candidate Registry separately:
+The release history decides which Registries are in scope. When it is known,
+work only at the Registries it names. When it is missing or incomplete, ask
+each candidate Registry separately:
 
 ```bash
 axm view @acme/skills/code-review versions --registry NAME_OR_URL
@@ -296,7 +297,8 @@ axm view @acme/skills/code-review versions --registry NAME_OR_URL
 
 A miss settles that Registry only; without `--registry` the lookup reads the
 default Registry. No metadata means the extension is absent or not visible to
-you. State which Registries remain unchecked.
+you, so misses alone do not confirm that a package was never published. State
+which Registries remain unchecked.
 
 At each Registry that holds the old identity:
 

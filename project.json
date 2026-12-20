@@ -402,6 +402,19 @@
         "cwd": "."
       }
     },
+    "test:documentation": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["specification-metadata:build"],
+      "metadata": {
+        "description": "Hold Markdown to the command surface and the specification corpus"
+      },
+      "outputs": ["{workspaceRoot}/test-results/scripts-documentation"],
+      "options": {
+        "command": "pnpm exec vitest run --config scripts/vitest.documentation.config.ts",
+        "cwd": "."
+      }
+    },
     "test:integration-hook": {
       "executor": "nx:run-commands",
       "cache": true,

@@ -32,7 +32,7 @@ export const specification = defineSpecification({
   requirement: "cli/update/points-to-the-installed-changelog",
   title: "An applied update points to the installed changelog's entries",
   statement:
-    "After an applied update moves an installed package of any kind from a known version to a newer one whose package root has a CHANGELOG.md, AXM shall report on that row the file's workspace path and the versions after the previous version, up to and including the new one, that have entries there, an empty list when none does, and never text taken from the file; a preview and a row without a previous version or a root CHANGELOG.md shall report no changelog.",
+    "After an applied update moves an installed package of any kind from a known version to a newer one whose package root has a CHANGELOG.md, AXM shall report on that row the file's workspace path and the versions after the previous version, up to and including the new one, that have entries there, in the file's order, an empty list when none does, and never text taken from the file; a preview and a row without a previous version or a root CHANGELOG.md shall report no changelog.",
   class: "functional",
   role: "interface",
   goals: ["extension-adoption", "machine-automation", "privacy-and-consent"],
@@ -237,6 +237,32 @@ describe("The update changelog pointer", () => {
             path: `${fileRegistryPackagePath(world.registry, "skills", "subject")}/CHANGELOG.md`,
             versions: [],
           },
+        });
+      }),
+    ),
+  );
+
+  it.effect("keeps the order of an oldest-first changelog", () =>
+    inWorld((world) =>
+      Effect.gen(function* () {
+        publish(world, "skill", "subject", ["1.0.0"], () => ({}));
+        yield* applyInstallAcceptingExecutionChanges(
+          installRequest({
+            type: "skill",
+            subject: { kind: "source", source: "@acme/skills/subject" },
+          }),
+        );
+        publish(world, "skill", "subject", VERSIONS, () => ({
+          "CHANGELOG.md": "# Changelog\n\n## 1.0.0\n\n## 1.1.0\n\n## 1.2.0\n",
+        }));
+
+        const applied = expectResolved(
+          yield* applyUpdateAcceptingExecutionChanges(
+            targetedUpdateRequest({ source: "@acme/skills/subject" }),
+          ),
+        );
+        expect(artifactsOf(applied).find((artifact) => artifact.changelog)).toMatchObject({
+          changelog: { versions: ["1.1.0", "1.2.0"] },
         });
       }),
     ),

@@ -166,8 +166,8 @@ operation units and counts. Naming an inline connection explicitly with
 After an applied update, a unit or pack member artifact whose package moved
 from `previousVersion` to `version` and has a root `CHANGELOG.md` carries
 `changelog.path`, the file's workspace path, and `changelog.versions`, the
-versions in that range with entries in the file, newest first and empty when
-none has one. Entry text is never included; read the file at `changelog.path`.
+versions in that range with entries in the file, in the file's order and empty
+when none has one. Entry text is never included; read the file at `changelog.path`.
 Previews carry no `changelog`. Adding an optional field like this one does not
 change `plan-result-v4`.
 

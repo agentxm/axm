@@ -262,7 +262,7 @@ const StepArtifactCoreSchema = Schema.Struct({
       versions: Schema.Array(Schema.String),
     }).annotate({
       description:
-        "After an applied update, the installed package's root CHANGELOG.md and the versions after previousVersion, up to and including version, that have entries there. versions is empty when none does. Entry text is never included.",
+        "After an applied update, the installed package's root CHANGELOG.md and the versions after previousVersion, up to and including version, that have entries there, in the file's order. versions is empty when none does. Entry text is never included.",
     }),
   ),
 });

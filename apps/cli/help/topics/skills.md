@@ -156,7 +156,7 @@ Agent-native skills without AXM ownership remain outside reconciliation. Choose 
 - **Transfer management** for an existing Skills-manager installation: `axm skills handoff --skill review --agent claude-code --preview`, then repeat without `--preview` to apply.
 - **Install** from an upstream source when the destination is free: `axm skills install <source>`. Ordinary install does not take over foreign content.
 - **Import** unmanaged/native content when you want to own, customize, or publish it: `axm skills import <source> <extension>`, then `axm skills publish`.
-- **Fork** an existing managed AXM skill when you want a separately authored derivative: `axm fork <source> <extension>`.
+- **Fork** an existing managed AXM skill when you want a separately authored derivative: `axm fork <source> <extension>`. A fork leaves out the source's root `CHANGELOG.md`; its version history starts at `0.1.0`.
 - **Leave it unowned** when another tool owns its lifecycle. AXM does not delete it.
 
 Import only when you deliberately create an AXM-owned copy. The native source

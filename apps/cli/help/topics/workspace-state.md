@@ -586,7 +586,10 @@ suggested recovery instead of deleting files by guessed ownership.
 `axm update --preview` shows permitted changes to the selected resolutions
 and constraints. An unchanged update can leave a missing agent link untouched.
 If your automation relied on update for repair, check convergence separately
-and run `axm sync` for approved changes.
+and run `axm sync` for approved changes. After an applied update, each updated
+package with a root `CHANGELOG.md` names the versions it moved across that have
+entries there and the installed file's path, in a line under its row and in the
+machine output's `changelog` field. Read the file there for what changed.
 
 When currency is relevant, `axm list --outdated --json` checks for updates.
 Use `axm list --deprecated --archived --json` to find installations that are

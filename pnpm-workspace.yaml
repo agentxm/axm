@@ -31,25 +31,25 @@ catalog:
   "@nx/js": 24.1.1
   "@nx/vitest": 24.1.1
   "@swc-node/register": ^1.12.1
-  "@swc/core": ^1.16.18
+  "@swc/core": ^1.16.30
   "@types/bun": ^1.4.5
-  "@types/node": 24.19.4
+  "@types/node": 24.19.5
   "@types/semver": ^7.8.0
-  "@typescript-eslint/parser": ^8.71.2
+  "@typescript-eslint/parser": ^8.75.0
   # Held at 7.0.2 until microsoft/TypeScript#65601 (TS2883 on symlinked
   # workspace packages) is fixed in a 7.1 release.
   "@typescript/native": npm:typescript@7.0.2
-  allure: ^3.33.0
-  allure-js-commons: ^3.14.0
-  allure-vitest: ^3.14.0
+  allure: ^3.34.1
+  allure-js-commons: ^3.16.0
+  allure-vitest: ^3.16.0
   effect: 4.2.1
-  eslint: ^10.13.0
-  execa: ^10.1.1
-  "@fast-check/vitest": ^0.5.0
-  fflate: ^0.8.3
-  tar-stream: ^3.2.2
+  eslint: ^10.17.0
+  execa: ^10.2.1
+  "@fast-check/vitest": ^0.6.2
+  fflate: ^0.8.4
+  tar-stream: ^3.3.0
   husky: ^9.1.7
-  jsonc-eslint-parser: ^3.1.0
+  jsonc-eslint-parser: ^3.3.2
   jsonc-parser: ^3.3.1
   smol-toml: ^1.9.1
   toml-eslint-parser: 1.0.3
@@ -57,19 +57,19 @@ catalog:
   packageurl-js: ^2.0.1
   prettier: ^3.10.2
   semver: ^7.8.6
-  simple-git: ^4.0.1
+  simple-git: ^4.3.0
   typescript: npm:@typescript/typescript6@^6.0.2
-  typescript-eslint: ^8.71.2
-  vite: ^8.4.1
+  typescript-eslint: ^8.75.0
+  vite: ^8.4.2
   vitest: ^5.1.2
   "@vitest/coverage-v8": ^5.1.2
   ajv: ^8.20.0
   proper-lockfile: ^4.1.2
   "@types/proper-lockfile": ^4.1.4
   yaml: ^2.9.1
-  eslint-plugin-boundaries: 7.2.0
-  dependency-cruiser: 18.6.0
-  eslint-import-resolver-typescript: 4.4.5
+  eslint-plugin-boundaries: 7.4.5
+  dependency-cruiser: 18.9.1
+  eslint-import-resolver-typescript: 4.4.6
 
 allowBuilds:
   # Platform bindings are supplied by optional packages; no fallback download.

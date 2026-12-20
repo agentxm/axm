@@ -54,6 +54,7 @@ import {
   type ValidatedArchive,
 } from "@agentxm/extension-content";
 import type { ExtensionIndex } from "@agentxm/registry-protocol/unstable/registry/schema";
+import { parseChangelogEntries } from "@agentxm/extension-content/changelog";
 import {
   collectKnowledgeBundleEntries,
   inspectKnowledgeEntries,
@@ -768,6 +769,43 @@ const developmentRootWarning = (
       ];
 };
 
+/** The archive path the Registry reads a version's changelog from. */
+const ROOT_CHANGELOG = "CHANGELOG.md";
+
+/**
+ * The reminder an authored package gets when its root CHANGELOG.md will not
+ * describe the version it publishes: the planned archive leaves the file out,
+ * or its file has no entry for the version. A package without the file on
+ * disk gets none, and the warning never blocks a publish.
+ */
+const changelogEntryWarning = (plan: ArchivePlan, archive: ValidatedArchive, version: string) =>
+  Effect.gen(function* () {
+    const onDisk = [...plan.included, ...plan.excluded].some(
+      (file) => file.sourcePath === ROOT_CHANGELOG,
+    );
+    if (!onDisk) return [];
+    if (!plan.included.some((file) => file.path === ROOT_CHANGELOG)) {
+      return [
+        `${ROOT_CHANGELOG} is not selected for the archive, so version ${version} publishes without a changelog. Add /${ROOT_CHANGELOG} to publish.include.`,
+      ];
+    }
+    const bytes = yield* archive.readEntry(ROOT_CHANGELOG).pipe(
+      Effect.mapError((cause) =>
+        publishRefused({
+          category: "internal",
+          detail: `Cannot read ${ROOT_CHANGELOG} from the planned archive.`,
+          cause,
+        }),
+      ),
+    );
+    const { entries } = parseChangelogEntries(new TextDecoder().decode(bytes));
+    return entries.some((entry) => entry.version === version)
+      ? []
+      : [
+          `${ROOT_CHANGELOG} has no entry for version ${version}. Add a \`## ${version}\` heading to ${ROOT_CHANGELOG}.`,
+        ];
+  });
+
 /**
  * Turn one selected entry into a candidate: decode its manifest and settle
  * whether the Registry already has its version. An existing version is a
@@ -1050,6 +1088,10 @@ export const prepareCandidateForAssessment = Effect.fn("axm.publish.prepareCandi
         plannedArchive.plan,
         manifest.publish?.include !== undefined || manifest.publish?.exclude !== undefined,
       ),
+      // A --path publish carries the folder's changelog as payload under src/.
+      ...(selected.existingDirectoryVersion === undefined
+        ? yield* changelogEntryWarning(plannedArchive.plan, archive, manifest.version)
+        : []),
     ],
   };
   // Guardrails run on the built bytes and only ever reject: the uploaded

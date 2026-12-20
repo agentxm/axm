@@ -1,6 +1,6 @@
 {
   "name": "@agentxm/axm-linux-x64",
-  "version": "0.57.1",
+  "version": "0.57.2",
   "description": "AXM executable for linux x64. Install axm.sh to use the CLI.",
   "license": "FSL-1.1-MIT",
   "homepage": "https://axm.sh",

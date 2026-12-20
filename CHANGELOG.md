@@ -1,3 +1,18 @@
+## 0.57.2 (2026-12-20)
+
+### 🚀 Features
+
+- Reading a package's CHANGELOG.md takes time proportional to its size, so a crafted changelog with long runs of spaces or tabs in a heading, or with many version headings, no longer stalls `axm update` or `axm publish`. ([356bacf10](https://github.com/agentxm/axm/commit/356bacf10))
+- Require semver 7.8.6, which fixes a regular expression denial of service in range parsing (GHSA-rfgr-cjwv-66j6). ([4f950ea16](https://github.com/agentxm/axm/commit/4f950ea16))
+
+### 🩹 Fixes
+
+- `axm help publish` explains renaming a published extension more precisely: a package that was never published needs only the local rename, and a known release history decides which registries are in scope. ([f54aa2bc2](https://github.com/agentxm/axm/commit/f54aa2bc2))
+
+### ❤️ Thank You
+
+- Craig Smitham
+
 ## 0.57.1 (2026-12-20)
 
 ### 🚀 Features

@@ -163,6 +163,14 @@ General update and reinstall plans exclude inline MCP connections from
 operation units and counts. Naming an inline connection explicitly with
 `axm mcps update <name>` yields guidance without changing that connection.
 
+After an applied update, a unit or pack member artifact whose package moved
+from `previousVersion` to `version` and has a root `CHANGELOG.md` carries
+`changelog.path`, the file's workspace path, and `changelog.versions`, the
+versions in that range with entries in the file, newest first and empty when
+none has one. Entry text is never included; read the file at `changelog.path`.
+Previews carry no `changelog`. Adding an optional field like this one does not
+change `plan-result-v4`.
+
 In targeted update results, `effects.managedOutputs` describes the expected
 effect on agent files and configuration. Source switches report their
 `managedOutputs` separately from changes to the selected source.

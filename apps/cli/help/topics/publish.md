@@ -29,6 +29,9 @@ reports the CLI version. Use `--registry NAME_OR_URL` to select the
 Registry; publication to a remote Registry still requires its normal publisher
 authorization. Preview does not upload anything.
 
+`--path` keeps the folder's `CHANGELOG.md` in `src/`, where the Registry does
+not show it.
+
 Git's `.git` administration entry is excluded and reported in the archive
 inventory. Other payload content remains subject to the normal archive safety
 checks. Links outside the supplied skill directory are refused; supplying a
@@ -110,7 +113,7 @@ Use the type manifest to select Registry distribution files:
 ```jsonc
 {
   "publish": {
-    "include": ["/src/", "/dist/", "/README.md", "/LICENSE"],
+    "include": ["/src/", "/dist/", "/README.md", "/CHANGELOG.md", "/LICENSE"],
     "exclude": ["*.test.ts", "*.map"],
   },
 }

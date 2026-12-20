@@ -67,7 +67,9 @@ when you need additional explanation.
 
 Use `axm list` to see both extension packages and inline MCP connections.
 Use `axm update` to update extensions. For an inline connection, edit
-`axm.json` and run `axm sync` to apply your changes.
+`axm.json` and run `axm sync` to apply your changes. When an updated package
+ships a root `CHANGELOG.md`, the update names the versions with entries and the
+installed file's path; read the file there for what changed.
 
 After running `axm init`, AXM configures project desired state in
 [`axm.json`](https://axm.sh/schemas/settings.schema.json) and accepted external

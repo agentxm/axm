@@ -1226,7 +1226,7 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 
 - Requirement: `cli/fork/creates-distinct-workspace-package`
 - Owner: `workspace-features`
-- Statement: When a person forks one managed AXM package, AXM shall preserve the source and all skill payload bytes while creating a workspace-authored package of the same type under the requested identity, initially disabled unless activation is requested or already configured.
+- Statement: When a person forks one managed AXM package, AXM shall preserve the source and all payload bytes except the source's root CHANGELOG.md, which the fork leaves out and reports, while creating a workspace-authored package of the same type under the requested identity, initially disabled unless activation is requested or already configured.
 - Class: functional
 - Role: experience
 - Product goals: `authoring-and-creation`, `workspace-intent-fidelity`
@@ -1234,6 +1234,7 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 - Boundary rationale: Forking is a decision of the authoring use case: it reads a real package from a real directory and publishes a real canonical package, so a temporary project workspace observes every byte the operation copied, rewrote, and left alone.
 - Methods: example, decision-table
 - Derived from: `packages/core/workspace-features/src/authoring/fork-package.test.ts`, `apps/cli/src/root/fork/command.ts`
+- Assumptions: Forks made by earlier CLIs keep their source's root CHANGELOG.md, so their version history still describes the source's releases.
 - Additional evidence: process via [`apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts`](../apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts) — The public grammar creates packages on disk, selects exact candidates in two-package directories, and preserves authored bytes when imported, forked, or refused.
 - Source: [`packages/core/workspace-features/src/authoring/fork/creates-distinct-workspace-package.spec.ts`](../packages/core/workspace-features/src/authoring/fork/creates-distinct-workspace-package.spec.ts)
 
@@ -2178,6 +2179,21 @@ People and agents can find, install, update, and remove reusable extensions acro
 - Additional evidence: process via [`apps/cli-e2e/src/http-registry.e2e.test.ts`](../apps/cli-e2e/src/http-registry.e2e.test.ts) — Publishes, installs, and updates over a real HTTP registry transport — bearer-token auth headers, PUT uploads, immutable version and holdback semantics, no upload when the authoritative preview does not admit every candidate, and registry-form locator resolution with file:// parity — plus release-age-gated advancement, explicit bypass, and no-op exit codes that the in-memory file-registry harness cannot observe.
 - Additional evidence: process via [`apps/cli-e2e/src/skills.e2e.test.ts`](../apps/cli-e2e/src/skills.e2e.test.ts) — Runs real skills update and publish commands, proving local-source advancement plus Git HEAD source review, explicit warning acceptance, process exit codes, machine output, and Registry effects; its imported cli-commands/skills/list/command.e2e.ts scenarios additionally observe inventory before setup, user-scope discovery, and a malformed lockfile, and the imported uninstall scenario observes an install/uninstall journey. Execution is attributed to this Vitest entrypoint, with imported source bytes included in the repository execution inputs.
 - Source: [`packages/core/workspace-features/src/lifecycle/update/advances-resolution-within-intent.spec.ts`](../packages/core/workspace-features/src/lifecycle/update/advances-resolution-within-intent.spec.ts)
+
+##### An applied update names changelog versions and the file, never its text
+
+- Requirement: `cli/update/changelog-pointer-names-versions-and-path`
+- Owner: `cli`
+- Statement: When an applied update row carries a changelog pointer, the human view shall print one line beneath that row, "CHANGELOG.md has entries for {versions}: {path}" or, with no versions, "CHANGELOG.md has no entries after {previous version}: {path}", and machine output shall carry the same row's optional changelog field with its path and versions under the unchanged plan-result-v4 contract; a row without a pointer, and every preview, shall print nothing new.
+- Class: functional
+- Role: experience
+- Product goals: `extension-adoption`, `machine-automation`, `privacy-and-consent`
+- Boundary: memory; selection: per-change
+- Boundary rationale: The line and the field derive only from the settled artifact; finding the installed file and its entries belongs to the update feature.
+- Methods: example
+- Derived from: `cli/update/points-to-the-installed-changelog`, `apps/cli/help/topics/machine-output.md`
+- Assumptions: An added optional field leaves plan-result-v4 compatible, as the machine-output help states.
+- Source: [`apps/cli/src/update-points-to-changelog-entries.spec.ts`](../apps/cli/src/update-points-to-changelog-entries.spec.ts)
 
 ##### Reinstall observations follow committed fresh skill acquisitions
 
@@ -4626,6 +4642,21 @@ Publishing and acquiring extensions preserves integrity, provenance, and immutab
 - Limitation: A member constrained by an acquired pack, whose authority is the Registry rather than this workspace, is not exercised; the statement was narrowed to the authored-pack repair the examples establish. Retires when: A row selects a member constrained by an acquired pack, states the repair that refusal offers, and the statement is widened back to every pack authority.
 - Source: [`packages/core/workspace-features/src/publishing/preflight/respects-local-pack-constraints.spec.ts`](../packages/core/workspace-features/src/publishing/preflight/respects-local-pack-constraints.spec.ts)
 
+##### Publish warns when the package changelog does not cover the version
+
+- Requirement: `cli/publish/warns-when-the-changelog-misses-the-version`
+- Owner: `workspace-features`
+- Statement: When an authored package being uploaded has a root CHANGELOG.md on disk, publish shall report, under both preview and apply, exactly one non-blocking archive warning when the planned archive leaves the file out or the file has no entry for the manifest version, and shall report none for a --path publish, an already published version, or a package without a root CHANGELOG.md.
+- Class: functional
+- Role: experience
+- Product goals: `trustworthy-distribution`, `actionable-diagnostics`
+- Boundary: platform; selection: per-change
+- Boundary rationale: Production publishing reads authored packages from a native temporary workspace and prepares actual archive bytes; a file:// Registry stands in for the remote one.
+- Methods: example, decision-table
+- Derived from: `apps/cli/help/topics/publish.md`, `apps/cli/help/topics/authoring.md`, `packages/core/extension-content/src/changelog/entry-headings-lead-with-a-version.spec.ts`
+- Assumptions: No lint rule reports a lagging changelog, so installing a third-party package whose changelog lags its version produces no finding.
+- Source: [`packages/core/workspace-features/src/publishing/publish/warns-when-the-changelog-misses-the-version.spec.ts`](../packages/core/workspace-features/src/publishing/publish/warns-when-the-changelog-misses-the-version.spec.ts)
+
 ##### Accepting a Registry extension from a different publisher needs a person's approval
 
 - Requirement: `cli/publisher-changes-require-interactive-approval`
@@ -6775,6 +6806,21 @@ People and agents can find, install, update, and remove reusable extensions acro
 - Derived from: `system/security/telemetry-consent-and-precedence`
 - Source: [`apps/cli/src/cli-runtime/product-activity-telemetry.spec.ts`](../apps/cli/src/cli-runtime/product-activity-telemetry.spec.ts)
 
+##### An applied update points to the installed changelog's entries
+
+- Requirement: `cli/update/points-to-the-installed-changelog`
+- Owner: `workspace-features`
+- Statement: After an applied update moves an installed package of any kind from a known version to a newer one whose package root has a CHANGELOG.md, AXM shall report on that row the file's workspace path and the versions after the previous version, up to and including the new one, that have entries there, an empty list when none does, and never text taken from the file; a preview and a row without a previous version or a root CHANGELOG.md shall report no changelog.
+- Class: functional
+- Role: interface
+- Product goals: `extension-adoption`, `machine-automation`, `privacy-and-consent`
+- Boundary: platform; selection: per-change
+- Boundary rationale: Production update, acquisition and settlement services install from a file Registry into a native temporary workspace, and the pointer reads the acquired package's changelog from disk.
+- Methods: example
+- Derived from: `apps/cli/help/topics/machine-output.md`, `apps/cli/help/topics/basic-usage.md`, `packages/core/extension-content/src/changelog/entry-headings-lead-with-a-version.spec.ts`
+- Assumptions: Coding agents read update output, so publisher prose placed there would enter their context; the installed file is already on disk at the reported path.
+- Source: [`packages/core/workspace-features/src/lifecycle/update/points-to-the-installed-changelog.spec.ts`](../packages/core/workspace-features/src/lifecycle/update/points-to-the-installed-changelog.spec.ts)
+
 ##### View can return one selected metadata field
 
 - Requirement: `cli/view/returns-the-selected-field`
@@ -7863,6 +7909,20 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 Publishing and acquiring extensions preserves integrity, provenance, and immutable accepted resolutions.
 
 #### Functional
+
+##### Changelog entries are the shallowest headings that lead with a version
+
+- Requirement: `changelog/entries/headings-lead-with-a-version`
+- Owner: `extension-content`
+- Statement: When reading a package's root CHANGELOG.md, AXM shall treat as entries exactly the headings outside code, at the shallowest level where any heading leads with a semantic version, whose text is that version, optionally in brackets, followed by nothing, an em dash and a date, a parenthesised date, or a hyphen and a date, and shall keep each version exactly as written.
+- Class: functional
+- Role: interface
+- Product goals: `trustworthy-distribution`, `machine-automation`
+- Boundary: memory; selection: per-change
+- Methods: decision-table, example
+- Derived from: `apps/cli/help/topics/authoring.md`, `apps/cli/help/topics/publish.md`
+- Assumptions: Keep a Changelog headings such as `## [1.2.0] - 2025-01-02` and plain `## 1.2.0` headings are the forms publishers write.
+- Source: [`packages/core/extension-content/src/changelog/entry-headings-lead-with-a-version.spec.ts`](../packages/core/extension-content/src/changelog/entry-headings-lead-with-a-version.spec.ts)
 
 ##### The publication archive matches its complete reported inventory
 

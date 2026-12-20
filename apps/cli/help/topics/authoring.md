@@ -42,7 +42,8 @@ states:
 - `axm fork <source> <extension>` starts a new workspace-authored package from
   an existing managed AXM package. Registry, exact `workspace`, local, and Git
   sources are supported. The source and target types must match; packs are
-  copied shallowly, so their dependency map remains unchanged.
+  copied shallowly, so their dependency map remains unchanged. A fork leaves
+  out the source's root `CHANGELOG.md`; its version history starts at `0.1.0`.
 - `axm skills import <source> <extension>` and `axm subagents import <source>
 <extension>` convert losslessly supported native content into managed Skill
   and Subagent packages from local or Git sources. Rules, Knowledge bundles,
@@ -160,9 +161,17 @@ such as `src/SKILL.md`, and version history in `CHANGELOG.md`.
 
 An optional `CHANGELOG.md` at the extension root records what changed between
 published versions — one entry per version, newest first, naming the behavior,
-requirement, or authority changes a consumer must act on. It ships in the
-archive when selected for publication. Sitting outside `src/` keeps it out of
-the generated skill directory, but agents may still read it. AXM assigns it no special behavior.
+requirement, or authority changes a consumer must act on. Start each entry with
+a heading that leads with the version, such as `## 1.2.0`, `## [1.2.0] - 2026-11-14`
+or `## 1.2.0 (2026-11-14)`. Sitting outside `src/` keeps it out of the generated
+skill directory, but agents may still read it.
+
+A `CHANGELOG.md` at the package root is published with each version. The
+extension page's Changelog tab shows the latest version's file and links each
+version heading to that version, `axm publish` warns when the file has no entry
+for the version being published, and `axm update` names the versions with
+entries. Under `--path` the folder's `CHANGELOG.md` is payload in `src/` and is
+not shown. An explicit `publish.include` must list `/CHANGELOG.md`.
 
 ## Where to go next
 

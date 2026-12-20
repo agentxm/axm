@@ -1212,7 +1212,7 @@ export const PublishOptionsSchema = Schema.Struct({
     Schema.Array(PublicationPatternSchema).annotate({
       description:
         'Ordered, case-sensitive Git-style package-path allowlist. Omission uses repository .gitignore patterns; an explicit array bypasses Git ignores. [] selects only the required manifest, ["**"] selects all permitted content. Positive rules include and ! rules remove paths. This affects only Registry distribution.',
-      examples: [["/src/", "/dist/", "/README.md"], ["**"]],
+      examples: [["/src/", "/dist/", "/README.md", "/CHANGELOG.md"], ["**"]],
     }),
   ),
   exclude: Schema.optional(

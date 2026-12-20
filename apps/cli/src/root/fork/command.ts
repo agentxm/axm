@@ -63,7 +63,10 @@ const handleForkBody = Effect.fn("Fork.handle")(function* (args: ForkHandlerArgs
   const operationResult = yield* ForkExtension.previewOrApply(candidate, execution).pipe(
     Effect.mapError(failureToAppError),
   );
-  yield* emitOperationResult(operationResult, { recovery });
+  yield* emitOperationResult(operationResult, {
+    recovery,
+    ...(candidate.notice === undefined ? {} : { note: candidate.notice }),
+  });
 });
 
 const config = {

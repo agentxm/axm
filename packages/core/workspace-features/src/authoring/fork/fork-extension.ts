@@ -177,6 +177,8 @@ interface ForkExtensionCandidate {
   readonly settingsPath: string;
   /** Whether the fork is materialized once it is declared. */
   readonly enabled: boolean;
+  /** What the fork left out of the source, when it left anything out. */
+  readonly notice?: string;
   readonly execution: ExecutionCandidate<ForkExtensionRequirements>;
 }
 
@@ -370,19 +372,22 @@ const prepareForkExtension: (
     });
     yield* createOnly;
 
-    const { stagedPackage, stagedManifestText, stagedHash } =
+    const { stagedPackage, stagedManifestText, changelogOmitted, stagedHash } =
       yield* (yield* WorkspaceOperations).stagePackage(
         (directory) =>
           Effect.gen(function* () {
             const stagedPackage = path.join(directory, "package");
-            const stagedManifestText = yield* forkExtensionPackage({
-              sourceDir: selected.directory,
-              targetDir: stagedPackage,
-              sourceIdentity: selected.identity,
-              target,
-            });
+            const { manifestText: stagedManifestText, changelogOmitted } =
+              yield* forkExtensionPackage({
+                sourceDir: selected.directory,
+                targetDir: stagedPackage,
+                sourceIdentity: selected.identity,
+                target,
+              });
+            // Hashed only now, so the staged hash, the preview and the apply
+            // all describe the package without the source's changelog.
             const stagedHash = yield* observePackageContentHash(stagedPackage);
-            return { stagedPackage, stagedManifestText, stagedHash };
+            return { stagedPackage, stagedManifestText, changelogOmitted, stagedHash };
           }),
         (cause) =>
           authoringRefused({
@@ -566,6 +571,11 @@ const prepareForkExtension: (
       authoredPath,
       settingsPath,
       enabled,
+      ...(changelogOmitted
+        ? {
+            notice: `CHANGELOG.md was not copied, so the fork's history starts at ${INITIAL_FORK_VERSION}.`,
+          }
+        : {}),
       execution: yield* prepareExecutionCandidate(plan),
     } satisfies ForkExtensionCandidate;
   }, prepareWorkspaceRead("observations"));

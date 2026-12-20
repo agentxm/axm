@@ -26,6 +26,9 @@ import { copyExtensionDirectory, observeCopySource } from "@agentxm/workspace-ke
 import { manifestFilenameForType } from "@agentxm/extension-model/unstable/extensions/common";
 import { INITIAL_EXTENSION_VERSION } from "./initial-version.js";
 
+/** The source's version history, which describes releases the fork never made. */
+const ROOT_CHANGELOG = "CHANGELOG.md";
+
 export interface ForkExtensionPackageArgs {
   readonly sourceDir: string;
   readonly targetDir: string;
@@ -80,7 +83,9 @@ const validateSourceIdentity = (
 /**
  * Refuse links that do not resolve inside the source, returning what the walk
  * observed so the copy that immediately follows need not list the tree or read
- * its links again.
+ * its links again. The source's root CHANGELOG.md describes releases the fork
+ * never made, so the observation leaves it out and the copy never writes it; a
+ * nested src/CHANGELOG.md is payload and stays.
  */
 const validateContainedSymlinks = (
   sourceRoot: string,
@@ -118,6 +123,7 @@ const validateContainedSymlinks = (
               cause,
             });
           const info = yield* fs.lstat(entry).pipe(Effect.mapError(unreadable));
+          if (relativePath === ROOT_CHANGELOG && info.type !== "Directory") return undefined;
           if (info.type !== "SymbolicLink") return [relativePath, Option.none<string>()] as const;
           const link = yield* fs.readLink(entry).pipe(Effect.mapError(unreadable));
           const realTarget = yield* fs.realPath(entry).pipe(
@@ -140,17 +146,28 @@ const validateContainedSymlinks = (
         }),
       { concurrency: 16 },
     );
-    return yield* observeCopySource(sourceRoot, listing, manifest);
+    const copied = listing.filter((entry) => entry !== undefined);
+    return {
+      observation: yield* observeCopySource(sourceRoot, copied, manifest),
+      changelogOmitted: copied.length < listing.length,
+    };
   });
 
+/** What a fork wrote: its manifest text, and whether it left the source's changelog behind. */
+export interface ForkedPackage {
+  readonly manifestText: string;
+  readonly changelogOmitted: boolean;
+}
+
 /**
- * Copy the source package to `targetDir` and rewrite its manifest to the
- * target identity, returning the exact manifest text it wrote there.
+ * Copy the source package to `targetDir` without its root CHANGELOG.md and
+ * rewrite its manifest to the target identity, returning the exact manifest
+ * text it wrote there and whether it left a changelog out.
  */
 export const forkExtensionPackage = (
   args: ForkExtensionPackageArgs,
 ): Effect.Effect<
-  string,
+  ForkedPackage,
   ForkPackageInvalid | ForkPackageConflict | ForkPackageFailed,
   FileSystem.FileSystem | Path.Path
 > =>
@@ -200,10 +217,13 @@ export const forkExtensionPackage = (
     }
     // The walk's observation lives only for the copy that immediately follows
     // it; nothing writes the source in between.
-    const sourceObservation = yield* validateContainedSymlinks(args.sourceDir, {
-      relativePath: path.basename(sourceManifestPath),
-      bytes,
-    }).pipe(
+    const { observation: sourceObservation, changelogOmitted } = yield* validateContainedSymlinks(
+      args.sourceDir,
+      {
+        relativePath: path.basename(sourceManifestPath),
+        bytes,
+      },
+    ).pipe(
       Effect.provideService(FileSystem.FileSystem, fs),
       Effect.provideService(Path.Path, path),
     );
@@ -245,5 +265,5 @@ export const forkExtensionPackage = (
           }),
       ),
     );
-    return manifestText;
+    return { manifestText, changelogOmitted };
   });

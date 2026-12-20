@@ -56,13 +56,16 @@ describe("forkExtensionPackage", () => {
       });
       expect(recorder.contentReads(source)).toBe(1);
       expect(recorder.calls({ path: source, method: "open" })).toHaveLength(0);
-      expect(JSON.parse(converted)).toMatchObject({
+      expect(converted.changelogOmitted).toBe(false);
+      expect(JSON.parse(converted.manifestText)).toMatchObject({
         owner: "@target",
         name: "review-plus",
         version: "0.1.0",
         description: "original",
       });
-      expect(fs.readFileSync(path.join(targetDir, "skill.json"), "utf8")).toBe(converted);
+      expect(fs.readFileSync(path.join(targetDir, "skill.json"), "utf8")).toBe(
+        converted.manifestText,
+      );
     }).pipe(
       Effect.provide(Layer.merge(NodeServices.layer, layerRecordingFileSystem(NodeServices.layer))),
     ),

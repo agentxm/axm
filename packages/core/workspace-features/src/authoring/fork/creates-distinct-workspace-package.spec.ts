@@ -27,7 +27,7 @@ export const specification = defineSpecification({
   requirement: "cli/fork/creates-distinct-workspace-package",
   title: "Fork creates a distinct workspace package while preserving its source",
   statement:
-    "When a person forks one managed AXM package, AXM shall preserve the source and all skill payload bytes while creating a workspace-authored package of the same type under the requested identity, initially disabled unless activation is requested or already configured.",
+    "When a person forks one managed AXM package, AXM shall preserve the source and all payload bytes except the source's root CHANGELOG.md, which the fork leaves out and reports, while creating a workspace-authored package of the same type under the requested identity, initially disabled unless activation is requested or already configured.",
   class: "functional",
   role: "experience",
   goals: ["authoring-and-creation", "workspace-intent-fidelity"],
@@ -40,7 +40,9 @@ export const specification = defineSpecification({
     "apps/cli/src/root/fork/command.ts",
   ],
   supersedes: [],
-  assumptions: [],
+  assumptions: [
+    "Forks made by earlier CLIs keep their source's root CHANGELOG.md, so their version history still describes the source's releases.",
+  ],
   openQuestions: [],
 });
 
@@ -163,6 +165,48 @@ describe("Forking a managed package", () => {
         }
       }),
     );
+
+  it.effect("leaves the source's root changelog out and keeps nested payload", () =>
+    Effect.gen(function* () {
+      const created = workspace();
+      const row = authoringTypeFor("skill");
+      const original = writeAuthoringPackage(created.root, row, "original");
+      fs.writeFileSync(nodePath.join(original, "CHANGELOG.md"), "# Changelog\n\n## 3.0.0\n");
+      fs.writeFileSync(nodePath.join(original, "README.md"), "# Original\n");
+      fs.writeFileSync(nodePath.join(original, "src", "CHANGELOG.md"), "Payload history.\n");
+      const before = created.snapshot("vendor/original");
+      const request = { source: original, target: "@acme/skills/custom", enable: false };
+
+      const candidate = yield* ForkExtension.prepare({ ...request, from: Option.none() }).pipe(
+        Effect.scoped,
+        Effect.provide(authoringWorkspaceLayer(created)),
+      );
+      expect(candidate.notice).toBe(
+        "CHANGELOG.md was not copied, so the fork's history starts at 0.1.0.",
+      );
+      const resolution = yield* fork(created, request);
+
+      expect(deriveOperationOutcome(resolution)).toBe("applied");
+      expect(created.snapshot("vendor/original")).toEqual(before);
+      expect(created.exists("skills/custom/CHANGELOG.md")).toBe(false);
+      expect(created.read("skills/custom/README.md")).toBe("# Original\n");
+      expect(created.read("skills/custom/src/CHANGELOG.md")).toBe("Payload history.\n");
+    }),
+  );
+
+  it.effect("reports nothing left out when the source has no root changelog", () =>
+    Effect.gen(function* () {
+      const created = workspace();
+      const original = writeAuthoringPackage(created.root, authoringTypeFor("skill"), "original");
+      const candidate = yield* ForkExtension.prepare({
+        source: original,
+        target: "@acme/skills/custom",
+        from: Option.none(),
+        enable: false,
+      }).pipe(Effect.scoped, Effect.provide(authoringWorkspaceLayer(created)));
+      expect(candidate.notice).toBeUndefined();
+    }),
+  );
 
   it.effect("keeps a forked pack's dependency requirements unchanged", () =>
     Effect.gen(function* () {

@@ -573,7 +573,7 @@ const prepareForkExtension: (
       enabled,
       ...(changelogOmitted
         ? {
-            notice: `CHANGELOG.md was not copied, so the fork's history starts at ${INITIAL_FORK_VERSION}.`,
+            notice: `CHANGELOG.md was not copied, so the fork's history starts at ${INITIAL_EXTENSION_VERSION}.`,
           }
         : {}),
       execution: yield* prepareExecutionCandidate(plan),

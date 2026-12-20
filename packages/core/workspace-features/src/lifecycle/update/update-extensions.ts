@@ -6,6 +6,11 @@ import {
   type SkillInstallationResult,
   type SkillAcquisitionCandidate,
 } from "../skill-acquisitions.js";
+import {
+  collectChangelogSubjects,
+  withChangelogPointers,
+  type ChangelogSubject,
+} from "./changelog-pointers.js";
 /**
  * Advancing what the workspace already accepted.
  *
@@ -206,6 +211,8 @@ type UpdateSubjectType = WorkspaceUpdatableType | "mixed";
 interface PlannedUpdateCandidate {
   readonly outcome: "planned";
   readonly skillCandidates: ReadonlyArray<SkillAcquisitionCandidate>;
+  /** The acquired packages whose rows an applied update points to their changelogs from. */
+  readonly changelogSubjects: ReadonlyArray<ChangelogSubject>;
   /** The type this advance is about, or `mixed` when a sweep spans types. */
   readonly subjectType: UpdateSubjectType;
   readonly execution: ExecutionCandidate<UpdateRequirements>;
@@ -763,6 +770,7 @@ const prepareTargeted = Effect.fnUntraced(function* (request: TargetedUpdateRequ
       withReleaseAge(plan, { evaluatedAt: evaluatedAtText, holdbacks, bypasses }),
     ),
     skillCandidates: request.reinstall === true ? yield* collectSkillAcquisitions(plan, false) : [],
+    changelogSubjects: collectChangelogSubjects(plan),
     ...(targetedContext === undefined ? {} : { targetedContext: targetedContext.public }),
   } satisfies PlannedUpdateCandidate;
 });
@@ -904,6 +912,7 @@ const prepareConfigured = Effect.fnUntraced(function* (request: ConfiguredUpdate
     legacySkillIndexes: result.legacySkillIndexes,
     execution,
     skillCandidates: request.reinstall === true ? yield* collectSkillAcquisitions(plan, false) : [],
+    changelogSubjects: collectChangelogSubjects(plan),
     ...(names === undefined ? {} : { selectedNames: names }),
     ...(inlineNotice === undefined ? {} : { inlineNotice }),
   } satisfies PlannedUpdateCandidate;
@@ -986,7 +995,11 @@ const previewOrApplyUpdate = (
 ) =>
   Effect.gen(function* () {
     const operationResult = yield* candidate.outcome === "planned"
-      ? resolveExecutionCandidate(candidate.execution, execution)
+      ? resolveExecutionCandidate(candidate.execution, execution).pipe(
+          Effect.flatMap((resolved) =>
+            withChangelogPointers(candidate.changelogSubjects, resolved),
+          ),
+        )
       : Effect.succeed(updateResultWithoutPlan(candidate, execution));
     const installedSkills =
       candidate.outcome === "planned"

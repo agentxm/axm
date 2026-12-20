@@ -207,6 +207,8 @@ export const OfflineHttpClient: Layer.Layer<HttpClient.HttpClient> = Layer.succe
 export interface RegistrySkillVersion {
   readonly version: string;
   readonly body: string;
+  /** Further package files, such as a root CHANGELOG.md. */
+  readonly files?: Readonly<Record<string, string>>;
   /** Publish-time exclusions retained in the distributed manifest. */
   readonly publishExclude?: ReadonlyArray<string>;
   /** Publication instant; defaults to one older than any minimum release age. */
@@ -225,6 +227,7 @@ export interface RegistrySubagentVersion {
 interface RegistryRuleVersion {
   readonly version: string;
   readonly body?: string;
+  readonly files?: Readonly<Record<string, string>>;
   readonly published?: string;
 }
 
@@ -255,6 +258,7 @@ interface RegistryPackVersion {
 interface RegistryKnowledgeVersion {
   readonly version: string;
   readonly body: string;
+  readonly files?: Readonly<Record<string, string>>;
   readonly description?: string;
   readonly published?: string;
 }
@@ -406,7 +410,7 @@ export const makeFileRegistry = (options: { readonly root?: string } = {}): File
       directory,
       "skill",
       name,
-      versions.map(({ version, body, published, publishExclude, yankedAt }) => ({
+      versions.map(({ version, body, files, published, publishExclude, yankedAt }) => ({
         version,
         published: published ?? FIXTURE_PUBLISHED_AT,
         ...(yankedAt === undefined ? {} : { yankedAt }),
@@ -425,6 +429,7 @@ export const makeFileRegistry = (options: { readonly root?: string } = {}): File
               2,
             )}\n`,
             "src/SKILL.md": `---\nname: "${name}"\ndescription: "The ${name} skill."\n---\n\n# ${name}\n\n${body}\n`,
+            ...files,
           }),
         ),
       })),
@@ -580,7 +585,7 @@ export const makeFileRegistry = (options: { readonly root?: string } = {}): File
       "knowledge",
       name,
       versions.map(
-        ({ version, body, description = `The ${name} knowledge bundle.`, published }) => ({
+        ({ version, body, description = `The ${name} knowledge bundle.`, files, published }) => ({
           version,
           published: published ?? FIXTURE_PUBLISHED_AT,
           integrity: integrityOf(
@@ -599,6 +604,7 @@ export const makeFileRegistry = (options: { readonly root?: string } = {}): File
                 2,
               )}\n`,
               "src/index.md": `---\nokf_version: "0.2"\n---\n\n# ${name}\n\n${body}\n`,
+              ...files,
             }),
           ),
         }),

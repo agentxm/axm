@@ -217,6 +217,16 @@ export interface JobStepArtifact {
   readonly registryLifecycle?: RegistryLifecycleEvidence;
   /** Evidence for an explicit cross-authority replacement. */
   readonly sourceSwitch?: SourceSwitchEvidence;
+  /**
+   * After an applied update, where the installed package's root CHANGELOG.md
+   * is and which versions after `previousVersion`, up to and including
+   * `version`, have entries there; `versions` is empty when none does. Never
+   * the entries' text.
+   */
+  readonly changelog?: {
+    readonly path: string;
+    readonly versions: ReadonlyArray<string>;
+  };
 }
 
 /**

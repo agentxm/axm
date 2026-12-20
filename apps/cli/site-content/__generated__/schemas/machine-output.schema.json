@@ -2059,6 +2059,21 @@
             { "type": "null" }
           ]
         },
+        "changelog": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "path": { "type": "string" },
+                "versions": { "type": "array", "items": { "type": "string" } }
+              },
+              "required": ["path", "versions"],
+              "additionalProperties": false,
+              "description": "After an applied update, the installed package's root CHANGELOG.md and the versions after previousVersion, up to and including version, that have entries there. versions is empty when none does. Entry text is never included."
+            },
+            { "type": "null" }
+          ]
+        },
         "members": {
           "anyOf": [
             {
@@ -13302,7 +13317,7 @@
               "type": "array",
               "items": { "type": "string", "minLength": 1 },
               "description": "Ordered, case-sensitive Git-style package-path allowlist. Omission uses repository .gitignore patterns; an explicit array bypasses Git ignores. [] selects only the required manifest, [\"**\"] selects all permitted content. Positive rules include and ! rules remove paths. This affects only Registry distribution.",
-              "examples": [["/src/", "/dist/", "/README.md"], ["**"]]
+              "examples": [["/src/", "/dist/", "/README.md", "/CHANGELOG.md"], ["**"]]
             },
             { "type": "null" }
           ]

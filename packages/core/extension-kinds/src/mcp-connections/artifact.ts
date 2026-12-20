@@ -88,6 +88,8 @@ export const mcpSourceTarget = (
 
 export const mcpServerArtifact = (args: {
   readonly lockEntry: McpServerLockEntry | undefined;
+  /** The accepted version an install replaced, stated only when it moved. */
+  readonly previousVersion?: string | undefined;
   readonly scope: JobStepArtifact["scope"];
   readonly change: JobStepArtifact["change"];
   readonly targets: ReadonlyArray<JobStepArtifactTarget>;
@@ -108,6 +110,9 @@ export const mcpServerArtifact = (args: {
     ...(args.agentOutputStatuses?.length ? { agentOutputStatuses: args.agentOutputStatuses } : {}),
     ...(args.agents === undefined ? {} : { agents: args.agents }),
     ...(version === undefined ? {} : { version }),
+    ...(args.previousVersion === undefined || args.previousVersion === version
+      ? {}
+      : { previousVersion: args.previousVersion }),
     ...(args.targets.length === 0
       ? {}
       : {

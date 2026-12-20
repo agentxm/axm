@@ -43,6 +43,7 @@ import {
   WorkspaceLocation,
   capturedManifestFor,
   computeExtensionPathsForLayout,
+  lockEntryVersion,
   McpSourceKey,
   type McpServerLockEntry,
   type McpServerEntry,
@@ -518,6 +519,7 @@ export const installMcpServer: (
       ),
       artifact: mcpServerArtifact({
         lockEntry,
+        previousVersion: Option.getOrUndefined(Option.map(acceptedEntry, lockEntryVersion)),
         scope: location.scope,
         change,
         agents: agentOutputStatuses.map(({ agentId }) => agentId),

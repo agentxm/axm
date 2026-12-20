@@ -652,6 +652,21 @@ const transitionDoc = (
 };
 
 /**
+ * Where an applied update's installed changelog is and which of the versions
+ * it moved across have entries there: parsed version numbers and a path,
+ * never text taken from the file.
+ */
+const changelogPointer = (artifact: JobStepArtifact | undefined): Lines => {
+  const changelog = artifact?.changelog;
+  if (changelog === undefined) return [];
+  const text =
+    changelog.versions.length > 0
+      ? `CHANGELOG.md has entries for ${changelog.versions.join(", ")}: ${changelog.path}`
+      : `CHANGELOG.md has no entries after ${artifact?.previousVersion ?? "the previous version"}: ${changelog.path}`;
+  return [textFormat.paragraph({ tone: "dim", text })];
+};
+
+/**
  * Per-agent output statuses and pack membership beneath the row they belong to. A
  * pack's members are the substance of its change, so they always show;
  * verbose level adds every agent to the agents that did not take the change,
@@ -706,6 +721,7 @@ const rowChildren = (
     ...(unit.artifact?.retainedByPacks === undefined
       ? []
       : [textFormat.paragraph({ text: `Required by ${list(unit.artifact.retainedByPacks)}` })]),
+    ...changelogPointer(unit.artifact),
     ...outcomes.map((outcome) =>
       textFormat.paragraph({
         tone:
@@ -981,16 +997,19 @@ const withMemberRows = (
           : change === "created"
             ? "installed"
             : artifactChange(change);
-      return {
-        depth: 1,
-        mark: artifactChangeMark(change),
-        cells: [
-          extensionName(member.label, "auto"),
-          versionCell(member.artifact),
-          marked.has(member.artifact) ? warnedAction(action) : action,
-          detailCell(member.artifact, [], saidOnce),
-        ],
-      };
+      return withChildren(
+        {
+          depth: 1,
+          mark: artifactChangeMark(change),
+          cells: [
+            extensionName(member.label, "auto"),
+            versionCell(member.artifact),
+            marked.has(member.artifact) ? warnedAction(action) : action,
+            detailCell(member.artifact, [], saidOnce),
+          ],
+        },
+        member.changed ? changelogPointer(member.artifact) : [],
+      );
     }),
   ];
 };

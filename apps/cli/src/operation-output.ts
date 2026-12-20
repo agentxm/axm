@@ -256,6 +256,15 @@ const StepArtifactCoreSchema = Schema.Struct({
     }),
   ),
   sourceSwitch: Schema.optional(SourceSwitchEvidenceSchema),
+  changelog: Schema.optional(
+    Schema.Struct({
+      path: Schema.String,
+      versions: Schema.Array(Schema.String),
+    }).annotate({
+      description:
+        "After an applied update, the installed package's root CHANGELOG.md and the versions after previousVersion, up to and including version, that have entries there. versions is empty when none does. Entry text is never included.",
+    }),
+  ),
 });
 interface StepArtifact extends Schema.Schema.Type<typeof StepArtifactCoreSchema> {
   readonly members?:

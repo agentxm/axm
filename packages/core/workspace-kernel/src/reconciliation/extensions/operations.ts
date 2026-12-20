@@ -60,7 +60,7 @@ import { CurrentProjectionOwners, type AggregateUnitOwner } from "../aggregate-p
 import { observeSatisfiedInstall } from "./satisfied-install.js";
 import type { UnchangedResolution } from "./unchanged-resolution.js";
 import { registrySourcePath } from "./registry-source-artifact.js";
-import { LockfileReader } from "../../workspace-state/index.js";
+import { LockfileReader, lockEntryVersion } from "../../workspace-state/index.js";
 import * as Option from "effect/Option";
 
 import { SourceAuthorityBlocked } from "../../resolution/index.js";
@@ -464,56 +464,83 @@ const runInstallOperation = Effect.fnUntraced(
       !(yield* CurrentProjectionOwners).some(({ type }) => type === target.type);
     // The write-free preflight shares one document view; it ends before the
     // transaction, whose readers and writers observe the workspace afresh.
-    const { priorGraph, satisfied, priorAuthority, installedBefore, unchangedPresentation } =
-      yield* prepareWorkspaceRead(
-        Effect.gen(function* () {
-          // The desired-state graph is the one authority for what the workspace
-          // already holds for this target.
-          const priorGraph = yield* DesiredStateReader.graph;
-          const configured = priorGraph.nodes.find(
-            (node) => node.type === target.type && node.name === target.name,
-          );
-          const authority = evaluateSourceAuthority({
-            target: {
-              ...target,
-              identity:
-                configured === undefined
-                  ? toStepKey(target)
-                  : desiredPackageKey(configured.identity),
-            },
-            relationship: { kind: "root" },
-            requested: desiredIdentityOfRef(args.ref),
-            ...(configured === undefined ? {} : { configured: { identity: configured.identity } }),
-            allowWorkspaceReplacement:
-              args.sourceReplacements?.some(
-                (replacement) =>
-                  replacement.type === target.type && replacement.name === target.name,
-              ) === true,
+    const {
+      priorGraph,
+      satisfied,
+      priorAuthority,
+      installedBefore,
+      unchangedPresentation,
+      previousVersion,
+    } = yield* prepareWorkspaceRead(
+      Effect.gen(function* () {
+        // The desired-state graph is the one authority for what the workspace
+        // already holds for this target.
+        const priorGraph = yield* DesiredStateReader.graph;
+        const configured = priorGraph.nodes.find(
+          (node) => node.type === target.type && node.name === target.name,
+        );
+        const authority = evaluateSourceAuthority({
+          target: {
+            ...target,
+            identity:
+              configured === undefined ? toStepKey(target) : desiredPackageKey(configured.identity),
+          },
+          relationship: { kind: "root" },
+          requested: desiredIdentityOfRef(args.ref),
+          ...(configured === undefined ? {} : { configured: { identity: configured.identity } }),
+          allowWorkspaceReplacement:
+            args.sourceReplacements?.some(
+              (replacement) => replacement.type === target.type && replacement.name === target.name,
+            ) === true,
+        });
+        if (authority.kind === "blocked") {
+          return yield* new SourceAuthorityBlocked({
+            detail: authority.fact.detail,
+            recovery: authority.fact.recovery,
           });
-          if (authority.kind === "blocked") {
-            return yield* new SourceAuthorityBlocked({
-              detail: authority.fact.detail,
-              recovery: authority.fact.recovery,
-            });
-          }
-          const satisfied =
-            args.sourceReplacements?.length || args.hookConfiguration !== undefined
-              ? Option.none()
-              : yield* observeSatisfiedInstall(args);
-          const priorAuthority =
-            Option.isNone(satisfied) && publishHere
-              ? yield* captureAgentOutputAuthority()
-              : undefined;
-          const installedBefore =
-            Option.isSome(satisfied) || (yield* manager.isInstalled({ target }));
-          const unchangedPresentation =
-            Option.isSome(satisfied) && args.buildArtifact !== undefined
-              ? yield* args.buildArtifact({ change: "unchanged", materialization: Option.none() })
-              : undefined;
-          return { priorGraph, satisfied, priorAuthority, installedBefore, unchangedPresentation };
-        }),
-        "observations",
-      );
+        }
+        const satisfied =
+          args.sourceReplacements?.length || args.hookConfiguration !== undefined
+            ? Option.none()
+            : yield* observeSatisfiedInstall(args);
+        const priorAuthority =
+          Option.isNone(satisfied) && publishHere
+            ? yield* captureAgentOutputAuthority()
+            : undefined;
+        const installedBefore =
+          Option.isSome(satisfied) || (yield* manager.isInstalled({ target }));
+        const unchangedPresentation =
+          Option.isSome(satisfied) && args.buildArtifact !== undefined
+            ? yield* args.buildArtifact({ change: "unchanged", materialization: Option.none() })
+            : undefined;
+        // The version this install replaces, read before its transaction
+        // accepts the new one, so every kind's row can say what it moved from.
+        const previousVersion = Option.getOrUndefined(
+          Option.flatMapNullishOr(
+            yield* (yield* LockfileReader).entry(target.type, target.name).pipe(
+              Effect.mapError(
+                (cause) =>
+                  new StepFailure({
+                    category: "conflict",
+                    detail: `Accepted resolution could not be read for ${target.name}`,
+                    cause,
+                  }),
+              ),
+            ),
+            lockEntryVersion,
+          ),
+        );
+        return {
+          priorGraph,
+          satisfied,
+          priorAuthority,
+          installedBefore,
+          unchangedPresentation,
+          previousVersion,
+        };
+      }),
+      "observations",
+    );
     if (Option.isSome(satisfied)) {
       const presentation = unchangedPresentation;
       const registryLifecycle = extensionRefRegistryLifecycle(args.ref);
@@ -673,6 +700,12 @@ const runInstallOperation = Effect.fnUntraced(
             ? undefined
             : {
                 ...presentation,
+                // A presenter that states its own previous version keeps it.
+                ...(presentation.previousVersion !== undefined ||
+                previousVersion === undefined ||
+                previousVersion === presentation.version
+                  ? {}
+                  : { previousVersion }),
                 change,
                 ...(registryLifecycle === undefined ? {} : { registryLifecycle }),
               };

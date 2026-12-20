@@ -21,6 +21,11 @@
       "axm-source": "./src/index.ts",
       "default": "./dist/src/index.js"
     },
+    "./changelog": {
+      "types": "./dist/src/changelog/index.d.ts",
+      "axm-source": "./src/changelog/index.ts",
+      "default": "./dist/src/changelog/index.js"
+    },
     "./knowledge": {
       "types": "./dist/src/knowledge/index.d.ts",
       "axm-source": "./src/knowledge/index.ts",

@@ -4,12 +4,13 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import type { NativeMcpComponent } from "@agentxm/extension-model/unstable/extensions/refs/mcp-server";
+import { AGENT_PLUGINS_MCP_SCHEMA } from "../agent-plugins-schema.js";
 import { McpConfigInvalid, McpConfigIoFailed } from "../errors.js";
 import { isLexicallyWithin } from "@agentxm/host-primitives";
 
 /** The Agent Plugins `mcp.json` container: the pinned schema version and its server map. */
 export const PluginMcpContainerSchema = Schema.Struct({
-  $schema: Schema.Literal("https://agent-plugins.org/schemas/1.0.0/mcp.schema.json"),
+  $schema: Schema.Literal(AGENT_PLUGINS_MCP_SCHEMA),
   mcpServers: Schema.Record(Schema.String, Schema.Unknown),
 });
 const PortableRemote = Schema.Struct({

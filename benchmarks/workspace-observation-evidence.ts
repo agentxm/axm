@@ -576,7 +576,7 @@ const program = Effect.gen(function* () {
     };
   };
   const allocation = readCommandAllocation(repo);
-  const actualInputs = inputCoverage(
+  const actualInputs = yield* inputCoverage(
     repo,
     allocation,
     report.observations.map((row) => ({

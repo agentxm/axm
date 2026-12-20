@@ -1,4 +1,4 @@
-import { createTempDir } from "@agentxm/client-e2e-utils";
+import { createTempDir } from "@agentxm/e2e-utils";
 import { configuredRegistryFixturePath } from "./test-support/retained-paths.js";
 import * as fs from "node:fs";
 import * as path from "node:path";

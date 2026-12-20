@@ -22,7 +22,7 @@ export const specification = defineSpecification({
   requirement: "cli/withheld-releases-name-recovery-from-the-emitting-command",
   title: "Minimum release-age decisions state their outcome and recovery",
   statement:
-    "When a command holds, refuses, or explicitly allows an otherwise-too-young release under the minimum release age, its diagnostic shall state that observable outcome before the policy mechanism, preserve the release and timing evidence, name recovery routes reachable from the emitting command when action is required, and avoid naming any command the operator did not run. Machine and detailed output shall retain each exemption evaluation. Ordinary output shall announce only a proposed new release in preview or a newly accepted release after a surviving commit, including releases supplied through Packs. It shall mark the affected plan or result rows and summarize distinct releases together only when the outcome, exception, scope, age window and displayed UTC eligibility minute agree. It shall identify the releases explicitly when the markers alone cannot identify them, including before confirmation. A one-time override shall name --ignore-release-age. Routine holdbacks shall be informational.",
+    "When a command holds, refuses, or explicitly allows an otherwise-too-young release under the minimum release age, its diagnostic shall state that observable outcome before the policy mechanism, preserve the release and timing evidence, name recovery routes reachable from the emitting command when action is required, and avoid naming any command the operator did not run. Machine and detailed output shall retain each exception evaluation. Ordinary output shall announce only a proposed new release in preview or a newly accepted release after a surviving commit, including releases supplied through Packs. It shall mark the affected plan or result rows and summarize distinct releases together only when the outcome, exception, scope, age window and displayed UTC eligibility minute agree. It shall identify the releases explicitly when the markers alone cannot identify them, including before confirmation. A one-time override shall name --ignore-release-age. Routine holdbacks shall be informational.",
   class: "functional",
   role: "experience",
   goals: ["actionable-diagnostics"],
@@ -39,7 +39,7 @@ export const specification = defineSpecification({
 const SKILL = "reviewer";
 const FQN = `@acme/skills/${SKILL}`;
 const OVERRIDE = "--ignore-release-age";
-const EXEMPTION = "minimumReleaseAgeExclude";
+const EXCEPTION = "minimumReleaseAgeExclude";
 
 type SpecWorkspace = ReturnType<typeof makeSpecWorkspace>;
 
@@ -77,7 +77,7 @@ const heldNewerRelease = (cleanups: Array<() => void>) =>
     return workspace;
   });
 
-/** An exempt release: the policy still applies, but this project allows it early. */
+/** An excepted release: the policy still applies, but this project allows it early. */
 const allowedNewerRelease = (cleanups: Array<() => void>) =>
   Effect.gen(function* () {
     const registry = makeFileRegistry();
@@ -205,7 +205,7 @@ describe("A release withheld by the minimum release age", () => {
   });
 
   it.effect.each(withholdingCommands)(
-    "$command names its own override and the declared-exemption route",
+    "$command names its own override and the declared-exception route",
     ({ override, others, run }) =>
       Effect.gen(function* () {
         const workspace = yield* heldNewerRelease(cleanups);
@@ -215,7 +215,7 @@ describe("A release withheld by the minimum release age", () => {
         const rendered = renderedText(workspace);
         expect(rendered).toContain("still in the 24h waiting period");
         expect(rendered).toContain(`rerun ${override}.`);
-        expect(rendered).toContain(EXEMPTION);
+        expect(rendered).toContain(EXCEPTION);
         for (const other of others) {
           expect(rendered).not.toContain(other);
         }
@@ -223,7 +223,7 @@ describe("A release withheld by the minimum release age", () => {
   );
 
   it.effect(
-    "announces a new exemption conditionally in preview, once on apply and never again on convergence",
+    "announces a new exception conditionally in preview, once on apply and never again on convergence",
     () =>
       Effect.gen(function* () {
         const workspace = yield* allowedNewerRelease(cleanups);
@@ -242,7 +242,7 @@ describe("A release withheld by the minimum release age", () => {
           "1 release would use a project exception to the 24h minimum release age",
         );
         expect(preview).toContain("Normally eligible");
-        expect(preview).not.toContain(EXEMPTION);
+        expect(preview).not.toContain(EXCEPTION);
         expect(preview).not.toContain("published");
         workspace.streams?.log.splice(0);
 
@@ -255,7 +255,7 @@ describe("A release withheld by the minimum release age", () => {
           /reviewer .*2\.0\.0 +updated ▲/u,
         );
         expect(rendered).toContain("Normally eligible");
-        expect(rendered).not.toContain(EXEMPTION);
+        expect(rendered).not.toContain(EXCEPTION);
         expect(rendered).not.toContain("published");
         expect(rendered).not.toContain("release skipped");
         expect(rendered).not.toContain(`Selected ${FQN}`);
@@ -263,7 +263,7 @@ describe("A release withheld by the minimum release age", () => {
         workspace.streams?.log.splice(0);
         yield* update(false);
         expect(renderedText(workspace)).not.toContain("exception");
-        expect(renderedText(workspace)).not.toContain(EXEMPTION);
+        expect(renderedText(workspace)).not.toContain(EXCEPTION);
       }),
   );
 
@@ -326,7 +326,7 @@ describe("A release withheld by the minimum release age", () => {
       admission: "proposed",
       dependencyPath: [],
     } as const;
-    const project = { ...release, bypassCause: "exclude", exemptionScope: "project" } as const;
+    const project = { ...release, bypassCause: "exclude", exceptionScope: "project" } as const;
     const text = paintText(
       releaseAgeDoc(undefined, {
         releaseAgeBypasses: [
@@ -337,7 +337,7 @@ describe("A release withheld by the minimum release age", () => {
             publishedAt: "2026-09-21T16:45:00Z",
             eligibleAt: "2026-09-22T16:45:00Z",
           },
-          { ...project, target: "@acme/skills/personal", exemptionScope: "user" },
+          { ...project, target: "@acme/skills/personal", exceptionScope: "user" },
           {
             ...project,
             target: "@acme/skills/short",
@@ -382,7 +382,7 @@ describe("A release withheld by the minimum release age", () => {
           eligibleAt: "2026-09-22T16:44:17.865Z",
           minimumReleaseAgeSeconds: 86_400,
           bypassCause: "exclude",
-          exemptionScope: "project",
+          exceptionScope: "project",
         })),
       },
     });
@@ -411,7 +411,7 @@ describe("A release withheld by the minimum release age", () => {
   });
 
   it.each(["failed", "rolled-back", "unchanged", "skipped", "interrupted"] as const)(
-    "preserves exemption evidence without claiming admission for a %s Pack unit",
+    "preserves exception evidence without claiming admission for a %s Pack unit",
     (state) => {
       const result = toPlanResult(
         makeOperationResult({
@@ -438,7 +438,7 @@ describe("A release withheld by the minimum release age", () => {
                 eligibleAt: "2026-09-22T16:44:17.865Z",
                 minimumReleaseAgeSeconds: 86_400,
                 bypassCause: "exclude",
-                exemptionScope: "project",
+                exceptionScope: "project",
               },
             ],
           },
@@ -449,7 +449,7 @@ describe("A release withheld by the minimum release age", () => {
           admission: "evaluated",
           target: FQN,
           candidateVersion: "2.0.0",
-          exemptionScope: "project",
+          exceptionScope: "project",
         },
       ]);
       expect(result.releaseAgeBypasses?.[0]).not.toHaveProperty("packageKey");
@@ -478,7 +478,7 @@ describe("A release withheld by the minimum release age", () => {
         const guidance = (error.suggestions ?? [])
           .map((suggestion) => `${suggestion.description} ${suggestion.cmd ?? ""}`)
           .join(" ");
-        expect(guidance).toContain(EXEMPTION);
+        expect(guidance).toContain(EXCEPTION);
         expect(guidance).toContain(OVERRIDE);
         // The refusal speaks of "this command", so it can name no other.
         expect(guidance).not.toContain("axm ");

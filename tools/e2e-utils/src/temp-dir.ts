@@ -14,7 +14,7 @@ export interface TempDirContext {
  *
  * @example
  * ```ts
- * import { createTempDir, runCommand } from "@agentxm/client-e2e-utils";
+ * import { createTempDir, runCommand } from "@agentxm/e2e-utils";
  * const dir = createTempDir("axm-home-");
  * try {
  *   await runCommand(process.execPath, ["--version"], { cwd: dir.path });

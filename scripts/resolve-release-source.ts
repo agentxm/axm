@@ -58,12 +58,11 @@ const resolveSelection = (env: NodeJS.ProcessEnv): PublicationSelection => {
     mode = "stable-auto";
     const producerSha = env["CI_HEAD_SHA"];
     const producerBranch = env["CI_HEAD_BRANCH"];
-    const mainPush = env["CI_EVENT"] === "push" && producerBranch === "main";
     const releaseDispatch =
       env["CI_EVENT"] === "workflow_dispatch" &&
       env["CI_TITLE"] === `Verify release ${producerSha}` &&
       (producerBranch === "main" || producerBranch === `ci-verify/${producerSha}`);
-    if (env["CI_CONCLUSION"] !== "success" || !(mainPush || releaseDispatch)) {
+    if (env["CI_CONCLUSION"] !== "success" || !releaseDispatch) {
       return { eligible, mode, tag, sha, toolingSha, ciRunId };
     }
     sha = requireFullSha(env["CI_HEAD_SHA"] ?? "", "workflow-run head_sha");

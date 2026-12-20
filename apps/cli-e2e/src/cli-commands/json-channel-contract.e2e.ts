@@ -11,7 +11,7 @@
 
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { runCommand } from "@agentxm/client-e2e-utils";
+import { runCommand } from "@agentxm/e2e-utils";
 import { runCli } from "../utils.js";
 
 interface JsonChannelChecks {

@@ -422,10 +422,8 @@ const moduleBoundaryOptions = {
   allow: [
     "^.*/eslint(\\.base)?\\.config\\.[cm]?js$",
     // Subprocess e2e fixtures (apps/cli-e2e/src/fixtures/*.mjs) observe the
-    // CLI package's built shipped surface by path, and drive it through the
-    // built contracts it observes.
+    // CLI package's built shipped surface by path.
     "^\\.\\./\\.\\./\\.\\./cli/dist/",
-    "^\\.\\./\\.\\./\\.\\./\\.\\./packages/core/workspace-kernel/dist/",
   ],
 };
 

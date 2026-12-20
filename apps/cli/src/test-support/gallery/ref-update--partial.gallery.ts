@@ -10,7 +10,7 @@ import { galleryModule, stressWidths } from "./fixture.js";
  * This is the frame the shared ledger was losing: every failed unit has a
  * reason its producer stated, each one longer than any cell the width can
  * spare, and the reader has to choose what to do next without re-running a
- * command that already changed the workspace. The exemption callout stands
+ * command that already changed the workspace. The exception callout stands
  * with the ledger it describes, where a reader can hold the two against each
  * other, and `Next` offers the route that covers the units still waiting.
  */

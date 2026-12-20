@@ -3,7 +3,7 @@ import * as path from "node:path";
 import { pathToFileURL } from "node:url";
 import * as Schema from "effect/Schema";
 import { expect, it } from "vitest";
-import { createTempDir } from "@agentxm/client-e2e-utils";
+import { createTempDir } from "@agentxm/e2e-utils";
 import { defineExecutionBinding } from "@agentxm/specification-metadata";
 import { snapshotTree } from "@agentxm/test-support";
 import { runCli } from "./utils.js";

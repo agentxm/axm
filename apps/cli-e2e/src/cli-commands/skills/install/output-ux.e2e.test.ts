@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createTempDir } from "@agentxm/client-e2e-utils";
+import { createTempDir } from "@agentxm/e2e-utils";
 import { runCli, SKILLS_REPO_FIXTURE } from "../../../utils.js";
 
 /**

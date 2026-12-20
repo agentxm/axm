@@ -6,7 +6,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { createTempDir } from "@agentxm/client-e2e-utils";
+import { createTempDir } from "@agentxm/e2e-utils";
 import { runCli } from "../utils.js";
 
 const parseJson = (output: string): Record<string, unknown> => JSON.parse(output);

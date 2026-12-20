@@ -632,7 +632,7 @@ export const runObservabilityBenchmark = (repoRoot: string) =>
             readonly scenariosWithDifferences: number;
           }
         | undefined;
-      writeJson(path.join(output, "host-preflight.json"), hostResourceSnapshot(output));
+      writeJson(path.join(output, "host-preflight.json"), yield* hostResourceSnapshot(output));
       const harness = yield* Effect.try(() => harnessProvenance(repoRoot, "scripts/bench.ts"));
       writeJson(path.join(output, "harness-modules.json"), harness);
       const provenance = {
@@ -1014,7 +1014,10 @@ export const runObservabilityBenchmark = (repoRoot: string) =>
               : { kinds: [], phase: null };
           const receiptPath = path.join(artifacts, "receipt.json");
           if (phase === "preflight")
-            writeJson(path.join(artifacts, "host-before.json"), hostResourceSnapshot(artifacts));
+            writeJson(
+              path.join(artifacts, "host-before.json"),
+              yield* hostResourceSnapshot(artifacts),
+            );
           const physicalRecording =
             strace !== undefined && phase === "preflight" && mode === "disabled"
               ? path.join(artifacts, "physical-work.strace")
@@ -1102,7 +1105,10 @@ export const runObservabilityBenchmark = (repoRoot: string) =>
             stage: "after",
           });
           if (phase === "preflight")
-            writeJson(path.join(artifacts, "host-after.json"), hostResourceSnapshot(artifacts));
+            writeJson(
+              path.join(artifacts, "host-after.json"),
+              yield* hostResourceSnapshot(artifacts),
+            );
           const after =
             phase !== "preflight"
               ? undefined
@@ -1557,7 +1563,7 @@ export const runObservabilityBenchmark = (repoRoot: string) =>
               fs.mkdirSync(blockDirectory, { recursive: true });
               writeJson(
                 path.join(blockDirectory, "host-before.json"),
-                hostResourceSnapshot(output),
+                yield* hostResourceSnapshot(output),
               );
               const collected: ObservationSample[] = [];
               inTimingBlock = true;
@@ -1574,7 +1580,10 @@ export const runObservabilityBenchmark = (repoRoot: string) =>
                 collected.push(result);
                 samples.push(result);
               }
-              writeJson(path.join(blockDirectory, "host-after.json"), hostResourceSnapshot(output));
+              writeJson(
+                path.join(blockDirectory, "host-after.json"),
+                yield* hostResourceSnapshot(output),
+              );
               const before = collected.find((sample) => sample.subject === "baseline");
               if (before === undefined)
                 return yield* fail("timing-block", "A timing block has no independent baseline.");

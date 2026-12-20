@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
-import { createTempDir, runCommand } from "@agentxm/client-e2e-utils";
+import { createTempDir, runCommand } from "@agentxm/e2e-utils";
 import { describe, expect, it } from "vitest";
 
 export const executionBinding = {

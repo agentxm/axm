@@ -22,7 +22,7 @@ schema-backed stdout documents and structured stderr events, and is never
 produced by parsing or serializing human output.
 
 Effect CLI, Stdio, and Terminal carry prompts, output, and input, as the
-[CLI ledger grammar and Effect CLI prompts](cli-ledger-grammar-and-application-owned-prompts.md)
+[CLI ledger grammar and Effect CLI prompts](cli-ledger-grammar-and-effect-cli-prompts.md)
 decision of December 2026 accepts. That decision supersedes the typed `Doc`
 tree, single painter, `Screen` service, live frame, and application-owned
 prompts this record first adopted. Feature-owned views, consistent wording,

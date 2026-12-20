@@ -53,7 +53,7 @@ export const parseGitHubRuns = (value: string): ReadonlyArray<GitHubRun> => {
   return parsed.flatMap((item: unknown) => Option.toArray(decodeListedRun(item)));
 };
 
-/** Require a successful eligible producer matching the listing. Any mismatch throws. */
+/** Require a successful dispatched producer matching the listing. Any mismatch throws. */
 export const validateCiRunDetails = (value: unknown, expected: GitHubRun): VerifiedGitHubRun => {
   if (!isRecord(value)) throw new Error("Unexpected GitHub Actions run response.");
   const attempt = Reflect.get(value, "run_attempt");
@@ -69,7 +69,7 @@ export const validateCiRunDetails = (value: unknown, expected: GitHubRun): Verif
     attempt < 1
   )
     throw new Error(`CI run provenance does not match its selected producer: ${expected.url}`);
-  if (expected.event !== "push" && expected.event !== "workflow_dispatch")
+  if (expected.event !== "workflow_dispatch")
     throw new Error(`CI run event ${expected.event} is not an eligible release producer.`);
   return { ...expected, attempt };
 };

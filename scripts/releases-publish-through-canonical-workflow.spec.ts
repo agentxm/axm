@@ -15,7 +15,7 @@ export const specification = defineSpecification({
   requirement: "system/process/releases-publish-through-canonical-workflow",
   title: "One automated workflow publishes releases",
   statement:
-    "Release artifacts shall be published only by the canonical publish.yml workflow, automatically after successful exact merged-revision CI or through its explicit recovery, current-main preview, and exact branch-preview modes, and no other workflow shall publish release artifacts.",
+    "Release artifacts shall be published only by the canonical publish.yml workflow, automatically after a successful dispatched release-verification CI run for the exact merged revision or through its explicit recovery, current-main preview, and exact branch-preview modes, and no other workflow shall publish release artifacts.",
   class: "process",
   role: "supporting",
   goals: ["dependable-change-process", "trustworthy-distribution"],
@@ -89,6 +89,7 @@ const withPublicationSource = (
       },
       select: (input) => {
         fs.writeFileSync(outputPath, "");
+        const producerSha = input["CI_HEAD_SHA"] ?? git("rev-parse", "HEAD");
         const result = spawnSync(
           "bun",
           [path.join(repoRoot, "scripts", "resolve-release-source.ts")],
@@ -100,9 +101,10 @@ const withPublicationSource = (
               RUNNER_TEMP: directory,
               EVENT_NAME: "workflow_run",
               CI_CONCLUSION: "success",
-              CI_EVENT: "push",
+              CI_EVENT: "workflow_dispatch",
+              CI_TITLE: `Verify release ${producerSha}`,
               CI_HEAD_BRANCH: "main",
-              CI_HEAD_SHA: git("rev-parse", "HEAD"),
+              CI_HEAD_SHA: producerSha,
               CI_RUN_ID: "42",
               ...input,
             },
@@ -197,8 +199,14 @@ describe("Canonical release workflow", () => {
       const source = workflow.jobs["source"];
       if (source === undefined) throw new Error("publish.yml must declare the `source` job");
       expect(source.if).toContain("workflow_run.conclusion == 'success'");
-      expect(source.if).toContain("workflow_run.event == 'push'");
+      expect(source.if).toContain("workflow_run.event == 'workflow_dispatch'");
+      expect(source.if).toContain(
+        "workflow_run.display_title == format('Verify release {0}', github.event.workflow_run.head_sha)",
+      );
       expect(source.if).toContain("workflow_run.head_branch == 'main'");
+      expect(source.if?.match(/workflow_run\.event == '[^']+'/gu)).toEqual([
+        "workflow_run.event == 'workflow_dispatch'",
+      ]);
       expect(source.steps[0]?.with?.["ref"]).toBe("main");
       expect(source.steps.some((step) => step.run?.includes("run resolve:release-source"))).toBe(
         true,
@@ -250,23 +258,13 @@ describe("Canonical release workflow", () => {
           tooling_sha: sha,
           ci_run_id: "42",
         });
-        for (const branch of ["main", `ci-verify/${sha}`]) {
-          const dispatched = select({
-            CI_EVENT: "workflow_dispatch",
-            CI_TITLE: `Verify release ${sha}`,
-            CI_HEAD_BRANCH: branch,
-          });
-          expect(dispatched.status, dispatched.output).toBe(0);
-          expect(dispatched.selected).toEqual(result.selected);
-        }
+        const verificationBranch = select({ CI_HEAD_BRANCH: `ci-verify/${sha}` });
+        expect(verificationBranch.status, verificationBranch.output).toBe(0);
+        expect(verificationBranch.selected).toEqual(result.selected);
         for (const input of [
-          { CI_EVENT: "workflow_dispatch", CI_TITLE: `Verify main ${sha}` },
-          {
-            CI_EVENT: "workflow_dispatch",
-            CI_TITLE: `Verify release ${sha}`,
-            CI_HEAD_BRANCH: "handoff",
-          },
-          { CI_EVENT: "workflow_dispatch", CI_TITLE: `Verify release ${"b".repeat(40)}` },
+          { CI_TITLE: `Verify main ${sha}` },
+          { CI_TITLE: `Verify release ${"b".repeat(40)}` },
+          { CI_EVENT: "push" },
           { CI_EVENT: "pull_request" },
           { CI_CONCLUSION: "failure" },
           { CI_HEAD_BRANCH: "contributor-branch" },

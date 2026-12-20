@@ -13,7 +13,7 @@ import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 import { snapshotTree } from "@agentxm/test-support";
 
-import { createTempDir } from "@agentxm/client-e2e-utils";
+import { createTempDir } from "@agentxm/e2e-utils";
 import { runCli } from "../utils.js";
 
 /** Binds this file's evidence to the requirement whose binding it supports. */

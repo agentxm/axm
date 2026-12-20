@@ -85,7 +85,7 @@ const bypasses = releases.map(([target, candidateVersion], index) => ({
   packageKey: target,
   proposedBy: target === "@acme/rules/complexity" ? [] : index > 1 ? [pack] : [target],
   bypassCause: "exclude" as const,
-  exemptionScope: "project" as const,
+  exceptionScope: "project" as const,
 }));
 
 export default galleryModule(

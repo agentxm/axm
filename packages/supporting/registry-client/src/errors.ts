@@ -4,8 +4,8 @@
  * The three families carry registry-born facts — the problem-details
  * document, the transport evidence, and the request-policy verdict — as
  * typed fields. The category vocabulary uses the same strings as the
- * application error codes so the boundary conversion is a field copy; the
- * application asserts the parity at compile time. Suggestions carried here
+ * application error codes so the boundary conversion is a field copy, and a
+ * category outside those codes fails to compile there. Suggestions carried here
  * are external display data (registry-supplied problem guidance, retry
  * hints, network diagnosis) in the shared `SuggestedAction` contract shape.
  *
@@ -16,21 +16,18 @@ import * as Data from "effect/Data";
 import type { SuggestedAction } from "@agentxm/registry-protocol/unstable/suggested-action";
 
 /** Every category a registry failure can carry. Identical strings to the CLI error codes. */
-export const REGISTRY_ERROR_CATEGORIES = [
-  "auth",
-  "conflict",
-  "forbidden",
-  "internal",
-  "network",
-  "not_found",
-  "quota",
-  "rate_limit",
-  "timeout",
-  "unavailable",
-  "validation",
-] as const;
-
-export type RegistryErrorCategory = (typeof REGISTRY_ERROR_CATEGORIES)[number];
+export type RegistryErrorCategory =
+  | "auth"
+  | "conflict"
+  | "forbidden"
+  | "internal"
+  | "network"
+  | "not_found"
+  | "quota"
+  | "rate_limit"
+  | "timeout"
+  | "unavailable"
+  | "validation";
 
 export interface RegistryRequestMetadata {
   readonly service: "registry";

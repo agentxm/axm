@@ -80,9 +80,8 @@ const generate = Effect.gen(function* () {
   );
 
   // The base is accepted history; its discovery issues are not this change's to fix.
-  const baseSources = yield* inspect(
-    () => discoverSpecifications(gitRefWorkspace(baseRevision, repoRoot)).specifications,
-  );
+  const baseWorkspace = yield* gitRefWorkspace(baseRevision, repoRoot);
+  const baseSources = yield* inspect(() => discoverSpecifications(baseWorkspace).specifications);
 
   const workspace = yield* readWorkspace;
   const { headCatalog, headSources } = yield* inspect(() => {

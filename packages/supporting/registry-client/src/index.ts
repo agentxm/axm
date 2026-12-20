@@ -56,7 +56,6 @@ export type {
 
 // Failure vocabulary
 export {
-  REGISTRY_ERROR_CATEGORIES,
   RegistryOperationFailed,
   RegistryOperationUnsupported,
   RegistryProblem,

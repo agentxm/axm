@@ -19,7 +19,7 @@ import {
   isolatedCliEnvironment,
   type CliResult,
   type RunCliOptions,
-} from "@agentxm/client-e2e-utils";
+} from "@agentxm/e2e-utils";
 import { resolveHostBinaryPath } from "@agentxm/test-support/distribution-targets";
 
 export class TraceFixtureError extends Data.TaggedError("TraceFixtureError")<{

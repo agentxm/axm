@@ -2,7 +2,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 import { snapshotTree } from "@agentxm/test-support";
-import { createTempDir } from "@agentxm/client-e2e-utils";
+import { createTempDir } from "@agentxm/e2e-utils";
 import { EXTENSION_TYPE_MATRIX } from "./__generated__/extension-type-matrix.js";
 import { runCli } from "./utils.js";
 import { selectAuthoredMcpRemote } from "./test-support/protected-state.js";

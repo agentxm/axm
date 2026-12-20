@@ -2,7 +2,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 
-import { createBinaryRunner, createTempDir } from "@agentxm/client-e2e-utils";
+import { createBinaryRunner, createTempDir } from "@agentxm/e2e-utils";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { resolveBinaryPath } from "@agentxm/test-support/distribution-targets";

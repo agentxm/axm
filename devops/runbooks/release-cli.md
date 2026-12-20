@@ -249,9 +249,10 @@ retains that evidence.
    branch after publication completes. Once the run succeeds, publication
    needs no further operator command or public trigger.
 
-   Non-release `main` commits cannot produce these artifact families. A manual
-   artifact regeneration is accepted only when `ci.yml` is dispatched at the
-   matching canonical `cli-v{VERSION}` tag; a manual branch run remains full
+   Non-release `main` commits cannot produce these artifact families.
+   Publication accepts artifacts from a dispatched `ci.yml` run only: the
+   `Verify release <sha>` run above, or a manual regeneration dispatched at the
+   matching canonical `cli-v{VERSION}` tag. A manual branch run remains full
    assurance without release-grade artifacts.
 
 5. Let GitHub Actions finish the publish.

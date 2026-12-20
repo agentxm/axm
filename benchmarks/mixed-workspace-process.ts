@@ -1,12 +1,15 @@
 import { measureProcess, MeasurementError } from "./measure-process.js";
-import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as os from "node:os";
 import * as Effect from "effect/Effect";
+import * as ChildProcess from "effect/process/ChildProcess";
+import { runVerificationCommand } from "../scripts/verification-process.js";
 
 export const gitRevision = (checkout: string) =>
-  execFileSync("git", ["rev-parse", "HEAD"], { cwd: checkout, encoding: "utf8" }).trim();
+  runVerificationCommand(ChildProcess.make("git", ["rev-parse", "HEAD"], { cwd: checkout })).pipe(
+    Effect.map(({ stdout }) => stdout.trim()),
+  );
 
 export interface Workspace {
   readonly workspace: string;

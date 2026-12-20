@@ -141,6 +141,13 @@ work that could not proceed. After apply, `result.counts.committed`
 counts surviving commits. `result.changedMemberCount` counts distinct
 additional changed extension members separately from top-level units.
 
+A release-age exception is the policy route that lets a release through
+before it reaches the minimum age: a declared `minimumReleaseAgeExclude`
+entry or the one-shot `--ignore-release-age`. A bypass is the record of one
+release evaluated under an exception. `bypassCause` names the route
+(`exclude` or `ignore-flag`) and `exceptionScope` names the settings scope
+of a declared entry.
+
 `result.releaseAgeBypasses[].admission` distinguishes a policy evaluation
 (`evaluated`), a proposed new release (`proposed`) and a newly accepted
 release (`admitted`). The bypass count includes evaluations of releases
@@ -241,7 +248,7 @@ For Registry rows in `list --outdated`, `assessment.state` distinguishes
 choice when one exists. `holdback.version` and `holdback.eligibleAt` explain
 a newer release under minimum age, even when another version is available.
 `latestStable` describes visible stable publication before constraints and
-age policy. An exemption describes the selection policy. Only an operation
+age policy. An exception describes the selection policy. Only an operation
 can admit the release. For Git branches, `changed` compares the
 accepted and advertised commits. The package files may be identical. Tags
 and commits stay pinned. This check reads remote refs without a checkout.

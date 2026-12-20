@@ -110,7 +110,7 @@ export const partialUpdate = anOperation({
 });
 
 /**
- * The release-age evidence the same run carries: an exemption evaluated for
+ * The release-age evidence the same run carries: an exception evaluated for
  * `@acme/packs/field-notes` by a unit that then failed.
  * The emit boundary prints it beside the result, so a fixture that holds both
  * shows whether the callout agrees with the row it describes.
@@ -128,7 +128,7 @@ export const partialUpdateReleaseAge = {
       minimumReleaseAgeSeconds: 86_400,
       admission: "evaluated",
       bypassCause: "exclude",
-      exemptionScope: "project",
+      exceptionScope: "project",
     },
   ],
 } as const;

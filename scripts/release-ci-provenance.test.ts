@@ -61,20 +61,21 @@ describe("release CI producer provenance", () => {
   });
 
   it("rejects an ineligible event or mismatched producer identity", () => {
-    expect(() =>
-      validateCiRunDetails(
-        {
-          id: 42,
-          event: "pull_request",
-          head_sha: sha,
-          path: ".github/workflows/ci.yml",
-          run_attempt: 1,
-          status: "completed",
-          conclusion: "success",
-        },
-        { ...listedRun, event: "pull_request" },
-      ),
-    ).toThrow("not an eligible release producer");
+    for (const event of ["pull_request", "push", "schedule"])
+      expect(() =>
+        validateCiRunDetails(
+          {
+            id: 42,
+            event,
+            head_sha: sha,
+            path: ".github/workflows/ci.yml",
+            run_attempt: 1,
+            status: "completed",
+            conclusion: "success",
+          },
+          { ...listedRun, event },
+        ),
+      ).toThrow("not an eligible release producer");
     expect(() =>
       validateCiRunDetails(
         {

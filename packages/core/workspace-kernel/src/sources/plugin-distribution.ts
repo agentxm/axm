@@ -6,6 +6,10 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import { DISCOVERY_MAX_DEPTH } from "@agentxm/extension-model/unstable/discovery-walk";
 import type { DistributionDescriptor } from "@agentxm/extension-model/unstable/extensions/refs/ref-base";
+import {
+  AGENT_PLUGINS_MANIFEST_SCHEMA,
+  AGENT_PLUGINS_SCHEMA_BASE,
+} from "../agent-adapters/index.js";
 import type { PluginMarketplaceSelection } from "./plugin-marketplace.js";
 import { SourceNotResolvable } from "./errors.js";
 import { isLexicallyWithin, isRelativeWithin } from "@agentxm/host-primitives";
@@ -201,9 +205,8 @@ export const observePluginDistribution = (
       )(raw).pipe(Effect.option);
       if (format.format === "agent-plugins") {
         const schema = Option.isSome(document) ? document.value["$schema"] : undefined;
-        if (typeof schema !== "string" || !schema.startsWith("https://agent-plugins.org/schemas/"))
-          continue;
-        if (schema !== "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json")
+        if (typeof schema !== "string" || !schema.startsWith(AGENT_PLUGINS_SCHEMA_BASE)) continue;
+        if (schema !== AGENT_PLUGINS_MANIFEST_SCHEMA)
           return yield* new SourceNotResolvable({
             category: "validation",
             detail: `Unsupported Agent Plugins schema: ${schema}`,

@@ -236,7 +236,7 @@ registering beside it and passing the same suite.
 
 ## Superseded: live ledger and live frame
 
-The [ledger grammar decision](cli-ledger-grammar-and-application-owned-prompts.md)
+The [ledger grammar decision](cli-ledger-grammar-and-effect-cli-prompts.md)
 initially joined plan rows to progress by unit id and painted them in a live
 frame. Its transcript amendment and its accepted choice supersede both:
 required reviews and results are durable documents, and current activity is one

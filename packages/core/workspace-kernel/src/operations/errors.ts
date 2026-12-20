@@ -16,11 +16,15 @@ import {
 } from "./command-invocation.js";
 
 import * as Schema from "effect/Schema";
+import * as Struct from "effect/Struct";
 import { FailureDiagnosticSchema, type FailureDiagnostic } from "./failure-diagnostic.js";
 
 import type { RegistryErrorMetadata } from "@agentxm/registry-client";
 import { HumanHandoffActionSchema } from "@agentxm/registry-protocol/unstable/human-handoff";
-import type { SuggestedAction } from "@agentxm/registry-protocol/unstable/suggested-action";
+import {
+  SuggestedActionSchema,
+  type SuggestedAction,
+} from "@agentxm/registry-protocol/unstable/suggested-action";
 
 /** Every category a plan, step result, or risk condition may serialize. */
 export const OPERATION_ERROR_CATEGORIES = [
@@ -82,23 +86,31 @@ export const defaultFailureDetail = (category: ErrorCode): string =>
  * Every producer that carries suggestions on a typed failure carries them in
  * this shape, so a suggestion states where its command runs once, at the
  * site that knows.
+ *
+ * The public suggestion contract owns the fields it shares with this shape;
+ * `invocation` and `commandScope` are the internal additions. The contract's
+ * command filter applies where a suggestion is published, not here.
  */
 export const FailureSuggestedActionSchema = Schema.Struct({
   invocation: Schema.optional(CommandInvocationSchema),
-  description: Schema.String,
-  cmd: Schema.optional(Schema.String),
-  url: Schema.optional(Schema.String),
+  ...SuggestedActionSchema.fields,
   commandScope: Schema.optional(Schema.Literals(["workspace", "global"] as const)),
 });
 
 export type FailureSuggestedAction = typeof FailureSuggestedActionSchema.Type;
 
-/** Project an internal recovery to the existing public command-string contract. */
-export const renderSuggestedAction = (suggestion: FailureSuggestedAction): SuggestedAction => {
-  const { invocation, commandScope: _scope, cmd, ...fields } = suggestion;
-  const rendered = invocation === undefined ? cmd : renderCommandInvocation(invocation);
-  return { ...fields, ...(rendered === undefined ? {} : { cmd: rendered }) };
-};
+const publicSuggestionFields = Struct.keys(SuggestedActionSchema.fields);
+
+/**
+ * Project an internal recovery to the public command-string contract: exactly
+ * the contract's own fields, with a classified invocation rendered as `cmd`.
+ */
+export const renderSuggestedAction = (suggestion: FailureSuggestedAction): SuggestedAction => ({
+  ...Struct.pick(suggestion, publicSuggestionFields),
+  ...(suggestion.invocation === undefined
+    ? {}
+    : { cmd: renderCommandInvocation(suggestion.invocation) }),
+});
 
 const LockfileVersionNumberSchema = Schema.Int.pipe(
   Schema.check(

@@ -40,7 +40,7 @@ const preview: OperationResult<unknown> = makeOperationResult({
       candidateVersion: target === pack ? "0.6.0" : "0.2.0",
       reason: "minimum-release-age",
       bypassCause: "exclude",
-      exemptionScope: "project",
+      exceptionScope: "project",
       publishedAt: "2026-09-21T16:44:00Z",
       eligibleAt: "2026-09-22T16:44:00Z",
       minimumReleaseAgeSeconds: 86_400,

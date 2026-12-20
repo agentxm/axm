@@ -6,9 +6,10 @@ import { fixtureFailure } from "./observability-contract.js";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import * as Effect from "effect/Effect";
+import * as ChildProcess from "effect/process/ChildProcess";
+import { runVerificationCommand } from "../scripts/verification-process.js";
 import { archiveCache, copy, emptySample, resetForTrial } from "./mixed-workspace-reset.js";
 import { startMixedWorkspaceFixture } from "./mixed-workspace-fixture.js";
 import { gitRevision, jsonFile, median, runSource } from "./mixed-workspace-process.js";
@@ -40,18 +41,6 @@ const sizes = ([25, 50] as const).filter(
   (size) => !process.env["AXM_BENCH_SIZE"] || String(size) === process.env["AXM_BENCH_SIZE"],
 );
 if (!sizes.length) throw new Error("Unknown fixture size");
-const revisions = [
-  { label: "current", checkout: candidate, sha: gitRevision(candidate) },
-  ...(base ? [{ label: "baseline", checkout: base, sha: gitRevision(base) }] : []),
-];
-if (mode !== "smoke")
-  for (const r of revisions) {
-    const status = execFileSync("git", ["status", "--porcelain"], {
-      cwd: r.checkout,
-      encoding: "utf8",
-    });
-    if (status) throw new Error("Timed source checkout must be clean: " + r.label);
-  }
 const transpiler = path.join(output, "transpiler");
 const sample = {
   workspace: path.join(output, "sample", "workspace"),
@@ -59,20 +48,6 @@ const sample = {
 };
 const templates = path.join(output, "templates");
 const registryRoot = path.join(output, "fixtures");
-const host = {
-  os: os.platform(),
-  arch: os.arch(),
-  osRelease: os.release(),
-  processor: os.cpus()[0]?.model,
-  bun: execFileSync(process.execPath, ["--version"], { encoding: "utf8" }).trim(),
-  mode,
-  rounds,
-  archiveBodyDelayMs: delay,
-  revisions: revisions.map(({ label, sha }) => ({ label, sha })),
-  boot: "new Bun process; same prewarmed transpiler cache; host filesystem cache unrestricted",
-};
-jsonFile(path.join(output, "host.json"), host);
-console.log("Mixed workspace campaign directory", output);
 const prepare = Effect.fnUntraced(function* (args: readonly string[]) {
   const result = yield* runSource(candidate, sample, args, transpiler);
   if (result.code !== 0)
@@ -86,6 +61,33 @@ const prepare = Effect.fnUntraced(function* (args: readonly string[]) {
     );
 });
 const main = Effect.gen(function* () {
+  const revisions = [
+    { label: "current", checkout: candidate, sha: yield* gitRevision(candidate) },
+    ...(base ? [{ label: "baseline", checkout: base, sha: yield* gitRevision(base) }] : []),
+  ];
+  if (mode !== "smoke")
+    for (const r of revisions) {
+      const { stdout: status } = yield* runVerificationCommand(
+        ChildProcess.make("git", ["status", "--porcelain"], { cwd: r.checkout }),
+      );
+      if (status) return yield* fixtureFailure("Timed source checkout must be clean: " + r.label);
+    }
+  const host = {
+    os: os.platform(),
+    arch: os.arch(),
+    osRelease: os.release(),
+    processor: os.cpus()[0]?.model,
+    bun: (yield* runVerificationCommand(
+      ChildProcess.make(process.execPath, ["--version"]),
+    )).stdout.trim(),
+    mode,
+    rounds,
+    archiveBodyDelayMs: delay,
+    revisions: revisions.map(({ label, sha }) => ({ label, sha })),
+    boot: "new Bun process; same prewarmed transpiler cache; host filesystem cache unrestricted",
+  };
+  jsonFile(path.join(output, "host.json"), host);
+  console.log("Mixed workspace campaign directory", output);
   const datasets = new Map<number, MixedFixture>();
   type Outcome = ReturnType<typeof verifyOutcome>;
   const initialStates = new Map<string, string>();
@@ -312,7 +314,7 @@ const main = Effect.gen(function* () {
     }),
   );
   for (const r of revisions)
-    if (gitRevision(r.checkout) !== r.sha)
+    if ((yield* gitRevision(r.checkout)) !== r.sha)
       return yield* fixtureFailure("Source revision moved during timing: " + r.label);
   if (failures.length) {
     jsonFile(path.join(output, "failures.json"), failures);

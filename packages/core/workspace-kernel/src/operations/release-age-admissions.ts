@@ -5,7 +5,7 @@ import { deriveOperationOutcome, type OperationResult } from "./operation-result
 export const ReleaseAgeAdmissionSchema = Schema.Literals(["admitted", "proposed", "evaluated"]);
 
 /**
- * An exemption proves eligibility only. An admission requires a surviving
+ * An exception proves eligibility only. An admission requires a surviving
  * commit for the selected release, or a ready proposal under review.
  * The private source and unit identities stay inside the candidate.
  */

@@ -1,23 +1,34 @@
+/**
+ * Subject process for the screen's pseudo-terminal test.
+ *
+ * Raw mode, resize and interrupt handling exist only when the screen owns a
+ * real terminal, so `screen/screen-frame.pty.test.ts` runs this module from
+ * source under a pseudo-terminal. It drives the real `Output` layers through
+ * committed notes, one active unit that logs a warning, an optional question,
+ * and a final result.
+ */
+
+import * as NodeTerminal from "@effect/platform-node/NodeTerminal";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as NodeTerminal from "@effect/platform-node/NodeTerminal";
-
 import { Prompt } from "effect/cli";
-import {
-  Output,
-  cliOutput,
-  observeOperation,
-  writeNote,
-  writeResult,
-  paragraphDoc,
-  ask,
-  ScreenLoggerLive,
-} from "../../../cli/dist/src/screen/index.js";
+
 import {
   makeOperationLifecycle,
   observeUnit,
   OperationLifecycle,
-} from "../../../../packages/core/workspace-kernel/dist/src/operations/index.js";
+} from "@agentxm/workspace-kernel/operations";
+
+import {
+  Output,
+  ScreenLoggerLive,
+  ask,
+  cliOutput,
+  observeOperation,
+  paragraphDoc,
+  writeNote,
+  writeResult,
+} from "../screen/index.js";
 
 const screenLayer = Layer.provide(cliOutput(false), NodeTerminal.layer);
 const loggerLayer = Layer.provide(ScreenLoggerLive("normal"), screenLayer);
@@ -41,7 +52,7 @@ const program = Effect.gen(function* () {
     phase: "resolution",
   }));
   for (let index = 0; index < 16; index += 1) {
-    yield* writeNote(screen, paragraphDoc(`Committed context ${index}`));
+    yield* writeNote(screen, paragraphDoc(`Committed context ${String(index)}`));
   }
   yield* observeUnit(
     { id: "frame-unit", label: "Running frame task" },

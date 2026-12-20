@@ -1289,7 +1289,7 @@ export const SETTINGS_ENTRY_KEYS = {
  * - owner: Workspace owner handle used for new/scaffold and reconciliation of non-registry sources
  * - defaultRegistry: Registry source used by unqualified references, authentication, and publishing
  * - minimumReleaseAge: Minimum published age for registry versions during unattended resolution
- * - minimumReleaseAgeExclude: Registry extension identities exempt from minimum release age
+ * - minimumReleaseAgeExclude: Registry extension identities excepted from minimum release age
  * - sources: Source provider configurations
  * - agents: List of agent IDs to sync extensions to
  * - instructionFiles: Workspace instruction-file propagation settings
@@ -1338,7 +1338,7 @@ const SettingsBaseSchema = Schema.Struct({
     Schema.Array(ReleaseAgeExcludePatternSchema)
       .annotate({
         description:
-          "Registry extension identities exempt from minimumReleaseAge, as exact FQNs, owner/type patterns, or owner patterns.",
+          "Registry extension identities excepted from minimumReleaseAge, as exact FQNs, owner/type patterns, or owner patterns.",
       })
       .pipe(
         Schema.annotateEncoded({

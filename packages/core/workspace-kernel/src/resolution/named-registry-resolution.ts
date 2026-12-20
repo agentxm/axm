@@ -21,7 +21,7 @@ import {
 import {
   isVersionEntryEligibleAt,
   releaseAgeEvidence,
-  releaseAgeExemptionForIdentity,
+  releaseAgeExceptionForIdentity,
 } from "./release-age-policy.js";
 
 /**
@@ -45,7 +45,7 @@ export const assessNamedRegistryVersions: RegistryResolutionPolicyService["asses
     };
 
   const evaluation = options.releaseAgeEvaluation;
-  const exemption = releaseAgeExemptionForIdentity(evaluation, index);
+  const exception = releaseAgeExceptionForIdentity(evaluation, index);
   const accepted =
     options.accepted?.publisherBindingId === index.publisherBindingId
       ? options.accepted.version
@@ -57,10 +57,10 @@ export const assessNamedRegistryVersions: RegistryResolutionPolicyService["asses
     const { version } = entry;
     if (isVersionEntryEligibleAt(entry, evaluation)) {
       selectable.push({ version, outcome: { kind: "selected" } });
-    } else if (exemption !== undefined) {
+    } else if (exception !== undefined) {
       selectable.push({
         version,
-        outcome: { kind: "exempted", bypassed: releaseAgeEvidence(entry, evaluation), exemption },
+        outcome: { kind: "excepted", bypassed: releaseAgeEvidence(entry, evaluation), exception },
       });
     } else if (version === accepted) {
       selectable.push({ version, outcome: { kind: "selected" } });
@@ -95,7 +95,7 @@ export const assessNamedRegistryVersions: RegistryResolutionPolicyService["asses
   const visible = newestVisible === undefined ? {} : { newestVisible };
   return {
     decision:
-      selected.outcome.kind === "exempted"
+      selected.outcome.kind === "excepted"
         ? { ...selected.outcome, version: selected.version, ...visible }
         : {
             kind: "selected",

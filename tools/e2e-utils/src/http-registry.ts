@@ -392,7 +392,7 @@ const packDependencyConstraints = (archive: Buffer): Readonly<Record<string, unk
  *
  * @example
  * ```ts
- * import { startHttpRegistry } from "@agentxm/client-e2e-utils/http-registry";
+ * import { startHttpRegistry } from "@agentxm/e2e-utils/http-registry";
  * const registry = await startHttpRegistry();
  * try {
  *   registry.failNextIndex("skills/example");

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { createBinaryRunner } from "@agentxm/client-e2e-utils";
+import { createBinaryRunner } from "@agentxm/e2e-utils";
 import { defineExecutionBinding } from "@agentxm/specification-metadata";
 import { resolveHostBinaryPath } from "@agentxm/test-support/distribution-targets";
 import {

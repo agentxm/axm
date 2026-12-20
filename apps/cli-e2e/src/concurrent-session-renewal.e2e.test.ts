@@ -16,8 +16,8 @@ import { describe, expect, it } from "vitest";
 
 import { defineExecutionBinding } from "@agentxm/specification-metadata";
 
-import { startHttpRegistry } from "@agentxm/client-e2e-utils/http-registry";
-import { createTempDir } from "@agentxm/client-e2e-utils";
+import { startHttpRegistry } from "@agentxm/e2e-utils/http-registry";
+import { createTempDir } from "@agentxm/e2e-utils";
 import { runCli, writeUserDefaultRegistry } from "./utils.js";
 
 export const executionBinding = defineExecutionBinding({

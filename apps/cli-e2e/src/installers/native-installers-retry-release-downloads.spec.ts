@@ -30,9 +30,9 @@ export const specification = defineSpecification({
     },
     {
       limitation:
-        "The PowerShell installer's retry loop is not executed by these examples, which run only the shell installer; its conformance is unverified.",
+        "These examples run only the shell installer. The PowerShell installer has been parsed and run by hand under PowerShell 7 on Linux against the same response sequences, where it retried and stopped after three attempts as the shell installer does and then halted at the version probe, which cannot start a Windows executable there. No repeatable example executes it, and it has not run on a Windows host or under Windows PowerShell 5.1.",
       retirementCondition:
-        "Exercise the PowerShell installer on Windows with the same controlled response sequence.",
+        "Exercise the PowerShell installer on Windows, through a completed installation, with the same controlled response sequence in a repeatable example.",
     },
   ],
 });

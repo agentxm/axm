@@ -1,6 +1,5 @@
 /** External process observations stay outside the product's trace and measured child. */
 import { measureProcess, MeasurementError } from "./measure-process.js";
-import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -8,6 +7,8 @@ import * as os from "node:os";
 import { gzipSync, gunzipSync } from "node:zlib";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as ChildProcess from "effect/process/ChildProcess";
+import { runVerificationCommand } from "../scripts/verification-process.js";
 import * as Schema from "effect/Schema";
 import { MachineEventSchema, type MachineEvent } from "axm.sh/runtime";
 import { ObservabilityBenchmarkFailure, fixtureFailure } from "./observability-contract.js";
@@ -16,13 +17,18 @@ export const digest = (value: string | Uint8Array): string =>
   createHash("sha256").update(value).digest("hex");
 
 /** External host facts, without argument vectors or environment values. */
-export const hostResourceSnapshot = (artifactDirectory: string) => {
-  const processes = execFileSync("ps", ["-eo", "pid=,ppid=,comm=,pcpu=,rss="], {
-    encoding: "utf8",
-    timeout: 5000,
-    maxBuffer: 4 * 1024 * 1024,
-    env: { PATH: process.env["PATH"], LC_ALL: "C" },
-  })
+export const hostResourceSnapshot = Effect.fnUntraced(function* (artifactDirectory: string) {
+  const listing = yield* runVerificationCommand(
+    ChildProcess.make("ps", ["-eo", "pid=,ppid=,comm=,pcpu=,rss="], {
+      env: { PATH: process.env["PATH"], LC_ALL: "C" },
+    }),
+  ).pipe(
+    Effect.timeoutOrElse({
+      duration: "5 seconds",
+      orElse: () => Effect.fail(fixtureFailure("Host process observation timed out.")),
+    }),
+  );
+  const processes = listing.stdout
     .trim()
     .split("\n")
     .filter(Boolean)
@@ -56,7 +62,7 @@ export const hostResourceSnapshot = (artifactDirectory: string) => {
     interpretation:
       "Process CPU percentages are lifetime averages; CPU-time deltas/load and process names support host-contention review. Output-filesystem capacity is not a receiver storage measurement or proof of isolation.",
   };
-};
+});
 
 /** Compress only completed task-owned artifacts, verifying exact bytes before removing originals. */
 export const compressObservationArtifacts = (directory: string) => {

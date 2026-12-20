@@ -6,13 +6,14 @@
  * invocation with strace and reduces it to per-path counts. It perturbs timing:
  * it is never applied to timing blocks and is never a pass or fail gate.
  */
-import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { StringDecoder } from "node:string_decoder";
 import * as Effect from "effect/Effect";
+import * as ChildProcess from "effect/process/ChildProcess";
+import { runVerificationCommand } from "../scripts/verification-process.js";
 import {
   ObservabilityBenchmarkFailure,
   type ObservabilityRunMode,
@@ -144,27 +145,45 @@ export const straceCommandPrefix = (
   "--",
 ];
 
+const straceUnavailable = (detail: string) =>
+  new ObservabilityBenchmarkFailure({
+    code: "configuration",
+    message: "AXM_OBSERVABILITY_PHYSICAL_WORK=strace requires an executable strace: " + detail,
+  });
+
 /** Run one command for configuration checks; any failure carries its standard error. */
 const runCheck = (
   executable: string,
   args: ReadonlyArray<string>,
   searchPath: string | undefined,
-): string => {
-  const result = spawnSync(executable, args, {
-    encoding: "utf8",
-    timeout: 30_000,
-    env: { PATH: searchPath, LC_ALL: "C" },
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-  if (result.error !== undefined) throw result.error;
-  if (result.status !== 0)
-    throw new Error(
+) => {
+  const exited = (status: string, stderr: string) =>
+    straceUnavailable(
       [executable, ...args].join(" ") +
         " exited with " +
-        (result.status === null ? "signal " + String(result.signal) : String(result.status)) +
-        (result.stderr.trim().length > 0 ? ": " + result.stderr.trim() : ""),
+        status +
+        (stderr.trim().length > 0 ? ": " + stderr.trim() : ""),
     );
-  return result.stdout;
+  return runVerificationCommand(
+    ChildProcess.make(executable, args, { env: { PATH: searchPath, LC_ALL: "C" } }),
+  ).pipe(
+    Effect.map(({ stdout }) => stdout),
+    Effect.mapError((cause) =>
+      cause._tag === "VerificationCommandFailed"
+        ? exited(
+            cause.status._tag === "Signaled"
+              ? "signal " + cause.status.signal
+              : String(cause.status.code),
+            cause.stderr,
+          )
+        : straceUnavailable(cause.message),
+    ),
+    // Leaving the command's scope at the deadline terminates the child.
+    Effect.timeoutOrElse({
+      duration: "30 seconds",
+      orElse: () => Effect.fail(exited("signal SIGTERM", "")),
+    }),
+  );
 };
 
 /**
@@ -172,42 +191,32 @@ const runCheck = (
  * child, before any fixture is prepared. This refuses an strace that rejects
  * the fixed syscall set and a host that does not permit ptrace.
  */
-export const locateStrace = (searchPath: string | undefined) =>
-  Effect.try({
-    try: () => {
-      const executable = (searchPath ?? "")
-        .split(path.delimiter)
-        .filter((directory) => path.isAbsolute(directory))
-        .map((directory) => path.join(directory, "strace"))
-        .find((candidate) => {
-          try {
-            fs.accessSync(candidate, fs.constants.X_OK);
-            return fs.statSync(candidate).isFile();
-          } catch {
-            return false;
-          }
-        });
-      if (executable === undefined) throw new Error("strace was not found on PATH");
-      const version = runCheck(executable, ["-V"], searchPath).split("\n")[0]?.trim();
-      if (version === undefined || version.length === 0)
-        throw new Error("strace -V reported no version");
-      const [command = executable, ...probe] = [
-        ...straceCommandPrefix(executable, os.devNull),
-        process.execPath,
-        "-e",
-        "0",
-      ];
-      runCheck(command, probe, searchPath);
-      return { executable, version };
-    },
-    catch: (cause) =>
-      new ObservabilityBenchmarkFailure({
-        code: "configuration",
-        message:
-          "AXM_OBSERVABILITY_PHYSICAL_WORK=strace requires an executable strace: " +
-          (cause instanceof Error ? cause.message : String(cause)),
-      }),
-  });
+export const locateStrace = Effect.fnUntraced(function* (searchPath: string | undefined) {
+  const executable = (searchPath ?? "")
+    .split(path.delimiter)
+    .filter((directory) => path.isAbsolute(directory))
+    .map((directory) => path.join(directory, "strace"))
+    .find((candidate) => {
+      try {
+        fs.accessSync(candidate, fs.constants.X_OK);
+        return fs.statSync(candidate).isFile();
+      } catch {
+        return false;
+      }
+    });
+  if (executable === undefined) return yield* straceUnavailable("strace was not found on PATH");
+  const version = (yield* runCheck(executable, ["-V"], searchPath)).split("\n")[0]?.trim();
+  if (version === undefined || version.length === 0)
+    return yield* straceUnavailable("strace -V reported no version");
+  const [command = executable, ...probe] = [
+    ...straceCommandPrefix(executable, os.devNull),
+    process.execPath,
+    "-e",
+    "0",
+  ];
+  yield* runCheck(command, probe, searchPath);
+  return { executable, version };
+});
 
 export const physicalWorkMethod = {
   tool: "strace",

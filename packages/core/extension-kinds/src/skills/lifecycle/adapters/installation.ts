@@ -35,7 +35,7 @@ import type { SkillExtensionRef } from "@agentxm/extension-model/unstable/extens
 import {
   isVersionEntryEligibleAt,
   parseMinimumReleaseAge,
-  releaseAgeExemptionForIdentity,
+  releaseAgeExceptionForIdentity,
 } from "@agentxm/workspace-kernel/resolution";
 import { RegistryClientFactory } from "@agentxm/registry-client";
 import {
@@ -83,7 +83,7 @@ interface ReleaseAgeFact {
  * Whether an explicitly requested release is younger than the configured
  * minimum age. An attended install enforces nothing — it only says so — but
  * the age is judged by the one eligibility rule every unattended selection
- * uses, under the same identity exemptions. The setting parses under that
+ * uses, under the same identity exceptions. The setting parses under that
  * policy too, so an unreadable value refuses the install rather than reading
  * as "no minimum"; only the Registry lookup that dates the release is
  * best-effort.
@@ -118,12 +118,12 @@ const releaseAge = (ref: Extract<SkillExtensionRef, { readonly refType: "registr
       mode: "enforce",
       exclude: yield* settings.minimumReleaseAgeExclude.pipe(Effect.mapError(unreadable)),
     } as const;
-    const exemption = releaseAgeExemptionForIdentity(evaluation, {
+    const exception = releaseAgeExceptionForIdentity(evaluation, {
       owner: ref.owner,
       type: "skill",
       name: ref.name,
     });
-    if (exemption !== undefined) return Option.none<ReleaseAgeFact>();
+    if (exception !== undefined) return Option.none<ReleaseAgeFact>();
 
     return yield* Effect.gen(function* () {
       const client = yield* RegistryClientFactory.forEndpoint(ref.source.location);

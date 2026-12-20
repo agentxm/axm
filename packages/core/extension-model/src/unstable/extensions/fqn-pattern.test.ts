@@ -6,7 +6,7 @@ import { matchesReleaseAgeExcludePattern, ReleaseAgeExcludePatternSchema } from 
 const decode = Schema.decodeUnknownSync(ReleaseAgeExcludePatternSchema);
 
 describe("matchesReleaseAgeExcludePattern", () => {
-  it("does not exempt a different extension of the same owner and type", () => {
+  it("grants no exception to a different extension of the same owner and type", () => {
     const skill = {
       owner: handle("@acme"),
       type: "skill",

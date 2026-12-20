@@ -77,7 +77,7 @@ export const prepareSkillInstallation = <E, Preparation, Execution, NativeLocati
     const warnings: Array<string> = [];
     // A first acquisition of an explicitly requested release says how young
     // it is; an already installed skill advancing through update was judged
-    // by resolution, which held or exempted it before this step existed.
+    // by resolution, which held or excepted it before this step existed.
     if (
       !before.installed &&
       ref.refType === "registry" &&

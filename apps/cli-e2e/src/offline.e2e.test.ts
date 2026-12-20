@@ -1,8 +1,8 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { startHttpRegistry } from "@agentxm/client-e2e-utils/http-registry";
+import { startHttpRegistry } from "@agentxm/e2e-utils/http-registry";
 import { publishSkill } from "./test-support/registry-workspace.js";
-import { createBinaryRunner } from "@agentxm/client-e2e-utils";
+import { createBinaryRunner } from "@agentxm/e2e-utils";
 import { resolveHostBinaryPath } from "@agentxm/test-support/distribution-targets";
 import { expect, it } from "@effect/vitest";
 import { defineExecutionBinding } from "@agentxm/specification-metadata";

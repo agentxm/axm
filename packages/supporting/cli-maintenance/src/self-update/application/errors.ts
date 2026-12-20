@@ -25,8 +25,9 @@ const UpgradeFailureCategory = Schema.Literals([
 ]);
 
 /**
- * The suggested-action shape this capability writes itself. The application's
- * conversion checks it against the envelope's own suggestion type.
+ * The suggested-action fields this capability writes. This policy layer may
+ * not import the envelope's suggestion type, so the application's conversion
+ * is where a field outside that type, or of another type, fails to compile.
  */
 const CarriedSuggestedActionSchema = Schema.Struct({
   description: Schema.String,

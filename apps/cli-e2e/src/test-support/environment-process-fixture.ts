@@ -3,7 +3,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import * as http from "node:http";
 import { startHttpFixture } from "@agentxm/test-support/http-fixture";
-import { createCliRunner } from "@agentxm/client-e2e-utils";
+import { createCliRunner } from "@agentxm/e2e-utils";
 import { withWireContracts } from "./wire-contracts.js";
 
 const builtArtifact = new URL("../../../cli/dist/src/main.js", import.meta.url);

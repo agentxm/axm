@@ -5,8 +5,12 @@ import * as Effect from "effect/Effect";
 
 import { ptyIsSupported, replayPtyRun, runUnderPtyEffect } from "@agentxm/test-support/pty";
 
-const fixturePath = fileURLToPath(new URL("./fixtures/screen-log-frame.mjs", import.meta.url));
-const subject = { runtime: "bun-script", path: fixturePath } as const;
+const fixturePath = fileURLToPath(
+  new URL("../test-support/screen-frame-subject.ts", import.meta.url),
+);
+// Bun resolves workspace packages from source, so the run waits on no build.
+const subject = { runtime: "binary", path: "bun" } as const;
+const subjectArgs = ["--conditions=axm-source", fixturePath, "question"];
 const env = {
   PATH: process.env["PATH"] ?? "/usr/bin:/bin",
   TERM: "xterm-256color",
@@ -28,9 +32,9 @@ const expectHistory = (text: string) => {
 };
 
 describe.skipIf(!ptyIsSupported)("screen history under a real pseudo-terminal", () => {
-  it.effect("preserves history and hands back input on cancellation after resize", () =>
+  it.live("preserves history and hands back input on cancellation after resize", () =>
     Effect.gen(function* () {
-      const result = yield* runUnderPtyEffect(subject, ["question"], {
+      const result = yield* runUnderPtyEffect(subject, subjectArgs, {
         columns: 100,
         rows: 24,
         env,

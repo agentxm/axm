@@ -85,7 +85,7 @@
     "effect": "catalog:"
   },
   "devDependencies": {
-    "@agentxm/client-e2e-utils": "workspace:*",
+    "@agentxm/e2e-utils": "workspace:*",
     "@agentxm/test-reporting": "workspace:*",
     "@agentxm/test-support": "workspace:^",
     "@effect/vitest": "catalog:",

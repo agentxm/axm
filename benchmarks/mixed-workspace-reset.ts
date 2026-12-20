@@ -47,14 +47,14 @@ function warmArchives(
   }
 }
 
-export const resetForTrial = Effect.fnUntraced(function* <E>(
+export const resetForTrial = Effect.fnUntraced(function* <E, R>(
   sample: Workspace,
   seed: string,
   registryRoot: string,
   f: MixedFixture,
   size: number,
   s: Scenario,
-  prepare: (args: readonly string[]) => Effect.Effect<void, E>,
+  prepare: (args: readonly string[]) => Effect.Effect<void, E, R>,
 ) {
   emptySample(sample);
   if (s.start === "warm-restore" || s.start === "cold-restore") {

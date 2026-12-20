@@ -28,7 +28,7 @@ for (const key of ["GIT_EXEC_PATH", "GIT_CEILING_DIRECTORIES", "GIT_INTERNAL_SUP
  *
  * @example
  * ```ts
- * import { withoutLocalGitEnvironment } from "@agentxm/client-e2e-utils";
+ * import { withoutLocalGitEnvironment } from "@agentxm/e2e-utils";
  * withoutLocalGitEnvironment({ HOME: "/tmp", GIT_DIR: "/tmp/.git" }); // { HOME: "/tmp" }
  * ```
  */

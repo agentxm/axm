@@ -23,7 +23,7 @@ export const specification = defineSpecification({
   requirement: "cli/policy-overrides-reach-every-blocked-command",
   title: "The one-shot release-age override reaches every command the gate can block",
   statement:
-    "Every command whose outcome the minimum release age can change shall accept --ignore-release-age; that flag shall carry the same one-shot meaning on every command that accepts it and a newly accepted release shall identify the one-shot exemption in the operation result; and no other flag shall grant that bypass.",
+    "Every command whose outcome the minimum release age can change shall accept --ignore-release-age; that flag shall carry the same one-shot meaning on every command that accepts it and a newly accepted release shall identify the one-shot exception in the operation result; and no other flag shall grant that bypass.",
   class: "functional",
   role: "experience",
   goals: ["workspace-intent-fidelity", "actionable-diagnostics"],

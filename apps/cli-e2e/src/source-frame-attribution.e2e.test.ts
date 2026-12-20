@@ -2,7 +2,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { createTempDir } from "@agentxm/client-e2e-utils";
+import { createTempDir } from "@agentxm/e2e-utils";
 import { describe, expect, it } from "@effect/vitest";
 import * as Schema from "effect/Schema";
 import { resolveHostBinaryPath } from "@agentxm/test-support/distribution-targets";

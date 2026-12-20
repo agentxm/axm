@@ -3,7 +3,7 @@ import { startHttpFixture } from "@agentxm/test-support/http-fixture";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import * as Schema from "effect/Schema";
-import { createBinaryRunner, createTempDir } from "@agentxm/client-e2e-utils";
+import { createBinaryRunner, createTempDir } from "@agentxm/e2e-utils";
 import { describe, expect, it } from "vitest";
 import { resolveBinaryPath } from "@agentxm/test-support/distribution-targets";
 

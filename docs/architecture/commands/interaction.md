@@ -7,7 +7,7 @@ depends-on:
   - ./output.md
   - ./terminal-design.md
   - ../workspace/sources.md
-  - ../decisions/cli-ledger-grammar-and-application-owned-prompts.md
+  - ../decisions/cli-ledger-grammar-and-effect-cli-prompts.md
 ---
 
 # Interaction

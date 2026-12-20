@@ -3,6 +3,8 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { MachineEventSchema } from "axm.sh/runtime";
 import {
@@ -209,24 +211,31 @@ describe("observability campaign evidence", () => {
 });
 
 describe("independent comparison artifacts", () => {
-  it("records a real competing process without retaining its private argument", async () => {
-    const privateArgument = "benchmark-private-process-argument";
-    const child = spawn(
-      process.execPath,
-      ["-e", "setInterval(() => {}, 1000)", "--", privateArgument],
-      { stdio: "ignore" },
-    );
-    const exited = once(child, "exit");
-    try {
-      const observed = hostResourceSnapshot(os.tmpdir());
-      expect(observed.processes.some((row) => row.pid === child.pid)).toBe(true);
-      expect(JSON.stringify(observed)).not.toContain(privateArgument);
-      expect(observed.artifactFilesystem.availableBytes).toBeGreaterThan(0);
-    } finally {
-      child.kill();
-      await exited;
-    }
-  });
+  const privateArgument = "benchmark-private-process-argument";
+  it.live("records a real competing process without retaining its private argument", () =>
+    Effect.acquireUseRelease(
+      Effect.sync(() => {
+        const child = spawn(
+          process.execPath,
+          ["-e", "setInterval(() => {}, 1000)", "--", privateArgument],
+          { stdio: "ignore" },
+        );
+        return { child, exited: once(child, "exit") };
+      }),
+      ({ child }) =>
+        Effect.gen(function* () {
+          const observed = yield* hostResourceSnapshot(os.tmpdir());
+          expect(observed.processes.some((row) => row.pid === child.pid)).toBe(true);
+          expect(JSON.stringify(observed)).not.toContain(privateArgument);
+          expect(observed.artifactFilesystem.availableBytes).toBeGreaterThan(0);
+        }),
+      ({ child, exited }) =>
+        Effect.promise(() => {
+          child.kill();
+          return exited;
+        }),
+    ).pipe(Effect.provide(NodeServices.layer)),
+  );
 
   it("normalizes only protocol progress timestamps, retaining arbitrary result fields", () => {
     const events = syncProgress(acquisitionSchedule);

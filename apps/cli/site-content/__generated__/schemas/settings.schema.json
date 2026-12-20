@@ -1164,7 +1164,7 @@
         },
         "minimumReleaseAgeExclude": {
           "type": "array",
-          "description": "Registry extension identities exempt from minimumReleaseAge, as exact FQNs, owner/type patterns, or owner patterns.",
+          "description": "Registry extension identities excepted from minimumReleaseAge, as exact FQNs, owner/type patterns, or owner patterns.",
           "examples": [["@acme/skills/code-review", "@acme/rules/*", "@acme/*"]],
           "uniqueItems": true,
           "items": { "$ref": "#/definitions/ReleaseAgeExcludePatternEncoded" }

@@ -1,4 +1,4 @@
-import { createTempDir } from "@agentxm/client-e2e-utils";
+import { createTempDir } from "@agentxm/e2e-utils";
 import { registryFixturePath } from "./test-support/retained-paths.js";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import { defineSpecification } from "@agentxm/specification-metadata";
 
-import { startHttpRegistry } from "@agentxm/client-e2e-utils/http-registry";
+import { startHttpRegistry } from "@agentxm/e2e-utils/http-registry";
 import { runCli } from "./utils.js";
 import { initRegistryWorkspace } from "./test-support/registry-workspace.js";
 

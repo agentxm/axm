@@ -3,9 +3,11 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 
-import { afterEach, describe, expect, it } from "vitest";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { afterEach, describe, expect, it } from "@effect/vitest";
+import * as Effect from "effect/Effect";
 
-import { withoutLocalGitEnvironment } from "@agentxm/client-e2e-utils";
+import { withoutLocalGitEnvironment } from "@agentxm/e2e-utils";
 
 import {
   discoverExecutionBindings,
@@ -157,7 +159,7 @@ describe("discoverExecutionBindings", () => {
 });
 
 describe("gitRefWorkspace", () => {
-  it("owns files by the nearest project.json in the committed tree", () => {
+  it.effect("owns files by the nearest project.json in the committed tree", () => {
     const root = fixture({
       "project.json": project("axm", ["role:tooling"], { sourceRoot: "scripts" }),
       "apps/cli-e2e/project.json": project("cli-e2e", ["role:e2e"], {
@@ -166,6 +168,7 @@ describe("gitRefWorkspace", () => {
       "apps/cli-e2e/src/rule.spec.ts": specification("cli/rule"),
       "packages/core/model/project.json": project("model", ["role:contract"]),
       "packages/core/model/src/rule.spec.ts": specification("model/rule"),
+      "scripts/tool.ts": "",
     });
     const env = withoutLocalGitEnvironment(process.env);
     const git = (...args: string[]): string =>
@@ -185,17 +188,22 @@ describe("gitRefWorkspace", () => {
     );
     const revision = git("rev-parse", "HEAD");
     fs.rmSync(path.join(root, "apps"), { recursive: true });
-    const workspace = gitRefWorkspace(revision, root);
-    expect(workspace.describe).toBe(revision);
-    expect(workspace.ownerOf("apps/cli-e2e/src/rule.spec.ts")?.name).toBe("cli-e2e");
-    expect(
-      discoverSpecifications(workspace).specifications.map((entry) => [
-        entry.specification.metadata.requirement,
-        entry.specification.owner,
-      ]),
-    ).toEqual([
-      ["cli/rule", "cli-e2e"],
-      ["model/rule", "model"],
-    ]);
+    return Effect.gen(function* () {
+      const workspace = yield* gitRefWorkspace(revision, root);
+      expect(workspace.describe).toBe(revision);
+      expect(workspace.ownerOf("apps/cli-e2e/src/rule.spec.ts")?.name).toBe("cli-e2e");
+      expect(
+        discoverSpecifications(workspace).specifications.map((entry) => [
+          entry.specification.metadata.requirement,
+          entry.specification.owner,
+        ]),
+      ).toEqual([
+        ["cli/rule", "cli-e2e"],
+        ["model/rule", "model"],
+      ]);
+      expect(() => workspace.read("scripts/tool.ts")).toThrow(
+        "not a project declaration or specification",
+      );
+    }).pipe(Effect.provide(NodeServices.layer));
   });
 });

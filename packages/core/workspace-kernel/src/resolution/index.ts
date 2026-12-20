@@ -31,7 +31,7 @@ export {
   normalizeReleaseAgeRecords,
   parseMinimumReleaseAge,
   evaluationForDesiredNode,
-  releaseAgeExemptionForIdentity,
+  releaseAgeExceptionForIdentity,
   releaseAgeRecord,
   releaseAgeRecords,
 } from "./release-age-policy.js";

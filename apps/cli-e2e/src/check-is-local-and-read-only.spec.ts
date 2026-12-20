@@ -4,8 +4,8 @@ import * as Schema from "effect/Schema";
 import { expect, it } from "vitest";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import { snapshotProtectedState } from "@agentxm/test-support";
-import { startHttpRegistry } from "@agentxm/client-e2e-utils/http-registry";
-import { createTempDir } from "@agentxm/client-e2e-utils";
+import { startHttpRegistry } from "@agentxm/e2e-utils/http-registry";
+import { createTempDir } from "@agentxm/e2e-utils";
 import { runCli } from "./utils.js";
 
 export const specification = defineSpecification({

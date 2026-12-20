@@ -93,7 +93,7 @@ export const ReleaseAgeExcludePatternSchema = Schema.String.pipe(
 );
 
 /**
- * Match a validated exemption against an extension identity. A wildcard can cover all names
+ * Match a validated exception against an extension identity. A wildcard can cover all names
  * for one owner or one owner and type.
  *
  * @example

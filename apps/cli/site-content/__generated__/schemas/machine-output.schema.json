@@ -2361,7 +2361,7 @@
             },
             "admission": { "type": "string", "enum": ["admitted", "proposed", "evaluated"] },
             "bypassCause": { "type": "string", "enum": ["exclude"] },
-            "exemptionScope": { "type": "string", "enum": ["project", "user"] }
+            "exceptionScope": { "type": "string", "enum": ["project", "user"] }
           },
           "required": [
             "reason",
@@ -2373,7 +2373,7 @@
             "minimumReleaseAgeSeconds",
             "admission",
             "bypassCause",
-            "exemptionScope"
+            "exceptionScope"
           ],
           "additionalProperties": false
         },
@@ -2412,8 +2412,8 @@
           "additionalProperties": false
         }
       ],
-      "title": "Release Age Exemption",
-      "description": "One exemption decision. An evaluated exemption alone implies no new release. A proposed admission belongs to a preview and an admitted release to a surviving commit."
+      "title": "Release Age Exception",
+      "description": "One exception decision. An evaluated exception alone implies no new release. A proposed admission belongs to a preview and an admitted release to a surviving commit."
     },
     "OperationPrecondition": {
       "type": "object",
@@ -11507,7 +11507,7 @@
                             ],
                             "additionalProperties": false
                           },
-                          "exemption": {
+                          "exception": {
                             "type": "object",
                             "properties": {
                               "version": { "type": "string" },
@@ -11520,7 +11520,7 @@
                                 ]
                               },
                               "bypassCause": { "type": "string", "enum": ["exclude"] },
-                              "exemptionScope": { "type": "string", "enum": ["project", "user"] }
+                              "exceptionScope": { "type": "string", "enum": ["project", "user"] }
                             },
                             "required": [
                               "version",
@@ -11528,7 +11528,7 @@
                               "eligibleAt",
                               "minimumReleaseAgeSeconds",
                               "bypassCause",
-                              "exemptionScope"
+                              "exceptionScope"
                             ],
                             "additionalProperties": false
                           }
@@ -11879,7 +11879,7 @@
                             ],
                             "additionalProperties": false
                           },
-                          "exemption": {
+                          "exception": {
                             "type": "object",
                             "properties": {
                               "version": { "type": "string" },
@@ -11892,7 +11892,7 @@
                                 ]
                               },
                               "bypassCause": { "type": "string", "enum": ["exclude"] },
-                              "exemptionScope": { "type": "string", "enum": ["project", "user"] }
+                              "exceptionScope": { "type": "string", "enum": ["project", "user"] }
                             },
                             "required": [
                               "version",
@@ -11900,7 +11900,7 @@
                               "eligibleAt",
                               "minimumReleaseAgeSeconds",
                               "bypassCause",
-                              "exemptionScope"
+                              "exceptionScope"
                             ],
                             "additionalProperties": false
                           }
@@ -12197,7 +12197,7 @@
                             ],
                             "additionalProperties": false
                           },
-                          "exemption": {
+                          "exception": {
                             "type": "object",
                             "properties": {
                               "version": { "type": "string" },
@@ -12210,7 +12210,7 @@
                                 ]
                               },
                               "bypassCause": { "type": "string", "enum": ["exclude"] },
-                              "exemptionScope": { "type": "string", "enum": ["project", "user"] }
+                              "exceptionScope": { "type": "string", "enum": ["project", "user"] }
                             },
                             "required": [
                               "version",
@@ -12218,7 +12218,7 @@
                               "eligibleAt",
                               "minimumReleaseAgeSeconds",
                               "bypassCause",
-                              "exemptionScope"
+                              "exceptionScope"
                             ],
                             "additionalProperties": false
                           }

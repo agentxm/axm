@@ -15,7 +15,7 @@ import * as Context from "effect/Context";
 /**
  * `"enforce"` withholds a candidate that has not reached the configured
  * minimum release age; `"ignore"` takes it for this run only. Neither value
- * changes settings, and a declared exemption outranks both.
+ * changes settings, and a declared exception outranks both.
  */
 export type ReleaseAgePostureValue = "enforce" | "ignore";
 

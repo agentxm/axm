@@ -2,42 +2,18 @@
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "plugins": [
+      // @effect/tsgo merges this entry into the one inherited from tsconfig.base.json;
+      // only the production-source severities are stated here.
       {
         "name": "@effect/language-service",
-        "includeSuggestionsInTsc": false,
-        "allowedUnstableApis": [
-          "@effect/platform-node",
-          "@effect/vitest",
-          "effect/ByteSize",
-          "effect/cli",
-          "effect/FileSystem",
-          "effect/http",
-          "effect/process",
-          "effect/encoding/Sse",
-          "effect/Path",
-          "effect/PlatformError",
-          "effect/Stdio",
-          "effect/Terminal"
-        ],
         "diagnosticSeverity": {
-          "preferSchemaOverJson": "off",
-          "unnecessaryFailYieldableError": "warning",
-          "multipleEffectProvide": "warning",
-          "deterministicKeys": "error",
-          "returnEffectInGen": "error",
-          "tryCatchInEffectGen": "warning",
-          "leakingRequirements": "warning",
           "anyUnknownInErrorContext": "warning",
           "globalDate": "warning",
           "globalDateInEffect": "warning",
           "missingEffectServiceDependency": "warning",
           "globalConsole": "warning",
           "globalConsoleInEffect": "warning",
-          "globalFetch": "warning",
-          "globalFetchInEffect": "warning",
-          "nodeBuiltinImport": "warning",
-          "effectFnOpportunity": "suggestion",
-          "schemaStructWithTag": "suggestion"
+          "nodeBuiltinImport": "warning"
         }
       }
     ],

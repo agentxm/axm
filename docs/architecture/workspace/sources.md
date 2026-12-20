@@ -47,9 +47,9 @@ nested selections without mistaking a package path for a Git revision.
 
 Version constraints and accepted Pack metadata limit eligible extension
 versions. Resolution policy may additionally hold back newly published Registry
-releases or exempt explicitly identified extensions. A satisfying accepted
-resolution remains stable until durable intent requires a different result or
-`update` expresses intent to advance it.
+releases or grant exceptions to explicitly identified extensions. A satisfying
+accepted resolution remains stable until durable intent requires a different
+result or `update` expresses intent to advance it.
 
 A release-age exception establishes eligibility. Preparation matches that
 decision to the exact package and release selected by each final closure

@@ -3,7 +3,7 @@ import { once } from "node:events";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
-import { createTempDir, runCommand, isolatedCliEnvironment } from "@agentxm/client-e2e-utils";
+import { createTempDir, runCommand, isolatedCliEnvironment } from "@agentxm/e2e-utils";
 import { resolveBinaryPath } from "@agentxm/test-support/distribution-targets";
 import { ptyIsSupported, runUnderPtyEffect } from "@agentxm/test-support/pty";
 import { runInTestScope } from "./test-support/fixture-process.js";

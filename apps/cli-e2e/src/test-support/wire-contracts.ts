@@ -9,7 +9,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as SchemaRepresentation from "effect/SchemaRepresentation";
-import { createTempDir, type CliResult, type RunCliOptions } from "@agentxm/client-e2e-utils";
+import { createTempDir, type CliResult, type RunCliOptions } from "@agentxm/e2e-utils";
 
 const ObjectSchema = Schema.Record(Schema.String, Schema.Unknown);
 const object = Schema.decodeUnknownSync(ObjectSchema);

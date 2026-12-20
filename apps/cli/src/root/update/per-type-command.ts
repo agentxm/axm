@@ -50,7 +50,7 @@ export const makePerTypeUpdateCommand = (type: WorkspaceUpdatableType) => {
     name: Argument.String("name").pipe(
       Param.withDescription(
         mcp
-          ? "Local connection name or glob. Omit to update all MCP extensions"
+          ? `Local connection name or glob. Omit to update all ${plural}`
           : "Installed name or glob; omit to update all",
       ),
       Argument.atLeast(0),
@@ -100,7 +100,7 @@ export const makePerTypeUpdateCommand = (type: WorkspaceUpdatableType) => {
       {
         command: `axm ${route} update ${exampleName}`,
         description: mcp
-          ? "Update an MCP extension by local connection name"
+          ? `Update an ${extensionTypeSentenceLabels[type]} by local connection name`
           : `Update one ${extensionTypeSentenceLabels[type]} by name`,
       },
       {

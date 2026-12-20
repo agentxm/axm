@@ -6,9 +6,10 @@ import { fixtureFailure } from "./observability-contract.js";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import * as Effect from "effect/Effect";
+import * as ChildProcess from "effect/process/ChildProcess";
+import { runVerificationCommand } from "../scripts/verification-process.js";
 import * as Cause from "effect/Cause";
 import { resolveAxmCacheRootPure } from "@agentxm/host-primitives";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
@@ -37,48 +38,6 @@ const mode = process.env["AXM_BENCH_MODE"] ?? "timing";
 const rounds = Number(process.env["AXM_BENCH_ROUNDS"] ?? (mode === "timing" ? "3" : "1"));
 if (!["smoke", "timing", "trace"].includes(mode) || !Number.isSafeInteger(rounds) || rounds < 1)
   throw new Error("Invalid replay mode or sample count");
-const revisions = [
-  { label: "current", checkout: current, sha: gitRevision(current) },
-  ...(base && mode === "timing"
-    ? [{ label: "baseline", checkout: base, sha: gitRevision(base) }]
-    : []),
-];
-for (const revision of revisions)
-  if (
-    mode !== "smoke" &&
-    execFileSync("git", ["status", "--porcelain"], { cwd: revision.checkout, encoding: "utf8" })
-  )
-    throw new Error("Measured checkout must be clean: " + revision.label);
-const output = fs.realpathSync(
-  fs.mkdtempSync(
-    path.join(process.env["AXM_BENCH_OUTPUT_PARENT"] ?? os.tmpdir(), "axm-screen-wall-"),
-  ),
-);
-const cache = path.join(output, "transpiler");
-const sandbox = path.join(output, "sample");
-const samples: { id: string; sha: string; round: number; ms: number }[] = [];
-const failures: { id: string; sha: string; round: number; reason: string }[] = [];
-const decode = Schema.decodeUnknownSync(
-  Schema.fromJsonString(Schema.Struct({ ok: Schema.Boolean, outcome: Schema.String })),
-);
-const prepare: PrepareInvocation = (fixture, args, options) =>
-  Effect.gen(function* () {
-    const v = yield* runSource(current, fixture, args, cache, undefined, options ?? {});
-    if (
-      options?.expectedExitCode === "nonzero"
-        ? v.code === 0
-        : v.code !== (options?.expectedExitCode ?? 0)
-    )
-      return yield* fixtureFailure(
-        "Preparation failed: " +
-          args.join(" ") +
-          " " +
-          v.stdout.slice(-1000) +
-          " " +
-          v.stderr.slice(-800),
-      );
-    return { stdout: v.stdout, stderr: v.stderr, exitCode: v.code };
-  });
 const lockSchema = Schema.Array(
   Schema.Struct({
     id: Schema.String,
@@ -222,6 +181,50 @@ function verifyReplayMaterial(
   return [];
 }
 const exercise = Effect.gen(function* () {
+  const revisions = [
+    { label: "current", checkout: current, sha: yield* gitRevision(current) },
+    ...(base && mode === "timing"
+      ? [{ label: "baseline", checkout: base, sha: yield* gitRevision(base) }]
+      : []),
+  ];
+  if (mode !== "smoke")
+    for (const revision of revisions) {
+      const { stdout: status } = yield* runVerificationCommand(
+        ChildProcess.make("git", ["status", "--porcelain"], { cwd: revision.checkout }),
+      );
+      if (status)
+        return yield* fixtureFailure("Measured checkout must be clean: " + revision.label);
+    }
+  const output = fs.realpathSync(
+    fs.mkdtempSync(
+      path.join(process.env["AXM_BENCH_OUTPUT_PARENT"] ?? os.tmpdir(), "axm-screen-wall-"),
+    ),
+  );
+  const cache = path.join(output, "transpiler");
+  const sandbox = path.join(output, "sample");
+  const samples: { id: string; sha: string; round: number; ms: number }[] = [];
+  const failures: { id: string; sha: string; round: number; reason: string }[] = [];
+  const decode = Schema.decodeUnknownSync(
+    Schema.fromJsonString(Schema.Struct({ ok: Schema.Boolean, outcome: Schema.String })),
+  );
+  const prepare: PrepareInvocation = (fixture, args, options) =>
+    Effect.gen(function* () {
+      const v = yield* runSource(current, fixture, args, cache, undefined, options ?? {});
+      if (
+        options?.expectedExitCode === "nonzero"
+          ? v.code === 0
+          : v.code !== (options?.expectedExitCode ?? 0)
+      )
+        return yield* fixtureFailure(
+          "Preparation failed: " +
+            args.join(" ") +
+            " " +
+            v.stdout.slice(-1000) +
+            " " +
+            v.stderr.slice(-800),
+        );
+      return { stdout: v.stdout, stderr: v.stderr, exitCode: v.code };
+    });
   console.log("Source CLI screen replay", output);
   jsonFile(path.join(output, "host.json"), {
     screenRevision: report.revision,
@@ -233,7 +236,9 @@ const exercise = Effect.gen(function* () {
     osRelease: os.release(),
     arch: os.arch(),
     processor: os.cpus()[0]?.model,
-    bun: execFileSync(process.execPath, ["--version"], { encoding: "utf8" }).trim(),
+    bun: (yield* runVerificationCommand(
+      ChildProcess.make(process.execPath, ["--version"]),
+    )).stdout.trim(),
     boot: "Fresh child for every sample, shared warm Bun transpiler cache, unrestricted host filesystem cache. The timer excludes setup and observation.",
   });
   const fixtures = yield* prepareObservabilityFixtures(
@@ -427,7 +432,7 @@ const exercise = Effect.gen(function* () {
   jsonFile(path.join(output, "summary.json"), summary);
   jsonFile(path.join(output, "failures.json"), failures);
   for (const r of revisions)
-    if (gitRevision(r.checkout) !== r.sha) throw new Error("Revision moved during replay");
+    if ((yield* gitRevision(r.checkout)) !== r.sha) throw new Error("Revision moved during replay");
   if (failures.length)
     throw new Error(failures.length + " fixture replays failed. Partial results are at " + output);
   jsonFile(path.join(output, "complete.json"), {

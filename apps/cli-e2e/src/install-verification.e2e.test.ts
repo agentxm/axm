@@ -4,7 +4,7 @@ import * as http from "node:http";
 import { startHttpFixture } from "@agentxm/test-support/http-fixture";
 import * as path from "node:path";
 
-import { createBinaryRunner, createTempDir, runCommand } from "@agentxm/client-e2e-utils";
+import { createBinaryRunner, createTempDir, runCommand } from "@agentxm/e2e-utils";
 import { afterAll, describe, expect, it } from "vitest";
 import {
   hostBinaryDir,

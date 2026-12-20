@@ -171,9 +171,9 @@ const assessmentText = (row: ListTableRow): string => {
       const available = `${assessment.selectedVersion} available`;
       if (assessment.holdback !== undefined)
         return `${available}, ${assessment.holdback.version} held until ${moment(assessment.holdback.eligibleAt)}`;
-      return assessment.exemption === undefined
+      return assessment.exception === undefined
         ? available
-        : `${available} by ${assessment.exemption.exemptionScope} exception`;
+        : `${available} by ${assessment.exception.exceptionScope} exception`;
     }
     case "changed":
       return "source changed";

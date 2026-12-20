@@ -29,7 +29,7 @@ const refUpdateReleaseAge = releaseAgeDoc(
         minimumReleaseAgeSeconds: 86_400,
         admission: "admitted",
         bypassCause: "exclude",
-        exemptionScope: "project",
+        exceptionScope: "project",
       },
     ],
   },

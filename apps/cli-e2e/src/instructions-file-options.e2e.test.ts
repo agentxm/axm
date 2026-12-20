@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { withoutLocalGitEnvironment } from "@agentxm/client-e2e-utils";
+import { withoutLocalGitEnvironment } from "@agentxm/e2e-utils";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { expect, it } from "vitest";

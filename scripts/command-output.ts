@@ -13,8 +13,7 @@ export class CommandOutputTooLarge extends Data.TaggedError("CommandOutputTooLar
   }
 }
 
-/** Count bytes before decoding. Never return a truncated manifest or file list. */
-export const readCommandText = <E>(
+const withinLimit = <E>(
   stream: Stream.Stream<Uint8Array, E>,
   channel: "stdout" | "stderr",
   limit: number,
@@ -27,9 +26,14 @@ export const readCommandText = <E>(
           ? Effect.fail(new CommandOutputTooLarge({ channel, limit }))
           : Effect.succeed([remaining - chunk.byteLength, [chunk]] as const),
     ),
-    Stream.decodeText(),
-    Stream.mkString,
   );
+
+/** Count bytes before decoding. Never return a truncated manifest or file list. */
+export const readCommandText = <E>(
+  stream: Stream.Stream<Uint8Array, E>,
+  channel: "stdout" | "stderr",
+  limit: number,
+) => withinLimit(stream, channel, limit).pipe(Stream.decodeText(), Stream.mkString);
 
 /** Keep both pipes draining through exit. A failed reader closes the child's scope. */
 export const runScriptCommand = Effect.fnUntraced(function* (
@@ -44,12 +48,16 @@ export const runScriptCommand = Effect.fnUntraced(function* (
       ...command.options,
     }),
   );
-  return yield* Effect.all(
+  const { stdoutBytes, stderr, status } = yield* Effect.all(
     {
-      stdout: readCommandText(child.stdout, "stdout", limit),
+      stdoutBytes: Stream.runCollect(withinLimit(child.stdout, "stdout", limit)).pipe(
+        Effect.map((chunks) => Buffer.concat(chunks)),
+      ),
       stderr: readCommandText(child.stderr, "stderr", limit),
       status: child.exitStatus,
     },
     { concurrency: 3 },
   );
+  // Callers comparing exact content use the bytes; the text is their UTF-8 decoding.
+  return { stdout: new TextDecoder().decode(stdoutBytes), stdoutBytes, stderr, status };
 }, Effect.scoped);

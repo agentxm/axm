@@ -391,7 +391,7 @@
         "cli/withheld-releases-name-recovery-from-the-emitting-command",
         "cli/force-bypasses-only-named-policies"
       ],
-      "when": "Release selection without an explicit version request; configured age/exemptions and named one-shot override apply. Do not infer candidate availability from version presence alone."
+      "when": "Release selection without an explicit version request; configured age/exceptions and named one-shot override apply. Do not infer candidate availability from version presence alone."
     },
     "registry-lifecycle": {
       "requirements": [
@@ -948,7 +948,7 @@
           "members": [
             "aged",
             "unaged",
-            "declared-exemption",
+            "declared-exception",
             "one-shot-override",
             "explicit-version-request"
           ],

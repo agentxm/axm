@@ -6,7 +6,7 @@
  * and environment every other case gets.
  */
 
-import { isolatedCliEnvironment } from "@agentxm/client-e2e-utils";
+import { isolatedCliEnvironment } from "@agentxm/e2e-utils";
 import { runInTestScope } from "./test-support/fixture-process.js";
 import {
   runUnderPtyEffect,

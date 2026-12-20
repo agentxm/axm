@@ -1,8 +1,10 @@
 /** Attribute the inputs of dispatched source cases using the registered command's public grammar. */
 import * as path from "node:path";
 import * as fs from "node:fs";
-import { execFileSync } from "node:child_process";
+import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import * as ChildProcess from "effect/process/ChildProcess";
+import { runVerificationCommand } from "../scripts/verification-process.js";
 import { parseSpecificationFile } from "../scripts/specification-catalog-lib.js";
 import type { ObservabilityScenario } from "./observability-fixtures.js";
 
@@ -38,12 +40,14 @@ export const readCommandAllocation = (repo: string) =>
       "utf8",
     ),
   );
-const requirementFiles = (repo: string) => {
+const requirementFiles = Effect.fnUntraced(function* (repo: string) {
   const mapped = new Map<string, string>();
-  const tracked = execFileSync(
-    "git",
-    ["ls-files", "--cached", "--others", "--exclude-standard", "-z", "*.spec.ts"],
-    { cwd: repo, encoding: "utf8" },
+  const { stdout: tracked } = yield* runVerificationCommand(
+    ChildProcess.make(
+      "git",
+      ["ls-files", "--cached", "--others", "--exclude-standard", "-z", "*.spec.ts"],
+      { cwd: repo },
+    ),
   );
   for (const source of tracked.split("\0").filter(Boolean)) {
     const file = path.join(repo, source);
@@ -52,7 +56,7 @@ const requirementFiles = (repo: string) => {
     if (spec !== undefined) mapped.set(spec.metadata.requirement, source);
   }
   return mapped;
-};
+});
 type Route = Allocation["routes"][string];
 type Binding = Route["parameterBindings"][number];
 
@@ -110,12 +114,12 @@ const supplied = (scenario: Invocation, route: Route, globals: Allocation["globa
   return { options, positional };
 };
 
-export const inputCoverage = (
+export const inputCoverage = Effect.fnUntraced(function* (
   repo: string,
   allocation: Allocation,
   scenarios: ReadonlyArray<Invocation>,
-) => {
-  const owners = requirementFiles(repo);
+) {
+  const owners = yield* requirementFiles(repo);
   const executions = scenarios.map((scenario) => {
     const row = allocation.routes[scenario.command];
     if (row === undefined) throw new Error("Unregistered scenario command " + scenario.command);
@@ -164,4 +168,4 @@ export const inputCoverage = (
     })),
   );
   return { flagInputs: flags, argumentInputs: argumentsUsed, globalInputs, parameterBindings };
-};
+});

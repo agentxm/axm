@@ -39,7 +39,7 @@ const ReleaseAgeBypassSchema = Schema.Union([
     ...ReleaseAgeRecordSchema.fields,
     admission: ReleaseAgeAdmissionSchema,
     bypassCause: Schema.Literal("exclude"),
-    exemptionScope: Schema.Literals(["project", "user"]),
+    exceptionScope: Schema.Literals(["project", "user"]),
   }),
   Schema.Struct({
     ...ReleaseAgeRecordSchema.fields,
@@ -48,9 +48,9 @@ const ReleaseAgeBypassSchema = Schema.Union([
   }),
 ]).annotate({
   identifier: "ReleaseAgeBypass",
-  title: "Release Age Exemption",
+  title: "Release Age Exception",
   description:
-    "One exemption decision. An evaluated exemption alone implies no new release. A proposed admission belongs to a preview and an admitted release to a surviving commit.",
+    "One exception decision. An evaluated exception alone implies no new release. A proposed admission belongs to a preview and an admitted release to a surviving commit.",
 });
 
 type ReleaseAgeRecordView = typeof ReleaseAgeRecordSchema.Type;
@@ -92,10 +92,10 @@ const releaseAgeRequiredBy = (record: ReleaseAgeRecordView): string => {
   return parents.length === 0 ? "" : ` (required by ${parents.reverse().join(", then by ")})`;
 };
 
-const releaseAgeExemption = (record: ReleaseAgeBypassView): string => {
+const releaseAgeException = (record: ReleaseAgeBypassView): string => {
   const mechanism =
     record.bypassCause === "exclude"
-      ? `${record.exemptionScope} minimumReleaseAgeExclude`
+      ? `${record.exceptionScope} minimumReleaseAgeExclude`
       : "--ignore-release-age for this run";
   switch (record.admission) {
     case "admitted":
@@ -129,7 +129,7 @@ export const releaseAgeRows = (operation: OperationResult<unknown>) => {
   const represented = new Set<string>();
   const decisions = operation.releaseAge?.bypasses ?? [];
   if (decisions.length === 0) return { marked, represented };
-  // Index each binding once, even when a Pack has many exempt members.
+  // Index each binding once, even when a Pack has many excepted members.
   const bindings = new Map<string, string | null>();
   const rowKey = (owner: string, id: string, version: string) =>
     JSON.stringify([owner, id, version]);
@@ -187,7 +187,7 @@ const releaseAgeBypassLines = (
       JSON.stringify([
         record.admission,
         record.bypassCause,
-        record.bypassCause === "exclude" ? record.exemptionScope : undefined,
+        record.bypassCause === "exclude" ? record.exceptionScope : undefined,
         record.minimumReleaseAgeSeconds,
         moment(record.eligibleAt),
       ]),
@@ -203,11 +203,11 @@ const releaseAgeBypassLines = (
       first.admission === "evaluated"
         ? `${count(group.length, "exception")} evaluated without a new admission`
         : first.bypassCause === "exclude"
-          ? `${subject} ${proposed ? "would use" : "used"} a ${first.exemptionScope} exception to the ${window}`
+          ? `${subject} ${proposed ? "would use" : "used"} a ${first.exceptionScope} exception to the ${window}`
           : `${subject} ${proposed ? "would be allowed" : "allowed"} before the ${window}`;
     const deadline = `Normally eligible ${moment(first.eligibleAt)}`;
     const reason = detailed
-      ? releaseAgeExemption(first)
+      ? releaseAgeException(first)
       : first.bypassCause === "ignore-flag"
         ? "--ignore-release-age for this run"
         : undefined;
@@ -265,12 +265,12 @@ const releaseAgeRecovery = (
   const targets = Array.from(
     new Set(holdbacks.map((holdback) => holdback.dependencyPath[0] ?? holdback.target)),
   );
-  const exemption =
+  const exception =
     targets.length === 1
       ? `declare ${targets[0]} in minimumReleaseAgeExclude`
       : "declare them in minimumReleaseAgeExclude";
   const command = releaseAgeOverride(recovery);
-  const options = `Wait, pin an eligible version, or ${exemption}.\nFor a one-time exception, rerun`;
+  const options = `Wait, pin an eligible version, or ${exception}.\nFor a one-time exception, rerun`;
   return textFormat.paragraph({
     text:
       command === undefined

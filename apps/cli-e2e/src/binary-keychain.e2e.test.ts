@@ -3,7 +3,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import * as Effect from "effect/Effect";
 import { describe, expect, it } from "@effect/vitest";
-import { createBinaryRunner, createTempDir, runCommand } from "@agentxm/client-e2e-utils";
+import { createBinaryRunner, createTempDir, runCommand } from "@agentxm/e2e-utils";
 import { resolveBinaryPath } from "@agentxm/test-support/distribution-targets";
 import { startDeviceAuthServer } from "@agentxm/test-support/auth-server";
 

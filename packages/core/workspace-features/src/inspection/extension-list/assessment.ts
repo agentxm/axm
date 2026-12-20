@@ -84,11 +84,11 @@ export const ExtensionAssessmentSchema = Schema.Union([
     state: Schema.Literals(["current", "available"]),
     selectedVersion: Schema.String,
     holdback: Schema.optionalKey(heldRelease),
-    exemption: Schema.optionalKey(
+    exception: Schema.optionalKey(
       Schema.Struct({
         ...ageEvidence,
         bypassCause: Schema.Literal("exclude"),
-        exemptionScope: Schema.Literals(["project", "user"]),
+        exceptionScope: Schema.Literals(["project", "user"]),
       }),
     ),
   }),
@@ -180,7 +180,7 @@ const registryAssessment = Effect.fn("Workspace.registryExtensionAssessment")(fu
             reason: "No eligible release matches the accepted version",
           } satisfies ExtensionAssessment);
     case "selected":
-    case "exempted": {
+    case "excepted": {
       const selection = {
         ...base,
         selectedVersion: decision.version,
@@ -198,8 +198,8 @@ const registryAssessment = Effect.fn("Workspace.registryExtensionAssessment")(fu
           ...selection,
           state: "available",
           ...(holdback === undefined ? {} : { holdback }),
-          ...(decision.kind === "exempted" && decision.exemption.bypassCause === "exclude"
-            ? { exemption: { ...decision.bypassed, ...decision.exemption } }
+          ...(decision.kind === "excepted" && decision.exception.bypassCause === "exclude"
+            ? { exception: { ...decision.bypassed, ...decision.exception } }
             : {}),
         } satisfies ExtensionAssessment;
       }

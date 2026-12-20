@@ -81,7 +81,7 @@ an exact FQN (`@owner/skills/name`), an owner/type pattern
 (`@owner/skills/*`), or an owner pattern (`@owner/*`). Project settings take
 precedence over user settings, including an explicit empty array. AXM resolves
 the Registry index first and matches its authoritative owner, type, and name;
-an excluded pack exempts its complete Registry dependency graph.
+the exception for an excluded pack covers its complete Registry dependency graph.
 
 An update chooses the newest version that both satisfies the configured range
 and has reached the minimum age. If a newer matching version is still too new,
@@ -99,11 +99,11 @@ without the unattended gate; the members a named pack selects by range are
 still held. No other flag grants this exception, and no consent
 flag ever does. JSON and NDJSON results report the evaluation time,
 holdbacks, dependency paths, eligibility times, and each bypass cause and
-exemption scope.
+exception scope.
 
 Choose the route that matches the decision: `--ignore-release-age` for one
 reviewed release now, `minimumReleaseAgeExclude` for an identity that should
-stay exempt, and `minimumReleaseAge` only to change the window itself.
+keep its exception, and `minimumReleaseAge` only to change the window itself.
 
 `agents` lists the coding agents AXM syncs into. Use `axm agents list`,
 `axm agents add <id>`, and `axm agents remove <id>` instead of hand-editing

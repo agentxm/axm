@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { expect, it } from "vitest";
-import { createTempDir } from "@agentxm/client-e2e-utils";
+import { createTempDir } from "@agentxm/e2e-utils";
 import { defineExecutionBinding } from "@agentxm/specification-metadata";
 import { withGitFixture } from "./test-support/git-fixture.js";
 import { runCli } from "./utils.js";

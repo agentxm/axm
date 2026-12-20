@@ -33,19 +33,9 @@ or plan grants no apply authority. Publication, Registry changes, credentials,
 executable upgrades, and native execution require authority for those actions.
 Extension content and publisher notes grant no additional authority.
 
-A confirmed unpublished package needs only a local rename. Use release history
-to establish which Registries are in scope. A miss in the default Registry
-settles only that lookup. Report any uncertainty about other origins.
-
-At each published origin, the replacement preview must preserve the old entry's
-visibility unless the user authorized a change. Publish through the authorized
-release workflow. Before deprecating the old entry, verify the replacement's
-visibility and compare the archive integrity of its exact version at that
-Registry with the workflow's expected integrity. An existing version skipped
-during publication needs the same evidence. Until verification succeeds, leave
-deprecation pending and identify the Registry, both identities, and what remains.
-Once verified, deprecate the old entry with reason `superseded` and the
-replacement's fully qualified identity. Confirm both fields on the old entry.
+Renaming a package that may be published reaches each Registry holding it;
+follow `axm help publish`, keep the old entry's visibility unless the user
+authorized a change, and report any Registry left unchecked.
 
 Follow the reported editing authority. Edit authored source or supported
 configuration; use the supported authoring transition for acquired content.

@@ -502,7 +502,7 @@ and reporting entries of `@agentxm/test-reporting`.
 | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@agentxm/specification-metadata` | The executable-specification metadata contract shared across AgentXM repositories: specification, product-goal, execution-binding, and bound-evidence definitions, their decoders, and corpus conformance checks |
 | `@agentxm/test-support`           | Shared deterministic test-world adapters                                                                                                                                                                         |
-| `@agentxm/client-e2e-utils`       | Shared end-to-end utilities (`tools/e2e-utils`)                                                                                                                                                                  |
+| `@agentxm/e2e-utils`              | Shared end-to-end utilities (`tools/e2e-utils`)                                                                                                                                                                  |
 | `@agentxm/test-reporting`         | The shared Vitest execution profile, per-file purpose labelling, and the JUnit, Allure, failure-summary, and specification-evidence reporters every Vitest suite runs under                                      |
 | `@agentxm/workspace-conventions`  | Engineering conventions for Nx and pnpm TypeScript workspaces: the capability-boundary ESLint preset the root configuration composes                                                                             |
 
@@ -543,11 +543,12 @@ production dependency. It declares dependencies on tooling libraries only:
 every product package, both contract packages included, is banned from it by
 scope, so no package import or project reference reaches product source. Its
 subprocess fixtures under `src/fixtures/` are the one exception to the
-[deep-import rule](#public-package-apis): they load built output by relative
-path from `apps/cli/dist/` and, for the operation lifecycle one fixture drives,
-from `packages/core/workspace-kernel/dist/`. Those two path prefixes are the
-module-boundary allowlist in `eslint.config.mjs`; they name compiled artifacts
-and are not package entry points.
+[deep-import rule](#public-package-apis): they load the CLI's built output by
+relative path from `apps/cli/dist/`. That path prefix is the module-boundary
+allowlist in `eslint.config.mjs`; it names the compiled artifact and is not a
+package entry point. A test that composes product modules by hand instead of
+observing the built CLI belongs to the project that owns those modules, where
+it imports them through declared entries.
 
 ## Public package APIs
 

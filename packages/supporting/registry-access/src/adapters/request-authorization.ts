@@ -41,7 +41,6 @@ import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import { CredentialStore } from "../credentials/credential-store.js";
 import { SessionRefresher, type SessionRefreshError } from "../credentials/session-refresh.js";
 import {
-  REGISTRY_ERROR_CATEGORIES,
   RegistryContext,
   RegistryRequestAuthorization,
   RegistryAuthorityContext,
@@ -49,7 +48,11 @@ import {
   type RegistryErrorCategory,
 } from "@agentxm/registry-client";
 import type { HttpRegistryEndpoint } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
-import type { RegistryAccessFailed, SessionEnded } from "../authentication/errors.js";
+import type {
+  RegistryAccessErrorCategory,
+  RegistryAccessFailed,
+  SessionEnded,
+} from "../authentication/errors.js";
 import type { CredentialStoreTokenSource, TokenSource } from "../credentials/schema.js";
 import { resolvePresentedToken } from "../credentials/token-resolution.js";
 import { WorkloadCredentials } from "../credentials/workload-credentials.js";
@@ -58,8 +61,24 @@ import { WorkloadCredentials } from "../credentials/workload-credentials.js";
 // Credential failures, in the vocabulary the transport's callers read
 // -----------------------------------------------------------------------------
 
-const registryCategory = (category: string): RegistryErrorCategory =>
-  REGISTRY_ERROR_CATEGORIES.find((known) => known === category) ?? "internal";
+/**
+ * The transport category each access category travels as. A category the
+ * transport vocabulary shares keeps its name; one it lacks travels as
+ * `internal`, and the access failure itself rides along as the cause.
+ */
+const RegistryCategoryByAccessCategory: Readonly<
+  Record<RegistryAccessErrorCategory, RegistryErrorCategory>
+> = {
+  auth: "auth",
+  auth_denied: "internal",
+  auth_expired: "internal",
+  conflict: "conflict",
+  internal: "internal",
+  not_found: "not_found",
+  timeout: "timeout",
+  usage: "internal",
+  validation: "validation",
+};
 
 const requestMetadata = (request: HttpClientRequest.HttpClientRequest) =>
   ({ request: { service: "registry", method: request.method, url: request.url } }) as const;
@@ -89,7 +108,7 @@ const credentialUnreadable = (
   error: RegistryAccessFailed,
 ): RegistryRequestFailed =>
   new RegistryRequestFailed({
-    category: registryCategory(error.category),
+    category: RegistryCategoryByAccessCategory[error.category],
     detail: error.detail,
     metadata: requestMetadata(request),
     ...(error.suggestions === undefined ? {} : { suggestions: error.suggestions }),
@@ -113,7 +132,7 @@ const sessionRenewalFailure = (
       });
     case "RegistryAccessFailed":
       return new RegistryRequestFailed({
-        category: registryCategory(error.category),
+        category: RegistryCategoryByAccessCategory[error.category],
         detail: `Your session could not be renewed: ${error.detail}`,
         metadata,
         ...(error.suggestions === undefined ? {} : { suggestions: error.suggestions }),

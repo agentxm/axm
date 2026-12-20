@@ -1,7 +1,7 @@
 /**
  * Release-age policy vocabulary consumed by source resolution ports.
  *
- * These are the pure evaluation, exemption, and evidence shapes a resolution
+ * These are the pure evaluation, exception, and evidence shapes a resolution
  * request commits to. Record construction, maturity checks, and everything
  * coupled to registry version entries stays in `@agentxm/registry-protocol`.
  *
@@ -22,13 +22,13 @@ export interface ReleaseAgeEvaluation {
   readonly evaluatedAt: DateTime.Utc;
   readonly mode: "enforce" | "ignore";
   readonly exclude?: ReadonlyArray<ScopedReleaseAgeExcludePattern>;
-  readonly grantedExemption?: ReleaseAgeExemption;
+  readonly grantedException?: ReleaseAgeException;
 }
 
-export type ReleaseAgeExemption =
+export type ReleaseAgeException =
   | {
       readonly bypassCause: "exclude";
-      readonly exemptionScope: "project" | "user";
+      readonly exceptionScope: "project" | "user";
     }
   | {
       readonly bypassCause: "ignore-flag";

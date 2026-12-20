@@ -182,16 +182,23 @@ try {
         $ProgressPreference = $progress
     }
 
+    # The manifest is an integrity input: one malformed entry refuses the whole
+    # manifest instead of being skipped. Bytes are decoded one-to-one, lines end
+    # at LF with one optional CR, and matching is case-sensitive, so this accepts
+    # exactly the manifests install.sh accepts. Get-Content and -match would
+    # also accept a byte-order mark, bare CR line endings, and uppercase digests.
     # Note: do not name the accumulator $matches - PowerShell variable names
     # are case-insensitive and the -match operator overwrites the automatic
     # $Matches variable, turning the array into a hashtable mid-loop.
+    $manifestText = [Text.Encoding]::GetEncoding(28591).GetString([IO.File]::ReadAllBytes($tempManifest))
     $matchedHashes = @()
-    foreach ($line in (Get-Content -LiteralPath $tempManifest)) {
-        if ([string]::IsNullOrWhiteSpace($line)) { continue }
-        if ($line -notmatch '^(?<hash>[0-9a-f]{64})  (?<name>[A-Za-z0-9._-]+)$') {
+    foreach ($line in $manifestText.Split("`n")) {
+        $entry = $line -replace "`r$", ''
+        if ($entry -cnotmatch '[^ \t]') { continue }
+        if ($entry -cnotmatch '^(?<hash>[0-9a-f]{64})  (?<name>[A-Za-z0-9._-]+)$') {
             throw 'SHA256SUMS contains a malformed entry.'
         }
-        if ($Matches.name -eq $artifact) {
+        if ($Matches.name -ceq $artifact) {
             $matchedHashes += $Matches.hash
         }
     }
@@ -215,7 +222,7 @@ try {
         $sha256.Dispose()
     }
     $actualHash = ([BitConverter]::ToString($hashBytes)).Replace('-', '').ToLowerInvariant()
-    if ($actualHash -ne $matchedHashes[0]) {
+    if ($actualHash -cne $matchedHashes[0]) {
         throw "Checksum mismatch for $artifact; the existing AXM was not changed."
     }
 

@@ -1,4 +1,4 @@
-import { createTempDir } from "@agentxm/client-e2e-utils";
+import { createTempDir } from "@agentxm/e2e-utils";
 import { configuredRegistryFixturePath } from "./test-support/retained-paths.js";
 import * as Effect from "effect/Effect";
 import { runCliUntil } from "./e2e/interruption.js";
@@ -7,7 +7,7 @@ import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 import { snapshotTree } from "@agentxm/test-support";
 
-import { startHttpRegistry } from "@agentxm/client-e2e-utils/http-registry";
+import { startHttpRegistry } from "@agentxm/e2e-utils/http-registry";
 import { runCli } from "./utils.js";
 import { initRegistryWorkspace, publishExtension } from "./test-support/registry-workspace.js";
 

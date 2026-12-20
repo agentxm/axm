@@ -1,5 +1,5 @@
 import * as net from "node:net";
-import { withoutLocalGitEnvironment } from "@agentxm/client-e2e-utils";
+import { withoutLocalGitEnvironment } from "@agentxm/e2e-utils";
 import * as Data from "effect/Data";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

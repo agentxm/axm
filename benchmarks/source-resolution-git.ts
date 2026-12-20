@@ -1,10 +1,11 @@
-import { execFileSync } from "node:child_process";
 import { once } from "node:events";
 import * as fs from "node:fs";
 import * as net from "node:net";
 import * as path from "node:path";
 import * as Effect from "effect/Effect";
 import * as Deferred from "effect/Deferred";
+import * as ChildProcess from "effect/process/ChildProcess";
+import { runVerificationCommand } from "../scripts/verification-process.js";
 import { fixtureFailure } from "./observability-contract.js";
 import * as Schema from "effect/Schema";
 import { getStaticTOMLValue, parseTOML } from "toml-eslint-parser";
@@ -114,8 +115,10 @@ export const compareGit = Effect.fnUntraced(function* (
     }),
     (listener) => listener.close,
   );
+  const run = (args: readonly string[]) =>
+    runVerificationCommand(ChildProcess.make("git", args, { cwd: authored }));
   const git = (...args: readonly string[]) =>
-    execFileSync("git", args, { cwd: authored, encoding: "utf8" }).trim();
+    run(args).pipe(Effect.map(({ stdout }) => stdout.trim()));
   const sample = {
     workspace: path.join(root, "trial", "workspace"),
     home: path.join(root, "trial", "home"),
@@ -138,19 +141,19 @@ export const compareGit = Effect.fnUntraced(function* (
   const branch = (sha: string) => git("--git-dir", upstream, "update-ref", "refs/heads/main", sha);
   const skill = path.join(authored, "vendor/bench-git/src/SKILL.md");
   const hook = path.join(authored, "vendor/audit");
-  const commit = (tag: string) => {
+  const commit = Effect.fnUntraced(function* (tag: string) {
     fs.appendFileSync(skill, "\n" + tag + "\n");
     fs.writeFileSync(path.join(hook, "src/hook.sh"), "#!/bin/sh\n# " + tag + "\nexit 0\n");
-    git("add", ".");
-    git("commit", "-qm", tag);
-    git("push", "--quiet", upstream, "main");
-    return git("rev-parse", "HEAD");
-  };
+    yield* git("add", ".");
+    yield* git("commit", "-qm", tag);
+    yield* git("push", "--quiet", upstream, "main");
+    return yield* git("rev-parse", "HEAD");
+  });
   const reset = () => {
     emptySample(sample);
     copy(seed, sample.workspace);
   };
-  const compareTrees = (sha: string) => {
+  const compareTrees = Effect.fnUntraced(function* (sha: string) {
     const lock = getStaticTOMLValue(
       parseTOML(fs.readFileSync(path.join(sample.workspace, "axm.lock"), "utf8")),
     );
@@ -173,27 +176,25 @@ export const compareGit = Effect.fnUntraced(function* (
       const record = packages.find((row) => row.id === pkg.split(path.sep).join("/"));
       if (
         record?.commit !== sha ||
-        record["git-tree"] !== git("rev-parse", sha + ":vendor/" + name)
+        record["git-tree"] !== (yield* git("rev-parse", sha + ":vendor/" + name))
       )
         throw new Error("Lock does not record the selected commit and package tree for " + name);
       const files = fs
         .readdirSync(packageRoot, { recursive: true, encoding: "utf8" })
         .filter((f) => fs.lstatSync(path.join(packageRoot, f)).isFile())
         .sort();
-      const approved = git("ls-tree", "-r", "--name-only", sha + ":vendor/" + name)
+      const approved = (yield* git("ls-tree", "-r", "--name-only", sha + ":vendor/" + name))
         .split("\n")
         .sort();
       if (JSON.stringify(files) !== JSON.stringify(approved))
         throw new Error("Different file membership in " + pkg + ": " + JSON.stringify(files));
       for (const file of files) {
-        const bytes = execFileSync("git", ["show", sha + ":vendor/" + name + "/" + file], {
-          cwd: authored,
-        });
-        if (!fs.readFileSync(path.join(packageRoot, file)).equals(bytes))
+        const { stdoutBytes } = yield* run(["show", sha + ":vendor/" + name + "/" + file]);
+        if (!fs.readFileSync(path.join(packageRoot, file)).equals(stdoutBytes))
           throw new Error("Different approved bytes: " + file);
       }
     }
-  };
+  });
   fs.mkdirSync(path.join(hook, "src"), { recursive: true });
   fs.writeFileSync(
     path.join(hook, "hook.json"),
@@ -217,7 +218,7 @@ export const compareGit = Effect.fnUntraced(function* (
       ],
     }),
   );
-  const old = commit("initial hooks");
+  const old = yield* commit("initial hooks");
   emptySample(sample);
   fs.writeFileSync(
     path.join(sample.workspace, "axm.json"),
@@ -229,22 +230,22 @@ export const compareGit = Effect.fnUntraced(function* (
     }),
   );
   yield* invoke("baseline", ["sync", "--accept-execution-changes"]);
-  compareTrees(old);
+  yield* compareTrees(old);
   copy(sample.workspace, seed);
-  const approved = commit("approved guidance"),
-    advanced = commit("later guidance");
+  const approved = yield* commit("approved guidance"),
+    advanced = yield* commit("later guidance");
   const update = ["update", "--accept-execution-changes"];
   for (let round = 0; round <= 5; round++) {
     for (const arm of round % 2
       ? (["baseline", "candidate"] as const)
       : (["candidate", "baseline"] as const)) {
       reset();
-      branch(approved);
+      yield* branch(approved);
       const exchanges = round === 0 ? wire.record() : undefined;
       const trace = round === 0 ? path.join(artifacts, arm + "-trace.jsonl") : undefined;
       const result = yield* invoke(arm, update, trace);
       wire.stop();
-      compareTrees(approved);
+      yield* compareTrees(approved);
       jsonFile(path.join(artifacts, arm + "-" + round + ".json"), {
         arm,
         round,
@@ -285,11 +286,11 @@ export const compareGit = Effect.fnUntraced(function* (
     }
   }
   reset();
-  branch(approved);
+  yield* branch(approved);
   const exchanges = wire.record();
   let transcript = "",
     approvedAt: number | undefined;
-  const inputFailure = yield* Deferred.make<never, ReturnType<typeof fixtureFailure>>();
+  const prompted = yield* Deferred.make<void>();
   const attempt = <A>(operation: () => A) =>
     Effect.try({
       try: operation,
@@ -303,16 +304,11 @@ export const compareGit = Effect.fnUntraced(function* (
         new Bun.Terminal({
           cols: 120,
           rows: 40,
-          data: (term, bytes) => {
+          data: (_terminal, bytes) => {
             transcript += Buffer.from(bytes).toString();
             if (approvedAt === undefined && transcript.includes("Apply changes?")) {
               approvedAt = exchanges.length;
-              try {
-                branch(advanced);
-                term.write("y");
-              } catch (cause) {
-                Deferred.doneUnsafe(inputFailure, Effect.fail(fixtureFailure(String(cause))));
-              }
+              Deferred.doneUnsafe(prompted, Effect.void);
             }
           },
         }),
@@ -338,7 +334,11 @@ export const compareGit = Effect.fnUntraced(function* (
         (child) =>
           Effect.raceFirst(
             Effect.promise(() => child.exited),
-            Deferred.await(inputFailure),
+            Deferred.await(prompted).pipe(
+              Effect.andThen(branch(advanced)),
+              Effect.andThen(attempt(() => terminal.write("y"))),
+              Effect.andThen(Effect.never),
+            ),
           ).pipe(Effect.timeout("30 seconds")),
         (child) =>
           Effect.gen(function* () {
@@ -356,7 +356,7 @@ export const compareGit = Effect.fnUntraced(function* (
   );
   if (code !== 0 || approvedAt === undefined)
     return yield* fixtureFailure("Git review prompt did not complete: " + transcript.slice(-1500));
-  compareTrees(approved);
+  yield* compareTrees(approved);
   if (exchanges.slice(approvedAt).some((e) => e.packBytes > 0))
     return yield* fixtureFailure("Objects sent after approval");
   jsonFile(path.join(artifacts, "after-review.json"), {
@@ -366,13 +366,13 @@ export const compareGit = Effect.fnUntraced(function* (
     exchanges,
   });
   yield* invoke("candidate", update);
-  compareTrees(advanced);
-  branch(approved);
+  yield* compareTrees(advanced);
+  yield* branch(approved);
   fs.rmSync(path.join(sample.workspace, "agent_extensions"), { recursive: true });
   const restore = wire.record();
   yield* invoke("candidate", ["sync", "--accept-execution-changes"]);
   wire.stop();
-  compareTrees(advanced);
+  yield* compareTrees(advanced);
   const noop = wire.record();
   const trace = path.join(artifacts, "noop-trace.jsonl");
   yield* invoke("candidate", ["sync"], trace);

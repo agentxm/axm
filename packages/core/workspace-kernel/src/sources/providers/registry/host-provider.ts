@@ -254,7 +254,7 @@ const resolveNamedFromClient = Effect.fnUntraced(function* (
         candidate: decision.candidate,
       } as const;
     case "selected":
-    case "exempted":
+    case "excepted":
       break;
   }
 
@@ -294,13 +294,13 @@ const resolveNamedFromClient = Effect.fnUntraced(function* (
         latestRecoveryTarget = probed.result.recoveryTarget;
         continue;
       }
-      if (candidate.outcome.kind === "exempted") {
+      if (candidate.outcome.kind === "excepted") {
         return {
-          kind: "exempted",
+          kind: "excepted",
           target,
           ref: probed.ref,
           bypassed: candidate.outcome.bypassed,
-          exemption: candidate.outcome.exemption,
+          exception: candidate.outcome.exception,
         } as const;
       }
       return {
@@ -340,13 +340,13 @@ const resolveNamedFromClient = Effect.fnUntraced(function* (
   }
   const visible =
     decision.newestVisible === undefined ? {} : { newestVisible: decision.newestVisible };
-  return decision.kind === "exempted"
+  return decision.kind === "excepted"
     ? ({
-        kind: "exempted",
+        kind: "excepted",
         target,
         ref: ref.value,
         bypassed: decision.bypassed,
-        exemption: decision.exemption,
+        exception: decision.exception,
         ...visible,
       } as const)
     : ({

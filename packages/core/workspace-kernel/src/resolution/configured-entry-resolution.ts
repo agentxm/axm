@@ -148,7 +148,7 @@ export const settleRegistryResolution = (resolution: ConfiguredRegistryResolutio
         title: "Release held by minimum release age",
         detail: `${resolution.target}@${resolution.candidate.version} is held by the minimum release age until ${resolution.candidate.eligibleAt}`,
         // Both routes are reachable from wherever the operator is standing:
-        // the exemption is declared once, the flag lasts one run.
+        // the exception is declared once, the flag lasts one run.
         recover: `Declare ${resolution.target} in minimumReleaseAgeExclude, or rerun this command with --ignore-release-age to take it for this run only.`,
       });
     }
@@ -305,7 +305,7 @@ export const prepareConfiguredRegistryEntry = (
         });
         const acceptedVersion =
           Option.isSome(accepted) &&
-          (resolution.kind === "selected" || resolution.kind === "exempted") &&
+          (resolution.kind === "selected" || resolution.kind === "excepted") &&
           resolution.ref.version === accepted.value.version &&
           resolution.ref.publisherBindingId === accepted.value.publisherBindingId
             ? accepted.value.version

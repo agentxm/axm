@@ -9,7 +9,7 @@ import {
   createCliRunner,
   createTempDir,
   type RunCliOptions,
-} from "@agentxm/client-e2e-utils";
+} from "@agentxm/e2e-utils";
 import { cliArtifact } from "./cli-artifact.js";
 import { withWireContracts } from "./test-support/wire-contracts.js";
 

@@ -184,6 +184,21 @@ describe("classifyCiChanges", () => {
     });
   });
 
+  // The hosted documentation job is the only place the Markdown command
+  // reference and requirement citation checks run for these paths.
+  it.each([
+    "CONTRIBUTING.md",
+    "setup.md",
+    "contributing/guides/setup.md",
+    "devops/runbooks/release-cli.md",
+    "docs/guides/repository-task-interface.md",
+    "quality/performance.md",
+  ])("requires the documentation job, not source verification, for %s", (entry) => {
+    const jobs = requiredCiJobs(classifyCiChanges([entry]), "pull_request");
+    expect(jobs).toContain("documentation");
+    expect(jobs).not.toContain("verify-pr");
+  });
+
   it("keeps other project Markdown beside dotspec sources as code", () => {
     expect(classifyCiChanges(["apps/cli/specs/notes.md"])).toMatchObject({ code: true });
   });

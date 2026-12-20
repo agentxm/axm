@@ -1,7 +1,7 @@
 ---
 status: active
-last-reviewed: 2026-12-12
-version: 0.5.0
+last-reviewed: 2026-12-20
+version: 0.6.0
 description: Consult before writing Effect code in AXM. Find the Effect v4 checklists and the local rules for services, resources, diagnostics, and concurrency.
 depends-on:
   - ./effect-errors.md
@@ -30,6 +30,11 @@ and outbound registry transport policy to
   `../external/Effect-TS/effect` for API verification.
 - Use `effect/FileSystem` and `effect/Path`, never `node:fs` or `node:path` in
   production Effect code.
+- A package script that a workflow step runs before `pnpm install`, marked by
+  `--config.verify-deps-before-run=warn`, loads only Node built-ins and
+  relative modules, so it cannot use Effect. The
+  [pre-install script test](../../scripts/pre-install-scripts.test.ts) derives
+  that set from the workflows and enforces it.
 - Let Effect infer `Effect<A, E, R>` for internal functions. Add explicit
   return types only at published package boundaries, for recursion, or when
   TypeScript requires one.

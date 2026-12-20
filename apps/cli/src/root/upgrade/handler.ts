@@ -48,6 +48,19 @@ export const UpgradePayloadSchema = projectResultSchema(
 );
 
 /**
+ * The capability may not import the envelope's suggestion type, so it restates
+ * the fields it writes. Assignability alone lets a field the envelope does not
+ * read pass unnoticed; this conversion also rejects every such field.
+ */
+const carriedSuggestions = <
+  Carried extends FailureSuggestedAction & {
+    readonly [Field in keyof Carried]: Field extends keyof FailureSuggestedAction ? unknown : never;
+  },
+>(
+  suggestions: ReadonlyArray<Carried>,
+): ReadonlyArray<FailureSuggestedAction> => suggestions;
+
+/**
  * The capability chose the category and the sentence at construction, so the
  * envelope carries them over 1:1.
  */
@@ -55,7 +68,9 @@ const upgradeFailedToAppError = (error: UpgradeFailed): AppError =>
   makeAppError({
     code: error.category,
     detail: error.detail,
-    ...(error.suggestions === undefined ? {} : { suggestions: error.suggestions }),
+    ...(error.suggestions === undefined
+      ? {}
+      : { suggestions: carriedSuggestions(error.suggestions) }),
     ...(error.cause === undefined ? {} : { cause: error.cause }),
   });
 

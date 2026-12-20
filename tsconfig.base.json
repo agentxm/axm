@@ -24,6 +24,39 @@
     "verbatimModuleSyntax": true,
     "rewriteRelativeImportExtensions": true,
     "noUncheckedSideEffectImports": false,
-    "types": ["node"]
+    "types": ["node"],
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        "includeSuggestionsInTsc": false,
+        "allowedUnstableApis": [
+          "@effect/platform-node",
+          "@effect/vitest",
+          "effect/ByteSize",
+          "effect/cli",
+          "effect/FileSystem",
+          "effect/http",
+          "effect/process",
+          "effect/encoding/Sse",
+          "effect/Path",
+          "effect/PlatformError",
+          "effect/Stdio",
+          "effect/Terminal"
+        ],
+        "diagnosticSeverity": {
+          "preferSchemaOverJson": "off",
+          "unnecessaryFailYieldableError": "warning",
+          "multipleEffectProvide": "warning",
+          "deterministicKeys": "error",
+          "returnEffectInGen": "error",
+          "tryCatchInEffectGen": "warning",
+          "leakingRequirements": "warning",
+          "globalFetch": "warning",
+          "globalFetchInEffect": "warning",
+          "effectFnOpportunity": "suggestion",
+          "schemaStructWithTag": "suggestion"
+        }
+      }
+    ]
   }
 }

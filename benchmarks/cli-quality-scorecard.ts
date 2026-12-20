@@ -75,13 +75,14 @@ const run = Effect.gen(function* () {
   const origins = new Map<string, string>();
   const seedKey = (c: QualityCase) =>
     c.size + "-" + (c.profile === "moderate" ? "moderate" : "direct");
-  const cli = (args: readonly string[], receipt?: string) =>
-    runMixedCli(
+  const cli = Effect.fnUntraced(function* (args: readonly string[], receipt?: string) {
+    return yield* runMixedCli(
       { binary },
       sample,
       args,
-      receipt ? { receipt, revision: gitRevision(".") } : undefined,
+      receipt ? { receipt, revision: yield* gitRevision(".") } : undefined,
     );
+  });
   const prepare = Effect.fnUntraced(function* (args: readonly string[]) {
     const child = yield* cli(args);
     if (child.code !== 0)
@@ -314,7 +315,7 @@ const run = Effect.gen(function* () {
 
   console.log("Scorecard directory", output);
   jsonFile(path.join(output, "host.json"), {
-    revision: gitRevision("."),
+    revision: yield* gitRevision("."),
     binarySha256: sha(fs.readFileSync(binary)),
     binary,
     system: os.release(),

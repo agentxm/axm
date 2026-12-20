@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 
-import { createTempDir, withoutLocalGitEnvironment } from "@agentxm/client-e2e-utils";
+import { createTempDir, withoutLocalGitEnvironment } from "@agentxm/e2e-utils";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";

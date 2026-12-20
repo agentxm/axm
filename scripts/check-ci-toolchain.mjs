@@ -322,6 +322,42 @@ for (const target of aggregateDependencies) {
     errors.push(`ci.yml verify-e2e must run cli-e2e:${target} in one of its partitions`);
   }
 }
+// The latency partition measures on an otherwise idle runner: it owns its
+// worker count, and it never gates a run that produces release artifacts.
+const e2eVerification = ciJobs["verify-e2e"];
+if (!/^\s*maxWorkers: 1,$/mu.test(read("apps/cli-e2e/vitest.performance.config.ts"))) {
+  errors.push("the CLI E2E performance configuration must declare a single worker");
+}
+if (e2eVerification?.env?.VITEST_MAX_WORKERS !== "${{ matrix.id != 'performance' && '2' || '' }}") {
+  errors.push(
+    "ci.yml verify-e2e must clear VITEST_MAX_WORKERS for the performance partition so its configuration governs",
+  );
+}
+requireText(
+  e2eVerification?.env?.PARTITION_SELECTED ?? "",
+  "needs.classify.outputs.release-artifacts != 'true'",
+  "ci.yml verify-e2e must not select full-only partitions for release-artifact runs",
+);
+
+// Documentation-only changes select no source verification, so the hosted
+// documentation job runs the checks that hold Markdown to the command surface
+// and the specification corpus.
+const documentationChecks = (ciJobs.documentation?.steps ?? [])
+  .map((step) => step.run ?? "")
+  .find((run) => run.includes("nx run axm:test"));
+for (const file of [
+  "scripts/markdown-command-references.test.ts",
+  "scripts/documentation-requirement-citations.test.ts",
+]) {
+  read(file);
+  if (!documentationChecks?.includes(file)) {
+    errors.push(`ci.yml documentation must run ${file} through axm:test`);
+  }
+}
+if (/--excludeTaskDependencies|--exclude-task-dependencies/u.test(documentationChecks ?? "")) {
+  errors.push("ci.yml documentation must let axm:test order its own prerequisites");
+}
+
 if (cliE2eTargets["e2e-main"]?.cache !== false) {
   errors.push("cli-e2e:e2e-main must remain a fresh, non-cacheable observation leaf");
 }

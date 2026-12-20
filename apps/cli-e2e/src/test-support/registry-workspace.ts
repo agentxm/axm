@@ -8,7 +8,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect } from "vitest";
 
-import { createTempDir } from "@agentxm/client-e2e-utils";
+import { createTempDir } from "@agentxm/e2e-utils";
 import { runCli } from "../utils.js";
 
 const registryEnv = (): Record<string, string> => ({ AXM_TOKEN: "e2e-test-token" });

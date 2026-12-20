@@ -18,7 +18,7 @@ import type { Source } from "./types.js";
 import type {
   ReleaseAgeEvaluation,
   ReleaseAgeEvidence,
-  ReleaseAgeExemption,
+  ReleaseAgeException,
 } from "../extensions/release-age.js";
 
 // -----------------------------------------------------------------------------
@@ -65,11 +65,11 @@ export type NamedRegistryResolution =
       readonly newestVisible?: string;
     }
   | {
-      readonly kind: "exempted";
+      readonly kind: "excepted";
       readonly target: string;
       readonly ref: Extract<ExtensionRef, { readonly refType: "registry" }>;
       readonly bypassed: ReleaseAgeEvidence;
-      readonly exemption: ReleaseAgeExemption;
+      readonly exception: ReleaseAgeException;
       readonly newestVisible?: string;
     }
   | { readonly kind: "not_found"; readonly target: string }
@@ -106,10 +106,10 @@ export type NamedRegistryVersionDecision =
       readonly newestVisible?: string;
     }
   | {
-      readonly kind: "exempted";
+      readonly kind: "excepted";
       readonly version: string;
       readonly bypassed: ReleaseAgeEvidence;
-      readonly exemption: ReleaseAgeExemption;
+      readonly exception: ReleaseAgeException;
       readonly newestVisible?: string;
     }
   | { readonly kind: "not_found" }
@@ -128,9 +128,9 @@ export type NamedRegistryVersionDecision =
 export type NamedRegistryCandidateOutcome =
   | { readonly kind: "selected" }
   | {
-      readonly kind: "exempted";
+      readonly kind: "excepted";
       readonly bypassed: ReleaseAgeEvidence;
-      readonly exemption: ReleaseAgeExemption;
+      readonly exception: ReleaseAgeException;
     }
   | { readonly kind: "held"; readonly candidate: ReleaseAgeEvidence };
 

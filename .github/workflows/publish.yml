@@ -61,11 +61,10 @@ jobs:
       (github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.path == '.github/workflows/ci.yml' &&
        github.event.workflow_run.head_repository.full_name == github.repository &&
-       ((github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main') ||
-        (github.event.workflow_run.event == 'workflow_dispatch' &&
-         github.event.workflow_run.display_title == format('Verify release {0}', github.event.workflow_run.head_sha) &&
-         (github.event.workflow_run.head_branch == 'main' ||
-          github.event.workflow_run.head_branch == format('ci-verify/{0}', github.event.workflow_run.head_sha)))))
+       github.event.workflow_run.event == 'workflow_dispatch' &&
+       github.event.workflow_run.display_title == format('Verify release {0}', github.event.workflow_run.head_sha) &&
+       (github.event.workflow_run.head_branch == 'main' ||
+        github.event.workflow_run.head_branch == format('ci-verify/{0}', github.event.workflow_run.head_sha)))
     runs-on: ubuntu-latest
     outputs:
       eligible: ${{ steps.source.outputs.eligible }}
@@ -176,11 +175,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           CI_RUN_ID: ${{ needs.source.outputs.ci_run_id }}
-          CI_PRODUCER_EVENT: ${{ github.event.workflow_run.event }}
         run: |
           args=("${{ steps.release_meta.outputs.sha }}" release-assets release-npm)
           if [[ -n "$CI_RUN_ID" ]]; then
-            args+=("$CI_RUN_ID" "$CI_PRODUCER_EVENT")
+            args+=("$CI_RUN_ID")
           fi
           pnpm exec nx run axm:download-ci-artifacts --outputStyle=static -- "${args[@]}"
 

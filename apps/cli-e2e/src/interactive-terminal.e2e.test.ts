@@ -8,7 +8,7 @@ import { Keys } from "@agentxm/test-support/key-steps";
 
 import { ptyIsSupported } from "@agentxm/test-support/pty";
 
-import { createTempDir } from "@agentxm/client-e2e-utils";
+import { createTempDir } from "@agentxm/e2e-utils";
 import { runCliUnderPty } from "./pty.js";
 import { writeAuthoredSkill } from "./test-support/protected-state.js";
 import { writeLocalSkillPackage } from "./test-support/spec-file-store.js";

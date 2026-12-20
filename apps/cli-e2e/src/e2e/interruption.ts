@@ -2,7 +2,7 @@
  * Only a signal delivered to a real CLI process can establish the durable
  * state observed by the next invocation.
  */
-import { isolatedCliEnvironment } from "@agentxm/client-e2e-utils";
+import { isolatedCliEnvironment } from "@agentxm/e2e-utils";
 import type * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";
 import * as Deferred from "effect/Deferred";

@@ -37,7 +37,11 @@ export const runVerificationCommand = Effect.fnUntraced(function* (
   command: ChildProcess.StandardCommand,
 ) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-  const { stdout, stderr, status } = yield* runScriptCommand(spawner, command, 16 * 1024 * 1024);
+  const { stdout, stdoutBytes, stderr, status } = yield* runScriptCommand(
+    spawner,
+    command,
+    16 * 1024 * 1024,
+  );
   if (status._tag === "Signaled" || status.code !== 0)
     return yield* new VerificationCommandFailed({
       command: command.command,
@@ -45,5 +49,5 @@ export const runVerificationCommand = Effect.fnUntraced(function* (
       stdout,
       stderr,
     });
-  return { stdout, stderr };
+  return { stdout, stdoutBytes, stderr };
 });

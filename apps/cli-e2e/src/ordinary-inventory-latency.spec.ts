@@ -8,7 +8,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import { defineSpecification } from "@agentxm/specification-metadata";
-import { createBinaryRunner } from "@agentxm/client-e2e-utils";
+import { createBinaryRunner } from "@agentxm/e2e-utils";
 import { prepareInventoryFixture } from "@agentxm/test-support/inventory-fixture";
 import { resolveHostBinaryPath } from "@agentxm/test-support/distribution-targets";
 

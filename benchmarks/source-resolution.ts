@@ -45,7 +45,7 @@ const main = Effect.gen(function* () {
     home: path.join(scratch, "trial/home"),
   };
   const registryRoot = path.join(scratch, "registry");
-  const revision = gitRevision(".");
+  const revision = yield* gitRevision(".");
   const digest = (content: Buffer | string) => createHash("sha256").update(content).digest("hex");
   const forward = ["baseline", "candidate"] as const;
   const backward = ["candidate", "baseline"] as const;

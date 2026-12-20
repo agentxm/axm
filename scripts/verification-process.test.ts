@@ -75,6 +75,18 @@ describe("verification process ownership", () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
+  it.effect("returns standard output bytes that are not valid UTF-8 unchanged", () =>
+    Effect.gen(function* () {
+      const output = yield* runVerificationCommand(
+        ChildProcess.make(process.execPath, [
+          "-e",
+          "process.stdout.write(Buffer.from([0xff, 0x00, 0xe2, 0x82]))",
+        ]),
+      );
+      expect([...output.stdoutBytes]).toEqual([0xff, 0x00, 0xe2, 0x82]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
   it.live("terminates its child before interruption completes", () =>
     Effect.gen(function* () {
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;

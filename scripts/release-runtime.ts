@@ -156,7 +156,7 @@ export const successfulReleaseCiRun = Effect.fnUntraced(function* (
     const latest = runs[0];
     const message =
       latest === undefined
-        ? `No CI workflow run found for commit ${sha}. Push the release commit to origin/main first.`
+        ? `No CI workflow run found for commit ${sha}. Dispatch ci.yml for that exact commit first.`
         : latest.status !== "completed" || latest.conclusion === null
           ? `CI workflow for commit ${sha} has not completed successfully yet. Wait for it to finish: ${latest.url}`
           : `CI workflow for commit ${sha} concluded with ${latest.conclusion}: ${latest.url}`;
@@ -177,12 +177,15 @@ export const successfulReleaseCiRun = Effect.fnUntraced(function* (
   );
 });
 
-/** Stable publication and recovery require an artifact-producing run for the prepared commit. */
+/**
+ * Stable publication and recovery require an artifact-producing run for the prepared commit:
+ * the dispatched `Verify release <sha>` run, or a dispatch at the release tag that regenerates
+ * its artifacts.
+ */
 export const stableArtifactRun = Effect.fnUntraced(function* (
   repository: string,
   sha: string,
   databaseId?: number,
-  event?: "push" | "workflow_dispatch",
 ) {
   const subject = yield* captureReleaseCommand("git", ["show", "-s", "--format=%s", sha]);
   const release = parseReleaseCommitSubject(subject.trim());
@@ -235,17 +238,16 @@ export const stableArtifactRun = Effect.fnUntraced(function* (
       : [yield* Schema.decodeUnknownEffect(Schema.fromJsonString(runSchema))(raw)];
   const selected = runs.find(
     (run) =>
-      (databaseId === undefined || (run.id === databaseId && run.event === event)) &&
+      (databaseId === undefined || run.id === databaseId) &&
       run.head_sha === sha &&
       run.status === "completed" &&
       run.conclusion === "success" &&
       run.path === ".github/workflows/ci.yml" &&
       run.head_repository?.full_name === repository &&
-      ((run.event === "push" && run.head_branch === "main") ||
-        (run.event === "workflow_dispatch" &&
-          (run.head_branch === release.tag ||
-            (run.display_title === `Verify release ${sha}` &&
-              (run.head_branch === "main" || run.head_branch === `ci-verify/${sha}`))))),
+      run.event === "workflow_dispatch" &&
+      (run.head_branch === release.tag ||
+        (run.display_title === `Verify release ${sha}` &&
+          (run.head_branch === "main" || run.head_branch === `ci-verify/${sha}`))),
   );
   if (!selected)
     return yield* new ReleaseValidationFailed({

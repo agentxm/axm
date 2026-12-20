@@ -7,7 +7,7 @@
 import { startDeviceAuthServer, type DeviceOutcome } from "@agentxm/test-support/auth-server";
 import * as Effect from "effect/Effect";
 import { describe, expect, it } from "@effect/vitest";
-import { createTempDir } from "@agentxm/client-e2e-utils";
+import { createTempDir } from "@agentxm/e2e-utils";
 import { runCli, writeUserDefaultRegistry } from "../../../utils.js";
 
 export const executionBinding = {

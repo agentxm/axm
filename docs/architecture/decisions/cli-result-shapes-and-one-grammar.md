@@ -4,7 +4,7 @@ status: stable
 description: Shared wording, predictable result shapes and pure feature views, amended to use ordinary lines and Effect prompts.
 depends-on:
   - ./cli-output-view-model-and-terminal-ownership.md
-  - ./cli-ledger-grammar-and-application-owned-prompts.md
+  - ./cli-ledger-grammar-and-effect-cli-prompts.md
   - ../commands/terminal-design.md
   - ../commands/output.md
 ---
@@ -13,7 +13,7 @@ depends-on:
 
 ## Amendment, December 2026
 
-The [CLI ledger grammar and Effect CLI prompts](cli-ledger-grammar-and-application-owned-prompts.md)
+The [CLI ledger grammar and Effect CLI prompts](cli-ledger-grammar-and-effect-cli-prompts.md)
 decision supersedes the document tree, single painter, live frame, and
 application-owned prompt mechanisms this record builds on: results print as
 ordinary lines and prompts are Effect CLI prompts. The accepted choice below
@@ -70,7 +70,7 @@ and checks without adding a framework.
 
 This record amends and does not supersede the
 [CLI output view model and terminal ownership](cli-output-view-model-and-terminal-ownership.md)
-and [CLI ledger grammar and Effect CLI prompts](cli-ledger-grammar-and-application-owned-prompts.md)
+and [CLI ledger grammar and Effect CLI prompts](cli-ledger-grammar-and-effect-cli-prompts.md)
 decisions. [Terminal design](../commands/terminal-design.md) owns the rules
 themselves.
 

@@ -515,7 +515,15 @@ NodeRuntime.runMain(
       const knowledgeReads = new Map<string, number>();
       const membershipReads = new Map<string, number>();
       const failures: Array<{ scenario: string; detail: string }> = [];
-      const save = (complete: boolean) =>
+      const save = Effect.fnUntraced(function* (complete: boolean) {
+        const inputs =
+          successful.size + failures.length === selected.length
+            ? yield* inputCoverage(
+                repo,
+                allocated,
+                scenarios.filter((item) => successful.has(item.id)),
+              )
+            : {};
         fs.writeFileSync(
           path.join(run, "report.json"),
           JSON.stringify(
@@ -532,13 +540,7 @@ NodeRuntime.runMain(
               scope:
                 "Actual source CLI dispatch, process outcome, native file operands and fixture assertions. Flag inputs without a receipt require evidence from another executable or a new fixture.",
               declaredCoverage: coverage,
-              ...(successful.size + failures.length === selected.length
-                ? inputCoverage(
-                    repo,
-                    allocated,
-                    scenarios.filter((item) => successful.has(item.id)),
-                  )
-                : {}),
+              ...inputs,
               executedCoverage: makeObservabilityCoverage(
                 scenarios.filter((scenario) => successful.has(scenario.id)),
                 tree,
@@ -550,7 +552,8 @@ NodeRuntime.runMain(
             2,
           ) + "\n",
         );
-      save(false);
+      });
+      yield* save(false);
       const execute = Effect.fnUntraced(function* (scenario: ObservabilityScenario) {
         yield* fixtures.activate(scenario);
         if (scenario.activate !== undefined) yield* scenario.activate;
@@ -1056,7 +1059,7 @@ NodeRuntime.runMain(
               : Cause.pretty(exit.cause);
           failures.push({ scenario: scenario.id, detail });
         }
-        save(false);
+        yield* save(false);
       }
       const afterSource = captureEvidenceInputs(repo, {
         runtimeMode: "source",
@@ -1065,7 +1068,7 @@ NodeRuntime.runMain(
       modified = initiallyModified || (yield* dirty);
       inputsStable =
         revision === afterSource.revision && beforeSource.sourceDigest === afterSource.sourceDigest;
-      save(false);
+      yield* save(false);
       if (!inputsStable)
         return yield* fixtureFailure(
           "The candidate source changed while the campaign was running.",
@@ -1126,7 +1129,7 @@ NodeRuntime.runMain(
         return yield* fixtureFailure(
           "The native recorder never observed the positive workspace traversal control.",
         );
-      save(true);
+      yield* save(true);
       console.log(
         `Executed ${observations.length} scenarios across ${tree.length} command nodes. Report: ${path.join(run, "report.json")}`,
       );

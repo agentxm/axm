@@ -276,11 +276,70 @@ error, an unusable publish result, a Registry selection failure, `--offline`
 with an HTTP Registry, rejected credentials, or an unreachable Registry keeps
 its ordinary error and exit code.
 
+## Rename a published extension
+
+A Registry identifies an extension by its FQN and its releases are immutable,
+so no Registry operation renames an entry. A package that no Registry holds
+needs only the local rename. A published one is released under the new FQN at
+each Registry that holds the old one, and the old entry is then deprecated in
+favor of the replacement.
+
+Establish which Registries hold the old identity from its release history,
+asking each candidate Registry separately:
+
+```bash
+axm view @acme/skills/code-review versions --registry NAME_OR_URL
+```
+
+A miss settles that Registry only; without `--registry` the lookup reads the
+default Registry. No metadata means the extension is absent or not visible to
+you. State which Registries remain unchecked.
+
+At each Registry that holds the old identity:
+
+1. Preview the replacement and compare its visibility with the old entry's. A
+   new identity establishes its own visibility, and the preview names the
+   value and its source; it does not inherit the old entry's. If the two
+   differ, stop before publishing unless that change was explicitly
+   requested. Set `--visibility` or `publish.visibility` so the preview
+   matches the old entry.
+
+   ```bash
+   axm view @acme/skills/code-review visibility --registry NAME_OR_URL
+   axm publish @acme/skills/reviewer --registry NAME_OR_URL --preview --json
+   ```
+
+2. Publish the replacement the way the project releases, and keep the
+   `--json` result.
+3. Verify the replacement at that Registry before touching the old entry:
+   its visibility, and its exact version's archive against the integrity the
+   release produced. A version skipped as already published has no prepared
+   archive in the publish result, so supply its expected integrity directly.
+
+   ```bash
+   axm view @acme/skills/reviewer visibility --registry NAME_OR_URL
+   axm verify --publish-result publish.json
+   axm verify @acme/skills/reviewer@1.0.0 --integrity SRI --registry NAME_OR_URL
+   ```
+
+4. Deprecate the old entry, then confirm its recorded reason and replacement.
+
+   ```bash
+   axm deprecate @acme/skills/code-review --reason superseded \
+     --replacement @acme/skills/reviewer --registry NAME_OR_URL
+   axm view @acme/skills/code-review deprecation --registry NAME_OR_URL
+   ```
+
+Until step 3 succeeds, leave the deprecation pending and record the Registry,
+both identities, and what remains. Deprecation only warns: the old releases
+keep resolving. A file Registry does not support deprecation.
+
 ## Where to go next
 
 - `axm publish --help` — root selectors, filters, preview, and Registry options
 - `axm <type> publish --help` — type-specific selectors and options
 - `axm verify --help` — presence, intended identity, and archive evidence for exact releases
+- `axm deprecate --help` — deprecation reasons, publisher message, and replacement identity
 - `axm help environment` — trusted publishing setup, workflow permissions, and credential selection
 - `axm help workspace-state` — desired, accepted-resolution, and observed state
 - `axm help packs` — authored dependency inclusion and Registry validation

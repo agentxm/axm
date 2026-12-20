@@ -51,3 +51,24 @@ records the built-output comparison, task and activation evaluations, and the
 instruction-by-instruction disposition behind the reduced skill. The CLI owns
 operational discovery and results; the skill retains request recognition and
 boundaries for conversation and direct editing.
+
+That disposition predates the published-rename guidance. `axm help publish` now
+owns the rename, verification, and deprecation procedure. The skill keeps one
+sentence that routes to it, holds the old entry's visibility unless the user
+authorized a change, and asks for unchecked Registries to be reported.
+
+[A 2026-11-18 rename planning walkthrough](https://github.com/agentxm/axm/blob/b2a8c76fbaf9e241813514c74fe8341c80bcb4c0/skills/axe/evals/2026-11-18/review-follow-up.md)
+is the only agent trial of that guidance. It ran against an earlier wording of
+the full procedure in the skill, used supplied release facts, and changed no
+Registry. Four cases passed:
+
+- A private old entry with a public preview held publication.
+- A matching preview on a non-default Registry kept publication, deprecation,
+  and verification on that Registry.
+- A miss in the default Registry alone left the release history unresolved.
+- A confirmed unpublished identity took the local rename.
+
+The walkthrough had no arm without the skill or with a minimal skill, so it
+does not show that the skill needed the procedure. The routing sentence and
+the help section were checked against the four cases by reading only. A future
+trial of the skill must reproduce them.

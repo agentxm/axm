@@ -17,7 +17,7 @@ import { installRequest, makeInstallWorld } from "../../testing/install-world.js
 
 export const specification = defineSpecification({
   requirement: "cli/install/unversioned-sources-follow-release-age",
-  title: "An unversioned source does not grant an explicit-version exemption",
+  title: "An unversioned source does not grant an explicit-version exception",
   statement:
     "Installing an unversioned Registry source shall select an eligible release under the configured minimum release age for every extension type, refuse when no release is eligible, and preserve holdback evidence when an older release is selected. The one-run release-age override shall permit the younger release and report it as a proposed admission in preview. Preparation shall not change durable workspace state.",
   class: "functional",

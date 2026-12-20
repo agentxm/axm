@@ -7,7 +7,7 @@
  * @packageDocumentation
  */
 
-import type { ReleaseAgeExemption } from "@agentxm/extension-model/unstable/extensions/release-age";
+import type { ReleaseAgeException } from "@agentxm/extension-model/unstable/extensions/release-age";
 import {
   extensionRefName,
   type ExtensionRef,
@@ -29,7 +29,7 @@ export interface ReleaseAgeRecordBase {
 export type ReleaseAgeHoldbackRecord = ReleaseAgeRecordBase;
 
 export type ReleaseAgeBypassRecord = ReleaseAgeRecordBase &
-  ReleaseAgeExemption & {
+  ReleaseAgeException & {
     /** Private source identity. A public name alone cannot identify an accepted release. */
     readonly packageKey: string;
     /** Populated during preparation with the units proposing this new resolution. */

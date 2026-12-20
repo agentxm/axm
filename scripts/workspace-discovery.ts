@@ -13,8 +13,9 @@
  */
 
 import * as Effect from "effect/Effect";
-import { VerificationFailed } from "./verification-process.js";
-import { execFileSync } from "node:child_process";
+import * as Stream from "effect/Stream";
+import * as ChildProcess from "effect/process/ChildProcess";
+import { VerificationFailed, runVerificationCommand } from "./verification-process.js";
 import * as fs from "node:fs";
 import * as path from "node:path";
 
@@ -69,6 +70,14 @@ interface WorkspaceSeed {
 }
 
 const PROJECT_FILE = "project.json";
+
+const isProjectFile = (filePath: string): boolean =>
+  filePath === PROJECT_FILE || filePath.endsWith(`/${PROJECT_FILE}`);
+
+const isFixturePath = (filePath: string): boolean => filePath.split("/").includes("__fixtures__");
+
+export const isSpecificationPath = (filePath: string): boolean =>
+  filePath.endsWith(".spec.ts") && !isFixturePath(filePath);
 
 const normalize = (filePath: string): string => filePath.replaceAll("\\", "/");
 
@@ -206,9 +215,7 @@ export const workspaceFromProjectFiles = (root: string): Workspace => {
   return makeWorkspace({
     describe: root,
     root,
-    projects: files
-      .filter((file) => file === PROJECT_FILE || file.endsWith(`/${PROJECT_FILE}`))
-      .map((file) => projectFromDeclaration(file, read(file))),
+    projects: files.filter(isProjectFile).map((file) => projectFromDeclaration(file, read(file))),
     files,
     read,
   });
@@ -219,22 +226,63 @@ export const workspaceFromProjectFiles = (root: string): Workspace => {
  * the nearest `project.json` in that same tree. This is how the verdict
  * reads its base side, so a specification keeps its identity across a move
  * or a layout change.
+ *
+ * The snapshot holds what discovery reads from accepted history: every
+ * project declaration and every specification source, loaded by one
+ * `git cat-file --batch` process. `read` rejects any other path instead of
+ * starting a process behind a synchronous call.
  */
-export const gitRefWorkspace = (ref: string, repoRoot: string = nxWorkspaceRoot): Workspace => {
-  const git = (...args: string[]): string =>
-    execFileSync("git", args, { cwd: repoRoot, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
-  const files = git("ls-tree", "-r", "--name-only", ref).split("\n").filter(Boolean);
-  const read = (filePath: string): string => git("show", `${ref}:${filePath}`);
-  return makeWorkspace({
-    describe: ref,
-    root: repoRoot,
-    projects: files
-      .filter((file) => file === PROJECT_FILE || file.endsWith(`/${PROJECT_FILE}`))
-      .map((file) => projectFromDeclaration(file, read(file))),
-    files,
-    read,
+export const gitRefWorkspace = Effect.fnUntraced(function* (
+  ref: string,
+  repoRoot: string = nxWorkspaceRoot,
+) {
+  const git = (args: readonly string[], input?: string) =>
+    runVerificationCommand(
+      ChildProcess.make("git", args, {
+        cwd: repoRoot,
+        ...(input === undefined ? {} : { stdin: Stream.make(new TextEncoder().encode(input)) }),
+      }),
+    );
+  const files = (yield* git(["ls-tree", "-r", "--name-only", ref])).stdout
+    .split("\n")
+    .filter(Boolean);
+  const projectFiles = files.filter(isProjectFile);
+  const loaded = [...projectFiles, ...files.filter(isSpecificationPath)];
+  const { stdoutBytes } = yield* git(
+    ["cat-file", "--batch"],
+    loaded.map((file) => `${ref}:${file}\n`).join(""),
+  );
+  // One `<oid> blob <size>` line, the object's bytes, and a newline per request, in order.
+  const contents = new Map<string, string>();
+  let offset = 0;
+  for (const file of loaded) {
+    const headerEnd = stdoutBytes.indexOf("\n", offset);
+    const header = stdoutBytes.toString("utf8", offset, Math.max(headerEnd, offset)).split(" ");
+    const end = headerEnd + 1 + Number(header[2]);
+    if (headerEnd < 0 || header[1] !== "blob" || !(end < stdoutBytes.length))
+      return yield* new VerificationFailed({ detail: `Cannot read ${file} at ${ref}.` });
+    contents.set(file, new TextDecoder().decode(stdoutBytes.subarray(headerEnd + 1, end)));
+    offset = end + 1;
+  }
+  const read = (filePath: string): string => {
+    const content = contents.get(normalize(filePath));
+    if (content === undefined)
+      throw new Error(`${filePath} is not a project declaration or specification in ${ref}.`);
+    return content;
+  };
+  return yield* Effect.try({
+    try: () =>
+      makeWorkspace({
+        describe: ref,
+        root: repoRoot,
+        projects: projectFiles.map((file) => projectFromDeclaration(file, read(file))),
+        files,
+        read,
+      }),
+    catch: (cause) =>
+      new VerificationFailed({ detail: `Cannot read the projects declared at ${ref}.`, cause }),
   });
-};
+});
 
 const hasTag = (project: WorkspaceProject, tag: string): boolean => project.tags.includes(tag);
 const hasDomain = (project: WorkspaceProject): boolean =>
@@ -266,11 +314,6 @@ const isSanctionedSpecificationOwner = (project: WorkspaceProject): boolean =>
   hasTag(project, "role:application") ||
   hasTag(project, "role:e2e") ||
   hasTag(project, "scope:root");
-
-const isFixturePath = (filePath: string): boolean => filePath.split("/").includes("__fixtures__");
-
-export const isSpecificationPath = (filePath: string): boolean =>
-  filePath.endsWith(".spec.ts") && !isFixturePath(filePath);
 
 /** Whether a specification sits where its owner keeps authored source. */
 const isAuthoredSpecificationPlacement = (project: WorkspaceProject, filePath: string): boolean =>

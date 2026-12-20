@@ -4,7 +4,7 @@ import { NativePlatformTest } from "../../locations/testing.js";
  *
  * Bound where the policy is decided: the evaluation the workspace's settings
  * and the command's posture produce, and the named-Registry decision that
- * evaluation drives. The withheld and exempted candidates are observed on the
+ * evaluation drives. The withheld and excepted candidates are observed on the
  * typed evidence the resolution carries, not on a rendered document.
  */
 
@@ -48,9 +48,9 @@ import { ReleaseAgePosture, type ReleaseAgePostureValue } from "../release-age-p
 
 export const specification = defineSpecification({
   requirement: "source-resolution/minimum-release-age-withholds-unaged-releases",
-  title: "Resolution withholds a release that has not aged, unless it is exempt",
+  title: "Resolution withholds a release that has not aged, unless it has an exception",
   statement:
-    "All release-age evaluations in one prepared candidate, including its child plans, shall use one cutoff. A previously accepted release admitted by the request may remain selected while it ages under the same publisher binding and shall never be reported as its own holdback. A Registry Pack exclusion applies to the members resolved through that Pack. A resolution shall never let an exemption or a previously accepted version admit a release that its version request — `*` when absent — would not select, when it selects a release without an explicit version request it shall withhold a candidate that has not reached the configured minimum release age unless that candidate's identity matches a declared exemption, and every withheld and every exempted candidate shall be reported with its eligibility time and, when exempted, its exemption cause and scope.",
+    "All release-age evaluations in one prepared candidate, including its child plans, shall use one cutoff. A previously accepted release admitted by the request may remain selected while it ages under the same publisher binding and shall never be reported as its own holdback. A Registry Pack exclusion applies to the members resolved through that Pack. A resolution shall never let an exception or a previously accepted version admit a release that its version request — `*` when absent — would not select, when it selects a release without an explicit version request it shall withhold a candidate that has not reached the configured minimum release age unless that candidate's identity matches a declared exception, and every withheld and every excepted candidate shall be reported with its eligibility time and, when excepted, its exception cause and scope.",
   class: "functional",
   role: "experience",
   goals: ["workspace-intent-fidelity", "trustworthy-distribution"],
@@ -246,52 +246,52 @@ const PRERELEASE_LED: ReadonlyArray<Release> = [
 ];
 
 /**
- * Each row states one exemption input and the cause and scope the exempted
+ * Each row states one exception input and the cause and scope the excepted
  * candidate is reported with. The precedence the table encodes is: a declared
  * exclusion outranks the one-shot posture, and both outrank the hold.
  */
-interface ExemptRow {
-  readonly exemption: string;
+interface ExceptionRow {
+  readonly exception: string;
   readonly scenario: Scenario;
   readonly bypassCause: string;
-  readonly exemptionScope?: string;
+  readonly exceptionScope?: string;
 }
 
-const exemptRows: ReadonlyArray<ExemptRow> = [
+const exceptionRows: ReadonlyArray<ExceptionRow> = [
   {
-    exemption: "an exact project exclusion",
+    exception: "an exact project exclusion",
     scenario: { settings: { minimumReleaseAgeExclude: [FQN] } },
     bypassCause: "exclude",
-    exemptionScope: "project",
+    exceptionScope: "project",
   },
   {
-    exemption: "an owner/type project exclusion pattern",
+    exception: "an owner/type project exclusion pattern",
     scenario: { settings: { minimumReleaseAgeExclude: [`${OWNER}/skills/*`] } },
     bypassCause: "exclude",
-    exemptionScope: "project",
+    exceptionScope: "project",
   },
   {
-    exemption: "an owner project exclusion pattern",
+    exception: "an owner project exclusion pattern",
     scenario: { settings: { minimumReleaseAgeExclude: [`${OWNER}/*`] } },
     bypassCause: "exclude",
-    exemptionScope: "project",
+    exceptionScope: "project",
   },
   {
-    exemption: "a user exclusion the project does not override",
+    exception: "a user exclusion the project does not override",
     scenario: { userSettings: { minimumReleaseAgeExclude: [FQN] } },
     bypassCause: "exclude",
-    exemptionScope: "user",
+    exceptionScope: "user",
   },
   {
-    exemption: "the one-shot override",
+    exception: "the one-shot override",
     scenario: { posture: "ignore" },
     bypassCause: "ignore-flag",
   },
   {
-    exemption: "an exclusion outranking the one-shot override",
+    exception: "an exclusion outranking the one-shot override",
     scenario: { settings: { minimumReleaseAgeExclude: [FQN] }, posture: "ignore" },
     bypassCause: "exclude",
-    exemptionScope: "project",
+    exceptionScope: "project",
   },
 ];
 
@@ -338,31 +338,31 @@ describe("Minimum release age", () => {
     }),
   );
 
-  it.effect.each(exemptRows)(
-    "takes an unaged candidate exempted by $exemption",
-    ({ scenario, bypassCause, exemptionScope }) =>
+  it.effect.each(exceptionRows)(
+    "takes an unaged candidate excepted by $exception",
+    ({ scenario, bypassCause, exceptionScope }) =>
       Effect.gen(function* () {
         const { decision } = yield* decide(justPublished, scenario);
 
-        expect(decision.kind).toBe("exempted");
-        if (decision.kind !== "exempted") return;
+        expect(decision.kind).toBe("excepted");
+        if (decision.kind !== "excepted") return;
         expect(decision.version).toBe("1.0.0");
         expect(decision.bypassed.version).toBe("1.0.0");
-        expect(decision.exemption).toEqual({
+        expect(decision.exception).toEqual({
           bypassCause,
-          ...(exemptionScope === undefined ? {} : { exemptionScope }),
+          ...(exceptionScope === undefined ? {} : { exceptionScope }),
         });
       }),
   );
 
-  it.effect("reports the eligibility time of every exempted candidate", () =>
+  it.effect("reports the eligibility time of every excepted candidate", () =>
     Effect.gen(function* () {
       const { decision, releaseAgeEvaluation } = yield* decide(justPublished, {
         posture: "ignore",
       });
 
-      expect(decision.kind).toBe("exempted");
-      if (decision.kind !== "exempted") return;
+      expect(decision.kind).toBe("excepted");
+      if (decision.kind !== "excepted") return;
       expect(decision.bypassed.minimumReleaseAgeSeconds).toBe(DEFAULT_WINDOW_SECONDS);
       expect(Date.parse(decision.bypassed.eligibleAt)).toBe(
         Date.parse(decision.bypassed.publishedAt) + DEFAULT_WINDOW_SECONDS * 1_000,
@@ -398,7 +398,7 @@ describe("Minimum release age", () => {
     }),
   );
 
-  it.effect("does not exempt an identity no declared pattern matches", () =>
+  it.effect("grants no exception to an identity no declared pattern matches", () =>
     Effect.gen(function* () {
       const { decision } = yield* decide(justPublished, {
         settings: { minimumReleaseAgeExclude: ["@other/*", `${OWNER}/rules/*`] },
@@ -466,7 +466,7 @@ describe("Minimum release age", () => {
     }),
   );
 
-  it.effect("lets no exemption admit a release outside the request", () =>
+  it.effect("lets no exception admit a release outside the request", () =>
     Effect.gen(function* () {
       const releases: ReadonlyArray<Release> = [
         { version: "1.0.0", ageDays: 3 },
@@ -479,7 +479,7 @@ describe("Minimum release age", () => {
       const unconstrained = yield* decideRequest({ releases, scenario });
 
       expect(ranged).toMatchObject({ kind: "selected", version: "1.0.0" });
-      expect(unconstrained).toMatchObject({ kind: "exempted", version: "2.0.0" });
+      expect(unconstrained).toMatchObject({ kind: "excepted", version: "2.0.0" });
     }),
   );
 

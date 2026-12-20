@@ -1,6 +1,6 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { createCliRunner, createTempDir } from "@agentxm/client-e2e-utils";
+import { createCliRunner, createTempDir } from "@agentxm/e2e-utils";
 import { withWireContracts } from "./wire-contracts.js";
 
 const builtArtifact = new URL("../../../cli/dist/src/main.js", import.meta.url);

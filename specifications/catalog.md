@@ -771,7 +771,7 @@ People and agents can understand invalid workspace state and recover it through 
 
 - Requirement: `cli/withheld-releases-name-recovery-from-the-emitting-command`
 - Owner: `cli`
-- Statement: When a command holds, refuses, or explicitly allows an otherwise-too-young release under the minimum release age, its diagnostic shall state that observable outcome before the policy mechanism, preserve the release and timing evidence, name recovery routes reachable from the emitting command when action is required, and avoid naming any command the operator did not run. Machine and detailed output shall retain each exemption evaluation. Ordinary output shall announce only a proposed new release in preview or a newly accepted release after a surviving commit, including releases supplied through Packs. It shall mark the affected plan or result rows and summarize distinct releases together only when the outcome, exception, scope, age window and displayed UTC eligibility minute agree. It shall identify the releases explicitly when the markers alone cannot identify them, including before confirmation. A one-time override shall name --ignore-release-age. Routine holdbacks shall be informational.
+- Statement: When a command holds, refuses, or explicitly allows an otherwise-too-young release under the minimum release age, its diagnostic shall state that observable outcome before the policy mechanism, preserve the release and timing evidence, name recovery routes reachable from the emitting command when action is required, and avoid naming any command the operator did not run. Machine and detailed output shall retain each exception evaluation. Ordinary output shall announce only a proposed new release in preview or a newly accepted release after a surviving commit, including releases supplied through Packs. It shall mark the affected plan or result rows and summarize distinct releases together only when the outcome, exception, scope, age window and displayed UTC eligibility minute agree. It shall identify the releases explicitly when the markers alone cannot identify them, including before confirmation. A one-time override shall name --ignore-release-age. Routine holdbacks shall be informational.
 - Class: functional
 - Role: experience
 - Product goals: `actionable-diagnostics`
@@ -919,7 +919,7 @@ People and agents can understand invalid workspace state and recover it through 
 
 - Requirement: `cli/interactions-retain-context-and-disposition`
 - Owner: `cli`
-- Statement: AXM shall preserve review and required-action context, including proposed admissions under release-age exemptions, before interaction controls, append each accepted answer or cancellation and each wait's truthful disposition, and keep input and foreground ownership exclusive while other observed work advances or settles. When a multi-select is cancelled, AXM shall replace its controls, hints and validation messages with one muted line naming the question and stating that it was cancelled. In a migration review AXM shall mark the focused action with a pointer and a color accent when enabled, and show its full extension name whenever space permits alongside the heading, detail and keys. In normal interactive installs, AXM shall separate discovery, selection, review and outcome with one blank line between groups, keep keyboard hints beside their prompt, and align destination paths beneath the install summary.
+- Statement: AXM shall preserve review and required-action context, including proposed admissions under release-age exceptions, before interaction controls, append each accepted answer or cancellation and each wait's truthful disposition, and keep input and foreground ownership exclusive while other observed work advances or settles. When a multi-select is cancelled, AXM shall replace its controls, hints and validation messages with one muted line naming the question and stating that it was cancelled. In a migration review AXM shall mark the focused action with a pointer and a color accent when enabled, and show its full extension name whenever space permits alongside the heading, detail and keys. In normal interactive installs, AXM shall separate discovery, selection, review and outcome with one blank line between groups, keep keyboard hints beside their prompt, and align destination paths beneath the install summary.
 - Class: human-factors
 - Role: experience
 - Product goals: `actionable-diagnostics`, `safe-repetition`
@@ -1211,7 +1211,7 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 
 - Requirement: `cli/demote/replaces-workspace-source-with-selected-source`
 - Owner: `workspace-features`
-- Statement: When a person demotes a workspace-authored extension to a valid external source, AXM shall replace workspace source authority with that source and its content, selecting within the effective constraint the replacement's range and every Pack that requires the extension intersect, while preserving the configured activation state and reporting any release-age exemption that admits the replacement, and shall refuse a workspace replacement source, a target that is not workspace authored, or a replacement whose effective constraint admits no version.
+- Statement: When a person demotes a workspace-authored extension to a valid external source, AXM shall replace workspace source authority with that source and its content, selecting within the effective constraint the replacement's range and every Pack that requires the extension intersect, while preserving the configured activation state and reporting any release-age exception that admits the replacement, and shall refuse a workspace replacement source, a target that is not workspace authored, or a replacement whose effective constraint admits no version.
 - Class: functional
 - Role: experience
 - Product goals: `authoring-and-creation`, `workspace-intent-fidelity`
@@ -2167,7 +2167,7 @@ People and agents can find, install, update, and remove reusable extensions acro
 
 - Requirement: `cli/update/advances-resolution-within-intent`
 - Owner: `workspace-features`
-- Statement: Update of a desired Registry extension shall advance its accepted resolution and realized content to the newest version within its effective constraint — the intersection of its durable direct constraint with the range of every Pack that requires it — without changing axm.json or any other extension, shall be a no-op when already current, and when that intersection admits no version shall change nothing and report a conflict naming every contributor. Every type-group spelling of update shall be the root sweep narrowed to one type, so a range never selects a yanked release, a release under the minimum age is taken only under a declared exemption or the one-shot override and is otherwise reported as held, an exemption on an already accepted release remains an evaluation even when another member of its Pack advances, an unchanged resolution leaves missing or edited content untouched, and an entry pinned to a Git tag or commit is held unchanged while a newer tag is reported, while an entry that follows a Git branch is a no-op that acquires nothing while it is current and its branch has not moved, and advances to the commit the branch moved to once it moves. A bare declaration, one qualified by the configured Registry it binds to, and one qualified by another alias of the same endpoint shall advance identically and keep the author's spelling, while a binding that moves to another Registry endpoint between planning and apply shall commit nothing.
+- Statement: Update of a desired Registry extension shall advance its accepted resolution and realized content to the newest version within its effective constraint — the intersection of its durable direct constraint with the range of every Pack that requires it — without changing axm.json or any other extension, shall be a no-op when already current, and when that intersection admits no version shall change nothing and report a conflict naming every contributor. Every type-group spelling of update shall be the root sweep narrowed to one type, so a range never selects a yanked release, a release under the minimum age is taken only under a declared exception or the one-shot override and is otherwise reported as held, an exception on an already accepted release remains an evaluation even when another member of its Pack advances, an unchanged resolution leaves missing or edited content untouched, and an entry pinned to a Git tag or commit is held unchanged while a newer tag is reported, while an entry that follows a Git branch is a no-op that acquires nothing while it is current and its branch has not moved, and advances to the commit the branch moved to once it moves. A bare declaration, one qualified by the configured Registry it binds to, and one qualified by another alias of the same endpoint shall advance identically and keep the author's spelling, while a binding that moves to another Registry endpoint between planning and apply shall commit nothing.
 - Class: functional
 - Role: experience
 - Product goals: `extension-adoption`, `workspace-intent-fidelity`, `safe-repetition`
@@ -3156,7 +3156,7 @@ AXM works on every supported operating system, runtime, shell, and filesystem.
 - Methods: example
 - Supersedes: `system/installability/posix-installer-retries-release-downloads`
 - Limitation: The fixture exercises the curl-backed installer on macOS/Linux; the wget fallback shares the shell retry loop but is not separately run. Retires when: Exercise the wget fallback with the same controlled response sequence.
-- Limitation: The PowerShell installer's retry loop is not executed by these examples, which run only the shell installer; its conformance is unverified. Retires when: Exercise the PowerShell installer on Windows with the same controlled response sequence.
+- Limitation: These examples run only the shell installer. The PowerShell installer has been parsed and run by hand under PowerShell 7 on Linux against the same response sequences, where it retried and stopped after three attempts as the shell installer does and then halted at the version probe, which cannot start a Windows executable there. No repeatable example executes it, and it has not run on a Windows host or under Windows PowerShell 5.1. Retires when: Exercise the PowerShell installer on Windows, through a completed installation, with the same controlled response sequence in a repeatable example.
 - Source: [`apps/cli-e2e/src/installers/native-installers-retry-release-downloads.spec.ts`](../apps/cli-e2e/src/installers/native-installers-retry-release-downloads.spec.ts)
 
 ##### AXM installs through its supported channels with integrity verification
@@ -4831,7 +4831,7 @@ Publishing and acquiring extensions preserves integrity, provenance, and immutab
 - Boundary: process; selection: per-change
 - Boundary rationale: The actual shell installer downloads checksum-valid artifact bytes and a manifest whose other entry is not a digest; its exit status, diagnostic, and filesystem readback establish whether installation was refused.
 - Methods: example
-- Limitation: The PowerShell installer's manifest validation is not executed by these examples, which run only the shell installer; its conformance is unverified. Retires when: Exercise the PowerShell installer on Windows with the same malformed manifest.
+- Limitation: These examples run only the shell installer. The PowerShell installer has been parsed and run by hand under PowerShell 7 on Linux against well-formed, CRLF, malformed, duplicate-entry, and missing-entry manifests, where it accepted and refused the same manifests as the shell installer; an accepted manifest then halted at the version probe, which cannot start a Windows executable there. No repeatable example executes it, and it has not run on a Windows host or under Windows PowerShell 5.1. Retires when: Exercise the PowerShell installer on Windows with the same malformed manifest in a repeatable example.
 - Source: [`apps/cli-e2e/src/installers/native-installers-refuse-malformed-checksum-manifests.spec.ts`](../apps/cli-e2e/src/installers/native-installers-refuse-malformed-checksum-manifests.spec.ts)
 
 #### Constraints
@@ -5140,7 +5140,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Additional evidence: process via [`apps/cli-e2e/src/root-install.e2e.test.ts`](../apps/cli-e2e/src/root-install.e2e.test.ts) — Runs the real CLI process against the built artifact, proving argv parsing, registry acquisition, exit codes, and on-disk workspace state that in-memory execution cannot observe.
 - Source: [`packages/core/workspace-features/src/lifecycle/install/records-direct-intent.spec.ts`](../packages/core/workspace-features/src/lifecycle/install/records-direct-intent.spec.ts)
 
-##### An unversioned source does not grant an explicit-version exemption
+##### An unversioned source does not grant an explicit-version exception
 
 - Requirement: `cli/install/unversioned-sources-follow-release-age`
 - Owner: `workspace-features`
@@ -5700,7 +5700,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 
 - Requirement: `cli/policy-overrides-reach-every-blocked-command`
 - Owner: `cli`
-- Statement: Every command whose outcome the minimum release age can change shall accept --ignore-release-age; that flag shall carry the same one-shot meaning on every command that accepts it and a newly accepted release shall identify the one-shot exemption in the operation result; and no other flag shall grant that bypass.
+- Statement: Every command whose outcome the minimum release age can change shall accept --ignore-release-age; that flag shall carry the same one-shot meaning on every command that accepts it and a newly accepted release shall identify the one-shot exception in the operation result; and no other flag shall grant that bypass.
 - Class: functional
 - Role: experience
 - Product goals: `workspace-intent-fidelity`, `actionable-diagnostics`
@@ -6244,11 +6244,11 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Methods: example
 - Source: [`packages/core/extension-content/src/lint/acquired-skills-have-management-checks.spec.ts`](../packages/core/extension-content/src/lint/acquired-skills-have-management-checks.spec.ts)
 
-##### Resolution withholds a release that has not aged, unless it is exempt
+##### Resolution withholds a release that has not aged, unless it has an exception
 
 - Requirement: `source-resolution/minimum-release-age-withholds-unaged-releases`
 - Owner: `workspace-kernel`
-- Statement: All release-age evaluations in one prepared candidate, including its child plans, shall use one cutoff. A previously accepted release admitted by the request may remain selected while it ages under the same publisher binding and shall never be reported as its own holdback. A Registry Pack exclusion applies to the members resolved through that Pack. A resolution shall never let an exemption or a previously accepted version admit a release that its version request — `*` when absent — would not select, when it selects a release without an explicit version request it shall withhold a candidate that has not reached the configured minimum release age unless that candidate's identity matches a declared exemption, and every withheld and every exempted candidate shall be reported with its eligibility time and, when exempted, its exemption cause and scope.
+- Statement: All release-age evaluations in one prepared candidate, including its child plans, shall use one cutoff. A previously accepted release admitted by the request may remain selected while it ages under the same publisher binding and shall never be reported as its own holdback. A Registry Pack exclusion applies to the members resolved through that Pack. A resolution shall never let an exception or a previously accepted version admit a release that its version request — `*` when absent — would not select, when it selects a release without an explicit version request it shall withhold a candidate that has not reached the configured minimum release age unless that candidate's identity matches a declared exception, and every withheld and every excepted candidate shall be reported with its eligibility time and, when excepted, its exception cause and scope.
 - Class: functional
 - Role: experience
 - Product goals: `workspace-intent-fidelity`, `trustworthy-distribution`
@@ -8899,7 +8899,7 @@ Changes and releases land through the governed repository process with required 
 
 - Requirement: `system/process/releases-publish-through-canonical-workflow`
 - Owner: `axm`
-- Statement: Release artifacts shall be published only by the canonical publish.yml workflow, automatically after successful exact merged-revision CI or through its explicit recovery, current-main preview, and exact branch-preview modes, and no other workflow shall publish release artifacts.
+- Statement: Release artifacts shall be published only by the canonical publish.yml workflow, automatically after a successful dispatched release-verification CI run for the exact merged revision or through its explicit recovery, current-main preview, and exact branch-preview modes, and no other workflow shall publish release artifacts.
 - Class: process
 - Role: supporting
 - Product goals: `dependable-change-process`, `trustworthy-distribution`

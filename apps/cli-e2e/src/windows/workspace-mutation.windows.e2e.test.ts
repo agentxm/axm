@@ -1,7 +1,7 @@
 import "../cli-commands/subagents/implementations.e2e.js";
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
-import { withoutLocalGitEnvironment, createTempDir } from "@agentxm/client-e2e-utils";
+import { withoutLocalGitEnvironment, createTempDir } from "@agentxm/e2e-utils";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 import YAML from "yaml";

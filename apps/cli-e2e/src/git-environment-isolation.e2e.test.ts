@@ -3,7 +3,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, it } from "vitest";
-import { withoutLocalGitEnvironment } from "@agentxm/client-e2e-utils";
+import { withoutLocalGitEnvironment } from "@agentxm/e2e-utils";
 import { makeEnvironmentProcessFixture } from "./test-support/environment-process-fixture.js";
 
 it("installs a Git source under an inherited hook environment without modifying the caller repository", async () => {

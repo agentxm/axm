@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { createTempDir, runCommand, isolatedCliEnvironment } from "@agentxm/client-e2e-utils";
+import { createTempDir, runCommand, isolatedCliEnvironment } from "@agentxm/e2e-utils";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import { runInTestScope } from "./test-support/fixture-process.js";
 import { Keys } from "@agentxm/test-support/key-steps";

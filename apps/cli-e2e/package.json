@@ -1,5 +1,5 @@
 {
-  "name": "@agentxm/client-e2e",
+  "name": "@agentxm/cli-e2e",
   "version": "0.0.1",
   "private": true,
   "description": "Distribution E2E tests for the axm CLI",
@@ -8,7 +8,7 @@
     "includedScripts": []
   },
   "devDependencies": {
-    "@agentxm/client-e2e-utils": "workspace:*",
+    "@agentxm/e2e-utils": "workspace:*",
     "@agentxm/specification-metadata": "workspace:^",
     "@agentxm/test-reporting": "workspace:*",
     "@agentxm/test-support": "workspace:*",

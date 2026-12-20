@@ -41,7 +41,7 @@ const resolveArtifactPath = (artifactPath: string | URL): string =>
  *
  * @example
  * ```ts
- * import { isolatedCliEnvironment } from "@agentxm/client-e2e-utils";
+ * import { isolatedCliEnvironment } from "@agentxm/e2e-utils";
  * const env = isolatedCliEnvironment({ HOME: "/tmp/fixture" });
  * ```
  */
@@ -78,7 +78,7 @@ export const isolatedCliEnvironment = (env: RunCliOptions["env"] = {}) => {
  *
  * @example
  * ```ts
- * import { runCommand } from "@agentxm/client-e2e-utils";
+ * import { runCommand } from "@agentxm/e2e-utils";
  * const { exitCode, stdout } = await runCommand(process.execPath, ["--version"]);
  * ```
  */
@@ -119,7 +119,7 @@ export const runCommand = async (
  *
  * @example
  * ```ts
- * import { createCliRunner } from "@agentxm/client-e2e-utils";
+ * import { createCliRunner } from "@agentxm/e2e-utils";
  * const run = createCliRunner("./apps/cli/dist/src/main.js");
  * await run(["--help"]);
  * ```
@@ -175,7 +175,7 @@ export const createCliRunner = (artifactPath: string | URL) => {
  *
  * @example
  * ```ts
- * import { createBinaryRunner } from "@agentxm/client-e2e-utils";
+ * import { createBinaryRunner } from "@agentxm/e2e-utils";
  * const run = createBinaryRunner(process.execPath);
  * await run(["--version"], { exactOutput: true });
  * ```

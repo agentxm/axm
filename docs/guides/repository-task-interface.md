@@ -319,10 +319,11 @@ explicit current-main bootstrap or an exact branch-head preview after successful
 CI.
 
 `axm:distribute-release -- <version> <tag> <sha> [--preflight]` owns artifact,
-fixed-cohort npm and Homebrew publication. It depends on cohort builds,
-validates the release asset set and the exact npm cohort's deterministic packs,
-checks mutable owners before publication, verifies immutable reuse and readback,
-and reports superseded candidates explicitly.
+fixed-cohort npm and Homebrew publication. It depends on the workspace builds
+the project graph derives through `^build`, validates the release asset set
+and the exact npm cohort's deterministic packs, checks mutable owners before
+publication, verifies immutable reuse and readback, and reports superseded
+candidates explicitly.
 It preflights the complete cohort before the first write, submits each confirmed
 absent immutable coordinate once, and observes pending npm and Homebrew state
 concurrently under bounded total deadlines. Terminal authorization, metadata,
@@ -548,7 +549,11 @@ every hosted job.
 runs in all three; the hosted `extension-lint` job additionally runs it when
 the classifier selects it. Classifier-selected host jobs for workflow security,
 the specification verdict, documentation patch integrity, and native platforms
-have no local-gate counterpart. Changing a cell changes `package.json` or
+have no local-gate counterpart. The hosted `documentation` job also runs the
+two `axm:test` files that hold Markdown to the command surface and the
+specification corpus, with the prerequisites `axm:test` owns, because a
+documentation-only change selects no source verification; locally they run
+with the rest of `axm:test`. Changing a cell changes `package.json` or
 [CI](../../.github/workflows/ci.yml) and this table together.
 
 ## Entrypoints and host adapters
@@ -556,14 +561,14 @@ have no local-gate counterpart. Changing a cell changes `package.json` or
 Root scripts are limited to same-intent aliases, bounded composites, bootstrap
 launchers, and host adapters. These boundaries are intentional:
 
-| Boundary                                                      | Reason                                                                                                                          |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `axm` and `axm:local`                                         | Launch the source CLI, optionally against an external workspace                                                                 |
-| `classify:ci`, `resolve:release-source`                       | Run before workspace dependencies exist; their host jobs lower `verifyDepsBeforeRun` to `warn` only for these source-only tasks |
-| `test:spec`                                                   | Resolve an exact subject, then invoke the target that owns the evidence                                                         |
-| `ci:workspace:report` through `scripts/with-allure-report.sh` | Generate evidence even when the preceding gate fails; an Nx dependent would be skipped                                          |
-| `verify:integration`                                          | Verify the exact Git candidate and remote base before updating main                                                             |
-| release workflow platform steps                               | Hold credentials, GitHub release state, and platform matrices outside Nx                                                        |
+| Boundary                                                        | Reason                                                                                                                          |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `axm` and `axm:local`                                           | Launch the source CLI, optionally against an external workspace                                                                 |
+| `classify:ci`, `resolve:release-source`, `check:commit-history` | Run before workspace dependencies exist; their host jobs lower `verifyDepsBeforeRun` to `warn` only for these source-only tasks |
+| `test:spec`                                                     | Resolve an exact subject, then invoke the target that owns the evidence                                                         |
+| `ci:workspace:report` through `scripts/with-allure-report.sh`   | Generate evidence even when the preceding gate fails; an Nx dependent would be skipped                                          |
+| `verify:integration`                                            | Verify the exact Git candidate and remote base before updating main                                                             |
+| release workflow platform steps                                 | Hold credentials, GitHub release state, and platform matrices outside Nx                                                        |
 
 Automation invokes targets directly unless it needs one of these host
 semantics. Direct Vitest, TypeScript, ESLint, Prettier, or Bun invocation is not

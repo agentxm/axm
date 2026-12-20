@@ -168,7 +168,7 @@ describe("Recorded Registry update assessment", () => {
     },
   );
 
-  it.effect("shares the configured exemption of a Registry Pack with its member", () =>
+  it.effect("shares the configured exception of a Registry Pack with its member", () =>
     Effect.gen(function* () {
       const owner = decodeHandleSync("@acme");
       const endpoint = decodeRegistryEndpointSync(inspectionRegistryUrl);
@@ -221,7 +221,7 @@ describe("Recorded Registry update assessment", () => {
           assessment: {
             state: "available",
             selectedVersion: "1.1.0",
-            exemption: { bypassCause: "exclude", exemptionScope: "project", version: "1.1.0" },
+            exception: { bypassCause: "exclude", exceptionScope: "project", version: "1.1.0" },
           },
         },
       ]);

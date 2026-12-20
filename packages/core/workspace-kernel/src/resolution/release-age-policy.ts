@@ -8,7 +8,7 @@ import type { ExtensionFqnParts } from "@agentxm/extension-model/unstable/extens
 import type {
   ReleaseAgeEvaluation,
   ReleaseAgeEvidence,
-  ReleaseAgeExemption,
+  ReleaseAgeException,
 } from "@agentxm/extension-model/unstable/extensions/release-age";
 import type { NamedRegistryResolution } from "@agentxm/extension-model/unstable/sources/source-host-provider";
 import type { VersionEntry } from "@agentxm/registry-protocol/unstable/registry/schema";
@@ -33,19 +33,19 @@ import { ExtensionResolutionFailed } from "./errors.js";
 export type HeldReleasePolicy = "preserve-or-block" | "continue";
 
 /**
- * Return the granted or matching release-age exemption, or undefined when the age policy still
+ * Return the granted or matching release-age exception, or undefined when the age policy still
  * applies.
  */
-export const releaseAgeExemptionForIdentity = (
+export const releaseAgeExceptionForIdentity = (
   evaluation: ReleaseAgeEvaluation,
   identity: ExtensionFqnParts,
-): ReleaseAgeExemption | undefined => {
-  if (evaluation.grantedExemption !== undefined) return evaluation.grantedExemption;
+): ReleaseAgeException | undefined => {
+  if (evaluation.grantedException !== undefined) return evaluation.grantedException;
   const excluded = evaluation.exclude?.find(({ pattern }) =>
     matchesReleaseAgeExcludePattern(pattern, identity),
   );
   if (excluded !== undefined) {
-    return { bypassCause: "exclude", exemptionScope: excluded.scope };
+    return { bypassCause: "exclude", exceptionScope: excluded.scope };
   }
   return evaluation.mode === "ignore" ? { bypassCause: "ignore-flag" } : undefined;
 };
@@ -55,9 +55,9 @@ export const evaluationForPackMembers = (
   evaluation: ReleaseAgeEvaluation,
   pack: ExtensionFqnParts,
 ): ReleaseAgeEvaluation => {
-  const exemption = releaseAgeExemptionForIdentity(evaluation, pack);
-  return exemption?.bypassCause === "exclude"
-    ? { ...evaluation, grantedExemption: exemption }
+  const exception = releaseAgeExceptionForIdentity(evaluation, pack);
+  return exception?.bypassCause === "exclude"
+    ? { ...evaluation, grantedException: exception }
     : evaluation;
 };
 
@@ -73,7 +73,7 @@ export const evaluationForDesiredNode = (
     const pack = parseExtensionFqnParts(origin.pack.fqn);
     if (pack === undefined) return evaluation;
     inherited = evaluationForPackMembers(evaluation, pack);
-    if (inherited.grantedExemption === undefined) return evaluation;
+    if (inherited.grantedException === undefined) return evaluation;
   }
   return inherited;
 };
@@ -108,16 +108,16 @@ export const releaseAgeRecord = (
 /**
  * The holdback and bypass records one selection carries: a newer release
  * the policy held back while an eligible one was selected, or the unaged
- * release an exemption let in.
+ * release an exception let in.
  */
 export const releaseAgeRecords = (
   subject: ReleaseAgeRecordSubject,
-  selection: Extract<NamedRegistryResolution, { readonly kind: "selected" | "exempted" }>,
+  selection: Extract<NamedRegistryResolution, { readonly kind: "selected" | "excepted" }>,
 ): {
   readonly holdbacks: ReadonlyArray<ReleaseAgeHoldbackRecord>;
   readonly bypasses: ReadonlyArray<ReleaseAgeBypassRecord>;
 } =>
-  selection.kind === "exempted"
+  selection.kind === "excepted"
     ? {
         holdbacks: [],
         bypasses: [
@@ -125,7 +125,7 @@ export const releaseAgeRecords = (
             ...releaseAgeRecord(subject, selection.bypassed, selection.ref.version),
             packageKey: retainedPackageKeyForRef(selection.ref),
             proposedBy: [],
-            ...selection.exemption,
+            ...selection.exception,
           },
         ],
       }
@@ -147,7 +147,7 @@ const releaseAgeRecordKey = (record: ReleaseAgeRecord): string =>
     record.requestedRange ?? "",
     "bypassCause" in record ? record.packageKey : "",
     "bypassCause" in record ? record.bypassCause : "",
-    "exemptionScope" in record ? record.exemptionScope : "",
+    "exceptionScope" in record ? record.exceptionScope : "",
   ].join("\u0000");
 
 /** Deduplicate and order operation evidence independently from concurrent resolution order. */

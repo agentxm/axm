@@ -96,7 +96,7 @@ const program = Effect.gen(function* () {
       fs.mkdirSync(invocation, { recursive: true });
       fs.writeFileSync(
         path.join(invocation, "host-before.json"),
-        `${JSON.stringify(hostResourceSnapshot(invocation), null, 2)}\n`,
+        `${JSON.stringify(yield* hostResourceSnapshot(invocation), null, 2)}\n`,
       );
       const observed = yield* runObservedProcess({
         executable: binary,
@@ -119,7 +119,7 @@ const program = Effect.gen(function* () {
       const { durationMs, peakRssBytes, exitCode } = observed;
       fs.writeFileSync(
         path.join(invocation, "host-after.json"),
-        `${JSON.stringify(hostResourceSnapshot(invocation), null, 2)}\n`,
+        `${JSON.stringify(yield* hostResourceSnapshot(invocation), null, 2)}\n`,
       );
       fs.writeFileSync(
         path.join(invocation, "result.json"),

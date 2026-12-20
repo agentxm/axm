@@ -4,7 +4,7 @@ import {
   transferObserved,
   transferSchedule,
 } from "../../src/test-support/lab/observations.js";
-import { startHttpRegistry } from "@agentxm/client-e2e-utils/http-registry";
+import { startHttpRegistry } from "@agentxm/e2e-utils/http-registry";
 import { acquireWorkspaceTransition } from "@agentxm/workspace-kernel/settlement";
 import { WorkspaceTransactionScopeLive } from "@agentxm/workspace-kernel/settlement/live";
 import { NativeEntryRemovalLive } from "@agentxm/workspace-kernel/locations/live";

@@ -1,3 +1,19 @@
+## 0.57.1 (2026-12-20)
+
+### 🚀 Features
+
+- Registry discovery without a type filter now covers every extension type on file and HTTP registries. Newly created skills, subagents, and packs start at version 0.1.0, matching every other extension type. Recovery links for publishing follow the selected registry. ([f625dcf1c](https://github.com/agentxm/axm/commit/f625dcf1c))
+- Machine output names a release-age exception with one word. In `releaseAgeBypasses` entries, `exemptionScope` is now `exceptionScope`. In `axm list --outdated`, `assessment.exemption` is now `assessment.exception`, and its scope field is `exceptionScope`. The machine-output schema definition is titled "Release Age Exception". JSON and NDJSON consumers that read the old field names need to read the new ones. ([4f5b9eccd](https://github.com/agentxm/axm/commit/4f5b9eccd))
+- `axm publish` warns when a package's root CHANGELOG.md has no entry for the version being published, or when the archive selection leaves the file out, and names the step that fixes it. `axm fork` no longer copies the source's root CHANGELOG.md and says so. After an applied update, `axm update` names the versions with changelog entries and the installed CHANGELOG.md path under each updated row, and machine output carries the same facts in an optional `changelog` field on unit and pack member artifacts. Update rows for every kind now report `previousVersion`. The `@agentxm/extension-content/changelog` export parses changelog entry headings. ([9d907165d](https://github.com/agentxm/axm/commit/9d907165d))
+
+### 🩹 Fixes
+
+- The shell and PowerShell installers retry a failed release asset download up to three times and refuse a checksum manifest that contains any malformed entry. The PowerShell installer now accepts exactly the manifests the shell installer accepts: it refuses uppercase digests, artifact names that differ only in case, a byte-order mark, and line endings other than LF or CRLF. ([4f5b9eccd](https://github.com/agentxm/axm/commit/4f5b9eccd))
+
+### ❤️ Thank You
+
+- Craig Smitham
+
 ## 0.57.0 (2026-12-19)
 
 ### ⚠️ Breaking Changes

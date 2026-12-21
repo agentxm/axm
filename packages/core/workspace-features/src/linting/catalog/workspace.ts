@@ -52,7 +52,7 @@ import { axmSkillDeclaredRule } from "./workspace/axm-skill-declared.js";
 import { axmSkillCompatibleRule } from "./workspace/axm-skill-compatible.js";
 import { managedFileUnownedRule } from "./workspace/managed-file-unowned.js";
 import { installedButNotConfiguredRule } from "./workspace/installed-but-not-configured.js";
-import { authoredPackageDeclaredRule } from "./workspace/authored-package-declared.js";
+import { authoredExtensionDeclaredRule } from "./workspace/authored-extension-declared.js";
 import { installRootEntriesRecognizedRule } from "./workspace/install-root-entries-recognized.js";
 import { sourceEndpointsAlignedRule } from "./workspace/source-endpoints-aligned.js";
 import { exposedAxmSkillCompatibleRule } from "./workspace/exposed-axm-skill-compatible.js";
@@ -128,7 +128,7 @@ export const workspaceRules: ReadonlyArray<LintRule<WorkspaceRuleContext, Config
   unknownAxmFenceRule,
   managedFileUnownedRule,
   installedButNotConfiguredRule,
-  authoredPackageDeclaredRule,
+  authoredExtensionDeclaredRule,
   installRootEntriesRecognizedRule,
   projectOutputsNotShadowedRule,
   exposedAxmSkillCompatibleRule,

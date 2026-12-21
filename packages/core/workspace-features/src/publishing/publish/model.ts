@@ -204,7 +204,7 @@ export interface TargetRegistry {
 /** The inputs one publish invocation supplies. */
 export interface PublishRequest {
   readonly from?: string;
-  readonly packageVersion?: string;
+  readonly extensionVersion?: string;
   readonly fileInclude?: ReadonlyArray<string>;
   readonly fileExclude?: ReadonlyArray<string>;
   readonly selectors: ReadonlyArray<string>;
@@ -434,11 +434,11 @@ export const selectEntries = Effect.fn("Publish.selectEntries")(function* (
       category: "usage",
       detail: "--include-path and --exclude-path require --path",
     });
-  if (args.from !== undefined || args.packageVersion !== undefined) {
+  if (args.from !== undefined || args.extensionVersion !== undefined) {
     const selector = args.selectors[0];
     if (
       args.from === undefined ||
-      args.packageVersion === undefined ||
+      args.extensionVersion === undefined ||
       args.selectors.length !== 1 ||
       selector === undefined ||
       hasFilters ||
@@ -447,7 +447,7 @@ export const selectEntries = Effect.fn("Publish.selectEntries")(function* (
       return yield* publishRefused({
         category: "usage",
         detail:
-          "Existing-directory publication requires one skill FQN, --path, and --package-version; selection filters and dependency expansion are not applicable.",
+          "Existing-directory publication requires one skill FQN, --path, and --extension-version; selection filters and dependency expansion are not applicable.",
       });
     }
     if (!path.isAbsolute(args.from))
@@ -463,9 +463,9 @@ export const selectEntries = Effect.fn("Publish.selectEntries")(function* (
       return yield* validation(
         "Existing-directory publication currently requires a skill directory containing SKILL.md.",
       );
-    const version = yield* Schema.decodeUnknownEffect(VersionSchema)(args.packageVersion).pipe(
+    const version = yield* Schema.decodeUnknownEffect(VersionSchema)(args.extensionVersion).pipe(
       Effect.mapError((cause) =>
-        validation("--package-version must be an exact package version.", { cause }),
+        validation("--extension-version must be an exact extension version.", { cause }),
       ),
     );
     const selected: SelectedEntry = {

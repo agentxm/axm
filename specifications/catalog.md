@@ -427,7 +427,7 @@ People and agents can understand invalid workspace state and recover it through 
 
 - Requirement: `cli/lint/reports-undeclared-authored-packages`
 - Owner: `workspace-features`
-- Statement: When a project workspace's standard authoring folder for an extension type holds an extension whose valid manifest matches its path identity and settings hold no declaration for it, enabled or disabled, lint shall report one warning under workspace/authored-package-declared stating its identity, type, authoring path, and manifest version, shall not report that extension under workspace/managed-file-unowned, shall not report a lookalike with a missing, invalid, or mismatched manifest as undeclared, and lint --fix shall not add a declaration.
+- Statement: When a project workspace's standard authoring folder for an extension type holds an extension whose valid manifest matches its path identity and settings hold no declaration for it, enabled or disabled, lint shall report one warning under workspace/authored-extension-declared stating its identity, type, authoring path, and manifest version, shall not report that extension under workspace/managed-file-unowned, shall not report a lookalike with a missing, invalid, or mismatched manifest as undeclared, and lint --fix shall not add a declaration.
 - Class: functional
 - Role: experience
 - Product goals: `actionable-diagnostics`, `workspace-intent-fidelity`
@@ -2029,7 +2029,7 @@ People and agents can find, install, update, and remove reusable extensions acro
 - Methods: example
 - Source: [`packages/core/workspace-features/src/lifecycle/install/mcp-connections/warns-when-deprecated.spec.ts`](../packages/core/workspace-features/src/lifecycle/install/mcp-connections/warns-when-deprecated.spec.ts)
 
-##### Pack changes distinguish membership edits, package removals and retained extensions
+##### Pack changes distinguish membership edits, extension removals and retained extensions
 
 - Requirement: `cli/pack-operations-name-affected-members`
 - Owner: `cli`
@@ -2060,7 +2060,7 @@ People and agents can find, install, update, and remove reusable extensions acro
 
 - Requirement: `cli/publish/existing-directory-uses-a-separate-envelope`
 - Owner: `workspace-features`
-- Statement: When a creator explicitly supplies an existing skill directory, a fully qualified skill identity, and an exact package version, AXM shall publish the selected unchanged payload under a separate identity/version envelope without requiring an upstream AXM manifest, rewriting metadata, or claiming workspace authorship. Preview shall upload nothing; ordinary configured publication shall retain its authorship policy. The existing authorization, immutable-version, source-state, freshness, and settlement rules shall govern the publication, with source comparisons referring to original payload paths rather than generated envelope paths.
+- Statement: When a creator explicitly supplies an existing skill directory, a fully qualified skill identity, and an exact extension version, AXM shall publish the selected unchanged payload under a separate identity/version envelope without requiring an upstream AXM manifest, rewriting metadata, or claiming workspace authorship. Preview shall upload nothing; ordinary configured publication shall retain its authorship policy. The existing authorization, immutable-version, source-state, freshness, and settlement rules shall govern the publication, with source comparisons referring to original payload paths rather than generated envelope paths.
 - Class: functional
 - Role: experience
 - Product goals: `extension-adoption`, `trustworthy-distribution`, `workspace-intent-fidelity`

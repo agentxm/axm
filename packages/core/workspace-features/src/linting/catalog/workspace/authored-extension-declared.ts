@@ -11,9 +11,9 @@ import {
 } from "@agentxm/workspace-kernel/workspace-state";
 import { EMPTY_LINT_FINDINGS } from "./helpers/empty.js";
 
-const RULE_ID = "workspace/authored-package-declared";
+const RULE_ID = "workspace/authored-extension-declared";
 
-export const authoredPackageDeclaredRule: AdvisoryRule<WorkspaceRuleContext> = {
+export const authoredExtensionDeclaredRule: AdvisoryRule<WorkspaceRuleContext> = {
   id: RULE_ID,
   description:
     "Authored extensions in standard authoring folders are declared in workspace settings.",

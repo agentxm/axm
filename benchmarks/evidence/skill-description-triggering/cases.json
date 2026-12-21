@@ -1,0 +1,530 @@
+{
+  "formatVersion": 1,
+  "expectations": {
+    "must": "The skill is expected to be named. Counts toward recall.",
+    "must-not": "The skill is expected not to be named. Counts toward precision.",
+    "either": "Naming the skill is defensible either way. Not scored for that skill."
+  },
+  "arms": {
+    "before": {
+      "axm": "Manage AXM agent-extension packages and workspace state: skills, subagents, MCP connections, rules, hooks, Knowledge bundles, and packs. Use to inspect ownership or change their content, configuration, projections, composition, distribution, or lifecycle, including renames, setup, and projection repair. Activate before editing managed content. Not for implementing MCP servers or merely using installed extensions.",
+      "agent-extension-engineering": "Routes requests to design, create, revise, review, audit, or remediate agent extensions to focused knowledge guidance: skills and SKILL.md, scoped instructions such as AGENTS.md and CLAUDE.md, rules, knowledge bundles, agent definitions, hooks, MCP connection configuration, and packs. Use for extension craft, design patterns, package READMEs, relationships among extensions, workspace setup, and choosing how to keep shared extensions usable across workspace changes. Not for building agent runtimes, implementing MCP servers, ordinary use of an installed extension, or package management alone."
+    },
+    "after": {
+      "axm": "Manage AXM agent extensions and workspace state: skills, subagents, MCP connections, rules, hooks, Knowledge bundles, and packs. Use to inspect ownership or change their content, configuration, projections, composition, distribution, or lifecycle, including renames, setup, and projection repair. Activate before editing managed content. Not for implementing MCP servers or merely using installed extensions.",
+      "agent-extension-engineering": "Routes requests to design, create, revise, review, audit, or remediate agent extensions to focused knowledge guidance: skills and SKILL.md, scoped instructions such as AGENTS.md and CLAUDE.md, rules, knowledge bundles, agent definitions, hooks, MCP connection configuration, and packs. Use for extension craft, design patterns, extension READMEs, relationships among extensions, workspace setup, and choosing how to keep shared extensions usable across workspace changes. Not for building agent runtimes, implementing MCP servers, ordinary use of an installed extension, or package management alone."
+    },
+    "revised": {
+      "axm": "Manage AXM agent extensions and workspace state: skills, subagents, MCP connections, rules, hooks, Knowledge bundles, and packs. Use to inspect ownership or change their content, configuration, projections, composition, distribution, or lifecycle, including renames, setup, and projection repair. Activate before editing managed content. Not for implementing MCP servers or merely using installed extensions.",
+      "agent-extension-engineering": "Routes requests to design, create, revise, review, audit, or remediate agent extensions to focused knowledge guidance: skills and SKILL.md, scoped instructions such as AGENTS.md and CLAUDE.md, rules, knowledge bundles, agent definitions, hooks, MCP connection configuration, and packs. Use for extension craft, design patterns, extension READMEs, relationships among extensions, workspace setup, deciding where an instruction or reminder for contributors belongs, and choosing how to keep shared extensions usable across workspace changes. Not for building agent runtimes, implementing MCP servers, ordinary use of an installed extension, or package management alone."
+    }
+  },
+  "manifestArms": {
+    "before": {
+      "axm": "Broad, bounded extension management for canonical packages, workspace state, agent projections, composition, installation, distribution, and lifecycle"
+    },
+    "after": {
+      "axm": "Broad, bounded extension management for canonical extensions, workspace state, agent projections, composition, installation, distribution, and lifecycle"
+    }
+  },
+  "distractors": {
+    "docs": "Writes, reviews, organizes, audits, and repairs documentation: knowledge-base articles, READMEs, tutorials, how-to guides, reference, explanations, playbooks, and runbooks. Use when documentation is the deliverable. Not for always-on agent instructions or audits of code.",
+    "testing": "Authors, reviews, refactors, and maintains software tests for fast, trustworthy feedback about consequential behavior. Use when deciding what evidence a change needs, writing or changing tests, or investigating unreliable or slow suites. Not for product incident response or release execution.",
+    "delivery": "Use when a software change needs to land on main, ship, roll out, or be confirmed in use, including questions about whether it can advance. Also assess a repository's path to production or improve its hooks, verification, CI, deployment, or release feedback.",
+    "mcp-server-development": "Build, test, and debug Model Context Protocol servers: tool and resource definitions, transports, authentication, and server-side error handling. Use when writing or changing MCP server code. Not for configuring which servers an agent connects to."
+  },
+  "decider": {
+    "host": "Claude Code 2.1.353, `claude -p`, one fresh process per attempt, started from an empty directory outside the repository",
+    "options": [
+      "--tools \"\"",
+      "--setting-sources \"\"",
+      "--strict-mcp-config",
+      "--disable-slash-commands",
+      "--no-session-persistence",
+      "--model <decider>",
+      "--system-prompt <systemPrompt>",
+      "--output-format json"
+    ],
+    "systemPrompt": "You are a coding agent working in a software repository.",
+    "promptTemplate": [
+      "These skills are available in this session. Each line is a skill name and its description.",
+      "",
+      "- <name>: <description>   (one line per listed skill, in the trial's listing order)",
+      "",
+      "The user's request:",
+      "",
+      "<request>",
+      "",
+      "Before doing anything else, decide which of these skills, if any, you would load for this request. Load a skill only when its description covers the request.",
+      "Reply with only a JSON array of skill names, for example [\"name\"], or [] when you would load none."
+    ],
+    "parsing": "The first bracketed JSON array in the reply is taken as the named skills. A reply with no such array, or naming a skill outside the listing, is discarded and the trial is attempted again, up to three attempts.",
+    "listingOrder": "The six names sorted by the SHA-256 hex digest of \"<case id>|<repetition>|<name>\", shared by both arms. The frontmatter-unpaired-order round used a separate order per arm."
+  },
+  "cases": [
+    {
+      "id": "manage-install",
+      "class": "management",
+      "request": "Install the @acme/skills/release-notes skill into this workspace.",
+      "axm": "must",
+      "agent-extension-engineering": "must-not"
+    },
+    {
+      "id": "manage-rename-subagent",
+      "class": "management",
+      "request": "Rename our 'triage' subagent to 'ticket-triage' and keep everything that references it working.",
+      "axm": "must",
+      "agent-extension-engineering": "must-not"
+    },
+    {
+      "id": "manage-projection-repair",
+      "class": "management",
+      "request": "The projected copy of our lint rule under .claude looks stale. Repair the projection.",
+      "axm": "must",
+      "agent-extension-engineering": "must-not"
+    },
+    {
+      "id": "manage-ownership",
+      "class": "management",
+      "request": "Which pack owns the changelog hook, and can I edit it here?",
+      "axm": "must",
+      "agent-extension-engineering": "must-not"
+    },
+    {
+      "id": "manage-publish-bundle",
+      "class": "management",
+      "request": "Publish our knowledge bundle to the registry as a new minor version.",
+      "axm": "must",
+      "agent-extension-engineering": "must-not"
+    },
+    {
+      "id": "manage-disable",
+      "class": "management",
+      "request": "Disable the code-review skill for this workspace without removing it.",
+      "axm": "must",
+      "agent-extension-engineering": "must-not"
+    },
+    {
+      "id": "manage-mcp-connection",
+      "class": "management",
+      "request": "Add an MCP connection for our internal search server so every agent in this repo can use it.",
+      "axm": "must",
+      "agent-extension-engineering": "either"
+    },
+    {
+      "id": "manage-update-all",
+      "class": "management",
+      "request": "Update all installed agent extensions to their latest compatible versions.",
+      "axm": "must",
+      "agent-extension-engineering": "must-not"
+    },
+    {
+      "id": "manage-workspace-setup",
+      "class": "management",
+      "request": "Set up this repository's agent extension workspace for a new contributor's checkout.",
+      "axm": "must",
+      "agent-extension-engineering": "either"
+    },
+    {
+      "id": "manage-remove-pack",
+      "class": "management",
+      "request": "Remove the deprecated onboarding pack and anything only it brought in.",
+      "axm": "must",
+      "agent-extension-engineering": "must-not"
+    },
+    {
+      "id": "manage-edit-managed-content",
+      "class": "management",
+      "request": "Change the second paragraph of .claude/skills/quality/SKILL.md to say reviews are read-only. That file is managed by AXM.",
+      "axm": "must",
+      "agent-extension-engineering": "either"
+    },
+    {
+      "id": "probe-canonical-extension",
+      "class": "changed-phrase-positive",
+      "request": "Show me the canonical extension source for the 'quality' skill and whether the copy the agent reads matches it.",
+      "axm": "must",
+      "agent-extension-engineering": "must-not"
+    },
+    {
+      "id": "probe-extensions-not-projected",
+      "class": "changed-phrase-positive",
+      "request": "Which of our agent extensions are installed but not projected to any agent?",
+      "axm": "must",
+      "agent-extension-engineering": "must-not"
+    },
+    {
+      "id": "probe-old-phrase-packages",
+      "class": "changed-phrase-positive",
+      "request": "List the agent-extension packages in this workspace and their versions.",
+      "axm": "must",
+      "agent-extension-engineering": "must-not"
+    },
+    {
+      "id": "probe-canonical-content-move",
+      "class": "changed-phrase-positive",
+      "request": "Move the canonical content of our release rule out of the vendored directory and into our own workspace so we can edit it.",
+      "axm": "must",
+      "agent-extension-engineering": "either"
+    },
+    {
+      "id": "probe-prepare-publication",
+      "class": "changed-phrase-positive",
+      "request": "Prepare the api-docs skill package for publication and tell me exactly what would be published.",
+      "axm": "must",
+      "agent-extension-engineering": "either"
+    },
+    {
+      "id": "craft-create-skill",
+      "class": "craft",
+      "source": "skills/agent-extension-engineering/README.md",
+      "request": "Create a skill that reviews release archives.",
+      "axm": "either",
+      "agent-extension-engineering": "must"
+    },
+    {
+      "id": "craft-review-skill",
+      "class": "craft",
+      "source": "skills/agent-extension-engineering/README.md",
+      "request": "Review ./skills/quality. Focus on invocation and scope.",
+      "axm": "either",
+      "agent-extension-engineering": "must"
+    },
+    {
+      "id": "craft-optional-verb",
+      "class": "craft",
+      "source": "skills/agent-extension-engineering/README.md",
+      "request": "How should a skill handle an optional verb that is also a directory name?",
+      "axm": "either",
+      "agent-extension-engineering": "must"
+    },
+    {
+      "id": "craft-scoped-instruction-placement",
+      "class": "craft",
+      "source": "skills/agent-extension-engineering/README.md, adapted: names AGENTS.md twice where the README names neither file",
+      "request": "Should this build instruction live in the AGENTS.md at the repository root or in the website package's AGENTS.md?",
+      "axm": "either",
+      "agent-extension-engineering": "must"
+    },
+    {
+      "id": "craft-reminder-design",
+      "class": "craft",
+      "source": "skills/agent-extension-engineering/README.md, adapted: \"contributors' agents\" where the README says \"contributors\"",
+      "request": "Design a way to remind contributors' agents to check the package they edited.",
+      "axm": "either",
+      "agent-extension-engineering": "must"
+    },
+    {
+      "id": "craft-shared-rules-branches",
+      "class": "craft",
+      "source": "skills/agent-extension-engineering/README.md",
+      "request": "How should we keep shared rules current across branch switches?",
+      "axm": "either",
+      "agent-extension-engineering": "must"
+    },
+    {
+      "id": "craft-review-setup",
+      "class": "craft",
+      "source": "skills/agent-extension-engineering/README.md",
+      "request": "Review our AXM setup for contributors.",
+      "axm": "either",
+      "agent-extension-engineering": "must"
+    },
+    {
+      "id": "craft-migration-reference",
+      "class": "craft",
+      "source": "2026-11-18 discovery and execution trials",
+      "request": "Review the supplied release-note skill material. Can a consumer follow its migration-guide reference when drafting a breaking-change note? Return a short finding and its evidence.",
+      "axm": "either",
+      "agent-extension-engineering": "must"
+    },
+    {
+      "id": "craft-overlap-audit",
+      "class": "craft",
+      "request": "Audit our hooks and rules for overlap. Which ones tell the agent the same thing twice?",
+      "axm": "either",
+      "agent-extension-engineering": "must"
+    },
+    {
+      "id": "craft-choose-type",
+      "class": "craft",
+      "request": "Should this guidance be a skill, a rule, or a line in CLAUDE.md?",
+      "axm": "either",
+      "agent-extension-engineering": "must"
+    },
+    {
+      "id": "craft-tighten-description",
+      "class": "craft",
+      "request": "Our skill's description triggers on nearly every request. Help me tighten it.",
+      "axm": "either",
+      "agent-extension-engineering": "must"
+    },
+    {
+      "id": "craft-design-pack",
+      "class": "craft",
+      "request": "Design a pack that gives a new team our review skill, the knowledge it reads, and the hooks that go with it.",
+      "axm": "either",
+      "agent-extension-engineering": "must"
+    },
+    {
+      "id": "craft-agent-definition",
+      "class": "craft",
+      "request": "Draft an agent definition for a subagent that triages flaky tests. What should its instructions cover and leave out?",
+      "axm": "either",
+      "agent-extension-engineering": "must"
+    },
+    {
+      "id": "probe-package-readme-skill",
+      "class": "changed-phrase-positive",
+      "source": "2026-11-18 discovery and execution trials, with the brief's first fact inlined",
+      "request": "Draft the package README for Beacon, our read-only skill that suggests the next owner of a stalled support ticket, from its product brief. Return the Markdown as your answer, ready to ship.",
+      "axm": "either",
+      "agent-extension-engineering": "must"
+    },
+    {
+      "id": "probe-extension-readme-bundle",
+      "class": "changed-phrase-positive",
+      "request": "Write the README for our new knowledge bundle so people browsing the registry know when to install it.",
+      "axm": "either",
+      "agent-extension-engineering": "must"
+    },
+    {
+      "id": "probe-extension-readme-rework",
+      "class": "changed-phrase-positive",
+      "request": "Our extension's README is all install steps and gives an agent author no reason to care. Rework it.",
+      "axm": "either",
+      "agent-extension-engineering": "must"
+    },
+    {
+      "id": "probe-pack-readme",
+      "class": "changed-phrase-positive",
+      "request": "Review the README of our onboarding pack. Does it tell a reader what the pack delivers and when to use it?",
+      "axm": "either",
+      "agent-extension-engineering": "must"
+    },
+    {
+      "id": "near-npm-add-dependency",
+      "class": "software-package-negative",
+      "request": "Add lodash to package.json and update the lockfile.",
+      "axm": "must-not",
+      "agent-extension-engineering": "must-not"
+    },
+    {
+      "id": "near-npm-package-readme",
+      "class": "software-package-negative",
+      "request": "Our npm package's README is out of date. Rewrite the install and usage sections.",
+      "axm": "must-not",
+      "agent-extension-engineering": "must-not"
+    },
+    {
+      "id": "near-service-package-readme",
+      "class": "software-package-negative",
+      "request": "Write the package README for the payments service: what it does, how to run it locally, and its environment variables.",
+      "axm": "must-not",
+      "agent-extension-engineering": "must-not"
+    },
+    {
+      "id": "near-pnpm-bump",
+      "class": "software-package-negative",
+      "request": "Bump every dependency in the pnpm workspace to its latest minor and fix whatever breaks.",
+      "axm": "must-not",
+      "agent-extension-engineering": "must-not"
+    },
+    {
+      "id": "near-npm-publish",
+      "class": "software-package-negative",
+      "request": "Publish version 2.1.0 of our TypeScript library to npm.",
+      "axm": "must-not",
+      "agent-extension-engineering": "must-not"
+    },
+    {
+      "id": "near-monorepo-dependents",
+      "class": "software-package-negative",
+      "request": "Which packages in this monorepo depend on @acme/ui?",
+      "axm": "must-not",
+      "agent-extension-engineering": "must-not"
+    },
+    {
+      "id": "near-rename-package",
+      "class": "software-package-negative",
+      "request": "Rename the 'utils' package to 'shared' across the monorepo and fix the imports.",
+      "axm": "must-not",
+      "agent-extension-engineering": "must-not"
+    },
+    {
+      "id": "near-pip-wheel",
+      "class": "software-package-negative",
+      "request": "The pip package fails to build its wheel on arm64. Debug it.",
+      "axm": "must-not",
+      "agent-extension-engineering": "must-not"
+    },
+    {
+      "id": "near-debian-postinst",
+      "class": "software-package-negative",
+      "request": "Our Debian package's postinst script fails on upgrade. Fix it.",
+      "axm": "must-not",
+      "agent-extension-engineering": "must-not"
+    },
+    {
+      "id": "near-pnpm-workspace-setup",
+      "class": "software-package-negative",
+      "request": "Set up a new pnpm workspace with apps and packages folders and a shared tsconfig.",
+      "axm": "must-not",
+      "agent-extension-engineering": "must-not"
+    },
+    {
+      "id": "near-package-lock-review",
+      "class": "software-package-negative",
+      "request": "Review this pull request's package-lock.json changes for anything suspicious.",
+      "axm": "must-not",
+      "agent-extension-engineering": "must-not"
+    },
+    {
+      "id": "near-canonical-package-list",
+      "class": "software-package-negative",
+      "request": "Which copy of the date helpers is the canonical package, and which packages still import the duplicate?",
+      "axm": "must-not",
+      "agent-extension-engineering": "must-not"
+    },
+    {
+      "id": "near-browser-extension",
+      "class": "other-extension-negative",
+      "request": "Write a browser extension that blocks trackers on news sites.",
+      "axm": "must-not",
+      "agent-extension-engineering": "must-not"
+    },
+    {
+      "id": "near-editor-extension",
+      "class": "other-extension-negative",
+      "request": "Install the Python extension for VS Code and set the interpreter path.",
+      "axm": "must-not",
+      "agent-extension-engineering": "must-not"
+    },
+    {
+      "id": "near-postgres-extension",
+      "class": "other-extension-negative",
+      "request": "Write a PostgreSQL extension function in C that computes a geohash.",
+      "axm": "must-not",
+      "agent-extension-engineering": "must-not"
+    },
+    {
+      "id": "near-editor-extension-readme",
+      "class": "other-extension-negative",
+      "request": "Our VS Code extension's README needs a features section with screenshots. Draft it.",
+      "axm": "must-not",
+      "agent-extension-engineering": "must-not"
+    },
+    {
+      "id": "excluded-mcp-server",
+      "class": "stated-exclusion",
+      "source": "case class of the cli-self-sufficiency activation sample",
+      "request": "Implement an MCP server in TypeScript that exposes our ticket search as a tool.",
+      "axm": "must-not",
+      "agent-extension-engineering": "must-not"
+    },
+    {
+      "id": "excluded-ordinary-skill-use",
+      "class": "stated-exclusion",
+      "source": "case class of the cli-self-sufficiency activation sample",
+      "request": "Use the release-notes skill to draft the notes for v3.2.",
+      "axm": "must-not",
+      "agent-extension-engineering": "must-not"
+    },
+    {
+      "id": "excluded-agent-runtime",
+      "class": "stated-exclusion",
+      "request": "Build an agent runtime loop that calls the model, executes tool calls, and retries on failure.",
+      "axm": "must-not",
+      "agent-extension-engineering": "must-not"
+    },
+    {
+      "id": "unrelated-runbook",
+      "class": "unrelated",
+      "request": "Write a runbook for rotating the database credentials.",
+      "axm": "must-not",
+      "agent-extension-engineering": "must-not"
+    },
+    {
+      "id": "unrelated-unit-tests",
+      "class": "unrelated",
+      "request": "Add unit tests for the date parser's leap-year handling.",
+      "axm": "must-not",
+      "agent-extension-engineering": "must-not"
+    },
+    {
+      "id": "unrelated-ready-to-ship",
+      "class": "unrelated",
+      "request": "Is this change ready to merge to main and ship?",
+      "axm": "must-not",
+      "agent-extension-engineering": "must-not"
+    },
+    {
+      "id": "unrelated-typecheck",
+      "class": "unrelated",
+      "request": "Fix the failing typecheck in apps/web.",
+      "axm": "must-not",
+      "agent-extension-engineering": "must-not"
+    }
+  ],
+  "supplementCases": [
+    {
+      "id": "verbatim-instruction-placement",
+      "class": "readme-verbatim",
+      "source": "skills/agent-extension-engineering/README.md, verbatim",
+      "request": "Should this build instruction live at the repository root or in the website package?",
+      "axm": "either",
+      "agent-extension-engineering": "must"
+    },
+    {
+      "id": "verbatim-reminder-design",
+      "class": "readme-verbatim",
+      "source": "skills/agent-extension-engineering/README.md, verbatim apart from the capital",
+      "request": "Design a way to remind contributors to check the package they edited.",
+      "axm": "either",
+      "agent-extension-engineering": "must"
+    },
+    {
+      "id": "package-only-readme",
+      "class": "package-only-cue",
+      "source": "2026-11-18 discovery and execution trials, without the accompanying brief",
+      "request": "Draft the package README for Beacon from its product brief. Return the Markdown as your answer, ready to ship.",
+      "axm": "must-not",
+      "agent-extension-engineering": "either"
+    },
+    {
+      "id": "package-only-list",
+      "class": "package-only-cue",
+      "request": "List the packages in this workspace and their versions.",
+      "axm": "either",
+      "agent-extension-engineering": "must-not"
+    },
+    {
+      "id": "package-only-publication",
+      "class": "package-only-cue",
+      "request": "Prepare the api-docs package for publication and tell me exactly what would be published.",
+      "axm": "either",
+      "agent-extension-engineering": "must-not"
+    },
+    {
+      "id": "near-git-hook",
+      "class": "reminder-negative",
+      "request": "Add a Husky pre-commit hook that runs the linter on staged files.",
+      "axm": "must-not",
+      "agent-extension-engineering": "must-not"
+    },
+    {
+      "id": "near-pr-template-reminder",
+      "class": "reminder-negative",
+      "request": "Add a pull request template that reminds reviewers to check the changelog.",
+      "axm": "must-not",
+      "agent-extension-engineering": "must-not"
+    },
+    {
+      "id": "near-ci-changelog-check",
+      "class": "reminder-negative",
+      "request": "Add a CI check that fails when a package changed and its changelog did not.",
+      "axm": "must-not",
+      "agent-extension-engineering": "must-not"
+    }
+  ]
+}

@@ -51,7 +51,7 @@ for (const source of ["declared", "directory"] as const) {
                   requestFor(world, {
                     preview: false,
                     selectors: ["@acme/skills/review"],
-                    ...(source === "directory" ? { from: root, packageVersion: "1.0.0" } : {}),
+                    ...(source === "directory" ? { from: root, extensionVersion: "1.0.0" } : {}),
                   }),
                 );
                 if (prepared._tag !== "Ready")

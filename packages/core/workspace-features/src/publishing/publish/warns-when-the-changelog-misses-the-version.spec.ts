@@ -177,7 +177,7 @@ describe("The publish changelog warning", () => {
       const intent = {
         selectors: ["@acme/skills/review"],
         from: directory,
-        packageVersion: "1.0.0",
+        extensionVersion: "1.0.0",
       };
       for (const preview of [true, false]) {
         const document = publishDocument(

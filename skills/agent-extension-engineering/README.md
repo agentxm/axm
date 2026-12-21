@@ -34,3 +34,20 @@ axm install @agentxm/packs/agent-extension-engineering
 
 Ordinary requests also work. “Should this build instruction live at the repository
 root or in the website package?” calls for guidance on scoped instructions.
+
+## Behavioral evidence
+
+[The 2026-12-21 description triggering trial](https://github.com/agentxm/axm/blob/main/benchmarks/evidence/skill-description-triggering/README.md)
+compared the skill's description before and after "package READMEs" became
+"extension READMEs". A fresh process without tools chose among six skill
+descriptions for each request, with two models. On 56 requests both wordings
+selected the skill for the 17 that should select it, in all but one trial, and
+for none of the 34 that should not, including READMEs for npm, service, and
+editor-extension packages. A supplement then ran this README's requests word
+for word, 20 times per wording. "Design a way to remind contributors to check
+the package they edited" selected the skill in 18 of 40 trials under the
+earlier wording and 6 of 40 under the changed one. The description gained the
+clause "deciding where an instruction or reminder for contributors belongs",
+and the request then selected the skill in 40 of 40 trials with no new false
+positive. The record states that the clause was chosen and confirmed on the
+same few requests.

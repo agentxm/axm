@@ -5,7 +5,7 @@ Publish preview blocked. Nothing uploaded
   1 failed, exit 1
 
      Extension                     Plan     Detail
- ✖   @acme/skills/code-review      failed   package check failed
+ ✖   @acme/skills/code-review      failed   extension check failed
      skill.json is missing a required version.
 
 Next

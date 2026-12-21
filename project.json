@@ -488,6 +488,17 @@
         "cwd": "."
       }
     },
+    "bench:skill-routing": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "metadata": {
+        "description": "Run the AXM skill rename-routing planning trial against the source CLI's help"
+      },
+      "options": {
+        "command": "bun --conditions=axm-source benchmarks/skill-routing-trial.ts",
+        "cwd": "."
+      }
+    },
     "registry:network": {
       "executor": "nx:run-commands",
       "cache": false,

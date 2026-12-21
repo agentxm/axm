@@ -97,7 +97,8 @@ describe("Fork refusal", () => {
         _tag: "OperationRefused",
         diagnostic: { kind: "authoring-failed" },
         category: "validation",
-        detail: "The source contains multiple AXM extensions; select one with --package <FQN>",
+        detail:
+          "The source contains multiple AXM extensions; select one with --source-extension <FQN>",
       });
 
       // The named package resolves the ambiguity rather than the person

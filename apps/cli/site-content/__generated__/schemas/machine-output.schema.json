@@ -1449,7 +1449,7 @@
                   "type": "object",
                   "properties": {
                     "kind": { "type": "string", "enum": ["fixture-execution"] },
-                    "package": { "type": "string" },
+                    "extension": { "type": "string" },
                     "version": { "type": "string" },
                     "contentHash": { "type": "string" },
                     "configurationHash": { "type": "string" },
@@ -1531,7 +1531,7 @@
                   },
                   "required": [
                     "kind",
-                    "package",
+                    "extension",
                     "version",
                     "contentHash",
                     "configurationHash",
@@ -2895,7 +2895,7 @@
       "type": "object",
       "properties": {
         "kind": { "type": "string", "enum": ["fixture-execution"] },
-        "package": { "type": "string" },
+        "extension": { "type": "string" },
         "version": { "type": "string" },
         "contentHash": { "type": "string" },
         "configurationHash": { "type": "string" },
@@ -2974,7 +2974,7 @@
       },
       "required": [
         "kind",
-        "package",
+        "extension",
         "version",
         "contentHash",
         "configurationHash",
@@ -6831,7 +6831,7 @@
                               "type": "object",
                               "properties": {
                                 "kind": { "type": "string", "enum": ["fixture-execution"] },
-                                "package": { "type": "string" },
+                                "extension": { "type": "string" },
                                 "version": { "type": "string" },
                                 "contentHash": { "type": "string" },
                                 "configurationHash": { "type": "string" },
@@ -6928,7 +6928,7 @@
                               },
                               "required": [
                                 "kind",
-                                "package",
+                                "extension",
                                 "version",
                                 "contentHash",
                                 "configurationHash",
@@ -7775,7 +7775,7 @@
                                   "type": "object",
                                   "properties": {
                                     "kind": { "type": "string", "enum": ["fixture-execution"] },
-                                    "package": { "type": "string" },
+                                    "extension": { "type": "string" },
                                     "version": { "type": "string" },
                                     "contentHash": { "type": "string" },
                                     "configurationHash": { "type": "string" },
@@ -7887,7 +7887,7 @@
                                   },
                                   "required": [
                                     "kind",
-                                    "package",
+                                    "extension",
                                     "version",
                                     "contentHash",
                                     "configurationHash",
@@ -8952,7 +8952,7 @@
                                   "type": "object",
                                   "properties": {
                                     "kind": { "type": "string", "enum": ["fixture-execution"] },
-                                    "package": { "type": "string" },
+                                    "extension": { "type": "string" },
                                     "version": { "type": "string" },
                                     "contentHash": { "type": "string" },
                                     "configurationHash": { "type": "string" },
@@ -9064,7 +9064,7 @@
                                   },
                                   "required": [
                                     "kind",
-                                    "package",
+                                    "extension",
                                     "version",
                                     "contentHash",
                                     "configurationHash",

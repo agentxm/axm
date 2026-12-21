@@ -20,7 +20,7 @@ export const specification = defineSpecification({
   requirement: "cli/publish/existing-directory-uses-a-separate-envelope",
   title: "Explicit publication preserves an existing skill directory under a publisher envelope",
   statement:
-    "When a creator explicitly supplies an existing skill directory, a fully qualified skill identity, and an exact package version, AXM shall publish the selected unchanged payload under a separate identity/version envelope without requiring an upstream AXM manifest, rewriting metadata, or claiming workspace authorship. Preview shall upload nothing; ordinary configured publication shall retain its authorship policy. The existing authorization, immutable-version, source-state, freshness, and settlement rules shall govern the publication, with source comparisons referring to original payload paths rather than generated envelope paths.",
+    "When a creator explicitly supplies an existing skill directory, a fully qualified skill identity, and an exact extension version, AXM shall publish the selected unchanged payload under a separate identity/version envelope without requiring an upstream AXM manifest, rewriting metadata, or claiming workspace authorship. Preview shall upload nothing; ordinary configured publication shall retain its authorship policy. The existing authorization, immutable-version, source-state, freshness, and settlement rules shall govern the publication, with source comparisons referring to original payload paths rather than generated envelope paths.",
   class: "functional",
   role: "experience",
   goals: ["extension-adoption", "trustworthy-distribution", "workspace-intent-fidelity"],
@@ -83,7 +83,7 @@ describe("Existing-directory publication", () => {
           const intent = {
             selectors: ["@acme/skills/review"],
             from: directory,
-            packageVersion: "1.0.0",
+            extensionVersion: "1.0.0",
           };
           const preview = yield* world.provide(
             runPublish(requestFor(world, { ...intent, preview: true })),
@@ -153,7 +153,7 @@ describe("Existing-directory publication", () => {
               requestFor(world, {
                 selectors: ["@acme/skills/review"],
                 from: directory,
-                packageVersion: "1.0.0",
+                extensionVersion: "1.0.0",
                 preview: false,
               }),
             );
@@ -192,7 +192,7 @@ describe("Existing-directory publication", () => {
           requestFor(world, {
             selectors: ["@acme/skills/review"],
             from: directory,
-            packageVersion: "1.0.0",
+            extensionVersion: "1.0.0",
             preview: false,
             fileInclude: ["**"],
             fileExclude: ["/skill.json"],
@@ -220,7 +220,7 @@ describe("Existing-directory publication", () => {
               requestFor(world, {
                 selectors: ["@acme/skills/review"],
                 from: directory,
-                packageVersion: "1.0.0",
+                extensionVersion: "1.0.0",
                 preview: false,
                 ...(explicit
                   ? { fileInclude: ["**"], fileExclude: ["/metadata.json", "/.gitignore"] }
@@ -263,7 +263,7 @@ describe("Existing-directory publication", () => {
           requestFor(world, {
             selectors: ["@acme/skills/review"],
             from: directory,
-            packageVersion: "1.0.0",
+            extensionVersion: "1.0.0",
             preview: false,
           }),
         ),

@@ -53,7 +53,7 @@ const handleForkBody = Effect.fn("Fork.handle")(function* (args: ForkHandlerArgs
     yield* makeConfirmationRecovery([
       ...Option.match(args.from, {
         onNone: () => [],
-        onSome: (value) => [recoveryOption("--package", publicRecoveryValue(value))],
+        onSome: (value) => [recoveryOption("--source-extension", publicRecoveryValue(value))],
       }),
       recoverySwitch("--enable", args.enable),
       recoveryPositional(credentialFreeLocatorRecoveryValue(args.source)),
@@ -76,7 +76,7 @@ const config = {
     ),
   ),
   target: Argument.String("extension").pipe(Param.withDescription("New target FQN")),
-  from: Flag.String("package").pipe(
+  from: Flag.String("source-extension").pipe(
     Param.withDescription("Extension FQN to fork when the source contains several extensions"),
     Flag.optional,
   ),
@@ -101,7 +101,7 @@ export const forkCommand = Command.make("fork", config, (parsed) =>
     },
     {
       command:
-        "axm fork ./extensions @me/hooks/check-policy --package @acme/hooks/check-policy --enable",
+        "axm fork ./extensions @me/hooks/check-policy --source-extension @acme/hooks/check-policy --enable",
       description: "Fork one extension from a local collection and enable it",
     },
   ]),

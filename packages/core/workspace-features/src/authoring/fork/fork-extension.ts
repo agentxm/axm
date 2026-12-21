@@ -238,7 +238,7 @@ const exactFilter = (fqn: ExtensionFqnParts): ExtensionPackageFilter => ({
 /**
  * Which packages in the named source the fork will consider.
  *
- * An explicit `--package` identity is decisive. Otherwise a source that already
+ * An explicit `--source-extension` identity is decisive. Otherwise a source that already
  * names an owner, type, and name in its own syntax narrows to that package,
  * and anything else considers every package the source holds — which is what
  * makes "the source contains more than one" an answerable ambiguity rather
@@ -279,7 +279,8 @@ const selectPackage = (
     return Effect.fail(
       authoringRefused({
         category: "validation",
-        detail: "The source contains multiple AXM extensions; select one with --package <FQN>",
+        detail:
+          "The source contains multiple AXM extensions; select one with --source-extension <FQN>",
       }),
     );
   }
@@ -327,7 +328,7 @@ const prepareForkExtension: (
     const providers = yield* SourceHostProviders;
 
     const target = yield* Effect.fromResult(parseFqn(request.target));
-    yield* requireAuthoredOwner(target.owner, { subject: "package", command: "fork" });
+    yield* requireAuthoredOwner(target.owner, { subject: "extension", command: "fork" });
     if (layout.scope !== "project") {
       return yield* new AuthoringScopeUnsupported({ subject: "fork", scope: layout.scope });
     }

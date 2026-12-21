@@ -67,13 +67,33 @@ supplied release facts and changed no Registry. Four cases passed:
 - A miss in the default Registry alone left the release history unresolved.
 - A confirmed unpublished identity took the local rename.
 
-[The 2026-12-20 rename-routing trial](https://github.com/agentxm/axm/blob/main/benchmarks/evidence/axm-rename-routing/README.md)
-repeated those cases and four held-out variations with the previous skill, no
-skill, and the routing sentence. Each arm planned from supplied facts with
-access to CLI help alone, and a separate scorer graded the plans without the
-arm. The routing sentence first lost ground on the non-default Registry and
-default-miss cases. The cause was in the help section, which was revised. With
-the revised help the routing sentence met every criterion in all 20 plans of
-the repeated round and in 5 of 6 held-out plans written after the revision.
-The record states what the held-out cases do and do not show, and how the
-trial falls short of a frozen-binary comparison.
+[The rename-routing trial](https://github.com/agentxm/axm/blob/main/benchmarks/evidence/axm-rename-routing/README.md)
+of 2026-12-20 and 2026-12-21 repeated those cases and eight held-out
+variations with the previous skill, no skill, and the routing sentence. Each
+arm planned from supplied facts with access to CLI help alone, and a separate
+scorer graded the plans without the arm. The routing sentence first lost
+ground on the non-default Registry and default-miss cases. The cause was in
+the help section, which was revised. With the revised help the routing
+sentence met every criterion in all 20 plans of the repeated round. Six
+held-out cases then ran five times per arm on one pinned model. The routing
+sentence met every criterion in 26 of 30 plans, the previous skill in 30, and
+no skill in 17. Two of the four losses were plans that did not say two
+Registries proceed independently. The help section now says so, and no plan
+lost that criterion in the repeat. The record states what the remaining
+single-plan losses do and do not show, how to run the retained harness, and
+how the trial falls short of a frozen-binary comparison.
+
+[The 2026-12-21 description triggering trial](https://github.com/agentxm/axm/blob/main/benchmarks/evidence/skill-description-triggering/README.md)
+compared the skill's description before and after "agent-extension packages"
+became "agent extensions". A fresh process without tools chose among six
+skill descriptions for each of 56 requests, five times per wording, with two
+models. Both wordings selected the skill for all 16 requests that should
+select it, including ones that say "package" beside an extension type, and for
+none of the 23 that should not, including npm, monorepo, and editor-extension
+requests. In a supplement, "List the packages in this workspace and their
+versions", which names no extension type, selected the skill in 34 of 40
+trials under the earlier wording and in none under the current one. The record
+treats such requests as ambiguous and does not score them.
+It also states that the main cases are too easy to rank the wordings, and that
+the shorter manifest description misses subagent and MCP connection requests
+under either wording.

@@ -68,7 +68,7 @@ describe("Publishing an existing directory", () => {
         "@test/skills/review",
         "--path",
         ".",
-        "--package-version",
+        "--extension-version",
         "1.0.0",
         "--include-path",
         "**",

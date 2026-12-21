@@ -9591,7 +9591,7 @@
         ],
         "options": [
           {
-            "name": "package",
+            "name": "source-extension",
             "aliases": [],
             "type": "string",
             "required": false,
@@ -9621,7 +9621,7 @@
             "description": "Fork a registry skill as a disabled workspace-authored extension"
           },
           {
-            "command": "axm fork ./extensions @me/hooks/check-policy --package @acme/hooks/check-policy --enable",
+            "command": "axm fork ./extensions @me/hooks/check-policy --source-extension @acme/hooks/check-policy --enable",
             "description": "Fork one extension from a local collection and enable it"
           }
         ],
@@ -9792,7 +9792,7 @@
             "description": "Publish this existing directory without converting it"
           },
           {
-            "name": "package-version",
+            "name": "extension-version",
             "aliases": [],
             "type": "string",
             "required": false,

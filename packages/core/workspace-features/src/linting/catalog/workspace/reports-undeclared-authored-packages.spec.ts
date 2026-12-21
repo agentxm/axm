@@ -16,7 +16,7 @@ export const specification = defineSpecification({
   requirement: "cli/lint/reports-undeclared-authored-packages",
   title: "Lint reports authored extensions that are not declared",
   statement:
-    "When a project workspace's standard authoring folder for an extension type holds an extension whose valid manifest matches its path identity and settings hold no declaration for it, enabled or disabled, lint shall report one warning under workspace/authored-package-declared stating its identity, type, authoring path, and manifest version, shall not report that extension under workspace/managed-file-unowned, shall not report a lookalike with a missing, invalid, or mismatched manifest as undeclared, and lint --fix shall not add a declaration.",
+    "When a project workspace's standard authoring folder for an extension type holds an extension whose valid manifest matches its path identity and settings hold no declaration for it, enabled or disabled, lint shall report one warning under workspace/authored-extension-declared stating its identity, type, authoring path, and manifest version, shall not report that extension under workspace/managed-file-unowned, shall not report a lookalike with a missing, invalid, or mismatched manifest as undeclared, and lint --fix shall not add a declaration.",
   class: "functional",
   role: "experience",
   goals: ["actionable-diagnostics", "workspace-intent-fidelity"],
@@ -35,7 +35,7 @@ const manifest = (type: string, name: string, version = "1.0.0", owner = "@acme"
 const skill = (name: string) => `---\nname: ${name}\ndescription: Fixture\n---\n# Skill\n`;
 
 const rules = {
-  ...isolatedLintRules("workspace/authored-package-declared", undefined),
+  ...isolatedLintRules("workspace/authored-extension-declared", undefined),
   "workspace/managed-file-unowned": "warn",
 };
 
@@ -124,13 +124,13 @@ describe("Undeclared authored packages", () => {
 
   const expected = [
     {
-      ruleId: "workspace/authored-package-declared",
+      ruleId: "workspace/authored-extension-declared",
       message:
         "Authored rule '@acme/rules/style' version 2.0.0 at rules/style is not declared in axm.json.",
       file: "rules/style",
     },
     {
-      ruleId: "workspace/authored-package-declared",
+      ruleId: "workspace/authored-extension-declared",
       message:
         "Authored skill '@acme/skills/draft' version 0.3.0 at skills/draft is not declared in axm.json.",
       file: "skills/draft",
@@ -146,7 +146,7 @@ describe("Undeclared authored packages", () => {
         const { document } = yield* lintProject(workspace);
         const reported = rows(document.findings);
         expect(
-          reported.filter((row) => row.ruleId === "workspace/authored-package-declared"),
+          reported.filter((row) => row.ruleId === "workspace/authored-extension-declared"),
         ).toEqual(expected);
         expect(
           reported
@@ -169,7 +169,7 @@ describe("Undeclared authored packages", () => {
       expect(workspace.readFile("axm.json")).toBe(settingsBefore);
       expect(
         rows(document.findings).filter(
-          (row) => row.ruleId === "workspace/authored-package-declared",
+          (row) => row.ruleId === "workspace/authored-extension-declared",
         ),
       ).toEqual(expected);
     }).pipe(

@@ -249,7 +249,7 @@ const prepareAdoptExtension: (
   if (layout.scope !== "project") {
     return yield* new AuthoringScopeUnsupported({ subject: "adoption", scope: layout.scope });
   }
-  yield* requireAuthoredOwner(parsed.owner, { subject: "package", command: "adopt" });
+  yield* requireAuthoredOwner(parsed.owner, { subject: "extension", command: "adopt" });
 
   const name = parsed.name;
   const fqn = formatFqn(parsed);

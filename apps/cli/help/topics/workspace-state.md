@@ -172,7 +172,7 @@ authored source, not an unowned artifact.
 
 `axm lint` also warns about content desired state does not explain:
 `workspace/installed-but-not-configured` for an installed package in the
-install root that no desired route reaches, `workspace/authored-package-declared`
+install root that no desired route reaches, `workspace/authored-extension-declared`
 for a valid authored extension in a standard authoring folder that `axm.json`
 does not declare, and `workspace/install-root-entries-recognized` for an
 install-root entry that is neither an installed package nor AXM staging.

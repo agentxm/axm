@@ -122,7 +122,7 @@ describe("Leftover installed packages", () => {
       expect(installed).toHaveLength(LEFTOVERS.length);
       for (const name of LEFTOVERS)
         expect(installed.some((finding) => finding.includes(`skills/${name}`))).toBe(true);
-      const undeclared = byRule("workspace/authored-package-declared");
+      const undeclared = byRule("workspace/authored-extension-declared");
       expect(undeclared).toHaveLength(1);
       expect(undeclared[0]).toContain("skills/drafted");
       const unrecognized = byRule("workspace/install-root-entries-recognized");

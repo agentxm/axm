@@ -175,10 +175,10 @@ it("forks only the selected package from an ambiguous directory and enables its 
     const before = snapshotTree(fixture.invoking);
     const ambiguous = await run("--preview");
     expect(ambiguous.exitCode, ambiguous.stdout).toBe(9);
-    expect(ambiguous.stdout).toContain("--package");
-    const missing = await run("--package", "@acme/skills/absent", "--preview");
+    expect(ambiguous.stdout).toContain("--source-extension");
+    const missing = await run("--source-extension", "@acme/skills/absent", "--preview");
     expect(missing.exitCode, missing.stdout).toBe(3);
-    const args = ["--package", "@acme/skills/second", "--enable"];
+    const args = ["--source-extension", "@acme/skills/second", "--enable"];
     const preview = await run(...args, "--preview");
     expect(preview.exitCode, preview.stdout).toBe(0);
     expect(snapshotTree(fixture.invoking)).toEqual(before);

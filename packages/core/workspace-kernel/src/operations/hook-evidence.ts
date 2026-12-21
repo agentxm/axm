@@ -17,7 +17,7 @@ export const HookFixtureResultSchema = Schema.Struct({
 });
 export const HookTestResultSchema = Schema.Struct({
   kind: Schema.Literal("fixture-execution"),
-  package: Schema.String,
+  extension: Schema.String,
   version: Schema.String,
   contentHash: Schema.String,
   configurationHash: Schema.String,

@@ -709,7 +709,7 @@ const prepareImportNativeExtension: (
       detail: `Expected a ${extensionTypeToPlural[request.type]} target FQN, got ${request.target}`,
     });
   }
-  yield* requireAuthoredOwner(target.owner, { subject: "package", command: "import" });
+  yield* requireAuthoredOwner(target.owner, { subject: "extension", command: "import" });
   if (layout.scope !== "project") {
     return yield* new AuthoringScopeUnsupported({ subject: "import", scope: layout.scope });
   }

@@ -14,7 +14,7 @@ import { aPackMember } from "./test-support/gallery/samples/builders.js";
 
 export const specification = defineSpecification({
   requirement: "cli/pack-operations-name-affected-members",
-  title: "Pack changes distinguish membership edits, package removals and retained extensions",
+  title: "Pack changes distinguish membership edits, extension removals and retained extensions",
   statement:
     "Preview and successful completion shall count each extension a pack closure changes once by the change it makes, whether the command selected it or a pack reached it, count a shared member only once, count the members a membership edit or withdrawal affects separately from the pack, name the affected packs and members, and explain which remaining packs require an extension that an uninstall keeps.",
   class: "functional",

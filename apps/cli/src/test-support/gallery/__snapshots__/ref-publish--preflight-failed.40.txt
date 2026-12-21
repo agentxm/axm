@@ -7,7 +7,7 @@ uploaded
 
      Extension                  Plan
  ✖   @acme/skills/code-review   failed
-     package check failed
+     extension check failed
      skill.json is missing a required
      version.
 

@@ -31,7 +31,7 @@ import { axmSkillCompatibleRule } from "../../axm-skill-compatible.js";
 import { knowledgeStateValidRule } from "../../knowledge-state-valid.js";
 import { managedFileUnownedRule } from "../../managed-file-unowned.js";
 import { installedButNotConfiguredRule } from "../../installed-but-not-configured.js";
-import { authoredPackageDeclaredRule } from "../../authored-package-declared.js";
+import { authoredExtensionDeclaredRule } from "../../authored-extension-declared.js";
 import { installRootEntriesRecognizedRule } from "../../install-root-entries-recognized.js";
 import { projectionOwnershipValidRule } from "../../projection-ownership-valid.js";
 import { projectionContributorsRenderedRule } from "../../projection-contributors-rendered.js";
@@ -580,8 +580,8 @@ const authoredPackagesContext = (declared: boolean) =>
     ),
   );
 
-export const authoredPackageDeclaredConformance: WorkspaceRuleConformanceCase = {
-  rule: authoredPackageDeclaredRule,
+export const authoredExtensionDeclaredConformance: WorkspaceRuleConformanceCase = {
+  rule: authoredExtensionDeclaredRule,
   satisfied: () => authoredPackagesContext(true),
   violated: () => authoredPackagesContext(false),
   expectedFindings: [

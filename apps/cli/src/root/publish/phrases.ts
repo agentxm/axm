@@ -221,7 +221,7 @@ export const publishReason = (value: PublishReason): string => {
     case "dependency_unavailable":
       return "dependency unavailable";
     case "candidate_invalid":
-      return "package check failed";
+      return "extension check failed";
     case "stale_material":
       return "workspace changed";
     case "publish_precondition_changed":

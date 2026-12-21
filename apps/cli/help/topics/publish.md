@@ -12,8 +12,8 @@ directory alone does not grant publication authority.
 Supply the publisher identity and version separately from the existing source:
 
 ```bash
-axm publish @acme/skills/review --path ./review --package-version 1.0.0 --preview
-axm publish @acme/skills/review --path ./review --package-version 1.0.0
+axm publish @acme/skills/review --path ./review --extension-version 1.0.0 --preview
+axm publish @acme/skills/review --path ./review --extension-version 1.0.0
 ```
 
 The directory must contain `SKILL.md`. No setup, upstream `skill.json`, or source
@@ -23,7 +23,7 @@ links. It wraps that payload under `src/` in the archive and generates a separat
 `skill.json` with the supplied publisher identity and version. The source stays
 unchanged and does not become workspace-authored.
 
-This mode requires one skill FQN, `--path`, and `--package-version` together.
+This mode requires one skill FQN, `--path`, and `--extension-version` together.
 Selection filters and dependency expansion do not apply. `--version` still
 reports the CLI version. Use `--registry NAME_OR_URL` to select the
 Registry; publication to a remote Registry still requires its normal publisher
@@ -75,7 +75,7 @@ fails.
 AXM does not lint, build, validate, or review an already-published version, so
 local content at that version does not affect the outcome and is never
 shipped. To publish local edits from an existing directory, supply a new
-`--package-version`. For an authored workspace extension, increment its manifest
+`--extension-version`. For an authored workspace extension, increment its manifest
 version, for example with `axm version <fqn> patch`, and publish again.
 
 Only versions that will upload are built and validated; workspace-authored
@@ -156,7 +156,7 @@ For `--path`, repeat `--include-path` and `--exclude-path` to supply the same
 ordered selection policy against original source paths. For example:
 
 ```bash
-axm publish @acme/skills/review --path ./review --package-version 1.0.0 \
+axm publish @acme/skills/review --path ./review --extension-version 1.0.0 \
   --include-path '**' --exclude-path '*.map' --preview
 ```
 
@@ -300,7 +300,8 @@ default Registry. No metadata means the extension is absent or not visible to
 you, so misses alone do not confirm that an extension was never published. State
 which Registries remain unchecked.
 
-At each Registry that holds the old identity:
+Take each Registry that holds the old identity on its own. A stop or a failed
+verification at one leaves that Registry pending and does not hold the others:
 
 1. Preview the replacement and compare its visibility with the old entry's. A
    new identity establishes its own visibility, and the preview names the

@@ -58,7 +58,7 @@ import { backfillFlag } from "../shared/publish-flags.js";
 /** The CLI-supplied inputs a publish invocation carries beyond the request. */
 export interface RootPublishHandlerArgs {
   readonly from?: string;
-  readonly packageVersion?: string;
+  readonly extensionVersion?: string;
   readonly fileInclude?: ReadonlyArray<string>;
   readonly fileExclude?: ReadonlyArray<string>;
   readonly selectors: ReadonlyArray<string>;
@@ -86,7 +86,7 @@ export const makeExactPublishRecovery = (
     | "visibility"
     | "acceptWarnings"
     | "from"
-    | "packageVersion"
+    | "extensionVersion"
     | "fileInclude"
     | "fileExclude"
   >,
@@ -98,9 +98,9 @@ export const makeExactPublishRecovery = (
       onSome: (registryName) => [recoveryOption("--registry", publicRecoveryValue(registryName))],
     }),
     ...(args.from === undefined ? [] : [recoveryOption("--path", publicRecoveryValue(args.from))]),
-    ...(args.packageVersion === undefined
+    ...(args.extensionVersion === undefined
       ? []
-      : [recoveryOption("--package-version", publicRecoveryValue(args.packageVersion))]),
+      : [recoveryOption("--extension-version", publicRecoveryValue(args.extensionVersion))]),
     ...(args.fileInclude ?? []).map((pattern) =>
       recoveryOption("--include-path", publicRecoveryValue(pattern)),
     ),
@@ -118,7 +118,7 @@ export const makeExactPublishRecovery = (
 
 const publishRequest = (args: RootPublishHandlerArgs, unattended: boolean): PublishRequest => ({
   ...(args.from === undefined ? {} : { from: args.from }),
-  ...(args.packageVersion === undefined ? {} : { packageVersion: args.packageVersion }),
+  ...(args.extensionVersion === undefined ? {} : { extensionVersion: args.extensionVersion }),
   ...(args.fileInclude === undefined ? {} : { fileInclude: args.fileInclude }),
   ...(args.fileExclude === undefined ? {} : { fileExclude: args.fileExclude }),
   selectors: args.selectors,
@@ -335,7 +335,7 @@ const publishConfig = {
     Param.withDescription("Publish this existing directory without converting it"),
     Flag.optional,
   ),
-  packageVersion: Flag.String("package-version").pipe(
+  extensionVersion: Flag.String("extension-version").pipe(
     Param.withDescription("Exact publisher-envelope version; only with --path"),
     Flag.optional,
   ),
@@ -391,9 +391,9 @@ export const publishCommand = Command.make("publish", publishConfig, (parsed) =>
       ...(Option.isNone(parsed.from)
         ? {}
         : { from: path.resolve(executionDirectory.path, parsed.from.value) }),
-      ...(Option.isNone(parsed.packageVersion)
+      ...(Option.isNone(parsed.extensionVersion)
         ? {}
-        : { packageVersion: parsed.packageVersion.value }),
+        : { extensionVersion: parsed.extensionVersion.value }),
       ...(parsed.fileInclude.length === 0 ? {} : { fileInclude: [...parsed.fileInclude] }),
       ...(parsed.fileExclude.length === 0 ? {} : { fileExclude: [...parsed.fileExclude] }),
       selectors: [...parsed.selectors],
@@ -410,7 +410,7 @@ export const publishCommand = Command.make("publish", publishConfig, (parsed) =>
     }).pipe(
       withWorkspace({
         scope: "project",
-        allowUninitialized: Option.isSome(parsed.from) || Option.isSome(parsed.packageVersion),
+        allowUninitialized: Option.isSome(parsed.from) || Option.isSome(parsed.extensionVersion),
       }),
     );
   }).pipe(withRuntime({ registry: parsed.registry })),

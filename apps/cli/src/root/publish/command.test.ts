@@ -203,7 +203,7 @@ describe("publish recovery", () => {
           from: "/workspace/upstream",
           fileInclude: ["**", "!*.test.ts"],
           fileExclude: ["/drafts/"],
-          packageVersion: "1.2.3",
+          extensionVersion: "1.2.3",
           registry: Option.some("private"),
           backfill: true,
           acceptWarnings: true,
@@ -212,7 +212,7 @@ describe("publish recovery", () => {
         ["@acme/skills/review", "@acme/packs/toolkit"],
       );
       expect(renderConfirmationRecoveryCommand(recovery, { approval: "none" })).toBe(
-        "axm publish --registry private --path /workspace/upstream --package-version 1.2.3 --include-path '**' --include-path '!*.test.ts' --exclude-path /drafts/ --backfill --accept-warnings --visibility private @acme/skills/review @acme/packs/toolkit",
+        "axm publish --registry private --path /workspace/upstream --extension-version 1.2.3 --include-path '**' --include-path '!*.test.ts' --exclude-path /drafts/ --backfill --accept-warnings --visibility private @acme/skills/review @acme/packs/toolkit",
       );
     }).pipe(withCommandRoute("publish")),
   );

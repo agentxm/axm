@@ -301,7 +301,7 @@ const executeFixtures = Effect.fnUntraced(function* (request: HookTestRequest) {
   const receiptPath = path.join(directory, hookReceiptFilename(root));
   const result: HookTestResult = {
     kind: "fixture-execution",
-    package: `${manifest.owner}/hooks/${manifest.name}`,
+    extension: `${manifest.owner}/hooks/${manifest.name}`,
     version: manifest.version,
     contentHash,
     configurationHash,

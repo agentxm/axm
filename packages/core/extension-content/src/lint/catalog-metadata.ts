@@ -227,7 +227,7 @@ const workspaceLintCatalogRuleMetadata: ReadonlyArray<LintCatalogRuleMetadata> =
     views: filesystemView,
   },
   {
-    id: "workspace/authored-package-declared",
+    id: "workspace/authored-extension-declared",
     defaultSeverity: "warning",
     group: "workspace",
     views: filesystemView,

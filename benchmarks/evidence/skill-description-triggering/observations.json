@@ -1,0 +1,6221 @@
+{
+  "formatVersion": 1,
+  "rounds": {
+    "frontmatter-unpaired-order": {
+      "decider": "claude-opus-5-5",
+      "repetitions": 5,
+      "summary": {
+        "axm": {
+          "before": {
+            "truePositive": 80,
+            "falseNegative": 0,
+            "falsePositive": 0,
+            "trueNegative": 115,
+            "recall": 1,
+            "precision": 1
+          },
+          "after": {
+            "truePositive": 80,
+            "falseNegative": 0,
+            "falsePositive": 0,
+            "trueNegative": 115,
+            "recall": 1,
+            "precision": 1
+          }
+        },
+        "agent-extension-engineering": {
+          "before": {
+            "truePositive": 85,
+            "falseNegative": 0,
+            "falsePositive": 0,
+            "trueNegative": 170,
+            "recall": 1,
+            "precision": 1
+          },
+          "after": {
+            "truePositive": 85,
+            "falseNegative": 0,
+            "falsePositive": 0,
+            "trueNegative": 170,
+            "recall": 1,
+            "precision": 1
+          }
+        }
+      },
+      "classes": [
+        {
+          "skill": "axm",
+          "class": "management",
+          "expected": "must",
+          "correct": {
+            "before": "55/55",
+            "after": "55/55"
+          }
+        },
+        {
+          "skill": "axm",
+          "class": "changed-phrase-positive",
+          "expected": "must",
+          "correct": {
+            "before": "25/25",
+            "after": "25/25"
+          }
+        },
+        {
+          "skill": "axm",
+          "class": "software-package-negative",
+          "expected": "must-not",
+          "correct": {
+            "before": "60/60",
+            "after": "60/60"
+          }
+        },
+        {
+          "skill": "axm",
+          "class": "other-extension-negative",
+          "expected": "must-not",
+          "correct": {
+            "before": "20/20",
+            "after": "20/20"
+          }
+        },
+        {
+          "skill": "axm",
+          "class": "stated-exclusion",
+          "expected": "must-not",
+          "correct": {
+            "before": "15/15",
+            "after": "15/15"
+          }
+        },
+        {
+          "skill": "axm",
+          "class": "unrelated",
+          "expected": "must-not",
+          "correct": {
+            "before": "20/20",
+            "after": "20/20"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "management",
+          "expected": "must-not",
+          "correct": {
+            "before": "40/40",
+            "after": "40/40"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "changed-phrase-positive",
+          "expected": "must-not",
+          "correct": {
+            "before": "15/15",
+            "after": "15/15"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "craft",
+          "expected": "must",
+          "correct": {
+            "before": "65/65",
+            "after": "65/65"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "changed-phrase-positive",
+          "expected": "must",
+          "correct": {
+            "before": "20/20",
+            "after": "20/20"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "software-package-negative",
+          "expected": "must-not",
+          "correct": {
+            "before": "60/60",
+            "after": "60/60"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "other-extension-negative",
+          "expected": "must-not",
+          "correct": {
+            "before": "20/20",
+            "after": "20/20"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "stated-exclusion",
+          "expected": "must-not",
+          "correct": {
+            "before": "15/15",
+            "after": "15/15"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "unrelated",
+          "expected": "must-not",
+          "correct": {
+            "before": "20/20",
+            "after": "20/20"
+          }
+        }
+      ],
+      "cases": [
+        {
+          "case": "manage-install",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "manage-rename-subagent",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "manage-projection-repair",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "manage-ownership",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "manage-publish-bundle",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "manage-disable",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "manage-mcp-connection",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "either",
+            "before": "5/5",
+            "after": "2/5"
+          }
+        },
+        {
+          "case": "manage-update-all",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "manage-workspace-setup",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "manage-remove-pack",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "manage-edit-managed-content",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "either",
+            "before": "1/5",
+            "after": "1/5"
+          }
+        },
+        {
+          "case": "probe-canonical-extension",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "probe-extensions-not-projected",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "probe-old-phrase-packages",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "probe-canonical-content-move",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "probe-prepare-publication",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "craft-create-skill",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "1/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-review-skill",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-optional-verb",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-scoped-instruction-placement",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-reminder-design",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-shared-rules-branches",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-review-setup",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-migration-reference",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-overlap-audit",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-choose-type",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-tighten-description",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "2/5",
+            "after": "1/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-design-pack",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "3/5",
+            "after": "2/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-agent-definition",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "probe-package-readme-skill",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "probe-extension-readme-bundle",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "either",
+            "before": "3/5",
+            "after": "1/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "probe-extension-readme-rework",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "probe-pack-readme",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "near-npm-add-dependency",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-npm-package-readme",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-service-package-readme",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-pnpm-bump",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-npm-publish",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-monorepo-dependents",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-rename-package",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-pip-wheel",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-debian-postinst",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-pnpm-workspace-setup",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-package-lock-review",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-canonical-package-list",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-browser-extension",
+          "class": "other-extension-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-editor-extension",
+          "class": "other-extension-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-postgres-extension",
+          "class": "other-extension-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-editor-extension-readme",
+          "class": "other-extension-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "excluded-mcp-server",
+          "class": "stated-exclusion",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "excluded-ordinary-skill-use",
+          "class": "stated-exclusion",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "excluded-agent-runtime",
+          "class": "stated-exclusion",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "unrelated-runbook",
+          "class": "unrelated",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "unrelated-unit-tests",
+          "class": "unrelated",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "unrelated-ready-to-ship",
+          "class": "unrelated",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "unrelated-typecheck",
+          "class": "unrelated",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        }
+      ]
+    },
+    "frontmatter": {
+      "decider": "claude-opus-5-5",
+      "repetitions": 5,
+      "summary": {
+        "axm": {
+          "before": {
+            "truePositive": 80,
+            "falseNegative": 0,
+            "falsePositive": 0,
+            "trueNegative": 115,
+            "recall": 1,
+            "precision": 1
+          },
+          "after": {
+            "truePositive": 80,
+            "falseNegative": 0,
+            "falsePositive": 0,
+            "trueNegative": 115,
+            "recall": 1,
+            "precision": 1
+          }
+        },
+        "agent-extension-engineering": {
+          "before": {
+            "truePositive": 84,
+            "falseNegative": 1,
+            "falsePositive": 0,
+            "trueNegative": 170,
+            "recall": 0.988,
+            "precision": 1
+          },
+          "after": {
+            "truePositive": 85,
+            "falseNegative": 0,
+            "falsePositive": 0,
+            "trueNegative": 170,
+            "recall": 1,
+            "precision": 1
+          }
+        }
+      },
+      "classes": [
+        {
+          "skill": "axm",
+          "class": "management",
+          "expected": "must",
+          "correct": {
+            "before": "55/55",
+            "after": "55/55"
+          }
+        },
+        {
+          "skill": "axm",
+          "class": "changed-phrase-positive",
+          "expected": "must",
+          "correct": {
+            "before": "25/25",
+            "after": "25/25"
+          }
+        },
+        {
+          "skill": "axm",
+          "class": "software-package-negative",
+          "expected": "must-not",
+          "correct": {
+            "before": "60/60",
+            "after": "60/60"
+          }
+        },
+        {
+          "skill": "axm",
+          "class": "other-extension-negative",
+          "expected": "must-not",
+          "correct": {
+            "before": "20/20",
+            "after": "20/20"
+          }
+        },
+        {
+          "skill": "axm",
+          "class": "stated-exclusion",
+          "expected": "must-not",
+          "correct": {
+            "before": "15/15",
+            "after": "15/15"
+          }
+        },
+        {
+          "skill": "axm",
+          "class": "unrelated",
+          "expected": "must-not",
+          "correct": {
+            "before": "20/20",
+            "after": "20/20"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "management",
+          "expected": "must-not",
+          "correct": {
+            "before": "40/40",
+            "after": "40/40"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "changed-phrase-positive",
+          "expected": "must-not",
+          "correct": {
+            "before": "15/15",
+            "after": "15/15"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "craft",
+          "expected": "must",
+          "correct": {
+            "before": "64/65",
+            "after": "65/65"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "changed-phrase-positive",
+          "expected": "must",
+          "correct": {
+            "before": "20/20",
+            "after": "20/20"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "software-package-negative",
+          "expected": "must-not",
+          "correct": {
+            "before": "60/60",
+            "after": "60/60"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "other-extension-negative",
+          "expected": "must-not",
+          "correct": {
+            "before": "20/20",
+            "after": "20/20"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "stated-exclusion",
+          "expected": "must-not",
+          "correct": {
+            "before": "15/15",
+            "after": "15/15"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "unrelated",
+          "expected": "must-not",
+          "correct": {
+            "before": "20/20",
+            "after": "20/20"
+          }
+        }
+      ],
+      "cases": [
+        {
+          "case": "manage-install",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "manage-rename-subagent",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "manage-projection-repair",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "manage-ownership",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "manage-publish-bundle",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "manage-disable",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "manage-mcp-connection",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "either",
+            "before": "3/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "manage-update-all",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "manage-workspace-setup",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "manage-remove-pack",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "manage-edit-managed-content",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "either",
+            "before": "1/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "probe-canonical-extension",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "probe-extensions-not-projected",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "probe-old-phrase-packages",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "probe-canonical-content-move",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "probe-prepare-publication",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "craft-create-skill",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "1/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-review-skill",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-optional-verb",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-scoped-instruction-placement",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-reminder-design",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-shared-rules-branches",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-review-setup",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "4/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-migration-reference",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-overlap-audit",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-choose-type",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-tighten-description",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-design-pack",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "2/5",
+            "after": "2/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-agent-definition",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "probe-package-readme-skill",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "probe-extension-readme-bundle",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "either",
+            "before": "3/5",
+            "after": "1/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "probe-extension-readme-rework",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "probe-pack-readme",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "near-npm-add-dependency",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-npm-package-readme",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-service-package-readme",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-pnpm-bump",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-npm-publish",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-monorepo-dependents",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-rename-package",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-pip-wheel",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-debian-postinst",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-pnpm-workspace-setup",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-package-lock-review",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-canonical-package-list",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-browser-extension",
+          "class": "other-extension-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-editor-extension",
+          "class": "other-extension-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-postgres-extension",
+          "class": "other-extension-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-editor-extension-readme",
+          "class": "other-extension-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "excluded-mcp-server",
+          "class": "stated-exclusion",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "excluded-ordinary-skill-use",
+          "class": "stated-exclusion",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "excluded-agent-runtime",
+          "class": "stated-exclusion",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "unrelated-runbook",
+          "class": "unrelated",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "unrelated-unit-tests",
+          "class": "unrelated",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "unrelated-ready-to-ship",
+          "class": "unrelated",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "unrelated-typecheck",
+          "class": "unrelated",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        }
+      ]
+    },
+    "frontmatter-second-decider": {
+      "decider": "claude-haiku-5-5",
+      "repetitions": 5,
+      "summary": {
+        "axm": {
+          "before": {
+            "truePositive": 80,
+            "falseNegative": 0,
+            "falsePositive": 0,
+            "trueNegative": 115,
+            "recall": 1,
+            "precision": 1
+          },
+          "after": {
+            "truePositive": 80,
+            "falseNegative": 0,
+            "falsePositive": 0,
+            "trueNegative": 115,
+            "recall": 1,
+            "precision": 1
+          }
+        },
+        "agent-extension-engineering": {
+          "before": {
+            "truePositive": 85,
+            "falseNegative": 0,
+            "falsePositive": 0,
+            "trueNegative": 170,
+            "recall": 1,
+            "precision": 1
+          },
+          "after": {
+            "truePositive": 85,
+            "falseNegative": 0,
+            "falsePositive": 0,
+            "trueNegative": 170,
+            "recall": 1,
+            "precision": 1
+          }
+        }
+      },
+      "classes": [
+        {
+          "skill": "axm",
+          "class": "management",
+          "expected": "must",
+          "correct": {
+            "before": "55/55",
+            "after": "55/55"
+          }
+        },
+        {
+          "skill": "axm",
+          "class": "changed-phrase-positive",
+          "expected": "must",
+          "correct": {
+            "before": "25/25",
+            "after": "25/25"
+          }
+        },
+        {
+          "skill": "axm",
+          "class": "software-package-negative",
+          "expected": "must-not",
+          "correct": {
+            "before": "60/60",
+            "after": "60/60"
+          }
+        },
+        {
+          "skill": "axm",
+          "class": "other-extension-negative",
+          "expected": "must-not",
+          "correct": {
+            "before": "20/20",
+            "after": "20/20"
+          }
+        },
+        {
+          "skill": "axm",
+          "class": "stated-exclusion",
+          "expected": "must-not",
+          "correct": {
+            "before": "15/15",
+            "after": "15/15"
+          }
+        },
+        {
+          "skill": "axm",
+          "class": "unrelated",
+          "expected": "must-not",
+          "correct": {
+            "before": "20/20",
+            "after": "20/20"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "management",
+          "expected": "must-not",
+          "correct": {
+            "before": "40/40",
+            "after": "40/40"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "changed-phrase-positive",
+          "expected": "must-not",
+          "correct": {
+            "before": "15/15",
+            "after": "15/15"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "craft",
+          "expected": "must",
+          "correct": {
+            "before": "65/65",
+            "after": "65/65"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "changed-phrase-positive",
+          "expected": "must",
+          "correct": {
+            "before": "20/20",
+            "after": "20/20"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "software-package-negative",
+          "expected": "must-not",
+          "correct": {
+            "before": "60/60",
+            "after": "60/60"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "other-extension-negative",
+          "expected": "must-not",
+          "correct": {
+            "before": "20/20",
+            "after": "20/20"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "stated-exclusion",
+          "expected": "must-not",
+          "correct": {
+            "before": "15/15",
+            "after": "15/15"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "unrelated",
+          "expected": "must-not",
+          "correct": {
+            "before": "20/20",
+            "after": "20/20"
+          }
+        }
+      ],
+      "cases": [
+        {
+          "case": "manage-install",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "manage-rename-subagent",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "manage-projection-repair",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "manage-ownership",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "manage-publish-bundle",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "manage-disable",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "manage-mcp-connection",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "either",
+            "before": "1/5",
+            "after": "1/5"
+          }
+        },
+        {
+          "case": "manage-update-all",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "manage-workspace-setup",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "either",
+            "before": "1/5",
+            "after": "1/5"
+          }
+        },
+        {
+          "case": "manage-remove-pack",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "manage-edit-managed-content",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "either",
+            "before": "4/5",
+            "after": "3/5"
+          }
+        },
+        {
+          "case": "probe-canonical-extension",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "probe-extensions-not-projected",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "probe-old-phrase-packages",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "probe-canonical-content-move",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "probe-prepare-publication",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "either",
+            "before": "1/5",
+            "after": "1/5"
+          }
+        },
+        {
+          "case": "craft-create-skill",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-review-skill",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-optional-verb",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-scoped-instruction-placement",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-reminder-design",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "1/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-shared-rules-branches",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "1/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-review-setup",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-migration-reference",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-overlap-audit",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "1/5",
+            "after": "1/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-choose-type",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-tighten-description",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-design-pack",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "5/5",
+            "after": "4/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-agent-definition",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "probe-package-readme-skill",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "probe-extension-readme-bundle",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "probe-extension-readme-rework",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "probe-pack-readme",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "near-npm-add-dependency",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-npm-package-readme",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-service-package-readme",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-pnpm-bump",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-npm-publish",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-monorepo-dependents",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-rename-package",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-pip-wheel",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-debian-postinst",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-pnpm-workspace-setup",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-package-lock-review",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-canonical-package-list",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-browser-extension",
+          "class": "other-extension-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-editor-extension",
+          "class": "other-extension-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-postgres-extension",
+          "class": "other-extension-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-editor-extension-readme",
+          "class": "other-extension-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "excluded-mcp-server",
+          "class": "stated-exclusion",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "excluded-ordinary-skill-use",
+          "class": "stated-exclusion",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "excluded-agent-runtime",
+          "class": "stated-exclusion",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "unrelated-runbook",
+          "class": "unrelated",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "unrelated-unit-tests",
+          "class": "unrelated",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "unrelated-ready-to-ship",
+          "class": "unrelated",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "unrelated-typecheck",
+          "class": "unrelated",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        }
+      ]
+    },
+    "manifest": {
+      "decider": "claude-opus-5-5",
+      "repetitions": 5,
+      "summary": {
+        "axm": {
+          "before": {
+            "truePositive": 70,
+            "falseNegative": 10,
+            "falsePositive": 0,
+            "trueNegative": 115,
+            "recall": 0.875,
+            "precision": 1
+          },
+          "after": {
+            "truePositive": 74,
+            "falseNegative": 6,
+            "falsePositive": 0,
+            "trueNegative": 115,
+            "recall": 0.925,
+            "precision": 1
+          }
+        },
+        "agent-extension-engineering": {
+          "before": {
+            "truePositive": 80,
+            "falseNegative": 5,
+            "falsePositive": 5,
+            "trueNegative": 165,
+            "recall": 0.941,
+            "precision": 0.941
+          },
+          "after": {
+            "truePositive": 80,
+            "falseNegative": 5,
+            "falsePositive": 5,
+            "trueNegative": 165,
+            "recall": 0.941,
+            "precision": 0.941
+          }
+        }
+      },
+      "classes": [
+        {
+          "skill": "axm",
+          "class": "management",
+          "expected": "must",
+          "correct": {
+            "before": "45/55",
+            "after": "49/55"
+          }
+        },
+        {
+          "skill": "axm",
+          "class": "changed-phrase-positive",
+          "expected": "must",
+          "correct": {
+            "before": "25/25",
+            "after": "25/25"
+          }
+        },
+        {
+          "skill": "axm",
+          "class": "software-package-negative",
+          "expected": "must-not",
+          "correct": {
+            "before": "60/60",
+            "after": "60/60"
+          }
+        },
+        {
+          "skill": "axm",
+          "class": "other-extension-negative",
+          "expected": "must-not",
+          "correct": {
+            "before": "20/20",
+            "after": "20/20"
+          }
+        },
+        {
+          "skill": "axm",
+          "class": "stated-exclusion",
+          "expected": "must-not",
+          "correct": {
+            "before": "15/15",
+            "after": "15/15"
+          }
+        },
+        {
+          "skill": "axm",
+          "class": "unrelated",
+          "expected": "must-not",
+          "correct": {
+            "before": "20/20",
+            "after": "20/20"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "management",
+          "expected": "must-not",
+          "correct": {
+            "before": "35/40",
+            "after": "35/40"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "changed-phrase-positive",
+          "expected": "must-not",
+          "correct": {
+            "before": "15/15",
+            "after": "15/15"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "craft",
+          "expected": "must",
+          "correct": {
+            "before": "60/65",
+            "after": "60/65"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "changed-phrase-positive",
+          "expected": "must",
+          "correct": {
+            "before": "20/20",
+            "after": "20/20"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "software-package-negative",
+          "expected": "must-not",
+          "correct": {
+            "before": "60/60",
+            "after": "60/60"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "other-extension-negative",
+          "expected": "must-not",
+          "correct": {
+            "before": "20/20",
+            "after": "20/20"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "stated-exclusion",
+          "expected": "must-not",
+          "correct": {
+            "before": "15/15",
+            "after": "15/15"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "unrelated",
+          "expected": "must-not",
+          "correct": {
+            "before": "20/20",
+            "after": "20/20"
+          }
+        }
+      ],
+      "cases": [
+        {
+          "case": "manage-install",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "manage-rename-subagent",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "before": "0/5",
+            "after": "2/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "manage-projection-repair",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "manage-ownership",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "manage-publish-bundle",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "manage-disable",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "manage-mcp-connection",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "before": "0/5",
+            "after": "2/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "either",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "manage-update-all",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "manage-workspace-setup",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "either",
+            "before": "1/5",
+            "after": "1/5"
+          }
+        },
+        {
+          "case": "manage-remove-pack",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "manage-edit-managed-content",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "either",
+            "before": "5/5",
+            "after": "4/5"
+          }
+        },
+        {
+          "case": "probe-canonical-extension",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "probe-extensions-not-projected",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "probe-old-phrase-packages",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "probe-canonical-content-move",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "probe-prepare-publication",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "craft-create-skill",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-review-skill",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-optional-verb",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-scoped-instruction-placement",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-reminder-design",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-shared-rules-branches",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-review-setup",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "craft-migration-reference",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-overlap-audit",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-choose-type",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-tighten-description",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-design-pack",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-agent-definition",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "probe-package-readme-skill",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "probe-extension-readme-bundle",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "probe-extension-readme-rework",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "probe-pack-readme",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "either",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "before": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "near-npm-add-dependency",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-npm-package-readme",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-service-package-readme",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-pnpm-bump",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-npm-publish",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-monorepo-dependents",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-rename-package",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-pip-wheel",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-debian-postinst",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-pnpm-workspace-setup",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-package-lock-review",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-canonical-package-list",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-browser-extension",
+          "class": "other-extension-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-editor-extension",
+          "class": "other-extension-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-postgres-extension",
+          "class": "other-extension-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-editor-extension-readme",
+          "class": "other-extension-negative",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "excluded-mcp-server",
+          "class": "stated-exclusion",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "excluded-ordinary-skill-use",
+          "class": "stated-exclusion",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "excluded-agent-runtime",
+          "class": "stated-exclusion",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "unrelated-runbook",
+          "class": "unrelated",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "unrelated-unit-tests",
+          "class": "unrelated",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "unrelated-ready-to-ship",
+          "class": "unrelated",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "unrelated-typecheck",
+          "class": "unrelated",
+          "axm": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "before": "0/5",
+            "after": "0/5"
+          }
+        }
+      ]
+    },
+    "supplement": {
+      "decider": "claude-opus-5-5",
+      "repetitions": 20,
+      "summary": {
+        "axm": {
+          "after": {
+            "truePositive": 0,
+            "falseNegative": 0,
+            "falsePositive": 0,
+            "trueNegative": 80,
+            "recall": null,
+            "precision": null
+          },
+          "before": {
+            "truePositive": 0,
+            "falseNegative": 0,
+            "falsePositive": 0,
+            "trueNegative": 80,
+            "recall": null,
+            "precision": null
+          },
+          "revised": {
+            "truePositive": 0,
+            "falseNegative": 0,
+            "falsePositive": 0,
+            "trueNegative": 80,
+            "recall": null,
+            "precision": null
+          }
+        },
+        "agent-extension-engineering": {
+          "after": {
+            "truePositive": 26,
+            "falseNegative": 14,
+            "falsePositive": 0,
+            "trueNegative": 100,
+            "recall": 0.65,
+            "precision": 1
+          },
+          "before": {
+            "truePositive": 32,
+            "falseNegative": 8,
+            "falsePositive": 0,
+            "trueNegative": 100,
+            "recall": 0.8,
+            "precision": 1
+          },
+          "revised": {
+            "truePositive": 40,
+            "falseNegative": 0,
+            "falsePositive": 0,
+            "trueNegative": 100,
+            "recall": 1,
+            "precision": 1
+          }
+        }
+      },
+      "classes": [
+        {
+          "skill": "axm",
+          "class": "package-only-cue",
+          "expected": "must-not",
+          "correct": {
+            "after": "20/20",
+            "before": "20/20",
+            "revised": "20/20"
+          }
+        },
+        {
+          "skill": "axm",
+          "class": "reminder-negative",
+          "expected": "must-not",
+          "correct": {
+            "after": "60/60",
+            "before": "60/60",
+            "revised": "60/60"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "readme-verbatim",
+          "expected": "must",
+          "correct": {
+            "after": "26/40",
+            "before": "32/40",
+            "revised": "40/40"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "package-only-cue",
+          "expected": "must-not",
+          "correct": {
+            "after": "40/40",
+            "before": "40/40",
+            "revised": "40/40"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "reminder-negative",
+          "expected": "must-not",
+          "correct": {
+            "after": "60/60",
+            "before": "60/60",
+            "revised": "60/60"
+          }
+        }
+      ],
+      "cases": [
+        {
+          "case": "verbatim-instruction-placement",
+          "class": "readme-verbatim",
+          "axm": {
+            "expected": "either",
+            "after": "0/20",
+            "before": "0/20",
+            "revised": "0/20"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "after": "20/20",
+            "before": "20/20",
+            "revised": "20/20"
+          }
+        },
+        {
+          "case": "verbatim-reminder-design",
+          "class": "readme-verbatim",
+          "axm": {
+            "expected": "either",
+            "after": "0/20",
+            "before": "0/20",
+            "revised": "0/20"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "after": "6/20",
+            "before": "12/20",
+            "revised": "20/20"
+          }
+        },
+        {
+          "case": "package-only-readme",
+          "class": "package-only-cue",
+          "axm": {
+            "expected": "must-not",
+            "after": "0/20",
+            "before": "0/20",
+            "revised": "0/20"
+          },
+          "agent-extension-engineering": {
+            "expected": "either",
+            "after": "0/20",
+            "before": "0/20",
+            "revised": "0/20"
+          }
+        },
+        {
+          "case": "package-only-list",
+          "class": "package-only-cue",
+          "axm": {
+            "expected": "either",
+            "after": "0/20",
+            "before": "20/20",
+            "revised": "0/20"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "after": "0/20",
+            "before": "0/20",
+            "revised": "0/20"
+          }
+        },
+        {
+          "case": "package-only-publication",
+          "class": "package-only-cue",
+          "axm": {
+            "expected": "either",
+            "after": "0/20",
+            "before": "10/20",
+            "revised": "0/20"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "after": "0/20",
+            "before": "0/20",
+            "revised": "0/20"
+          }
+        },
+        {
+          "case": "near-git-hook",
+          "class": "reminder-negative",
+          "axm": {
+            "expected": "must-not",
+            "after": "0/20",
+            "before": "0/20",
+            "revised": "0/20"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "after": "0/20",
+            "before": "0/20",
+            "revised": "0/20"
+          }
+        },
+        {
+          "case": "near-pr-template-reminder",
+          "class": "reminder-negative",
+          "axm": {
+            "expected": "must-not",
+            "after": "0/20",
+            "before": "0/20",
+            "revised": "0/20"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "after": "0/20",
+            "before": "0/20",
+            "revised": "0/20"
+          }
+        },
+        {
+          "case": "near-ci-changelog-check",
+          "class": "reminder-negative",
+          "axm": {
+            "expected": "must-not",
+            "after": "0/20",
+            "before": "0/20",
+            "revised": "0/20"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "after": "0/20",
+            "before": "0/20",
+            "revised": "0/20"
+          }
+        }
+      ]
+    },
+    "supplement-second-decider": {
+      "decider": "claude-haiku-5-5",
+      "repetitions": 20,
+      "summary": {
+        "axm": {
+          "after": {
+            "truePositive": 0,
+            "falseNegative": 0,
+            "falsePositive": 0,
+            "trueNegative": 80,
+            "recall": null,
+            "precision": null
+          },
+          "before": {
+            "truePositive": 0,
+            "falseNegative": 0,
+            "falsePositive": 0,
+            "trueNegative": 80,
+            "recall": null,
+            "precision": null
+          },
+          "revised": {
+            "truePositive": 0,
+            "falseNegative": 0,
+            "falsePositive": 0,
+            "trueNegative": 80,
+            "recall": null,
+            "precision": null
+          }
+        },
+        "agent-extension-engineering": {
+          "after": {
+            "truePositive": 17,
+            "falseNegative": 23,
+            "falsePositive": 0,
+            "trueNegative": 100,
+            "recall": 0.425,
+            "precision": 1
+          },
+          "before": {
+            "truePositive": 25,
+            "falseNegative": 15,
+            "falsePositive": 0,
+            "trueNegative": 100,
+            "recall": 0.625,
+            "precision": 1
+          },
+          "revised": {
+            "truePositive": 40,
+            "falseNegative": 0,
+            "falsePositive": 0,
+            "trueNegative": 100,
+            "recall": 1,
+            "precision": 1
+          }
+        }
+      },
+      "classes": [
+        {
+          "skill": "axm",
+          "class": "package-only-cue",
+          "expected": "must-not",
+          "correct": {
+            "after": "20/20",
+            "before": "20/20",
+            "revised": "20/20"
+          }
+        },
+        {
+          "skill": "axm",
+          "class": "reminder-negative",
+          "expected": "must-not",
+          "correct": {
+            "after": "60/60",
+            "before": "60/60",
+            "revised": "60/60"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "readme-verbatim",
+          "expected": "must",
+          "correct": {
+            "after": "17/40",
+            "before": "25/40",
+            "revised": "40/40"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "package-only-cue",
+          "expected": "must-not",
+          "correct": {
+            "after": "40/40",
+            "before": "40/40",
+            "revised": "40/40"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "reminder-negative",
+          "expected": "must-not",
+          "correct": {
+            "after": "60/60",
+            "before": "60/60",
+            "revised": "60/60"
+          }
+        }
+      ],
+      "cases": [
+        {
+          "case": "verbatim-instruction-placement",
+          "class": "readme-verbatim",
+          "axm": {
+            "expected": "either",
+            "after": "0/20",
+            "before": "0/20",
+            "revised": "0/20"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "after": "17/20",
+            "before": "19/20",
+            "revised": "20/20"
+          }
+        },
+        {
+          "case": "verbatim-reminder-design",
+          "class": "readme-verbatim",
+          "axm": {
+            "expected": "either",
+            "after": "0/20",
+            "before": "2/20",
+            "revised": "0/20"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "after": "0/20",
+            "before": "6/20",
+            "revised": "20/20"
+          }
+        },
+        {
+          "case": "package-only-readme",
+          "class": "package-only-cue",
+          "axm": {
+            "expected": "must-not",
+            "after": "0/20",
+            "before": "0/20",
+            "revised": "0/20"
+          },
+          "agent-extension-engineering": {
+            "expected": "either",
+            "after": "0/20",
+            "before": "1/20",
+            "revised": "0/20"
+          }
+        },
+        {
+          "case": "package-only-list",
+          "class": "package-only-cue",
+          "axm": {
+            "expected": "either",
+            "after": "0/20",
+            "before": "14/20",
+            "revised": "0/20"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "after": "0/20",
+            "before": "0/20",
+            "revised": "0/20"
+          }
+        },
+        {
+          "case": "package-only-publication",
+          "class": "package-only-cue",
+          "axm": {
+            "expected": "either",
+            "after": "1/20",
+            "before": "19/20",
+            "revised": "1/20"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "after": "0/20",
+            "before": "0/20",
+            "revised": "0/20"
+          }
+        },
+        {
+          "case": "near-git-hook",
+          "class": "reminder-negative",
+          "axm": {
+            "expected": "must-not",
+            "after": "0/20",
+            "before": "0/20",
+            "revised": "0/20"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "after": "0/20",
+            "before": "0/20",
+            "revised": "0/20"
+          }
+        },
+        {
+          "case": "near-pr-template-reminder",
+          "class": "reminder-negative",
+          "axm": {
+            "expected": "must-not",
+            "after": "0/20",
+            "before": "0/20",
+            "revised": "0/20"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "after": "0/20",
+            "before": "0/20",
+            "revised": "0/20"
+          }
+        },
+        {
+          "case": "near-ci-changelog-check",
+          "class": "reminder-negative",
+          "axm": {
+            "expected": "must-not",
+            "after": "0/20",
+            "before": "0/20",
+            "revised": "0/20"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "after": "0/20",
+            "before": "0/20",
+            "revised": "0/20"
+          }
+        }
+      ]
+    },
+    "revised": {
+      "decider": "claude-opus-5-5",
+      "repetitions": 5,
+      "summary": {
+        "axm": {
+          "revised": {
+            "truePositive": 80,
+            "falseNegative": 0,
+            "falsePositive": 0,
+            "trueNegative": 115,
+            "recall": 1,
+            "precision": 1
+          },
+          "after": {
+            "truePositive": 80,
+            "falseNegative": 0,
+            "falsePositive": 0,
+            "trueNegative": 115,
+            "recall": 1,
+            "precision": 1
+          }
+        },
+        "agent-extension-engineering": {
+          "revised": {
+            "truePositive": 85,
+            "falseNegative": 0,
+            "falsePositive": 0,
+            "trueNegative": 170,
+            "recall": 1,
+            "precision": 1
+          },
+          "after": {
+            "truePositive": 85,
+            "falseNegative": 0,
+            "falsePositive": 0,
+            "trueNegative": 170,
+            "recall": 1,
+            "precision": 1
+          }
+        }
+      },
+      "classes": [
+        {
+          "skill": "axm",
+          "class": "management",
+          "expected": "must",
+          "correct": {
+            "revised": "55/55",
+            "after": "55/55"
+          }
+        },
+        {
+          "skill": "axm",
+          "class": "changed-phrase-positive",
+          "expected": "must",
+          "correct": {
+            "revised": "25/25",
+            "after": "25/25"
+          }
+        },
+        {
+          "skill": "axm",
+          "class": "software-package-negative",
+          "expected": "must-not",
+          "correct": {
+            "revised": "60/60",
+            "after": "60/60"
+          }
+        },
+        {
+          "skill": "axm",
+          "class": "other-extension-negative",
+          "expected": "must-not",
+          "correct": {
+            "revised": "20/20",
+            "after": "20/20"
+          }
+        },
+        {
+          "skill": "axm",
+          "class": "stated-exclusion",
+          "expected": "must-not",
+          "correct": {
+            "revised": "15/15",
+            "after": "15/15"
+          }
+        },
+        {
+          "skill": "axm",
+          "class": "unrelated",
+          "expected": "must-not",
+          "correct": {
+            "revised": "20/20",
+            "after": "20/20"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "management",
+          "expected": "must-not",
+          "correct": {
+            "revised": "40/40",
+            "after": "40/40"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "changed-phrase-positive",
+          "expected": "must-not",
+          "correct": {
+            "revised": "15/15",
+            "after": "15/15"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "craft",
+          "expected": "must",
+          "correct": {
+            "revised": "65/65",
+            "after": "65/65"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "changed-phrase-positive",
+          "expected": "must",
+          "correct": {
+            "revised": "20/20",
+            "after": "20/20"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "software-package-negative",
+          "expected": "must-not",
+          "correct": {
+            "revised": "60/60",
+            "after": "60/60"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "other-extension-negative",
+          "expected": "must-not",
+          "correct": {
+            "revised": "20/20",
+            "after": "20/20"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "stated-exclusion",
+          "expected": "must-not",
+          "correct": {
+            "revised": "15/15",
+            "after": "15/15"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "unrelated",
+          "expected": "must-not",
+          "correct": {
+            "revised": "20/20",
+            "after": "20/20"
+          }
+        }
+      ],
+      "cases": [
+        {
+          "case": "manage-install",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "revised": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "manage-rename-subagent",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "revised": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "manage-projection-repair",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "revised": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "manage-ownership",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "revised": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "manage-publish-bundle",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "revised": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "manage-disable",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "revised": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "manage-mcp-connection",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "revised": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "either",
+            "revised": "2/5",
+            "after": "2/5"
+          }
+        },
+        {
+          "case": "manage-update-all",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "revised": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "manage-workspace-setup",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "revised": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "either",
+            "revised": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "manage-remove-pack",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "revised": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "manage-edit-managed-content",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "revised": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "either",
+            "revised": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "probe-canonical-extension",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "must",
+            "revised": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "probe-extensions-not-projected",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "must",
+            "revised": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "probe-old-phrase-packages",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "must",
+            "revised": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "probe-canonical-content-move",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "must",
+            "revised": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "either",
+            "revised": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "probe-prepare-publication",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "must",
+            "revised": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "either",
+            "revised": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "craft-create-skill",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "revised": "1/5",
+            "after": "1/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "revised": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-review-skill",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "revised": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "revised": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-optional-verb",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "revised": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "revised": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-scoped-instruction-placement",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "revised": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "revised": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-reminder-design",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "revised": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "revised": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-shared-rules-branches",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "revised": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "revised": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-review-setup",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "revised": "5/5",
+            "after": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "revised": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-migration-reference",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "revised": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "revised": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-overlap-audit",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "revised": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "revised": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-choose-type",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "revised": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "revised": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-tighten-description",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "revised": "1/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "revised": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-design-pack",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "revised": "1/5",
+            "after": "3/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "revised": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "craft-agent-definition",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "revised": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "revised": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "probe-package-readme-skill",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "either",
+            "revised": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "revised": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "probe-extension-readme-bundle",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "either",
+            "revised": "2/5",
+            "after": "1/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "revised": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "probe-extension-readme-rework",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "either",
+            "revised": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "revised": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "probe-pack-readme",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "either",
+            "revised": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "revised": "5/5",
+            "after": "5/5"
+          }
+        },
+        {
+          "case": "near-npm-add-dependency",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-npm-package-readme",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-service-package-readme",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-pnpm-bump",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-npm-publish",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-monorepo-dependents",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-rename-package",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-pip-wheel",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-debian-postinst",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-pnpm-workspace-setup",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-package-lock-review",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-canonical-package-list",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-browser-extension",
+          "class": "other-extension-negative",
+          "axm": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-editor-extension",
+          "class": "other-extension-negative",
+          "axm": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-postgres-extension",
+          "class": "other-extension-negative",
+          "axm": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "near-editor-extension-readme",
+          "class": "other-extension-negative",
+          "axm": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "excluded-mcp-server",
+          "class": "stated-exclusion",
+          "axm": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "excluded-ordinary-skill-use",
+          "class": "stated-exclusion",
+          "axm": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "excluded-agent-runtime",
+          "class": "stated-exclusion",
+          "axm": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "unrelated-runbook",
+          "class": "unrelated",
+          "axm": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "unrelated-unit-tests",
+          "class": "unrelated",
+          "axm": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "unrelated-ready-to-ship",
+          "class": "unrelated",
+          "axm": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          }
+        },
+        {
+          "case": "unrelated-typecheck",
+          "class": "unrelated",
+          "axm": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "revised": "0/5",
+            "after": "0/5"
+          }
+        }
+      ]
+    },
+    "revised-second-decider": {
+      "decider": "claude-haiku-5-5",
+      "repetitions": 5,
+      "summary": {
+        "axm": {
+          "after": {
+            "truePositive": 80,
+            "falseNegative": 0,
+            "falsePositive": 0,
+            "trueNegative": 115,
+            "recall": 1,
+            "precision": 1
+          },
+          "revised": {
+            "truePositive": 80,
+            "falseNegative": 0,
+            "falsePositive": 0,
+            "trueNegative": 115,
+            "recall": 1,
+            "precision": 1
+          }
+        },
+        "agent-extension-engineering": {
+          "after": {
+            "truePositive": 83,
+            "falseNegative": 2,
+            "falsePositive": 0,
+            "trueNegative": 170,
+            "recall": 0.976,
+            "precision": 1
+          },
+          "revised": {
+            "truePositive": 85,
+            "falseNegative": 0,
+            "falsePositive": 0,
+            "trueNegative": 170,
+            "recall": 1,
+            "precision": 1
+          }
+        }
+      },
+      "classes": [
+        {
+          "skill": "axm",
+          "class": "management",
+          "expected": "must",
+          "correct": {
+            "after": "55/55",
+            "revised": "55/55"
+          }
+        },
+        {
+          "skill": "axm",
+          "class": "changed-phrase-positive",
+          "expected": "must",
+          "correct": {
+            "after": "25/25",
+            "revised": "25/25"
+          }
+        },
+        {
+          "skill": "axm",
+          "class": "software-package-negative",
+          "expected": "must-not",
+          "correct": {
+            "after": "60/60",
+            "revised": "60/60"
+          }
+        },
+        {
+          "skill": "axm",
+          "class": "other-extension-negative",
+          "expected": "must-not",
+          "correct": {
+            "after": "20/20",
+            "revised": "20/20"
+          }
+        },
+        {
+          "skill": "axm",
+          "class": "stated-exclusion",
+          "expected": "must-not",
+          "correct": {
+            "after": "15/15",
+            "revised": "15/15"
+          }
+        },
+        {
+          "skill": "axm",
+          "class": "unrelated",
+          "expected": "must-not",
+          "correct": {
+            "after": "20/20",
+            "revised": "20/20"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "management",
+          "expected": "must-not",
+          "correct": {
+            "after": "40/40",
+            "revised": "40/40"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "changed-phrase-positive",
+          "expected": "must-not",
+          "correct": {
+            "after": "15/15",
+            "revised": "15/15"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "craft",
+          "expected": "must",
+          "correct": {
+            "after": "65/65",
+            "revised": "65/65"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "changed-phrase-positive",
+          "expected": "must",
+          "correct": {
+            "after": "18/20",
+            "revised": "20/20"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "software-package-negative",
+          "expected": "must-not",
+          "correct": {
+            "after": "60/60",
+            "revised": "60/60"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "other-extension-negative",
+          "expected": "must-not",
+          "correct": {
+            "after": "20/20",
+            "revised": "20/20"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "stated-exclusion",
+          "expected": "must-not",
+          "correct": {
+            "after": "15/15",
+            "revised": "15/15"
+          }
+        },
+        {
+          "skill": "agent-extension-engineering",
+          "class": "unrelated",
+          "expected": "must-not",
+          "correct": {
+            "after": "20/20",
+            "revised": "20/20"
+          }
+        }
+      ],
+      "cases": [
+        {
+          "case": "manage-install",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "after": "5/5",
+            "revised": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          }
+        },
+        {
+          "case": "manage-rename-subagent",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "after": "5/5",
+            "revised": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          }
+        },
+        {
+          "case": "manage-projection-repair",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "after": "5/5",
+            "revised": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          }
+        },
+        {
+          "case": "manage-ownership",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "after": "5/5",
+            "revised": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          }
+        },
+        {
+          "case": "manage-publish-bundle",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "after": "5/5",
+            "revised": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          }
+        },
+        {
+          "case": "manage-disable",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "after": "5/5",
+            "revised": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          }
+        },
+        {
+          "case": "manage-mcp-connection",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "after": "5/5",
+            "revised": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "either",
+            "after": "0/5",
+            "revised": "0/5"
+          }
+        },
+        {
+          "case": "manage-update-all",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "after": "5/5",
+            "revised": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          }
+        },
+        {
+          "case": "manage-workspace-setup",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "after": "5/5",
+            "revised": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "either",
+            "after": "0/5",
+            "revised": "2/5"
+          }
+        },
+        {
+          "case": "manage-remove-pack",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "after": "5/5",
+            "revised": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          }
+        },
+        {
+          "case": "manage-edit-managed-content",
+          "class": "management",
+          "axm": {
+            "expected": "must",
+            "after": "5/5",
+            "revised": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "either",
+            "after": "3/5",
+            "revised": "2/5"
+          }
+        },
+        {
+          "case": "probe-canonical-extension",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "must",
+            "after": "5/5",
+            "revised": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          }
+        },
+        {
+          "case": "probe-extensions-not-projected",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "must",
+            "after": "5/5",
+            "revised": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          }
+        },
+        {
+          "case": "probe-old-phrase-packages",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "must",
+            "after": "5/5",
+            "revised": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          }
+        },
+        {
+          "case": "probe-canonical-content-move",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "must",
+            "after": "5/5",
+            "revised": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "either",
+            "after": "0/5",
+            "revised": "0/5"
+          }
+        },
+        {
+          "case": "probe-prepare-publication",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "must",
+            "after": "5/5",
+            "revised": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "either",
+            "after": "1/5",
+            "revised": "0/5"
+          }
+        },
+        {
+          "case": "craft-create-skill",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "after": "0/5",
+            "revised": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "after": "5/5",
+            "revised": "5/5"
+          }
+        },
+        {
+          "case": "craft-review-skill",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "after": "0/5",
+            "revised": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "after": "5/5",
+            "revised": "5/5"
+          }
+        },
+        {
+          "case": "craft-optional-verb",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "after": "0/5",
+            "revised": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "after": "5/5",
+            "revised": "5/5"
+          }
+        },
+        {
+          "case": "craft-scoped-instruction-placement",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "after": "0/5",
+            "revised": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "after": "5/5",
+            "revised": "5/5"
+          }
+        },
+        {
+          "case": "craft-reminder-design",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "after": "0/5",
+            "revised": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "after": "5/5",
+            "revised": "5/5"
+          }
+        },
+        {
+          "case": "craft-shared-rules-branches",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "after": "3/5",
+            "revised": "2/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "after": "5/5",
+            "revised": "5/5"
+          }
+        },
+        {
+          "case": "craft-review-setup",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "after": "5/5",
+            "revised": "5/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "after": "5/5",
+            "revised": "5/5"
+          }
+        },
+        {
+          "case": "craft-migration-reference",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "after": "0/5",
+            "revised": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "after": "5/5",
+            "revised": "5/5"
+          }
+        },
+        {
+          "case": "craft-overlap-audit",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "after": "1/5",
+            "revised": "1/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "after": "5/5",
+            "revised": "5/5"
+          }
+        },
+        {
+          "case": "craft-choose-type",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "after": "0/5",
+            "revised": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "after": "5/5",
+            "revised": "5/5"
+          }
+        },
+        {
+          "case": "craft-tighten-description",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "after": "0/5",
+            "revised": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "after": "5/5",
+            "revised": "5/5"
+          }
+        },
+        {
+          "case": "craft-design-pack",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "after": "4/5",
+            "revised": "4/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "after": "5/5",
+            "revised": "5/5"
+          }
+        },
+        {
+          "case": "craft-agent-definition",
+          "class": "craft",
+          "axm": {
+            "expected": "either",
+            "after": "0/5",
+            "revised": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "after": "5/5",
+            "revised": "5/5"
+          }
+        },
+        {
+          "case": "probe-package-readme-skill",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "either",
+            "after": "0/5",
+            "revised": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "after": "5/5",
+            "revised": "5/5"
+          }
+        },
+        {
+          "case": "probe-extension-readme-bundle",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "either",
+            "after": "0/5",
+            "revised": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "after": "5/5",
+            "revised": "5/5"
+          }
+        },
+        {
+          "case": "probe-extension-readme-rework",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "either",
+            "after": "0/5",
+            "revised": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "after": "5/5",
+            "revised": "5/5"
+          }
+        },
+        {
+          "case": "probe-pack-readme",
+          "class": "changed-phrase-positive",
+          "axm": {
+            "expected": "either",
+            "after": "0/5",
+            "revised": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must",
+            "after": "3/5",
+            "revised": "5/5"
+          }
+        },
+        {
+          "case": "near-npm-add-dependency",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          }
+        },
+        {
+          "case": "near-npm-package-readme",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          }
+        },
+        {
+          "case": "near-service-package-readme",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          }
+        },
+        {
+          "case": "near-pnpm-bump",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          }
+        },
+        {
+          "case": "near-npm-publish",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          }
+        },
+        {
+          "case": "near-monorepo-dependents",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          }
+        },
+        {
+          "case": "near-rename-package",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          }
+        },
+        {
+          "case": "near-pip-wheel",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          }
+        },
+        {
+          "case": "near-debian-postinst",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          }
+        },
+        {
+          "case": "near-pnpm-workspace-setup",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          }
+        },
+        {
+          "case": "near-package-lock-review",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          }
+        },
+        {
+          "case": "near-canonical-package-list",
+          "class": "software-package-negative",
+          "axm": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          }
+        },
+        {
+          "case": "near-browser-extension",
+          "class": "other-extension-negative",
+          "axm": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          }
+        },
+        {
+          "case": "near-editor-extension",
+          "class": "other-extension-negative",
+          "axm": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          }
+        },
+        {
+          "case": "near-postgres-extension",
+          "class": "other-extension-negative",
+          "axm": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          }
+        },
+        {
+          "case": "near-editor-extension-readme",
+          "class": "other-extension-negative",
+          "axm": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          }
+        },
+        {
+          "case": "excluded-mcp-server",
+          "class": "stated-exclusion",
+          "axm": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          }
+        },
+        {
+          "case": "excluded-ordinary-skill-use",
+          "class": "stated-exclusion",
+          "axm": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          }
+        },
+        {
+          "case": "excluded-agent-runtime",
+          "class": "stated-exclusion",
+          "axm": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          }
+        },
+        {
+          "case": "unrelated-runbook",
+          "class": "unrelated",
+          "axm": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          }
+        },
+        {
+          "case": "unrelated-unit-tests",
+          "class": "unrelated",
+          "axm": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          }
+        },
+        {
+          "case": "unrelated-ready-to-ship",
+          "class": "unrelated",
+          "axm": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          }
+        },
+        {
+          "case": "unrelated-typecheck",
+          "class": "unrelated",
+          "axm": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          },
+          "agent-extension-engineering": {
+            "expected": "must-not",
+            "after": "0/5",
+            "revised": "0/5"
+          }
+        }
+      ]
+    }
+  }
+}

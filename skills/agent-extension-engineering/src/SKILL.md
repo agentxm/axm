@@ -6,7 +6,8 @@ description: >-
   instructions such as AGENTS.md and CLAUDE.md, rules, knowledge bundles,
   agent definitions, hooks, MCP connection configuration, and packs. Use for
   extension craft, design patterns, extension READMEs, relationships among
-  extensions, workspace setup, and choosing how to keep shared extensions usable
+  extensions, workspace setup, deciding where an instruction or reminder for
+  contributors belongs, and choosing how to keep shared extensions usable
   across workspace changes. Not for
   building agent runtimes, implementing MCP servers, ordinary use of an
   installed extension, or package management alone.

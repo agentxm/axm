@@ -187,7 +187,7 @@ describe("Explicit Hook fixture execution", () => {
           nativeInvocation: "not-observed",
           environmentFreshness: "historical-only",
           sandboxed: false,
-          package: "@acme/hooks/audit",
+          extension: "@acme/hooks/audit",
           version: "1.0.0",
         });
         expect(result.contentHash).not.toBe("");

@@ -1,25 +1,11 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { expect, it } from "vitest";
-import { defineExecutionBinding } from "@agentxm/specification-metadata";
+
 import { snapshotTree } from "@agentxm/test-support";
 import { makeDirectoryFixture } from "./test-support/directory-harness.js";
 import { writeWorkspaceState } from "./test-support/protected-state.js";
 import { readNativeMcpServers } from "./test-support/mcp-import-fixture.js";
-
-export const executionBinding = defineExecutionBinding({
-  requirements: [
-    "cli/mcps/add/records-and-realizes-inline-configuration",
-    "cli/mcps/credentials-remain-host-owned",
-    "cli/mcps/selected-distribution-inputs-follow-registry-semantics",
-    "cli/mcps/install/local-connection-names-share-source-resolution",
-    "cli/show/bounds-path-ownership",
-    "cli/check/selection-is-explicit",
-  ],
-  boundary: "process",
-  rationale:
-    "Independent readback compares desired connections with native projections. The installed CLI resolves two local names from one source, exposes both distribution choices and rejects a changed or unsupported input.",
-});
 
 it("selects inline MCP transports and rejects an unsupported working directory even with warning acceptance", async () => {
   const fixture = makeDirectoryFixture();

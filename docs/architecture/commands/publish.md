@@ -149,5 +149,4 @@ The `cli/publish/*` specifications own publish's binding obligations — pure
 preview against the fixed publication gate
 (`cli/publish/preview-is-pure`) and refusing extensions the
 workspace does not author (`cli/publish/requires-established-authorship`). The
-[specification catalog](../../../specifications/catalog.md) resolves each
-identity to its owning project and file.
+[specification catalog](../../../specification/specifications.md) links each requirement to its source.

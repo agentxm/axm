@@ -1,21 +1,5 @@
-/**
- * One inferred source of project metadata for every repository check that
- * asks "which projects exist, which project owns this file, and where does
- * that project keep its source": specification discovery, the catalog, the
- * verdict, selection, and source hygiene.
- *
- * The live workspace is the Nx project graph plus its project file map, so a
- * project exists because its `project.json` exists and a file belongs to the
- * nearest project root above it — the same answer Nx gives lint and caching.
- * A Git ref is read the same way from `git ls-tree`, so both sides of a
- * verdict resolve ownership identically regardless of layout. Nothing here is
- * a hand-maintained inventory of packages, areas, or directories.
- */
-
 import * as Effect from "effect/Effect";
-import * as Stream from "effect/Stream";
-import * as ChildProcess from "effect/process/ChildProcess";
-import { VerificationFailed, runVerificationCommand } from "./verification-process.js";
+import { VerificationFailed } from "./verification-process.js";
 import * as fs from "node:fs";
 import * as path from "node:path";
 
@@ -28,14 +12,6 @@ import {
 } from "@nx/devkit";
 
 import { inferDomainTag } from "./placement-tags-plugin.js";
-import {
-  digestSpecificationSource,
-  parseExecutionBindingFile,
-  parseSpecificationFile,
-  type CatalogExecutionBinding,
-  type CatalogIssue,
-  type SpecificationSource,
-} from "./specification-catalog-lib.js";
 
 export interface WorkspaceProject {
   readonly name: string;
@@ -73,11 +49,6 @@ const PROJECT_FILE = "project.json";
 
 const isProjectFile = (filePath: string): boolean =>
   filePath === PROJECT_FILE || filePath.endsWith(`/${PROJECT_FILE}`);
-
-const isFixturePath = (filePath: string): boolean => filePath.split("/").includes("__fixtures__");
-
-export const isSpecificationPath = (filePath: string): boolean =>
-  filePath.endsWith(".spec.ts") && !isFixturePath(filePath);
 
 const normalize = (filePath: string): string => filePath.replaceAll("\\", "/");
 
@@ -221,69 +192,6 @@ export const workspaceFromProjectFiles = (root: string): Workspace => {
   });
 };
 
-/**
- * A committed snapshot: the tracked tree at `ref`, with each file owned by
- * the nearest `project.json` in that same tree. This is how the verdict
- * reads its base side, so a specification keeps its identity across a move
- * or a layout change.
- *
- * The snapshot holds what discovery reads from accepted history: every
- * project declaration and every specification source, loaded by one
- * `git cat-file --batch` process. `read` rejects any other path instead of
- * starting a process behind a synchronous call.
- */
-export const gitRefWorkspace = Effect.fnUntraced(function* (
-  ref: string,
-  repoRoot: string = nxWorkspaceRoot,
-) {
-  const git = (args: readonly string[], input?: string) =>
-    runVerificationCommand(
-      ChildProcess.make("git", args, {
-        cwd: repoRoot,
-        ...(input === undefined ? {} : { stdin: Stream.make(new TextEncoder().encode(input)) }),
-      }),
-    );
-  const files = (yield* git(["ls-tree", "-r", "--name-only", ref])).stdout
-    .split("\n")
-    .filter(Boolean);
-  const projectFiles = files.filter(isProjectFile);
-  const loaded = [...projectFiles, ...files.filter(isSpecificationPath)];
-  const { stdoutBytes } = yield* git(
-    ["cat-file", "--batch"],
-    loaded.map((file) => `${ref}:${file}\n`).join(""),
-  );
-  // One `<oid> blob <size>` line, the object's bytes, and a newline per request, in order.
-  const contents = new Map<string, string>();
-  let offset = 0;
-  for (const file of loaded) {
-    const headerEnd = stdoutBytes.indexOf("\n", offset);
-    const header = stdoutBytes.toString("utf8", offset, Math.max(headerEnd, offset)).split(" ");
-    const end = headerEnd + 1 + Number(header[2]);
-    if (headerEnd < 0 || header[1] !== "blob" || !(end < stdoutBytes.length))
-      return yield* new VerificationFailed({ detail: `Cannot read ${file} at ${ref}.` });
-    contents.set(file, new TextDecoder().decode(stdoutBytes.subarray(headerEnd + 1, end)));
-    offset = end + 1;
-  }
-  const read = (filePath: string): string => {
-    const content = contents.get(normalize(filePath));
-    if (content === undefined)
-      throw new Error(`${filePath} is not a project declaration or specification in ${ref}.`);
-    return content;
-  };
-  return yield* Effect.try({
-    try: () =>
-      makeWorkspace({
-        describe: ref,
-        root: repoRoot,
-        projects: projectFiles.map((file) => projectFromDeclaration(file, read(file))),
-        files,
-        read,
-      }),
-    catch: (cause) =>
-      new VerificationFailed({ detail: `Cannot read the projects declared at ${ref}.`, cause }),
-  });
-});
-
 const hasTag = (project: WorkspaceProject, tag: string): boolean => project.tags.includes(tag);
 const hasDomain = (project: WorkspaceProject): boolean =>
   project.tags.some((tag) => tag.startsWith("domain:"));
@@ -295,108 +203,3 @@ const hasDomain = (project: WorkspaceProject): boolean =>
  */
 export const productionProjects = (workspace: Workspace): readonly WorkspaceProject[] =>
   workspace.projects.filter((project) => hasDomain(project) || hasTag(project, "role:application"));
-
-/** Projects that bind boundary executions to requirement identities. */
-const discoverExecutionBindingProjects = (workspace: Workspace): readonly WorkspaceProject[] =>
-  workspace.projects.filter((project) => hasTag(project, "role:e2e"));
-
-/**
- * Whether a project may own specification files. Production projects own
- * the requirements their source realizes; an end-to-end project owns the
- * boundary specifications bound beside its executions; the repository root
- * project owns the repository-wide obligations no product package realizes
- * (privacy of public artifacts, the published-contract boundary, the release
- * process), whose authored source is the automation under `scripts/`. Other
- * tooling projects verify the product and do not state requirements.
- */
-const isSanctionedSpecificationOwner = (project: WorkspaceProject): boolean =>
-  hasDomain(project) ||
-  hasTag(project, "role:application") ||
-  hasTag(project, "role:e2e") ||
-  hasTag(project, "scope:root");
-
-/** Whether a specification sits where its owner keeps authored source. */
-const isAuthoredSpecificationPlacement = (project: WorkspaceProject, filePath: string): boolean =>
-  isUnder(filePath, project.sourceRoot);
-
-export interface SpecificationDiscovery {
-  readonly specifications: readonly SpecificationSource[];
-  readonly issues: readonly CatalogIssue[];
-}
-
-/**
- * Every tracked `*.spec.ts` in every project, parsed statically. Rejected
- * with an issue: a file no project owns, an owner that may not state
- * requirements, a file outside its owner's authored source, and a second
- * file for an identity already discovered (the first, in path order, stays).
- */
-export const discoverSpecifications = (workspace: Workspace): SpecificationDiscovery => {
-  const issues: CatalogIssue[] = [];
-  const specifications: SpecificationSource[] = [];
-  const seen = new Map<string, string>();
-  const candidates = workspace.projects
-    .flatMap((project) =>
-      workspace
-        .filesOf(project)
-        .filter(isSpecificationPath)
-        .map((file) => ({ project, file })),
-    )
-    .sort((left, right) => left.file.localeCompare(right.file));
-  for (const { project, file } of candidates) {
-    if (!isSanctionedSpecificationOwner(project)) {
-      issues.push({
-        severity: "error",
-        source: file,
-        message: `owner project \`${project.name}\` (${project.tags.filter((tag) => tag.startsWith("role:")).join(", ") || "no role"}) may not own specifications; only production, application, end-to-end, and the repository root project state requirements`,
-      });
-      continue;
-    }
-    if (!isAuthoredSpecificationPlacement(project, file)) {
-      issues.push({
-        severity: "error",
-        source: file,
-        message: `specification lives outside its owner's authored source (\`${project.sourceRoot}/\`)`,
-      });
-      continue;
-    }
-    const content = workspace.read(file);
-    const parsed = parseSpecificationFile(content, file);
-    issues.push(...parsed.issues);
-    if (parsed.specification === undefined) continue;
-    const identity = parsed.specification.metadata.requirement;
-    const first = seen.get(identity);
-    if (first !== undefined) {
-      issues.push({
-        severity: "error",
-        source: file,
-        message: `duplicate requirement identity \`${identity}\` (also declared in ${first}); exactly one canonical specification file per identity`,
-      });
-      continue;
-    }
-    seen.set(identity, file);
-    specifications.push(
-      digestSpecificationSource({ ...parsed.specification, owner: project.name }, content),
-    );
-  }
-  return { specifications, issues };
-};
-
-export interface ExecutionBindingDiscovery {
-  readonly bindings: readonly CatalogExecutionBinding[];
-  readonly issues: readonly CatalogIssue[];
-}
-
-/** Every execution binding declared in an end-to-end project's TypeScript files. */
-export const discoverExecutionBindings = (workspace: Workspace): ExecutionBindingDiscovery => {
-  const issues: CatalogIssue[] = [];
-  const bindings: CatalogExecutionBinding[] = [];
-  for (const project of discoverExecutionBindingProjects(workspace)) {
-    for (const file of workspace.filesOf(project)) {
-      if (!file.endsWith(".ts") || isFixturePath(file)) continue;
-      const parsed = parseExecutionBindingFile(workspace.read(file), file);
-      issues.push(...parsed.issues);
-      if (parsed.binding !== undefined) bindings.push(parsed.binding);
-    }
-  }
-  return { bindings, issues };
-};

@@ -6,7 +6,7 @@
     "outDir": "./out-tsc/vitest",
     "rootDir": "."
   },
-  "include": ["src/**/*.test.ts", "src/**/*.spec.ts", "vitest.config.ts"],
+  "include": ["src/**/*.test.ts", "vitest.config.ts"],
   "references": [
     {
       "path": "./tsconfig.lib.json"

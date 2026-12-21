@@ -13,8 +13,8 @@ import type { PackageDetector } from "../types.js";
  * This does not establish OS permissions, physical path identity or process
  * behavior. The shared native/memory adapter contract lives in
  * tools/test-support/src/memory-file-system.test.ts; native discovery stays in
- * discovery/discover/reports-companions-for-detected-dependencies.spec.ts and
- * discovery/discover/identifies-local-only-recommendations.spec.ts. Their
+ * discovery/discover/reports-companions-for-detected-dependencies.test.ts and
+ * discovery/discover/identifies-local-only-recommendations.test.ts. Their
  * owning test targets provide separately attributable execution evidence.
  */
 export const withPackagingContext = <A, E, R>(effect: Effect.Effect<A, E, R>) =>

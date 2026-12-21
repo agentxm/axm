@@ -25,17 +25,6 @@ import { initRegistryWorkspace, publishExtension } from "./test-support/registry
  * process boundary. The literal shape is read by the specification catalog;
  * cli-e2e deliberately has no code dependency on the specifications package.
  */
-export const executionBinding = {
-  requirements: [
-    "cli/update/advances-resolution-within-intent",
-    "cli/list/assesses-updates-through-recorded-registry",
-    "cli/publish/preview-is-pure",
-    "source-resolution/locator-grammar-is-stable",
-  ],
-  boundary: "process",
-  rationale:
-    "Publishes, installs, and updates over a real HTTP registry transport — bearer-token auth headers, PUT uploads, immutable version and holdback semantics, no upload when the authoritative preview does not admit every candidate, and registry-form locator resolution with file:// parity — plus release-age-gated advancement, explicit bypass, and no-op exit codes that the in-memory file-registry harness cannot observe.",
-} as const;
 
 const OWNER = "@test";
 const TOKEN = "e2e-test-token";

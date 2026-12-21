@@ -259,9 +259,9 @@ below govern the outcome.
 
 Under the lock, AXM revalidates every material authoritative input and target
 preimage used by the plan. A stale plan performs no writes, and no override flag
-bypasses the check (the executable specification
+bypasses the check (the specification
 `cli/force-bypasses-only-named-policies` in the
-[specification catalog](../../../specifications/catalog.md) owns the force
+[specification catalog](../../../specification/specifications.md) owns the force
 boundary).
 
 All production settings and lock changes pass through the shared semantic

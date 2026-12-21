@@ -143,6 +143,7 @@ to share related skills, rules, and tools.
 
 ## Learn more
 
+- [AXM system specification](https://github.com/agentxm/axm/blob/main/specification/axm.system.spec-report.md)
 - [Manage extensions](https://axm.sh/docs/manage-agent-extensions) · [Workspace files](https://axm.sh/docs/reference/workspaces) · [Synchronization](https://axm.sh/docs/reference/synchronization)
 - [Sign in](https://axm.sh/docs/cli-reference/login) · [Credentials and macOS Keychain](https://github.com/agentxm/axm/blob/main/apps/cli/help/topics/environment.md#registry-credentials) · [Publish from GitHub Actions](https://github.com/agentxm/axm/blob/main/apps/cli/help/topics/environment.md#publishing-from-github-actions)
 - [Contribute](https://github.com/agentxm/axm/blob/main/CONTRIBUTING.md) · [Release notes](https://github.com/agentxm/axm/releases) · [Report an issue](https://github.com/agentxm/axm/issues/new/choose)

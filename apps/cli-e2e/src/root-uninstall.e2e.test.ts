@@ -12,18 +12,6 @@ import { lockfilePath, readLockfile as readLockDocument } from "./test-support/l
  * process boundary. The literal shape is read by the specification catalog;
  * cli-e2e deliberately has no code dependency on the specifications package.
  */
-export const executionBinding = {
-  requirements: [
-    "cli/uninstall/removes-direct-route-and-recomputes-reachability",
-    "cli/uninstall/is-idempotent",
-    "cli/operation-proposals-survive-settlement",
-    "cli/uninstall/retires-a-desired-pack-whose-package-is-unreadable",
-    "cli/uninstall/rejects-versioned-root-targets",
-  ],
-  boundary: "process",
-  rationale:
-    "Runs the real CLI against a published file registry, proving root and type-specific uninstall parity, the machine result document, exit codes, second-pass no-op state, and root retirement of a pack whose manifest is unreadable, which in-memory execution cannot observe. It also observes that root uninstall refuses a versioned target without changing workspace bytes.",
-} as const;
 
 const OWNER = "@test";
 

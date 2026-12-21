@@ -2,7 +2,7 @@
  * Built-CLI evidence for `cli/diagnostic-controls-select-the-requested-detail`.
  *
  * The specification lives beside the resolver it governs, in
- * `apps/cli/src/cli-flags/diagnostic-controls-select-the-requested-detail.spec.ts`,
+ * `apps/cli/src/cli-flags/diagnostic-controls-select-the-requested-detail.test.ts`,
  * and binds the precedence table to that resolver in process. These rows sample
  * that table against a real process: the built CLI parses the actual
  * global flags, reads the controlled process environment, produces a settings
@@ -16,19 +16,7 @@ import * as path from "node:path";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "@effect/vitest";
 
-import { defineExecutionBinding } from "@agentxm/specification-metadata";
-
 import { makeOutputControlsFixture } from "./test-support/output-controls-harness.js";
-
-export const executionBinding = defineExecutionBinding({
-  requirements: [
-    "cli/diagnostic-controls-select-the-requested-detail",
-    "cli/machine-errors-use-the-stable-envelope",
-  ],
-  boundary: "process",
-  rationale:
-    "Only a real process shows the selected detail reaching rendered stderr: the built CLI parses the global flags itself, reads the environment it was given, and renders cause and stack through the production error screen.",
-});
 
 interface DetailCase {
   readonly label: string;

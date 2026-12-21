@@ -46,7 +46,6 @@ export const capabilityElements = [
     capture: ["strategy"],
     partialMatch: false,
   },
-  { type: "test-support", pattern: "tools/specification-metadata/src", partialMatch: false },
   { type: "test-support", pattern: "tools/test-support/src", partialMatch: false },
 ];
 

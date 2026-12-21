@@ -1,17 +1,10 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { expect, it } from "vitest";
-import { defineExecutionBinding } from "@agentxm/specification-metadata";
+
 import { snapshotTree } from "@agentxm/test-support";
 import { makeDirectoryFixture } from "./test-support/directory-harness.js";
 import { writeWorkspaceState } from "./test-support/protected-state.js";
-
-export const executionBinding = defineExecutionBinding({
-  requirements: ["cli/show/bounds-path-ownership", "cli/check/selection-is-explicit"],
-  boundary: "process",
-  rationale:
-    "Typed inspection subprocesses resolve the actual authored manifest and an absent sibling in the selected workspace; ordinary check output records the selected assessment, strict policy, and path evidence.",
-});
 
 for (const [group, type] of [
   ["skills", "skill"],

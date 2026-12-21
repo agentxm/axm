@@ -3,22 +3,10 @@ import * as path from "node:path";
 import { pathToFileURL } from "node:url";
 import * as Schema from "effect/Schema";
 import { expect, it } from "vitest";
-import { defineExecutionBinding } from "@agentxm/specification-metadata";
+
 import { snapshotTree } from "@agentxm/test-support";
 import { makeDirectoryFixture } from "./test-support/directory-harness.js";
 import { publishExtension } from "./test-support/registry-workspace.js";
-
-export const executionBinding = defineExecutionBinding({
-  requirements: [
-    "cli/list/filters-registry-lifecycle",
-    "cli/list/ordinary-inventory-is-local",
-    "cli/list/rejects-incompatible-filters",
-    "cli/type-list-agent-filters-match-any-selected-agent",
-  ],
-  boundary: "process",
-  rationale:
-    "The built CLI publishes and installs fixture packages in a file Registry, then observes combined lifecycle and agent filters, separate JSON metadata, an invalid combination, workspace purity, and ordinary listing after the Registry is removed.",
-});
 
 const LifecycleDocument = Schema.Struct({
   filter: Schema.String,

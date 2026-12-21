@@ -5,7 +5,7 @@ description: A failed workspace change restores only the semantic closure that f
 depends-on:
   - ../workspace/execution.md
   - ../principles.md
-  - ./executable-specifications-authority.md
+  - ./specification-authority.md
 ---
 
 # Closure atomicity and recovery

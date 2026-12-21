@@ -41,11 +41,11 @@ not turn the skill into a workspace invariant or add it while adopting existing
 desired state.
 
 Accepting authority: maintainer decision recorded on 2026-09-02. The binding
-outcomes are owned by the executable specifications
+outcomes are owned by the specifications
 `cli/lint/undeclared-official-skill-is-informational`,
 `cli/lint/declared-official-skill-must-be-compatible`, and
 `cli/lint/compatibility-result-names-reason-and-recovery` in the
-[specification catalog](../../../specifications/catalog.md); this record owns
+[specification catalog](../../../specification/specifications.md); this record owns
 the architectural choice and rationale.
 
 ## Rationale
@@ -98,4 +98,4 @@ Negative:
 Reconsider this choice if workspace desired-state authority changes, Pack
 membership stops expressing extension intent, or product evidence shows that
 the informational discovery surface creates more cost than value. Any changed
-obligation requires an executable specification revision and maintainer review.
+obligation requires an specification revision and maintainer review.

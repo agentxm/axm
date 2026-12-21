@@ -6,7 +6,7 @@ depends-on:
   - ../workspace/agents.md
   - ../extensions/targeting.md
   - ./mcp-local-connection-identity.md
-  - ./executable-specifications-authority.md
+  - ./specification-authority.md
 ---
 
 # Agent targeting is workspace membership
@@ -17,7 +17,7 @@ Agent identifiers have three command roles. The verb's agent object is
 positional. Workspace membership and read-only inspection use repeatable
 `--agent`. A distinct single-agent role uses a role-named flag, such as a render
 target or native import source. A positional agent object is never duplicated
-by `--agent`. Executable specifications own which routes expose each role.
+by `--agent`. Specifications own which routes expose each role.
 
 Workspace membership is the only durable target selection. No command selects
 a subset for one extension, and no settings entry carries its own agent subset.
@@ -76,7 +76,7 @@ preservation of unowned native entries covers the residual need.
   and agent overrides — is unaffected. It adapts content for a target; it does
   not select targets.
 
-The executable specifications `cli/agent-selection-is-membership-or-filter`,
+The specifications `cli/agent-selection-is-membership-or-filter`,
 `settings-contract/agent-membership-is-the-only-agent-selection`,
 `cli/mcps/projects-to-every-configured-agent`,
 `cli/mcps/adopt/adoption-reaches-every-configured-agent`,

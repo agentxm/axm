@@ -21,7 +21,6 @@ const cohort: readonly ReleasePackage[] = [
   "@agentxm/extension-model",
   "@agentxm/extension-content",
   "@agentxm/registry-protocol",
-  "@agentxm/specification-metadata",
   "@agentxm/workspace-conventions",
   "axm.sh",
 ].map((name) => ({
@@ -121,9 +120,7 @@ describe("bootstrap cohort manifests", () => {
           peerDependencies: {
             "@agentxm/extension-content": "catalog:",
           },
-          devDependencies: {
-            "@agentxm/specification-metadata": "catalog:",
-          },
+          devDependencies: {},
         }),
         "package.json",
         preview,
@@ -144,9 +141,7 @@ describe("bootstrap cohort manifests", () => {
       peerDependencies: {
         "@agentxm/extension-content": preview,
       },
-      devDependencies: {
-        "@agentxm/specification-metadata": "catalog:",
-      },
+      devDependencies: {},
     });
   });
 });
@@ -254,7 +249,7 @@ describe("packed package contracts", () => {
 /**
  * Supersedes the retired specification identity
  * `system/process/dependency-installation-defers-cli-bin`
- * (see `specifications/disposition-ledger.json`): workspace installation must
+ * (see `specs/axm.system.spec.md`): workspace installation must
  * not advertise the unbuilt executable for bin linking, and the published
  * package must expose `axm` at its compiled entry point.
  */

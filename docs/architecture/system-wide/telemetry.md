@@ -55,9 +55,8 @@ workspace setting or command merely to persist it. Environment configuration
 may be applied to one invocation, a shell, a user profile, or an automation
 environment without changing repository state.
 
-No lower-precedence control may override either standard opt-out (the executable
-specification `system/security/telemetry-consent-and-precedence` in the
-[specification catalog](../../../specifications/catalog.md) owns consent and
+No lower-precedence control may override either standard opt-out (the specification `system/security/telemetry-consent-and-precedence` in the
+[specification catalog](../../../specification/specifications.md) owns consent and
 precedence). Invalid telemetry configuration fails closed for collection
 without failing the requested command.
 
@@ -251,32 +250,30 @@ probes; it omits an install without sufficient existing evidence.
 
 ## Invariants
 
-- Workspace configuration cannot opt a user into telemetry (the executable
-  specification `system/security/telemetry-consent-and-precedence` owns the
+- Workspace configuration cannot opt a user into telemetry (the specification `system/security/telemetry-consent-and-precedence` owns the
   obligation).
 - Errors-only mode emits no usage events.
 - Disabled mode emits neither usage events nor failure reports.
 - Telemetry failure never alters command output, state changes, or exit status
-  (the executable specification
+  (the specification
   `system/reliability/telemetry-failure-never-alters-outcomes` owns the
   obligation).
 - An enabled invocation reports at most one terminal failure, and none for
-  success, cancellation, or a recovered failure (the executable specification
+  success, cancellation, or a recovered failure (the specification
   `system/reliability/telemetry-reports-terminal-failures-once` owns the
   obligation).
 - Telemetry payloads remain within the documented data boundary, and failure
   reports carry no messages, stack traces, arguments, paths, or environment
-  values (the executable specification
+  values (the specification
   `system/security/telemetry-payloads-respect-data-boundary` owns the
   obligation).
 - Enabled telemetry uses an pseudonymous random installation identity and stable
   event identities rather than machine-derived identity, and never a shared
-  fallback identity when identity storage fails (the executable specification
+  fallback identity when identity storage fails (the specification
   `system/security/telemetry-uses-anonymous-installation-identity` owns the
   obligation).
 - Preview writes the exact sanitized payload to the diagnostic channel,
-  transmits nothing, and writes nothing while telemetry is off (the executable
-  specification `system/security/telemetry-preview-never-transmits` owns the
+  transmits nothing, and writes nothing while telemetry is off (the specification `system/security/telemetry-preview-never-transmits` owns the
   obligation).
 - An invocation waits at most 250 ms in total for pending telemetry when it
   ends, and never when it is interrupted.
@@ -285,7 +282,7 @@ probes; it omits an install without sufficient existing evidence.
 
 ## Specifications
 
-Executable specifications own telemetry's binding obligations:
+Specifications own telemetry's binding obligations:
 
 - `system/security/skill-install-telemetry-public-identity` for public-source eligibility and attribution;
 - `cli/install/installed-skills-follow-settlement` for successful acquisition observations;
@@ -301,7 +298,6 @@ Executable specifications own telemetry's binding obligations:
 - `system/reliability/telemetry-reports-terminal-failures-once` for reporting
   at most one terminal failure per invocation.
 
-Each lives beside the code it specifies in the CLI or workspace feature package; the
-[specification catalog](../../../specifications/catalog.md) resolves each
-identity to its owning project and file. The exact event and failure report
+The
+[specification catalog](../../../specification/specifications.md) links each requirement to its source. The exact event and failure report
 schemas remain executable contracts owned by code and its internal tests.

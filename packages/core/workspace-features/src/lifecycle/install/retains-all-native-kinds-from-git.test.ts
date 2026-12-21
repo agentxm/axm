@@ -1,0 +1,89 @@
+import * as fs from "node:fs";
+import * as path from "node:path";
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { describe, expect, it } from "@effect/vitest";
+
+import { installableExtensionTypes } from "@agentxm/extension-model/unstable/extensions/installable-types";
+import { deriveOperationOutcome } from "@agentxm/workspace-kernel/operations";
+import { LockfileReader, LockfileSchema } from "@agentxm/workspace-kernel/workspace-state";
+import { nativePackages, serveGitPackages } from "./test-helpers.js";
+import {
+  applyInstallAcceptingExecutionChanges,
+  gitPackagePath,
+  installRequest,
+  makeInstallWorld,
+} from "../../testing/install-world.js";
+import { applyUninstall, uninstallRequest } from "../uninstall/test-helpers.js";
+
+describe("Native Git package retention", () => {
+  it.effect.each([
+    { layout: "separate", scope: "project" },
+    { layout: "shared", scope: "project" },
+    { layout: "shared", scope: "user" },
+  ] as const)(
+    "retains seven kinds with $layout roots in $scope scope",
+    ({ layout, scope }) =>
+      Effect.gen(function* () {
+        const world = yield* Effect.acquireRelease(
+          Effect.sync(() => makeInstallWorld({ scope })),
+          (world) => Effect.sync(world.cleanup),
+        );
+        const { nameFor, write } = nativePackages(layout);
+        const remote = yield* serveGitPackages("native", write);
+        yield* world.workspace.provide(
+          Effect.gen(function* () {
+            const retained = (type: string) =>
+              path.join(
+                world.workspace.workspaceRoot,
+                gitPackagePath(remote.url, `vendor/${nameFor(type)}`),
+              );
+            let sharedInode: number | undefined;
+            for (const [index, type] of installableExtensionTypes.entries()) {
+              const installed = yield* applyInstallAcceptingExecutionChanges(
+                installRequest({
+                  type,
+                  subject: { kind: "source", source: remote.url },
+                  names: [nameFor(type)],
+                  all: false,
+                }),
+              );
+              expect(deriveOperationOutcome(installed), JSON.stringify(installed)).toBe("applied");
+              expect(fs.readFileSync(path.join(retained(type), "companion.txt"), "utf8")).toBe(
+                "Complete native package.\n",
+              );
+              const stored = Schema.encodeSync(LockfileSchema)(yield* LockfileReader.lockfile);
+              expect(stored.package ?? []).toHaveLength(layout === "shared" ? 1 : index + 1);
+              if (layout === "shared") {
+                const inode = fs.statSync(retained(type)).ino;
+                if (sharedInode === undefined) sharedInode = inode;
+                expect(inode).toBe(sharedInode);
+                expect(fs.readdirSync(retained(type))).toEqual(
+                  expect.arrayContaining([
+                    "skill.json",
+                    "subagent.json",
+                    "rule.json",
+                    "hook.json",
+                    "knowledge.json",
+                    "mcp.json",
+                    "pack.json",
+                  ]),
+                );
+              }
+            }
+            for (const [index, type] of installableExtensionTypes.entries()) {
+              const removed = yield* applyUninstall(
+                uninstallRequest({ type, selector: nameFor(type) }),
+              );
+              expect(deriveOperationOutcome(removed), JSON.stringify(removed)).toBe("applied");
+              expect(fs.existsSync(retained(type))).toBe(
+                layout === "shared" && index < installableExtensionTypes.length - 1,
+              );
+            }
+          }),
+        );
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+    60_000,
+  );
+});

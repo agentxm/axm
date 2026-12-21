@@ -1,16 +1,9 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
-import { defineExecutionBinding } from "@agentxm/specification-metadata";
+
 import { createTempDir } from "@agentxm/e2e-utils";
 import { runCli } from "./utils.js";
-
-export const executionBinding = defineExecutionBinding({
-  requirements: ["workspace/acknowledge-external-execution"],
-  boundary: "process",
-  rationale:
-    "The compiled CLI renders source-derived Hook changes, refuses unattended first exposure and missing-registration restoration without the dedicated acknowledgment, and applies the same transitions with it.",
-});
 
 const writeJson = (filePath: string, value: unknown): void => {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });

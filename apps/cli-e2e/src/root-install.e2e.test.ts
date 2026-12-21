@@ -24,19 +24,6 @@ const PUBLISH_ENV = { AXM_TOKEN: "e2e-test-token" };
  * process boundary. The literal shape is read by the specification catalog;
  * cli-e2e deliberately has no code dependency on the specifications package.
  */
-export const executionBinding = {
-  requirements: [
-    "cli/install/records-direct-intent",
-    "cli/install/records-accepted-resolution",
-    "cli/install/materializes-canonical-content",
-    "cli/install/realizes-for-every-configured-agent",
-    "cli/uninstall/removes-direct-route-and-recomputes-reachability",
-    "cli/uninstall/preserves-unrelated-and-unowned-state",
-  ],
-  boundary: "process",
-  rationale:
-    "Runs the real CLI process against the built artifact, proving argv parsing, registry acquisition, exit codes, and on-disk workspace state that in-memory execution cannot observe.",
-} as const;
 
 type InstallSurface = ExtensionTypeMatrixRow["plural"];
 type SettingsKey = Exclude<InstallSurface, "mcps"> | "mcpServers";

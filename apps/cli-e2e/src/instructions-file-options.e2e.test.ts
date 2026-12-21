@@ -3,20 +3,10 @@ import { withoutLocalGitEnvironment } from "@agentxm/e2e-utils";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { expect, it } from "vitest";
-import { defineExecutionBinding } from "@agentxm/specification-metadata";
+
 import { snapshotTree } from "@agentxm/test-support";
 import { makeDirectoryFixture } from "./test-support/directory-harness.js";
 import { writeWorkspaceState } from "./test-support/protected-state.js";
-
-export const executionBinding = defineExecutionBinding({
-  requirements: [
-    "cli/instructions/enable/records-choice-and-reconciles-aliases",
-    "cli/instructions/enable/preview-is-pure",
-  ],
-  boundary: "process",
-  rationale:
-    "The installed parser selects an authored file and gitignore policy, and the disk witness compares the requested source, aliases, settings and ignore region before and after preview and apply.",
-});
 
 for (const ignore of [true, false]) {
   const flag = ignore ? "--gitignore" : "--no-gitignore";

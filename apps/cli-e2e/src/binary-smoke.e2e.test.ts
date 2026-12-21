@@ -15,18 +15,6 @@ import { getOutput } from "./test-helpers.js";
  * Binds this file's evidence to the requirement identities it executes. The
  * literal shape is read by the specification catalog.
  */
-export const executionBinding = {
-  requirements: [
-    "system/compatibility/supported-platform-matrix",
-    "cli/startup-controls-conform-to-parser",
-    "cli/command-help-is-complete",
-    "cli/unknown-commands-remain-usage-errors",
-    "cli/agents/remove/removes-membership-and-owned-outputs",
-  ],
-  boundary: "binary",
-  rationale:
-    "Executes the compiled platform binary, proving startup flag equivalence on help and failed dispatch, and native Skill lifecycle on the selected filesystem, including case aliases, canonical-byte preservation, user-owned directory routing, remaining consumers, and the zero-agent shared policy.",
-} as const;
 
 const binaryPath = resolveBinaryPath(process.env);
 

@@ -7,11 +7,20 @@ source: "../../../packages/core/workspace-features/specs/workspace-features.comp
 
 # Workspace Features
 
+Carry out the user’s selected authoring, discovery and lifecycle operations. Coordinate the workspace decisions needed by each operation.
+
 <details>
 <summary>On this page</summary>
 
 **Design**\
 [Architecture](<#architecture>)
+
+</details>
+
+<details>
+<summary>Browse specifications</summary>
+
+- [Requirements](<requirements.md>)
 
 </details>
 

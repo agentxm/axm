@@ -2,7 +2,7 @@
  * Transport checks for `axm packs add`.
  *
  * Member selection, recorded ranges, and use-case preview purity are accepted
- * in `packages/core/workspace-features/src/authoring/pack-membership/*.spec.ts`.
+ * in `packages/core/workspace-features/src/authoring/pack-membership/*.test.ts`.
  * These cases cover what only the command shell decides: that `--preview`
  * reaches the use case, and that an installed but unmanaged extension is
  * refused rather than recorded as a dependency consumers cannot resolve.

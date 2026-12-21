@@ -2,22 +2,11 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { expect, it } from "vitest";
 import { createBinaryRunner } from "@agentxm/e2e-utils";
-import { defineExecutionBinding } from "@agentxm/specification-metadata";
+
 import { resolveHostBinaryPath } from "@agentxm/test-support/distribution-targets";
 import { startHttpRegistry } from "@agentxm/e2e-utils/http-registry";
 import { makeEnvironmentProcessFixture } from "./test-support/environment-process-fixture.js";
 import { publishSkill } from "./test-support/registry-workspace.js";
-
-export const executionBinding = defineExecutionBinding({
-  requirements: [
-    "registry-client/batches-exact-content-admission",
-    "registry-client/content-access-is-callback-scoped",
-    "workspace/recheck-registry-exposure",
-  ],
-  boundary: "process",
-  rationale:
-    "A compiled CLI restores ten exact identities from its real warm archive cache. The independent HTTP Registry journal records batch membership and every wire request; the controlled server does not establish deployed policy behavior.",
-});
 
 it("restores ten warm identities with two bulk admission stages and no archive requests", async () => {
   const registry = await startHttpRegistry();

@@ -20,22 +20,6 @@ const project = (name: string, ...tags: ReadonlyArray<string>): string =>
 
 const rootProject = JSON.stringify({ name: "axm", tags: ["role:tooling"], sourceRoot: "scripts" });
 
-const specification = (requirement: string): string => `
-export const specification = defineSpecification({
-  requirement: "${requirement}",
-  title: "Title",
-  statement: "AXM shall do the thing.",
-  class: "functional",
-  role: "experience",
-  goals: ["extension-adoption"],
-  methods: ["example"],
-  derivedFrom: [],
-  supersedes: [],
-  assumptions: [],
-  openQuestions: [],
-});
-`;
-
 const createRepoFixture = (files: Readonly<Record<string, Buffer | string>>): string => {
   const repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), "axm-source-hygiene-"));
   tempRoots.push(repoRoot);
@@ -111,26 +95,21 @@ describe("findAxmEnvironmentContractViolations", () => {
 });
 
 describe("findTestTaxonomyViolations", () => {
-  it("enforces the specification and test file rules discovery relies on", () => {
+  it("enforces the test file rules discovery relies on", () => {
     const repoRoot = createRepoFixture({
       "project.json": rootProject,
       "scripts/h.test.ts": "",
       "scripts/i.e2e.test.ts": "",
-      "scripts/j.test.ts": specification("scripts/j"),
       "packages/core/demo/project.json": project("demo", "role:capability"),
-      "packages/core/demo/src/a.spec.ts": specification("demo/a"),
-      "packages/core/demo/src/again.spec.ts": specification("demo/a"),
       "packages/core/demo/src/b.test.ts": "",
       "packages/core/demo/src/d.windows.test.ts": "",
       "packages/core/demo/src/e.e2e.test.ts": "",
-      "packages/core/demo/src/f.spec.ts": "export const other = 1;",
       "packages/core/demo/src/__generated__/g.test.ts": "",
-      "packages/core/demo/src/__generated__/h.spec.ts": specification("demo/h"),
       "apps/demo-e2e/project.json": project("demo-e2e", "role:e2e"),
       "apps/demo-e2e/src/f.e2e.test.ts": "",
       "apps/demo-e2e/src/g.windows.e2e.test.ts": "",
     });
-    fs.symlinkSync("a.spec.ts", path.join(repoRoot, "packages/core/demo/src/linked.spec.ts"));
+    fs.symlinkSync("b.test.ts", path.join(repoRoot, "packages/core/demo/src/linked.test.ts"));
     fs.symlinkSync("src", path.join(repoRoot, "packages/core/demo/hidden"));
     fs.symlinkSync("README.md", path.join(repoRoot, "packages/core/demo/notes.md"));
 
@@ -139,15 +118,11 @@ describe("findTestTaxonomyViolations", () => {
         formatTestTaxonomyViolation,
       ),
     ).toEqual([
-      "packages/core/demo/hidden: symbolic links may not hide test or specification files",
-      "packages/core/demo/src/__generated__/g.test.ts: test and specification files never live inside __generated__/",
-      "packages/core/demo/src/__generated__/h.spec.ts: test and specification files never live inside __generated__/",
-      "packages/core/demo/src/again.spec.ts: requirement identity `demo/a` is already declared by packages/core/demo/src/a.spec.ts; exactly one canonical specification file per identity",
+      "packages/core/demo/hidden: symbolic links may not hide test files",
+      "packages/core/demo/src/__generated__/g.test.ts: test files never live inside __generated__/",
       "packages/core/demo/src/e.e2e.test.ts: *.e2e.test.ts lives only inside projects tagged role:e2e",
-      "packages/core/demo/src/f.spec.ts: *.spec.ts must export a valid `specification`: specification file must export a `specification` constant",
-      "packages/core/demo/src/linked.spec.ts: symbolic links may not hide test or specification files",
+      "packages/core/demo/src/linked.test.ts: symbolic links may not hide test files",
       "scripts/i.e2e.test.ts: *.e2e.test.ts lives only inside projects tagged role:e2e",
-      "scripts/j.test.ts: *.test.ts must not export `specification`; name it *.spec.ts or drop the export",
     ]);
   });
 });

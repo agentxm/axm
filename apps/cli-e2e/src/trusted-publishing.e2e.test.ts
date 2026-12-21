@@ -11,20 +11,11 @@
 
 import { describe, expect, it } from "vitest";
 
-import { defineExecutionBinding } from "@agentxm/specification-metadata";
-
 import { createTempDir } from "@agentxm/e2e-utils";
 import { startGitHubActionsIdTokenServer } from "./e2e/github-actions-id-token-server.js";
 import { startHttpRegistry } from "@agentxm/e2e-utils/http-registry";
 import { initRegistryWorkspace } from "./test-support/registry-workspace.js";
 import { runCli, writeUserDefaultRegistry } from "./utils.js";
-
-export const executionBinding = defineExecutionBinding({
-  requirements: ["cli/trusted-publishing/ci-identity-becomes-one-workload-token"],
-  boundary: "process",
-  rationale:
-    "Only a built CLI invoked with a CI job's environment against real HTTP endpoints shows the ID token requested for the Registry audience, one exchange shared by every command layer of the invocation, and the workload token carrying a publish with no stored secret.",
-});
 
 const ID_TOKEN = "e2e-github-actions-id-token";
 const WORKLOAD_TOKEN = `axmw_${"e".repeat(30)}${"2".repeat(6)}`;

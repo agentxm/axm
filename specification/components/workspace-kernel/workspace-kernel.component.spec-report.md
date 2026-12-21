@@ -7,11 +7,20 @@ source: "../../../packages/core/workspace-kernel/specs/workspace-kernel.componen
 
 # Workspace Kernel
 
+Resolve workspace choices and locks into desired state, observe current files, and limit reconciliation and recovery to owned material.
+
 <details>
 <summary>On this page</summary>
 
 **Design**\
 [Architecture](<#architecture>)
+
+</details>
+
+<details>
+<summary>Browse specifications</summary>
+
+- [Requirements](<requirements.md>)
 
 </details>
 

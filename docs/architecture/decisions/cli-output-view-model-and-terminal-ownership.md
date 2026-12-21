@@ -8,7 +8,7 @@ depends-on:
   - ../commands/terminal-design.md
   - ../commands/interaction.md
   - ../package-architecture.md
-  - ../../../contributing/guides/executable-specifications.md
+  - ../../../contributing/guides/specifications.md
 ---
 
 # CLI output view model and terminal ownership
@@ -77,7 +77,7 @@ that its Effect release already provides.
 [CLI output](../commands/output.md) owns channels.
 
 Accepting authority: maintainer approval of the output design and its Effect
-CLI amendment. Executable specifications, including
+CLI amendment. Specifications, including
 `cli/output-preserves-committed-history`, own the observable obligations.
 
 ## Rationale

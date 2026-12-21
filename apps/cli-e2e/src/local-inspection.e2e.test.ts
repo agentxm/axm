@@ -3,21 +3,10 @@ import * as path from "node:path";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { expect, it } from "@effect/vitest";
-import { defineExecutionBinding } from "@agentxm/specification-metadata";
+
 import { snapshotTree } from "@agentxm/test-support";
 import { makeDirectoryFixture } from "./test-support/directory-harness.js";
 import { snapshotHomeWithoutFailureRecords } from "./test-support/diagnostic-home-snapshot.js";
-
-export const executionBinding = defineExecutionBinding({
-  requirements: [
-    "cli/show/selection-is-explicit",
-    "cli/show/preserves-request-outcomes",
-    "cli/commands-use-selected-directory",
-  ],
-  boundary: "process",
-  rationale:
-    "The assembled CLI parses root and typed selectors in the chosen directory, returns equal full documents, and reports completed-query process exits for a conflict and a partial batch containing an exact miss.",
-});
 
 const document = Schema.decodeUnknownSync(
   Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)),

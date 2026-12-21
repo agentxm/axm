@@ -12,17 +12,6 @@ import { boundPackage, parseLockfile, readLockfile } from "../test-support/lockf
  * Binds this file's evidence to the requirement identities it executes. The
  * literal shape is read by the specification catalog.
  */
-export const executionBinding = {
-  requirements: [
-    "system/compatibility/supported-platform-matrix",
-    "cli/lint/observes-selected-filesystem-view",
-    "workspace/subagents/native-locations-respect-shape-and-proof",
-    "cli/subagents/import/preserves-native-implementation-authority",
-  ],
-  boundary: "platform",
-  rationale:
-    "Exercises workspace mutation semantics on a real Windows filesystem, where path, symlink, and lock behavior differ from POSIX.",
-} as const;
 
 const runCli = (args: ReadonlyArray<string>, options?: Parameters<typeof runBaseCli>[1]) =>
   runBaseCli(["--verbose", ...args], options);

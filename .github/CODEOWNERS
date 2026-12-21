@@ -1,5 +1,2 @@
-# Specification files are the requirements authority. Changing one is a
-# requirements decision and requires maintainer review; implementation-scoped
-# work treats specification files as read-only wherever they live.
-/specifications/ @craigsmitham
-**/*.spec.ts @craigsmitham
+# Route changes to product intent to the maintainer.
+**/*.spec.md @craigsmitham

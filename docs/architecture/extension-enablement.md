@@ -85,5 +85,5 @@ indexes link here; they do not duplicate the responsibility table. Detailed
 
 This document records accepted architectural intent, not evidence that every
 existing artifact conforms. Executable product obligations retain their
-[specification authority](../../specifications/catalog.md); alignment findings
+[specification authority](../../specification/specifications.md); alignment findings
 and implementation verification remain separate evidence.

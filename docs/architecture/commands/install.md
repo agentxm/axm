@@ -110,5 +110,4 @@ root and type-specific forms (`cli/install-forms-express-same-intent`), what a
 source offers and how a request selects from it
 (`cli/install/selects-requested-source-extensions`), and the single selection
 question (`cli/install/source-selection-is-one-question`). The
-[specification catalog](../../../specifications/catalog.md) resolves each
-identity to its owning project and file.
+[specification catalog](../../../specification/specifications.md) links each requirement to its source.

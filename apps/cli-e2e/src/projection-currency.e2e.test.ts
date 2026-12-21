@@ -8,13 +8,6 @@ import { describe, expect, it } from "vitest";
 import { createTempDir } from "@agentxm/e2e-utils";
 import { runCli } from "./utils.js";
 
-export const executionBinding = {
-  requirements: ["cli/projection-currency-follows-state-authority"],
-  boundary: "process",
-  rationale:
-    "Runs a real Markdown formatter between projection and the packaged CLI, then proves both lint views, sync, and reinstall preserve the formatted bytes.",
-} as const;
-
 const GIT_REPOSITORY_ENVIRONMENT_VARIABLES = new Set([
   "GIT_ALTERNATE_OBJECT_DIRECTORIES",
   "GIT_COMMON_DIR",

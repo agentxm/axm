@@ -154,7 +154,6 @@ own sync's binding obligations — realizing desired state
 resolutions (`cli/sync/preserves-configuration-and-resolutions`),
 non-interleaving (`cli/changes-do-not-interleave`), and closure-atomic mutation
 (`cli/mutations-are-closure-atomic`). The
-[specification catalog](../../../specifications/catalog.md) resolves each
-identity to its owning project and file.
+[specification catalog](../../../specification/specifications.md) links each requirement to its source.
 Recovery evidence for every blocker is internal verification registered by the
 recovery-conformance registry in `apps/cli/src/root/sync/`.

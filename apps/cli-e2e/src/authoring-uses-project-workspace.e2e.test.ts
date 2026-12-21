@@ -15,8 +15,6 @@ import * as path from "node:path";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "@effect/vitest";
 
-import { defineExecutionBinding } from "@agentxm/specification-metadata";
-
 import { makeDirectoryFixture, unattendedProjectSetup } from "./test-support/directory-harness.js";
 import { ErrorEnvelope } from "./test-support/machine-documents.js";
 import {
@@ -28,13 +26,6 @@ import {
 } from "./test-support/mcp-import-fixture.js";
 import { snapshotProtectedState, snapshotTree } from "@agentxm/test-support";
 import { writeWorkspaceState } from "./test-support/protected-state.js";
-
-export const executionBinding = defineExecutionBinding({
-  requirements: ["cli/authoring-uses-project-workspace"],
-  boundary: "process",
-  rationale:
-    "Only a real invocation shows a scope selector refused before the command runs and the authored package landing in the selected project directory while a populated user workspace is left untouched.",
-});
 
 describe("Authoring commands use the project workspace", () => {
   it("rejects user-scope creation before writes and creates in the selected project", async () => {

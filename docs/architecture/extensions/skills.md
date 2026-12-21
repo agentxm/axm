@@ -13,7 +13,7 @@ AXM manages a skill as one content directory. Ownership and distribution may
 change; its instructions, frontmatter, supporting files, executable modes, and
 contained relative links remain the author's content. The
 [decision record](../decisions/skill-compatibility-is-independent-of-authorship.md)
-explains this choice. The [specification catalog](../../../specifications/catalog.md)
+explains this choice. The [specification catalog](../../../specification/specifications.md)
 links the executable obligations and their verification.
 
 ## Content and package identity

@@ -1,20 +1,9 @@
 import * as Effect from "effect/Effect";
 import { expect, it } from "@effect/vitest";
-import { defineExecutionBinding } from "@agentxm/specification-metadata";
+
 import { startDeviceAuthServer } from "@agentxm/test-support/auth-server";
 import { makeEnvironmentProcessFixture } from "./test-support/environment-process-fixture.js";
 
-export const executionBinding = defineExecutionBinding({
-  requirements: [
-    "cli/login/new-account-opens-account-creation",
-    "cli/login/reuses-pending-authorization",
-    "cli/login/device-sign-in-waits-in-one-invocation",
-    "cli/token/list/reports-token-inventory",
-  ],
-  boundary: "process",
-  rationale:
-    "The disposable session and loopback Registry distinguish a pending authorization, explicit restart, replacing an established credential and the exact page requested.",
-});
 it.live(
   "reuses a pending login and replaces it only for explicit restart or established-session approval",
   () =>

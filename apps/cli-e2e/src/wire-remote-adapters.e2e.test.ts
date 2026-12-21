@@ -1,17 +1,10 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Schema from "effect/Schema";
-import { defineExecutionBinding } from "@agentxm/specification-metadata";
+
 import {
   makeEnvironmentProcessFixture,
   withEnvironmentRegistry,
 } from "./test-support/environment-process-fixture.js";
-
-export const executionBinding = defineExecutionBinding({
-  requirements: ["cli/machine-output/publishes-route-result-schemas"],
-  boundary: "process",
-  rationale:
-    "A controlled HTTP Registry acknowledges actual token and lifecycle requests, while the built CLI emits independently asserted results that the shared harness validates against its discovered whole-stdout schemas.",
-});
 
 const parse = Schema.decodeUnknownSync(
   Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)),

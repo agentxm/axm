@@ -18,12 +18,7 @@ export default defineConfig({
   ssr: { resolve: { conditions: ["axm-source", ...defaultServerConditions] } },
   test: {
     ...testExecution,
-    include: [
-      "src/screen/**/*.test.ts",
-      "src/screen/**/*.spec.ts",
-      "src/test-support/**/*.test.ts",
-      "src/test-support/**/*.spec.ts",
-    ],
+    include: ["src/screen/**/*.test.ts", "src/test-support/**/*.test.ts"],
     reporters: ["default", failureSummaryReporter],
   },
 });

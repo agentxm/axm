@@ -2,17 +2,10 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import * as Schema from "effect/Schema";
 import { expect, it } from "vitest";
-import { defineExecutionBinding } from "@agentxm/specification-metadata";
+
 import { snapshotTree } from "@agentxm/test-support";
 import { makeDirectoryFixture } from "./test-support/directory-harness.js";
 import { ErrorEnvelope } from "./test-support/machine-documents.js";
-
-export const executionBinding = defineExecutionBinding({
-  requirements: ["cli/packs/reports-instruction-recovery"],
-  boundary: "process",
-  rationale:
-    "The built CLI must show the producer's path and recovery in both ordinary and machine output; replaying that command must repair the selected user scope and make the refused Pack operation succeed.",
-});
 
 it("renders and replays Pack instruction recovery for user scope", async () => {
   const fixture = makeDirectoryFixture();

@@ -1,0 +1,109 @@
+import * as Effect from "effect/Effect";
+import * as Ref from "effect/Ref";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { describe, expect, it } from "@effect/vitest";
+import { afterEach } from "vitest";
+
+import { decodeHandleSync } from "@agentxm/extension-model/unstable/extensions/handle";
+
+import { makeSyncFixture } from "../testing/sync-fixture.js";
+import { makeRegistrySkillLockEntry } from "@agentxm/workspace-kernel/workspace-state/testing";
+import {
+  WorkspaceLocation,
+  DesiredStateReader,
+  LockfileReader,
+  WorkspaceRecords,
+  observeInstallRoot,
+  unresolvedPackRoutes,
+} from "@agentxm/workspace-kernel/workspace-state";
+
+const installedSkill = (name: string) => ({
+  [`agent_extensions/registry.agentxm.ai/@acme/skills/${name}/skill.json`]: JSON.stringify({
+    owner: "@acme",
+    type: "skill",
+    name,
+    version: "1.0.0",
+    description: "Fixture",
+  }),
+  [`agent_extensions/registry.agentxm.ai/@acme/skills/${name}/src/SKILL.md`]: `---\nname: ${name}\ndescription: Fixture\n---\n# ${name}\n`,
+});
+
+const acceptedSkill = (name: string) =>
+  makeRegistrySkillLockEntry({ owner: decodeHandleSync("@acme"), name });
+
+const cases = [
+  {
+    case: "lockless package is unproven",
+    settings: { owner: "@acme", skills: { review: "agentxm:@acme/skills/review" } },
+    files: installedSkill("stale"),
+    expected: [],
+    incomplete: false,
+  },
+  {
+    case: "desired accepted package",
+    settings: { owner: "@acme", skills: { stale: "agentxm:@acme/skills/stale" } },
+    lockfile: { skills: { stale: acceptedSkill("stale") } },
+    files: installedSkill("stale"),
+    expected: [],
+    incomplete: false,
+  },
+  {
+    case: "lock row without a declaration",
+    settings: { owner: "@acme" },
+    lockfile: { skills: { stale: acceptedSkill("stale") } },
+    files: installedSkill("stale"),
+    expected: ["stale"],
+    incomplete: false,
+  },
+  {
+    case: "incomplete desired Pack",
+    settings: { owner: "@acme", packs: { missing: "agentxm:@acme/packs/missing" } },
+    files: installedSkill("stale"),
+    expected: [],
+    incomplete: true,
+  },
+];
+
+describe("Workspace inventory leftover reachability", () => {
+  const cleanups: Array<() => void> = [];
+  afterEach(() => {
+    for (const cleanup of cleanups.splice(0)) cleanup();
+  });
+
+  it.effect.each(cases)("agrees with the install root for $case", (row) => {
+    const workspace = makeSyncFixture({
+      settings: row.settings,
+      files: row.files,
+      ...("lockfile" in row ? { lockfile: row.lockfile } : {}),
+    });
+    cleanups.push(workspace.cleanup);
+    return workspace
+      .provide(
+        Effect.gen(function* () {
+          const location = yield* WorkspaceLocation;
+
+          const locks = yield* LockfileReader;
+          const records = yield* WorkspaceRecords;
+          const graph = yield* DesiredStateReader.graph;
+          expect(unresolvedPackRoutes(graph).length > 0).toBe(row.incomplete);
+          const installRoot = yield* observeInstallRoot({
+            layout: yield* Ref.get(location.layout),
+            graph,
+            locks,
+          });
+          const inventory = yield* records.getExtensionInventory("skill", {});
+          const listed = inventory.items
+            .filter((item) => item.management === "leftover")
+            .map((item) => item.name)
+            .sort();
+          const observed = installRoot.leftovers
+            .filter((item) => item.type === "skill")
+            .map((item) => item.name)
+            .sort();
+          expect(listed).toEqual(observed);
+          expect(listed).toEqual(row.expected);
+        }),
+      )
+      .pipe(Effect.provide(NodeServices.layer));
+  });
+});

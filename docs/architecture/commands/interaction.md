@@ -28,8 +28,7 @@ in advance and conditions that require an interactive answer, the shape of a
 refused approval's recovery, and the outcome of each interaction.
 
 [Terminal design](terminal-design.md) owns presentation. Planners determine
-risk conditions and commands decide what an answer means. Executable
-specifications are indexed by the [catalog](../../../specifications/catalog.md).
+risk conditions and commands decide what an answer means. Specifications are indexed by the [catalog](../../../specification/specifications.md).
 
 ## Invocation
 
@@ -65,7 +64,7 @@ through the repository's command-capability allocation check.
 the command would refuse to apply — and changes no protected state. Each
 preview route carries its own `preview-is-pure` specification, identified as
 `cli/<command>/preview-is-pure` and resolved through the
-[specification catalog](../../../specifications/catalog.md).
+[specification catalog](../../../specification/specifications.md).
 
 `--yes` (`-y`) is exposed only where a command declares one documented
 confirmation it can approve in advance

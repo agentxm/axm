@@ -4,13 +4,6 @@ import { describe, expect, it } from "vitest";
 import { createTempDir } from "@agentxm/e2e-utils";
 import { runCli } from "./utils.js";
 
-export const executionBinding = {
-  requirements: ["cli/agent-selection-is-membership-or-filter"],
-  boundary: "process",
-  rationale:
-    "Runs the real subagent show parser and runtime to prove inspection filters cannot be combined with rendering, and that the usage error precedes workspace validation without writes.",
-} as const;
-
 describe("Typed inspection agent grammar", () => {
   it("rejects --agent with --render before reading workspace state", async () => {
     const workspace = createTempDir();

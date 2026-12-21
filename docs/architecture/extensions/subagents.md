@@ -90,7 +90,7 @@ consumer; incompatible claims fail before mutation.
 
 ## Testing strategy
 
-Executable specifications cover explicit selection, package containment and
+Specifications cover explicit selection, package containment and
 filtered publication, native import and stale previews, read-only rendering,
 mixed and zero support, ownership collisions, physical aliases, generation
 currency, activation, safe removal, and acquisition across source families.

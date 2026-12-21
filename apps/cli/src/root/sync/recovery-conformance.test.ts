@@ -80,7 +80,7 @@ const packageLintEvidence = (id: string): ReadonlyArray<string> => {
   return [
     knowledgeDiagnosticMappingEvidence,
     ...(knowledgeInspectionSpecCodes.has(code)
-      ? ["packages/core/extension-content/src/knowledge/diagnostics-name-their-rule-set.spec.ts"]
+      ? ["packages/core/extension-content/src/knowledge/diagnostics-name-their-rule-set.test.ts"]
       : []),
     ...(knowledgeInspectionTestCodes.has(code)
       ? ["packages/core/extension-content/src/knowledge/okf.test.ts"]
@@ -207,7 +207,7 @@ const workspaceLintEntries: ReadonlyArray<RecoveryConformanceEntry> = [
     owner: "direct-correction",
     evidence: [
       "packages/core/workspace-features/src/linting/catalog/workspace/workspace-rule-conformance.test.ts",
-      "packages/core/workspace-features/src/sync/invalid-ownership-markers-block-reconciliation.spec.ts",
+      "packages/core/workspace-features/src/sync/invalid-ownership-markers-block-reconciliation.test.ts",
     ],
   }),
   makeEntry("workspace/skills-declarations-valid", {
@@ -260,41 +260,41 @@ const syncEntries: ReadonlyArray<RecoveryConformanceEntry> = [
   makeEntry("pack:manifest-divergence", {
     owner: "sync",
     evidence: [
-      "packages/core/workspace-features/src/sync/preserves-configuration-and-resolutions.spec.ts",
-      "packages/core/workspace-features/src/sync/reaccepts-desired-state-without-a-lockfile.spec.ts",
+      "packages/core/workspace-features/src/sync/preserves-configuration-and-resolutions.test.ts",
+      "packages/core/workspace-features/src/sync/reaccepts-desired-state-without-a-lockfile.test.ts",
     ],
   }),
   makeEntry("extension:constraint-mismatch", {
     owner: "sync",
     evidence: [
-      "packages/core/workspace-kernel/src/workspace-state/workspace/effective-constraint-has-one-owner.spec.ts",
-      "packages/core/workspace-features/src/sync/preserves-configuration-and-resolutions.spec.ts",
+      "packages/core/workspace-kernel/src/workspace-state/workspace/effective-constraint-has-one-owner.test.ts",
+      "packages/core/workspace-features/src/sync/preserves-configuration-and-resolutions.test.ts",
     ],
   }),
   makeEntry(INCOMPLETE_DESIRED_STATE_BLOCKER_ID, {
     owner: "direct-correction",
     evidence: [
       "packages/core/workspace-kernel/src/projection/planning.test.ts",
-      "packages/core/workspace-kernel/src/workspace-state/workspace/uncertainty-never-proves-absence.spec.ts",
+      "packages/core/workspace-kernel/src/workspace-state/workspace/uncertainty-never-proves-absence.test.ts",
     ],
   }),
   makeEntry("mcp-server:inline", {
     owner: "manual-preservation",
     evidence: [
-      "packages/core/workspace-kernel/src/projection/mcps/native-mcp-availability.spec.ts",
+      "packages/core/workspace-kernel/src/projection/mcps/native-mcp-availability.test.ts",
     ],
   }),
   makeEntry("hook:projections", {
     owner: "sync",
     evidence: [
-      "packages/core/workspace-features/src/sync/realizes-desired-state.spec.ts",
-      "packages/core/workspace-features/src/sync/projection-currency-follows-state-authority.spec.ts",
+      "packages/core/workspace-features/src/sync/realizes-desired-state.test.ts",
+      "packages/core/workspace-features/src/sync/projection-currency-follows-state-authority.test.ts",
     ],
   }),
   makeEntry("instruction:reconcile", {
     owner: "sync",
     evidence: [
-      "packages/core/workspace-features/src/sync/reports-aggregate-projection-drift-at-unit-precision.spec.ts",
+      "packages/core/workspace-features/src/sync/reports-aggregate-projection-drift-at-unit-precision.test.ts",
       "apps/cli/src/root/sync/handler.test.ts",
     ],
   }),
@@ -309,7 +309,7 @@ const packUninstallEntries: ReadonlyArray<RecoveryConformanceEntry> =
       // unreadable pack when every other pack is intact, and reaches the same
       // decision in preview and apply.
       evidence: [
-        "packages/core/workspace-features/src/lifecycle/uninstall/retires-a-desired-pack-whose-package-is-unreadable.spec.ts",
+        "packages/core/workspace-features/src/lifecycle/uninstall/retires-a-desired-pack-whose-package-is-unreadable.test.ts",
       ],
     }),
   );
@@ -324,15 +324,15 @@ const recoveryRegistry: ReadonlyArray<RecoveryConformanceEntry> = [
 const adversarialContracts = [
   [
     "handled-failure-leaves-no-partial-closure",
-    "packages/core/workspace-kernel/src/planning/plan/mutations-are-closure-atomic.spec.ts",
+    "packages/core/workspace-kernel/src/planning/plan/mutations-are-closure-atomic.test.ts",
   ],
   [
     "unrelated-invalid-closure-allows-progress",
-    "packages/core/workspace-features/src/sync/realizes-desired-state.spec.ts",
+    "packages/core/workspace-features/src/sync/realizes-desired-state.test.ts",
   ],
   [
     "authored-and-unowned-content-preserved",
-    "packages/core/workspace-features/src/sync/preserves-unowned-agent-content.spec.ts",
+    "packages/core/workspace-features/src/sync/preserves-unowned-agent-content.test.ts",
   ],
   [
     "aggregate-contributors-survive-lifecycle",
@@ -340,11 +340,11 @@ const adversarialContracts = [
   ],
   [
     "sync-preserves-intent-and-satisfying-lock",
-    "packages/core/workspace-features/src/sync/preserves-configuration-and-resolutions.spec.ts",
+    "packages/core/workspace-features/src/sync/preserves-configuration-and-resolutions.test.ts",
   ],
   [
     "lint-fix-does-no-lifecycle-work",
-    "packages/core/workspace-features/src/linting/run/fix-repairs-only-determined-state.spec.ts",
+    "packages/core/workspace-features/src/linting/run/fix-repairs-only-determined-state.test.ts",
   ],
   [
     "stale-and-concurrent-plans-do-not-interleave",
@@ -358,39 +358,39 @@ const adversarialContracts = [
   // that specification reports nothing to reconcile and keeps the rewrite.
   [
     "formatter-drift-remains-projectable",
-    "packages/core/workspace-features/src/sync/projection-currency-follows-state-authority.spec.ts",
+    "packages/core/workspace-features/src/sync/projection-currency-follows-state-authority.test.ts",
   ],
   // A Registry that rebinds an accepted extension to a different publisher is
   // the divergent external replacement; the acceptance path both install and
   // update take reports it as an interactive-only risk before writing.
   [
     "divergent-external-replacement-is-disclosed",
-    "packages/core/workspace-features/src/lifecycle/install/preview-is-pure.spec.ts",
+    "packages/core/workspace-features/src/lifecycle/install/preview-is-pure.test.ts",
   ],
   // A whole-workspace sync there reports each closure's own state: the
   // conflicting Pack closures blocked and the independent connection committed.
   [
     "global-sync-reports-local-outcomes",
-    "packages/core/workspace-features/src/sync/reaccepts-desired-state-without-a-lockfile.spec.ts",
+    "packages/core/workspace-features/src/sync/reaccepts-desired-state-without-a-lockfile.test.ts",
   ],
   [
     "lock-only-pack-members-do-not-create-reachability",
-    "packages/core/workspace-features/src/lifecycle/uninstall/lock-state-never-creates-reachability.spec.ts",
+    "packages/core/workspace-features/src/lifecycle/uninstall/lock-state-never-creates-reachability.test.ts",
   ],
   [
     "invalid-lock-authority-is-not-reconstructed",
-    "packages/core/workspace-kernel/src/reconciliation/invalid-workspace-state-gates-operations.spec.ts",
+    "packages/core/workspace-kernel/src/reconciliation/invalid-workspace-state-gates-operations.test.ts",
   ],
   [
     "newer-lockfile-gate-names-upgrade",
-    "packages/core/workspace-kernel/src/reconciliation/invalid-workspace-state-gates-operations.spec.ts",
+    "packages/core/workspace-kernel/src/reconciliation/invalid-workspace-state-gates-operations.test.ts",
   ],
   // A local source is mutable: that specification installs one, changes its
   // content, restores it, and shows the recorded identity return to its
   // original value rather than drifting.
   [
     "mutable-source-identity-is-stable",
-    "packages/core/workspace-features/src/lifecycle/install/records-accepted-resolution.spec.ts",
+    "packages/core/workspace-features/src/lifecycle/install/records-accepted-resolution.test.ts",
   ],
   [
     "unsupported-state-is-rejected",
@@ -398,7 +398,7 @@ const adversarialContracts = [
   ],
   [
     "pack-uninstall-readiness-agrees-with-apply",
-    "packages/core/workspace-features/src/lifecycle/uninstall/retires-a-desired-pack-whose-package-is-unreadable.spec.ts",
+    "packages/core/workspace-features/src/lifecycle/uninstall/retires-a-desired-pack-whose-package-is-unreadable.test.ts",
   ],
 ] as const;
 

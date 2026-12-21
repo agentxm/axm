@@ -7,11 +7,20 @@ source: "../../../packages/supporting/cli-maintenance/specs/cli-maintenance.comp
 
 # CLI Maintenance
 
+Inspect and maintain the installed command-line tool, including updates through its supported distribution channels.
+
 <details>
 <summary>On this page</summary>
 
 **Design**\
 [Architecture](<#architecture>)
+
+</details>
+
+<details>
+<summary>Browse specifications</summary>
+
+- [Requirements](<requirements.md>)
 
 </details>
 

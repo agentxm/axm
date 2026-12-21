@@ -1,0 +1,133 @@
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
+import { describe, expect, it } from "@effect/vitest";
+
+import { ArchivalTransitionSchema } from "@agentxm/registry-protocol/unstable/registry/schema";
+
+import { ArchivePublishedExtension } from "../index.js";
+import {
+  expectPublishRefused,
+  jsonRegistryResponse,
+  makeRegistryManagementWorld,
+  observedRevision,
+  registryTarget,
+  registryTargetPath,
+} from "../test-helpers.js";
+
+describe("Conditional extension archival", () => {
+  it.effect("archives with the observed revision and acknowledged public message", () => {
+    const transition = {
+      target: registryTarget,
+      before: null,
+      after: { archivedAt: "2026-09-19T00:00:00.000Z", message: "No longer maintained" },
+      disposition: "created",
+      revision: "opaque-new-revision",
+    };
+    const world = makeRegistryManagementWorld((request) =>
+      jsonRegistryResponse(
+        request.method === "GET" ? { archival: null, revision: observedRevision } : transition,
+      ),
+    );
+
+    return Effect.gen(function* () {
+      const outcome = yield* world.provide(
+        ArchivePublishedExtension.archive({
+          ref: registryTarget,
+          message: Option.some("  No longer maintained  "),
+          clearMessage: false,
+        }),
+      );
+
+      expect(world.requests.map(({ method }) => method)).toEqual(["GET", "PUT"]);
+      expect(
+        world.requests.every(({ url }) => url.pathname === `${registryTargetPath}/archival`),
+      ).toBe(true);
+      expect(world.requests[1]).toMatchObject({
+        ifMatch: observedRevision,
+        body: { message: "No longer maintained" },
+      });
+      expect(
+        yield* Schema.encodeUnknownEffect(ArchivalTransitionSchema)(outcome.transition),
+      ).toEqual(transition);
+    });
+  });
+
+  for (const row of [
+    {
+      label: "omits the message to preserve it",
+      message: Option.none<string>(),
+      clearMessage: false,
+      body: {},
+      afterMessage: "Existing guidance",
+      disposition: "unchanged",
+    },
+    {
+      label: "clears the message explicitly",
+      message: Option.none<string>(),
+      clearMessage: true,
+      body: { message: null },
+      afterMessage: undefined,
+      disposition: "edited",
+    },
+    {
+      label: "normalizes an explicitly blank message to clearing",
+      message: Option.some("  "),
+      clearMessage: false,
+      body: { message: null },
+      afterMessage: undefined,
+      disposition: "edited",
+    },
+  ]) {
+    it.effect(row.label, () => {
+      const before = { archivedAt: "2026-09-19T00:00:00.000Z", message: "Existing guidance" };
+      const transition = {
+        target: registryTarget,
+        before,
+        after: {
+          archivedAt: before.archivedAt,
+          ...(row.afterMessage === undefined ? {} : { message: row.afterMessage }),
+        },
+        disposition: row.disposition,
+        revision: "acknowledged-revision",
+      };
+      const world = makeRegistryManagementWorld((request) =>
+        jsonRegistryResponse(
+          request.method === "GET" ? { archival: before, revision: observedRevision } : transition,
+        ),
+      );
+      return Effect.gen(function* () {
+        const outcome = yield* world.provide(
+          ArchivePublishedExtension.archive({
+            ref: registryTarget,
+            message: row.message,
+            clearMessage: row.clearMessage,
+          }),
+        );
+        expect(world.requests.map(({ method }) => method)).toEqual(["GET", "PUT"]);
+        expect(world.requests[1]).toMatchObject({ ifMatch: observedRevision, body: row.body });
+        expect(world.requests[1]?.body).toEqual(row.body);
+        expect(
+          yield* Schema.encodeUnknownEffect(ArchivalTransitionSchema)(outcome.transition),
+        ).toEqual(transition);
+      });
+    });
+  }
+
+  it.effect("refuses setting and clearing together before any Registry request", () => {
+    const world = makeRegistryManagementWorld(() => {
+      throw new Error("Conflicting message intents must not contact the Registry");
+    });
+    return Effect.gen(function* () {
+      const failure = yield* world.provide(
+        ArchivePublishedExtension.archive({
+          ref: registryTarget,
+          message: Option.some("New guidance"),
+          clearMessage: true,
+        }).pipe(Effect.flip),
+      );
+      expect(expectPublishRefused(failure).category).toBe("usage");
+      expect(world.requests).toEqual([]);
+    });
+  });
+});

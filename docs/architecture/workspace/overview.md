@@ -97,9 +97,9 @@ Workspace configuration answers which explicit choices the user has made.
 Desired state expands extension choices through Pack membership and derives
 the outputs required by configured agents and workspace capabilities. Accepted
 lock rows and existing files do not make an extension or capability desired
-(the executable specification
+(the specification
 `cli/lock-state-never-creates-reachability` in the
-[specification catalog](../../../specifications/catalog.md) owns the
+[specification catalog](../../../specification/specifications.md) owns the
 lock-state obligation).
 
 ### Local inventory
@@ -233,7 +233,7 @@ byte match is only deletion evidence.
 AXM-managed installed state is retained when its extension is reachable from
 desired state. Direct extension configuration and enabled Pack membership can make an
 extension reachable. Lock rows do not keep an otherwise undesired extension
-installed (the executable specification
+installed (the specification
 `cli/lock-state-never-creates-reachability` owns the obligation).
 Workspace-authored inventory is preserved by authorship, not retained by
 desired-state reachability.
@@ -333,7 +333,7 @@ manual preservation, relocation, or removal owns recovery.
 ## Safe workspace changes
 
 Two AXM changes to the same workspace scope must not interleave (the
-executable specification `cli/changes-do-not-interleave` owns the
+specification `cli/changes-do-not-interleave` owns the
 obligation). Immediately before writing, AXM checks that the inputs and
 targets still match the proposed change. If they do not, it writes nothing.
 

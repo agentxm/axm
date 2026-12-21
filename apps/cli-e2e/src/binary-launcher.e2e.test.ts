@@ -9,16 +9,6 @@ import { ptyIsSupported, runUnderPtyEffect } from "@agentxm/test-support/pty";
 import { runInTestScope } from "./test-support/fixture-process.js";
 import { stageNpmInstallation } from "./test-support/npm-installation.js";
 
-export const executionBinding = {
-  requirements: [
-    "system/installability/channels-share-the-verified-executable",
-    "cli/machine-errors-use-the-stable-envelope",
-  ],
-  boundary: "binary",
-  rationale:
-    "The compiled platform artifact runs through the built launcher in an isolated package layout. A controlled process independently observes argument, input and interruption behavior.",
-} as const;
-
 const fixture = () => {
   const temp = createTempDir();
   onTestFinished(() => temp.cleanup());

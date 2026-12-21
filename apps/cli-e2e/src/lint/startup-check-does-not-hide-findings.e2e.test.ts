@@ -17,12 +17,6 @@ import { createTempDir } from "@agentxm/e2e-utils";
 import { runCli } from "../utils.js";
 
 /** Binds this file's evidence to the requirement whose binding it supports. */
-export const executionBinding = {
-  requirements: ["cli/lint/declared-official-skill-must-be-compatible"],
-  boundary: "process",
-  rationale:
-    "Only a real CLI invocation composes the startup update check alongside the lint path, so only a process can show that disabling the check leaves the local compatibility finding in place.",
-} as const;
 
 describe("startup update check and local lint findings", () => {
   it("disabling the startup update check does not hide local compatibility findings", async () => {

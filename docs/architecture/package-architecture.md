@@ -7,11 +7,10 @@ depends-on:
   - ./principles.md
   - ./commands/overview.md
   - ./workspace/overview.md
-  - ../../contributing/guides/executable-specifications.md
+  - ../../contributing/guides/specifications.md
   - ./decisions/package-classification-and-dependency-policy.md
   - ./decisions/typescript-dual-alias.md
-  - ./decisions/executable-specifications-authority.md
-  - ./decisions/colocated-specifications.md
+  - ./decisions/specification-authority.md
   - ./decisions/workspace-split-into-kernel-kinds-and-features.md
 ---
 
@@ -20,8 +19,8 @@ depends-on:
 The command and workspace architecture define what AXM does. This document
 defines where that behaviour lives: which package owns each capability, what it
 may depend on, and what a reader can rely on across a package boundary. The
-executable specifications reached through the
-[specification catalog](../../specifications/catalog.md) remain the sole local
+specifications reached through the
+[specification catalog](../../specification/specifications.md) remain the sole local
 requirements authority; nothing here creates an obligation.
 
 Every package name states the capability it owns. Large user-facing
@@ -39,7 +38,7 @@ publication. The fixed published cohort is every project tagged `release:cli`;
 that tag, not a list here, [owns membership](#release-membership-is-declarative).
 It covers `axm.sh` with its platform distribution packages, and the packages
 that have consumers outside the CLI: the shared model, portable content,
-Registry protocol, specification contracts, and workspace conventions. The CLI
+Registry protocol, and workspace conventions. The CLI
 publishes its runtime entry and includes site assets as package and release
 content.
 
@@ -391,7 +390,7 @@ remain symbolic; the native host owns credential resolution and OAuth.
 ### Feature modules
 
 A feature slice owns a complete reusable use case: the policy, orchestration,
-typed failures, typed result, and the specifications that state its promises.
+typed failures, typed result, and their tests.
 All ten are slices of the one `role:feature` package
 `@agentxm/workspace-features` (`scope:workspace-features`). A feature depends on
 contracts, capabilities, extension kinds, and integrations through their public
@@ -498,18 +497,15 @@ from every runtime role's imports. Test-purpose files inside a runtime package
 may compose them, and every project's Vitest configuration imports the execution
 and reporting entries of `@agentxm/test-reporting`.
 
-| Package                           | Owns                                                                                                                                                                                                             |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@agentxm/specification-metadata` | The executable-specification metadata contract shared across AgentXM repositories: specification, product-goal, execution-binding, and bound-evidence definitions, their decoders, and corpus conformance checks |
-| `@agentxm/test-support`           | Shared deterministic test-world adapters                                                                                                                                                                         |
-| `@agentxm/e2e-utils`              | Shared end-to-end utilities (`tools/e2e-utils`)                                                                                                                                                                  |
-| `@agentxm/test-reporting`         | The shared Vitest execution profile, per-file purpose labelling, and the JUnit, failure-summary, and specification-evidence reporters every Vitest suite runs under                                              |
-| `@agentxm/workspace-conventions`  | Engineering conventions for Nx and pnpm TypeScript workspaces: the capability-boundary ESLint preset the root configuration composes                                                                             |
+| Package                          | Owns                                                                                                                                 |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `@agentxm/test-support`          | Shared deterministic test-world adapters                                                                                             |
+| `@agentxm/e2e-utils`             | Shared end-to-end utilities (`tools/e2e-utils`)                                                                                      |
+| `@agentxm/test-reporting`        | Shared Vitest execution profiles, JUnit and failure reporting                                                                        |
+| `@agentxm/workspace-conventions` | Engineering conventions for Nx and pnpm TypeScript workspaces: the capability-boundary ESLint preset the root configuration composes |
 
-`specification-metadata` and `workspace-conventions` ship with the release
-cohort so other repositories author specifications and lint capability
-boundaries against them. That does not make them runtime
-contracts: they are engineering support, and the role matrix keeps them out of
+`workspace-conventions` ships in the release cohort so other repositories can
+lint capability boundaries. The role matrix keeps engineering tooling out of
 production source. The
 [workspace-conventions README](../../tools/workspace-conventions/README.md)
 describes how to configure the preset.
@@ -575,7 +571,7 @@ a package-level `./testing`.
   package's own root services, with controlled clock, identifier, and
   filesystem defaults — and nothing else. Fixtures for other packages and
   assertion helpers stay with their consumers. Production source never imports
-  `*/testing`; tests and specifications do.
+  `*/testing`; tests do.
 - The two contract packages keep their `./unstable/*` subpaths, and
   `extension-content` additionally exports `./knowledge` and `./lint`.
 - `axm.sh` exports only `./runtime`; its application entry and generated site
@@ -691,17 +687,11 @@ module-boundary test includes cases that reject a kernel import of
 `extension-kinds` or `workspace-features` and a kinds import of
 `workspace-features`, and the `architecture:test` target exercises the slice
 policy and the cycle rules on small fixture trees. ESLint
-configuration owns the exception lists; tests do not duplicate their text. These are engineering
-policy, not product requirements, and they do not appear in the specification
-catalog.
+configuration owns the exception lists; tests do not duplicate their text.
 
-Two structural obligations do have external standing and remain executable
-specifications: `system/architecture/public-system-depends-only-on-published-contracts`
-and `system/architecture/e2e-observes-only-shipped-artifacts`. A specification
-whose decisive verification is a static gate declares literal-only
-`boundEvidence` beside its metadata, and the catalog lists the gate beside the
-requirement; bound evidence supports an owning specification and never replaces
-one.
+The [published contract boundary](../../specs/requirements/system/architecture/public-system-depends-only-on-published-contracts.requirement.spec.md)
+and [end-to-end artifact boundary](../../specs/requirements/system/architecture/e2e-observes-only-shipped-artifacts.requirement.spec.md)
+identify the checks that establish each guarantee.
 
 ### Complementary tools
 

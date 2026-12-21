@@ -41,19 +41,19 @@ Before adding a script, an Nx target, or a wrapper script, read the
 which of the three a new piece of work belongs in, and records every deliberate
 exception.
 
-| Need                                                 | Command                               |
-| ---------------------------------------------------- | ------------------------------------- |
-| Check one project or task                            | `pnpm exec nx run <project>:<target>` |
-| Build affected projects                              | `pnpm run build:affected`             |
-| Run tests for affected projects                      | `pnpm run test:affected`              |
-| Lint affected projects                               | `pnpm run lint:affected`              |
-| Lint the workspace                                   | `pnpm run lint`                       |
-| Type-check the workspace                             | `pnpm run typecheck`                  |
-| Verify changed source before merge                   | `pnpm run verify:affected`            |
-| Reproduce the complete pull-request boundary         | `pnpm run verify:pr`                  |
-| Run full-workspace automation diagnostics            | `pnpm run ci`                         |
-| Score [compiled CLI latency](quality/performance.md) | `pnpm run bench:quality`              |
-| Format the workspace                                 | `pnpm run format`                     |
+| Need                                                                                          | Command                               |
+| --------------------------------------------------------------------------------------------- | ------------------------------------- |
+| Check one project or task                                                                     | `pnpm exec nx run <project>:<target>` |
+| Build affected projects                                                                       | `pnpm run build:affected`             |
+| Run tests for affected projects                                                               | `pnpm run test:affected`              |
+| Lint affected projects                                                                        | `pnpm run lint:affected`              |
+| Lint the workspace                                                                            | `pnpm run lint`                       |
+| Type-check the workspace                                                                      | `pnpm run typecheck`                  |
+| Verify changed source before merge                                                            | `pnpm run verify:affected`            |
+| Reproduce the complete pull-request boundary                                                  | `pnpm run verify:pr`                  |
+| Run full-workspace automation diagnostics                                                     | `pnpm run ci`                         |
+| Score [compiled CLI latency](specs/quality/performance/performance.quality-attribute.spec.md) | `pnpm run bench:quality`              |
+| Format the workspace                                                                          | `pnpm run format`                     |
 
 [package.json](package.json) and the resolved Nx graph own the complete command
 inventory. The [task-interface binding](docs/guides/repository-task-interface.md#workflow-outcomes)
@@ -80,9 +80,8 @@ release publication, production deployment, or shared-history rewriting.
 
 ### Public repository privacy
 
-The binding obligation is the executable specification
-`system/process/public-artifacts-protect-private-context` in the
-[specification catalog](specifications/catalog.md).
+See the [public artifact requirement](specs/requirements/system/process/public-artifacts-protect-private-context.requirement.spec.md)
+and the [specification workflow](contributing/guides/specifications.md).
 
 This repository is public. Branch names, commits, issues, pull requests,
 comments, screenshots, and release notes must not contain identifiers, links,

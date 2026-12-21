@@ -54,9 +54,9 @@ or infer atomic rollback.
 
 ## Release Model
 
-The binding obligations are the executable process specifications for the
+The binding obligations are the process specifications for the
 canonical publish workflow, exact reviewable candidate generation, and isolated
-candidate state in the [specification catalog](../../specifications/catalog.md).
+candidate state in the [specification catalog](../../specification/specifications.md).
 
 - Releases are published from GitHub Actions. Do not publish packages or create
   GitHub Releases manually; release rollback requires a separately authorized distribution decision.

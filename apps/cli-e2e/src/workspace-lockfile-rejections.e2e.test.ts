@@ -8,17 +8,6 @@ import { snapshotTree } from "@agentxm/test-support";
 import { runCli } from "./utils.js";
 import { LOCKFILE_NAME } from "./test-support/lockfile.js";
 
-export const executionBinding = {
-  requirements: [
-    "cli/invalid-workspace-state-gates-operations",
-    "cli/machine-errors-use-the-stable-envelope",
-    "workspace/lockfile/preserves-tool-values",
-  ],
-  boundary: "process",
-  rationale:
-    "Proves the shipped command wiring emits exit 9 and one structured error document, refuses a newer axm.lock with upgrade guidance without changing project bytes, and preserves typed tool values through an install while rejecting an unrepresentable value without overwriting prior bytes.",
-} as const;
-
 const expectMachineStream = (stderr: string): void => {
   for (const line of stderr.split("\n").filter((candidate) => candidate.trim().length > 0)) {
     expect(() => JSON.parse(line)).not.toThrow();

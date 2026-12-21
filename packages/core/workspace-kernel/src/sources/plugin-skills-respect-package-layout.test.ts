@@ -1,0 +1,153 @@
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { describe, expect, it } from "@effect/vitest";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Option from "effect/Option";
+import * as Path from "effect/Path";
+
+import { discoverExtensionPackages } from "./index.js";
+
+const filter = { names: [], owner: Option.none(), type: "skill" } as const;
+const write = (root: string, relative: string, content: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const target = path.join(root, relative);
+    yield* fs.makeDirectory(path.dirname(target), { recursive: true });
+    yield* fs.writeFileString(target, content);
+  });
+
+describe("Plugin skill layouts", () => {
+  it.effect("keeps standalone skills discoverable beside foreign manifests", () =>
+    Effect.gen(function* () {
+      const root = yield* (yield* FileSystem.FileSystem).makeTempDirectoryScoped({
+        prefix: "axm-foreign-files-",
+      });
+      yield* write(root, "plugin.json", '{"name":"reviews","skills":"./other"}');
+      yield* write(root, "hooks.json", '{"hooks":{"SessionStart":[{"command":"untrusted"}]}}');
+      yield* write(root, "skills/review/SKILL.md", "# Review");
+      for (const content of ['{"mcpServers":{"foreign":{"command":"untrusted"}}}', "{"]) {
+        yield* write(root, "mcp.json", content);
+        const found = yield* discoverExtensionPackages(root, { ...filter, type: "*" });
+        expect(found).toHaveLength(1);
+        expect(found[0]).toMatchObject({ kind: "portable-skill", sourcePath: "skills/review" });
+        expect(found[0]).not.toHaveProperty("distribution");
+        const error = yield* discoverExtensionPackages(root, {
+          ...filter,
+          type: "mcp-server",
+        }).pipe(Effect.flip);
+        expect(error.category).toBe("validation");
+        expect(error.detail).toContain("mcp.json");
+      }
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("includes both default and declared Claude skill paths", () =>
+    Effect.gen(function* () {
+      const root = yield* (yield* FileSystem.FileSystem).makeTempDirectoryScoped({
+        prefix: "axm-claude-plugin-",
+      });
+      yield* write(root, ".claude-plugin/plugin.json", '{"name":"reviews","skills":["./extra"]}');
+      yield* write(root, "skills/default/SKILL.md", "# Default\n");
+      yield* write(root, "extra/SKILL.md", "# Additional\n");
+      const found = yield* discoverExtensionPackages(root, filter);
+      expect(
+        found.map((item) => (item.kind === "portable-skill" ? item.sourcePath : "manifest")),
+      ).toEqual(["extra", "skills/default"]);
+      for (const candidate of found)
+        expect(candidate).toMatchObject({
+          distribution: {
+            format: "claude",
+            packageRoot: ".",
+            manifestPath: ".claude-plugin/plugin.json",
+          },
+        });
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("Cursor string paths replace default discovery", () =>
+    Effect.gen(function* () {
+      const root = yield* (yield* FileSystem.FileSystem).makeTempDirectoryScoped({
+        prefix: "axm-cursor-plugin-",
+      });
+      yield* write(
+        root,
+        ".cursor-plugin/plugin.json",
+        JSON.stringify({
+          name: "reviews",
+          skills: "./extra",
+          future: { quiet: true },
+        }),
+      );
+      yield* write(root, "skills/default/SKILL.md", "# Default\n");
+      yield* write(root, "extra/SKILL.md", "# Selected\n");
+      const found = yield* discoverExtensionPackages(root, filter);
+      expect(
+        found.map((item) => (item.kind === "portable-skill" ? item.sourcePath : "manifest")),
+      ).toEqual(["extra"]);
+      expect(found[0]).toMatchObject({
+        distribution: { format: "cursor", packageRoot: ".", componentPath: "extra" },
+      });
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("Codex explicit roots replace defaults and recursively stop at skill payloads", () =>
+    Effect.gen(function* () {
+      const root = yield* (yield* FileSystem.FileSystem).makeTempDirectoryScoped({
+        prefix: "axm-codex-plugin-",
+      });
+      yield* write(
+        root,
+        ".codex-plugin/plugin.json",
+        JSON.stringify({ name: "reviews", skills: "./extra" }),
+      );
+      yield* write(root, "skills/default/SKILL.md", "# Default\n");
+      yield* write(root, "extra/group/review/SKILL.md", "# Selected\n");
+      yield* write(root, "extra/group/review/examples/nested/SKILL.md", "# Payload only\n");
+      const found = yield* discoverExtensionPackages(root, filter);
+      expect(
+        found.map((item) => (item.kind === "portable-skill" ? item.sourcePath : "manifest")),
+      ).toEqual(["extra/group/review"]);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("Codex empty skill paths retain conventional discovery", () =>
+    Effect.gen(function* () {
+      const root = yield* (yield* FileSystem.FileSystem).makeTempDirectoryScoped({
+        prefix: "axm-codex-plugin-",
+      });
+      yield* write(
+        root,
+        ".codex-plugin/plugin.json",
+        JSON.stringify({ name: "reviews", skills: [] }),
+      );
+      yield* write(root, "skills/default/SKILL.md", "# Default\n");
+      const found = yield* discoverExtensionPackages(root, filter);
+      expect(
+        found.map((item) => (item.kind === "portable-skill" ? item.sourcePath : "manifest")),
+      ).toEqual(["skills/default"]);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect.each(["lexical", "symlink"])("refuses %s escape through a declared path", (kind) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "axm-plugin-containment-" });
+      const plugin = path.join(root, "plugin");
+      yield* write(root, "outside/SKILL.md", "# Outside package\n");
+      yield* write(
+        plugin,
+        ".claude-plugin/plugin.json",
+        JSON.stringify({
+          name: "reviews",
+          skills: [kind === "lexical" ? "../outside" : "./linked"],
+        }),
+      );
+      if (kind === "symlink") yield* fs.symlink("../outside", path.join(plugin, "linked"));
+      const failure = yield* discoverExtensionPackages(plugin, filter).pipe(Effect.flip);
+      expect(failure.category).toBe("validation");
+      expect(failure.detail).toContain("escapes");
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+});

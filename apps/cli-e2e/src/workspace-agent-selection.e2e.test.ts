@@ -1,20 +1,9 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { expect, it } from "vitest";
-import { defineExecutionBinding } from "@agentxm/specification-metadata";
+
 import { makeDirectoryFixture } from "./test-support/directory-harness.js";
 import { writeWorkspaceState } from "./test-support/protected-state.js";
-
-export const executionBinding = defineExecutionBinding({
-  requirements: [
-    "cli/agents/list/reports-configured-detected-and-available-agents",
-    "cli/agents/add/records-membership-and-realizes-outputs",
-    "cli/agents/remove/removes-membership-and-owned-outputs",
-  ],
-  boundary: "process",
-  rationale:
-    "Native agent detection, filtered answers and membership configuration are observed in the disposable selected workspace.",
-});
 
 it("filters agent detection independently and applies discovered membership through the public command", async () => {
   const f = makeDirectoryFixture();

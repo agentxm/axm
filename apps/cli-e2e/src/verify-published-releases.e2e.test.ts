@@ -2,24 +2,12 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import * as Schema from "effect/Schema";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { defineExecutionBinding } from "@agentxm/specification-metadata";
+
 import { startHttpRegistry, type HttpRegistry } from "@agentxm/e2e-utils/http-registry";
 import { createTempDir } from "@agentxm/e2e-utils";
 import { runCli } from "./utils.js";
 import { makeEnvironmentProcessFixture } from "./test-support/environment-process-fixture.js";
 import { initRegistryWorkspace } from "./test-support/registry-workspace.js";
-
-export const executionBinding = defineExecutionBinding({
-  requirements: [
-    "cli/verify/evidence-levels-are-independent",
-    "cli/verify/verdict-requires-complete-evidence",
-    "cli/verify/publish-result-supplies-expectations-only",
-    "cli/verify/selection-is-exact-and-explicit",
-  ],
-  boundary: "process",
-  rationale:
-    "The built CLI verifies releases it published through its own publish command against an independent HTTP Registry; wire contracts validate every captured document against the published schema while the Registry journal records selection, admission and download traffic.",
-});
 
 const Assessment = Schema.Struct({
   coverage: Schema.Struct({ state: Schema.String, reason: Schema.optionalKey(Schema.String) }),

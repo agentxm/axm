@@ -13,9 +13,9 @@ CLI and a running local HTTP registry. The pinned native distribution in
 registries that listen only on loopback. This is development tooling, not a CLI
 runtime dependency. Repository maintainers own its profiles and upgrades.
 
-The controller and its proposed executable specification are under
+The controller and its tests are under
 [scripts/registry-network](../../scripts/registry-network/control.ts) and
-[registry-network.spec.ts](../../scripts/registry-network.spec.ts). Native Linux x64 installation and fixed-profile Registry traffic have been
+[registry-network.test.ts](../../scripts/registry-network.test.ts). Native Linux x64 installation and fixed-profile Registry traffic have been
 exercised locally. Cross-platform behavior remains a platform verification
 obligation; the in-memory controller tests do not establish native portability.
 

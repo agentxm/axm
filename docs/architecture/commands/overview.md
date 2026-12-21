@@ -52,7 +52,7 @@ No command is a fallback owner for work that lacks a clear home:
   reconciliation work; `--fix` is the bounded instruction-alias normalization
   exception;
 - sync does not edit workspace configuration or advance satisfying resolutions
-  (the executable specification
+  (the specification
   `cli/sync/preserves-configuration-and-resolutions` owns the obligation);
 - lifecycle commands do not repair unrelated workspace state;
 - type command groups do not define different lifecycle policy from root
@@ -63,7 +63,7 @@ No command is a fallback owner for work that lacks a clear home:
 - upgrade does not discover stability from package-manager publication state;
   and
 - a named override flag does not turn a command into a more general operation; the
-  executable specification `cli/force-bypasses-only-named-policies`
+  specification `cli/force-bypasses-only-named-policies`
   bounds what it may bypass.
 
 Every command whose semantics require a project workspace first passes the
@@ -133,7 +133,7 @@ Agent identifiers follow their role: the verb's object is positional, workspace
 membership and read-only inspection use repeatable `--agent`, and other
 single-agent roles use a role-named flag. An agent subject never appears both
 as a positional and `--agent`. The [targeting decision](../decisions/agent-targeting-is-workspace-membership.md)
-explains these roles; executable specifications own their route allocation.
+explains these roles; specifications own their route allocation.
 
 ## Planning and interaction
 
@@ -145,9 +145,9 @@ Every command declares what it can do without applying, which confirmation it
 can approve in advance, and which trust conditions it can meet only
 interactively; a command exposes `--preview` or `--yes` only when that
 declaration gives the flag a purpose. [Interaction](interaction.md) owns the
-contract. The binding override boundary is the executable specification
+contract. The binding override boundary is the specification
 `cli/force-bypasses-only-named-policies` in the
-[specification catalog](../../../specifications/catalog.md): it owns which
+[specification catalog](../../../specification/specifications.md): it owns which
 named policy an override may bypass and whether a command exposes
 the flag at all. Override flags include `--reinstall`, `--accept-warnings`, and
 `--ignore-release-age`; there is no bare `--force`. Routine exceptional modes receive their own names rather than

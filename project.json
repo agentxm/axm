@@ -180,7 +180,10 @@
       "executor": "nx:run-commands",
       "dependsOn": ["^build"],
       "cache": false,
-      "options": { "command": "bun scripts/produce-preview.ts", "cwd": "." }
+      "options": {
+        "command": "bun scripts/produce-preview.ts",
+        "cwd": "."
+      }
     },
     "record-release-binary": {
       "executor": "nx:run-commands",
@@ -236,19 +239,10 @@
         "{workspaceRoot}/apps/**/*",
         "{workspaceRoot}/packages/**/*",
         "{workspaceRoot}/tools/**/*",
-        "{workspaceRoot}/specifications/product-goals.ts",
         "toolchain"
       ],
       "options": {
         "command": "bun scripts/verify-source-hygiene.ts",
-        "cwd": "."
-      }
-    },
-    "specification-verdict": {
-      "executor": "nx:run-commands",
-      "cache": false,
-      "options": {
-        "command": "bun --conditions=axm-source scripts/specification-verdict.ts",
         "cwd": "."
       }
     },
@@ -284,75 +278,6 @@
         "cwd": "."
       }
     },
-    "generate": {
-      "executor": "nx:noop",
-      "dependsOn": ["generate:specification-catalog"]
-    },
-    "generate:specification-catalog": {
-      "executor": "nx:run-commands",
-      "cache": true,
-      "inputs": [
-        "{workspaceRoot}/apps/**/*.spec.ts",
-        "{workspaceRoot}/packages/**/*.spec.ts",
-        "{workspaceRoot}/tools/**/*.spec.ts",
-        "{workspaceRoot}/scripts/**/*.spec.ts",
-        "{workspaceRoot}/apps/*-e2e/src/**/*.ts",
-        "{workspaceRoot}/specifications/product-goals.ts",
-        "{workspaceRoot}/**/project.json",
-        "{workspaceRoot}/scripts/specification-catalog.ts",
-        "{workspaceRoot}/scripts/specification-catalog-lib.ts",
-        "{workspaceRoot}/scripts/verification-process.ts",
-        "{workspaceRoot}/scripts/command-output.ts",
-        "sharedGlobals",
-        "^production",
-        "toolchain",
-        {
-          "externalDependencies": [
-            "@effect/eslint-plugin",
-            "@effect/language-service",
-            "@effect/platform-node",
-            "@effect/tsgo",
-            "@effect/vitest",
-            "@eslint/js",
-            "@nx/devkit",
-            "@nx/eslint",
-            "@nx/eslint-plugin",
-            "@nx/js",
-            "@nx/vitest",
-            "@swc-node/register",
-            "@swc/core",
-            "@types/bun",
-            "@types/node",
-            "@types/semver",
-            "@typescript-eslint/parser",
-            "@typescript/native",
-            "@vitest/coverage-v8",
-            "dependency-cruiser",
-            "effect",
-            "eslint",
-            "eslint-import-resolver-typescript",
-            "eslint-plugin-boundaries",
-            "husky",
-            "jsonc-eslint-parser",
-            "knip",
-            "nx",
-            "prettier",
-            "publint",
-            "semver",
-            "typescript",
-            "typescript-eslint",
-            "vite",
-            "vitest",
-            "yaml"
-          ]
-        }
-      ],
-      "outputs": ["{workspaceRoot}/specifications/catalog.md"],
-      "options": {
-        "command": "bun --conditions=axm-source scripts/specification-catalog.ts",
-        "cwd": "."
-      }
-    },
     "scan-secrets": {
       "executor": "nx:run-commands",
       "cache": false,
@@ -385,7 +310,7 @@
     "test:documentation": {
       "executor": "nx:run-commands",
       "cache": false,
-      "dependsOn": ["specification-metadata:build"],
+      "dependsOn": ["check:dotspec"],
       "metadata": {
         "description": "Hold Markdown to the command surface and the specification corpus"
       },
@@ -518,6 +443,14 @@
       },
       "options": {
         "command": "mise exec -- toxiproxy-server -host 127.0.0.1 -port 8474",
+        "cwd": "."
+      }
+    },
+    "check:dotspec": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "dotspec check",
         "cwd": "."
       }
     }

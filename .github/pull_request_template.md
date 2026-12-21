@@ -22,8 +22,7 @@ include customer details, internal plans, credentials, or private screenshots.
 ## Specification impact
 
 <!--
-Pull-request CI renders the specification verdict against its affected base.
-Use this section for additional requirement-impact context when useful.
+Link changed dotspec decisions and explain any retired identity.
 -->
 
 ## Verification
@@ -31,7 +30,6 @@ Use this section for additional requirement-impact context when useful.
 <!-- List commands and behavioral evidence. -->
 
 - [ ] `pnpm run verify:pr` passes
-- [ ] Every removed requirement identity is named in a successor's
-      `supersedes` or explained in `specifications/disposition-ledger.json`
+- [ ] Generated reports match their specification sources and pass dotspec check.
 - [ ] User-visible behavior is verified when applicable
 - [ ] Branch, commits, and PR content contain no private coordination data

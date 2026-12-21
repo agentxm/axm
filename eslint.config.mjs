@@ -497,8 +497,8 @@ const moduleBoundaryConstraints = ({ production }) => [
   })),
   // Runtime roles list no role:tooling target, so production source can never
   // import a tooling library directly. A transitive notDependOnLibsWithTags ban
-  // is deliberately absent: colocated specifications and tests import the
-  // specification-metadata and test-support tooling libraries, those imports
+  // is deliberately absent: colocated tests import the
+  // test-support tooling libraries, those imports
   // are project-graph edges, and a transitive ban would flag every runtime
   // consumer of a library that merely tests itself.
   ...Object.entries(runtimeRoleDependencies).map(([sourceTag, targets]) => ({
@@ -509,8 +509,8 @@ const moduleBoundaryConstraints = ({ production }) => [
   { sourceTag: "role:tooling", onlyDependOnLibsWithTags: ["type:lib"] },
   // Stable asymmetric contract boundary the role matrix cannot express: the
   // shared model depends on nothing, the Registry protocol only on the model.
-  // Colocated specifications inside either contract import the shared
-  // specification-metadata tooling library, so test-purpose files may reach
+  // Colocated tests inside either contract import the shared
+  // test tooling library, so test-purpose files may reach
   // role:tooling while runtime code keeps the exact seam.
   {
     sourceTag: "scope:extension-model",
@@ -541,9 +541,7 @@ const moduleBoundaryConstraints = ({ production }) => [
   // workspace or transport packages.
   {
     sourceTag: "scope:extension-content",
-    onlyDependOnLibsWithTags: production
-      ? ["scope:extension-content", "scope:extension-model"]
-      : ["scope:extension-content", "scope:extension-model", "scope:specification-metadata"],
+    onlyDependOnLibsWithTags: ["scope:extension-content", "scope:extension-model"],
   },
   // Workspace tiers: features use kinds and the kernel, kinds use the kernel.
   // The kernel and the kinds share role:capability, so the role matrix alone
@@ -636,10 +634,6 @@ const testPurposeFiles = [
   "**/*.test.tsx",
   "**/*.test.cts",
   "**/*.test.mts",
-  "**/*.spec.ts",
-  "**/*.spec.tsx",
-  "**/*.spec.cts",
-  "**/*.spec.mts",
 ];
 
 // Workspace-state exposes admission and integrity ports to their domain owners.
@@ -805,7 +799,7 @@ export default [
     // package manifests through require conditions and cannot distinguish it
     // from Effect CLI's transitive 0.3 copy. This sole consumer declares the
     // 0.4 dependency directly and runs as ESM; keep the exception local.
-    files: ["apps/cli/src/command-help-is-complete.spec.ts"],
+    files: ["apps/cli/src/command-help-is-complete.test.ts"],
     rules: {
       "@nx/enforce-module-boundaries": [
         "error",
@@ -861,8 +855,6 @@ export default [
     ignores: [
       "**/*.test.ts",
       "**/*.test.tsx",
-      "**/*.spec.ts",
-      "**/*.spec.tsx",
       "**/src/main.ts",
       "**/src/config.ts",
       "**/src/runtime.ts",
@@ -917,8 +909,6 @@ export default [
     ignores: [
       "**/*.test.ts",
       "**/*.test.tsx",
-      "**/*.spec.ts",
-      "**/*.spec.tsx",
       "**/__generated__/**",
       "apps/cli-e2e/**",
       "tools/e2e-utils/**",
@@ -946,7 +936,7 @@ export default [
     // A command may return a nonzero process outcome or a typed failure.
     // The duplicate-output guard is a true invariant outside this scope.
     files: ["apps/cli/src/root/**/*.ts", "apps/cli/src/cli-runtime/**/*.ts"],
-    ignores: ["**/*.test.ts", "**/*.spec.ts", "**/*.gallery.ts", "**/test-support/**"],
+    ignores: ["**/*.test.ts", "**/*.gallery.ts", "**/test-support/**"],
     plugins: {
       "axm-policy": axmPolicyPlugin,
     },
@@ -968,7 +958,6 @@ export default [
     files: ["{apps,packages}/**/src/**/*.ts"],
     ignores: [
       "**/*.test.ts",
-      "**/*.spec.ts",
       "apps/cli-e2e/**",
       "apps/cli/src/test-support/**",
       "apps/cli/src/**/*.gallery.ts",
@@ -1040,7 +1029,6 @@ export default [
     files: ["{apps,packages,tools}/**/src/**/*.ts", "{apps,packages,tools}/**/src/**/*.tsx"],
     ignores: [
       "**/*.test.ts",
-      "**/*.spec.ts",
       "**/src/**/test-support/**",
       "**/*.gallery.ts",
       "**/src/**/test-helpers.ts",
@@ -1125,7 +1113,6 @@ export default [
       "**/__tests__/**",
       ...featureLiveFixtures,
       "**/*.test.ts",
-      "**/*.spec.ts",
     ],
     rules: {
       "no-restricted-imports": [
@@ -1589,16 +1576,7 @@ export default [
     },
   },
   {
-    files: [
-      "**/*.test.ts",
-      "**/*.test.tsx",
-      "**/*.test.cts",
-      "**/*.test.mts",
-      "**/*.spec.ts",
-      "**/*.spec.tsx",
-      "**/*.spec.cts",
-      "**/*.spec.mts",
-    ],
+    files: ["**/*.test.ts", "**/*.test.tsx", "**/*.test.cts", "**/*.test.mts"],
     rules: {
       "@typescript-eslint/consistent-type-assertions": "off",
       "no-restricted-syntax": [

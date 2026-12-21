@@ -2,5 +2,5 @@ paths:
   .github/workflows/publish.yml:
     ignore:
       # Remove when actionlint understands GitHub's concurrency.queue.
-      # release-publication-preserves-newer-versions.spec.ts checks the exact policy.
+      # release-publication-preserves-newer-versions.test.ts checks the exact policy.
       - '^unexpected key "queue" for "concurrency" section\. expected one of "cancel-in-progress", "group"$'

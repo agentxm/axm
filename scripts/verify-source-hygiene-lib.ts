@@ -1,10 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 
-import { exportsSpecification, parseSpecificationFile } from "./specification-catalog-lib.js";
-import { classifyTestPurpose } from "@agentxm/test-reporting/test-purpose";
 import {
-  isSpecificationPath,
   productionProjects,
   type Workspace,
   type WorkspaceProject,
@@ -61,7 +58,6 @@ const isTypeScriptSource = (filePath: string): boolean =>
 const isProductionTypeScriptSource = (filePath: string): boolean =>
   isTypeScriptSource(filePath) &&
   !filePath.endsWith(".test.ts") &&
-  !filePath.endsWith(".spec.ts") &&
   !filePath.split("/").includes("__generated__");
 
 /** Every file the project owns under its source root. */
@@ -240,32 +236,28 @@ const authoredFiles = (workspace: Workspace, project: WorkspaceProject): readonl
 /**
  * Enforce the test-file rules that discovery relies on:
  *
- * - `*.spec.ts` exports a `specification` (checked statically) whose identity
- *   is unique across the workspace;
- * - `*.test.ts` never exports `specification`;
  * - `*.e2e.test.ts` lives only inside projects tagged `role:e2e`;
- * - neither lives inside `__generated__/`;
- * - a symbolic link may not hide test or specification files; and
+ * - test files never live inside `__generated__/`;
+ * - a symbolic link may not hide test files; and
  * - diagnostic benchmarks live under `benchmarks/`.
  */
 export const findTestTaxonomyViolations = (
   workspace: Workspace,
 ): ReadonlyArray<TestTaxonomyViolation> => {
   const violations: TestTaxonomyViolation[] = [];
-  const identities = new Map<string, string>();
+
   const violation = (filePath: string, reason: string): void => {
     violations.push({ _tag: "TestTaxonomyViolation", filePath, reason });
   };
   for (const project of workspace.projects) {
     for (const file of authoredFiles(workspace, project)) {
       const name = file.slice(file.lastIndexOf("/") + 1);
-      const purpose = classifyTestPurpose(file);
-      const isSpecification = isSpecificationPath(file);
+
       const isTest = isTestFile(file);
       const absolute = path.join(workspace.root, file);
       if (statIfPresent(absolute, false)?.isSymbolicLink() === true) {
-        if (statIfPresent(absolute, true)?.isDirectory() === true || isSpecification || isTest) {
-          violation(file, "symbolic links may not hide test or specification files");
+        if (statIfPresent(absolute, true)?.isDirectory() === true || isTest) {
+          violation(file, "symbolic links may not hide test files");
           continue;
         }
       }
@@ -273,38 +265,13 @@ export const findTestTaxonomyViolations = (
         violation(file, "diagnostic benchmarks live under benchmarks/");
         continue;
       }
-      if ((isSpecification || isTest) && file.split("/").includes("__generated__")) {
-        violation(file, "test and specification files never live inside __generated__/");
+      if (isTest && file.split("/").includes("__generated__")) {
+        violation(file, "test files never live inside __generated__/");
         continue;
       }
-      if (purpose === "e2e" && !project.tags.includes(E2E_PROJECT_TAG)) {
+      if (file.endsWith(".e2e.test.ts") && !project.tags.includes(E2E_PROJECT_TAG)) {
         violation(file, `*.e2e.test.ts lives only inside projects tagged ${E2E_PROJECT_TAG}`);
         continue;
-      }
-      if (isSpecification) {
-        const parsed = parseSpecificationFile(workspace.read(file), file);
-        if (parsed.specification === undefined) {
-          violation(
-            file,
-            `*.spec.ts must export a valid \`specification\`: ${parsed.issues.map((issue) => issue.message).join("; ")}`,
-          );
-          continue;
-        }
-        const identity = parsed.specification.metadata.requirement;
-        const first = identities.get(identity);
-        if (first !== undefined) {
-          violation(
-            file,
-            `requirement identity \`${identity}\` is already declared by ${first}; exactly one canonical specification file per identity`,
-          );
-          continue;
-        }
-        identities.set(identity, file);
-      } else if (isTest && exportsSpecification(workspace.read(file))) {
-        violation(
-          file,
-          "*.test.ts must not export `specification`; name it *.spec.ts or drop the export",
-        );
       }
     }
   }

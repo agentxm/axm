@@ -6,12 +6,6 @@ import { runCli, SKILLS_REPO_FIXTURE } from "../../../utils.js";
  * Binds this file's evidence to the requirement identities it executes at the
  * process boundary. The literal shape is read by the specification catalog.
  */
-export const executionBinding = {
-  requirements: ["cli/install/machine-result-is-schema-backed"],
-  boundary: "process",
-  rationale:
-    "Observes the real process stdout document of the shipped CLI, which the in-memory renderer capture cannot prove.",
-} as const;
 
 describe("axm skills install output UX", () => {
   it("C-32: reports recipient agents and materialized locations in one JSON document", async () => {

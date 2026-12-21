@@ -1,0 +1,431 @@
+import * as Effect from "effect/Effect";
+import * as Ref from "effect/Ref";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { describe, expect, it } from "@effect/vitest";
+import { afterEach } from "vitest";
+
+import {
+  DesiredStateReader,
+  WorkspaceLocation,
+  WorkspaceRecords,
+} from "@agentxm/workspace-kernel/workspace-state";
+import {
+  captureAgentOutputAuthority,
+  expectedProjectionNames,
+  observeAgentOutputs,
+} from "@agentxm/workspace-kernel/projection";
+import { deriveOperationOutcome } from "@agentxm/workspace-kernel/operations";
+
+import {
+  applySync,
+  applySyncAcceptingExecutionChanges,
+  expectResolved,
+  makeFileRegistry,
+  makeSyncFixture,
+  previewSync,
+  withdrawMcpServer,
+  type SyncFixture,
+} from "../../testing/sync-fixture.js";
+import { inspectedMcpServer, shownMcpServer } from "../../testing/mcp-inspection.js";
+
+// The immediate write and removal the `mcps add`, `mcps disable` and
+// `mcps uninstall` routes perform themselves are stated by
+// cli/activation-follows-desired-state (its inline MCP row) and the lifecycle
+// uninstall specifications, which cite this identity for the every-agent
+// consequence. What this file owns is the reconciliation that carries a
+// recorded entry to every agent and withdraws it from every agent.
+
+const CLAUDE_CODE_CONFIG = ".mcp.json";
+const CURSOR_CONFIG = ".cursor/mcp.json";
+const NATIVE_CONFIGS = [CLAUDE_CODE_CONFIG, CURSOR_CONFIG] as const;
+
+/** Entries authored directly in `axm.json`, reaching agents only through sync. */
+const authoredInlineEntries = {
+  "local-tool": { connection: { transport: "stdio", command: "echo", args: ["local-tool"] } },
+  "remote-tool": { connection: { transport: "streamable-http", url: "https://example.test/mcp" } },
+  "muted-tool": {
+    connection: { transport: "stdio", command: "echo", args: ["muted"] },
+    enabled: false,
+  },
+} as const;
+
+/** The entry shape `axm mcps add --command node --arg server.js` records. */
+const addedEntry = {
+  demo: { connection: { transport: "stdio", command: "node", args: ["server.js"] } },
+} as const;
+
+const nativeHasServer = (workspace: SyncFixture, file: string, name: string): boolean => {
+  if (!workspace.exists(file)) return false;
+  const config: unknown = JSON.parse(workspace.readFile(file));
+  if (typeof config !== "object" || config === null || !("mcpServers" in config)) return false;
+  const servers = config.mcpServers;
+  return typeof servers === "object" && servers !== null && name in servers;
+};
+
+const nativeServers = (workspace: SyncFixture, file: string): unknown =>
+  JSON.parse(workspace.readFile(file));
+
+describe("MCP connections project to every configured agent", () => {
+  const cleanups: Array<() => void> = [];
+  afterEach(() => {
+    for (const cleanup of cleanups.splice(0)) {
+      cleanup();
+    }
+  });
+
+  const workspaceWithAgents = (
+    agents: ReadonlyArray<string>,
+    mcpServers: Readonly<Record<string, unknown>> = {},
+  ): SyncFixture => {
+    const workspace = makeSyncFixture({
+      settings: { owner: "@acme", agents, mcpServers },
+    });
+    cleanups.push(workspace.cleanup);
+    return workspace;
+  };
+
+  const bothAgents = ["claude-code", "cursor"] as const;
+
+  it.effect("sync writes an added server to every configured agent's native configuration", () => {
+    const workspace = workspaceWithAgents(bothAgents, addedEntry);
+    return workspace
+      .provide(
+        Effect.gen(function* () {
+          yield* applySync();
+
+          for (const file of NATIVE_CONFIGS) {
+            expect(nativeServers(workspace, file), file).toMatchObject({
+              mcpServers: {
+                demo: expect.objectContaining({ command: "node", args: ["server.js"] }),
+              },
+            });
+          }
+        }),
+      )
+      .pipe(Effect.provide(NodeServices.layer));
+  });
+
+  it.effect(
+    "an adopted server reaches every configured agent, not only the one that declared it",
+    () => {
+      // The server exists in one agent's own configuration file only —
+      // the shape adoption leaves behind. Reconciliation is what has to carry
+      // it to an agent that never declared it.
+      const workspace = workspaceWithAgents(["claude-code"], {
+        adopted: { connection: { transport: "stdio", command: "node", args: ["adopted.js"] } },
+      });
+      return workspace
+        .provide(
+          Effect.gen(function* () {
+            yield* applySync();
+            expect(nativeHasServer(workspace, CLAUDE_CODE_CONFIG, "adopted")).toBe(true);
+            expect(nativeHasServer(workspace, CURSOR_CONFIG, "adopted")).toBe(false);
+
+            workspace.writeSettings({
+              owner: "@acme",
+              agents: bothAgents,
+              mcpServers: {
+                adopted: {
+                  connection: { transport: "stdio", command: "node", args: ["adopted.js"] },
+                },
+              },
+            });
+            yield* applySync();
+
+            for (const file of NATIVE_CONFIGS) {
+              expect(nativeServers(workspace, file), file).toMatchObject({
+                mcpServers: {
+                  adopted: expect.objectContaining({ command: "node", args: ["adopted.js"] }),
+                },
+              });
+            }
+          }),
+        )
+        .pipe(Effect.provide(NodeServices.layer));
+    },
+  );
+
+  it.effect(
+    "sync writes entries authored in axm.json to every configured agent's native configuration, and no entry configured as disabled",
+    () => {
+      const workspace = workspaceWithAgents(bothAgents, { ...authoredInlineEntries });
+      return workspace
+        .provide(
+          Effect.gen(function* () {
+            yield* applySync();
+
+            for (const file of NATIVE_CONFIGS) {
+              expect(nativeServers(workspace, file), file).toMatchObject({
+                mcpServers: {
+                  "local-tool": expect.objectContaining({ command: "echo", args: ["local-tool"] }),
+                  "remote-tool": expect.objectContaining({ url: "https://example.test/mcp" }),
+                },
+              });
+              expect(
+                nativeHasServer(workspace, file, "muted-tool"),
+                `${file}: a disabled entry must not be written`,
+              ).toBe(false);
+            }
+          }),
+        )
+        .pipe(Effect.provide(NodeServices.layer));
+    },
+  );
+
+  it.effect(
+    "disabling in desired state removes the server from every agent it reached, and re-enabling restores it",
+    () => {
+      const workspace = workspaceWithAgents(bothAgents, addedEntry);
+      const settingsWith = (entry: Readonly<Record<string, unknown>>): void => {
+        workspace.writeSettings({ owner: "@acme", agents: bothAgents, mcpServers: entry });
+      };
+      return workspace
+        .provide(
+          Effect.gen(function* () {
+            yield* applySync();
+            for (const file of NATIVE_CONFIGS) {
+              expect(nativeHasServer(workspace, file, "demo"), file).toBe(true);
+            }
+
+            settingsWith({ demo: { connection: addedEntry.demo.connection, enabled: false } });
+            yield* applySync();
+            for (const file of NATIVE_CONFIGS) {
+              expect(nativeHasServer(workspace, file, "demo"), file).toBe(false);
+            }
+
+            settingsWith({ demo: { connection: addedEntry.demo.connection, enabled: true } });
+            yield* applySync();
+            for (const file of NATIVE_CONFIGS) {
+              expect(nativeHasServer(workspace, file, "demo"), file).toBe(true);
+            }
+          }),
+        )
+        .pipe(Effect.provide(NodeServices.layer));
+    },
+  );
+
+  it.effect(
+    "explicit withdrawal captures the declaration and removes the selected server from configured agents",
+    () => {
+      const workspace = workspaceWithAgents(bothAgents, addedEntry);
+      return workspace
+        .provide(
+          Effect.gen(function* () {
+            yield* applySync();
+            for (const file of NATIVE_CONFIGS) {
+              expect(nativeHasServer(workspace, file, "demo"), file).toBe(true);
+            }
+
+            const withdrawn = yield* withdrawMcpServer("demo");
+            expect(deriveOperationOutcome(withdrawn), JSON.stringify(withdrawn)).toBe("applied");
+            yield* applySync();
+
+            for (const file of NATIVE_CONFIGS) {
+              expect(nativeHasServer(workspace, file, "demo"), file).toBe(false);
+            }
+            expect(JSON.stringify(workspace.readSettings())).not.toContain('"demo"');
+          }),
+        )
+        .pipe(Effect.provide(NodeServices.layer));
+    },
+  );
+
+  it.effect("preserves native entries when an external edit removes the declaration", () => {
+    const workspace = workspaceWithAgents(bothAgents, addedEntry);
+    return workspace
+      .provide(
+        Effect.gen(function* () {
+          yield* applySync();
+          workspace.writeSettings({ owner: "@acme", agents: bothAgents, mcpServers: {} });
+          const before = workspace.snapshot();
+          yield* applySync();
+          expect(workspace.snapshot()).toEqual(before);
+          const location = yield* WorkspaceLocation;
+          const graph = yield* DesiredStateReader.graph;
+          const outputs = yield* observeAgentOutputs({
+            workspaceRoot: location.baseDir,
+            scope: location.scope,
+            nativeDirectoryInputs: location.nativeDirectoryInputs,
+            desiredAgentIds: new Set(bothAgents),
+            expectedNames: expectedProjectionNames(graph),
+            ...(yield* captureAgentOutputAuthority()),
+            authoredSkills: { layout: yield* Ref.get(location.layout), entries: {} },
+          });
+          expect(
+            outputs.outputs
+              .filter(
+                (output) => output.extensionType === "mcp-server" && output.entryName === "demo",
+              )
+              .map((output) => output.ownership),
+          ).toEqual(["unowned", "unowned"]);
+          for (const file of NATIVE_CONFIGS)
+            expect(nativeHasServer(workspace, file, "demo")).toBe(true);
+        }),
+      )
+      .pipe(Effect.provide(NodeServices.layer));
+  });
+
+  /** A Pack whose only member is a Registry MCP extension the workspace never declares itself. */
+  const packSuppliedWorkspace = (agents: ReadonlyArray<string>) => {
+    const registry = makeFileRegistry();
+    cleanups.push(registry.cleanup);
+    registry.writeMcp("context", [{ version: "1.0.0" }]);
+    registry.writePack("toolkit", [
+      { version: "1.0.0", dependencies: { "@acme/mcps/context": "^1.0.0" } },
+    ]);
+    const workspace = makeSyncFixture({
+      settings: {
+        owner: "@acme",
+        agents,
+        sources: [registry.source],
+        packs: { toolkit: "test:@acme/packs/toolkit@^1.0.0" },
+        mcpServers: {
+          context: {
+            distribution: {
+              kind: "package",
+              registryType: "npm",
+              identifier: "@acme/context",
+              transport: "stdio",
+            },
+          },
+        },
+      },
+    });
+    cleanups.push(workspace.cleanup);
+    return workspace;
+  };
+
+  const replaceManagedCommand = (content: string, name: string, command: string): string => {
+    const config: unknown = JSON.parse(content);
+    if (typeof config !== "object" || config === null || !("mcpServers" in config)) {
+      throw new Error("Expected a native MCP configuration map");
+    }
+    const servers = config.mcpServers;
+    if (typeof servers !== "object" || servers === null || !(name in servers)) {
+      throw new Error(`Expected a managed ${name} MCP entry`);
+    }
+    const entry: unknown = Reflect.get(servers, name);
+    return `${JSON.stringify(
+      { ...config, mcpServers: { ...servers, [name]: { ...(entry ?? {}), command } } },
+      null,
+      2,
+    )}\n`;
+  };
+
+  it.effect(
+    "sync writes a Pack-supplied server to every configured agent's native configuration",
+    () => {
+      const workspace = packSuppliedWorkspace(bothAgents);
+      return workspace
+        .provide(
+          Effect.gen(function* () {
+            yield* applySync();
+
+            for (const file of NATIVE_CONFIGS) {
+              expect(nativeServers(workspace, file), file).toMatchObject({
+                mcpServers: { context: expect.objectContaining({ command: "npx" }) },
+              });
+            }
+            expect(workspace.readSettings()).toHaveProperty("mcpServers.context.distribution");
+            expect(workspace.readSettings()).not.toHaveProperty("mcpServers.context.source");
+          }),
+        )
+        .pipe(Effect.provide(NodeServices.layer));
+    },
+  );
+
+  it.effect(
+    "a hand-edited Pack-supplied entry is stale under one reason code everywhere, and is repaired once",
+    () => {
+      const workspace = packSuppliedWorkspace(["claude-code"]);
+      return workspace
+        .provide(
+          Effect.gen(function* () {
+            yield* applySync();
+            expect((yield* previewSync())._tag).toBe("AlreadyReconciled");
+
+            // The operator changed the command by hand. The entry is still
+            // AXM-managed, so this is drift, not an unowned collision.
+            workspace.writeFile(
+              CLAUDE_CODE_CONFIG,
+              replaceManagedCommand(workspace.readFile(CLAUDE_CODE_CONFIG), "context", "python"),
+            );
+
+            const row = yield* inspectedMcpServer("context");
+            expect(
+              row?.agentOutputStatuses.find((outcome) => outcome.agentId === "claude-code"),
+            ).toMatchObject({ outcome: "failed", reasonCode: "stale-projection" });
+            const shown = yield* shownMcpServer("context");
+            expect(
+              shown.agentOutputStatuses.find((agent) => agent.agentId === "claude-code"),
+            ).toMatchObject({
+              outcome: "failed",
+              reasonCode: "stale-projection",
+              fields: ["command"],
+            });
+
+            const previewed = expectResolved(yield* previewSync());
+            expect(deriveOperationOutcome(previewed)).toBe("previewed");
+            expect(previewed.units.length).toBeGreaterThan(0);
+
+            yield* applySyncAcceptingExecutionChanges();
+            expect(nativeServers(workspace, CLAUDE_CODE_CONFIG)).toMatchObject({
+              mcpServers: { context: expect.objectContaining({ command: "npx" }) },
+            });
+            // Repaired means repaired: the next run finds nothing to do.
+            expect((yield* previewSync())._tag).toBe("AlreadyReconciled");
+          }),
+        )
+        .pipe(Effect.provide(NodeServices.layer));
+    },
+    // Three reconciliations plus two inspections over a real Pack install.
+    30_000,
+  );
+
+  const CONFIGURED_AGENTS = ["claude-code", "cursor", "amp", "hermes"] as const;
+
+  it.effect(
+    "the workspace record names every configured agent and distinguishes unsupported from unverified support",
+    () => {
+      const workspace = workspaceWithAgents(CONFIGURED_AGENTS, addedEntry);
+      return workspace
+        .provide(
+          Effect.gen(function* () {
+            const records = yield* WorkspaceRecords;
+            yield* applySync();
+
+            const inventory = yield* records.getExtensionInventory("mcp-server", { details: true });
+            const item = inventory.items.find((entry) => entry.name === "demo");
+            expect(item).toBeDefined();
+            const outcomes = item?.agentOutputStatuses ?? [];
+
+            // Nothing is omitted: every configured agent is accounted for.
+            expect([...outcomes.map((outcome) => outcome.agentId)].sort()).toEqual(
+              [...CONFIGURED_AGENTS].sort(),
+            );
+            // A missing AXM writer does not mean the native tool cannot read MCP.
+            expect(outcomes.find((outcome) => outcome.agentId === "amp")).toMatchObject({
+              outcome: "blocked",
+              reasonCode: "mcp-unverified",
+              reason: expect.stringContaining("no verified writer"),
+            });
+            // A genuinely unsupported native scope remains a separate result.
+            expect(outcomes.find((outcome) => outcome.agentId === "hermes")).toMatchObject({
+              outcome: "unsupported",
+              reasonCode: "mcp-unsupported",
+            });
+            // Never the silent answer: "not applicable" would hide the agent.
+            expect(outcomes.map((outcome) => outcome.outcome)).not.toContain("not-applicable");
+            // The agents that can represent it are not mislabelled unsupported.
+            for (const agentId of ["claude-code", "cursor"]) {
+              expect(
+                outcomes.find((outcome) => outcome.agentId === agentId)?.outcome,
+                agentId,
+              ).not.toBe("unsupported");
+            }
+          }),
+        )
+        .pipe(Effect.provide(NodeServices.layer));
+    },
+  );
+});

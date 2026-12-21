@@ -7,7 +7,7 @@ depends-on:
   - ../commands/help.md
   - ../commands/output.md
   - ./agent-targeting-is-workspace-membership.md
-  - ./executable-specifications-authority.md
+  - ./specification-authority.md
 ---
 
 # CLI vocabulary and machine contracts
@@ -68,8 +68,8 @@ consumers to implementation details without improving automation.
 
 Contract changes update producers, consumers, fixtures, guidance, and generated
 artifacts together. Removing an old spelling includes its recovery suggestions
-and examples. Executable specifications in the
-[specification catalog](../../../specifications/catalog.md), including
+and examples. Specifications in the
+[specification catalog](../../../specification/specifications.md), including
 `cli/parameters/roles-match-supported-inputs`,
 `cli/help/parameter-grammar-is-explicit`, and
 `cli/publication-uses-explicit-registry-target`, own enforceable behavior.

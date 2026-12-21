@@ -216,7 +216,7 @@ describe("repository task interface", () => {
   it("keeps release preparation mutation inside the Actions-only candidate target", () => {
     // Supersedes part of the retired specification identity
     // `system/process/release-preparation-isolates-candidate-state`
-    // (see `specifications/disposition-ledger.json`): Actions owns the
+    // (see `specs/axm.system.spec.md`): Actions owns the
     // ephemeral checkout and external mutations, while these unaliased
     // targets resolve the source and generate the exact candidate.
     const scripts = readObject("package.json")["scripts"];
@@ -260,7 +260,7 @@ describe("repository task interface", () => {
       "publish-bootstrap-prerelease",
       "produce-preview",
       "record-release-binary",
-      "specification-verdict",
+      "check:dotspec",
       "distribute-release",
       "produce-release-content",
       "verify-installed-package",
@@ -285,19 +285,8 @@ describe("repository task interface", () => {
     const targets = readTargets("project.json");
     const hygiene = targets["verify-source-hygiene"];
     if (!isRecord(hygiene)) throw new Error("Missing verify-source-hygiene target.");
-    // Specifications are colocated, so the families that hold authored source
-    // are the project trees plus the repository scripts; `specifications/`
-    // holds only the generated catalog, the disposition ledger, and the
-    // product-goal registry.
     for (const family of ["apps", "packages", "tools", "scripts"]) {
       expect(hygiene["inputs"]).toContain(`{workspaceRoot}/${family}/**/*`);
     }
-    expect(hygiene["inputs"]).toContain("{workspaceRoot}/specifications/product-goals.ts");
-    const catalog = targets["generate:specification-catalog"];
-    if (!isRecord(catalog)) throw new Error("Missing generate:specification-catalog target.");
-    for (const family of ["apps", "packages", "tools", "scripts"]) {
-      expect(catalog["inputs"]).toContain(`{workspaceRoot}/${family}/**/*.spec.ts`);
-    }
-    expect(catalog["inputs"]).toContain("{workspaceRoot}/specifications/product-goals.ts");
   });
 });

@@ -1,0 +1,40 @@
+---
+type: requirement-spec
+id: workspace_lockfile_withdraws-new-resolutions-exactly
+verification:
+  - name: "Platform checks in withdraws-new-resolutions-exactly.test.ts"
+    source: ../../../../packages/core/workspace-kernel/src/workspace-state/desired/lockfile/withdraws-new-resolutions-exactly.test.ts
+  - name: "Process checks in native-round-trip.e2e.test.ts"
+    source: ../../../../apps/cli-e2e/src/native-round-trip.e2e.test.ts
+---
+
+# Withdrawing a newly reachable resolution restores its original lockfile bytes
+
+## Statement
+
+When one newly reachable extension's accepted resolution is precisely withdrawn without intervening lockfile or identity changes, AXM shall restore the prior lockfile bytes. Repairing an already reachable identity shall not establish this cleanup authority; unavailable or stale evidence shall preserve unowned content.
+
+## Applies to
+
+**Targets:** [Workspace Kernel](../../../../packages/core/workspace-kernel/specs/workspace-kernel.component.spec.md)
+
+## Supports
+
+- [Workspace intent fidelity](../../../axm.system.spec.md#workspace-intent-fidelity)
+- [Safe repetition](../../../axm.system.spec.md#safe-repetition)
+
+## Rationale
+
+A workspace can contain material from several owners. A file’s presence alone cannot establish the user’s choice or permission.
+
+### Origin
+
+Established as `workspace/lockfile/withdraws-new-resolutions-exactly`.
+
+## Evidence
+
+Independent built CLI invocations must preserve durable cleanup authority and preserve native containers and unrelated content, and restore owned file artifacts across process exit.
+
+Platform checks using example, decision-table (per-change).
+
+Separate file publications and receipt reads expose exact lockfile bytes and physical identity.

@@ -1,7 +1,6 @@
 /**
  * Verify that authored sources contain no forbidden C0 control bytes, that
- * production AXM environment literals are classified, and that test and
- * specification files follow the rules discovery relies on.
+ * production AXM environment literals are classified, and that test files follow the rules discovery relies on.
  *
  * A raw control byte (for example a literal NUL) makes a file invisible to
  * grep-based checks while it still compiles, so hygiene failures here are
@@ -55,7 +54,7 @@ const verify = Effect.gen(function* () {
   yield* Console.log(
     "Verified production AXM environment literals have classified reference rows.",
   );
-  yield* Console.log("Verified test and specification filenames follow the discovery rules.");
+  yield* Console.log("Verified test filenames follow the discovery rules.");
 });
 
 NodeRuntime.runMain(verify);

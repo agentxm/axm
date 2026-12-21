@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { globSync } from "node:fs";
 import * as path from "node:path";
 import { defineConfig } from "vitest/config";
-import { makeTestReporting, purposeSetupFile } from "@agentxm/test-reporting/reporting";
+import { makeTestReporting } from "@agentxm/test-reporting/reporting";
 
 const projectRoot = fileURLToPath(new URL(".", import.meta.url));
 const reporting = makeTestReporting({ project: "cli-e2e" });
@@ -14,9 +14,9 @@ const wireOutput = fileURLToPath(
 const wireDirectory = fileURLToPath(
   new URL(`../../test-results/cli-e2e/wire/${randomUUID()}/`, import.meta.url),
 );
-const include = ["src/**/*.e2e.test.ts", "src/**/*.spec.ts"];
+const include = ["src/**/*.e2e.test.ts"];
 const exclude = [
-  "src/ordinary-inventory-latency.spec.ts",
+  "src/ordinary-inventory-latency.e2e.test.ts",
   "src/binary-smoke.e2e.test.ts",
   "src/binary-launcher.e2e.test.ts",
   "src/binary-keychain.e2e.test.ts",
@@ -45,7 +45,7 @@ export default defineConfig({
     ],
     env: { AXM_WIRE_COVERAGE_DIRECTORY: wireDirectory },
     include,
-    setupFiles: [purposeSetupFile],
+
     exclude,
     // These e2e cases each spawn many real CLI processes (publish, init,
     // install, uninstall, update) and can exceed two minutes when the full

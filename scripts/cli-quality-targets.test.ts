@@ -9,8 +9,11 @@ import {
 } from "../benchmarks/cli-quality-targets.js";
 
 it("binds the timing ceilings and width delta to the standing performance table", () => {
-  const doc = fs.readFileSync(new URL("../quality/performance.md", import.meta.url), "utf8");
-  const cells = doc.split("## Workflow targets")[1]?.split("## Reference workload")[0];
+  const doc = fs.readFileSync(
+    new URL("../specs/quality/performance/performance.quality-attribute.spec.md", import.meta.url),
+    "utf8",
+  );
+  const cells = doc.split("### Workflow targets")[1]?.split("### Reference workload")[0];
   const budgets = Array.from(
     cells?.matchAll(/\| +([\d.]+) s +\| +([\d.]+) s +\|/g) ?? [],
     (match) => ({

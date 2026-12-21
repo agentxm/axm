@@ -22,17 +22,10 @@ import { ResolutionMetadataRequestSchema } from "@agentxm/registry-protocol/unst
 import { ExactContentRequestSchema } from "@agentxm/registry-protocol/unstable/registry/resolutions";
 import { decodeHandleSync } from "@agentxm/extension-model/unstable/extensions";
 import type { RegistrySource } from "@agentxm/extension-model/unstable/sources/types";
-import { defineExecutionBinding } from "@agentxm/specification-metadata";
+
 import { AxmSkillCandidateGate } from "../../axm-skill-gate.js";
 import { RegistryResolutionPolicyTest } from "../../testing.js";
 import { createRemoteRegistrySourceHostProvider } from "./host-provider.js";
-
-export const executionBinding = defineExecutionBinding({
-  requirements: ["registry-client/cached-archives-require-current-authorization"],
-  boundary: "platform",
-  rationale:
-    "The official-skill provider probes real cached archive bytes through the production Registry factory; controlled HTTP denial prevents the compatibility consumer from seeing cached content after access is withdrawn.",
-});
 
 it.effect(
   "official skill compatibility probing refuses cached bytes after access is withdrawn",

@@ -1,8 +1,8 @@
 /**
  * Built-CLI evidence for `cli/approval-required-names-a-valid-recovery`.
  *
- * The specification lives in
- * `apps/cli/src/root/shared/approval-required-names-a-valid-recovery.spec.ts`,
+ * The companion test lives in
+ * `apps/cli/src/root/shared/approval-required-names-a-valid-recovery.test.ts`,
  * beside the adapter that composes the recovery command. This row keeps its
  * process control: the emitted advance-approval command is replayed on a real
  * command line and the workspace transition it produces is observed.
@@ -13,20 +13,11 @@ import * as path from "node:path";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "@effect/vitest";
 
-import { defineExecutionBinding } from "@agentxm/specification-metadata";
-
 import { makeDirectoryFixture } from "./test-support/directory-harness.js";
 import { PlanResultDocument } from "./test-support/machine-documents.js";
 import { writeAuthoredSkill } from "./test-support/protected-state.js";
 import { writeLocalSkillPackage } from "./test-support/spec-file-store.js";
 import { snapshotTree } from "@agentxm/test-support";
-
-export const executionBinding = defineExecutionBinding({
-  requirements: ["cli/approval-required-names-a-valid-recovery"],
-  boundary: "process",
-  rationale:
-    "Only a real command line shows that the emitted recovery parses and, when run, produces exactly the transition it promised while leaving unrelated workspace content alone.",
-});
 
 const SKILL = "review";
 const FQN = "@acme/skills/review";

@@ -2,20 +2,9 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { expect, it } from "vitest";
 import { createTempDir } from "@agentxm/e2e-utils";
-import { defineExecutionBinding } from "@agentxm/specification-metadata";
+
 import { withGitFixture } from "./test-support/git-fixture.js";
 import { runCli } from "./utils.js";
-
-export const executionBinding = defineExecutionBinding({
-  requirements: [
-    "cli/update/selects-configured-sources",
-    "cli/list/assesses-advertised-git-revisions",
-    "cli/install/retains-all-native-kinds-from-git",
-  ],
-  boundary: "process",
-  rationale:
-    "Compiled installation records two packages from a real Git repository. Preview and execution consume those declarations, with daemon requests counted for shared currency and empty selections.",
-});
 
 it("limits preview and reinstall to the selected Git package and ref", async () => {
   const consumer = createTempDir();

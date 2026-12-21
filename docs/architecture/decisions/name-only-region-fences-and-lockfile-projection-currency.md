@@ -6,7 +6,7 @@ depends-on:
   - ../workspace/managed-file-ownership.md
   - ../workspace/lockfile.md
   - ../workspace/instruction-files.md
-  - ./executable-specifications-authority.md
+  - ./specification-authority.md
 ---
 
 # Name-only region fences and lockfile projection currency
@@ -126,8 +126,8 @@ authority.
 - Merge conflicts resolve by taking either side and running `axm sync`. A wrong
   `output` can only narrow deletion or raise an informational advisory.
 
-The accepted behaviors live as executable specifications in the
-[specification catalog](../../../specifications/catalog.md), including
+The accepted behaviors live as specifications in the
+[specification catalog](../../../specification/specifications.md), including
 `workspace/projections/fences-are-name-only-and-top-level`,
 `workspace/projections/native-regions-follow-planned-target`,
 `workspace/lockfile/records-projection-currency`, and

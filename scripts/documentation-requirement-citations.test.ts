@@ -1,16 +1,5 @@
-/**
- * Documentation cites requirements by identity. An identity that leaves the
- * corpus keeps reading as a live citation until someone notices, so every
- * cited identity must be one the specification catalog lists now, one the
- * disposition ledger accounts for, or one the sentence itself calls retired.
- *
- * Live identities come from the committed catalog rather than from parsing
- * the corpus: the catalog check already holds it equal to the specification
- * sources, and reading it takes milliseconds where parsing every
- * specification takes seconds.
- */
-
 import { execFileSync } from "node:child_process";
+import { globSync } from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -19,20 +8,18 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 
-import { IDENTITY_SEGMENT_PATTERN } from "@agentxm/specification-metadata";
-
-import { parseDispositionLedger } from "./specification-verdict-lib.js";
+const IDENTITY_SEGMENT_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 
 const repoRoot = path.resolve(fileURLToPath(new URL(".", import.meta.url)), "..");
 
-/** Authored documentation that cites requirements; the generated catalog is not a citation. */
+/** Authored documentation that cites requirements; generated reports are checked separately. */
 const DOCUMENTATION_ROOTS = [
   "README.md",
   "CONTRIBUTING.md",
   "contributing",
   "devops",
   "docs",
-  "quality",
+  "specs/quality",
 ] as const;
 
 /** A citation the surrounding sentence already presents as no longer current. */
@@ -49,9 +36,6 @@ const NOT_REQUIREMENT_IDENTITIES: ReadonlySet<string> = new Set([
   // A source folder the cited decision replaced.
   "knowledge/query",
 ]);
-
-/** How the catalog generator writes each entry's identity. */
-const CATALOG_REQUIREMENT = /^- Requirement: `([^`]+)`$/gmu;
 
 const INLINE_CODE = /`([^`\s]+)`/gu;
 
@@ -70,7 +54,7 @@ interface RequirementIdentities {
 
 const namespaceOf = (identity: string): string => identity.split("/")[0] ?? "";
 
-/** Two or more identity segments joined by `/`, as the specification contract defines them. */
+/** The original slash-delimited identities remain valid in older prose. */
 const hasIdentityShape = (text: string): boolean => {
   const segments = text.split("/");
   return (
@@ -124,17 +108,18 @@ const unknownCitations = (
 
 const requirementIdentities = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
-  const catalog = yield* fs.readFileString(path.join(repoRoot, "specifications", "catalog.md"));
   const live = new Set(
-    Array.from(catalog.matchAll(CATALOG_REQUIREMENT), ([, identity = ""]) => identity),
+    globSync("**/*.requirement.spec.md", { cwd: path.join(repoRoot, "specs", "requirements") }).map(
+      (file) => file.replaceAll(path.sep, "/").replace(".requirement.spec.md", ""),
+    ),
   );
-  const { ledger } = parseDispositionLedger(
-    yield* fs.readFileString(path.join(repoRoot, "specifications", "disposition-ledger.json")),
-  );
+  const history = yield* fs.readFileString(path.join(repoRoot, "specs", "axm.system.spec.md"));
   return {
     live,
     namespaces: new Set(Array.from(live, namespaceOf)),
-    dispositioned: new Set(ledger.map((entry) => entry.requirement)),
+    dispositioned: new Set(
+      Array.from(history.matchAll(/^- `([^`]+)` /gmu), ([, identity = ""]) => identity),
+    ),
   } satisfies RequirementIdentities;
 });
 
@@ -153,7 +138,7 @@ const documentationPaths = Effect.sync(() =>
 );
 
 describe("requirement identities cited in documentation", () => {
-  it.effect("exist in the specification catalog or the disposition ledger", () =>
+  it.effect("exist in the dotspec sources or the recorded retirement history", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const identities = yield* requirementIdentities;
@@ -205,7 +190,7 @@ describe("requirement identities cited in documentation", () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  it("reports a retired identity unless the ledger or the sentence accounts for it", () => {
+  it("reports a retired identity unless the history or the sentence accounts for it", () => {
     const identities: RequirementIdentities = {
       live: new Set(["cli/install/realizes-direct-intent"]),
       namespaces: new Set(["cli"]),

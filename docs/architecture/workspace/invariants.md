@@ -169,8 +169,7 @@ The whole-surface workspace specifications own the boundary obligations for
 invalid-state handling: `cli/invalid-workspace-state-gates-operations`,
 `cli/changes-do-not-interleave`, `cli/mutations-are-closure-atomic`, and
 `cli/lock-state-never-creates-reachability`. The
-[specification catalog](../../../specifications/catalog.md) resolves each
-identity to its owning project and file.
+[specification catalog](../../../specification/specifications.md) links each requirement to its source.
 
 Recovery-evidence completeness is internal verification: a test-only
 recovery-conformance registry in `apps/cli/src/root/sync/` is keyed by

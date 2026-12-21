@@ -10,18 +10,6 @@ import { describe, expect, it } from "@effect/vitest";
 import { createTempDir } from "@agentxm/e2e-utils";
 import { runCli, writeUserDefaultRegistry } from "../../../utils.js";
 
-export const executionBinding = {
-  requirements: [
-    "cli/login/starts-resumable-device-sign-in",
-    "cli/login/resumes-approved-authorization",
-    "cli/login/terminal-authorization-failures-preserve-credentials",
-    "cli/login/device-sign-in-waits-in-one-invocation",
-  ],
-  boundary: "process",
-  rationale:
-    "Exercises persisted device authorization and credential storage across separate CLI processes against a controlled HTTP Registry.",
-} as const;
-
 const invoke = (...args: Parameters<typeof runCli>) => Effect.tryPromise(() => runCli(...args));
 const fixture = (outcome: DeviceOutcome = "pending") =>
   Effect.gen(function* () {

@@ -22,7 +22,7 @@ routes to their executable contracts.
 
 It does not inventory commands, fields, schemas, event variants, or renderer
 APIs. Effect schemas and the command-output contract register retain their
-declared interface authority. Executable specifications own observable
+declared interface authority. Specifications own observable
 obligations; command help and ordinary tests explain or witness them.
 
 [CLI help](help.md) owns discovery and the relationship among root help,
@@ -69,7 +69,7 @@ The binding channel-separation obligations are the executable output
 specifications `cli/machine-errors-use-the-stable-envelope`,
 `cli/machine-mode-never-prompts`, and `cli/exit-codes-match-published-reference`
 in the
-[specification catalog](../../../specifications/catalog.md), together with
+[specification catalog](../../../specification/specifications.md), together with
 their process-boundary end-to-end evidence; the separation below projects
 them. This document explains how the output components realize those
 obligations.
@@ -82,8 +82,7 @@ obligations.
   non-streaming invocation.
 - Diagnostics, progress, warnings, and logs use stderr and never corrupt the
   primary stdout result. Machine progress on stderr is the encoded lifecycle
-  event, one event per line, in the order core published it; the executable
-  specification `cli/machine-progress-events-follow-the-lifecycle-schema` owns
+  event, one event per line, in the order core published it; the specification `cli/machine-progress-events-follow-the-lifecycle-schema` owns
   that contract and `cli/long-running-operations-emit-lifecycle-events` owns
   which operations must publish.
 - `--quiet` suppresses routine progress and successful-unit detail. It retains
@@ -127,8 +126,7 @@ inspection and restoration. They are not truncation limits on exact authored
 content, full schemas, arbitrary selected sets, or archive paths. Output size,
 token counts, task success, and elapsed time are separate evidence dimensions.
 
-A redirected stream receives plain text at natural width. The executable
-specification `cli/non-tty-output-is-plain-and-unpadded` owns that property.
+A redirected stream receives plain text at natural width. The specification `cli/non-tty-output-is-plain-and-unpadded` owns that property.
 The terminal can add styling and interactive prompt controls. Retained progress and
 settled results use ordinary lines in either case.
 
@@ -151,20 +149,19 @@ envelope. The plan payload schema omits both fields. A query can still use
 `outcome` inside its result when that field describes the requested data.
 Coverage checks that every registered path has exactly one classification.
 Process checks validate actual stdout against the schemas discovered from the
-built CLI and check result, lifecycle, and exit agreement. Executable
-specifications own the required scenarios; command tests witness them.
+built CLI and check result, lifecycle, and exit agreement. Specifications own the required scenarios; command tests witness them.
 Formatter help, version, usage errors, and
 explicit raw credential output retain their own contracts.
 
-The executable specifications `cli/output-preserves-committed-history`,
+The specifications `cli/output-preserves-committed-history`,
 `cli/results-stand-alone-on-stdout`, and `cli/quiet-keeps-actionable-results`
 own the cross-cutting human promises. Layout and existing machine, approval,
 credential, failure, and recovery specifications continue to own their
 respective obligations.
 
-Contract changes follow the executable specification
+Contract changes follow the specification
 `system/process/pre-launch-changes-stay-coherent`, in the
-[specification catalog](../../../specifications/catalog.md).
+[specification catalog](../../../specification/specifications.md).
 Before public launch, a change updates the canonical schema, affected producers
 and consumers, specifications, fixtures, and generated artifacts together.
 
@@ -205,7 +202,7 @@ authorization and exact-content checks.
 ## Interaction
 
 Preview, confirmation, execution, and rendering refer to one operation
-candidate. Machine mode never prompts (the executable specification
+candidate. Machine mode never prompts (the specification
 `cli/machine-mode-never-prompts` owns the obligation); the conditions under
 which a prompt may open belong to [Interaction](interaction.md). Cancellation,
 blocked work, partial progress, rollback, and

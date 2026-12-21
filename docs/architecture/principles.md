@@ -73,8 +73,8 @@ artifacts creates desired state on its own.
 
 Commands that change workspace configuration must say so. For commands that
 reconcile current state with desired state, the binding obligation is the
-executable specification `cli/sync/preserves-configuration-and-resolutions` in
-the [specification catalog](../../specifications/catalog.md): reconciliation
+specification `cli/sync/preserves-configuration-and-resolutions` in
+the [specification catalog](../../specification/specifications.md): reconciliation
 preserves workspace configuration and satisfying accepted resolutions.
 
 A command input that promises durable behavior must be recorded in an
@@ -82,7 +82,7 @@ authoritative source that later reconciliation consumes. First materialization
 alone cannot make an activation, target, or other workspace choice persistent.
 
 Missing, malformed, or incompatible lock state is consequential because it owns
-accepted external resolution. The executable specification
+accepted external resolution. The specification
 `cli/lock-state-never-creates-reachability` owns the obligation that
 lock state never creates reachability. AXM never reconstructs lock state from
 installed bytes or obsolete trust state.
@@ -90,13 +90,12 @@ installed bytes or obsolete trust state.
 ## Require authority to change content
 
 The binding obligation — content changes require established authority over
-the smallest independently changeable unit — is owned by the executable
-specification `cli/install/preserves-unrelated-and-unowned-state`, together
+the smallest independently changeable unit — is owned by the specification `cli/install/preserves-unrelated-and-unowned-state`, together
 with the whole-surface workspace specifications
 `cli/invalid-ownership-markers-block-reconciliation`,
 `cli/installed-state-stays-in-selected-scope`, and
 `cli/help/projection-guidance-names-fork-or-source`. The
-[specification catalog](../../specifications/catalog.md) resolves each identity
+[specification catalog](../../specification/specifications.md) resolves each identity
 to the project and file that own it. The rest of this section elaborates that
 boundary.
 
@@ -153,7 +152,7 @@ committed.
 
 Running a successful command again with the same inputs should produce no
 further change. Plans must be checked against current state before application.
-The executable specification `cli/changes-do-not-interleave` owns the
+The specification `cli/changes-do-not-interleave` owns the
 obligation that concurrent workspace changes must not interleave.
 
 Handled failures roll back the affected semantic closure, including its
@@ -166,9 +165,8 @@ command intent.
 ## Keep overrides rare and honest
 
 Routine behavior deserves an explicit mode such as `--preview`, `--reinstall`,
-or `--ignore-release-age`. The binding override boundary is the executable
-specification `cli/force-bypasses-only-named-policies` in the
-[specification catalog](../../specifications/catalog.md): a named override bypasses
+or `--ignore-release-age`. The binding override boundary is the specification `cli/force-bypasses-only-named-policies` in the
+[specification catalog](../../specification/specifications.md): a named override bypasses
 only its explicitly named policy and never a hard invariant.
 
 `--yes` approves in advance the one documented confirmation a command
@@ -178,10 +176,7 @@ interactive-only trust condition, and an override flag does not imply it.
 
 ## Specify the promises of each feature
 
-Executable specifications own each feature's promises. Each one lives beside
-the source it governs and is addressed by its stable identity; the
-[specification catalog](../../specifications/catalog.md) resolves an identity
-to its owning project and file. Specifications exercise observable outcomes, significant failure
-paths, preserved state, and repeated execution. Implementation tests are
-internal evidence for the code they cover; they do not own promises or make a
-second copy of the implementation.
+The [system specification](../../specification/axm.system.spec-report.md)
+connects accepted behavior with the needs it serves. Check observable
+outcomes, significant failure paths, preserved state and repeated execution
+in the owning project's tests.

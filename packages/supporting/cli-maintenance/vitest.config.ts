@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 import { testExecution } from "@agentxm/test-reporting/execution";
-import { makeTestReporting, purposeSetupFile } from "@agentxm/test-reporting/reporting";
+import { makeTestReporting } from "@agentxm/test-reporting/reporting";
 
 const projectRoot = fileURLToPath(new URL(".", import.meta.url));
 
@@ -10,7 +10,6 @@ export default defineConfig({
   test: {
     ...testExecution,
     ...makeTestReporting({ project: "cli-maintenance" }),
-    include: ["src/**/*.test.ts", "src/**/*.spec.ts"],
-    setupFiles: [purposeSetupFile],
+    include: ["src/**/*.test.ts"],
   },
 });

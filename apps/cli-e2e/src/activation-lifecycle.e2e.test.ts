@@ -12,16 +12,6 @@ import { selectAuthoredMcpRemote } from "./test-support/protected-state.js";
  * process boundary. The literal shape is read by the specification catalog;
  * cli-e2e deliberately has no code dependency on the specifications package.
  */
-export const executionBinding = {
-  requirements: [
-    "cli/uninstall/removes-direct-route-and-recomputes-reachability",
-    "cli/activation-follows-desired-state",
-    "cli/mcps/projects-to-every-configured-agent",
-  ],
-  boundary: "process",
-  rationale:
-    "Drives every catalog extension type — including the mcp-server and pack types that cannot be sourced from a local package in memory — through authored creation, disable, enable, and uninstall in the real CLI process, proving preview purity, preview/apply agreement, native agent files, and lint-clean workspace state after each phase, and projects one MCP server's activation into every configured agent's native configuration.",
-} as const;
 
 const readJson = (filePath: string): Record<string, unknown> =>
   JSON.parse(fs.readFileSync(filePath, "utf8"));

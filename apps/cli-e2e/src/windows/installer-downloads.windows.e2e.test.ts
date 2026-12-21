@@ -8,16 +8,6 @@ import {
   powerShellInstallerFixture,
 } from "../test-support/powershell-installer-fixture.js";
 
-export const executionBinding = {
-  requirements: [
-    "system/installability/native-installers-retry-release-downloads",
-    "system/installability/native-installers-refuse-malformed-checksum-manifests",
-  ],
-  boundary: "process",
-  rationale:
-    "Windows PowerShell and PowerShell 7 each run the actual installer file on a Windows host against a local release server that answers server errors, a malformed manifest, or a CRLF manifest; exit status, the printed diagnostic, request counts, and readback of the install directory establish the outcome. The served artifact is a native executable that answers only --version, so product startup remains in the installed-product lane.",
-} as const;
-
 const version = "1.2.3";
 
 // Windows PowerShell compiles a .NET Framework console executable that starts

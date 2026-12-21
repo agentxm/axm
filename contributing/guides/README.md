@@ -5,8 +5,7 @@ commands or executable sources.
 
 ## Requirements
 
-- [Specification contract](executable-specifications.md) — local acceptance,
-  source conventions, catalog, evidence bindings, and commands
+- [Change an AXM specification](specifications.md) — review, source ownership and verification
 
 ## Runtime
 

@@ -7,21 +7,13 @@
     "rootDir": "."
   },
   "include": ["src/**/*", "src/self-update/domain/platforms.json"],
-  "exclude": [
-    "src/**/*.test.ts",
-    "src/**/*.spec.ts",
-    "src/**/*.type-test.ts",
-    "src/**/test-helpers.ts"
-  ],
+  "exclude": ["src/**/*.test.ts", "src/**/*.type-test.ts", "src/**/test-helpers.ts"],
   "references": [
     {
       "path": "../../generic/host-primitives/tsconfig.lib.json"
     },
     {
       "path": "../../core/extension-model/tsconfig.lib.json"
-    },
-    {
-      "path": "../../../tools/specification-metadata/tsconfig.lib.json"
     },
     {
       "path": "../../../tools/test-reporting/tsconfig.lib.json"

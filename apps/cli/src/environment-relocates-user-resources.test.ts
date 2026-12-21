@@ -1,8 +1,8 @@
 /**
  * Live application-home adapters for `cli/environment-relocates-user-resources`.
  *
- * The specification lives in
- * `apps/cli-e2e/src/environment-relocates-user-resources.spec.ts` and states the
+ * The companion test lives in
+ * `apps/cli-e2e/src/environment-relocates-user-resources.test.ts` and states the
  * rule over the built CLI. This example composes `@agentxm/registry-access/adapters`
  * and `@agentxm/cli-maintenance/self-update/composition/native` directly, which an end-to-end project may not
  * do (`system/architecture/e2e-observes-only-shipped-artifacts`), so it runs

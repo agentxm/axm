@@ -119,7 +119,7 @@ and fail the lab run. Each scripted wait has ten seconds. The exit budget
 after the script and the pipe inspection budget are each 45 seconds.
 Use `--watch` on a named scenario to queue a fresh run after an edit.
 The previous fixture closes before the rerun starts. Source timings help
-compare experiences. Use the [performance workflow](../../quality/performance.md)
+compare experiences. Use the [performance workflow](../../specs/quality/performance/performance.quality-attribute.spec.md)
 for release measurements.
 
 ### Explore local cases

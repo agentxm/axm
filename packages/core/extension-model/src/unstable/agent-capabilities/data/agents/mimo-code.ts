@@ -119,7 +119,7 @@ export const mimoCodeAgent = {
           boundary: "configuration",
           evidence: [
             "specification:cli/skills/new/scaffolds-for-every-configured-agent",
-            "packages/core/workspace-kernel/src/agent-adapters/agents/scoped-native-readers.spec.ts",
+            "packages/core/workspace-kernel/src/agent-adapters/agents/scoped-native-readers.test.ts",
           ],
           limitations: [
             "Project-scope skill scaffolding and native reader resolution were exercised in isolated filesystems. This does not execute the vendor agent or establish user-scope runtime discovery.",

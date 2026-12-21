@@ -160,8 +160,7 @@ reporting facts without mutation (`cli/lint/reports-facts-without-mutation`),
 local inspection without Registry access
 (`cli/lint/local-inspection-requires-no-registry`), and naming the violated invariant with complete diagnostic identity
 (`cli/lint/findings-name-the-violated-invariant`). The
-[specification catalog](../../../specifications/catalog.md) resolves each
-identity to its owning project and file.
+[specification catalog](../../../specification/specifications.md) links each requirement to its source.
 
 Verification separates actor-visible capability from individual predicates:
 

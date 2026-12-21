@@ -1,16 +1,9 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
-import { defineExecutionBinding } from "@agentxm/specification-metadata";
+
 import { createTempDir } from "@agentxm/e2e-utils";
 import { runCli } from "./utils.js";
-
-export const executionBinding = defineExecutionBinding({
-  requirements: ["workspace/lock/export-accepted-resolutions"],
-  boundary: "process",
-  rationale:
-    "The packaged CLI exports recorded Registry identity with no installed content or credentials, emits directly parseable deterministic JSON in both output modes, and refuses an unsupported lock without changing workspace state.",
-});
 
 const lock = `version = 1
 [[package]]

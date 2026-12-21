@@ -133,5 +133,4 @@ coherent groups and explaining what a refusal prevented
 (`cli/update/preview-is-pure`), accepted-content reacquisition
 (`cli/update/reinstall-reacquires-accepted-content`), and committed skill
 observations (`cli/update/reinstalled-skills-follow-settlement`). The
-[specification catalog](../../../specifications/catalog.md) resolves each
-identity to its owning project and file.
+[specification catalog](../../../specification/specifications.md) links each requirement to its source.

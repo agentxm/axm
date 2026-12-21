@@ -133,7 +133,7 @@ supported inputs and commands.
 
 ## Verification boundaries
 
-The [specification catalog](../../../specifications/catalog.md) identifies the
+The [specification catalog](../../../specification/specifications.md) identifies the
 owning contract, lifecycle, configuration, authoring, fixture-execution, and
 interchange obligations. Filesystem evidence covers pure preview, ownership,
 coexistence, source preservation, and convergent reconciliation. Explicit

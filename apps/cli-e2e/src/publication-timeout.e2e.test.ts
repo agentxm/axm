@@ -1,16 +1,9 @@
 import { expect, it } from "vitest";
 import { createBinaryRunner } from "@agentxm/e2e-utils";
-import { defineExecutionBinding } from "@agentxm/specification-metadata";
+
 import { resolveHostBinaryPath } from "@agentxm/test-support/distribution-targets";
 import { startHttpRegistry } from "@agentxm/e2e-utils/http-registry";
 import { makeEnvironmentProcessFixture } from "./test-support/environment-process-fixture.js";
-
-export const executionBinding = defineExecutionBinding({
-  requirements: ["cli/publish/outcomes-distinguish-unresolved-uploads"],
-  boundary: "process",
-  rationale:
-    "The compiled CLI uses its production five-minute publication deadline over a real socket. The server commits but never answers the PUT; independent arrival and publication journals distinguish readback settlement from replay.",
-});
 
 it("settles a committed upload after its real deadline without replay", async () => {
   const registry = await startHttpRegistry({ commitThenHangPublishOnce: ["skills/deadline"] });

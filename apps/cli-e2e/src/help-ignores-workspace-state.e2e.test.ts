@@ -1,7 +1,7 @@
 /**
  * Built-CLI evidence for `cli/command-help-is-complete`.
  *
- * The specification lives in `apps/cli/src/command-help-is-complete.spec.ts`,
+ * The companion test lives in `apps/cli/src/command-help-is-complete.test.ts`,
  * beside the command tree whose registered help it walks. This case keeps its
  * malformed-workspace control: only a real process establishes that a help
  * request replies without reading or changing project or user workspace state.
@@ -9,18 +9,9 @@
 
 import { describe, expect, it } from "@effect/vitest";
 
-import { defineExecutionBinding } from "@agentxm/specification-metadata";
-
 import { makeDirectoryFixture } from "./test-support/directory-harness.js";
 import { writeMalformedWorkspaceState } from "./test-support/malformed-workspace-fixture.js";
 import { snapshotTree } from "@agentxm/test-support";
-
-export const executionBinding = defineExecutionBinding({
-  requirements: ["cli/command-help-is-complete"],
-  boundary: "process",
-  rationale:
-    "A registered-tree walk cannot show what a help request does to a populated workspace; only a real invocation against malformed project and user state shows the reply arriving unchanged and nothing being written.",
-});
 
 describe("Help ignores workspace state", () => {
   it("skills install help replies without changing malformed populated project or user workspaces", async () => {

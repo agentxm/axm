@@ -5,7 +5,7 @@ description: Pack retirement uses accepted dependency authority for reachability
 depends-on:
   - ../extensions/packs.md
   - ../workspace/lockfile.md
-  - ./executable-specifications-authority.md
+  - ./specification-authority.md
 ---
 
 # Pack retirement when the package cannot be read
@@ -56,7 +56,7 @@ retirement while preserving foreign or damaged physical state.
 
 The specification
 `cli/uninstall/retires-a-desired-pack-whose-package-is-unreadable` in the
-[specification catalog](../../../specifications/catalog.md) owns the behavior;
+[specification catalog](../../../specification/specifications.md) owns the behavior;
 this record explains the authority split.
 
 ## Alternatives

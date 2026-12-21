@@ -13,7 +13,7 @@ const repoRoot = path.resolve(fileURLToPath(new URL(".", import.meta.url)), ".."
  *
  * Supersedes the retired specification identity
  * `system/architecture/live-composition-stays-in-application`
- * (see `specifications/disposition-ledger.json`). These cases exercise the
+ * (see `specs/axm.system.spec.md`). These cases exercise the
  * repository's resolved ESLint configuration.
  */
 describe("composition-root import restriction", () => {

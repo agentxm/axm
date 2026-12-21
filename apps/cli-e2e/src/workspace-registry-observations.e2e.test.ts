@@ -1,22 +1,11 @@
 import type * as http from "node:http";
 import { expect, it } from "vitest";
-import { defineExecutionBinding } from "@agentxm/specification-metadata";
+
 import {
   makeEnvironmentProcessFixture,
   withEnvironmentRegistry,
 } from "./test-support/environment-process-fixture.js";
 
-export const executionBinding = defineExecutionBinding({
-  requirements: [
-    "cli/archive/archives-at-the-observed-revision",
-    "cli/deprecate/updates-guidance-at-the-observed-revision",
-    "cli/yank/submits-the-requested-version-selection",
-    "cli/settings-select-default-registry",
-  ],
-  boundary: "process",
-  rationale:
-    "The selected loopback Registry records the exact body, method and revision for each write. An unrelated configured origin receives no requests.",
-});
 const extension = "@acme/skills/managed";
 const successor = "@acme/skills/successor";
 const at = "2026-01-01T00:00:00.000Z";

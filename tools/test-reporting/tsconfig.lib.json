@@ -7,10 +7,6 @@
     "rootDir": "."
   },
   "include": ["src/**/*"],
-  "exclude": ["src/**/*.test.ts", "src/**/*.spec.ts"],
-  "references": [
-    {
-      "path": "../specification-metadata/tsconfig.lib.json"
-    }
-  ]
+  "exclude": ["src/**/*.test.ts"],
+  "references": []
 }

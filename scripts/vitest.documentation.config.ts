@@ -1,17 +1,20 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 import { testExecution } from "@agentxm/test-reporting/execution";
-import { makeTestReporting, purposeSetupFile } from "@agentxm/test-reporting/reporting";
+import { makeTestReporting } from "@agentxm/test-reporting/reporting";
 
-// The hosted documentation job runs these two files alone. They keep their own
-// suite so a run never replaces the receipts of the whole scripts suite.
+// The hosted documentation job checks citations, commands and performance targets.
+// Its output directory keeps the full scripts suite results intact.
 export default defineConfig({
   root: fileURLToPath(new URL(".", import.meta.url)),
   test: {
     ...testExecution,
     ...makeTestReporting({ project: "axm", suite: "scripts-documentation" }),
-    include: ["markdown-command-references.test.ts", "documentation-requirement-citations.test.ts"],
-    setupFiles: [purposeSetupFile],
+    include: [
+      "markdown-command-references.test.ts",
+      "documentation-requirement-citations.test.ts",
+      "cli-quality-targets.test.ts",
+    ],
     testTimeout: 20000,
   },
 });

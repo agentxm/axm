@@ -1,7 +1,7 @@
 {
   "name": "@agentxm/registry-access",
   "version": "0.0.1",
-  "description": "AXM Registry access capability: authentication, credential lifecycle, identity inspection, token authority, and environment adapters for the axm CLI. Unstable and unsupported \u2014 use the axm.sh CLI.",
+  "description": "AXM Registry access capability: authentication, credential lifecycle, identity inspection, token authority, and environment adapters for the axm CLI. Unstable and unsupported — use the axm.sh CLI.",
   "type": "module",
   "license": "FSL-1.1-MIT",
   "homepage": "https://axm.sh",
@@ -57,7 +57,6 @@
     "proper-lockfile": "catalog:"
   },
   "devDependencies": {
-    "@agentxm/specification-metadata": "workspace:^",
     "@agentxm/test-reporting": "workspace:*",
     "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",

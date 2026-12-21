@@ -6,23 +6,11 @@ import { pathToFileURL } from "node:url";
 
 import { describe, expect, it } from "@effect/vitest";
 
-import { defineExecutionBinding } from "@agentxm/specification-metadata";
-
 import {
   makeEnvironmentProcessFixture,
   withEnvironmentRegistry,
 } from "./test-support/environment-process-fixture.js";
 import { readExtensionSelection } from "./test-support/read-extension-index.js";
-
-export const executionBinding = defineExecutionBinding({
-  requirements: [
-    "cli/settings-select-default-registry",
-    "registry/operations-require-supported-transport",
-  ],
-  boundary: "process",
-  rationale:
-    "Only a real invocation against a controlled HTTP origin shows the settings-selected default Registry reaching the wire, an invalid selection being refused before any credential is read or request leaves the process, and a file Registry refusing lifecycle and authentication commands.",
-});
 
 /** A GitHub Actions identity whose ID-token endpoint is the fixture origin. */
 const githubActionsAt = (origin: string) => ({

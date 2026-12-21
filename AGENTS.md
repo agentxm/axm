@@ -4,24 +4,21 @@ AGENTS.md, CLAUDE.md, and SKILL.md instructions stay brief and scoped.
 
 ## System specification
 
-The dotspec [system specification](specification/axm.system.spec-report.md) is
-a placeholder for a future migration of functional specifications. It does not
-yet own requirements or boundaries: use the
-[accepted architecture](docs/architecture/index.md) for boundaries and
-`*.spec.ts` for requirements.
+Start with the [system specification](specification/axm.system.spec-report.md).
+Follow links to the owning dotspec sources for accepted intent and native
+contracts. Change the specification with the behavior. Preserve identities
+and lineage, distinguish open questions from commitments and keep verification
+procedures linked to their requirements.
 
-After editing specification sources (`specs/` and `<project>/specs/`), run
-`dotspec build` and `dotspec check` from the project root so the generated
-reports in `specification/` change with them. Use `dotspec docs` for authoring
-guidance.
+Consult `mise exec -- dotspec docs` for authoring guidance. From the project
+root, run `mise exec -- dotspec build` followed by
+`pnpm exec nx run axm:check:dotspec` after source edits. Review and commit the
+reports with their sources. Run the owning test targets separately.
 
 ## Invariants
 
-- Accepted `*.spec.ts` files on `main` are the sole local requirements authority.
-  Behavior changes include their specification changes; undecided obligations
-  remain open questions. Tests, implementation, and execution evidence do not
-  establish acceptance. [Catalog](specifications/catalog.md) ·
-  [Specification contract](contributing/guides/executable-specifications.md).
+- [Specification changes](contributing/guides/specifications.md) require
+  maintainer review. Evidence and implementation do not establish acceptance.
 - Architecture changes remain coherent with the
   [accepted architecture](docs/architecture/index.md). Features own their code,
   types, and colocated tests; dependencies cross only declared public package
@@ -32,8 +29,6 @@ guidance.
 - Use the `testing` skill when choosing, writing, reviewing, removing, or
   optimizing tests. For a pruning review, pair it with the installed SDLC guide
   `axm knowledge concepts get '@craigsmitham/knowledge/sdlc#testing/pruning-a-test-suite'`.
-  The [specification contract](contributing/guides/executable-specifications.md)
-  owns local acceptance, source conventions, and execution bindings.
 - Types are validated or inferred, not asserted; compiler and ESLint diagnostics
   are resolved. The
   [dual TypeScript aliases](docs/architecture/decisions/typescript-dual-alias.md)

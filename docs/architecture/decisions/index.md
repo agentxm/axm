@@ -2,21 +2,10 @@
 
 Accepted decision records with durable consequences. Each record owns one
 choice, its context, rationale, alternatives, consequences, and
-reconsideration conditions. Enforceable consequences live as executable
-specifications, never in these records.
+reconsideration conditions. The [system specification](../../../specification/axm.system.spec-report.md)
+links to the binding consequences of these decisions.
 
-- [Executable specifications own AXM requirements](executable-specifications-authority.md) —
-  executable specifications are the sole local authority for accepted AXM
-  requirements; documentation retains explanation without owning obligations
-- [Colocated specifications](colocated-specifications.md) — specifications
-  live beside the source they govern, are discovered per owner project from
-  the project graph, keep a stable identity independent of path, are labelled
-  by purpose at execution, and are compared by metadata, decisive examples,
-  and body
-- [Shared specification contract](shared-specification-contract.md) — the
-  metadata contract, classification lens, vocabularies, and shared product-goal
-  identities live once in `@agentxm/specification-metadata` and are consumed by
-  every AgentXM specification corpus
+- [Specification authority](specification-authority.md) — why AXM records accepted intent in dotspec and runs tests in their owning projects
 - [Package classification and dependency policy](package-classification-and-dependency-policy.md) —
   strategic domain comes from placement under `packages/{core,supporting,generic}/`
   and technical role from an authored tag; the two matrices are enforced

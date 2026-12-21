@@ -1,22 +1,12 @@
 import { expect, it } from "vitest";
 import { createBinaryRunner } from "@agentxm/e2e-utils";
-import { defineExecutionBinding } from "@agentxm/specification-metadata";
+
 import { resolveHostBinaryPath } from "@agentxm/test-support/distribution-targets";
 import {
   makeEnvironmentProcessFixture,
   withEnvironmentRegistry,
 } from "./test-support/environment-process-fixture.js";
 import { writeLocalSkillPackage } from "./test-support/spec-file-store.js";
-
-export const executionBinding = defineExecutionBinding({
-  requirements: [
-    "cli/list/ordinary-inventory-is-local",
-    "cli/lint/local-inspection-requires-no-registry",
-  ],
-  boundary: "process",
-  rationale:
-    "The compiled CLI inspects a real installed local Skill while its configured Registry returns 503 to every request. An independent HTTP journal stays empty for local inspection and observes an explicit remote-read control.",
-});
 
 it("local inspection succeeds without contacting an unavailable configured Registry", async () => {
   const fixture = makeEnvironmentProcessFixture(createBinaryRunner(resolveHostBinaryPath()));

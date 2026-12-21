@@ -1,10 +1,10 @@
 /**
  * Specification files are the requirements authority, so every authored
- * `*.spec.ts` routes to maintainer review wherever it lives.
+ * `*.spec.md` routes to maintainer review wherever it lives.
  *
  * Supersedes the retired specification identity
  * `system/process/changes-land-through-reviewed-pull-requests`
- * (see `specifications/disposition-ledger.json`). Trusted maintainers
+ * (see `specs/axm.system.spec.md`). Trusted maintainers
  * integrate main through the local gate without a required pull request;
  * what the repository declares is this ownership routing, which governs
  * pull-request review.
@@ -36,8 +36,8 @@ const codeownerRules = (): ReadonlyArray<{
 
 describe("specification code ownership", () => {
   it("routes every authored specification file to the maintainer", () => {
-    const anySpec = codeownerRules().find((rule) => rule.pattern === "**/*.spec.ts");
-    expect(anySpec, "CODEOWNERS must route **/*.spec.ts").toBeDefined();
+    const anySpec = codeownerRules().find((rule) => rule.pattern === "**/*.spec.md");
+    expect(anySpec, "CODEOWNERS must route **/*.spec.md").toBeDefined();
     expect(anySpec?.owners).toContain(MAINTAINER);
   });
 });

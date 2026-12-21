@@ -1,7 +1,7 @@
 /**
  * Process evidence for `cli/session/concurrent-renewal-spends-one-refresh-token`.
  *
- * The specification lives in
+ * The companion test lives in
  * `packages/supporting/registry-access/src/credentials/`, where every
  * invocation is a refresher over one in-memory credential home. What it cannot
  * show is the thing that makes the obligation hard: separate operating-system
@@ -14,18 +14,9 @@ import * as path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { defineExecutionBinding } from "@agentxm/specification-metadata";
-
 import { startHttpRegistry } from "@agentxm/e2e-utils/http-registry";
 import { createTempDir } from "@agentxm/e2e-utils";
 import { runCli, writeUserDefaultRegistry } from "./utils.js";
-
-export const executionBinding = defineExecutionBinding({
-  requirements: ["cli/session/concurrent-renewal-spends-one-refresh-token"],
-  boundary: "process",
-  rationale:
-    "Only separate processes over one credential home exercise the cross-process file lock and the re-read under it; an in-memory permit shared by fibers proves neither.",
-});
 
 const CONCURRENT_INVOCATIONS = 10;
 

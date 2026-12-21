@@ -1,0 +1,229 @@
+import * as Effect from "effect/Effect";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { describe, expect, it } from "@effect/vitest";
+import { afterEach } from "vitest";
+
+import * as fs from "node:fs";
+import * as path from "node:path";
+
+import { ManageInstructions } from "./manage-instructions.js";
+import { makeConfigurationFixture, type ConfigurationFixture } from "../testing.js";
+import { applyInstructionsRequest } from "./test-helpers.js";
+
+describe("Instruction-file status", () => {
+  const cleanups: Array<() => void> = [];
+  afterEach(() => {
+    for (const cleanup of cleanups.splice(0)) {
+      cleanup();
+    }
+  });
+
+  const fixtureWith = (
+    settings: Readonly<Record<string, unknown>>,
+    files: Readonly<Record<string, string>> = {},
+  ): ConfigurationFixture => {
+    const fixture = makeConfigurationFixture({ settings, files });
+    cleanups.push(fixture.cleanup);
+    return fixture;
+  };
+
+  const instructionsWorkspace = (): ConfigurationFixture => {
+    const fixture = fixtureWith(
+      { agents: ["claude-code"] },
+      { "AGENTS.md": "# Authored instructions\n", ".gitignore": "dist/\n" },
+    );
+    fs.mkdirSync(path.join(fixture.root, ".git"));
+    return fixture;
+  };
+
+  it.effect("reports the managed target for each configured agent without changing state", () => {
+    const fixture = instructionsWorkspace();
+    return fixture
+      .provide(
+        Effect.gen(function* () {
+          yield* applyInstructionsRequest({
+            action: "enable",
+            fileName: "AGENTS.md",
+            gitignoreAliases: true,
+          });
+          const settingsBefore = fixture.readFile("axm.json");
+          const ignoreBefore = fixture.readFile(".gitignore");
+
+          const status = yield* ManageInstructions.status();
+
+          expect(status).toMatchObject({
+            enabled: true,
+            sourceFileName: "AGENTS.md",
+            items: [expect.objectContaining({ agentId: "claude-code" })],
+          });
+          expect(fixture.readFile("axm.json")).toBe(settingsBefore);
+          expect(fixture.readFile(".gitignore")).toBe(ignoreBefore);
+          expect(fixture.readFile("AGENTS.md")).toBe("# Authored instructions\n");
+        }),
+      )
+      .pipe(Effect.provide(NodeServices.layer));
+  });
+
+  it.effect("reports an explicit disabled choice without changing content", () => {
+    const fixture = instructionsWorkspace();
+    return fixture
+      .provide(
+        Effect.gen(function* () {
+          yield* applyInstructionsRequest({
+            action: "enable",
+            fileName: "AGENTS.md",
+            gitignoreAliases: true,
+          });
+          yield* applyInstructionsRequest({ action: "disable" });
+          const before = fixture.snapshot();
+
+          const status = yield* ManageInstructions.status();
+
+          expect(status).toMatchObject({ enabled: false, items: [], staleTargets: [] });
+          expect(fixture.snapshot()).toEqual(before);
+        }),
+      )
+      .pipe(Effect.provide(NodeServices.layer));
+  });
+
+  it.effect("reports enabled management with no configured agent targets", () => {
+    const fixture = fixtureWith({ agents: [] }, { "AGENTS.md": "Authored instructions.\n" });
+    return fixture
+      .provide(
+        Effect.gen(function* () {
+          yield* applyInstructionsRequest({
+            action: "enable",
+            fileName: "AGENTS.md",
+            gitignoreAliases: false,
+          });
+          const before = fixture.snapshot();
+
+          const status = yield* ManageInstructions.status();
+
+          expect(status).toMatchObject({
+            enabled: true,
+            sourceFileName: "AGENTS.md",
+            items: [],
+            staleTargets: [],
+          });
+          expect(fixture.snapshot()).toEqual(before);
+        }),
+      )
+      .pipe(Effect.provide(NodeServices.layer));
+  });
+
+  it.effect("distinguishes a current configured alias from a stale owned alias", () => {
+    const fixture = instructionsWorkspace();
+    return fixture
+      .provide(
+        Effect.gen(function* () {
+          yield* applyInstructionsRequest({
+            action: "enable",
+            fileName: "AGENTS.md",
+            gitignoreAliases: false,
+          });
+          fs.symlinkSync("AGENTS.md", path.join(fixture.root, "GEMINI.md"));
+          fixture.writeFile("IFLOW.md", "Unowned instruction content.\n");
+          const before = fixture.snapshot();
+
+          const status = yield* ManageInstructions.status();
+
+          expect(status).toMatchObject({
+            enabled: true,
+            items: [
+              expect.objectContaining({
+                agentId: "claude-code",
+                health: "ok",
+                ownership: "owned-current",
+                observedForm: "symlink",
+              }),
+            ],
+            staleTargets: [
+              expect.objectContaining({
+                agentId: "gemini-cli",
+                health: "stale",
+                targetFile: path.join(fixture.root, "GEMINI.md"),
+              }),
+            ],
+          });
+          expect(fixture.snapshot()).toEqual(before);
+        }),
+      )
+      .pipe(Effect.provide(NodeServices.layer));
+  });
+
+  it.effect(
+    "reports enabled instruction management without content as settled and writes nothing",
+    () => {
+      const fixture = fixtureWith(
+        {
+          agents: ["claude-code"],
+          instructionFiles: { fileName: "TEAM.md", gitignoreAliases: false },
+        },
+        { "unrelated.txt": "Authored unrelated bytes.\n" },
+      );
+      const before = fixture.snapshot();
+      return fixture
+        .provide(
+          Effect.gen(function* () {
+            const report = yield* ManageInstructions.status();
+
+            expect(report.enabled).toBe(true);
+            expect(report.sourceFileName).toBe("TEAM.md");
+            expect(report.missingSources).toEqual([]);
+            expect(report.items).toEqual([]);
+            expect(report.staleTargets).toEqual([]);
+            expect(fixture.snapshot()).toEqual(before);
+          }),
+        )
+        .pipe(Effect.provide(NodeServices.layer));
+    },
+  );
+
+  it.effect(
+    "distinguishes supported instruction sources from a retired agent without writing",
+    () => {
+      const fixture = fixtureWith(
+        {
+          agents: ["cursor", "roo", "codex"],
+          instructionFiles: { fileName: "AGENTS.md", gitignoreAliases: false },
+        },
+        { "AGENTS.md": "Shared authored instructions.\n" },
+      );
+      const before = fixture.snapshot();
+      return fixture
+        .provide(
+          Effect.gen(function* () {
+            const report = yield* ManageInstructions.status();
+
+            expect(report.missingSources).toEqual([]);
+            expect(report.items.map((item) => item.agentId).sort()).toEqual([
+              "codex",
+              "cursor",
+              "roo",
+            ]);
+            expect(report.items.find((item) => item.agentId === "roo")).toMatchObject({
+              mechanism: "none",
+              health: "unsupported",
+              ownership: "absent",
+              observedForm: "none",
+            });
+            expect(report.items.find((item) => item.agentId === "cursor")).toMatchObject({
+              sourceFile: path.join(fixture.root, "AGENTS.md"),
+              targetFile: path.join(fixture.root, "AGENTS.md"),
+              mechanism: "native",
+              health: "ok",
+            });
+            expect(report.items.find((item) => item.agentId === "codex")).toMatchObject({
+              mechanism: "native",
+              health: "ok",
+            });
+            expect(fixture.exists(".roo")).toBe(false);
+            expect(fixture.exists(".cursor")).toBe(false);
+            expect(fixture.snapshot()).toEqual(before);
+          }),
+        )
+        .pipe(Effect.provide(NodeServices.layer));
+    },
+  );
+});

@@ -5,17 +5,6 @@ import { snapshotTree } from "@agentxm/test-support";
 import { createTempDir } from "@agentxm/e2e-utils";
 import { runCli } from "./utils.js";
 
-export const executionBinding = {
-  requirements: [
-    "cli/root-activation-accepts-unversioned-fqns",
-    "cli/enable/preview-is-pure",
-    "cli/disable/preview-is-pure",
-  ],
-  boundary: "process",
-  rationale:
-    "Runs the built CLI to exercise root FQN disable and enable of an authored skill, inspect settings after apply, and prove preview writes nothing.",
-} as const;
-
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 

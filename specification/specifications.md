@@ -5,15 +5,749 @@ generated_by: dotspec
 
 # Specifications
 
+- [A blocked approval or an unsettled retry names a recovery the command line will accept](<requirements/cli-approval-required-names-a-valid-recovery.requirement.spec-report.md>) *(Requirements)*
+- [A canonical extension name always parses back to the identity that produced it](<requirements/extension-identity-canonical-names-round-trip.requirement.spec-report.md>) *(Requirements)*
+- [A captured result remains useful without the interactive transcript](<requirements/cli-results-stand-alone-on-stdout.requirement.spec-report.md>) *(Requirements)*
+- [A companion compatibility range is a well-formed vers range with at least one plain constraint](<requirements/package-identity-compatibility-ranges-are-well-formed.requirement.spec-report.md>) *(Requirements)*
+- [A companion compatibility range names the same ecosystem as its package identity](<requirements/package-identity-compatibility-ranges-match-the-package-ecosystem.requirement.spec-report.md>) *(Requirements)*
+- [A companion package names an ecosystem package identity, never a pinned version](<requirements/package-identity-companion-packages-are-identities-not-pins.requirement.spec-report.md>) *(Requirements)*
+- [A delegating operation narrates the external work it hands off](<requirements/cli-delegated-operations-narrate-external-work.requirement.spec-report.md>) *(Requirements)*
+- [A desired extension's missing accepted resolution is one reported fact](<requirements/workspace-observation-one-fact-per-desired-node.requirement.spec-report.md>) *(Requirements)*
+- [A failed machine invocation still emits the stable error envelope](<requirements/cli-machine-errors-use-the-stable-envelope.requirement.spec-report.md>) *(Requirements)*
+- [A failure reads the same whether a command or a plan step reports it](<requirements/cli-failures-render-identically-on-direct-and-plan-paths.requirement.spec-report.md>) *(Requirements)*
+- [A first install a person can answer sets the workspace up](<requirements/cli-install-first-install-sets-up-the-workspace.requirement.spec-report.md>) *(Requirements)*
+- [A GitHub Actions identity becomes one workload token for the default Registry](<requirements/cli-trusted-publishing-ci-identity-becomes-one-workload-token.requirement.spec-report.md>) *(Requirements)*
+- [A Knowledge bundle AXM cannot read is left out of the instructions file and reported](<requirements/cli-unreadable-knowledge-is-left-out-and-reported.requirement.spec-report.md>) *(Requirements)*
+- [A ledger groups each finding with its details and sets its totals apart](<requirements/cli-ledger-row-spacing.requirement.spec-report.md>) *(Requirements)*
+- [A ledger moves a value it cannot lay out; it never removes one](<requirements/cli-ledger-width-relocates-values.requirement.spec-report.md>) *(Requirements)*
+- [A ledger preserves full names at every width](<requirements/cli-names-yield-width-last.requirement.spec-report.md>) *(Requirements)*
+- [A lockfile row alone never makes an extension desired or retained](<requirements/cli-lock-state-never-creates-reachability.requirement.spec-report.md>) *(Requirements)*
+- [A malformed extension name is rejected with a typed failure naming the input](<requirements/extension-identity-malformed-names-are-rejected.requirement.spec-report.md>) *(Requirements)*
+- [A native MCP connection can become an authored extension](<requirements/cli-mcps-import-creates-authored-extension-from-native-server.requirement.spec-report.md>) *(Requirements)*
+- [A new skill is scaffolded for the shared Skill policy location and every configured agent](<requirements/cli-skills-new-scaffolds-for-every-configured-agent.requirement.spec-report.md>) *(Requirements)*
+- [A new subagent is scaffolded and rendered for every configured agent](<requirements/cli-subagents-new-scaffolds-for-every-configured-agent.requirement.spec-report.md>) *(Requirements)*
+- [A path-style reference to an installed concept suggests its compact form](<requirements/cli-knowledge-concepts-suggests-compact-form-for-path-references.requirement.spec-report.md>) *(Requirements)*
+- [A person is asked to confirm only when the plan carries a risk worth confirming](<requirements/cli-confirmation-is-required-only-for-actionable-risk.requirement.spec-report.md>) *(Requirements)*
+- [A plan-family operation publishes its lifecycle as typed events](<requirements/cli-long-running-operations-emit-lifecycle-events.requirement.spec-report.md>) *(Requirements)*
+- [A plan-limit refusal preserves its upgrade link](<requirements/cli-denials-plan-limit-refusals-preserve-upgrade-links.requirement.spec-report.md>) *(Requirements)*
+- [A preview reads the same with or without advance approval and spends none of it](<requirements/cli-preview-does-not-consume-approval.requirement.spec-report.md>) *(Requirements)*
+- [A publish result supplies the verified set and its expected integrity only](<requirements/cli-verify-publish-result-supplies-expectations-only.requirement.spec-report.md>) *(Requirements)*
+- [A read carries the credential the invocation holds](<requirements/cli-reads-carry-the-invocations-credential.requirement.spec-report.md>) *(Requirements)*
+- [A read-only table keeps each row on one line before it keeps an extra column](<requirements/cli-tables-keep-rows-scannable.requirement.spec-report.md>) *(Requirements)*
+- [A refusal a signed-in person can hit never suggests signing in](<requirements/cli-denials-only-being-signed-out-suggests-signing-in.requirement.spec-report.md>) *(Requirements)*
+- [A refused workload token points at the trusted publisher's permissions](<requirements/cli-trusted-publishing-refusals-name-the-trusted-publishers-permissions.requirement.spec-report.md>) *(Requirements)*
+- [A Registry location names one Registry however it is spelled](<requirements/extension-identity-registry-endpoints-have-one-meaning.requirement.spec-report.md>) *(Requirements)*
+- [A Registry operation runs only on a transport that implements it](<requirements/registry-operations-require-supported-transport.requirement.spec-report.md>) *(Requirements)*
+- [A request naming an unsupported coding agent is refused with corrective guidance](<requirements/cli-agents-capabilities-rejects-unknown-agent.requirement.spec-report.md>) *(Requirements)*
+- [A result that did not succeed names a recovery that fits it](<requirements/cli-non-success-results-name-a-fitting-recovery.requirement.spec-report.md>) *(Requirements)*
+- [A retried unit reports which attempt is in flight, to machines and to people alike](<requirements/cli-retried-work-names-the-attempt-in-flight.requirement.spec-report.md>) *(Requirements)*
+- [A skill names another extension only through a declared relationship](<requirements/skills-lint-named-extensions-declared.requirement.spec-report.md>) *(Requirements)*
+- [A source on another filesystem publishes through sibling staging](<requirements/workspace-cross-filesystem-source-publishes.requirement.spec-report.md>) *(Requirements)*
+- [A stream that is not a terminal receives plain, unbounded human output](<requirements/cli-non-tty-output-is-plain-and-unpadded.requirement.spec-report.md>) *(Requirements)*
+- [A sync check reports whether managed output needs updating](<requirements/cli-sync-check-reports-convergence.requirement.spec-report.md>) *(Requirements)*
+- [A sync check requires preview mode](<requirements/cli-sync-check-requires-preview.requirement.spec-report.md>) *(Requirements)*
+- [A unit that did not settle as planned says why, and what it was left in](<requirements/cli-unsettled-units-state-their-reason.requirement.spec-report.md>) *(Requirements)*
+- [A version constraint accepts exactly the versions its semver range allows](<requirements/version-constraints-range-satisfaction-follows-semver.requirement.spec-report.md>) *(Requirements)*
+- [A wait that ends without approval leaves sign-in resumable](<requirements/cli-login-ended-wait-preserves-authorization.requirement.spec-report.md>) *(Requirements)*
+- [A workspace change that cannot complete leaves each semantic closure either fully committed or fully restored](<requirements/cli-mutations-are-closure-atomic.requirement.spec-report.md>) *(Requirements)*
+- [A workspace source offers what its authored roots hold](<requirements/extension-discovery-workspace-sources-offer-their-authored-roots.requirement.spec-report.md>) *(Requirements)*
+- [A workspace transition never waits for remote package bytes](<requirements/cli-acquires-content-before-workspace-transition.requirement.spec-report.md>) *(Requirements)*
+- [A workspace update settles related Pack changes together and names what a refusal prevented](<requirements/cli-update-plans-coherent-groups-and-explains-blockers.requirement.spec-report.md>) *(Requirements)*
+- [Accepted lockfile declarations cannot disappear through key collisions](<requirements/workspace-lockfile-refuses-ambiguous-declarations.requirement.spec-report.md>) *(Requirements)*
+- [Accepted resolution](<concepts/accepted-resolution.concept.spec-report.md>) *(Concepts)*
+- [Accepting a Registry extension from a different publisher needs a person's approval](<requirements/cli-publisher-changes-require-interactive-approval.requirement.spec-report.md>) *(Requirements)*
+- [Acquired Pack content must match its selected dependency declaration](<requirements/packs-acquired-manifest-matches-selected-declaration.requirement.spec-report.md>) *(Requirements)*
+- [Acquired package copies preserve contained links and supporting content](<requirements/extensions-acquisition-retains-contained-payload-links.requirement.spec-report.md>) *(Requirements)*
+- [Acquired source trees are measured before retention](<requirements/workspace-acquired-tree-is-bounded.requirement.spec-report.md>) *(Requirements)*
+- [Activation preserves leaf content and realizes Pack dependency routes](<requirements/cli-activation-follows-desired-state.requirement.spec-report.md>) *(Requirements)*
+- [Active workspace authorities refuse overlapping physical mutation boundaries](<requirements/workspace-locations-authorities-refuse-overlapping-physical-boundaries.requirement.spec-report.md>) *(Requirements)*
+- [Activity describes observed work without inventing progress](<requirements/cli-activity-reports-observed-work.requirement.spec-report.md>) *(Requirements)*
+- [Adding a coding agent records it durably and realizes installed extensions for it](<requirements/cli-agents-add-records-membership-and-realizes-outputs.requirement.spec-report.md>) *(Requirements)*
+- [Adding an already configured coding agent is a successful no-op](<requirements/cli-agents-add-add-is-idempotent.requirement.spec-report.md>) *(Requirements)*
+- [Adding an inline MCP connection records it as authored configuration and realizes it](<requirements/cli-mcps-add-records-and-realizes-inline-configuration.requirement.spec-report.md>) *(Requirements)*
+- [Adding an installed extension to an authored pack records it as a pack dependency](<requirements/cli-packs-add-records-member-as-pack-dependency.requirement.spec-report.md>) *(Requirements)*
+- [Admit a dependency only when both classifications allow it](<rules/admit-a-dependency-only-when-both-classifications-allow-it.rule.spec-report.md>) *(Rules)*
+- [Adopt a skill after reviewing its effects](<use-cases/adopt-a-skill-after-reviewing-its-effects.use-case.spec-report.md>) *(Use cases)*
+- [Adopt declares an undeclared authored extension where it already is](<requirements/cli-adopt-declares-authored-extension-in-place.requirement.spec-report.md>) *(Requirements)*
+- [Adopt moves an existing extension into workspace authorship](<requirements/cli-adopt-moves-extension-into-workspace-authorship.requirement.spec-report.md>) *(Requirements)*
+- [Adopt preview describes the authorship transition without changing any state](<requirements/cli-adopt-preview-is-pure.requirement.spec-report.md>) *(Requirements)*
+- [Advance approval is offered only where it settles one documented decision](<requirements/cli-confirmation-flags-have-a-supported-purpose.requirement.spec-report.md>) *(Requirements)*
+- [Agent add preview describes the new membership without changing any state](<requirements/cli-agents-add-preview-is-pure.requirement.spec-report.md>) *(Requirements)*
+- [Agent capabilities distinguish native support from AXM integration](<requirements/cli-agents-capabilities-describes-native-support-and-axm-integration.requirement.spec-report.md>) *(Requirements)*
+- [Agent catalog claims preserve uncertainty, conditions, and evidence boundaries](<requirements/agents-catalog-preserves-qualified-support-and-evidence.requirement.spec-report.md>) *(Requirements)*
+- [Agent Extension Engineering guides extension reviews across issues, improvements, and pruning](<requirements/extension-engineering-review-guidance.requirement.spec-report.md>) *(Requirements)*
+- [Agent Extension Engineering reviews show the evidence behind their verdict](<requirements/extension-engineering-review-coverage.requirement.spec-report.md>) *(Requirements)*
+- [Agent extensions schema](<components/axm-cli/axm-cli.component.sources.md#agent-extensions-schema>) *(AXM CLI)*
+- [Agent filters match any selected agent](<requirements/cli-type-list-agent-filters-match-any-selected-agent.requirement.spec-report.md>) *(Requirements)*
+- [Agent inventory distinguishes configuration from detection](<requirements/cli-agents-list-reports-configured-detected-and-available-agents.requirement.spec-report.md>) *(Requirements)*
+- [Agent inventory distinguishes configured agents, detection and instruction status](<requirements/cli-agents-list-reports-instruction-status.requirement.spec-report.md>) *(Requirements)*
+- [Agent output statuses reference native units by scope and structured address](<requirements/workspace-agent-outcomes-reference-native-units-by-address.requirement.spec-report.md>) *(Requirements)*
+- [Agent output statuses use one bounded published vocabulary](<requirements/workspace-agent-outcomes-use-published-vocabulary.requirement.spec-report.md>) *(Requirements)*
+- [Agent remove preview describes the departure without changing any state](<requirements/cli-agents-remove-preview-is-pure.requirement.spec-report.md>) *(Requirements)*
+- [All agents receive the same skill content](<requirements/skills-projection-no-per-agent-rendering.requirement.spec-report.md>) *(Requirements)*
+- [Already published versions are skipped before any preparation](<requirements/cli-publish-existing-versions-skip-before-preparation.requirement.spec-report.md>) *(Requirements)*
+- [An accepted settings document re-encodes exactly as it was authored](<requirements/settings-contract-accepted-settings-round-trip-losslessly.requirement.spec-report.md>) *(Requirements)*
+- [An applied update names changelog versions and the file, never its text](<requirements/cli-update-changelog-pointer-names-versions-and-path.requirement.spec-report.md>) *(Requirements)*
+- [An applied update points to the installed changelog's entries](<requirements/cli-update-points-to-the-installed-changelog.requirement.spec-report.md>) *(Requirements)*
+- [An attached sign-in replaces one expired authorization transaction](<requirements/cli-login-replaces-an-expired-attached-sign-in-once.requirement.spec-report.md>) *(Requirements)*
+- [An automatic registry retry tells people what will happen next](<requirements/cli-registry-retry-reports-the-scheduled-attempt.requirement.spec-report.md>) *(Requirements)*
+- [An explicit lint workspace selects its exact root](<requirements/cli-lint-selects-explicit-workspace-root.requirement.spec-report.md>) *(Requirements)*
+- [An explicit Registry selects transport and credential binding together](<requirements/cli-registry-input-selects-services.requirement.spec-report.md>) *(Requirements)*
+- [An explicit type selects the local name's configured identity](<requirements/cli-view-explicit-type-selects-the-local-identity.requirement.spec-report.md>) *(Requirements)*
+- [An extension reference is a fully qualified name with an optional version constraint](<requirements/extension-identity-references-are-a-name-with-an-optional-constraint.requirement.spec-report.md>) *(Requirements)*
+- [An imported MCP connection is adopted once and reaches every configured agent](<requirements/cli-mcps-adopt-adoption-reaches-every-configured-agent.requirement.spec-report.md>) *(Requirements)*
+- [An initialization preview resolves every input it would otherwise ask about, and says how](<requirements/cli-setup-preview-resolves-inputs-without-prompts.requirement.spec-report.md>) *(Requirements)*
+- [An interrupted workspace change leaves authoritative files whole and names a way back](<requirements/cli-interruption-preserves-authority-and-reports-recovery.requirement.spec-report.md>) *(Requirements)*
+- [An inventory states a value every row shares once, in its summary](<requirements/cli-inventories-state-uniform-columns-once.requirement.spec-report.md>) *(Requirements)*
+- [An opted-in invocation reports at most one terminal failure](<requirements/system-reliability-telemetry-reports-terminal-failures-once.requirement.spec-report.md>) *(Requirements)*
+- [An unattended first install establishes only selected management state](<requirements/cli-install-first-install-establishes-minimal-state.requirement.spec-report.md>) *(Requirements)*
+- [An unchanged install request applies the plan shown in its preview](<requirements/cli-install-apply-realizes-the-previewed-closure.requirement.spec-report.md>) *(Requirements)*
+- [An unversioned source does not grant an explicit-version exception](<requirements/cli-install-unversioned-sources-follow-release-age.requirement.spec-report.md>) *(Requirements)*
+- [Approved device sign-in establishes the selected Registry session](<requirements/cli-login-resumes-approved-authorization.requirement.spec-report.md>) *(Requirements)*
+- [Archival uses the observed revision](<requirements/cli-archive-archives-at-the-observed-revision.requirement.spec-report.md>) *(Requirements)*
+- [Archive acquisition refuses content that exceeds finite resource limits](<requirements/registry-client-archive-acquisition-is-bounded.requirement.spec-report.md>) *(Requirements)*
+- [ASCII display controls leave machine documents unchanged](<requirements/cli-ascii-controls-preserve-machine-output.requirement.spec-report.md>) *(Requirements)*
+- [ASCII output changes display symbols while preserving content](<requirements/cli-ascii-human-output-preserves-content.requirement.spec-report.md>) *(Requirements)*
+- [Assessment uses its declared flag on every command](<requirements/cli-preview-uses-the-canonical-flag.requirement.spec-report.md>) *(Requirements)*
+- [Authentication settings links follow the selected Registry](<requirements/cli-authentication-settings-links-follow-the-selected-registry.requirement.spec-report.md>) *(Requirements)*
+- [Authored content is preflighted against native co-readers before publication](<requirements/cli-authoring-refuses-incompatible-native-readers-before-source-publication.requirement.spec-report.md>) *(Requirements)*
+- [Authored skills are excluded from unowned agent output findings](<requirements/cli-lint-authored-skills-are-not-agent-output.requirement.spec-report.md>) *(Requirements)*
+- [Authoring commands use the project workspace](<requirements/cli-authoring-uses-project-workspace.requirement.spec-report.md>) *(Requirements)*
+- [Authoring help explains when to leave the method open](<requirements/cli-help-authoring-explains-agent-discretion.requirement.spec-report.md>) *(Requirements)*
+- [Authors can assess boundaries and interactions across sets of extensions](<requirements/extension-engineering-extension-set-guidance.requirement.spec-report.md>) *(Requirements)*
+- [Authors can decide which files a release needs](<requirements/cli-help-publish-guidance-explains-file-selection.requirement.spec-report.md>) *(Requirements)*
+- [Authors can design or review a workspace for its intended users](<requirements/extension-engineering-workspace-setup.requirement.spec-report.md>) *(Requirements)*
+- [Authors can distinguish designing a domain glossary from looking up a term](<requirements/extension-engineering-domain-glossary-guidance.requirement.spec-report.md>) *(Requirements)*
+- [Authors learn when an extension may name another extension](<requirements/extension-engineering-naming-neighbors-guidance.requirement.spec-report.md>) *(Requirements)*
+- [Automation can compare a candidate with the work it settled](<requirements/cli-operation-proposals-survive-settlement.requirement.spec-report.md>) *(Requirements)*
+- [Availability outcomes retain the observed reason](<requirements/cli-upgrade-availability-failures-are-attributed.requirement.spec-report.md>) *(Requirements)*
 - [AXM](<axm.system.spec-report.md>) *(Systems)*
 - [AXM CLI](<components/axm-cli/axm-cli.component.spec-report.md>) *(Components)*
+- [axm init initializes the selected workspace](<requirements/cli-setup-initializes-selected-workspace.requirement.spec-report.md>) *(Requirements)*
+- [AXM installs through its supported channels with integrity verification](<requirements/system-installability-product-installs-through-supported-channels.requirement.spec-report.md>) *(Requirements)*
+- [Axm lock schema](<components/axm-cli/axm-cli.component.sources.md#axm-lock-schema>) *(AXM CLI)*
+- [AXM on/off environment inputs use one vocabulary](<requirements/cli-environment-booleans-use-one-grammar.requirement.spec-report.md>) *(Requirements)*
+- [Bring a new capability into my work](<jobs/bring-a-new-capability-into-my-work.job.spec-report.md>) *(Jobs)*
+- [Broad source discovery skips tool caches without hiding explicit roots](<requirements/extension-discovery-broad-scans-skip-tool-caches.requirement.spec-report.md>) *(Requirements)*
+- [Broken native links are counted by physical entry without shadow warnings](<requirements/cli-lint-reports-broken-native-output-links.requirement.spec-report.md>) *(Requirements)*
+- [Browser sign-in completion follows saved credentials](<requirements/cli-login-browser-completion-follows-credential-persistence.requirement.spec-report.md>) *(Requirements)*
+- [Browser sign-in uses the selected Registry's paired web origin](<requirements/cli-login-uses-matching-hosted-authorization-origin.requirement.spec-report.md>) *(Requirements)*
+- [Bundled official-skill recovery never overwrites a workspace-authored official skill](<requirements/cli-skills-install-preserves-authored-official-skill.requirement.spec-report.md>) *(Requirements)*
+- [Bundled official-skill recovery rewrites the settings entry to bundled ownership and retires the Registry resolution](<requirements/cli-skills-install-bundled-recovery-rewrites-entry-and-retires-resolution.requirement.spec-report.md>) *(Requirements)*
+- [Cache verification removes corrupt archives and preserves valid content](<requirements/cli-cache-verify-removes-only-corrupt-archives.requirement.spec-report.md>) *(Requirements)*
+- [Cached archives retain current Registry content authorization](<requirements/registry-client-cached-archives-require-current-authorization.requirement.spec-report.md>) *(Requirements)*
+- [Callers can select a recommended or alternative remedy in one reply](<requirements/extension-engineering-remedy-selection.requirement.spec-report.md>) *(Requirements)*
+- [Callers can select the intended scope of an ambiguous package name](<requirements/extension-engineering-target-choice.requirement.spec-report.md>) *(Requirements)*
+- [Candidate evaluations own their input evidence](<requirements/workspace-workspace-state-candidate-inputs-are-owned.requirement.spec-report.md>) *(Requirements)*
+- [Capabilities identify a captured corpus and refuse unavailable sources](<requirements/cli-knowledge-concepts-capabilities-reports-current-corpus-identity.requirement.spec-report.md>) *(Requirements)*
+- [Changelog entries are read in time proportional to the file](<requirements/changelog-entries-parse-cost-follows-input-size.requirement.spec-report.md>) *(Requirements)*
+- [Changelog entries are the shallowest headings that lead with a version](<requirements/changelog-entries-headings-lead-with-a-version.requirement.spec-report.md>) *(Requirements)*
+- [Check success requires complete evidence for the selected assessments](<requirements/cli-check-verdict-requires-complete-selected-evidence.requirement.spec-report.md>) *(Requirements)*
+- [Choosing what to install from a source is one question](<requirements/cli-install-source-selection-is-one-question.requirement.spec-report.md>) *(Requirements)*
 - [CLI Maintenance](<components/cli-maintenance/cli-maintenance.component.spec-report.md>) *(Components)*
+- [CLI output preserves the story already told](<requirements/cli-output-preserves-committed-history.requirement.spec-report.md>) *(Requirements)*
+- [Combining version constraints keeps every contributor's limits or reports the combination unsatisfiable](<requirements/version-constraints-constraint-intersection-preserves-every-limit.requirement.spec-report.md>) *(Requirements)*
+- [Command groups expose their leaves without executing an operation](<requirements/cli-groups-show-help-without-executing.requirement.spec-report.md>) *(Requirements)*
+- [Command reference document](<axm.system.sources.md#command-reference-document>) *(AXM)*
+- [Commands use the selected working directory](<requirements/cli-commands-use-selected-directory.requirement.spec-report.md>) *(Requirements)*
+- [Companion packages and their compatibility ranges name a supported package ecosystem](<requirements/package-identity-companion-packages-use-a-supported-ecosystem.requirement.spec-report.md>) *(Requirements)*
+- [Compatibility](<quality/compatibility/compatibility.quality-attribute.spec-report.md>) *(Quality attributes)*
+- [Competing native MCP declarations remain visible and untouched](<requirements/cli-mcps-native-precedence-is-visible.requirement.spec-report.md>) *(Requirements)*
+- [Complete ordinary results fit bounded reference profiles](<requirements/cli-output-reference-size-budgets.requirement.spec-report.md>) *(Requirements)*
+- [Concept titles prefer the authored frontmatter title](<requirements/knowledge-inspection-titles-prefer-frontmatter.requirement.spec-report.md>) *(Requirements)*
+- [Concurrent changes to one workspace never interleave](<requirements/cli-changes-do-not-interleave.requirement.spec-report.md>) *(Requirements)*
+- [Concurrent invocations spend one refresh token and end with one session](<requirements/cli-session-concurrent-renewal-spends-one-refresh-token.requirement.spec-report.md>) *(Requirements)*
+- [Conditional retrieval detects source changes](<requirements/cli-knowledge-concepts-get-rejects-changed-revision.requirement.spec-report.md>) *(Requirements)*
+- [Configured packs share one member index read and materialization](<requirements/cli-shared-pack-member-index-is-coalesced.requirement.spec-report.md>) *(Requirements)*
+- [Configured publication refuses extensions the workspace does not author](<requirements/cli-publish-requires-established-authorship.requirement.spec-report.md>) *(Requirements)*
+- [Configuring a Pack-supplied member declares no acquisition](<requirements/cli-pack-member-configuration-does-not-create-acquisition-intent.requirement.spec-report.md>) *(Requirements)*
+- [Consumers cannot alter shared document observations](<requirements/workspace-workspace-state-shared-document-observations-are-immutable.requirement.spec-report.md>) *(Requirements)*
+- [Container cleanup receipts require continuing identity and bounded syntax evidence](<requirements/workspace-locations-container-receipts-require-continuous-identity.requirement.spec-report.md>) *(Requirements)*
+- [Content admission owns one callback and all byte access within it](<requirements/registry-client-content-access-is-callback-scoped.requirement.spec-report.md>) *(Requirements)*
+- [Continuation cursors preserve query and corpus identity](<requirements/cli-knowledge-concepts-cursors-bind-query-and-corpus.requirement.spec-report.md>) *(Requirements)*
+- [Copied projections retire only the entries AXM can still prove it created](<requirements/workspace-native-locations-copied-directory-ownership.requirement.spec-report.md>) *(Requirements)*
+- [Creating a hook records editable workspace content](<requirements/cli-hooks-new-creates-inactive-workspace-content.requirement.spec-report.md>) *(Requirements)*
+- [Creating a knowledge bundle records editable workspace content](<requirements/cli-knowledge-new-creates-enabled-workspace-content.requirement.spec-report.md>) *(Requirements)*
+- [Creating a pack records workspace authorship with an empty dependency graph](<requirements/cli-packs-new-records-workspace-authorship.requirement.spec-report.md>) *(Requirements)*
+- [Creating a rule records editable workspace content](<requirements/cli-rules-new-creates-enabled-workspace-content.requirement.spec-report.md>) *(Requirements)*
+- [Creating an MCP extension leaves the connection inactive](<requirements/cli-mcps-new-creates-inactive-workspace-content.requirement.spec-report.md>) *(Requirements)*
+- [Creation commands share their discovery summary input](<requirements/cli-new-creation-inputs-are-consistent.requirement.spec-report.md>) *(Requirements)*
+- [Creation refuses existing declarations and authored content](<requirements/cli-creation-refuses-existing-content.requirement.spec-report.md>) *(Requirements)*
+- [Creation uses the configured workspace owner](<requirements/cli-creation-uses-configured-workspace-ownership.requirement.spec-report.md>) *(Requirements)*
+- [Creators can publish an existing directory without creating an AXM workspace](<requirements/cli-publish-existing-directory-needs-no-workspace-setup.requirement.spec-report.md>) *(Requirements)*
+- [Credential export needs an explicit, secret-safe output mode](<requirements/cli-token-credential-output-requires-explicit-mode.requirement.spec-report.md>) *(Requirements)*
+- [Credential updates preserve committed sessions](<requirements/cli-auth-persistence-preserves-committed-credentials.requirement.spec-report.md>) *(Requirements)*
+- [Credentials stay within their Registry origin](<requirements/cli-credentials-stay-with-their-registry.requirement.spec-report.md>) *(Requirements)*
+- [Decoration respects each destination and the user's terminal preferences](<requirements/cli-terminal-decoration-follows-the-destination.requirement.spec-report.md>) *(Requirements)*
+- [Default summaries preserve work accounting as item counts grow](<requirements/cli-local-tracing-summarizes-work.requirement.spec-report.md>) *(Requirements)*
+- [Demote preview describes the replacement without performing it](<requirements/cli-demote-preview-is-pure.requirement.spec-report.md>) *(Requirements)*
+- [Demote returns an authored extension to the selected external source](<requirements/cli-demote-replaces-workspace-source-with-selected-source.requirement.spec-report.md>) *(Requirements)*
+- [Denied and expired sign-ins leave saved sessions unchanged](<requirements/cli-login-terminal-authorization-failures-preserve-credentials.requirement.spec-report.md>) *(Requirements)*
+- [Deprecation edits preserve omitted guidance at the observed revision](<requirements/cli-deprecate-updates-guidance-at-the-observed-revision.requirement.spec-report.md>) *(Requirements)*
+- [Deprecation listings report available replacement guidance](<requirements/cli-list-reports-deprecation-guidance.requirement.spec-report.md>) *(Requirements)*
+- [Deprecation removal uses the observed revision](<requirements/cli-undeprecate-removes-guidance-at-the-observed-revision.requirement.spec-report.md>) *(Requirements)*
+- [Deprecation validates reason-specific guidance](<requirements/cli-deprecate-rejects-conflicting-or-empty-guidance.requirement.spec-report.md>) *(Requirements)*
+- [Device sign-in can start and finish in one bounded invocation](<requirements/cli-login-device-sign-in-waits-in-one-invocation.requirement.spec-report.md>) *(Requirements)*
+- [Device sign-in leaves the clipboard alone unless asked](<requirements/cli-login-device-sign-in-copies-only-on-request.requirement.spec-report.md>) *(Requirements)*
+- [Diagnostic export names its source and destination as positionals](<requirements/cli-diagnostics-export-names-its-destination.requirement.spec-report.md>) *(Requirements)*
+- [Diagnostic receipts distinguish completed production from trace identity](<requirements/cli-local-tracing-records-producer-completion.requirement.spec-report.md>) *(Requirements)*
+- [Direct MCP installation warns about deprecation](<requirements/cli-mcps-install-warns-when-deprecated.requirement.spec-report.md>) *(Requirements)*
+- [Disable preview describes the deactivation without changing any state](<requirements/cli-disable-preview-is-pure.requirement.spec-report.md>) *(Requirements)*
+- [Disabling already disabled instruction-file management is a successful no-op](<requirements/cli-instructions-disable-disable-is-idempotent.requirement.spec-report.md>) *(Requirements)*
+- [Disabling instruction-file management removes only what AXM owns](<requirements/cli-instructions-disable-removes-only-owned-aliases.requirement.spec-report.md>) *(Requirements)*
+- [Discover identifies local recommendations when Registry lookup fails](<requirements/cli-discover-identifies-local-only-recommendations.requirement.spec-report.md>) *(Requirements)*
+- [Discover reports companions for actual project dependencies](<requirements/cli-discover-reports-companions-for-detected-dependencies.requirement.spec-report.md>) *(Requirements)*
+- [Discovery capabilities describe the supported query contract](<requirements/cli-knowledge-concepts-capabilities-publishes-discovery-capabilities.requirement.spec-report.md>) *(Requirements)*
+- [Discovery reads only enabled bundles in the selected workspace](<requirements/cli-knowledge-concepts-reads-only-enabled-selected-corpus.requirement.spec-report.md>) *(Requirements)*
+- [Discovery refuses an unstable source view](<requirements/cli-knowledge-concepts-refuses-changing-corpus.requirement.spec-report.md>) *(Requirements)*
+- [Discovery without a type filter covers every Registry extension type](<requirements/registry-client-unfiltered-discovery-covers-every-registry-type.requirement.spec-report.md>) *(Requirements)*
+- [Disk exhaustion during staging preserves the prior canonical package](<requirements/workspace-disk-exhaustion-preserves-canonical.requirement.spec-report.md>) *(Requirements)*
+- [Distributed Hook extensions preserve all runtime resources](<requirements/extensions-hooks-distribution-preserves-runtime-resources.requirement.spec-report.md>) *(Requirements)*
+- [Enable preview describes the activation without changing any state](<requirements/cli-enable-preview-is-pure.requirement.spec-report.md>) *(Requirements)*
+- [Enabled telemetry uses random installation identity](<requirements/system-security-telemetry-uses-anonymous-installation-identity.requirement.spec-report.md>) *(Requirements)*
+- [Enabling instruction-file management records the explicit choice and reconciles aliases together](<requirements/cli-instructions-enable-records-choice-and-reconciles-aliases.requirement.spec-report.md>) *(Requirements)*
+- [Enabling the same instruction configuration is a successful no-op](<requirements/cli-instructions-enable-enable-is-idempotent.requirement.spec-report.md>) *(Requirements)*
+- [End-to-end suites reach the product only as a shipped artifact, never as imported code](<requirements/system-architecture-e2e-observes-only-shipped-artifacts.requirement.spec-report.md>) *(Requirements)*
+- [Enumeration selects ordinary current concepts by default](<requirements/cli-knowledge-concepts-query-enumerates-selected-document-kinds.requirement.spec-report.md>) *(Requirements)*
+- [Environments without session storage require explicit tokens](<requirements/cli-disabled-credential-persistence-requires-explicit-token.requirement.spec-report.md>) *(Requirements)*
+- [Equivalent declarations evaluate to one desired state](<requirements/workspace-desired-state-evaluation-is-deterministic.requirement.spec-report.md>) *(Requirements)*
+- [Error reports keep credentials out of diagnostic details](<requirements/cli-errors-do-not-disclose-credentials.requirement.spec-report.md>) *(Requirements)*
+- [Every apply has a selected-content boundary](<requirements/workspace-apply-provides-acquisition-boundary.requirement.spec-report.md>) *(Requirements)*
+- [Every extension type decides installability for every source family](<requirements/extension-installability-source-family-policy-is-total.requirement.spec-report.md>) *(Requirements)*
+- [Every extension type records an optional discovery summary](<requirements/cli-new-records-discovery-summary.requirement.spec-report.md>) *(Requirements)*
+- [Every extension type records every source-family lifecycle outcome](<requirements/extension-lifecycle-type-family-operation-conformance-is-total.requirement.spec-report.md>) *(Requirements)*
+- [Every native extension kind retains its Git package at the source address](<requirements/cli-install-retains-all-native-kinds-from-git.requirement.spec-report.md>) *(Requirements)*
+- [Every native extension kind retains its HTTPS archive package at the source address](<requirements/cli-install-retains-all-native-kinds-from-http-archives.requirement.spec-report.md>) *(Requirements)*
+- [Every subagent implementation source remains inside its complete package](<requirements/subagents-package-references-stay-contained-and-complete.requirement.spec-report.md>) *(Requirements)*
+- [Every supported command describes its invocation and purpose](<requirements/cli-command-help-is-complete.requirement.spec-report.md>) *(Requirements)*
+- [Every supported lint rule has a stable default and input scope](<requirements/cli-lint-catalog-is-complete.requirement.spec-report.md>) *(Requirements)*
+- [Every supported platform and shell receives release-blocking verification](<requirements/system-compatibility-supported-platform-matrix.requirement.spec-report.md>) *(Requirements)*
+- [Exact concept references resolve to installed identity](<requirements/cli-knowledge-concepts-resolve-resolves-exact-reference.requirement.spec-report.md>) *(Requirements)*
+- [Exact content admission binds each allowance to the submitted content](<requirements/registry-exact-content-preserves-authority.requirement.spec-report.md>) *(Requirements)*
+- [Exact retrieval does not substitute another concept](<requirements/cli-knowledge-concepts-reports-unavailable-exact-references.requirement.spec-report.md>) *(Requirements)*
+- [Exact upgrade bypasses release discovery](<requirements/cli-upgrade-exact-version-bypasses-discovery.requirement.spec-report.md>) *(Requirements)*
+- [Execution review verifies current physical inputs independently](<requirements/workspace-planning-execution-review-rejects-intervening-edits.requirement.spec-report.md>) *(Requirements)*
+- [Explanations stay readable on wide terminals](<requirements/cli-terminal-prose-width.requirement.spec-report.md>) *(Requirements)*
+- [Explicit captured user roots grant bounded physical native authority](<requirements/workspace-locations-captured-external-native-roots.requirement.spec-report.md>) *(Requirements)*
+- [Explicit fixture execution produces bounded, attributable evidence](<requirements/cli-hooks-test-executes-declared-fixtures.requirement.spec-report.md>) *(Requirements)*
+- [Explicit MCP cleanup preserves the native container and unselected state](<requirements/workspace-mcps-explicit-cleanup-preserves-unselected-state.requirement.spec-report.md>) *(Requirements)*
+- [Explicit publication preserves an existing skill directory under a publisher envelope](<requirements/cli-publish-existing-directory-uses-a-separate-envelope.requirement.spec-report.md>) *(Requirements)*
+- [Explicit token sources take precedence over saved sessions](<requirements/cli-credentials-follow-explicit-source-precedence.requirement.spec-report.md>) *(Requirements)*
+- [Explicit visibility changes carry operator intent and the observed revision](<requirements/cli-visibility-set-uses-explicit-intent-and-observed-revision.requirement.spec-report.md>) *(Requirements)*
+- [Extension command groups separate management from authoring](<requirements/cli-help-groups-type-commands-by-purpose.requirement.spec-report.md>) *(Requirements)*
 - [Extension Content](<components/extension-content/extension-content.component.spec-report.md>) *(Components)*
+- [Extension directory copies have finite byte and entry limits](<requirements/workspace-extension-directory-copy-is-bounded.requirement.spec-report.md>) *(Requirements)*
+- [Extension headings keep distinct identities and legible labels](<requirements/cli-extension-identities-stay-readable.requirement.spec-report.md>) *(Requirements)*
+- [Extension inventories share item identity, source, and management fields](<requirements/cli-inventories-use-one-item-and-envelope-contract.requirement.spec-report.md>) *(Requirements)*
 - [Extension Kinds](<components/extension-kinds/extension-kinds.component.spec-report.md>) *(Components)*
 - [Extension Model](<components/extension-model/extension-model.component.spec-report.md>) *(Components)*
+- [Extension reviews follow the caller's focus and available evidence](<requirements/extension-engineering-review-scope.requirement.spec-report.md>) *(Requirements)*
+- [External archives retain package bytes, modes, and contained links](<requirements/extensions-acquisition-external-archives-retain-payloads.requirement.spec-report.md>) *(Requirements)*
+- [External execution changes require deliberate acceptance](<requirements/workspace-acknowledge-external-execution.requirement.spec-report.md>) *(Requirements)*
+- [External MCP connections retain their exact accepted source resolution](<requirements/workspace-mcps-external-resolutions-remain-reachable.requirement.spec-report.md>) *(Requirements)*
+- [External skill discovery preserves source selection and payload boundaries](<requirements/skills-acquisition-external-skills-keep-source-boundaries.requirement.spec-report.md>) *(Requirements)*
+- [External skill metadata describes content without gating acquisition](<requirements/skills-acquisition-external-metadata-is-descriptive.requirement.spec-report.md>) *(Requirements)*
+- [First initialization describes its writes and preserves instruction content](<requirements/cli-setup-first-use-plan-and-migration.requirement.spec-report.md>) *(Requirements)*
+- [Fork creates a distinct workspace extension while preserving its source](<requirements/cli-fork-creates-distinct-workspace-extension.requirement.spec-report.md>) *(Requirements)*
+- [Fork preview describes the new authored extension without changing any state](<requirements/cli-fork-preview-is-pure.requirement.spec-report.md>) *(Requirements)*
+- [Fork refuses ambiguous sources and incompatible or occupied destinations](<requirements/cli-fork-refuses-ambiguous-or-conflicting-extensions.requirement.spec-report.md>) *(Requirements)*
+- [Friendly terminal milestones reflect the actual outcome](<requirements/cli-milestones-reflect-outcomes.requirement.spec-report.md>) *(Requirements)*
+- [Functional correctness](<quality/functional-correctness/functional-correctness.quality-attribute.spec-report.md>) *(Quality attributes)*
+- [Fuzzy resolution requires opt-in and exposes ambiguity](<requirements/cli-knowledge-concepts-resolve-requires-explicit-fuzzy-resolution.requirement.spec-report.md>) *(Requirements)*
+- [Generated document currency follows authoritative inputs, not rendered bytes](<requirements/cli-projection-currency-follows-state-authority.requirement.spec-report.md>) *(Requirements)*
+- [Generic Git source locators retain selected package paths and revisions](<requirements/sources-git-retained-package-paths-roundtrip.requirement.spec-report.md>) *(Requirements)*
+- [Get preserves source content and revision identity](<requirements/cli-knowledge-concepts-get-returns-source-backed-document.requirement.spec-report.md>) *(Requirements)*
+- [Git and path discovery recognize every extension manifest](<requirements/extension-discovery-all-manifest-kinds-from-git-and-path.requirement.spec-report.md>) *(Requirements)*
+- [Git and path Packs inherit members from one source view](<requirements/packs-source-inherited-members-share-one-source-view.requirement.spec-report.md>) *(Requirements)*
+- [Git currency compares advertised branch tips without acquiring content](<requirements/cli-list-assesses-advertised-git-revisions.requirement.spec-report.md>) *(Requirements)*
+- [Git hook guidance connects branch changes and staged commits to the appropriate AXM check](<requirements/cli-help-git-hook-workflows.requirement.spec-report.md>) *(Requirements)*
+- [Git-index lint requires a resolved project index](<requirements/cli-lint-git-index-requires-a-resolved-index.requirement.spec-report.md>) *(Requirements)*
+- [Handoff preview preserves both managers' authority](<requirements/cli-skills-handoff-preview-is-pure.requirement.spec-report.md>) *(Requirements)*
+- [Help and version flags do not make unknown commands valid](<requirements/cli-unknown-commands-remain-usage-errors.requirement.spec-report.md>) *(Requirements)*
+- [Help lists the available topics and how to read them](<requirements/cli-help-lists-available-topics.requirement.spec-report.md>) *(Requirements)*
+- [Help returns the requested topic or command guidance](<requirements/cli-help-returns-requested-topic-or-command.requirement.spec-report.md>) *(Requirements)*
+- [Homebrew checks selected-version availability once](<requirements/cli-upgrade-homebrew-checks-availability-once.requirement.spec-report.md>) *(Requirements)*
+- [Hook activation requires native semantics without instruction fallback](<requirements/cli-hooks-activation-requires-native-implementation.requirement.spec-report.md>) *(Requirements)*
+- [Hook binding semantics, resolution and evidence thresholds](<components/extension-model/extension-model.component.sources.md#hook-binding-semantics-resolution-and-evidence-thresholds>) *(Extension Model)*
+- [Hook configuration preserves typed values and symbolic secrets](<requirements/extensions-hooks-resolve-typed-consumer-configuration.requirement.spec-report.md>) *(Requirements)*
+- [Hook creation preview describes the scaffold without creating any state](<requirements/cli-hooks-new-preview-is-pure.requirement.spec-report.md>) *(Requirements)*
+- [Hook extension configuration changes consumer values without acquiring another package](<requirements/cli-hooks-configure-preserves-acquisition-and-package-content.requirement.spec-report.md>) *(Requirements)*
+- [Hook extension configuration preview validates values without writing or executing code](<requirements/cli-hooks-configure-preview-is-pure.requirement.spec-report.md>) *(Requirements)*
+- [Hook extensions declare explicit native implementations with complete file references](<requirements/extensions-hooks-declare-unambiguous-native-implementations.requirement.spec-report.md>) *(Requirements)*
+- [Hook import distinguishes the definition file from inline configuration](<requirements/cli-hooks-import-file-is-unambiguous.requirement.spec-report.md>) *(Requirements)*
+- [Hook schema](<components/axm-cli/axm-cli.component.sources.md#hook-schema>) *(AXM CLI)*
 - [Host Primitives](<components/host-primitives/host-primitives.component.spec-report.md>) *(Components)*
+- [Hosted Git syntax expands to self-describing Git locators](<requirements/source-resolution-locator-grammar-is-stable.requirement.spec-report.md>) *(Requirements)*
+- [HTTP artifacts are bounded and verified against accepted bytes](<requirements/extensions-acquisition-http-artifacts-verify-content.requirement.spec-report.md>) *(Requirements)*
+- [HTTP skills retain accepted bytes through their lifecycle](<requirements/cli-skills-install-http-skills-retain-accepted-artifacts.requirement.spec-report.md>) *(Requirements)*
+- [Human discovery output preserves text without terminal control](<requirements/cli-knowledge-concepts-renders-authored-text-safely.requirement.spec-report.md>) *(Requirements)*
+- [Human help and machine references share parameter facts](<requirements/cli-help-parameters-share-metadata.requirement.spec-report.md>) *(Requirements)*
+- [Human inventories report local state without assessment columns](<requirements/cli-list-human-inventory-reports-local-state.requirement.spec-report.md>) *(Requirements)*
+- [Human results keep related lines together and separate independent groups](<requirements/cli-human-result-spacing.requirement.spec-report.md>) *(Requirements)*
+- [Identity inspection shows the active identity and permissions](<requirements/cli-whoami-reports-safe-effective-identity.requirement.spec-report.md>) *(Requirements)*
+- [Imported extensions are enabled only by an explicit request](<requirements/cli-mcps-import-extension-enablement-is-explicit.requirement.spec-report.md>) *(Requirements)*
+- [Incomplete Pack observations retain justified local facts](<requirements/cli-show-keeps-incomplete-pack-evidence.requirement.spec-report.md>) *(Requirements)*
+- [Incomplete workspace observations identify unreadable paths](<requirements/workspace-inventory-unreadable-paths-remain-visible.requirement.spec-report.md>) *(Requirements)*
+- [Initialization discloses effective telemetry before changes](<requirements/cli-setup-discloses-effective-telemetry.requirement.spec-report.md>) *(Requirements)*
+- [Initialization discloses relevant native leftovers before approval and preserves user links](<requirements/cli-setup-reports-native-output-concerns.requirement.spec-report.md>) *(Requirements)*
+- [Initialization preview describes the workspace it would create without creating it](<requirements/cli-setup-preview-is-pure.requirement.spec-report.md>) *(Requirements)*
+- [Initialization treats coding-agent membership as a set](<requirements/cli-setup-agent-membership-is-a-set.requirement.spec-report.md>) *(Requirements)*
+- [Inline MCP connection add preview describes the entry without changing any state](<requirements/cli-mcps-add-preview-is-pure.requirement.spec-report.md>) *(Requirements)*
+- [Inline MCP connections stay outside package updates](<requirements/cli-update-inline-mcp-selection.requirement.spec-report.md>) *(Requirements)*
+- [Inline MCP entries stay authoritative exactly as authored](<requirements/cli-mcps-inline-entries-are-authoritative-as-authored.requirement.spec-report.md>) *(Requirements)*
+- [Inline MCP header inputs split on their first equals sign](<requirements/cli-mcps-header-values-use-equals.requirement.spec-report.md>) *(Requirements)*
+- [Install leaves unrelated configuration and unowned content untouched](<requirements/cli-install-preserves-unrelated-and-unowned-state.requirement.spec-report.md>) *(Requirements)*
+- [Install observations follow committed fresh skill acquisitions](<requirements/cli-install-installed-skills-follow-settlement.requirement.spec-report.md>) *(Requirements)*
+- [Install preview describes the plan without changing any state](<requirements/cli-install-preview-is-pure.requirement.spec-report.md>) *(Requirements)*
+- [Install realizes the extension for every configured agent](<requirements/cli-install-realizes-for-every-configured-agent.requirement.spec-report.md>) *(Requirements)*
+- [Install records the accepted resolution in the lockfile](<requirements/cli-install-records-accepted-resolution.requirement.spec-report.md>) *(Requirements)*
+- [Install records the extension as directly desired workspace configuration](<requirements/cli-install-records-direct-intent.requirement.spec-report.md>) *(Requirements)*
+- [Install rejects a source it cannot install without changing the workspace](<requirements/cli-install-non-installable-sources-do-not-mutate.requirement.spec-report.md>) *(Requirements)*
+- [Installability](<quality/installability/installability.quality-attribute.spec-report.md>) *(Quality attributes)*
+- [Installation channels deliver one verified executable per version and target](<requirements/system-installability-channels-share-the-verified-executable.requirement.spec-report.md>) *(Requirements)*
+- [Installation requires an explicit source](<requirements/cli-install-requires-explicit-source.requirement.spec-report.md>) *(Requirements)*
+- [Installation selects the requested extensions from what a source offers](<requirements/cli-install-selects-requested-source-extensions.requirement.spec-report.md>) *(Requirements)*
+- [Installed extensions, coding agents, and instruction files stay in the selected scope](<requirements/cli-installed-state-stays-in-selected-scope.requirement.spec-report.md>) *(Requirements)*
+- [Installer availability gates upgrade mutation](<requirements/cli-upgrade-installer-availability-gates-mutation.requirement.spec-report.md>) *(Requirements)*
+- [Installer-owned version probes disable telemetry only in their children](<requirements/system-installability-native-installers-probe-without-telemetry.requirement.spec-report.md>) *(Requirements)*
+- [Installing an accepted identity from another authority is an approved source switch](<requirements/cli-install-source-switches-are-previewed-and-atomic.requirement.spec-report.md>) *(Requirements)*
+- [Installing an extension places its source content in the workspace](<requirements/cli-install-materializes-canonical-content.requirement.spec-report.md>) *(Requirements)*
+- [Instruction discovery reads each directory once and probes only links](<requirements/workspace-instructions-discovery-cost-follows-directory-count.requirement.spec-report.md>) *(Requirements)*
+- [Instruction management disable preview describes the removals without changing any state](<requirements/cli-instructions-disable-preview-is-pure.requirement.spec-report.md>) *(Requirements)*
+- [Instruction management enable preview describes the aliases without changing any state](<requirements/cli-instructions-enable-preview-is-pure.requirement.spec-report.md>) *(Requirements)*
+- [Instruction projections remain within their observed native authority](<requirements/workspace-instructions-respects-native-authority-and-observation.requirement.spec-report.md>) *(Requirements)*
+- [Instruction region adoption preview leaves both scopes unchanged](<requirements/cli-instructions-adopt-preview-is-pure.requirement.spec-report.md>) *(Requirements)*
+- [Instruction region adoption records the planned region as current](<requirements/cli-instructions-adopt-records-current-projection.requirement.spec-report.md>) *(Requirements)*
+- [Instruction-file status is inspected without changing workspace state](<requirements/cli-instructions-status-reports-without-changing-state.requirement.spec-report.md>) *(Requirements)*
+- [Integrity](<quality/integrity/integrity.quality-attribute.spec-report.md>) *(Quality attributes)*
+- [Interactions retain their context and outcome](<requirements/cli-interactions-retain-context-and-disposition.requirement.spec-report.md>) *(Requirements)*
+- [Interactive sign-in chooses the device code where no browser can open](<requirements/cli-login-chooses-device-code-where-no-browser-can-open.requirement.spec-report.md>) *(Requirements)*
+- [Interruption recovery preserves the classified invocation](<requirements/cli-interruption-recovery-preserves-invocation.requirement.spec-report.md>) *(Requirements)*
+- [Invalid query filters fail validation](<requirements/cli-knowledge-concepts-query-rejects-invalid-filters.requirement.spec-report.md>) *(Requirements)*
+- [Invalid search expressions fail validation](<requirements/cli-knowledge-concepts-query-rejects-invalid-query.requirement.spec-report.md>) *(Requirements)*
+- [Invalid workspace settings or lockfiles block workspace operations](<requirements/cli-invalid-workspace-state-gates-operations.requirement.spec-report.md>) *(Requirements)*
+- [Inventory reports as leftover exactly the installed extensions desired state no longer reaches](<requirements/workspace-inventory-leftover-follows-desired-state-reachability.requirement.spec-report.md>) *(Requirements)*
+- [Keep one accepted source for each decision](<rules/keep-one-accepted-source-for-each-decision.rule.spec-report.md>) *(Rules)*
+- [Keep the development toolchain compatible with published packages](<rules/keep-the-development-toolchain-compatible-with-published-packages.rule.spec-report.md>) *(Rules)*
+- [Knowledge bundle creation preview describes the scaffold without creating any state](<requirements/cli-knowledge-new-preview-is-pure.requirement.spec-report.md>) *(Requirements)*
+- [Knowledge diagnostics separate OKF conformance from profile and safety checks](<requirements/knowledge-inspection-diagnostics-name-their-rule-set.requirement.spec-report.md>) *(Requirements)*
+- [Knowledge inventory counts every inspected document from current source](<requirements/cli-knowledge-list-reports-bundle-inspection.requirement.spec-report.md>) *(Requirements)*
+- [Knowledge lint reports source findings without changing content](<requirements/cli-knowledge-lint-reports-validation-without-mutation.requirement.spec-report.md>) *(Requirements)*
+- [Knowledge list explains instruction entry inclusion](<requirements/cli-knowledge-list-explains-instruction-entry-inclusion.requirement.spec-report.md>) *(Requirements)*
+- [Knowledge relative links require compatible native instruction bases](<requirements/workspace-knowledge-relative-links-require-compatible-native-bases.requirement.spec-report.md>) *(Requirements)*
+- [Knowledge schema](<components/axm-cli/axm-cli.component.sources.md#knowledge-schema>) *(AXM CLI)*
+- [Large workspace discovery respects the Registry request contract](<requirements/registry-client-discovery-respects-request-limits.requirement.spec-report.md>) *(Requirements)*
+- [Latest selects a complete immutable release](<requirements/system-distribution-latest-selects-complete-release.requirement.spec-report.md>) *(Requirements)*
+- [Latest upgrade uses the production release distribution](<requirements/cli-upgrade-latest-uses-production-distribution.requirement.spec-report.md>) *(Requirements)*
+- [Lifecycle listings distinguish archival and deprecation and combine them as a union](<requirements/cli-list-filters-registry-lifecycle.requirement.spec-report.md>) *(Requirements)*
+- [Limit the consequences of delegation](<jobs/limit-the-consequences-of-delegation.job.spec-report.md>) *(Jobs)*
+- [Lint distinguishes AXM-owned residue from genuinely undeclared agents](<requirements/cli-lint-distinguishes-owned-residue-from-undeclared-agents.requirement.spec-report.md>) *(Requirements)*
+- [Lint distinguishes exposed official guidance from declared compatibility](<requirements/cli-lint-reports-exposed-official-skill-freshness.requirement.spec-report.md>) *(Requirements)*
+- [Lint fails a normal run on errors and a strict run on warnings as well](<requirements/cli-lint-normal-and-strict-runs-fail-by-severity.requirement.spec-report.md>) *(Requirements)*
+- [Lint findings identify the violated invariant and affected subject as facts](<requirements/cli-lint-findings-name-the-violated-invariant.requirement.spec-report.md>) *(Requirements)*
+- [Lint fix preview describes offline normalization without applying it](<requirements/cli-lint-preview-is-pure.requirement.spec-report.md>) *(Requirements)*
+- [Lint fix requires known ownership and unambiguous content](<requirements/cli-lint-fix-repairs-only-determined-state.requirement.spec-report.md>) *(Requirements)*
+- [Lint holds a declared official AXM skill to compatibility](<requirements/cli-lint-declared-official-skill-must-be-compatible.requirement.spec-report.md>) *(Requirements)*
+- [Lint observes only the selected filesystem view](<requirements/cli-lint-observes-selected-filesystem-view.requirement.spec-report.md>) *(Requirements)*
+- [Lint preserves workspace files whether the run succeeds or fails](<requirements/cli-lint-reports-facts-without-mutation.requirement.spec-report.md>) *(Requirements)*
+- [Lint reports a folder without workspace settings instead of refusing to run](<requirements/cli-lint-reports-missing-settings-as-finding.requirement.spec-report.md>) *(Requirements)*
+- [Lint reports agent content in a project folder without workspace settings](<requirements/cli-lint-reports-agent-content-without-settings.requirement.spec-report.md>) *(Requirements)*
+- [Lint reports an undeclared official AXM skill as informational](<requirements/cli-lint-undeclared-official-skill-is-informational.requirement.spec-report.md>) *(Requirements)*
+- [Lint reports authored extensions that are not declared](<requirements/cli-lint-reports-undeclared-authored-extensions.requirement.spec-report.md>) *(Requirements)*
+- [Lint reports AXM-owned user-scope agent outputs when user settings are unreadable](<requirements/cli-lint-reports-user-outputs-without-settings.requirement.spec-report.md>) *(Requirements)*
+- [Lint reports edited projections and AXM fences it does not manage](<requirements/cli-lint-reports-modified-projections-and-unknown-fences.requirement.spec-report.md>) *(Requirements)*
+- [Lint reports installed extensions that are not configured](<requirements/cli-lint-reports-installed-but-not-configured.requirement.spec-report.md>) *(Requirements)*
+- [Lint reports project agent outputs that share a name with a user-scope output](<requirements/cli-lint-reports-project-outputs-shadowed-by-user-scope.requirement.spec-report.md>) *(Requirements)*
+- [Lint reports unrecognized install root entries](<requirements/cli-lint-reports-unrecognized-install-root-entries.requirement.spec-report.md>) *(Requirements)*
+- [List classifies content desired state does not explain](<requirements/cli-list-classifies-unexplained-content.requirement.spec-report.md>) *(Requirements)*
+- [List rejects incompatible remote filters](<requirements/cli-list-rejects-incompatible-filters.requirement.spec-report.md>) *(Requirements)*
+- [List reports incomplete Registry assessment](<requirements/cli-list-reports-incomplete-assessment.requirement.spec-report.md>) *(Requirements)*
+- [List reports the current inventory across extension types](<requirements/cli-list-reports-the-cross-type-inventory.requirement.spec-report.md>) *(Requirements)*
+- [Local check evidence follows package and contributor authority](<requirements/cli-check-local-evidence-matches-authority.requirement.spec-report.md>) *(Requirements)*
+- [Local check requires one explicit local selection](<requirements/cli-check-selection-is-explicit.requirement.spec-report.md>) *(Requirements)*
+- [Local checks and inspection identify inline MCP connections](<requirements/cli-check-inline-connection-evidence.requirement.spec-report.md>) *(Requirements)*
+- [Local checks assess exactly the requested categories](<requirements/cli-check-selects-explicit-assessments.requirement.spec-report.md>) *(Requirements)*
+- [Local checks observe selected state without acquisition, repair or runtime execution](<requirements/cli-check-is-local-and-read-only.requirement.spec-report.md>) *(Requirements)*
+- [Local exporter failures cannot change the command outcome](<requirements/cli-local-tracing-preserves-outcomes.requirement.spec-report.md>) *(Requirements)*
+- [Local inspection distinguishes desired routes, shared consumers, and accepted records](<requirements/cli-show-explains-independent-retention.requirement.spec-report.md>) *(Requirements)*
+- [Local inspection preserves each exact request and deduplicates subjects](<requirements/cli-show-preserves-request-outcomes.requirement.spec-report.md>) *(Requirements)*
+- [Local inspection requires one exact selection mode](<requirements/cli-show-selection-is-explicit.requirement.spec-report.md>) *(Requirements)*
+- [Local inventories can run before setup](<requirements/cli-inventories-can-run-before-setup.requirement.spec-report.md>) *(Requirements)*
+- [Local lint does not consult the Registry](<requirements/cli-lint-local-inspection-requires-no-registry.requirement.spec-report.md>) *(Requirements)*
+- [Local lint honors configured rule severities](<requirements/cli-lint-honors-configured-rule-severities.requirement.spec-report.md>) *(Requirements)*
+- [Local materialization assessment does not acquire missing content](<requirements/cli-check-local-materialization-does-not-acquire.requirement.spec-report.md>) *(Requirements)*
+- [Local plugin marketplace members retain their dialect's selection rules](<requirements/skills-acquisition-plugin-marketplaces-select-local-members.requirement.spec-report.md>) *(Requirements)*
+- [Local publication coordinates owners and releases cancelled waits](<requirements/registry-local-publication-coordinates-owners.requirement.spec-report.md>) *(Requirements)*
+- [Local registry network profiles are explicit and isolated](<requirements/tooling-registry-network-profiles.requirement.spec-report.md>) *(Requirements)*
+- [Local Registry storage failures remain failures](<requirements/registry-local-storage-failures-remain-failures.requirement.spec-report.md>) *(Requirements)*
+- [Local trace receipts identify the exact invocation](<requirements/cli-local-tracing-identifies-invocations.requirement.spec-report.md>) *(Requirements)*
+- [Local traces identify the dispatched command without its private operands](<requirements/cli-local-tracing-identifies-commands.requirement.spec-report.md>) *(Requirements)*
+- [Local traces nest actual work under its operation](<requirements/cli-local-tracing-describes-operation-work.requirement.spec-report.md>) *(Requirements)*
+- [Local tracing requires explicit activation and excludes private inputs](<requirements/cli-local-tracing-stays-local-and-private.requirement.spec-report.md>) *(Requirements)*
+- [Locally named MCP install requests are validated before any workspace change](<requirements/cli-mcps-install-local-name-requests-are-validated-before-any-change.requirement.spec-report.md>) *(Requirements)*
+- [Lock export describes accepted external resolutions without enrichment](<requirements/workspace-lock-export-accepted-resolutions.requirement.spec-report.md>) *(Requirements)*
+- [Lockfile snapshots name immutable objects and canonical archive digests](<requirements/workspace-lockfile-requires-immutable-identifiers.requirement.spec-report.md>) *(Requirements)*
+- [Lockfile writes preserve tool-owned TOML values and their kinds](<requirements/workspace-lockfile-preserves-tool-values.requirement.spec-report.md>) *(Requirements)*
+- [Logical exact-content admission retains independent outcomes across bounded exchanges](<requirements/registry-client-batches-exact-content-admission.requirement.spec-report.md>) *(Requirements)*
+- [Login preapproval starts a new sign-in over a valid session in every mode](<requirements/cli-login-preapproval-requests-new-sign-in.requirement.spec-report.md>) *(Requirements)*
+- [Login replaces a stored session only when the Registry rejects it](<requirements/cli-login-only-a-rejected-session-starts-a-new-sign-in.requirement.spec-report.md>) *(Requirements)*
+- [Login settles and drains progress before delivering its terminal result](<requirements/cli-login-settles-before-terminal-result.requirement.spec-report.md>) *(Requirements)*
+- [Mac installations share native credentials and respect access failures](<requirements/cli-credentials-native-keychain-packaging.requirement.spec-report.md>) *(Requirements)*
+- [Machine error events use shared error codes and explicit interruption signals](<requirements/cli-machine-errors-use-declared-codes.requirement.spec-report.md>) *(Requirements)*
+- [Machine install output is one complete schema-backed plan document](<requirements/cli-install-machine-result-is-schema-backed.requirement.spec-report.md>) *(Requirements)*
+- [Machine lint output carries facts and no advice](<requirements/cli-lint-machine-findings-carry-only-facts.requirement.spec-report.md>) *(Requirements)*
+- [Machine output reports missing input or approval without prompting](<requirements/cli-machine-mode-never-prompts.requirement.spec-report.md>) *(Requirements)*
+- [Machine output schema](<components/axm-cli/axm-cli.component.sources.md#machine-output-schema>) *(AXM CLI)*
+- [Machine progress events are the published lifecycle events, in order, before the result](<requirements/cli-machine-progress-events-follow-the-lifecycle-schema.requirement.spec-report.md>) *(Requirements)*
+- [Machine topic help identifies text and structured JSON schemas](<requirements/cli-help-topics-identify-content-kind.requirement.spec-report.md>) *(Requirements)*
+- [Machine upgrade emits one complete assessment](<requirements/cli-upgrade-machine-result-is-upgrade-assessment.requirement.spec-report.md>) *(Requirements)*
+- [Machine version output identifies the manifest and before and after versions](<requirements/cli-version-machine-result-identifies-manifest-change.requirement.spec-report.md>) *(Requirements)*
+- [Maintainability](<quality/maintainability/maintainability.quality-attribute.spec-report.md>) *(Quality attributes)*
+- [Make an agent capable of applying my expertise](<jobs/make-an-agent-capable-of-applying-my-expertise.job.spec-report.md>) *(Jobs)*
+- [Malformed region fences block reconciliation](<requirements/cli-invalid-ownership-markers-block-reconciliation.requirement.spec-report.md>) *(Requirements)*
+- [Management handoff transfers only verified selected installations](<requirements/cli-skills-handoff-preserves-selected-ownership.requirement.spec-report.md>) *(Requirements)*
+- [MCP adoption and extension import have separate command grammars](<requirements/cli-mcps-adoption-and-import-are-distinct.requirement.spec-report.md>) *(Requirements)*
+- [MCP adoption preview describes the change without changing workspace state](<requirements/cli-mcps-adopt-preview-is-pure.requirement.spec-report.md>) *(Requirements)*
+- [MCP availability preserves every destination and unresolved native support](<requirements/workspace-mcps-native-availability-keeps-unverified-destinations.requirement.spec-report.md>) *(Requirements)*
+- [MCP bindings honor the selected distribution's input semantics](<requirements/cli-mcps-selected-distribution-inputs-follow-registry-semantics.requirement.spec-report.md>) *(Requirements)*
+- [MCP connections preserve explicit invocation meaning](<requirements/cli-mcps-connection-preserves-runtime-meaning.requirement.spec-report.md>) *(Requirements)*
+- [MCP connections reach every configured agent that can represent them](<requirements/cli-mcps-projects-to-every-configured-agent.requirement.spec-report.md>) *(Requirements)*
+- [MCP credentials remain owned by the native host](<requirements/cli-mcps-credentials-remain-host-owned.requirement.spec-report.md>) *(Requirements)*
+- [MCP distribution and binding inputs belong to MCP installation](<requirements/cli-install-mcp-inputs-belong-to-typed-route.requirement.spec-report.md>) *(Requirements)*
+- [MCP entries declare an explicit connection or a sourced distribution](<requirements/cli-mcps-entries-declare-exactly-one-transport.requirement.spec-report.md>) *(Requirements)*
+- [MCP import conversion preview describes the change without changing workspace state](<requirements/cli-mcps-import-preview-is-pure.requirement.spec-report.md>) *(Requirements)*
+- [MCP inspection is passive and distinguishes runtime evidence](<requirements/cli-mcps-inspection-does-not-execute-or-claim-runtime-health.requirement.spec-report.md>) *(Requirements)*
+- [MCP Registry server details](<axm.system.sources.md#mcp-registry-server-details>) *(AXM)*
+- [Mcp schema](<components/axm-cli/axm-cli.component.sources.md#mcp-schema>) *(AXM CLI)*
+- [MCP source distribution choice is explicit and stable](<requirements/cli-mcps-source-distribution-selection-is-stable.requirement.spec-report.md>) *(Requirements)*
+- [MCP withdrawal groups physical consumers before any native mutation](<requirements/workspace-mcps-removes-shared-native-containers-once.requirement.spec-report.md>) *(Requirements)*
+- [Migrate replaces or removes a deprecated installed extension](<requirements/cli-migrate-acts-on-deprecation.requirement.spec-report.md>) *(Requirements)*
+- [Migration preview preserves the workspace](<requirements/cli-migrate-preview-is-pure.requirement.spec-report.md>) *(Requirements)*
+- [Minimum release-age decisions state their outcome and recovery](<requirements/cli-withheld-releases-name-recovery-from-the-emitting-command.requirement.spec-report.md>) *(Requirements)*
+- [Native artifact cleanup retires only proven empty created parents](<requirements/workspace-locations-withdraws-native-artifact-parents.requirement.spec-report.md>) *(Requirements)*
+- [Native configuration readers remain distinct from AXM writer support](<requirements/agents-catalog-native-config-readers-are-independent.requirement.spec-report.md>) *(Requirements)*
+- [Native documents share complete evidence with explicit availability applicability](<requirements/workspace-native-documents-share-complete-evidence.requirement.spec-report.md>) *(Requirements)*
+- [Native Hook capability claims belong to a single event and invocation mechanism](<requirements/agents-catalog-qualifies-native-hook-events.requirement.spec-report.md>) *(Requirements)*
+- [Native Hook changes preserve existing instruction routing state](<requirements/workspace-instructions-native-only-hooks-preserve-routing.requirement.spec-report.md>) *(Requirements)*
+- [Native Hook declarations select canonical script registrations](<requirements/workspace-hooks-native-writes-preserve-scoped-authority.requirement.spec-report.md>) *(Requirements)*
+- [Native Hook export preserves a self-contained implementation without private configuration](<requirements/cli-hooks-export-creates-safe-native-bundle.requirement.spec-report.md>) *(Requirements)*
+- [Native Hook export preview changes no state](<requirements/cli-hooks-export-preview-is-pure.requirement.spec-report.md>) *(Requirements)*
+- [Native Hook import preserves its source and creates an inactive extension](<requirements/cli-hooks-import-preserves-native-source.requirement.spec-report.md>) *(Requirements)*
+- [Native Hook import preview changes no state](<requirements/cli-hooks-import-preview-is-pure.requirement.spec-report.md>) *(Requirements)*
+- [Native imports create workspace extensions without changing original content](<requirements/cli-native-imports-preserve-content-and-source.requirement.spec-report.md>) *(Requirements)*
+- [Native insertion receipts preserve exact baselines and expire on foreign changes](<requirements/workspace-locations-native-insertions-retire-only-proven-containers.requirement.spec-report.md>) *(Requirements)*
+- [Native installers explain how to invoke the installed executable](<requirements/system-installability-native-installers-explain-shell-access.requirement.spec-report.md>) *(Requirements)*
+- [Native installers refuse a malformed checksum manifest](<requirements/system-installability-native-installers-refuse-malformed-checksum-manifests.requirement.spec-report.md>) *(Requirements)*
+- [Native installers retry failed release downloads](<requirements/system-installability-native-installers-retry-release-downloads.requirement.spec-report.md>) *(Requirements)*
+- [Native installers use the selected destination directory](<requirements/system-installability-native-installers-use-selected-directory.requirement.spec-report.md>) *(Requirements)*
+- [Native location observations distinguish policy and reader evidence](<requirements/workspace-native-locations-reports-independent-policy-and-readers.requirement.spec-report.md>) *(Requirements)*
+- [Native MCP adoption preserves or refuses every invocation field](<requirements/cli-mcps-adopt-preserves-or-refuses-native-semantics.requirement.spec-report.md>) *(Requirements)*
+- [Native MCP projection refuses semantic loss](<requirements/cli-mcps-projection-refuses-semantic-loss.requirement.spec-report.md>) *(Requirements)*
+- [Native path inspection avoids unrelated ancestor entries](<requirements/workspace-locations-resolution-cost-follows-path-depth.requirement.spec-report.md>) *(Requirements)*
+- [Native readers resolve only explicit scoped locations](<requirements/workspace-native-locations-resolves-declared-scope-and-captured-inputs.requirement.spec-report.md>) *(Requirements)*
+- [Native Rule and Knowledge regions follow the planned instruction target](<requirements/workspace-projections-native-regions-follow-planned-target.requirement.spec-report.md>) *(Requirements)*
+- [Native subagent imports preserve source identity and authored slot ownership](<requirements/cli-subagents-import-preserves-native-implementation-authority.requirement.spec-report.md>) *(Requirements)*
+- [New extensions start at one initial version](<requirements/cli-new-extensions-start-at-one-initial-version.requirement.spec-report.md>) *(Requirements)*
+- [New instruction routing leaves bounded removable scaffolding](<requirements/workspace-instructions-withdraws-new-containers-exactly.requirement.spec-report.md>) *(Requirements)*
+- [New MCP server preview describes the scaffold without changing any state](<requirements/cli-mcps-new-preview-is-pure.requirement.spec-report.md>) *(Requirements)*
+- [New-account sign-in opens account creation](<requirements/cli-login-new-account-opens-account-creation.requirement.spec-report.md>) *(Requirements)*
+- [No command is reachable through an alias route](<requirements/cli-commands-have-no-alias-routes.requirement.spec-report.md>) *(Requirements)*
+- [Observability](<quality/observability/observability.quality-attribute.spec-report.md>) *(Quality attributes)*
+- [Offline discovery publishes complete stdout schemas for every supported contract](<requirements/cli-machine-output-publishes-route-result-schemas.requirement.spec-report.md>) *(Requirements)*
+- [Offline invocations prohibit network activity](<requirements/cli-network-offline-prohibits-network.requirement.spec-report.md>) *(Requirements)*
+- [Older unpublished versions require explicit backfill](<requirements/cli-publish-older-unpublished-versions-require-backfill.requirement.spec-report.md>) *(Requirements)*
+- [One automated workflow publishes releases](<requirements/system-process-releases-publish-through-canonical-workflow.requirement.spec-report.md>) *(Requirements)*
+- [One candidate has a finite source acquisition queue](<requirements/workspace-acquisition-queue-is-bounded.requirement.spec-report.md>) *(Requirements)*
+- [One effective constraint decides the version of every desired extension](<requirements/workspace-desired-state-effective-constraint-has-one-owner.requirement.spec-report.md>) *(Requirements)*
+- [One failed publish preflight blocks the whole selection](<requirements/cli-publish-preflight-blocks-the-whole-selection.requirement.spec-report.md>) *(Requirements)*
+- [One query route accepts text and filters](<requirements/cli-knowledge-concepts-query-uses-one-text-and-filter-route.requirement.spec-report.md>) *(Requirements)*
+- [One registry MCP source supports multiple independently named local connections](<requirements/cli-mcps-install-local-connection-names-share-source-resolution.requirement.spec-report.md>) *(Requirements)*
+- [Only Registry work and authentication require credentials](<requirements/cli-credentials-access-follows-work.requirement.spec-report.md>) *(Requirements)*
+- [Operational safety](<quality/operational-safety/operational-safety.quality-attribute.spec-report.md>) *(Quality attributes)*
+- [Ordinary listings report local state without registry assessment](<requirements/cli-list-ordinary-inventory-is-local.requirement.spec-report.md>) *(Requirements)*
+- [Output writes await delivery acknowledgement](<requirements/cli-output-writes-await-acknowledgement.requirement.spec-report.md>) *(Requirements)*
+- [Override flags bypass only the one policy they name](<requirements/cli-force-bypasses-only-named-policies.requirement.spec-report.md>) *(Requirements)*
+- [Owner input that differs only by whitespace or letter case normalizes to the canonical handle](<requirements/extension-identity-owner-input-normalizes-to-the-canonical-handle.requirement.spec-report.md>) *(Requirements)*
+- [Pack add preview describes the dependency without changing any state](<requirements/cli-packs-add-preview-is-pure.requirement.spec-report.md>) *(Requirements)*
+- [Pack add selects the requested members without confusing shared names](<requirements/cli-packs-add-selects-members-without-ambiguity.requirement.spec-report.md>) *(Requirements)*
+- [Pack and MCP installs use the shared source grammar](<requirements/install-pack-and-mcp-use-shared-source-resolution.requirement.spec-report.md>) *(Requirements)*
+- [Pack authority switches are atomic member-diffed reinstalls](<requirements/cli-install-pack-source-switches-are-member-diffed.requirement.spec-report.md>) *(Requirements)*
+- [Pack changes distinguish membership edits, extension removals and retained extensions](<requirements/cli-pack-operations-name-affected-members.requirement.spec-report.md>) *(Requirements)*
+- [Pack creation preview describes the scaffold without creating any state](<requirements/cli-packs-new-preview-is-pure.requirement.spec-report.md>) *(Requirements)*
+- [Pack dependency inclusion adds only workspace-authored members](<requirements/cli-publish-dependency-inclusion-adds-only-authored-pack-members.requirement.spec-report.md>) *(Requirements)*
+- [Pack document reuse preserves ownership and phase lifetime](<requirements/workspace-workspace-state-pack-observations-are-phase-scoped.requirement.spec-report.md>) *(Requirements)*
+- [Pack inspection refuses identity mismatches and preserves incomplete local facts](<requirements/cli-packs-show-rejects-mismatched-and-unavailable-packs.requirement.spec-report.md>) *(Requirements)*
+- [Pack inspection reports declared members and observed state](<requirements/cli-packs-show-reports-authored-membership-and-observed-state.requirement.spec-report.md>) *(Requirements)*
+- [Pack projection refusals retain the instruction recovery](<requirements/cli-packs-reports-instruction-recovery.requirement.spec-report.md>) *(Requirements)*
+- [Pack remove changes only the selected dependency declarations](<requirements/cli-packs-remove-removes-only-selected-dependencies.requirement.spec-report.md>) *(Requirements)*
+- [Pack remove preview describes the removal without changing any state](<requirements/cli-packs-remove-preview-is-pure.requirement.spec-report.md>) *(Requirements)*
+- [Pack schema](<components/axm-cli/axm-cli.component.sources.md#pack-schema>) *(AXM CLI)*
+- [Pack transitions withdraw the members their target manifest drops](<requirements/cli-install-pack-transitions-withdraw-dropped-members.requirement.spec-report.md>) *(Requirements)*
+- [Pack unpack preview describes the promotions without changing any state](<requirements/cli-packs-unpack-preview-is-pure.requirement.spec-report.md>) *(Requirements)*
+- [Package-manager upgrade success requires observed installation evidence](<requirements/cli-upgrade-verifies-package-manager-upgrades.requirement.spec-report.md>) *(Requirements)*
+- [Parameter help distinguishes names, FQNs, selectors and query defaults](<requirements/cli-help-parameter-grammar-is-explicit.requirement.spec-report.md>) *(Requirements)*
+- [Parameter roles state their supported grammar and effect](<requirements/cli-parameters-roles-match-supported-inputs.requirement.spec-report.md>) *(Requirements)*
+- [Path inspection keeps package boundaries and unowned content explicit](<requirements/cli-show-bounds-path-ownership.requirement.spec-report.md>) *(Requirements)*
+- [Performance](<quality/performance/performance.quality-attribute.spec-report.md>) *(Quality attributes)*
+- [Physical location identity distinguishes an entry from its referent](<requirements/workspace-locations-identity-distinguishes-entry-and-referent.requirement.spec-report.md>) *(Requirements)*
+- [Physical observation reuse preserves isolation and live boundaries](<requirements/workspace-workspace-state-physical-observations-preserve-live-boundaries.requirement.spec-report.md>) *(Requirements)*
+- [Physical overlap never copies extension bytes back into their source](<requirements/workspace-acquisition-refuses-copy-source-overlap.requirement.spec-report.md>) *(Requirements)*
+- [Pinned source layouts retain one complete package at their source address](<requirements/cli-skills-install-retains-pinned-source-packages.requirement.spec-report.md>) *(Requirements)*
+- [Pinned upstream skill layouts complete acquisition and management without conversion](<requirements/cli-skills-install-pinned-upstream-skills-complete-lifecycle.requirement.spec-report.md>) *(Requirements)*
+- [Planning consumers share the executing phase's observations](<requirements/workspace-materialization-planning-observations-use-current-phase.requirement.spec-report.md>) *(Requirements)*
+- [Plugin skill discovery retains package context and declared layout](<requirements/skills-acquisition-plugin-skills-respect-package-layout.requirement.spec-report.md>) *(Requirements)*
+- [Pre-launch contract changes land as one coherent break without compatibility paths](<requirements/system-process-pre-launch-changes-stay-coherent.requirement.spec-report.md>) *(Requirements)*
+- [Prepare a skill](<features/prepare-a-skill.feature.spec-report.md>) *(Features)*
+- [Prepared publication refuses changed bytes or file-selection policy](<requirements/cli-publish-prepared-distribution-is-revalidated.requirement.spec-report.md>) *(Requirements)*
+- [Preview and approval report the proposed changes and their limits](<requirements/cli-operation-review-reports-proposals.requirement.spec-report.md>) *(Requirements)*
+- [Privacy](<quality/privacy/privacy.quality-attribute.spec-report.md>) *(Quality attributes)*
+- [Product activity events represent usable outcomes](<requirements/cli-telemetry-product-activity-events-represent-usable-outcomes.requirement.spec-report.md>) *(Requirements)*
+- [Projection help points to an editable source or to the fork command](<requirements/cli-help-projection-guidance-names-fork-or-source.requirement.spec-report.md>) *(Requirements)*
+- [Public installers install the requested release version](<requirements/system-installability-native-installers-use-requested-version.requirement.spec-report.md>) *(Requirements)*
+- [Public installers pin the latest complete release](<requirements/system-installability-native-installers-pin-latest-release.requirement.spec-report.md>) *(Requirements)*
+- [Public metadata can be viewed without management access](<requirements/cli-view-public-metadata-requires-no-management-access.requirement.spec-report.md>) *(Requirements)*
+- [Publication consumes selection controls without distributing them](<requirements/cli-publish-publication-controls-remain-private.requirement.spec-report.md>) *(Requirements)*
+- [Publication policy distinguishes inherited, empty, and explicit selection](<requirements/extension-contracts-publication-policy-has-explicit-selection-fields.requirement.spec-report.md>) *(Requirements)*
+- [Publication refuses incomplete or unsafe archives](<requirements/cli-publish-archives-satisfy-distribution-contract.requirement.spec-report.md>) *(Requirements)*
+- [Publication reports differing workspace and consumer versions](<requirements/cli-publish-reports-pack-resolution-differences.requirement.spec-report.md>) *(Requirements)*
+- [Publication reports the Registry's lifecycle refusal](<requirements/cli-publish-reports-lifecycle-refusal-reason.requirement.spec-report.md>) *(Requirements)*
+- [Publication requires an existing owner](<requirements/cli-publish-requires-existing-publish-owners.requirement.spec-report.md>) *(Requirements)*
+- [Publication respects workspace pack constraints](<requirements/cli-publish-respects-local-pack-constraints.requirement.spec-report.md>) *(Requirements)*
+- [Publication results distinguish confirmed, failed, blocked, pending and unresolved work](<requirements/cli-publish-outcomes-distinguish-unresolved-uploads.requirement.spec-report.md>) *(Requirements)*
+- [Publication selectors and filters narrow the workspace-authored set](<requirements/cli-publication-selects-matching-authored-extensions.requirement.spec-report.md>) *(Requirements)*
+- [Publication selects files with Git patterns and explicit ordered overrides](<requirements/cli-publish-ignore-patterns-have-declared-path-semantics.requirement.spec-report.md>) *(Requirements)*
+- [Publication sets support bounded catalogs of up to 200 candidates](<requirements/registry-publication-sets-support-bounded-catalogs.requirement.spec-report.md>) *(Requirements)*
+- [Publication uses the explicitly selected Registry](<requirements/cli-publication-uses-explicit-registry-target.requirement.spec-report.md>) *(Requirements)*
+- [Publication-set digests follow versioned conformance vectors](<requirements/registry-publication-set-digests-follow-versioned-vectors.requirement.spec-report.md>) *(Requirements)*
+- [Publish an authored revision](<features/publish-an-authored-revision.feature.spec-report.md>) *(Features)*
+- [Publish preview reports the admitted publication set without distributing anything](<requirements/cli-publish-preview-is-pure.requirement.spec-report.md>) *(Requirements)*
+- [Publish reports the Git reason when source state cannot be assessed](<requirements/cli-publish-reports-git-reason-when-source-assessment-fails.requirement.spec-report.md>) *(Requirements)*
+- [Publish requires explicit acceptance when archive content differs from Git HEAD](<requirements/cli-publish-requires-explicit-acceptance-for-non-head-source.requirement.spec-report.md>) *(Requirements)*
+- [Publish warns when the package changelog does not cover the version](<requirements/cli-publish-warns-when-the-changelog-misses-the-version.requirement.spec-report.md>) *(Requirements)*
+- [Published Hook inspection reports exact version facts and prospective native outcomes](<requirements/cli-view-reports-published-native-hook-facts.requirement.spec-report.md>) *(Requirements)*
+- [Publishing is a write the publisher makes as themselves](<requirements/cli-publish-requires-a-signed-in-person.requirement.spec-report.md>) *(Requirements)*
+- [Publishing preserves established extension visibility](<requirements/cli-publish-preserves-established-visibility.requirement.spec-report.md>) *(Requirements)*
+- [Query and search accept the published result limits](<requirements/cli-knowledge-concepts-enforces-published-result-limits.requirement.spec-report.md>) *(Requirements)*
+- [Query evidence respects requested bounds](<requirements/cli-knowledge-concepts-query-bounds-concept-evidence.requirement.spec-report.md>) *(Requirements)*
+- [Query filters jointly select matching concepts](<requirements/cli-knowledge-concepts-query-combines-typed-filters.requirement.spec-report.md>) *(Requirements)*
+- [Query passage bounds follow the published discovery limits](<requirements/cli-knowledge-concepts-query-enforces-published-query-bounds.requirement.spec-report.md>) *(Requirements)*
+- [Quiet machine output preserves results and diagnostics](<requirements/cli-quiet-preserves-machine-diagnostics.requirement.spec-report.md>) *(Requirements)*
+- [Quiet output keeps the facts needed to act](<requirements/cli-quiet-keeps-actionable-results.requirement.spec-report.md>) *(Requirements)*
+- [Quiet takes precedence over debug and verbose diagnostics](<requirements/cli-diagnostic-controls-select-the-requested-detail.requirement.spec-report.md>) *(Requirements)*
+- [Read reuse is bounded by the owning workspace phase](<requirements/workspace-workspace-state-read-phases-have-bounded-lifetimes.requirement.spec-report.md>) *(Requirements)*
+- [Reconcile a workspace](<features/reconcile-a-workspace.feature.spec-report.md>) *(Features)*
+- [Recovery commands preserve classified arguments when applying workspace scope](<requirements/cli-recovery-commands-preserve-classified-arguments.requirement.spec-report.md>) *(Requirements)*
+- [Region fences carry only a name and count only at the top level](<requirements/workspace-projections-fences-are-name-only-and-top-level.requirement.spec-report.md>) *(Requirements)*
 - [Registry Access](<components/registry-access/registry-access.component.spec-report.md>) *(Components)*
 - [Registry Client](<components/registry-client/registry-client.component.spec-report.md>) *(Components)*
+- [Registry exposure requires current exact content eligibility](<requirements/workspace-recheck-registry-exposure.requirement.spec-report.md>) *(Requirements)*
+- [Registry HTTP operations](<components/registry-client/registry-client.component.sources.md#registry-http-operations>) *(Registry Client)*
+- [Registry management preserves authentication failures without reporting success](<requirements/cli-registry-management-preserves-authentication-failures.requirement.spec-report.md>) *(Requirements)*
+- [Registry mutations report one acknowledged transition contract](<requirements/cli-registry-mutations-share-transition-contract.requirement.spec-report.md>) *(Requirements)*
 - [Registry Protocol](<components/registry-protocol/registry-protocol.component.spec-report.md>) *(Components)*
+- [Reinstall observations follow committed fresh skill acquisitions](<requirements/cli-update-reinstalled-skills-follow-settlement.requirement.spec-report.md>) *(Requirements)*
+- [Related concepts follow authored links with evidence](<requirements/cli-knowledge-concepts-related-traverses-authored-links.requirement.spec-report.md>) *(Requirements)*
+- [Related traversal validates its depth limit](<requirements/cli-knowledge-concepts-related-enforces-published-depth-bounds.requirement.spec-report.md>) *(Requirements)*
+- [Relative paths start in the selected directory](<requirements/cli-relative-paths-start-in-selected-directory.requirement.spec-report.md>) *(Requirements)*
+- [Release automation uses only public distribution boundaries](<requirements/system-process-release-path-uses-only-public-hosts-and-credentials.requirement.spec-report.md>) *(Requirements)*
+- [Release cohort includes public site content](<requirements/system-process-release-cohort-includes-site-content.requirement.spec-report.md>) *(Requirements)*
+- [Release preparation produces an exact reviewable candidate](<requirements/system-process-release-preparation-produces-reviewable-candidate.requirement.spec-report.md>) *(Requirements)*
+- [Release previews preserve the canonical candidate](<requirements/system-process-release-preview-preserves-canonical-candidate.requirement.spec-report.md>) *(Requirements)*
+- [Release publication preserves newer distribution versions](<requirements/system-process-release-publication-preserves-newer-versions.requirement.spec-report.md>) *(Requirements)*
+- [Release reruns reuse only identical published content](<requirements/system-process-release-publication-reuses-identical-content.requirement.spec-report.md>) *(Requirements)*
+- [Release results distinguish distribution and verification state](<requirements/system-process-release-workflow-reports-publication-state.requirement.spec-report.md>) *(Requirements)*
+- [Release verification keeps presence, identity and archive evidence independent](<requirements/cli-verify-evidence-levels-are-independent.requirement.spec-report.md>) *(Requirements)*
+- [Release verification passes only on complete satisfied evidence](<requirements/cli-verify-verdict-requires-complete-evidence.requirement.spec-report.md>) *(Requirements)*
+- [Release verification reads the Registry without changing any state](<requirements/cli-verify-is-read-only.requirement.spec-report.md>) *(Requirements)*
+- [Reliability](<quality/reliability/reliability.quality-attribute.spec-report.md>) *(Quality attributes)*
+- [Removing a coding agent never removes agent-native content without AXM ownership proof](<requirements/cli-agents-remove-preserves-unowned-agent-content.requirement.spec-report.md>) *(Requirements)*
+- [Removing a coding agent retires it together with the outputs only it reached](<requirements/cli-agents-remove-removes-membership-and-owned-outputs.requirement.spec-report.md>) *(Requirements)*
+- [Repeat installs reuse accepted content and preserve conflicting copies](<requirements/cli-install-reinstall-is-idempotent.requirement.spec-report.md>) *(Requirements)*
+- [Repeated initialization preserves the existing workspace](<requirements/cli-setup-rerun-preserves-existing-configuration.requirement.spec-report.md>) *(Requirements)*
+- [Repeated sign-in preserves pending authorization](<requirements/cli-login-reuses-pending-authorization.requirement.spec-report.md>) *(Requirements)*
+- [Repeating an inline MCP connection addition is a successful no-op](<requirements/cli-mcps-inline-lifecycle-is-idempotent.requirement.spec-report.md>) *(Requirements)*
+- [Repository-authored content and history reference no private coordination context](<requirements/system-process-public-artifacts-protect-private-context.requirement.spec-report.md>) *(Requirements)*
+- [Reproduce a working setup](<jobs/reproduce-a-working-setup.job.spec-report.md>) *(Jobs)*
+- [Resolution metadata keeps batch evidence complete and attributable](<requirements/registry-resolution-metadata-preserves-batch-evidence.requirement.spec-report.md>) *(Requirements)*
+- [Resolution withholds a release that has not aged, unless it has an exception](<requirements/source-resolution-minimum-release-age-withholds-unaged-releases.requirement.spec-report.md>) *(Requirements)*
+- [Result, lifecycle and exit preserve one completion decision](<requirements/cli-results-share-one-completion.requirement.spec-report.md>) *(Requirements)*
+- [Retained package source addresses preserve exclusive ownership](<requirements/cli-extensions-install-refuses-overlapping-package-addresses.requirement.spec-report.md>) *(Requirements)*
+- [Review and install extensions](<features/review-and-install-extensions.feature.spec-report.md>) *(Features)*
+- [Review deprecated extensions together during update or migration](<requirements/cli-migrate-review-deprecated-extensions.requirement.spec-report.md>) *(Requirements)*
+- [Reviewers can judge two real transfers before learning their order](<requirements/tooling-terminal-lab-blind-transfers.requirement.spec-report.md>) *(Requirements)*
+- [Root activation names an unversioned extension identity](<requirements/cli-root-activation-accepts-unversioned-fqns.requirement.spec-report.md>) *(Requirements)*
+- [Root install and the type command express the same durable intent](<requirements/cli-install-forms-express-same-intent.requirement.spec-report.md>) *(Requirements)*
+- [Root uninstall requires an unversioned extension identity](<requirements/cli-uninstall-rejects-versioned-root-targets.requirement.spec-report.md>) *(Requirements)*
+- [Rule creation preview describes the scaffold without creating any state](<requirements/cli-rules-new-preview-is-pure.requirement.spec-report.md>) *(Requirements)*
+- [Rule schema](<components/axm-cli/axm-cli.component.sources.md#rule-schema>) *(AXM CLI)*
+- [Runtime directory proof survives distinct admitted commands](<requirements/workspace-settlement-runtime-directories-retire-after-withdrawal.requirement.spec-report.md>) *(Requirements)*
+- [Saving settings preserves authored formatting, ordering, and unrecognized content](<requirements/settings-contract-saving-settings-preserves-authored-formatting.requirement.spec-report.md>) *(Requirements)*
+- [Schema topics expose the published JSON schema](<requirements/cli-help-schema-topics-return-json.requirement.spec-report.md>) *(Requirements)*
+- [Script upgrade restores the original after replacement fails verification](<requirements/cli-upgrade-restores-original-after-failed-replacement.requirement.spec-report.md>) *(Requirements)*
+- [Script upgrade verifies a download before replacing the installed executable](<requirements/cli-upgrade-verifies-download-before-replacement.requirement.spec-report.md>) *(Requirements)*
+- [Script upgrades distinguish storage failures from an occupied installation](<requirements/cli-upgrade-reports-replacement-storage-failures.requirement.spec-report.md>) *(Requirements)*
+- [Search matches the requested lexical expression](<requirements/cli-knowledge-concepts-query-matches-lexical-query.requirement.spec-report.md>) *(Requirements)*
+- [Security](<quality/security/security.quality-attribute.spec-report.md>) *(Quality attributes)*
+- [Selected checks include their required contributors](<requirements/cli-check-includes-required-contributors.requirement.spec-report.md>) *(Requirements)*
+- [Selected plugin skills retain their upstream package context](<requirements/cli-skills-install-retains-plugin-package-context.requirement.spec-report.md>) *(Requirements)*
+- [Selected workspaces capture native directory inputs once](<requirements/workspace-native-locations-captures-native-inputs-at-workspace-boundary.requirement.spec-report.md>) *(Requirements)*
+- [Settings schema](<components/axm-cli/axm-cli.component.sources.md#settings-schema>) *(AXM CLI)*
+- [Settings select one default Registry](<requirements/cli-settings-select-default-registry.requirement.spec-report.md>) *(Requirements)*
+- [Settlement protects each physical boundary and preserves foreign changes](<requirements/workspace-locations-settlement-protects-physical-boundaries-once.requirement.spec-report.md>) *(Requirements)*
+- [Share a practice with another team](<jobs/share-a-practice-with-another-team.job.spec-report.md>) *(Jobs)*
+- [Share prints live install and package recommendation output without writing](<requirements/cli-share-prints-live-install-command.requirement.spec-report.md>) *(Requirements)*
+- [Share selects one ecosystem and uses the global execution directory](<requirements/cli-share-selection-is-explicit.requirement.spec-report.md>) *(Requirements)*
+- [Shared instruction-surface writes update owned aliases](<requirements/workspace-instructions-aliases-follow-shared-surface-writes.requirement.spec-report.md>) *(Requirements)*
+- [Shared MCP declarations authorize entries under compatible readers](<requirements/workspace-mcps-shared-native-writes-require-compatible-authority.requirement.spec-report.md>) *(Requirements)*
+- [Shared Pack members come from one source authority](<requirements/cli-install-shared-pack-members-need-one-source-authority.requirement.spec-report.md>) *(Requirements)*
+- [Shared pack members read metadata once while each constraint selects independently](<requirements/workspace-pack-member-index-is-shared-without-sharing-selection.requirement.spec-report.md>) *(Requirements)*
+- [Sign-in rejects inconsistent flow options](<requirements/cli-login-rejects-inconsistent-flow-options.requirement.spec-report.md>) *(Requirements)*
+- [Sign-in resumes only its Registry authorization](<requirements/cli-login-resume-requires-matching-pending-authorization.requirement.spec-report.md>) *(Requirements)*
+- [Sign-in retains an issued session when identity lookup is unavailable](<requirements/cli-login-retains-issued-session-when-identity-unavailable.requirement.spec-report.md>) *(Requirements)*
+- [Sign-out removes only the selected Registry session](<requirements/cli-logout-erases-selected-registry-credentials.requirement.spec-report.md>) *(Requirements)*
+- [Signing in again picks up a sign-in that is still pending](<requirements/cli-login-resumes-pending-sign-in-when-no-flow-is-named.requirement.spec-report.md>) *(Requirements)*
+- [Skill conformance is explicit regardless of authorship](<requirements/skills-lint-acquired-content-has-management-checks.requirement.spec-report.md>) *(Requirements)*
+- [Skill content names its native directory independently of package identity](<requirements/skills-identity-content-names-native-directories.requirement.spec-report.md>) *(Requirements)*
+- [Skill creation preview describes the scaffold without creating any state](<requirements/cli-skills-new-preview-is-pure.requirement.spec-report.md>) *(Requirements)*
+- [Skill import preview describes the conversion without changing any state](<requirements/cli-skills-import-preview-is-pure.requirement.spec-report.md>) *(Requirements)*
+- [Skill install telemetry identifies only currently public sources](<requirements/system-security-skill-install-telemetry-public-identity.requirement.spec-report.md>) *(Requirements)*
+- [Skill lint reports required native locations independently of membership](<requirements/cli-lint-skills-follow-native-location-observations.requirement.spec-report.md>) *(Requirements)*
+- [Skill publication separates publisher identity from unchanged upstream content](<requirements/extensions-publishing-skill-envelope-keeps-upstream-content.requirement.spec-report.md>) *(Requirements)*
+- [Skill retirement preserves remaining consumers and foreign leaf links](<requirements/workspace-skills-retains-physical-consumers-with-exact-link-proof.requirement.spec-report.md>) *(Requirements)*
+- [Skill schema](<components/axm-cli/axm-cli.component.sources.md#skill-schema>) *(AXM CLI)*
+- [Skills publish once per physical location including the shared location](<requirements/workspace-skills-physical-locations-include-shared-policy.requirement.spec-report.md>) *(Requirements)*
+- [Source acquisitions share an operation scratch limit](<requirements/registry-client-operation-scratch-is-bounded.requirement.spec-report.md>) *(Requirements)*
+- [Stable CLI verifies clean package-manager installs](<requirements/system-process-stable-cli-verifies-clean-package-installs.requirement.spec-report.md>) *(Requirements)*
+- [Startup controls agree with Effect CLI before dispatch](<requirements/cli-startup-controls-conform-to-parser.requirement.spec-report.md>) *(Requirements)*
+- [Structured native configuration changes follow values rather than formatting](<requirements/cli-native-projections-compare-by-decoded-value.requirement.spec-report.md>) *(Requirements)*
+- [Subagent creation preview describes the scaffold without creating any state](<requirements/cli-subagents-new-preview-is-pure.requirement.spec-report.md>) *(Requirements)*
+- [Subagent extensions declare a portable core or complete native implementations](<requirements/subagents-extensions-declare-explicit-implementations.requirement.spec-report.md>) *(Requirements)*
+- [Subagent import preview describes the conversion without changing any state](<requirements/cli-subagents-import-preview-is-pure.requirement.spec-report.md>) *(Requirements)*
+- [Subagent output follows resolved native shape and its declaration's planned path](<requirements/workspace-subagents-native-locations-respect-shape-and-proof.requirement.spec-report.md>) *(Requirements)*
+- [Subagent render inspection compiles one runtime without writing state](<requirements/cli-subagents-show-renders-selected-runtime-without-mutation.requirement.spec-report.md>) *(Requirements)*
+- [Subagent resources bind to their owning package and participate in currency](<requirements/workspace-subagents-package-resources-retain-their-base.requirement.spec-report.md>) *(Requirements)*
+- [Subagent schema](<components/axm-cli/axm-cli.component.sources.md#subagent-schema>) *(AXM CLI)*
+- [Subagent selection composes only explicit customization and keeps native definitions complete](<requirements/subagents-selection-keeps-native-implementations-independent.requirement.spec-report.md>) *(Requirements)*
+- [Sync distinguishes malformed selectors from absent extensions](<requirements/cli-sync-invalid-selectors-name-the-fqn-shape.requirement.spec-report.md>) *(Requirements)*
+- [Sync does not report convergence from stale workspace observations](<requirements/cli-sync-no-op-convergence-validates-current-observation.requirement.spec-report.md>) *(Requirements)*
+- [Sync identifies the shared output that needs updating](<requirements/cli-sync-reports-aggregate-projection-drift-at-unit-precision.requirement.spec-report.md>) *(Requirements)*
+- [Sync leaves undeclared authored extensions alone](<requirements/cli-sync-preserves-undeclared-authored-extensions.requirement.spec-report.md>) *(Requirements)*
+- [Sync never changes configuration and never advances a satisfying resolution](<requirements/cli-sync-preserves-configuration-and-resolutions.requirement.spec-report.md>) *(Requirements)*
+- [Sync preserves content outside declaration or ownership authority](<requirements/cli-sync-preserves-unowned-agent-content.requirement.spec-report.md>) *(Requirements)*
+- [Sync preview describes required changes without applying them](<requirements/cli-sync-preview-is-pure.requirement.spec-report.md>) *(Requirements)*
+- [Sync re-accepts the desired state of a workspace without a lockfile](<requirements/cli-sync-reaccepts-desired-state-without-a-lockfile.requirement.spec-report.md>) *(Requirements)*
+- [Sync realizes desired additions and removes what desired state no longer includes](<requirements/cli-sync-realizes-desired-state.requirement.spec-report.md>) *(Requirements)*
+- [Sync removes installed extensions that desired state no longer includes](<requirements/cli-sync-removes-leftover-installed-extensions.requirement.spec-report.md>) *(Requirements)*
+- [Sync removes obsolete skill links only with exact accepted source proof](<requirements/cli-sync-removes-obsolete-storage-root-links.requirement.spec-report.md>) *(Requirements)*
+- [Targeted update routes bundled source to its converging recovery](<requirements/cli-update-bundled-source-routes-to-recovery.requirement.spec-report.md>) *(Requirements)*
+- [Teams can choose how to keep extension workflows usable as their workspace changes](<requirements/extension-engineering-workspace-management.requirement.spec-report.md>) *(Requirements)*
+- [Telemetry collection or delivery failure is invisible to the operation](<requirements/system-reliability-telemetry-failure-never-alters-outcomes.requirement.spec-report.md>) *(Requirements)*
+- [Telemetry defaults on with environment opt-outs](<requirements/system-security-telemetry-consent-and-precedence.requirement.spec-report.md>) *(Requirements)*
+- [Telemetry excludes extension content and secrets](<requirements/system-security-telemetry-payloads-respect-data-boundary.requirement.spec-report.md>) *(Requirements)*
+- [Telemetry HTTP operations](<components/axm-cli/axm-cli.component.sources.md#telemetry-http-operations>) *(AXM CLI)*
+- [Telemetry preview shows the payload without sending it](<requirements/system-security-telemetry-preview-never-transmits.requirement.spec-report.md>) *(Requirements)*
+- [Terminal failure diagnostics remain locally reviewable with telemetry disabled](<requirements/system-reliability-failure-diagnostics-can-be-reviewed-and-exported.requirement.spec-report.md>) *(Requirements)*
+- [Terminal inspections distinguish fixture evidence, visible silence and protected changes](<requirements/tooling-terminal-lab-observations.requirement.spec-report.md>) *(Requirements)*
+- [Testability](<quality/testability/testability.quality-attribute.spec-report.md>) *(Quality attributes)*
+- [The agent option configures workspace membership or filters inspection](<requirements/cli-agent-selection-is-membership-or-filter.requirement.spec-report.md>) *(Requirements)*
+- [The archive cache reports and enforces its retention limits](<requirements/cli-cache-prune-enforces-reported-retention-limits.requirement.spec-report.md>) *(Requirements)*
+- [The authoritative preflight carries only what the uploads need](<requirements/cli-publish-preflight-admits-only-pending-versions.requirement.spec-report.md>) *(Requirements)*
+- [The command reference reflects the released CLI](<requirements/cli-reference-asset-reflects-command-tree.requirement.spec-report.md>) *(Requirements)*
+- [The environment can disable the startup update check](<requirements/cli-environment-disables-startup-update-check.requirement.spec-report.md>) *(Requirements)*
+- [The explicitly selected MCP adoption batch commits atomically](<requirements/cli-mcps-adopt-selected-batch-is-atomic.requirement.spec-report.md>) *(Requirements)*
+- [The human MCP inventory shows local name and source as separate columns](<requirements/cli-mcps-list-human-inventory-separates-local-name-and-source.requirement.spec-report.md>) *(Requirements)*
+- [The inventory separates management from operational status](<requirements/cli-list-human-inventory-states-each-row.requirement.spec-report.md>) *(Requirements)*
+- [The lockfile records projection generation currency per unit](<requirements/workspace-lockfile-records-projection-currency.requirement.spec-report.md>) *(Requirements)*
+- [The machine lint result names the official skill's compatibility reason and recovery](<requirements/cli-lint-compatibility-result-names-reason-and-recovery.requirement.spec-report.md>) *(Requirements)*
+- [The machine MCP inventory distinguishes local connection identity from source resolution](<requirements/cli-mcps-list-local-name-source-and-resolution-are-distinct.requirement.spec-report.md>) *(Requirements)*
+- [The npm package ships the repository README for its source revision](<requirements/system-distribution-cli-readme-matches-source.requirement.spec-report.md>) *(Requirements)*
+- [The one-shot release-age override reaches every command the gate can block](<requirements/cli-policy-overrides-reach-every-blocked-command.requirement.spec-report.md>) *(Requirements)*
+- [The public system depends on private platform responsibilities only through published contracts](<requirements/system-architecture-public-system-depends-only-on-published-contracts.requirement.spec-report.md>) *(Requirements)*
+- [The publication archive matches its complete reported inventory](<requirements/cli-publish-archive-inventory-matches-published-bytes.requirement.spec-report.md>) *(Requirements)*
+- [The publication gate is fixed and ignores locally relaxed lint rules](<requirements/cli-publish-publication-gate-is-fixed.requirement.spec-report.md>) *(Requirements)*
+- [The published exit-code reference matches the runtime exit codes](<requirements/cli-exit-codes-match-published-reference.requirement.spec-report.md>) *(Requirements)*
+- [The published lockfile schema describes representable accepted-input constraints](<requirements/settings-contract-published-lockfile-schema-agrees-with-accepted-input.requirement.spec-report.md>) *(Requirements)*
+- [The published settings schema describes what the product accepts](<requirements/settings-contract-published-settings-schema-agrees-with-accepted-input.requirement.spec-report.md>) *(Requirements)*
+- [The selected application home contains user resources](<requirements/cli-environment-relocates-user-resources.requirement.spec-report.md>) *(Requirements)*
+- [The terminal lab reproduces fast, slow, interrupted and overlapping work](<requirements/tooling-terminal-progress-scenarios.requirement.spec-report.md>) *(Requirements)*
+- [The terminal lab runs the source CLI in disposable projects through exit](<requirements/tooling-terminal-lab-live-scenarios.requirement.spec-report.md>) *(Requirements)*
+- [The tracked Registry contract matches its recorded digest](<requirements/registry-client-contract-snapshot-matches-its-recorded-digest.requirement.spec-report.md>) *(Requirements)*
+- [The transport renews a stored session, and nothing else does](<requirements/cli-session-renews-the-stored-session-once.requirement.spec-report.md>) *(Requirements)*
+- [Thirty locked extensions list within one second](<requirements/cli-list-ordinary-inventory-latency.requirement.spec-report.md>) *(Requirements)*
+- [Token listing reports Registry inventory and completeness](<requirements/cli-token-list-reports-token-inventory.requirement.spec-report.md>) *(Requirements)*
+- [Token output exposes the effective credential on request](<requirements/cli-token-returns-effective-token.requirement.spec-report.md>) *(Requirements)*
+- [Token revocation names the selected credential](<requirements/cli-token-revoke-revokes-only-selected-token.requirement.spec-report.md>) *(Requirements)*
+- [Topic links keep canonical destinations and contextual explanations](<requirements/cli-help-topic-links-preserve-context.requirement.spec-report.md>) *(Requirements)*
+- [Trace inspection verifies diagnostic evidence independently of product success](<requirements/cli-local-tracing-inspects-complete-evidence.requirement.spec-report.md>) *(Requirements)*
+- [Type inspection distinguishes source and observed version](<requirements/cli-type-shows-report-source-and-version.requirement.spec-report.md>) *(Requirements)*
+- [Type inspection identifies missing entries](<requirements/cli-type-shows-report-missing-entries.requirement.spec-report.md>) *(Requirements)*
+- [Type inventories report local extension state](<requirements/cli-type-lists-report-local-state.requirement.spec-report.md>) *(Requirements)*
+- [Typed inspection filters outcomes and identifies unconfigured agents](<requirements/cli-type-shows-filter-agent-outcomes.requirement.spec-report.md>) *(Requirements)*
+- [Typed inspection reports the shared agent output status contract](<requirements/cli-typed-shows-use-shared-agent-outcomes.requirement.spec-report.md>) *(Requirements)*
+- [Typed updates distinguish exact sources from repeated local-name filters](<requirements/cli-update-typed-selectors-are-unambiguous.requirement.spec-report.md>) *(Requirements)*
+- [Unarchive uses the observed revision](<requirements/cli-unarchive-restores-at-the-observed-revision.requirement.spec-report.md>) *(Requirements)*
+- [Unattended device sign-in returns the human action](<requirements/cli-login-starts-resumable-device-sign-in.requirement.spec-report.md>) *(Requirements)*
+- [Unattended initialization applies only what the request said explicitly](<requirements/cli-setup-unattended-apply-requires-explicit-intent.requirement.spec-report.md>) *(Requirements)*
+- [Unchanged update avoids native observations](<requirements/cli-update-no-op-work-is-bounded.requirement.spec-report.md>) *(Requirements)*
+- [Unconditional archive acquisition requires a complete response](<requirements/registry-client-remote-archives-require-complete-responses.requirement.spec-report.md>) *(Requirements)*
+- [Uninstall preserves unrelated and unowned files](<requirements/cli-uninstall-preserves-unrelated-and-unowned-state.requirement.spec-report.md>) *(Requirements)*
+- [Uninstall preview describes the removal without changing any state](<requirements/cli-uninstall-preview-is-pure.requirement.spec-report.md>) *(Requirements)*
+- [Uninstall refuses an installed extension the workspace does not configure](<requirements/cli-uninstall-refuses-undesired-target.requirement.spec-report.md>) *(Requirements)*
+- [Uninstall removes direct intent and keeps state another desired route still reaches](<requirements/cli-uninstall-removes-direct-route-and-recomputes-reachability.requirement.spec-report.md>) *(Requirements)*
+- [Uninstall removes one local MCP connection and retains shared source state](<requirements/cli-mcps-uninstall-removes-one-local-connection-at-a-time.requirement.spec-report.md>) *(Requirements)*
+- [Uninstall reports exact removed and retained state](<requirements/cli-uninstall-reports-removed-and-retained-state.requirement.spec-report.md>) *(Requirements)*
+- [Uninstall retires a desired pack whose package cannot be read](<requirements/cli-uninstall-retires-a-desired-pack-whose-package-is-unreadable.requirement.spec-report.md>) *(Requirements)*
+- [Uninstalling an extension the workspace does not desire is a safe no-op](<requirements/cli-uninstall-is-idempotent.requirement.spec-report.md>) *(Requirements)*
+- [Unknown help paths offer the nearest command help and topic discovery](<requirements/cli-help-unknown-paths-offer-contextual-recovery.requirement.spec-report.md>) *(Requirements)*
+- [Unknown Pack membership never proves an extension absent](<requirements/workspace-desired-state-uncertainty-never-proves-absence.requirement.spec-report.md>) *(Requirements)*
+- [Unpack keeps members installed as direct declarations](<requirements/cli-packs-unpack-promotes-members-without-overwriting-direct-intent.requirement.spec-report.md>) *(Requirements)*
+- [Unpack refuses missing packs and members without usable resolutions](<requirements/cli-packs-unpack-refuses-incomplete-membership.requirement.spec-report.md>) *(Requirements)*
+- [Unreadable agent configuration prevents reconciliation](<requirements/cli-sync-unreadable-agent-configuration-prevents-reconciliation.requirement.spec-report.md>) *(Requirements)*
+- [Unreadable cache configuration prevents cache and registry work](<requirements/cli-cache-configuration-failure-prevents-work.requirement.spec-report.md>) *(Requirements)*
+- [Unreadable user-home configuration blocks workspace work](<requirements/cli-workspace-unreadable-user-home-prevents-work.requirement.spec-report.md>) *(Requirements)*
+- [Unsupported upgrade routes require explicit recovery](<requirements/cli-upgrade-requires-a-supported-upgrade-route.requirement.spec-report.md>) *(Requirements)*
+- [Unusable directories fail before the command runs](<requirements/cli-unusable-directories-fail-before-command.requirement.spec-report.md>) *(Requirements)*
+- [Unyank restores only the explicitly identified version](<requirements/cli-unyank-requires-an-exact-version.requirement.spec-report.md>) *(Requirements)*
+- [Update advances the accepted resolution within durable intent](<requirements/cli-update-advances-resolution-within-intent.requirement.spec-report.md>) *(Requirements)*
+- [Update is blocked for an extension the workspace does not desire](<requirements/cli-update-refuses-undesired-extensions.requirement.spec-report.md>) *(Requirements)*
+- [Update judges a Pack and its members as a unit](<requirements/cli-update-settles-current-packs-as-one-unit.requirement.spec-report.md>) *(Requirements)*
+- [Update listings use each installation’s recorded Registry](<requirements/cli-list-assesses-updates-through-recorded-registry.requirement.spec-report.md>) *(Requirements)*
+- [Update preview describes the advance without changing any state](<requirements/cli-update-preview-is-pure.requirement.spec-report.md>) *(Requirements)*
+- [Update reads each Registry identity's selection metadata once](<requirements/cli-update-reads-registry-metadata-once.requirement.spec-report.md>) *(Requirements)*
+- [Update reinstall reacquires an accepted source without bypassing selection policies](<requirements/cli-update-reinstall-reacquires-accepted-content.requirement.spec-report.md>) *(Requirements)*
+- [Update reports unchanged resolutions without inspecting installed outputs](<requirements/cli-update-settles-current-entries-before-apply.requirement.spec-report.md>) *(Requirements)*
+- [Update selects configured declarations within a bound identity](<requirements/cli-update-selects-configured-sources.requirement.spec-report.md>) *(Requirements)*
+- [Update validates the facts used to report an unchanged resolution](<requirements/cli-update-no-op-validates-current-observation-under-lock.requirement.spec-report.md>) *(Requirements)*
+- [Updating one locally named connection advances every connection sharing its source](<requirements/cli-mcps-update-shared-source-update-is-closure-wide.requirement.spec-report.md>) *(Requirements)*
+- [Upgrade discloses the installer it resolved and the version it selected before mutating](<requirements/cli-upgrade-discloses-resolved-ownership-before-mutation.requirement.spec-report.md>) *(Requirements)*
+- [Upgrade establishes ownership before release selection](<requirements/cli-upgrade-ownership-precedes-release-selection.requirement.spec-report.md>) *(Requirements)*
+- [Upgrade preserves current and newer installations unless equal-version reinstall is requested](<requirements/cli-upgrade-preserves-current-or-newer-installations.requirement.spec-report.md>) *(Requirements)*
+- [Upgrade preview resolves the installation change without performing it](<requirements/cli-upgrade-preview-is-pure.requirement.spec-report.md>) *(Requirements)*
+- [Usage failures show a synopsis followed by one error block](<requirements/cli-usage-errors-render-once.requirement.spec-report.md>) *(Requirements)*
+- [Verbose updates can suggest a scoped preview of a modern skill index](<requirements/cli-update-legacy-index-preview-is-conditional.requirement.spec-report.md>) *(Requirements)*
+- [Verified source content stays scoped across delayed confirmation](<requirements/workspace-acquired-content-survives-confirmation.requirement.spec-report.md>) *(Requirements)*
+- [Verify selects only exact releases or one publish result](<requirements/cli-verify-selection-is-exact-and-explicit.requirement.spec-report.md>) *(Requirements)*
+- [Version accepts a rule or exact semantic version in one bump slot](<requirements/cli-version-accepts-rule-or-exact-version.requirement.spec-report.md>) *(Requirements)*
+- [Version changes the selected authored manifest while preserving other content](<requirements/cli-version-changes-only-the-authored-manifest-version.requirement.spec-report.md>) *(Requirements)*
+- [Version output identifies the running release](<requirements/cli-version-output-identifies-running-release.requirement.spec-report.md>) *(Requirements)*
+- [Version preview describes the manifest bump without changing any state](<requirements/cli-version-preview-is-pure.requirement.spec-report.md>) *(Requirements)*
+- [Version refuses invalid versions and extensions outside workspace authorship](<requirements/cli-version-refuses-invalid-or-unowned-targets.requirement.spec-report.md>) *(Requirements)*
+- [View can return one selected metadata field](<requirements/cli-view-returns-the-selected-field.requirement.spec-report.md>) *(Requirements)*
+- [View offers the extension type’s install command](<requirements/cli-view-offers-the-type-install-command.requirement.spec-report.md>) *(Requirements)*
+- [View reports archival and the effective lifecycle state](<requirements/cli-view-reports-archival-and-effective-lifecycle-state.requirement.spec-report.md>) *(Requirements)*
+- [View reports deprecation and replacement availability](<requirements/cli-view-reports-deprecation-and-replacement-availability.requirement.spec-report.md>) *(Requirements)*
+- [View reports missing metadata without a success result](<requirements/cli-view-reports-missing-targets-and-fields.requirement.spec-report.md>) *(Requirements)*
+- [View retrieves metadata from the selected Registry](<requirements/cli-view-reads-the-selected-registry.requirement.spec-report.md>) *(Requirements)*
+- [Visibility reconciliation applies repository intent at the observed Registry revision](<requirements/cli-visibility-reconcile-applies-declared-repository-intent.requirement.spec-report.md>) *(Requirements)*
+- [Visibility status supplies repository intent and reports the Registry evaluation](<requirements/cli-visibility-status-reports-repository-intent-and-registry-evaluation.requirement.spec-report.md>) *(Requirements)*
+- [Web completion links follow the Registry that refused](<requirements/registry-client-web-completion-links-follow-the-refusing-registry.requirement.spec-report.md>) *(Requirements)*
+- [Well-known discovery distinguishes artifact digests from legacy file lists](<requirements/extensions-discovery-well-known-index-formats.requirement.spec-report.md>) *(Requirements)*
+- [Whole-file projection overrides reach every command that writes or deletes projections](<requirements/cli-projection-overrides-reach-every-projecting-command.requirement.spec-report.md>) *(Requirements)*
+- [Withdrawing a newly reachable resolution restores its original lockfile bytes](<requirements/workspace-lockfile-withdraws-new-resolutions-exactly.requirement.spec-report.md>) *(Requirements)*
+- [Withdrawing newly introduced settings intent restores its exact baseline](<requirements/settings-contract-withdraws-new-settings-entries-exactly.requirement.spec-report.md>) *(Requirements)*
+- [Workspace changes require authority](<rules/workspace-changes-require-authority.rule.spec-report.md>) *(Rules)*
 - [Workspace Features](<components/workspace-features/workspace-features.component.spec-report.md>) *(Components)*
 - [Workspace Kernel](<components/workspace-kernel/workspace-kernel.component.spec-report.md>) *(Components)*
+- [Workspace management](<domains/workspace-management.domain.spec-report.md>) *(Domains)*
+- [Workspace settings select agents only through the workspace agent list](<requirements/settings-contract-agent-membership-is-the-only-agent-selection.requirement.spec-report.md>) *(Requirements)*
+- [Yank submits the explicit version selection and publisher guidance](<requirements/cli-yank-submits-the-requested-version-selection.requirement.spec-report.md>) *(Requirements)*

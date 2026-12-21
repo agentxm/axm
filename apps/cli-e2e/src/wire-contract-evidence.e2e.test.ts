@@ -2,7 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as Schema from "effect/Schema";
-import { defineExecutionBinding } from "@agentxm/specification-metadata";
+
 import { makeOutputControlsFixture } from "./test-support/output-controls-harness.js";
 import { wholeStdoutValidator, type WireReceipt } from "./test-support/wire-contracts.js";
 import {
@@ -11,13 +11,6 @@ import {
   WireRunEvidenceSchema,
   type WireRunEvidence,
 } from "./test-support/wire-coverage.js";
-
-export const executionBinding = defineExecutionBinding({
-  requirements: ["cli/machine-output/publishes-route-result-schemas"],
-  boundary: "process",
-  rationale:
-    "The shipped schema validates captured full stdout and rejects a changed envelope and undeclared field; supporting coverage assertions ensure formatter documents and errors cannot substitute for an observed domain result.",
-});
 
 const parseObject = Schema.decodeUnknownSync(
   Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)),

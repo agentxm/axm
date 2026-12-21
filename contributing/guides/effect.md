@@ -79,7 +79,7 @@ Pass secret-bearing browser URLs and hook environment references as native
 and concurrent draining of stdout, stderr, and exit status. Use
 `CommandLine.display` for diagnostic command text, not shell interpolation.
 
-[Performance measurements](../../quality/performance.md) time the native
+[Performance measurements](../../specs/quality/performance/performance.quality-attribute.spec.md) time the native
 launch and exit events. The [benchmark adapter](../../benchmarks/measure-process.ts)
 also records when the output pipes close. It keeps filesystem validation
 and scheduler delays outside the CLI latency score. Use the platform spawner

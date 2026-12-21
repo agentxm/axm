@@ -16,7 +16,7 @@ generated:
 The canonical repository is [agentxm/axm](https://github.com/agentxm/axm).
 The [README](../../README.md) owns product introduction and installation;
 [CONTRIBUTING](../../CONTRIBUTING.md) owns contributor onboarding and change flow.
-The repository contains the CLI, internal libraries, executable specifications,
+The repository contains the CLI, internal libraries, specifications,
 release tooling, and public documentation. It does not establish ownership of
 separately operated AgentXM systems.
 
@@ -28,18 +28,18 @@ separately operated AgentXM systems.
 - [Repository task interface](../../docs/guides/repository-task-interface.md)
   owns invocation and evidence semantics; manifests and Nx configuration own
   the current commands and project inventory.
-- [Architecture](../../docs/architecture/index.md) owns responsibilities and
-  boundaries. [Executable specifications](../../specifications/catalog.md)
-  remain the sole local requirements authority; the
-  [authoring guide](../../contributing/guides/executable-specifications.md)
-  owns placement and admission.
+- [System specification](../../specification/axm.system.spec-report.md) links to
+  the authoritative sources for product and engineering intent.
+  [Architecture](../../docs/architecture/index.md) explains the design.
+  The [authoring guide](../../contributing/guides/specifications.md) covers
+  review and verification.
 - [Release the CLI](../runbooks/release-cli.md) owns canonical delivery of the
   fixed `release:cli` cohort. Its explicit preparation workflow creates the
   reviewable release candidate without depending on a developer checkout; the
   canonical publication workflow automatically continues successful exact
   merged-revision CI and owns native binaries, npm packages, Homebrew formula,
   the official skill, stable recovery, and exceptional bootstrap prereleases.
-- Install/uninstall regression evidence lives in the owning specifications and
+- Install/uninstall regression evidence lives in the owning tests and
   [root install](../../apps/cli-e2e/src/root-install.e2e.test.ts) and
   [root uninstall](../../apps/cli-e2e/src/root-uninstall.e2e.test.ts) E2E files.
 

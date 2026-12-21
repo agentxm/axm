@@ -1,0 +1,157 @@
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { NativePlatformTest } from "@agentxm/workspace-kernel/locations/testing";
+import { describe, expect, it } from "@effect/vitest";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+
+import { makeFileRegistry } from "@agentxm/registry-client/testing";
+import * as Option from "effect/Option";
+import { SubagentManager } from "@agentxm/workspace-kernel/materialization";
+import {
+  buildInstallOperation,
+  kernelFailureToStepFailure,
+} from "@agentxm/workspace-kernel/reconciliation";
+import { AgentOutputStatusProviderLive } from "@agentxm/workspace-kernel/reconciliation/live";
+import { StepFailureConversionTest } from "@agentxm/workspace-kernel/reconciliation/testing";
+import {
+  makeConfiguredReleaseAgePolicy,
+  resolveConfiguredEntry,
+} from "@agentxm/workspace-kernel/resolution";
+import { writeLocalSubagentPackage } from "../testing/local-packages.js";
+
+import { makeAuthoredExtensionFixture, makeInspectionFixture } from "./testing.js";
+import { installRegistryPack, makeInstalledWorkspace } from "./test-support/installed-workspace.js";
+import { LocalInspection, listByType } from "./index.js";
+
+describe("Type-specific inventory", () => {
+  for (const type of ["skill", "subagent", "rule", "hook", "pack"] as const)
+    it.effect(type, () => {
+      const fixture = makeAuthoredExtensionFixture(type);
+      return fixture
+        .provide(
+          Effect.gen(function* () {
+            const inventory = yield* listByType({ type });
+            expect(inventory).toMatchObject({
+              count: 1,
+              managementCounts: { direct: 1 },
+              items: [
+                {
+                  name: "example",
+                  type,
+                  management: "direct",
+                  installed: true,
+                  enabled: true,
+                },
+              ],
+            });
+            expect(inventory.items[0]?.source.kind).toBe("workspace");
+          }),
+        )
+        .pipe(Effect.provide(NativePlatformTest), Effect.ensuring(Effect.sync(fixture.cleanup)));
+    });
+
+  it.effect("keeps a configured but absent disabled skill in the inventory", () => {
+    const fixture = makeInspectionFixture({
+      settings: { skills: { absent: { source: "@acme/skills/absent", enabled: false } } },
+    });
+    return fixture
+      .provide(
+        Effect.gen(function* () {
+          const inventory = yield* listByType({ type: "skill" });
+          expect(inventory).toMatchObject({
+            count: 1,
+            managementCounts: { direct: 1 },
+            items: [{ name: "absent", enabled: false, installed: false }],
+          });
+        }),
+      )
+      .pipe(Effect.provide(NativePlatformTest), Effect.ensuring(Effect.sync(fixture.cleanup)));
+  });
+
+  it.effect("reports unsupported subagents without claiming a separately authored Skill", () => {
+    const workspace = makeInstalledWorkspace({ agents: ["cline"] });
+    const source = writeLocalSubagentPackage(workspace.root, { name: "planner" });
+    const nativePath = path.join(workspace.root, ".cline", "skills", "planner");
+    fs.mkdirSync(nativePath, { recursive: true });
+    fs.writeFileSync(path.join(nativePath, "SKILL.md"), "Separately authored Skill.\n");
+    return workspace
+      .provide(
+        Effect.gen(function* () {
+          const manager = yield* SubagentManager;
+          const resolved = yield* resolveConfiguredEntry({
+            type: "subagent",
+            name: "planner",
+            source,
+            releaseAgeEvaluation: yield* makeConfiguredReleaseAgePolicy(),
+          });
+          const step = buildInstallOperation(manager, {
+            ref: resolved.ref,
+            declaration: {
+              name: "planner",
+              versionRange: Option.map(resolved.versionRange, String),
+            },
+            toStepFailure: kernelFailureToStepFailure,
+          });
+          if (step.readiness === "error") throw new Error(step.errorMessage);
+          yield* step.run;
+
+          const listed = yield* LocalInspection.query({
+            selection: { kind: "all" },
+            types: ["subagent"],
+          });
+          expect(listed.items[0]?.agentOutputStatuses).toMatchObject([
+            { agentId: "cline", outcome: "unsupported" },
+          ]);
+          expect(listed.nativeLocations).toEqual([]);
+          expect(fs.readFileSync(path.join(nativePath, "SKILL.md"), "utf8")).toBe(
+            "Separately authored Skill.\n",
+          );
+        }).pipe(
+          Effect.provide(
+            Layer.provideMerge(AgentOutputStatusProviderLive, StepFailureConversionTest),
+          ),
+        ),
+      )
+      .pipe(Effect.ensuring(Effect.sync(workspace.cleanup)));
+  });
+
+  // The owner, version and source below are the installation's, not the
+  // fixture's: the pack is published to a Registry on disk and installed
+  // through the production pack manager, so a lockfile written by hand could
+  // not make this example agree with itself.
+  it.effect("reports an accepted Registry pack's owner and version", () => {
+    const registry = makeFileRegistry();
+    registry.writePack("toolkit", [{ version: "2.3.4", dependencies: {} }]);
+    const workspace = makeInstalledWorkspace({ agents: [], sources: [registry.source] });
+    return workspace
+      .provide(
+        Effect.gen(function* () {
+          yield* installRegistryPack({ name: "toolkit", source: "test:@acme/packs/toolkit" });
+          const inventory = yield* listByType({ type: "pack" });
+          const packRows = inventory.items;
+          expect(inventory.count).toBe(1);
+          expect(packRows).toEqual([
+            expect.objectContaining({
+              name: "toolkit",
+              owner: "@acme",
+              version: "2.3.4",
+              source: expect.objectContaining({
+                kind: "registry",
+                locator: "test:@acme/packs/toolkit",
+              }),
+            }),
+          ]);
+          expect(inventory.items[0]).toMatchObject({ installed: true });
+        }),
+      )
+      .pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            workspace.cleanup();
+            registry.cleanup();
+          }),
+        ),
+      );
+  });
+});

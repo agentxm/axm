@@ -1,0 +1,111 @@
+import * as Effect from "effect/Effect";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { describe, expect, it } from "@effect/vitest";
+import { afterEach } from "vitest";
+
+import { makeConfigurationFixture } from "../testing.js";
+import { runInlineMcpAdd } from "./test-helpers.js";
+
+interface InlineAddRow {
+  readonly label: string;
+  readonly command?: string;
+  readonly url?: string;
+  readonly args?: ReadonlyArray<string>;
+  readonly headerEnv?: ReadonlyArray<string>;
+  readonly env?: ReadonlyArray<string>;
+  readonly headers?: ReadonlyArray<string>;
+  /** Canonical connection and independently expected native entry. */
+  readonly authored: Readonly<Record<string, unknown>>;
+  readonly native: Readonly<Record<string, unknown>>;
+}
+
+// One row per transport; each also carries the inputs that transport can name.
+const inlineAddRows: ReadonlyArray<InlineAddRow> = [
+  {
+    label: "a command server with named environment",
+    command: "node",
+    args: ["server.js"],
+    env: ["CONTEXT_TOKEN", "MODE=review"],
+    authored: {
+      transport: "stdio",
+      command: "node",
+      args: ["server.js"],
+      env: { CONTEXT_TOKEN: { env: "CONTEXT_TOKEN" }, MODE: "review" },
+    },
+    native: {
+      command: "node",
+      args: ["server.js"],
+      env: { CONTEXT_TOKEN: "${env:CONTEXT_TOKEN}", MODE: "review" },
+    },
+  },
+  {
+    label: "a remote server with repeated headers",
+    url: "https://example.test/mcp",
+    headers: ["X-Workspace=review-team"],
+    headerEnv: ["Authorization=CONTEXT_TOKEN"],
+    authored: {
+      transport: "streamable-http",
+      url: "https://example.test/mcp",
+      headers: { "X-Workspace": "review-team", Authorization: { env: "CONTEXT_TOKEN" } },
+    },
+    native: {
+      url: "https://example.test/mcp",
+      headers: { "X-Workspace": "review-team", Authorization: "${env:CONTEXT_TOKEN}" },
+    },
+  },
+];
+
+describe("Add an inline MCP connection", () => {
+  const cleanups: Array<() => void> = [];
+  afterEach(() => {
+    for (const cleanup of cleanups.splice(0)) {
+      cleanup();
+    }
+  });
+
+  it.effect.each(inlineAddRows)(
+    "adding $label records it, realizes it, and records no resolution",
+    (row) => {
+      const fixture = makeConfigurationFixture({ settings: { agents: ["cursor"] } });
+      cleanups.push(fixture.cleanup);
+      return fixture
+        .provide(
+          Effect.gen(function* () {
+            const outcome = yield* runInlineMcpAdd(
+              {
+                name: "demo",
+                ...(row.command === undefined ? {} : { command: row.command }),
+                ...(row.url === undefined ? {} : { url: row.url }),
+                ...(row.args === undefined ? {} : { args: row.args }),
+                ...(row.headerEnv === undefined ? {} : { headerEnv: row.headerEnv }),
+                env: row.env ?? [],
+                headers: row.headers ?? [],
+              },
+              "apply",
+            );
+
+            expect(JSON.parse(fixture.readFile("axm.json"))).toMatchObject({
+              mcpServers: { demo: { connection: row.authored } },
+            });
+            const nativeConfig: unknown = JSON.parse(fixture.readFile(".cursor/mcp.json"));
+            expect(nativeConfig).toMatchObject({
+              mcpServers: { demo: expect.objectContaining(row.native) },
+            });
+            expect(outcome).toMatchObject({
+              outcome: "applied",
+              operationResult: { name: "Add MCP connection" },
+            });
+            expect(
+              "operationResult" in outcome
+                ? outcome.operationResult.units.filter((unit) => unit.state === "committed").length
+                : 0,
+            ).toBe(1);
+            // Inline configuration is authoritative — `cli/mcps/inline-entries-are-
+            // authoritative-as-authored` owns that rule; this is its consequence here.
+            expect(fixture.readFile("axm.lock")).not.toContain("demo");
+          }),
+        )
+        .pipe(Effect.provide(NodeServices.layer));
+    },
+  );
+});

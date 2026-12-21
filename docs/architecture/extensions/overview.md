@@ -165,8 +165,7 @@ The cross-type lifecycle specifications own the binding cross-type obligations:
 install and removal lifecycle, `cli/activation-follows-desired-state` for
 activation, and `cli/packs/add/records-member-as-pack-dependency` for authored
 pack membership. The
-[specification catalog](../../../specifications/catalog.md) resolves each
-identity to its owning project and file. Exact scenarios and native formats remain executable contracts
+[specification catalog](../../../specification/specifications.md) links each requirement to its source. Exact scenarios and native formats remain executable contracts
 owned by the implementation's internal tests.
 
 Internal to the implementation, a catalog-driven conformance suite exercises

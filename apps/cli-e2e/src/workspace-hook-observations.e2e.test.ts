@@ -1,23 +1,10 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { expect, it } from "vitest";
-import { defineExecutionBinding } from "@agentxm/specification-metadata";
+
 import { snapshotTree } from "@agentxm/test-support";
 import { makeDirectoryFixture } from "./test-support/directory-harness.js";
 import { writeWorkspaceState } from "./test-support/protected-state.js";
-
-export const executionBinding = defineExecutionBinding({
-  requirements: [
-    "extensions/hooks/resolve-typed-consumer-configuration",
-    "cli/hooks/test/executes-declared-fixtures",
-    "cli/hooks/configure/preserves-acquisition-and-package-content",
-    "cli/show/bounds-path-ownership",
-    "cli/check/selection-is-explicit",
-  ],
-  boundary: "process",
-  rationale:
-    "The installed CLI selects and executes one named fixture with consumer values, preserves the authored body during configuration, and resolves its exact package path in show and check.",
-});
 
 it("selects Hook fixture, configuration and owned path through the installed commands", async () => {
   const fixture = makeDirectoryFixture();

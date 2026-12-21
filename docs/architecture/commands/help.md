@@ -109,7 +109,7 @@ inventory or presentation details:
   with its per-stream colour and width without redefining help semantics.
 - [CLI output](output.md) owns channel boundaries, envelopes, and the separation
   between human and machine presentation.
-- Executable specifications own accepted behavior; completeness and process
+- Specifications own accepted behavior; completeness and process
   checks witness agreement between the real command tree and its discovery.
 
 Indexes, suggestions, generated topic bundles, and tests derive their coverage
@@ -165,6 +165,6 @@ their required behavior.
 The command-help specifications `cli/command-help-is-complete` and
 `cli/commands-have-no-alias-routes` own help's binding obligations — complete
 command help, consistent resolution, and the absence of alias routes; the
-[specification catalog](../../../specifications/catalog.md) indexes them.
+[specification catalog](../../../specification/specifications.md) indexes them.
 Coverage compares generated and rendered surfaces with the real command tree
 and topic registry rather than reproducing those inventories manually.

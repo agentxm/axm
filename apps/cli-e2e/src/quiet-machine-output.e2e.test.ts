@@ -1,8 +1,8 @@
 /**
  * Built-CLI evidence for `cli/quiet-preserves-machine-diagnostics`.
  *
- * The specification lives in
- * `apps/cli/src/screen/quiet-preserves-machine-diagnostics.spec.ts`, beside
+ * The companion test lives in
+ * `apps/cli/src/screen/quiet-preserves-machine-diagnostics.test.ts`, beside
  * the machine screen that decides suppression. These rows keep its process
  * controls: both quiet spellings and the ordinary default over the real
  * result and diagnostic streams of a spawned CLI.
@@ -10,17 +10,8 @@
 
 import { describe, expect, it } from "@effect/vitest";
 
-import { defineExecutionBinding } from "@agentxm/specification-metadata";
-
 import { makeDirectoryFixture, unattendedProjectSetup } from "./test-support/directory-harness.js";
 import { writeLocalSkillPackage } from "./test-support/spec-file-store.js";
-
-export const executionBinding = defineExecutionBinding({
-  requirements: ["cli/quiet-preserves-machine-diagnostics"],
-  boundary: "process",
-  rationale:
-    "Only a real invocation shows the quiet flag spellings reaching the machine screen and the result and diagnostic streams a caller actually reads.",
-});
 
 describe("Quiet machine output over the built CLI", () => {
   it.each([

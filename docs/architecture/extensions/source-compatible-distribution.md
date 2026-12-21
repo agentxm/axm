@@ -15,10 +15,9 @@ advertise an AXM install command without creating an account, adding an AXM
 manifest, or restructuring a repository. Consumers retain upstream source
 tracking while AXM owns acquisition, accepted resolution, and native placement.
 
-This document explains the design and delivery boundaries. Executable
-specifications beside each owning feature are the functional authority; the
-[specification catalog](../../../specifications/catalog.md) is their discovery
-route. A successful fetch is evidence of acquisition, not certification that a
+This document explains the design and delivery boundaries. The
+[specification catalog](../../../specification/specifications.md) links to required
+behavior. A successful fetch is evidence of acquisition, not certification that a
 skill's instructions execute correctly on every agent.
 
 ## Authority and validation

@@ -7,11 +7,20 @@ source: "../../../packages/core/registry-protocol/specs/registry-protocol.compon
 
 # Registry Protocol
 
+Describe the public request, response and error vocabulary that a Registry client can exchange.
+
 <details>
 <summary>On this page</summary>
 
 **Design**\
 [Architecture](<#architecture>)
+
+</details>
+
+<details>
+<summary>Browse specifications</summary>
+
+- [Requirements](<requirements.md>)
 
 </details>
 

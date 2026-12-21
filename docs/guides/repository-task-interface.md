@@ -92,18 +92,16 @@ entry point.
 
 ## Intent and ownership
 
-| Intent                                                                          | Owner                                         |
-| ------------------------------------------------------------------------------- | --------------------------------------------- |
-| Build, lint, typecheck, test, generation                                        | The project that owns the sources or artifact |
-| Executable specifications for a subject                                         | The project that owns that subject's source   |
-| CLI compilation                                                                 | `cli`                                         |
-| CLI end-to-end and binary/install verification                                  | `cli-e2e`                                     |
-| The specification metadata contract                                             | `specification-metadata`                      |
-| The capability-boundary ESLint preset                                           | `workspace-conventions`                       |
-| Shared Vitest execution profile, purpose labelling, and test reporting          | `test-reporting`                              |
-| Specification discovery, catalog, verdict, selection, and cross-project hygiene | `axm`                                         |
-| Repository tooling, release helpers, and reports                                | `axm`                                         |
-| Published package membership                                                    | `nx.json` release configuration               |
+| Intent                                             | Owner                                         |
+| -------------------------------------------------- | --------------------------------------------- |
+| Build, lint, typecheck, test, generation           | The project that owns the sources or artifact |
+| CLI compilation                                    | `cli`                                         |
+| CLI end-to-end and binary/install verification     | `cli-e2e`                                     |
+| The capability-boundary ESLint preset              | `workspace-conventions`                       |
+| Shared Vitest execution profile and test reporting | `test-reporting`                              |
+| Specification references and report freshness      | `axm`                                         |
+| Repository tooling, release helpers, and reports   | `axm`                                         |
+| Published package membership                       | `nx.json` release configuration               |
 
 The root `axm` lint and typecheck targets include `benchmarks/` because the
 published benchmark command loads those modules.
@@ -124,41 +122,25 @@ and against what. The `@nx/vitest` plugin attaches `test` from
 `e2e-main` from `apps/cli-e2e`. Adding a project therefore means adding its
 configuration files, not registering it in a central target.
 
-There is no central specification project and no application harness. A
-specification is a `*.spec.ts` beside the source it specifies, so its owner's
-`test` target is the lane that runs it, under the same inputs, cache behavior,
-and `^build` dependency as that project's ordinary tests. Boundary is a property
-of the specification, not of a separate target: library contracts, including
-contracts exercised by cooperating processes, stay with their owning library.
-CLI process, binary, and install-boundary rules live in `apps/cli-e2e` and run
-in its `e2e` targets against built artifacts. `axm` owns
-only the cross-project views over that corpus — `generate:specification-catalog`,
-`specification-verdict`, and `verify-source-hygiene` — plus the `test:spec`
-selection wrapper, which resolves identities to owners and delegates.
+Use `mise exec -- dotspec build` at the project root to regenerate reports.
+`axm:check:dotspec` checks specification sources, references and report
+freshness as part of `verify:clean`. Find the owning procedure in the
+[system report](../../specification/axm.system.spec-report.md). Library tests,
+including those exercised by cooperating processes, run through their project's
+`test` target. CLI process, binary and installation tests run through the
+`e2e` targets in `apps/cli-e2e` against built artifacts.
 
 Physical-boundary coordination is exercised across processes through the owning
 workspace-kernel test target. Its Windows target builds the published kernel
 runtime consumed by child processes before running that evidence; the macOS
-workflow selects the same specification through the kernel's existing test
+workflow selects the same tests through the kernel's existing test
 target. Platform selection changes the host, without creating a second owner
 or bypassing the runtime prerequisite.
 
-Execution receipts record the actual Nx project, target, configuration, and
-runtime mode. Built-runtime evidence observes that target's prerequisite
-artifacts, using Nx's task resolution and output expansion. The suite's own
-receipts and unrelated compilation outputs do not participate. This binds
-evidence to the declared task pipeline; it does not infer every runtime file
-read. [Nx input semantics](https://nx.dev/docs/reference/inputs) remain the
-authority for task caching.
-
-Source invalidation remains repository-wide, including the lockfile, with a
-frozen dependency installation assumed. A missing target, unresolved runtime,
-or receipt without execution identity cannot establish fresh evidence; run its
-owning target again. A target that consumes externally supplied artifacts
-without declaring their producer cannot establish built-runtime freshness from
-this receipt. Recorded platform details describe the observed host, not
-unexecuted environments. These limits are separate from whether the tests
-passed.
+Check the suite's JUnit results against the selected project, revision and
+host. Evidence from a source test cannot establish the behavior of a built
+binary. [Nx input semantics](https://nx.dev/docs/reference/inputs) govern
+task caching.
 
 `architecture:check` cruises the source graph of the three workspace packages
 and the capability roots in
@@ -217,7 +199,7 @@ Each runner keeps one Nx task and two Vitest workers. Sharding changes schedulin
 not the selected tests or required outcomes: every partition must succeed for
 Required CI. CLI flags participate in Nx task identity, so a shard cannot reuse
 an unsharded test verdict. Results remain in separately named artifacts to
-preserve each shard's JUnit and specification receipts without filename
+preserve each shard's JUnit results without filename
 collisions. Required CI also retains them together in the `verification-evidence`
 artifact, preserving those directories. Local workflows remain complete by default; an explicit `--exclude`
 selects the final Nx phase for partition reproduction, and the owning test target
@@ -287,13 +269,9 @@ not sequence a dependency already owned by a target. Host workflows may order
 steps only where failure handling, credentials, platform setup, or external
 state prevents faithful graph representation.
 
-Every Vitest configuration imports its execution profile, purpose setup, and
-reporters from `@agentxm/test-reporting` by name and declares the package as a
-development dependency. That edge puts the package's production files in each
-consumer's `^production` input, so `sharedGlobals` names no reporting file. The
-package loads the specification metadata contract for the purpose setup, so the
-contract project removes the edge back with `implicitDependencies` and names the
-package's production input on its own `test` and `typecheck` targets instead.
+Vitest suites import execution profiles and reporters from
+`@agentxm/test-reporting`. Each consumer declares the package as a development
+dependency so its production files participate in the consumer's task inputs.
 Clean-checkout verification must not rely on a previously populated package
 `dist` directory.
 
@@ -449,13 +427,6 @@ deletions without mutating the developer's index or working tree. After it
 reports drift, `pnpm run generate` regenerates every owned output. `sync:check`
 separately uses Nx's native synchronization check for Nx-owned synchronization.
 
-Specification evidence records whether runtime code was loaded from `source`
-or `built` artifacts. Freshness compares the recorded runtime digest with the
-same mode: source executions track their source inputs and built executions
-track package `dist` outputs. A source receipt is therefore not invalidated by
-irrelevant build artifacts, while neither mode can satisfy evidence recorded
-for the other runtime boundary.
-
 Consumers receive read-only credentials; only the protected successful-main
 producer can write remote results. Missing configuration and untrusted fork
 runs do not enable remote access. Scheduled source assurance bypasses both Nx
@@ -514,13 +485,13 @@ every hosted job.
 `axm:lint-bundled-skill` is an affected target inside `verify:affected`, so it
 runs in all three; the hosted `extension-lint` job additionally runs it when
 the classifier selects it. Classifier-selected host jobs for workflow security,
-the specification verdict, documentation patch integrity, and native platforms
+documentation patch integrity, and native platforms
 have no local-gate counterpart. The hosted `documentation` job also runs
 `axm:test:documentation`, because a documentation-only change selects no source
 verification. That target runs the two `axm:test` files that hold Markdown to
 the command surface and the specification corpus and depends only on the
 builds the run loads, which `check:ci-toolchain` derives from the imports of
-those files, their Vitest configuration, and the setup and reporter files it
+those files, their Vitest configuration, and the reporter files it
 loads by path. It reports to its own `test-results/scripts-documentation`
 suite, so a run leaves the `axm:test` receipts in place. Locally the files run
 with the rest of `axm:test`, so no gate names both targets. Changing a cell changes `package.json` or
@@ -535,7 +506,6 @@ launchers, and host adapters. These boundaries are intentional:
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | `axm` and `axm:local`                                           | Launch the source CLI, optionally against an external workspace                                                                 |
 | `classify:ci`, `resolve:release-source`, `check:commit-history` | Run before workspace dependencies exist; their host jobs lower `verifyDepsBeforeRun` to `warn` only for these source-only tasks |
-| `test:spec`                                                     | Resolve an exact subject, then invoke the target that owns the evidence                                                         |
 | `verify:integration`                                            | Verify the exact Git candidate and remote base before updating main                                                             |
 | release workflow platform steps                                 | Hold credentials, GitHub release state, and platform matrices outside Nx                                                        |
 

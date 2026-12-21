@@ -6,19 +6,6 @@ import { makeDirectoryFixture } from "./test-support/directory-harness.js";
 import { EMPTY_LOCKFILE } from "./test-support/lockfile.js";
 import { writeLocalSkillPackage } from "./test-support/spec-file-store.js";
 
-export const executionBinding = {
-  requirements: [
-    "settings-contract/withdraws-new-settings-entries-exactly",
-    "workspace/lockfile/withdraws-new-resolutions-exactly",
-    "workspace/mcps/explicit-cleanup-preserves-unselected-state",
-    "workspace/locations/container-receipts-require-continuous-identity",
-    "cli/uninstall/preserves-unrelated-and-unowned-state",
-  ],
-  boundary: "process",
-  rationale:
-    "Independent built CLI invocations must preserve durable cleanup authority and preserve native containers and unrelated content, and restore owned file artifacts across process exit.",
-} as const;
-
 const write = (target: string, contents: string) => {
   fs.mkdirSync(path.dirname(target), { recursive: true });
   fs.writeFileSync(target, contents);

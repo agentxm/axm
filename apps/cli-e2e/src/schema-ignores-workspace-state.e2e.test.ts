@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Schema from "effect/Schema";
-import { defineExecutionBinding } from "@agentxm/specification-metadata";
+
 import { snapshotTree } from "@agentxm/test-support";
 import { makeDirectoryFixture } from "./test-support/directory-harness.js";
 import { writeMalformedWorkspaceState } from "./test-support/malformed-workspace-fixture.js";
@@ -10,13 +10,6 @@ import {
 } from "./test-support/environment-process-fixture.js";
 import { readExtensionIndex, readExtensionSelection } from "./test-support/read-extension-index.js";
 import { wholeStdoutValidator } from "./test-support/wire-contracts.js";
-
-export const executionBinding = defineExecutionBinding({
-  requirements: ["cli/machine-output/publishes-route-result-schemas"],
-  boundary: "process",
-  rationale:
-    "Real commands prove passive schema discovery against empty and malformed project/user state, reserved credential refusal, and that an exported whole-stdout contract validates the actual scalar Registry result.",
-});
 
 const object = Schema.Record(Schema.String, Schema.Unknown);
 const parseObject = Schema.decodeUnknownSync(Schema.fromJsonString(object));

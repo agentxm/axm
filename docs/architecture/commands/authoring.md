@@ -14,7 +14,7 @@ depends-on:
 Authoring commands create or change extensions that a workspace owns.
 Extension content, workspace configuration, activation, and publication are
 related parts of that workflow. Their command-specific outcomes are owned by
-the [executable specifications](../../../specifications/catalog.md).
+the [specifications](../../../specification/specifications.md).
 
 ## Responsibilities
 
@@ -88,12 +88,11 @@ does not add local agent state to the published manifest.
 Schemas retain authority over their declared data shapes. CLI help explains
 invocation and supplies examples. Ordinary tests provide implementation
 evidence. Observable obligations, including defaults, refusal conditions,
-preservation, and output, have exactly one authority: the executable
-specification that carries the requirement identity.
+preservation, and output, have exactly one authority: the specification that carries the requirement identity.
 
 ## Navigation
 
-Use the [specification catalog](../../../specifications/catalog.md) to enter
+Use the [specification catalog](../../../specification/specifications.md) to enter
 the `cli/fork`, `cli/adopt`, `cli/demote`, `cli/version`, or per-type `new`
 identity spaces. The shared creation and native-import requirements —
 `cli/creation-refuses-existing-content`,

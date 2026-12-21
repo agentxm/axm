@@ -4,20 +4,10 @@ import { pathToFileURL } from "node:url";
 import * as Schema from "effect/Schema";
 import { expect, it } from "vitest";
 import { createTempDir } from "@agentxm/e2e-utils";
-import { defineExecutionBinding } from "@agentxm/specification-metadata";
+
 import { snapshotTree } from "@agentxm/test-support";
 import { runCli } from "./utils.js";
 import { publishExtension } from "./test-support/registry-workspace.js";
-
-export const executionBinding = defineExecutionBinding({
-  requirements: [
-    "cli/inventories/use-one-item-and-envelope-contract",
-    "cli/list/ordinary-inventory-is-local",
-  ],
-  boundary: "process",
-  rationale:
-    "A Skill installed from a controlled Registry is visible through overlapping native discovery routes. Root and typed list and show must agree on distinct agents even after the Registry is removed.",
-});
 
 const readAgents = Schema.decodeUnknownSync(
   Schema.fromJsonString(

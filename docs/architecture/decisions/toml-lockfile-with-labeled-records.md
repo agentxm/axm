@@ -7,7 +7,7 @@ depends-on:
   - ../workspace/managed-file-ownership.md
   - ./mcp-local-connection-identity.md
   - ./name-only-region-fences-and-lockfile-projection-currency.md
-  - ./executable-specifications-authority.md
+  - ./specification-authority.md
 ---
 
 # TOML lockfile with labeled records
@@ -184,8 +184,8 @@ bindings make both readable.
 - The published schema keeps its filename and URL; it now describes the TOML
   data model.
 
-The accepted behaviors live as executable specifications in the
-[specification catalog](../../../specifications/catalog.md), including
+The accepted behaviors live as specifications in the
+[specification catalog](../../../specification/specifications.md), including
 `cli/sync/reaccepts-desired-state-without-a-lockfile` and
 `workspace/lockfile/records-projection-currency`. This record explains the
 choice.

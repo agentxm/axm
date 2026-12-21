@@ -1,4 +1,5 @@
 import * as fs from "node:fs";
+import { fileURLToPath } from "node:url";
 import * as Effect from "effect/Effect";
 import { describe, expect, it } from "@effect/vitest";
 
@@ -9,11 +10,6 @@ import {
 } from "../../test-support/command-tree-test-helpers.js";
 import { registeredCommandCapabilities } from "./command-capabilities.js";
 
-import {
-  owningSpecification,
-  specificationFileFor,
-} from "../../test-support/specification-index.js";
-
 /**
  * Every registered command node declares its interaction capabilities, each
  * declaration agrees with the flags its rendered help lists, every assessment
@@ -22,12 +18,12 @@ import {
  *
  * Supersedes the retired specification identity
  * `system/architecture/every-command-declares-interaction-capabilities`
- * (see `specifications/disposition-ledger.json`).
+ * (see `specs/axm.system.spec.md`).
  */
 
-const PURPOSE_IDENTITY = "cli/confirmation-flags-have-a-supported-purpose";
-const REQUIREMENT_LITERAL = /requirement:\s*"([^"]+)"/u;
-
+const requirementDirectory = fileURLToPath(
+  new URL("../../../../../specs/requirements/cli/", import.meta.url),
+);
 const registered = registeredCommandCapabilities(rootCommand);
 const previewRoutes = registered.filter((entry) => entry.capabilities?.preview === true);
 const preapprovalRoutes = registered.filter(
@@ -80,37 +76,35 @@ describe("Command interaction capability declarations", () => {
 
   it("every assessment route owns a preview-purity specification", () => {
     const missing: Array<string> = [];
+    const supported = new Set<string>();
+    for (const file of fs.globSync("**/preview-is-pure.requirement.spec.md", {
+      cwd: requirementDirectory,
+    })) {
+      supported.add("cli/" + file.replaceAll("\\", "/").replace(".requirement.spec.md", ""));
+      const text = fs.readFileSync(
+        new URL("../../../../../specs/requirements/cli/" + file, import.meta.url),
+        "utf8",
+      );
+      for (const [, id] of text.matchAll(/Supersedes `(cli\/[^`]+\/preview-is-pure)`/gu)) {
+        if (id !== undefined) supported.add(id);
+      }
+    }
     for (const route of previewRoutes) {
-      // A route rename preserves the requirement's stable identity.
       const identity =
         formatCommandPath(route.path) === "axm init"
           ? "cli/setup/preview-is-pure"
           : ["cli", ...route.path, "preview-is-pure"].join("/");
-      // The obligation is that the identity is owned exactly once. A
-      // specification is authored beside the source it binds, so the file may
-      // live under `specifications/` or in its owning package; and an identity
-      // a consolidation retired is owned by the successor whose `supersedes`
-      // names it.
-      const owner = owningSpecification(identity);
-      if (owner === undefined) {
-        missing.push(`${formatCommandPath(route.path)}: no specification declares ${identity}`);
-        continue;
-      }
-      const declared = REQUIREMENT_LITERAL.exec(fs.readFileSync(owner.file, "utf8"))?.[1];
-      if (declared !== owner.identity) {
-        missing.push(`${formatCommandPath(route.path)}: declares ${declared ?? "no identity"}`);
-      }
+      if (!supported.has(identity)) missing.push(identity);
     }
     expect(missing).toEqual([]);
     expect(previewRoutes.length).toBeGreaterThan(60);
   });
 
-  it("every advance-approval route has a purpose fixture in the confirmation-flag specification", () => {
-    const purposeFile = specificationFileFor(PURPOSE_IDENTITY);
-    if (purposeFile === undefined) {
-      throw new Error(`No specification declares ${PURPOSE_IDENTITY}`);
-    }
-    const source = fs.readFileSync(purposeFile, "utf8");
+  it("every advance-approval route has a purpose fixture in the confirmation-flag tests", () => {
+    const source = fs.readFileSync(
+      new URL("./confirmation-flags-have-a-supported-purpose.test.ts", import.meta.url),
+      "utf8",
+    );
     const unnamed = preapprovalRoutes
       .map((route) => formatCommandPath(route.path))
       .filter((spelling) => !source.includes(`"${spelling}"`));

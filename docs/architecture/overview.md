@@ -8,11 +8,9 @@ depends-on:
 
 # AXM overview
 
-This document describes AXM's purpose, boundary, exclusions, and environmental
-relationships, and elaborates the detailed accepted architecture response. The
-executable specifications in the
-[specification catalog](../../specifications/catalog.md) own required
-behavior; this corpus explains the design that satisfies them.
+The [system specification](../../specification/axm.system.spec-report.md)
+defines AXM's purpose, scope and obligations. This view explains how its
+components work together.
 
 Shared product terms such as AgentXM, AXM, agent, extension, extension type,
 extension version, registry, workspace, handle, owner, publisher, pack, and
@@ -32,39 +30,6 @@ The architecture keeps user intent, workspace configuration, desired state,
 authoritative external lock state, canonical extension content, inline
 configuration, and managed output separate. That separation lets AXM reconcile
 current state without silently changing what the user asked for.
-
-## Responsibilities
-
-AXM is responsible for:
-
-- recording explicit workspace choices;
-- deriving desired extensions, activation, agents, and workspace capabilities
-  from those choices;
-- resolving, obtaining, and retaining sourced extension content;
-- maintaining explicitly configured inline capabilities;
-- presenting managed capabilities to configured agents;
-- validating and distributing workspace-authored extensions;
-- diagnosing invariant violations; and
-- safely reconciling managed current state with desired state.
-
-## Non-responsibilities
-
-AXM is not responsible for:
-
-- defining shared AgentXM product language or extension standards;
-- installing, running, or administering coding-agent products or extension
-  runtimes;
-- inferring choices the user has not expressed;
-- adopting unowned native content or rewriting or deleting content without
-  unit-local authority;
-- treating existing files or lock entries as declarations of intent;
-- making every invalid state automatically fixable; or
-- providing a generic health, repair, or policy-enforcement system beyond its
-  defined extension and agent-workspace responsibilities.
-
-Workspace diagnosis, reconciliation, resolution, output, and caching support these
-jobs; they are not additional reasons for AXM to become a generic workspace or
-agent administration tool.
 
 ## System structure
 
@@ -106,10 +71,9 @@ set of dependencies present at any moment is implementation state derived by
 Nx, not a normative graph.
 
 AXM is the public side of the AgentXM system. It may depend on published
-service contracts and published OSS-safe code packages. The executable
-specification
+service contracts and published OSS-safe code packages. The specification
 `system/architecture/public-system-depends-only-on-published-contracts` in the
-[specification catalog](../../specifications/catalog.md) owns that obligation.
+[specification catalog](../../specification/specifications.md) owns that obligation.
 Contracts shared with the private platform belong in the public shared kernel
 only when both implementations must use identical meaning.
 
@@ -244,7 +208,7 @@ principal sides of this boundary.
 Safe execution, interruption, and recovery are shared structural guarantees,
 not separate command behaviors. [Workspace execution](workspace/execution.md)
 defines those guarantees, and [Workspace invariants](workspace/invariants.md)
-defines recovery coverage. The executable specifications remain the source of
+defines recovery coverage. The specifications remain the source of
 truth for exact supported behavior.
 
 ## Continue reading

@@ -7,16 +7,6 @@ import { createTempDir } from "@agentxm/e2e-utils";
 import { runCliUntil, waitForPublicationWaiter } from "./e2e/interruption.js";
 import { runCli } from "./utils.js";
 
-export const executionBinding = {
-  requirements: [
-    "registry/local-publication-coordinates-owners",
-    "cli/interruption-preserves-authority-and-reports-recovery",
-  ],
-  boundary: "process",
-  rationale:
-    "A real CLI publisher waits on a native lock owned by the live test process. SIGINT must exit after cleaning only the waiting publisher's staged state, preserve the owner's bytes and existing publication, and permit a later invocation after release.",
-} as const;
-
 describe("publication lock interruption", () => {
   it("SIGINT cleans a publication waiter before exit and preserves its live owner", async () => {
     const workspace = createTempDir();

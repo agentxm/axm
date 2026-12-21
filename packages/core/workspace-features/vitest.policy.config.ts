@@ -13,7 +13,7 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       include: ["src/lifecycle/install/selection.ts"],
-      exclude: ["**/*.test.ts", "**/*.spec.ts"],
+      exclude: ["**/*.test.ts"],
       reportsDirectory: "../../../test-results/policy-quality/coverage",
       reporter: ["text", "json", "json-summary", "html"],
       thresholds: { statements: 100, branches: 100, functions: 100, lines: 100 },

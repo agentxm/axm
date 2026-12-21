@@ -6,26 +6,6 @@ import { snapshotTree } from "@agentxm/test-support";
 
 import { makeDirectoryFixture, unattendedProjectSetup } from "./test-support/directory-harness.js";
 
-/**
- * Binds this file's evidence to the requirement identities it executes at the
- * process boundary. The literal shape is read by the specification catalog;
- * cli-e2e deliberately has no code dependency on the specifications package.
- */
-export const executionBinding = {
-  requirements: [
-    "cli/sync/removes-leftover-installed-extensions",
-    "cli/sync/preserves-undeclared-authored-extensions",
-    "cli/sync/removes-obsolete-storage-root-links",
-    "cli/lint/reports-installed-but-not-configured",
-    "cli/lint/reports-undeclared-authored-extensions",
-    "cli/lint/reports-unrecognized-install-root-entries",
-    "cli/uninstall/refuses-undesired-target",
-  ],
-  boundary: "process",
-  rationale:
-    "Runs the built CLI against a persisted workspace holding leftover installed extensions, an undeclared authored extension, an unrecognized install-root entry, and obsolete skill links, proving lint facts, the sync convergence exit status, uninstall refusal, and the files a real sync removes and keeps.",
-} as const;
-
 const LEFTOVERS = ["audit-docs", "author-docs", "engineer-requirements"] as const;
 
 interface Finding {

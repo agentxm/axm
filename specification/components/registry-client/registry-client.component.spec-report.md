@@ -7,11 +7,20 @@ source: "../../../packages/supporting/registry-client/specs/registry-client.comp
 
 # Registry Client
 
+Translate public Registry operations into HTTP exchanges and decode their results, errors and retry information.
+
 <details>
 <summary>On this page</summary>
 
 **Design**\
-[Architecture](<#architecture>)
+[Architecture](<#architecture>) · [Contracts](<#contracts>)
+
+</details>
+
+<details>
+<summary>Browse specifications</summary>
+
+- [Requirements](<requirements.md>)
 
 </details>
 
@@ -20,6 +29,12 @@ source: "../../../packages/supporting/registry-client/specs/registry-client.comp
 ### Part of
 
 [AXM](<../../axm.system.spec-report.md>)
+
+## Contracts
+
+### Linked
+
+- [Registry HTTP operations](<../../../packages/supporting/registry-client/specs/registry-openapi.json>)
 
 ---
 

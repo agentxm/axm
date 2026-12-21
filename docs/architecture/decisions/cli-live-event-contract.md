@@ -6,7 +6,7 @@ depends-on:
   - ./cli-output-view-model-and-terminal-ownership.md
   - ../commands/output.md
   - ../commands/terminal-design.md
-  - ../../../contributing/guides/executable-specifications.md
+  - ../../../contributing/guides/specifications.md
 ---
 
 # CLI live-event contract
@@ -98,7 +98,7 @@ stops the timer and joins any write in flight before acknowledging the
 terminal event. Closing a wait establishes neither lock acquisition nor
 success.
 
-Accepting authority: maintainer approval. The executable specifications
+Accepting authority: maintainer approval. The specifications
 `cli/machine-progress-events-follow-the-lifecycle-schema`,
 `cli/long-running-operations-emit-lifecycle-events`,
 `cli/non-tty-output-is-plain-and-unpadded`, `cli/activity-reports-observed-work`,

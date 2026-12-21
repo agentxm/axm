@@ -4,7 +4,7 @@ status: stable
 description: Every production library declares a strategic domain by its placement under `packages/{core,supporting,generic}/` and a technical role in its tags; the two are enforced as independent dependency matrices, with named contract seams and engineering tooling barred from runtime.
 depends-on:
   - ../package-architecture.md
-  - ./colocated-specifications.md
+  - ./specification-authority.md
   - ./typescript-dual-alias.md
 ---
 
@@ -12,8 +12,8 @@ depends-on:
 
 ## Decision
 
-A package carries two orthogonal classifications, and both constrain what it
-may import.
+The [dependency rule](../../../specs/rules/package-dependencies.rule.spec.md)
+requires both classifications to permit each import.
 
 **Strategic domain comes from placement.** A production library lives at
 `packages/<domain>/<name>` where `<domain>` is `core`, `supporting`, or
@@ -85,9 +85,8 @@ behind it.
 **Engineering tooling never enters runtime.** No runtime role lists
 `role:tooling` among its permitted targets, so production source cannot import
 the libraries under `tools/`. A parallel relaxed constraint set applies to
-test-purpose files (`*.test.ts`, `*.spec.ts`, `**/src/**/test-support/**`), which
-may compose them — colocated specifications import the specification metadata
-contract, and tests import the shared deterministic adapters. The ban is
+test-purpose files (`*.test.ts`, `**/src/**/test-support/**`), which
+may import the shared deterministic adapters. The ban is
 expressed as an omission from each role's allowlist rather than as a transitive
 `notDependOnLibsWithTags`, because a transitive ban would flag every runtime
 consumer of a library that merely tests itself.
@@ -198,11 +197,11 @@ weakens it for every supporting package, not only the one that asked.
   undeclared.
 - A change to the placement plugin invalidates every cached lint task, because
   it is a declared lint input and a `sharedGlobals` member.
-- The obligations this policy realizes are owned by executable specifications,
+- The obligations this policy realizes are owned by specifications,
   not by this record:
   `system/architecture/public-system-depends-only-on-published-contracts` and
   `system/architecture/e2e-observes-only-shipped-artifacts` in the
-  [specification catalog](../../../specifications/catalog.md). Dependency
+  [specification catalog](../../../specification/specifications.md). Dependency
   direction, feature isolation, acyclicity and composition at designated roots are
   engineering policy verified natively by the module-boundary rules and by
   [`scripts/module-boundaries.test.ts`](../../../scripts/module-boundaries.test.ts)

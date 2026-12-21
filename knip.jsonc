@@ -43,20 +43,19 @@
     ".": {
       // Native toolchain manager; scanner versions are declared in mise.toml,
       // independently of npm dependency ownership.
-      "ignoreBinaries": ["mise"],
+      "ignoreBinaries": ["mise", "dotspec"],
       // These are loaded indirectly by shell launchers, the Vitest benchmark
-      // runner, and specification discovery.
+      // runner.
       "entry": [
         "benchmarks/**/*.bench.ts",
         "scripts/axm-local.ts",
-        "specifications/product-goals.ts",
         "tools/architecture/check.mjs",
         "tools/architecture/*.test.mjs",
       ],
       // Acquired Agent Skills and their evaluation fixtures have a separate owner.
       "project": [
         "*.{ts,mts,cts,js,mjs,cjs}",
-        "{scripts,benchmarks,specifications,tools/architecture}/**/*.{ts,mts,cts,js,mjs,cjs}",
+        "{scripts,benchmarks,tools/architecture}/**/*.{ts,mts,cts,js,mjs,cjs}",
       ],
       "vitest": {
         "config": ["scripts/vitest.config.ts"],
@@ -70,9 +69,6 @@
       "includeEntryExports": false,
     },
     "packages/core/registry-protocol": {
-      "includeEntryExports": false,
-    },
-    "tools/specification-metadata": {
       "includeEntryExports": false,
     },
     "tools/workspace-conventions": {

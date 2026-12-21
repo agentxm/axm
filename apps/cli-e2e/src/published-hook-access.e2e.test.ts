@@ -1,20 +1,10 @@
 import { expect, it } from "vitest";
-import { defineExecutionBinding } from "@agentxm/specification-metadata";
+
 import { createBinaryRunner } from "@agentxm/e2e-utils";
 import { resolveHostBinaryPath } from "@agentxm/test-support/distribution-targets";
 import { startHttpRegistry } from "@agentxm/e2e-utils/http-registry";
 import { makeEnvironmentProcessFixture } from "./test-support/environment-process-fixture.js";
 import { publishExtension } from "./test-support/registry-workspace.js";
-
-export const executionBinding = defineExecutionBinding({
-  requirements: [
-    "cli/view/reports-published-native-hook-facts",
-    "registry-client/cached-archives-require-current-authorization",
-  ],
-  boundary: "process",
-  rationale:
-    "The compiled CLI warms a remote Hook archive cache, then refuses its content after current access is revoked while public metadata stays available; the independent HTTP journal observes verification-purpose traffic.",
-});
 
 it("published Hook view refuses a warm archive after content access is revoked", async () => {
   const registry = await startHttpRegistry();

@@ -1,6 +1,6 @@
 {
   "extends": "./tsconfig.base.json",
-  "files": ["specifications/product-goals.ts"],
+  "files": [],
   "include": [],
   "references": [],
   "compilerOptions": {

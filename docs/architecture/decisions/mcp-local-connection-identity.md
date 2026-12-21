@@ -5,7 +5,7 @@ description: MCP local names identify connections and native projections, while 
 depends-on:
   - ../extensions/mcp-connections.md
   - ../workspace/lockfile.md
-  - ./executable-specifications-authority.md
+  - ./specification-authority.md
 ---
 
 # MCP local names are connection identity, not source identity
@@ -47,7 +47,7 @@ connections without duplicating or contradicting source state.
 - Credential accounts incorporate workspace scope, local connection, source
   identity, and input name.
 
-The `cli/mcps/*` executable specifications own these accepted behaviors; this
+The `cli/mcps/*` specifications own these accepted behaviors; this
 record explains the identity choice and its durable effects.
 
 ## Alternatives

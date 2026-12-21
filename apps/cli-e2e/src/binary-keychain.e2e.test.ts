@@ -7,13 +7,6 @@ import { createBinaryRunner, createTempDir, runCommand } from "@agentxm/e2e-util
 import { resolveBinaryPath } from "@agentxm/test-support/distribution-targets";
 import { startDeviceAuthServer } from "@agentxm/test-support/auth-server";
 
-export const executionBinding = {
-  requirements: ["cli/credentials/native-keychain-packaging"],
-  boundary: "binary",
-  rationale:
-    "Runs the selected Darwin artifact outside the repository with synthetic Registry credentials and a disposable default keychain, verifies persistence across processes without fallback, and restores the previous keychain settings.",
-} as const;
-
 const keychainPaths = (output: string) =>
   [...output.matchAll(/"([^"\n]+)"/g)].flatMap((match) =>
     match[1] === undefined ? [] : [match[1]],

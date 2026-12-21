@@ -102,4 +102,4 @@ For `axm --version` and a warm workspace listing, target a first byte within
 300 ms at the median and 400 ms at p95. Target a complete warm listing
 within 700 ms at p95. Review the trend from
 `benchmarks/cli/time-to-first-output.bench.ts` against these diagnostic
-targets. The executable performance specifications own required bounds.
+targets. The [performance specification](../../../specs/quality/performance/performance.quality-attribute.spec.md) gives the bounds.

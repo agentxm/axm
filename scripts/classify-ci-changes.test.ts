@@ -72,7 +72,6 @@ describe("classifyCiChanges", () => {
         "classify",
         "secrets",
         "commit-history",
-        "specification-verdict",
         "extension-lint",
         "verify-pr-preflight",
         "verify-pr",
@@ -163,7 +162,6 @@ describe("classifyCiChanges", () => {
 
     expect(declared).toContain("skills/axm/src/SKILL.md");
     expect(declared).toContain("README.md");
-    expect(declared).toContain("specifications/catalog.md");
     for (const entry of declared) {
       expect({ entry, ...classifyCiChanges([entry]) }).toMatchObject({ entry, code: true });
     }
@@ -192,7 +190,7 @@ describe("classifyCiChanges", () => {
     "contributing/guides/setup.md",
     "devops/runbooks/release-cli.md",
     "docs/guides/repository-task-interface.md",
-    "quality/performance.md",
+    "specs/quality/performance/performance.quality-attribute.spec.md",
   ])("requires the documentation job, not source verification, for %s", (entry) => {
     const jobs = requiredCiJobs(classifyCiChanges([entry]), "pull_request");
     expect(jobs).toContain("documentation");

@@ -2,7 +2,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import * as Schema from "effect/Schema";
 import { expect, it } from "vitest";
-import { defineExecutionBinding } from "@agentxm/specification-metadata";
+
 import { snapshotTree } from "@agentxm/test-support";
 import { makeDirectoryFixture } from "./test-support/directory-harness.js";
 import {
@@ -11,22 +11,6 @@ import {
   selectAuthoredMcpRemote,
 } from "./test-support/protected-state.js";
 import { writeLocalSkillPackage } from "./test-support/spec-file-store.js";
-
-export const executionBinding = defineExecutionBinding({
-  requirements: [
-    "cli/creation-uses-configured-workspace-ownership",
-    "cli/rules/new/creates-enabled-workspace-content",
-    "cli/install/selects-requested-source-extensions",
-    "cli/install-forms-express-same-intent",
-    "cli/fork/creates-distinct-workspace-extension",
-    "cli/fork/refuses-ambiguous-or-conflicting-extensions",
-    "cli/native-imports-preserve-content-and-source",
-    "cli/skills/install/preserves-authored-official-skill",
-  ],
-  boundary: "process",
-  rationale:
-    "The public grammar creates packages on disk, selects exact candidates in two-package directories, and preserves authored bytes when imported, forked, or refused.",
-});
 
 const variants = [
   { route: "skills", type: "skill", file: "skill.json" },

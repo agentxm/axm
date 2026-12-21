@@ -7,11 +7,20 @@ source: "../../../packages/core/extension-content/specs/extension-content.compon
 
 # Extension Content
 
+Read package content and knowledge, normalize files, and evaluate authoring and lint rules before anyone distributes that content.
+
 <details>
 <summary>On this page</summary>
 
 **Design**\
 [Architecture](<#architecture>)
+
+</details>
+
+<details>
+<summary>Browse specifications</summary>
+
+- [Requirements](<requirements.md>)
 
 </details>
 

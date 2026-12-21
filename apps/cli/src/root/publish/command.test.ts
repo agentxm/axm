@@ -2,7 +2,7 @@
  * Transport checks for `axm publish`.
  *
  * Selection, preflight, source-state, settlement, and authorization rules are
- * accepted in `packages/core/workspace-features/src/publishing/**\/*.spec.ts`.
+ * accepted in `packages/core/workspace-features/src/publishing/**\/*.test.ts`.
  * These cases cover what the command shell alone decides: the exit code an
  * unconfirmed or blocked publication ends with, so automation never reads one
  * as a success, and the recovery command that must replay the same registry,

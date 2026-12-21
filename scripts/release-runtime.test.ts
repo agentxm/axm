@@ -136,7 +136,6 @@ describe("release cohort configuration", () => {
         "@agentxm/extension-content",
         "@agentxm/extension-model",
         "@agentxm/registry-protocol",
-        "@agentxm/specification-metadata",
         "@agentxm/workspace-conventions",
         "axm.sh",
       ]);

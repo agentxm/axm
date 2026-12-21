@@ -1,0 +1,44 @@
+---
+type: requirement-spec
+id: cli_install_records-accepted-resolution
+verification:
+  - name: "Platform checks in records-accepted-resolution.test.ts"
+    source: ../../../../packages/core/workspace-features/src/lifecycle/install/records-accepted-resolution.test.ts
+  - name: "Process checks in root-install.e2e.test.ts"
+    source: ../../../../apps/cli-e2e/src/root-install.e2e.test.ts
+---
+
+# Install records the accepted resolution in the lockfile
+
+## Statement
+
+When a person installs an acquirable extension, the install shall record the extension's accepted resolution, including its source and content identity, in the workspace lockfile.
+
+## Applies to
+
+**Targets:** [Workspace Features](../../../../packages/core/workspace-features/specs/workspace-features.component.spec.md)
+
+## Supports
+
+- [Fewer unexpected changes](../../../jobs/acquire.job.spec.md#fewer-unexpected-changes)
+- [Trustworthy distribution](../../../axm.system.spec.md#trustworthy-distribution)
+- [Workspace intent fidelity](../../../axm.system.spec.md#workspace-intent-fidelity)
+
+## Rationale
+
+A single choice can affect settings, acquired content and several agents at once. The person accepting that choice needs to know what will survive it.
+
+### Origin
+
+Established as `cli/install/records-accepted-resolution`.
+
+- Supersedes `cli/install/direct-intent-recorded-and-realized`.
+- Supersedes `cli/every-type-completes-the-shared-lifecycle`.
+
+## Evidence
+
+Runs the real CLI process against the built artifact, proving argv parsing, registry acquisition, exit codes, and on-disk workspace state that in-memory execution cannot observe.
+
+Platform checks using example, decision-table (per-change).
+
+Production acquisition, state capture and settlement share a native temporary workspace and file Registry; accepted resolutions and realized output bytes are observed on disk.

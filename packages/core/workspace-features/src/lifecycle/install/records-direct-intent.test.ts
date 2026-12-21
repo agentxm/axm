@@ -1,0 +1,195 @@
+import {
+  renderSuggestedAction,
+  deriveOperationOutcome,
+} from "@agentxm/workspace-kernel/operations";
+import { applySync } from "../../testing/sync-fixture.js";
+import * as Effect from "effect/Effect";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { describe, expect, it } from "@effect/vitest";
+import { afterEach } from "vitest";
+
+import { applyUpdate, targetedUpdateRequest } from "../update/test-helpers.js";
+import {
+  SHARED_MEMBER,
+  SHARED_MEMBER_PACKS,
+  SHARED_MEMBER_PIN,
+  publishSharedMemberScenario,
+  sharedMemberBody,
+  sharedMemberOutsidePinFact,
+  sharedMemberSettings,
+} from "@agentxm/workspace-kernel/workspace-state/testing";
+import {
+  writeLocalKnowledgePackage,
+  writeLocalSkillPackage,
+} from "../../testing/local-packages.js";
+import { readSettings } from "./test-helpers.js";
+import {
+  applyInstallAcceptingExecutionChanges,
+  installRequest,
+  makeInstallWorld,
+  type InstallWorld,
+} from "../../testing/install-world.js";
+
+describe("Install records direct workspace intent", () => {
+  const cleanups: Array<() => void> = [];
+  afterEach(() => {
+    for (const cleanup of cleanups.splice(0)) cleanup();
+  });
+
+  const world = (): InstallWorld => {
+    const created = makeInstallWorld();
+    cleanups.push(created.cleanup);
+    return created;
+  };
+
+  it.effect("records the extension as directly desired workspace configuration", () => {
+    const { workspace } = world();
+    const source = writeLocalSkillPackage(workspace.root, { name: "code-review" });
+    expect(JSON.stringify(readSettings(workspace))).not.toContain("code-review");
+    return workspace
+      .provide(
+        Effect.gen(function* () {
+          yield* applyInstallAcceptingExecutionChanges(
+            installRequest({ type: "skill", subject: { kind: "source", source } }),
+          );
+
+          expect(readSettings(workspace)).toMatchObject({
+            skills: { "code-review": expect.anything() },
+          });
+        }),
+      )
+      .pipe(Effect.provide(NodeServices.layer));
+  });
+
+  it.effect(
+    "keeps a direct pin on a member the configured Packs also require, and realizes that pin",
+    () => {
+      const created = makeInstallWorld({
+        settings: sharedMemberSettings(SHARED_MEMBER_PIN.inside),
+      });
+      cleanups.push(created.cleanup);
+      const { workspace, registry } = created;
+      publishSharedMemberScenario(registry);
+      return workspace
+        .provide(
+          Effect.gen(function* () {
+            yield* applySync();
+
+            // The direct declaration keeps the pin the person recorded, and the
+            // member both Packs require is realized at the version all admit.
+            expect(readSettings(workspace)["skills"]).toEqual({
+              [SHARED_MEMBER.name]: expect.stringContaining(
+                `${SHARED_MEMBER.fqn}@${SHARED_MEMBER_PIN.inside}`,
+              ),
+            });
+            expect(workspace.readFile("axm.lock")).toContain(
+              `version = "${SHARED_MEMBER_PIN.inside}"`,
+            );
+            expect(workspace.readFile("axm.lock")).not.toContain('version = "1.2.0"');
+            expect(workspace.readFile(`.claude/skills/${SHARED_MEMBER.name}/SKILL.md`)).toContain(
+              sharedMemberBody(SHARED_MEMBER_PIN.inside),
+            );
+          }),
+        )
+        .pipe(Effect.provide(NodeServices.layer));
+    },
+  );
+
+  it.effect(
+    "refuses to replay an accepted Pack member a later direct pin excludes, naming the update route",
+    () => {
+      const created = makeInstallWorld({
+        settings: {
+          packs: Object.fromEntries(SHARED_MEMBER_PACKS.map((pack) => [pack.name, pack.fqn])),
+        },
+      });
+      cleanups.push(created.cleanup);
+      const { workspace, registry } = created;
+      publishSharedMemberScenario(registry);
+      return workspace
+        .provide(
+          Effect.gen(function* () {
+            // Both Packs accept the newest member version they admit, then the
+            // person pins the member directly to an older one.
+            yield* applySync();
+            expect(workspace.readFile("axm.lock")).toContain('version = "1.2.0"');
+            workspace.writeFile(
+              "axm.json",
+              `${JSON.stringify(
+                {
+                  ...readSettings(workspace),
+                  // The form install records, so only the declaration is new.
+                  skills: {
+                    [SHARED_MEMBER.name]: `${registry.source.name}:${SHARED_MEMBER.fqn}@${SHARED_MEMBER_PIN.inside}`,
+                  },
+                },
+                null,
+                2,
+              )}\n`,
+            );
+            const before = workspace.snapshot();
+
+            const refused = yield* applyInstallAcceptingExecutionChanges(
+              installRequest({
+                type: "pack",
+                subject: { kind: "source", source: SHARED_MEMBER_PACKS[0].fqn },
+              }),
+            );
+
+            // Replaying the accepted member would break the pin, and replay never
+            // selects: the install changes nothing and names the decision.
+            expect(deriveOperationOutcome(refused)).toBe("blocked");
+            expect(workspace.snapshot()).toEqual(before);
+            // Every contributor, in the words sync states the same fact.
+            const mismatch = refused.units.find((unit) => unit.state === "blocked")?.message;
+            expect(mismatch).toBe(
+              sharedMemberOutsidePinFact({
+                registry: registry.source.name,
+                pin: SHARED_MEMBER_PIN.inside,
+                acceptedVersion: "1.2.0",
+              }),
+            );
+            expect(refused.suggestions?.map(renderSuggestedAction)).toContainEqual({
+              description: "Explicitly update the extension to accept a satisfying resolution.",
+              cmd: `axm update ${SHARED_MEMBER.fqn}`,
+            });
+
+            // The named route accepts the pinned version, after which the
+            // configured Packs replay it.
+            yield* applyUpdate(targetedUpdateRequest({ source: SHARED_MEMBER.fqn }));
+            expect(workspace.readFile("axm.lock")).toContain(
+              `version = "${SHARED_MEMBER_PIN.inside}"`,
+            );
+            const replayed = yield* applyInstallAcceptingExecutionChanges(
+              installRequest({
+                type: "pack",
+                subject: { kind: "source", source: SHARED_MEMBER_PACKS[0].fqn },
+              }),
+            );
+            expect(deriveOperationOutcome(replayed)).not.toBe("blocked");
+          }),
+        )
+        .pipe(Effect.provide(NodeServices.layer));
+    },
+  );
+
+  // The settings key follows the extension type; Knowledge keeps its irregular plural.
+  it.effect("records direct intent for a local knowledge bundle", () => {
+    const { workspace } = world();
+    const name = "conformance-knowledge";
+    const source = writeLocalKnowledgePackage(workspace.root, { name });
+    return workspace
+      .provide(
+        Effect.gen(function* () {
+          yield* applyInstallAcceptingExecutionChanges(
+            installRequest({ type: "knowledge", subject: { kind: "source", source } }),
+          );
+
+          expect(readSettings(workspace)).toMatchObject({
+            knowledge: { [name]: expect.anything() },
+          });
+        }),
+      )
+      .pipe(Effect.provide(NodeServices.layer));
+  });
+});

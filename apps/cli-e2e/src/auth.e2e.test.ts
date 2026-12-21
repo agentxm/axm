@@ -1,11 +1,1 @@
 import "./cli-commands/auth/token/token.e2e.js";
-
-export const executionBinding = {
-  requirements: [
-    "cli/token/returns-effective-token",
-    "cli/credentials-follow-explicit-source-precedence",
-  ],
-  boundary: "process",
-  rationale:
-    "This Vitest entrypoint executes the imported cli-commands/auth/token/token.e2e.ts scenarios through real CLI processes. They observe raw/JSON token stdout. Imported source bytes remain part of the repository execution inputs; this binding attributes evidence to the selected entrypoint, not to an import alone.",
-} as const;

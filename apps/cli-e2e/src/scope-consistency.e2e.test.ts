@@ -13,13 +13,6 @@ import {
   type RegistryWorkspaceOptions,
 } from "./test-support/registry-workspace.js";
 
-export const executionBinding = {
-  requirements: ["cli/installed-state-stays-in-selected-scope"],
-  boundary: "process",
-  rationale:
-    "Runs Pack install, show, lint and unpack in a populated user workspace and verifies that the populated project workspace and native projections remain byte-identical.",
-} as const;
-
 const OWNER = "@test";
 const PACK = "scope-pack";
 const SKILL = "scope-review";

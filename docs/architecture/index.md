@@ -4,13 +4,8 @@ Navigation for the accepted product and system architecture of AXM.
 
 ## Requirements
 
-- [Specification catalog](../../specifications/catalog.md) — executable
-  specifications, each living beside the source it governs, are the sole local
-  requirements authority; the generated catalog is the reading path and
-  addresses every requirement by its stable identity
-- [Decisions](decisions/index.md) — accepted decision records with durable
-  consequences; enforceable consequences live as executable specifications,
-  never in the records
+- [AXM system specification](../../specification/axm.system.spec-report.md) — accepted product intent and verification procedures
+- [Decisions](decisions/index.md) — rationale, alternatives and consequences
 
 ## Foundations
 
@@ -52,5 +47,4 @@ Navigation for the accepted product and system architecture of AXM.
 - [Telemetry](system-wide/telemetry.md) — CLI observation, local control,
   privacy boundaries, bounded failure reports, preview, and separation from
   Registry request logging
-- [Specification contract](../../contributing/guides/executable-specifications.md) — local
-  acceptance, source conventions, catalog, evidence bindings, and commands
+- [Change an AXM specification](../../contributing/guides/specifications.md) — review, source ownership and verification

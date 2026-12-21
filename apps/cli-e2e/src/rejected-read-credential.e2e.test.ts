@@ -11,8 +11,6 @@ import * as path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { defineExecutionBinding } from "@agentxm/specification-metadata";
-
 import { startHttpRegistry } from "@agentxm/e2e-utils/http-registry";
 import { createTempDir } from "@agentxm/e2e-utils";
 import { runCli, writeUserDefaultRegistry } from "./utils.js";
@@ -20,13 +18,6 @@ import {
   makeEnvironmentProcessFixture,
   withEnvironmentRegistry,
 } from "./test-support/environment-process-fixture.js";
-
-export const executionBinding = defineExecutionBinding({
-  requirements: ["cli/reads-carry-the-invocations-credential"],
-  boundary: "process",
-  rationale:
-    "A real invocation and HTTP journal show that an unreadable credential stops discovery before dispatch and a rejected read follows the same renewal as a rejected write.",
-});
 
 it.each(["@test/skills/absent", "absent"])(
   "install reports an unreadable credential before probing for %s",

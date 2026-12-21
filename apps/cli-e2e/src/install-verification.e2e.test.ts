@@ -18,18 +18,6 @@ import { getOutput } from "./test-helpers.js";
  * Binds this file's evidence to the requirement identities it executes. The
  * literal shape is read by the specification catalog.
  */
-export const executionBinding = {
-  requirements: [
-    "system/installability/product-installs-through-supported-channels",
-    "system/installability/channels-share-the-verified-executable",
-    "system/installability/native-installers-use-selected-directory",
-    "system/installability/native-installers-explain-shell-access",
-    "system/compatibility/supported-platform-matrix",
-  ],
-  boundary: "installed",
-  rationale:
-    "Runs the installer scripts on the selected shell against a controlled layout or, when explicitly selected, the production distribution with latest and exact version selection. Checks checksum-specific rejection, custom destination placement, executable PATH and absolute-path guidance, and a working installed product. Profile and prior-binary preservation remain observations beyond the installation owner's current meaning.",
-} as const;
 
 const installMode = resolveInstallMode(process.env);
 const expectedVersion = process.env["AXM_EXPECTED_VERSION"];

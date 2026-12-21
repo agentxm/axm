@@ -7,7 +7,7 @@ import { applyInstall, installRequest, makeInstallWorld } from "../../testing/in
 import { expectResolved, previewUpdate, targetedUpdateRequest } from "./test-helpers.js";
 
 // Evidence for the version transition a Pack update preview reports for each
-// member it advances (operation-review-reports-proposals.spec.ts).
+// member it advances (operation-review-reports-proposals.test.ts).
 it.effect("a Pack update preview names the version each advancing member leaves", () => {
   const { workspace, registry, cleanup } = makeInstallWorld();
   registry.writeSkill("member", [{ version: "1.0.0", body: "Member guidance." }]);

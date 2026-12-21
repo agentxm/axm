@@ -15,7 +15,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
  * `system/architecture/package-dependencies-point-inward`,
  * `system/architecture/feature-packages-stay-peers`, and
  * `system/architecture/package-dependencies-stay-acyclic`
- * (see `specifications/disposition-ledger.json`).
+ * (see `specs/axm.system.spec.md`).
  */
 
 import * as path from "node:path";

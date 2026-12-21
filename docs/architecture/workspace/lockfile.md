@@ -18,9 +18,9 @@ used by planning, materialization, update, reinstall, and cleanup.
 
 Settings establish desired roots and activation. Workspace-authored manifests
 supply authored Pack dependencies; matching accepted Pack rows supply acquired
-Pack dependencies. A lock row alone never creates a desired root (the executable specification
+Pack dependencies. A lock row alone never creates a desired root (the specification
 `cli/lock-state-never-creates-reachability` in the
-[specification catalog](../../../specifications/catalog.md) owns the
+[specification catalog](../../../specification/specifications.md) owns the
 obligation).
 
 ## Responsibilities
@@ -148,7 +148,7 @@ The lockfile does not:
 - express direct membership, activation, direct constraints, or workspace capability
   configuration;
 - create roots or retain otherwise unreachable content (the
-  executable specification
+  specification
   `cli/lock-state-never-creates-reachability` owns the obligation);
 - establish authorship or ownership of agent-native output, including through
   projection rows, which are currency and deletion evidence only;
@@ -276,7 +276,6 @@ obligations: `cli/lock-state-never-creates-reachability`,
 `cli/sync/preserves-configuration-and-resolutions` and
 `cli/update/advances-resolution-within-intent` own stable resolution and
 update-only advancement; the
-[specification catalog](../../../specifications/catalog.md) resolves each
-identity to its owning project and file. Exact
+[specification catalog](../../../specification/specifications.md) links each requirement to its source. Exact
 fields, the strict lockfile version, and source-class fixtures remain executable
 contracts owned by schemas and the implementation's internal tests.

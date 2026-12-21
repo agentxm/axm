@@ -1,0 +1,107 @@
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as Effect from "effect/Effect";
+import * as Deferred from "effect/Deferred";
+import * as Fiber from "effect/Fiber";
+import { describe, expect, it } from "@effect/vitest";
+
+import {
+  runUpgradeTrial,
+  startedUnits,
+  type ExternalCommandObservation,
+} from "../../test-support/upgrade-observation.js";
+
+describe("Delegated external work", () => {
+  it.effect(
+    "publishes one unit per delegated command, nested under the delegating unit, and settles each",
+    () =>
+      Effect.gen(function* () {
+        const { calls, events, assessment } = yield* runUpgradeTrial();
+        const delegated = startedUnits(events).filter((unit) => unit.parentUnitId === "upgrade");
+        expect(delegated.length).toBeGreaterThan(0);
+        // Actual port calls establish complete command identity independently of
+        // the rendered labels; their public command records connect those identities
+        // to the units a person sees. Arrays preserve repeated commands.
+        expect(assessment.commands.map(({ executable, args }) => ({ executable, args }))).toEqual(
+          calls.map(({ executable, args }) => ({ executable, args })),
+        );
+        expect(delegated.map((unit) => unit.label).sort()).toEqual(
+          assessment.commands.map((command) => command.display).sort(),
+        );
+        expect(new Set(delegated.map((unit) => unit.unitId)).size).toBe(delegated.length);
+        // Homebrew checks its prefix before and after mutation; repeating a command
+        // must create separate units even when the complete invocation is identical.
+        const repeatedPrefix = calls.filter(
+          (call) =>
+            call.executable === "brew" && call.args.length === 1 && call.args[0] === "--prefix",
+        );
+        expect(repeatedPrefix.length).toBeGreaterThan(1);
+        expect(delegated.filter((unit) => unit.label === "brew --prefix")).toHaveLength(
+          repeatedPrefix.length,
+        );
+        expect(delegated.some((unit) => unit.label === "brew upgrade agentxm/tap/axm")).toBe(true);
+        const parent = startedUnits(events).filter((unit) => unit.unitId === "upgrade");
+        expect(parent).toHaveLength(1);
+        for (const unit of delegated) {
+          expect(unit.parentUnitId).toBe(parent[0]?.unitId);
+          // No delegated unit is left running once the operation completes.
+          expect(
+            events.filter((event) => event._tag === "UnitResolved" && event.unitId === unit.unitId),
+            `delegated unit ${unit.label} settles exactly once`,
+          ).toHaveLength(1);
+        }
+      }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("publishes no wait when nothing blocked", () =>
+    Effect.gen(function* () {
+      const { events } = yield* runUpgradeTrial();
+      expect(events.filter((event) => event._tag === "Waiting")).toHaveLength(0);
+      expect(events.filter((event) => event._tag === "WaitEnded")).toHaveLength(0);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("publishes the delegated command before its external work can finish", () =>
+    Effect.gen(function* () {
+      const entered = yield* Deferred.make<ExternalCommandObservation>();
+      const release = yield* Deferred.make<void>();
+      const fiber = yield* runUpgradeTrial({
+        duringExternalCommand: (observation) => {
+          const { executable, args } = observation.invocation;
+          if (executable !== "brew" || args[0] !== "upgrade") return Effect.void;
+          return Effect.gen(function* () {
+            yield* Deferred.succeed(entered, observation);
+            yield* Deferred.await(release);
+          });
+        },
+      }).pipe(Effect.forkChild);
+
+      const observed = yield* Deferred.await(entered);
+      const unitId = yield* Effect.sync(() => {
+        const events = observed.events;
+        const started = startedUnits(events).filter(
+          (unit) =>
+            unit.label === "brew upgrade agentxm/tap/axm" && unit.parentUnitId === "upgrade",
+        );
+        expect(started).toHaveLength(1);
+        const [unit] = started;
+        if (unit === undefined) throw new Error("Expected the running delegated command unit");
+        expect(
+          events.filter((event) => event._tag === "UnitResolved" && event.unitId === unit.unitId),
+        ).toEqual([]);
+        expect(events.filter((event) => event._tag === "OperationSettled")).toEqual([]);
+        return unit.unitId;
+      }).pipe(Effect.ensuring(Deferred.succeed(release, undefined)));
+
+      const completed = yield* Fiber.join(fiber);
+      expect(
+        completed.events.filter((event) => event._tag === "UnitStarted" && event.unitId === unitId),
+      ).toHaveLength(1);
+      expect(
+        completed.events.filter(
+          (event) => event._tag === "UnitResolved" && event.unitId === unitId,
+        ),
+      ).toHaveLength(1);
+      expect(completed.assessment.outcome).toBe("applied");
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+});

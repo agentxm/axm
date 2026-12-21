@@ -5,18 +5,11 @@ import { publishSkill } from "./test-support/registry-workspace.js";
 import { createBinaryRunner } from "@agentxm/e2e-utils";
 import { resolveHostBinaryPath } from "@agentxm/test-support/distribution-targets";
 import { expect, it } from "@effect/vitest";
-import { defineExecutionBinding } from "@agentxm/specification-metadata";
+
 import {
   makeEnvironmentProcessFixture,
   withEnvironmentRegistry,
 } from "./test-support/environment-process-fixture.js";
-
-export const executionBinding = defineExecutionBinding({
-  requirements: ["cli/network/offline-prohibits-network"],
-  boundary: "process",
-  rationale:
-    "Real CLI invocations address a controlled HTTP origin for Registry, telemetry and trace export; its independent request journal must remain empty offline and observe an online control request.",
-});
 
 it("compiled host offline local inventory succeeds and remote reads and login refuse without contacting the origin", async () => {
   const fixture = makeEnvironmentProcessFixture(createBinaryRunner(resolveHostBinaryPath()));

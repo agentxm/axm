@@ -53,5 +53,4 @@ Pack obligations live with the `cli/packs/*` specifications — authored pack
 membership growth (`cli/packs/new/records-workspace-authorship`,
 `cli/packs/add/records-member-as-pack-dependency`) and pack-route
 reachability (`cli/uninstall/removes-direct-route-and-recomputes-reachability`).
-The [specification catalog](../../../specifications/catalog.md) resolves each
-identity to its owning project and file.
+The [specification catalog](../../../specification/specifications.md) links each requirement to its source.

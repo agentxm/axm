@@ -59,5 +59,4 @@ removing the direct route while keeping state another desired route still
 reaches (`cli/uninstall/removes-direct-route-and-recomputes-reachability`) and
 idempotent repeat runs (`cli/uninstall/is-idempotent`), and precise removed and
 retained effects (`cli/uninstall/reports-removed-and-retained-state`). The
-[specification catalog](../../../specifications/catalog.md) resolves each
-identity to its owning project and file.
+[specification catalog](../../../specification/specifications.md) links each requirement to its source.

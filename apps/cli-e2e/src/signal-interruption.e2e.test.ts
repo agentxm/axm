@@ -7,15 +7,6 @@ import { interruptOnFirstRegistryRequest } from "./e2e/interruption.js";
  * Binds this file's evidence to the requirement identities it executes at the
  * process boundary. The literal shape is read by the specification catalog.
  */
-export const executionBinding = {
-  requirements: [
-    "cli/interruption-preserves-authority-and-reports-recovery",
-    "cli/machine-errors-use-declared-codes",
-  ],
-  boundary: "process",
-  rationale:
-    "Delivers a real signal to the built binary mid-read, so the stderr termination event with its declared code and the signal exit code are observed from outside the process rather than derived in memory.",
-} as const;
 
 describe("signal interruption", () => {
   it("interrupting a read command reports the termination on stderr and exits 130", async () => {

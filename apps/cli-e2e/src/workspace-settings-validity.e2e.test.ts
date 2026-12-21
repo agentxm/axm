@@ -12,13 +12,6 @@ import { describe, expect, it } from "vitest";
 import { snapshotTree } from "@agentxm/test-support";
 import { runCli, SKILLS_REPO_FIXTURE } from "./utils.js";
 
-export const executionBinding = {
-  requirements: ["cli/invalid-workspace-state-gates-operations"],
-  boundary: "process",
-  rationale:
-    "Proves at the real process boundary what the in-memory harness cannot: the shipped command wiring routes sampled settings-writing command families through the settings gate without changing workspace or user state, machine stdout stays a valid document separated from stderr diagnostics, and exit codes are nonzero.",
-} as const;
-
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 

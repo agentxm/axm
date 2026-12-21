@@ -7,6 +7,8 @@ source: "../../../packages/generic/host-primitives/specs/host-primitives.compone
 
 # Host Primitives
 
+Provide reusable access to host resources and filesystem operations for the services that need them.
+
 <details>
 <summary>On this page</summary>
 

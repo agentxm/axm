@@ -7,11 +7,20 @@ source: "../../../packages/supporting/registry-access/specs/registry-access.comp
 
 # Registry Access
 
+Establish the selected Registry identity and credential context and coordinate authenticated access and publication.
+
 <details>
 <summary>On this page</summary>
 
 **Design**\
 [Architecture](<#architecture>)
+
+</details>
+
+<details>
+<summary>Browse specifications</summary>
+
+- [Requirements](<requirements.md>)
 
 </details>
 

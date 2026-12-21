@@ -9,16 +9,6 @@ import { runCli } from "./utils.js";
  * process boundary. The literal shape is read by the specification catalog;
  * cli-e2e deliberately has no code dependency on the specifications package.
  */
-export const executionBinding = {
-  requirements: [
-    "cli/agents/add/records-membership-and-realizes-outputs",
-    "cli/agents/remove/removes-membership-and-owned-outputs",
-    "cli/agents/remove/preserves-unowned-agent-content",
-  ],
-  boundary: "process",
-  rationale:
-    "Runs the built CLI end to end so agent membership preview, apply, and removal prove exit codes, JSON envelopes on stdout, per-agent artifacts on disk, and preserved user-authored native files that in-memory execution cannot observe.",
-} as const;
 
 const readAgents = (workspace: string): ReadonlyArray<string> => {
   const settings: unknown = JSON.parse(fs.readFileSync(path.join(workspace, "axm.json"), "utf8"));

@@ -6,7 +6,7 @@
  *
  * Supersedes the retired specification identity
  * `system/process/dual-typescript-alias-retained`
- * (see `specifications/disposition-ledger.json`); the decision record owns
+ * (see `specs/axm.system.spec.md`); the decision record owns
  * the policy and its exit condition, and this case pins the catalog.
  */
 

@@ -9,7 +9,7 @@ description: Managed source security analysis for AXM, including local-input thr
 
 AXM uses GitHub's managed CodeQL default setup for source security analysis.
 It complements [Gitleaks](gitleaks.md), dependency advisories, architectural
-boundaries, and executable specifications. CodeQL does not establish those
+boundaries, and specifications. CodeQL does not establish those
 other checks or the correctness of application authorization.
 
 ## Configuration and execution authority

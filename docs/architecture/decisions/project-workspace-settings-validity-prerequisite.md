@@ -44,9 +44,9 @@ unchanged: independent ready closures may continue when a later closure-local
 fact or handled operation fails.
 
 Accepting authority: maintainer approval through the repository pull-request
-workflow. The binding outcome is owned by the executable specification
+workflow. The binding outcome is owned by the specification
 `cli/invalid-workspace-state-gates-operations` in the
-[specification catalog](../../../specifications/catalog.md); this record owns
+[specification catalog](../../../specification/specifications.md); this record owns
 the architectural response and tradeoff.
 
 ## Rationale

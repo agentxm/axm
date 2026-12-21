@@ -1,7 +1,7 @@
 {
   "name": "@agentxm/registry-protocol",
   "version": "0.58.0",
-  "description": "AgentXM Registry wire contracts: index, discovery, publication-set, visibility, authorization, and suggested-action schemas. Unstable and unsupported \u2014 use the axm.sh CLI.",
+  "description": "AgentXM Registry wire contracts: index, discovery, publication-set, visibility, authorization, and suggested-action schemas. Unstable and unsupported — use the axm.sh CLI.",
   "type": "module",
   "license": "FSL-1.1-MIT",
   "homepage": "https://axm.sh",
@@ -80,7 +80,6 @@
     "effect": "^4.2.1"
   },
   "devDependencies": {
-    "@agentxm/specification-metadata": "workspace:*",
     "@agentxm/test-reporting": "workspace:*",
     "@effect/vitest": "catalog:",
     "@typescript/native": "catalog:",

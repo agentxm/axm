@@ -112,7 +112,6 @@
     "yaml": "catalog:"
   },
   "devDependencies": {
-    "@agentxm/specification-metadata": "workspace:^",
     "@agentxm/test-reporting": "workspace:*",
     "@agentxm/test-support": "workspace:^",
     "@effect/platform-node": "catalog:",

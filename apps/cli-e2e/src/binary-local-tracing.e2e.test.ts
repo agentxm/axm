@@ -15,19 +15,6 @@ const stableDiagnosticOutput = (output: string, succeeds: boolean) => {
   return output.replace(diagnosticIdentity, "$1<invocation-id>");
 };
 
-export const executionBinding = {
-  requirements: [
-    "cli/local-tracing-describes-operation-work",
-    "cli/credentials/access-follows-work",
-    "cli/local-tracing-stays-local-and-private",
-    "cli/local-tracing-preserves-outcomes",
-    "cli/local-tracing-identifies-invocations",
-  ],
-  boundary: "binary",
-  rationale:
-    "Runs the compiled CLI with a real local collector, checks disabled and enabled export, verifies stdout/stderr/exit equivalence, and proves ambient proxy settings do not redirect diagnostic traffic.",
-} as const;
-
 describe("compiled local tracing", () => {
   it("keeps successful and failed output unchanged and exports only when explicitly activated", async () => {
     const root = createTempDir();

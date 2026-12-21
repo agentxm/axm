@@ -1,0 +1,65 @@
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
+import { describe, expect, it } from "@effect/vitest";
+
+import { DeprecationTransitionSchema } from "@agentxm/registry-protocol/unstable/registry/schema";
+
+import { DeprecatePublishedExtension } from "../index.js";
+import {
+  jsonRegistryResponse,
+  makeRegistryManagementWorld,
+  observedRevision,
+  registryProblem,
+  registryTarget,
+  registryTargetPath,
+} from "../test-helpers.js";
+
+describe("Conditional deprecation removal", () => {
+  const before = {
+    deprecatedAt: "2026-07-29T00:00:00.000Z",
+    reason: "other",
+    message: "Existing guidance.",
+  };
+  const transition = {
+    target: registryTarget,
+    before,
+    after: null,
+    disposition: "restored",
+    revision: "opaque-new-revision",
+  };
+
+  for (const rejected of [false, true]) {
+    it.effect(
+      rejected
+        ? "reports a rejected precondition without rereading or replaying"
+        : "removes the observed state and reports one acknowledged transition",
+      () =>
+        Effect.gen(function* () {
+          const world = makeRegistryManagementWorld((request) =>
+            request.method === "GET"
+              ? jsonRegistryResponse({ deprecation: before, revision: observedRevision })
+              : rejected
+                ? registryProblem("conflict", 412)
+                : jsonRegistryResponse(transition),
+          );
+
+          const outcome = yield* world.provide(
+            DeprecatePublishedExtension.undeprecate(registryTarget).pipe(Effect.exit),
+          );
+
+          expect(outcome._tag).toBe(rejected ? "Failure" : "Success");
+          expect(world.requests.map(({ method }) => method)).toEqual(["GET", "DELETE"]);
+          expect(
+            world.requests.every(({ url }) => url.pathname === `${registryTargetPath}/deprecation`),
+          ).toBe(true);
+          expect(world.requests[1]?.ifMatch).toBe(observedRevision);
+          if (!rejected && outcome._tag === "Success") {
+            const encoded = yield* Schema.encodeUnknownEffect(DeprecationTransitionSchema)(
+              outcome.value.transition,
+            );
+            expect(encoded).toEqual(transition);
+          }
+        }),
+    );
+  }
+});

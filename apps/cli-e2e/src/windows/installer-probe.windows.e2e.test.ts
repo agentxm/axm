@@ -4,13 +4,6 @@ import { fileURLToPath } from "node:url";
 import { createTempDir, runCommand } from "@agentxm/e2e-utils";
 import { describe, expect, it } from "vitest";
 
-export const executionBinding = {
-  requirements: ["system/installability/native-installers-probe-without-telemetry"],
-  boundary: "process",
-  rationale:
-    "PowerShell's parser loads the actual installer probe helper, which invokes a native fixture executable recording its environment; the caller's absent, empty and set values are compared after a failing probe. Full PowerShell/cmd installation remains in the installed-product lane.",
-} as const;
-
 const installer = fileURLToPath(new URL("../../../cli/site-content/install.ps1", import.meta.url));
 
 const exercise = `

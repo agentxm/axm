@@ -15,7 +15,7 @@ import type { InlineConfig } from "vitest/node";
  * runners retain their measured two-worker profile.
  *
  * Timeouts follow the same split. Hosted runners run several project suites
- * at once, and the workspace specifications that install and sync real
+ * at once, and the workspace tests that install and sync real
  * packages measured about four times slower there than on a workstation
  * (68 s against 16 s for the sync realization file), so the 5 s default left
  * no headroom once the workspace suite became three concurrent projects. A

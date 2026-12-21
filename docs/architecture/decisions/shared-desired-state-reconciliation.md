@@ -75,10 +75,9 @@ with execution mechanics. The capability boundary keeps these responsibilities
 separate while reusing the existing supply chain.
 
 The slice is bundled into `axm.sh` with the kernel package and follows the same
-dependency and specification checks. Command requirements remain colocated
-with their feature owners; the kernel owns shared mechanism tests. There is no
-parallel prose requirements corpus. The specification catalog routes readers
-to the accepted behavior.
+dependency and specification checks. The kernel owns shared mechanism tests.
+The [system specification](../../../specification/axm.system.spec-report.md)
+links to accepted command behavior.
 
 Reconsider this boundary if independent product capabilities acquire genuinely
 different authority models, rather than introducing command-specific exceptions

@@ -37,7 +37,8 @@ Node 22 entered maintenance; Node 24 is the active LTS line.
 
 ## Accepted choice
 
-One Node line for the floor, the types, and the development pin:
+The [toolchain compatibility rule](../../../specs/rules/toolchain-compatibility.rule.spec.md)
+keeps the floor, types and development pin on one Node line.
 
 - Node consumers, including `axm.sh`, declare `engines.node` `>=24.21.0`.
   The native packages contain executables and have no Node engine requirement.

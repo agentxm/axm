@@ -12,7 +12,6 @@ export type CiCheck =
   | "release-artifacts"
   | "secrets"
   | "source"
-  | "specification-verdict"
   | "windows"
   | "workflow-security";
 
@@ -56,13 +55,9 @@ const workspaceSourcePrefixes: readonly string[] = [
   "packages/",
   "tools/",
   "skills/",
-  "specifications/",
 ];
 const workspaceSourceFiles: readonly string[] = ["README.md"];
-// Dotspec Markdown states no accepted requirement and feeds no executable
-// target, so the component sources inside projects are documentation, like the
-// root source under `specs/` and the generated reports under `specification/`.
-// The locations match the version plan exemption in `nx.json`.
+// Component declarations use the documentation gate, which also checks dotspec.
 const isDotspecSourcePath = (path: string) =>
   /^(?:apps\/[^/]+|packages\/[^/]+\/[^/]+)\/specs\/[^/]+\.component\.spec\.md$/u.test(path);
 const isWorkspaceSourcePath = (path: string) =>
@@ -168,11 +163,7 @@ export const classifyCiChanges = (
           : "executable source or toolchain input changed",
         "human-documentation-only change",
       ),
-      "specification-verdict": check(
-        code || full,
-        "source verification includes the per-change specification verdict",
-        "no executable contract changed",
-      ),
+
       "extension-lint": check(
         code || full,
         "source verification includes extension integrity",
@@ -265,7 +256,6 @@ export const requiredCiJobs = (
   };
   selected("documentation", "documentation");
   selected("workflow-security", "workflow-validation");
-  selected("specification-verdict", "specification-verdict");
   selected("extension-lint", "extension-lint");
   selected("source", "verify-pr-preflight", "verify-pr");
   selected("cli-e2e", "verify-e2e");
@@ -313,7 +303,6 @@ const outputEntries = (selection: CiSelectionResult, event: string): readonly st
   `windows=${selection.checks.windows.selected}`,
   `release_artifacts=${selection.checks["release-artifacts"].selected}`,
   `release_preparation=${selection.releasePreparation}`,
-  `specification_verdict=${selection.checks["specification-verdict"].selected}`,
   `extension_lint=${selection.checks["extension-lint"].selected}`,
   `required_jobs=${JSON.stringify(requiredCiJobs(selection, event))}`,
 ];

@@ -17,12 +17,12 @@
       }
     },
     "test": {
-      "dependsOn": ["build", "specification-metadata:build"]
+      "dependsOn": ["build"]
     },
     "test-windows": {
       "executor": "nx:run-commands",
       "cache": true,
-      "dependsOn": ["build", "specification-metadata:build"],
+      "dependsOn": ["build"],
       "inputs": ["default", "^production", "toolchain"],
       "outputs": ["{workspaceRoot}/test-results/workspace-windows"],
       "options": {

@@ -72,7 +72,7 @@ confirmation it can approve in advance
 (`cli/confirmation-flags-have-a-supported-purpose`). Three commands do:
 
 - `demote` approves replacing workspace source authority with the externally
-  sourced package, the confirmable condition its plan always carries;
+  sourced extension, the confirmable condition its plan always carries;
 - `init` applies the documented unattended defaults together with an
   explicit scope and explicit agents;
 - `login` starts a new sign-in although a valid session already exists.

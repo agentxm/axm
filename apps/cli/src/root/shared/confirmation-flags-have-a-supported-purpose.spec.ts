@@ -54,7 +54,7 @@ export const specification = defineSpecification({
  * fixture here fails that gate rather than shipping an unexplained flag.
  */
 const PREAPPROVAL_PURPOSES: Readonly<Record<string, string>> = {
-  "axm demote": "replacing workspace source authority with an external package",
+  "axm demote": "replacing workspace source authority with an external extension",
   "axm init": "initializing a workspace with explicit scope and agents",
   "axm login": "starting a new sign-in when a valid session already exists",
 };

@@ -24,7 +24,7 @@ sources:
 
 | Claim                                | What to inspect or exercise                                                                          |
 | ------------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| The package is valid                 | Applicable schema and format checks                                                                  |
+| The extension is valid               | Applicable schema and format checks                                                                  |
 | The release ships the intended files | Consumer workflows and file audiences compared with the candidate inventory or exact release archive |
 | The host received the extension      | The selected host's projection                                                                       |
 | Requests reach the intended skill    | Observed selection for direct requests, paraphrases, and a plausible neighboring task                |

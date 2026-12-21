@@ -16,7 +16,7 @@ const RULE_ID = "workspace/authored-package-declared";
 export const authoredPackageDeclaredRule: AdvisoryRule<WorkspaceRuleContext> = {
   id: RULE_ID,
   description:
-    "Authored packages in standard authoring folders are declared in workspace settings.",
+    "Authored extensions in standard authoring folders are declared in workspace settings.",
   kind: "advisory",
   severity: "warning",
   check: (context) =>

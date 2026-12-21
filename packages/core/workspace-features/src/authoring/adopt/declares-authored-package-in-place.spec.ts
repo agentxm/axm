@@ -22,7 +22,7 @@ import { AdoptExtension } from "./adopt-extension.js";
 
 export const specification = defineSpecification({
   requirement: "cli/adopt/declares-authored-package-in-place",
-  title: "Adopt declares an undeclared authored package where it already is",
+  title: "Adopt declares an undeclared authored extension where it already is",
   statement:
     "When a person adopts an identity whose valid, identity-matching package already sits at its authoring location and no workspace declaration or installed copy of it exists, AXM shall add an enabled workspace declaration and realize its projections without moving content or writing a lockfile row, shall report that declaration without writing anything in preview, and shall refuse without changes when the name is already declared, the manifest is invalid or names another identity, or an installed copy also exists.",
   class: "functional",

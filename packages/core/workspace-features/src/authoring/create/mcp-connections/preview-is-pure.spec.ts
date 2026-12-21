@@ -10,7 +10,7 @@ export const specification = defineSpecification({
   requirement: "cli/mcps/new/preview-is-pure",
   title: "New MCP server preview describes the scaffold without changing any state",
   statement:
-    "When mcps new runs in preview mode for a name that is not yet authored, it shall report the inactive package and settings it would create with a previewed outcome and shall not change settings, the authored source root, or agent MCP configuration.",
+    "When mcps new runs in preview mode for a name that is not yet authored, it shall report the inactive extension and settings it would create with a previewed outcome and shall not change settings, the authored source root, or agent MCP configuration.",
   class: "functional",
   role: "experience",
   goals: ["safe-repetition", "authoring-and-creation"],

@@ -347,7 +347,7 @@ export const McpConnectionManagerLive = Layer.effect(
           const { directory, references: retained } = retirement.value;
           if (retained.length > 0)
             return yield* new McpConfigInvalid({
-              detail: `Cannot remove MCP package while native registrations still reference it at ${retained.join(", ")}. Remove those exact registrations explicitly, then retry uninstall.`,
+              detail: `Cannot remove MCP extension while native registrations still reference it at ${retained.join(", ")}. Remove those exact registrations explicitly, then retry uninstall.`,
             });
           yield* retireCanonicalDirectory(directory).pipe(
             Effect.mapError(

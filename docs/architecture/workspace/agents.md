@@ -90,7 +90,7 @@ dates without a recorded method remain historical dates.
 The release catalog is a versioned public data contract derived from the same
 records. It exposes qualified extension-type integration, delivery, material
 restrictions, and evidence without exporting writer implementation. A type-level
-integration result does not establish compatibility with every package of that
+integration result does not establish compatibility with every extension of that
 type. Conditional, manual, unsupported, and unknown outcomes remain visible to
 consumers; a native feature alone never implies an AXM writer.
 

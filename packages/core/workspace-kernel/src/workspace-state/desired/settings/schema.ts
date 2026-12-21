@@ -194,7 +194,7 @@ const workspaceEntriesMatch = (pluralType: string) =>
       for (const [entryName, entry] of Object.entries(entries)) {
         if (entry.source === undefined) continue;
         if (entry.source.startsWith("workspace:") || entry.source === "authored") {
-          return `Workspace package "${entryName}" must use the compact source "workspace" in ${pluralType}`;
+          return `Workspace extension "${entryName}" must use the compact source "workspace" in ${pluralType}`;
         }
         if (!isWorkspaceSourceLocator(entry.source)) continue;
       }
@@ -221,7 +221,7 @@ const mcpWorkspaceEntriesMatch = Schema.makeFilter(
       const issue = sourceGrammarIssue("MCP extension", "mcps", entry.source);
       if (issue !== undefined) return issue;
       if (entry.source.startsWith("workspace:") || entry.source === "authored") {
-        return `Workspace package "${entryName}" must use the compact source "workspace" in mcps`;
+        return `Workspace extension "${entryName}" must use the compact source "workspace" in mcps`;
       }
     }
     return undefined;

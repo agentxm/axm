@@ -8,7 +8,7 @@ const RULE_ID = "workspace/install-root-entries-recognized";
 
 export const installRootEntriesRecognizedRule: AdvisoryRule<WorkspaceRuleContext> = {
   id: RULE_ID,
-  description: "Install root entries are installed packages or AXM staging.",
+  description: "Install root entries are installed extensions or AXM staging.",
   kind: "advisory",
   severity: "warning",
   check: (context) =>
@@ -22,7 +22,7 @@ export const installRootEntriesRecognizedRule: AdvisoryRule<WorkspaceRuleContext
                 kind: "advisory",
                 ruleId: RULE_ID,
                 severity: "warning",
-                message: `Unrecognized ${entry.entryKind} ${display} in the ${context.subject.scope}-scope install root is not an installed package or AXM staging.`,
+                message: `Unrecognized ${entry.entryKind} ${display} in the ${context.subject.scope}-scope install root is not an installed extension or AXM staging.`,
                 location: { file: display },
               } satisfies LintFinding;
             }),

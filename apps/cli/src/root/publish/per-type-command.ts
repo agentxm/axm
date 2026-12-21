@@ -9,6 +9,10 @@ import {
   normalizeTypePublishSelection,
   type PublishableType,
 } from "@agentxm/workspace-features/publishing";
+import {
+  extensionTypePluralSentenceLabels,
+  extensionTypeSentenceLabels,
+} from "@agentxm/extension-model/unstable/extensions";
 import { failureToAppError } from "../../app-error/conversions.js";
 
 import { withRuntime, withWorkspace } from "../../runtime.js";
@@ -89,17 +93,11 @@ const makePerTypePublishCommand = (type: PublishableType) => {
       Command.withExamples([
         {
           command: `axm ${route} publish`,
-          description:
-            type === "mcp-server"
-              ? "Publish every project-workspace MCP extension"
-              : `Publish every workspace-sourced ${route} package`,
+          description: `Publish every workspace-sourced ${extensionTypeSentenceLabels[type]}`,
         },
         {
           command: `axm ${route} publish example-*`,
-          description:
-            type === "mcp-server"
-              ? "Publish matching MCP extensions"
-              : `Publish matching ${route} packages`,
+          description: `Publish matching ${extensionTypePluralSentenceLabels[route]}`,
         },
       ]),
     );

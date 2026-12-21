@@ -46,12 +46,12 @@ action when you want to run the command.
 
 ### Management boundary
 
-AXM owns extension packages and lifecycle: canonical and workspace state,
+AXM owns extensions and lifecycle: canonical and workspace state,
 projection into configured agents, composition, installation, distribution,
 activation, versioning, and removal. Creating or editing an extension can also
-require a semantic authoring workflow; use AXM to resolve the canonical package,
+require a semantic authoring workflow; use AXM to resolve the canonical extension,
 then edit it only when the workspace owns that authored source. Registry, Git,
-and local-source packages are immutable accepted state; use `axm fork` to create
+and local-source extensions are immutable accepted state; use `axm fork` to create
 an authored copy before customizing one. Edit the source of a generated agent file.
 
 AXM manages MCP connections across your configured agents. You can define
@@ -65,9 +65,9 @@ when you need additional explanation.
 
 ## How AXM works
 
-Use `axm list` to see both extension packages and inline MCP connections.
+Use `axm list` to see both extensions and inline MCP connections.
 Use `axm update` to update extensions. For an inline connection, edit
-`axm.json` and run `axm sync` to apply your changes. When an updated package
+`axm.json` and run `axm sync` to apply your changes. When an updated extension
 ships a root `CHANGELOG.md`, the update names the versions with entries and the
 installed file's path; read the file there for what changed.
 
@@ -94,7 +94,7 @@ kinds at one package root share one complete retained snapshot.
 intent; `axm.lock` records accepted immutable resolutions and the
 exact materialized-tree integrity of desired external extensions. See
 `axm help workspace-state` for the supported lockfile format and recovery.
-Project-authored packages live directly under type roots such as
+Project-authored extensions live directly under type roots such as
 `skills/<name>`, `rules/<name>`, and `packs/<name>`; each root can be changed by
 its corresponding `*Config.dir` setting. `.axm/` is ignored project runtime
 state. Agent-specific paths and render state are observed or derived; they are
@@ -106,12 +106,12 @@ agent's native user root.
 ### Authoring and editing extensions
 
 Authorship derives from the exact `workspace` source in the map entry whose key
-matches the package manifest name, with matching configured owner and manifest
+matches the extension manifest name, with matching configured owner and manifest
 authority. The official `@agentxm/skills/axm` entry with `source: workspace` and
 `origin: bundled` is the executable-supplied exception: it is not user-authored
 and is not selected by bare `axm publish`. Commands such as `axm <type> new` and `axm
 adopt <extension>` create this relationship; there is no separate authored
-flag. Edit the canonical package under its configured type root, then run `axm
+flag. Edit the canonical extension under its configured type root, then run `axm
 sync` to refresh rendered agent artifacts.
 
 ### Publishing extensions
@@ -119,7 +119,7 @@ sync` to refresh rendered agent artifacts.
 Use `axm publish` to publish all extensions authored in the selected workspace,
 or pass explicit selectors for authored extensions. Bare, filtered, and
 explicit selections never publish installed Registry, Git, or local-source
-packages. Use `axm adopt <extension>` when this workspace should own retained
+extensions. Use `axm adopt <extension>` when this workspace should own retained
 canonical content, or `axm fork <source> <extension>` for a separately authored
 identity.
 
@@ -170,7 +170,7 @@ separately from its conclusion. Valid content can pass lint while missing
 rendered output requires reconciliation. An unrequested check makes no claim.
 
 Check reads the live filesystem without changing domain state, acquiring
-packages, refreshing credentials, contacting the Registry for assessment, or
+extensions, refreshing credentials, contacting the Registry for assessment, or
 executing extension code. It does not inspect staged Git content or establish
 runtime health. Unknown or unreadable required evidence remains incomplete.
 Exit 0 means every requested applicable assessment is complete and satisfied;
@@ -215,7 +215,7 @@ Runnable recovery suggestions retain a non-default user scope.
 
 Authoring commands are project-workspace only: `new`, `fork`, `skills import`,
 `subagents import`, adopt, demote, version, pack authoring, and publish do not
-accept `--scope`. Create authored packages in the project workspace, then
+accept `--scope`. Create authored extensions in the project workspace, then
 install published versions into user scope when user-level availability is
 needed.
 
@@ -236,7 +236,7 @@ AXM makes it easy to enable or disable extensions on the fly.
 
 Use `axm mcps add` for a command or URL you already know. Use `axm mcps adopt`
 for existing connections in an agent’s settings. Both record inline connections.
-Use `axm mcps install` when you have a package. See `axm help mcps` for examples.
+Use `axm mcps install` when you have an MCP extension. See `axm help mcps` for examples.
 
 ```bash
 axm mcps add linear --command npx --arg=-y --arg=linear-mcp-server --env LINEAR_API_KEY
@@ -262,7 +262,7 @@ semantic risk.
 
 `--yes` (`-y`) exists on three commands, each for one documented confirmation:
 `demote` approves replacing workspace authority with the externally sourced
-package, `init` approves unattended initialization with explicit scope and
+extension, `init` approves unattended initialization with explicit scope and
 agents or completes an open project instruction choice, and `login` starts a new sign-in although a valid
 session exists. No other command accepts it. A preview never consumes an
 approval: `--preview` with `--yes` inspects the candidate and confirms nothing.

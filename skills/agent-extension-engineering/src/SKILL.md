@@ -5,7 +5,7 @@ description: >-
   extensions to focused knowledge guidance: skills and SKILL.md, scoped
   instructions such as AGENTS.md and CLAUDE.md, rules, knowledge bundles,
   agent definitions, hooks, MCP connection configuration, and packs. Use for
-  extension craft, design patterns, package READMEs, relationships among
+  extension craft, design patterns, extension READMEs, relationships among
   extensions, workspace setup, and choosing how to keep shared extensions usable
   across workspace changes. Not for
   building agent runtimes, implementing MCP servers, ordinary use of an
@@ -34,7 +34,7 @@ the operation sets the deliverable.
 | `verify`  | Test the stated claim against the target. Report observed behavior and what the available evidence leaves open.         |
 
 A target alone requests read-only review. Take the subject from the request
-before looking up a package name. It can name an individual extension, a
+before looking up an extension name. It can name an individual extension, a
 specific group, everything authored here (including disabled extensions),
 what a pack delivers to a consumer, what participates in a host request or
 event, or the workspace setup for its users. Preserve an explicit selection.
@@ -42,7 +42,7 @@ event, or the workspace setup for its users. Preserve an explicit selection.
 For work on a named existing extension,
 resolve the target before announcing which artifact you will inspect or opening
 its contents. Use an explicit path (such as `./design`) or fully qualified
-package identity directly. For a short name, look it up across extension types
+extension identity directly. For a short name, look it up across extension types
 in the workspace inventory (with AXM, `axm show <name> --json`). Apply any
 type or owner the caller supplied. Proceed with one matching identity. For
 several, show the matching types and qualified names. Use a native picker

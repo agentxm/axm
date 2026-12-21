@@ -19,7 +19,7 @@ export const specification = defineSpecification({
   requirement: "cli/subagents/import/preview-is-pure",
   title: "Subagent import preview describes the conversion without changing any state",
   statement:
-    "When subagents import runs in preview mode against a native subagent, it shall report the managed package it would create with a previewed outcome and shall not change settings, the lockfile, authored source, canonical content, agent projections, or the native source.",
+    "When subagents import runs in preview mode against a native subagent, it shall report the managed extension it would create with a previewed outcome and shall not change settings, the lockfile, authored source, canonical content, agent projections, or the native source.",
   class: "functional",
   role: "experience",
   goals: ["safe-repetition", "authoring-and-creation"],

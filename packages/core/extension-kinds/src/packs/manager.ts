@@ -219,7 +219,7 @@ export const PackManagerLive = Layer.effect(
         // acquired Pack's canonical directory itself.
         if (!(yield* fs.exists(packDir).pipe(Effect.orElseSucceed(() => false)))) {
           return yield* new PackDefinitionInvalid({
-            detail: `Workspace pack package is missing: ${packDir}`,
+            detail: `Workspace pack is missing: ${packDir}`,
           });
         }
         return noContent;
@@ -303,7 +303,7 @@ export const PackManagerLive = Layer.effect(
             const { directory, references } = retirement.value;
             if (references.length > 0)
               return yield* new PackDefinitionInvalid({
-                detail: `Cannot remove Pack package while native registrations still reference it at ${references.join(", ")}. Remove those exact registrations explicitly, then retry uninstall.`,
+                detail: `Cannot remove Pack while native registrations still reference it at ${references.join(", ")}. Remove those exact registrations explicitly, then retry uninstall.`,
               });
             yield* retireCanonicalDirectory(directory);
           }

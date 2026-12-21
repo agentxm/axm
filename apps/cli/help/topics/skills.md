@@ -3,7 +3,7 @@
 Before distributing package-root files, read `axm help publish` for the
 Registry-only archive policy and effective preview.
 
-Project-authored skill packages live in `./skills/<package-name>`; acquired skills
+Project-authored skills live in `./skills/<skill-name>`; acquired skills
 use source-addressed retained packages. A Registry skill
 such as `@acme/skills/review` lives at
 `./agent_extensions/registry.agentxm.ai/@acme/skills/review`; a portable GitHub skill at
@@ -46,17 +46,17 @@ Run `axm help skill-schema` to print the raw JSON Schema.
 
 ## `src/`
 
-For an AgentXM skill package, the `src/` directory holds `SKILL.md` and any
+For an AgentXM skill, the `src/` directory holds `SKILL.md` and any
 other files described by the [agentskills.io](https://agentskills.io)
 specification. A portable Agent Skill acquired directly from Git or a local
 source is preserved exactly at its selected source path: `SKILL.md`,
 `references/`, and other sibling content remain at that canonical root, and AXM
 does not fabricate `skill.json` or a publisher identity.
 
-`skill.json.name` identifies the AXM package; the existing `SKILL.md`
+`skill.json.name` identifies the AXM extension; the existing `SKILL.md`
 frontmatter `name` determines its agent-facing directory. They may differ.
 When the declared name is missing or unusable as a safe path component, AXM
-uses the selected source or package name, never `src`. It does not rewrite
+uses the selected source or extension name, never `src`. It does not rewrite
 frontmatter during import, fork, publication, or installation.
 
 Every agent receives the same skill content. Native fields, `agentOverrides`,
@@ -146,8 +146,8 @@ claiming that every agent implements them.
 The contents of `src/` are symlinked by AXM into each configured agent's skill directory, so you do not need to run `axm sync` after an edit. Run `axm sync` after changing the declared skill name or when links or copies need reconciliation.
 
 If AXM had to copy a skill because symlinks are unavailable, edit `src/SKILL.md`
-in its authored package and run `axm sync`; do not edit the copied agent-side
-file. Acquired packages are immutable accepted state—fork one before editing it.
+in its authored extension and run `axm sync`; do not edit the copied agent-side
+file. Acquired extensions are immutable accepted state—fork one before editing it.
 
 ## Unmanaged skills
 

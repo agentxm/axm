@@ -61,7 +61,7 @@ const lintConfig = {
   ),
   path: Flag.String("path").pipe(
     Param.withDescription(
-      "Validate an authored knowledge package directory instead of installed bundles",
+      "Validate an authored knowledge bundle directory instead of installed bundles",
     ),
     Flag.optional,
   ),
@@ -97,7 +97,7 @@ export const lintCommand = Command.make("lint", lintConfig, ({ bundle, path, sco
     },
     {
       command: "axm knowledge lint --path ./knowledge/platform",
-      description: "Validate a locally authored Knowledge package",
+      description: "Validate a locally authored knowledge bundle",
     },
   ]),
 );

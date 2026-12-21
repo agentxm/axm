@@ -336,7 +336,7 @@ prove container cleanup; they carry no command intent or workspace authority.
 | Performance-only cache                    | The platform cache directory, including Registry archives and update-check state                                                             |
 | Restricted application state              | `~/.axm/`, including pending login, file credentials, install metadata, and `bin/axm`                                                        |
 
-Package creation, import, fork, install, and replacement all populate and
+Extension creation, import, fork, install, and replacement all populate and
 validate the complete sibling staging tree before a same-parent rename makes it
 canonical. On the next mutation, backup without canonical restores the prior
 tree; backup with canonical is superseded; stale staging is discarded. Recovery

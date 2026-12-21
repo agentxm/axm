@@ -13,7 +13,7 @@ sources:
 
 # Review the decisions an artifact makes
 
-A skill can select the right package and still make the caller identify it twice.
+A skill can select the right extension and still make the caller identify it twice.
 A reviewer looking only for failures can miss that extra turn. Conversely, a
 reviewer comparing a small skill with every pattern in the library can propose
 a picker for a task that always has exactly one target.
@@ -28,7 +28,7 @@ reveal questions you would otherwise have missed.
 Where else can the reader enter the workflow, and what context will they
 lack there? A pack README can lead to a working installation while someone
 who discovers its skill directly gets no setup guidance. Start at the
-skill's package page and follow its [first-use example](../guides/authoring-readme.md#when-the-extension-belongs-to-a-pack).
+skill's extension page and follow its [first-use example](../guides/authoring-readme.md#when-the-extension-belongs-to-a-pack).
 Even when the README exists, its command can leave out a required companion.
 The pack page and member page support different conclusions about discovery.
 
@@ -36,13 +36,13 @@ Consider what breaks, what would make a successful task easier, and what
 work could disappear while preserving the outcome. The same decision can
 lead to different recommendations in different artifacts. For example, use
 [Scope selector](scope-selector.md) and [Contextual default](contextual-default.md)
-to walk through a package picker:
+to walk through an extension picker:
 
-| Observed behavior                                                                 | Finding the case supports                                                                                                            |
-| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Two packages match a short name. The skill silently edits the first.              | **Issue.** Resolve the ambiguity before editing.                                                                                     |
-| The skill correctly pauses but asks only “Which package?”                         | **Improvement.** Show the matching qualified names so the caller can choose in one reply.                                            |
-| The caller supplied an exact path and must still choose that package from a list. | **Pruning.** Use the target established by the request or earlier context. Ask the caller to choose if the target remains ambiguous. |
+| Observed behavior                                                                   | Finding the case supports                                                                                                            |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Two extensions match a short name. The skill silently edits the first.              | **Issue.** Resolve the ambiguity before editing.                                                                                     |
+| The skill correctly pauses but asks only “Which extension?”                         | **Improvement.** Show the matching qualified names so the caller can choose in one reply.                                            |
+| The caller supplied an exact path and must still choose that extension from a list. | **Pruning.** Use the target established by the request or earlier context. Ask the caller to choose if the target remains ambiguous. |
 
 What already works that the proposed change must preserve?[^improve] In the
 third picker case, an exact path can bypass the picker. Two matches still

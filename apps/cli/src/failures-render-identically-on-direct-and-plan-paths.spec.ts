@@ -747,7 +747,7 @@ const representatives: Representatives = {
   SourceAuthorityBlocked: [
     new SourceAuthorityBlocked({
       detail: "skill demo is workspace-authored",
-      recovery: [{ description: "Fork the package first" }],
+      recovery: [{ description: "Fork the extension first" }],
     }),
   ],
   PackDependencyInvalid: [new PackDependencyInvalid({ detail: "Unable to resolve dependency" })],

@@ -91,7 +91,7 @@ export const typedUninstallSelector = (
 const readFailed = (cause: unknown) =>
   installRefused({
     category: "internal",
-    detail: "Installed packages could not be observed",
+    detail: "Installed extensions could not be observed",
     cause,
   });
 
@@ -143,10 +143,10 @@ export const resolveUninstallName = Effect.fnUntraced(function* (subject: Uninst
   return yield* installRefused({
     category: "conflict",
     title: "Extension is not configured",
-    detail: `${subject.type} ${identity} is installed but not configured; axm sync removes installed packages that are not configured.`,
+    detail: `${subject.type} ${identity} is installed but not configured; axm sync removes installed extensions that are not configured.`,
     suggestions: [
       {
-        description: "Reconcile installed packages with configured intent",
+        description: "Reconcile installed extensions with configured intent",
         invocation: { command: ["sync"], arguments: [] },
       },
     ],

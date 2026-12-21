@@ -326,7 +326,7 @@ const settleDemotion = Effect.fn("Demote.prepare")(function* (request: DemoteReq
           ...operation,
           readiness: "warn",
           label: `Demote ${formatFqn(parsed)}`,
-          warnings: ["Future updates may replace this package from its new source"],
+          warnings: ["Future updates may replace this extension from its new source"],
           run: Effect.gen(function* () {
             const result = yield* operation.run;
             if (wasDisabled) {
@@ -347,7 +347,7 @@ const settleDemotion = Effect.fn("Demote.prepare")(function* (request: DemoteReq
     _tag: "Plan",
     name: "Demote workspace extension",
     description: Option.some(
-      "Remove workspace source protection; future updates may replace the package",
+      "Remove workspace source protection; future updates may replace the extension",
     ),
     presentation: operationPresentation({
       imperative: "demote",
@@ -360,7 +360,8 @@ const settleDemotion = Effect.fn("Demote.prepare")(function* (request: DemoteReq
       {
         level: "confirmable",
         id: DEMOTE_RISK_CONDITION_ID,
-        detail: "The workspace-authored package will be replaced by an externally sourced package.",
+        detail:
+          "The workspace-authored extension will be replaced by an externally sourced extension.",
       },
     ],
   };

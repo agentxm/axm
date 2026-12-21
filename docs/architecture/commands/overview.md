@@ -99,7 +99,7 @@ selection semantics to assess those subjects and their required contributors.
 Cross-type authoring commands own shared conversion, authority, and version
 behavior. Type command groups own type-specific scaffolding and may provide
 type-specific conversion, but follow the shared
-[authoring model](authoring.md). Creating an authored package is not an
+[authoring model](authoring.md). Creating an authored extension is not an
 implicit lifecycle operation.
 
 `axm instructions` is a root workspace command family rather than an extension
@@ -196,8 +196,8 @@ verdict needs at least one Registry observation; a failure that leaves none
 keeps its existing error contract.
 
 Mutation commands use their operation-specific preflight and postconditions.
-They do not run every standalone assessment around every action. Authoring a
-package does not require workspace convergence; an unrelated lint finding does
+They do not run every standalone assessment around every action. Authoring an
+extension does not require workspace convergence; an unrelated lint finding does
 not become a lifecycle blocker. Remote-only operations retain their remote
 settlement evidence and do not construct a workspace for synthetic postflight.
 Specialized documents, credential delivery, and explicit runtime tests retain

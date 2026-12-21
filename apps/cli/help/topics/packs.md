@@ -3,7 +3,7 @@
 Before distributing package-root files, read `axm help publish` for the
 Registry-only archive policy and effective preview.
 
-Project-authored pack packages live in `./packs/<pack-name>`; acquired packs
+Project-authored packs live in `./packs/<pack-name>`; acquired packs
 use the source-addressed retained-package scheme. For example, a
 Registry pack lives in `./agent_extensions/registry.agentxm.ai/<@owner>/packs/<pack-name>`.
 
@@ -91,7 +91,7 @@ replaces that constraint explicitly. Removing the final dependency is valid;
 empty packs remain authorable. `--preview` shows the resulting manifest
 candidate without writing it.
 
-Resolution prefers a matching configured workspace package. If
+Resolution prefers a matching configured workspace extension. If
 that workspace version does not satisfy the constraint, AXM fails without
 falling back to the Registry. Registry resolution is used only when there is no
 matching configured workspace authority.
@@ -173,29 +173,29 @@ required sibling or its guidance cannot be resolved, stop and name the missing
 pack dependency.
 
 Paths inside one extension are unaffected: `references/policy.md` or
-`scripts/validate.sh` within the same package stay correct.
+`scripts/validate.sh` within the same extension stay correct.
 
 ## Lifecycle
 
 Packs support the same lifecycle verbs as other extension types:
 
 - `axm packs install <source> [--preview]` resolves the complete member graph
-  before applying it. The preview names every canonical package that will be
-  created or updated and every exclusive package that will be deleted.
+  before applying it. The preview names every canonical extension that will be
+  created or updated and every exclusive extension that will be deleted.
 - `axm packs update [--preview]` re-resolves every enabled pack's configured
   version constraint and reconciles additions, removals, and shared members.
 - `axm packs disable <name> [--preview]` keeps the Pack's settings entry,
-  accepted resolution, and canonical package while suspending its contribution.
+  accepted resolution, and canonical extension while suspending its contribution.
   It explicitly withdraws or natively disables exclusive MCP and Hook units,
-  removes exclusive owned outputs, and retires unreachable member packages
+  removes exclusive owned outputs, and retires unreachable member extensions
   when safe. Other desired routes retain shared members.
 - `axm packs enable <name> [--preview]` restores the Pack's contributions using
   its accepted dependency declaration. Members whose canonical content was
   retired may require acquisition from their sources.
 - `axm packs uninstall <name> [--preview]` removes the pack and only members
   whose final origin disappears. Native MCP and Hook registrations remain;
-  this does not prove execution stopped. If they still invoke member package
-  code, disable those members explicitly before retrying package removal.
+  this does not prove execution stopped. If they still invoke member extension
+  code, disable those members explicitly before retrying removal.
 - `axm packs unpack <name> [--preview]` promotes each member to direct settings
   provenance and then removes the pack.
 

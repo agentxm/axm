@@ -17,9 +17,9 @@ import { ForkExtension } from "./fork-extension.js";
 
 export const specification = defineSpecification({
   requirement: "cli/fork/preview-is-pure",
-  title: "Fork preview describes the new authored package without changing any state",
+  title: "Fork preview describes the new authored extension without changing any state",
   statement:
-    "When fork runs in preview mode against a resolvable source package, it shall report the authored package it would create with a previewed outcome and shall not create authored content or change settings, the lockfile, or the source package.",
+    "When fork runs in preview mode against a resolvable source extension, it shall report the authored extension it would create with a previewed outcome and shall not create authored content or change settings, the lockfile, or the source extension.",
   class: "functional",
   role: "experience",
   goals: ["safe-repetition", "authoring-and-creation"],

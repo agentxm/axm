@@ -70,7 +70,7 @@ supplied or configured; AXM never invents plausible identities or licenses.
 Type-functional fields such as Hook bindings, Knowledge format, or MCP
 transport are canonical only when they describe the authored extension itself.
 
-A locally valid package may still be incomplete for publication. Scaffolding
+A locally valid extension may still be incomplete for publication. Scaffolding
 creates an honest editing baseline, while publish owns the stronger
 distribution gate. The shared [authoring architecture](../commands/authoring.md)
 defines defaults, activation, transactions, and conformance. Schemas and CLI

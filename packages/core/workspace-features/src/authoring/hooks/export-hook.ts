@@ -79,7 +79,9 @@ export const prepareExportHook = Effect.fn("Hook.prepareExport")(
       (item) => item.id === request.implementation,
     );
     if (implementation === undefined)
-      return yield* failed("The requested native implementation is not declared by this package.");
+      return yield* failed(
+        "The requested native implementation is not declared by this extension.",
+      );
     const document = yield* nativeHookExportDocument(manifest, implementation);
     const files = yield* readHookResources(source, [
       ...(manifest.assets ?? []),

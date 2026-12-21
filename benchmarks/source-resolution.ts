@@ -156,15 +156,30 @@ const main = Effect.gen(function* () {
           if (diagnostic) {
             const schedule = resolutionSchedule(f.registry.timeline());
             jsonFile(path.join(dir, "schedule.json"), schedule);
-            const select = schedule.filter((r) => r.purpose === "select");
-            if (
-              arm === "candidate" &&
-              (select.length !== 2 ||
+            if (arm === "candidate") {
+              const select = schedule.filter((r) => r.purpose === "select");
+              const admissions = schedule.filter((r) => r.purpose === "authorize-exact");
+              const sizes = (requests: typeof schedule) =>
+                JSON.stringify(requests.map((r) => r.identities.length));
+              const observed =
+                " (metadata batches " +
+                sizes(select) +
+                ", exact admission batches " +
+                sizes(admissions) +
+                "): " +
+                dir;
+              // Unchanged selections settle without exposure, so they admit no exact
+              // content. A material change admits the content it exposes.
+              if ((s.release === undefined) !== (admissions.length === 0))
+                return yield* fixtureFailure("Unexpected admission schedule" + observed);
+              // Declared identities are observed together. Pack members follow once.
+              if (
+                select.length !== 2 ||
                 select[0]?.identities.length !== f.direct.length ||
-                select[0].identities.some((id) => !f.direct.includes(id)) ||
-                !schedule.some((r) => r.purpose === "authorize-exact"))
-            )
-              return yield* fixtureFailure("Unexpected metadata or admission schedule: " + dir);
+                select[0].identities.some((id) => !f.direct.includes(id))
+              )
+                return yield* fixtureFailure("Unexpected metadata schedule" + observed);
+            }
           }
         }
       }

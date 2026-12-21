@@ -82,7 +82,7 @@ export const testCommand = Command.make("test", config, (args) =>
   Command.withExamples([
     {
       command: "axm hooks test hooks/tool-audit",
-      description: "Execute a package's declared fixtures",
+      description: "Execute a Hook extension's declared fixtures",
     },
   ]),
 );

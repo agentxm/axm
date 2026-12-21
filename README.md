@@ -118,7 +118,7 @@ axm list --by-pack
 ## Share your setup
 
 AXM records your choices in `axm.json` and locks the versions in `axm.lock`.
-Commit both files and the downloaded packages in `agent_extensions/`. Exclude
+Commit both files and the downloaded extensions in `agent_extensions/`. Exclude
 that directory from formatters and keep `.axm/` local. After cloning, teammates
 can review `axm sync --preview` and run `axm sync` to get the same setup.
 
@@ -159,7 +159,7 @@ schema and a function to identify the document kind.
 [FSL-1.1-MIT](https://github.com/agentxm/axm/blob/main/LICENSE) © 2025–2026 AgentXM, Inc.
 Each version converts to the MIT license after two years.
 
-Extension packages under `skills/`, `packs/`, and `knowledge/` carry the license
-declared in each package manifest. The `agent-extension-engineering` skill and
+Extensions under `skills/`, `packs/`, and `knowledge/` carry the license
+declared in each extension manifest. The `agent-extension-engineering` skill and
 pack are MIT, its knowledge bundle is CC-BY-4.0, and the `seq-search-and-query`
 skill is Apache-2.0.

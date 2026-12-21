@@ -13,7 +13,7 @@ import { ImportNativeExtension } from "./import-native-extension.js";
 
 export const specification = defineSpecification({
   requirement: "cli/hooks/import/preserves-native-source",
-  title: "Native Hook import preserves its source and creates an inactive package",
+  title: "Native Hook import preserves its source and creates an inactive extension",
   statement:
     "Importing a supported native command bundle shall preserve original registrations and declared resource bytes without executing them, create an inactive authored Hook with native protocol and source provenance, and report the duplicate-execution risk of enabling it. Unsupported commands and escaping resources shall be refused before package creation.",
   class: "functional",

@@ -7,7 +7,7 @@ export const specification = defineSpecification({
   requirement: "cli/authoring-uses-project-workspace",
   title: "Authoring commands use the project workspace",
   statement:
-    "Commands that create or change authored packages shall operate in the selected project workspace and reject a user-scope selector without changing either workspace.",
+    "Commands that create or change authored extensions shall operate in the selected project workspace and reject a user-scope selector without changing either workspace.",
   class: "functional",
   role: "experience",
   goals: ["authoring-and-creation", "workspace-intent-fidelity"],

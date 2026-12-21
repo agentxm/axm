@@ -3,12 +3,12 @@
 Before distributing package-root files, read `axm help publish` for the
 Registry-only archive policy and effective preview.
 
-Project-authored subagent packages live in `./subagents/<subagent-name>`;
-acquired packages use the source-addressed retained-package scheme.
+Project-authored subagents live in `./subagents/<subagent-name>`;
+acquired subagents use the source-addressed retained-package scheme.
 For example, a Registry subagent lives under
 `./agent_extensions/registry.agentxm.ai/<@owner>/subagents/<subagent-name>`.
 
-A package declares portable instructions, explicit runtime implementations, or
+An extension declares portable instructions, explicit runtime implementations, or
 both. Workspace `agents` selects the destinations; a manifest cannot declare
 `agents`. Run `axm help subagent-schema` for the complete manifest schema.
 
@@ -34,7 +34,7 @@ both. Workspace `agents` selects the destinations; a manifest cannot declare
 ```
 
 `core.instructions` names a plain instruction file. `core.name` optionally
-sets the native role name; otherwise the package name supplies it. A core
+sets the native role name; otherwise the extension name supplies it. A core
 requires a nonempty manifest description.
 
 An explicit implementation wins for its catalog ID:
@@ -43,12 +43,12 @@ An explicit implementation wins for its catalog ID:
   native JSON settings. Optional instructions append to or replace the core.
   Identity and instruction fields cannot be placed in `configuration`.
 - `native` names a complete native definition. It preserves native settings,
-  instructions, and identity independently of the package name and never merges
+  instructions, and identity independently of the extension name and never merges
   the core into that definition.
 - Without an explicit implementation, a compatible writer may render the core.
   Without either, that runtime is unsupported.
 
-A native-only package may omit `core`. Invalid explicit implementations fail
+A native-only extension may omit `core`. Invalid explicit implementations fail
 validation; they never fall back to the core. AXM does not translate model,
 tool, permission, sandbox, or security settings between runtimes or supply
 universal defaults. Consult the selected runtime's native contract.
@@ -96,9 +96,9 @@ Unknown runtime IDs are usage errors. Ordinary `show` remains available without
 
 `install`, `sync`, and render inspection use the same selection and compiler.
 Mixed target support reports every unsupported target while realizing compatible
-ones. Enabling or installing an enabled package with configured targets requires
-at least one compatible target. Disabled packages and workspaces without
-configured targets can retain canonical packages. Sync can retire previously
+ones. Enabling or installing an enabled extension with configured targets requires
+at least one compatible target. Disabled extensions and workspaces without
+configured targets can retain canonical extensions. Sync can retire previously
 owned output after accepted state loses all compatible targets. Unsupported
 subagents never become Skills.
 
@@ -115,17 +115,17 @@ can identify the runtime when unambiguous. Contradictory runtime selection is
 refused, and a known runtime without an importer receives an explicit
 capability refusal.
 
-An existing workspace-authored package may receive an empty runtime slot.
+An existing workspace-authored extension may receive an empty runtime slot.
 Import preserves its core, version, other implementations, and activation unless
-activation is requested. An occupied slot, acquired package, conflicting native
+activation is requested. An occupied slot, acquired extension, conflicting native
 destination, or changed source or destination after preview is refused. Use
-`axm fork` before customizing an acquired AXM package.
+`axm fork` before customizing an acquired AXM extension.
 
 ## Update and remove
 
 Projected Subagent files are generated: do not edit them directly. For a
 workspace-authored Subagent, edit its source — the manifest and referenced files
-in the authored package — then run `axm sync`. An acquired Subagent is accepted,
+in the authored extension — then run `axm sync`. An acquired Subagent is accepted,
 immutable content: run `axm fork <ref>` to create a workspace-authored copy, then
 edit the fork.
 

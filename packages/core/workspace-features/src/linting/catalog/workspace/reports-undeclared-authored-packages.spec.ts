@@ -14,9 +14,9 @@ import { isolatedLintRules, makeLintWorkspace } from "../../testing.js";
 
 export const specification = defineSpecification({
   requirement: "cli/lint/reports-undeclared-authored-packages",
-  title: "Lint reports authored packages that are not declared",
+  title: "Lint reports authored extensions that are not declared",
   statement:
-    "When a project workspace's standard authoring folder for an extension type holds a package whose valid manifest matches its path identity and settings hold no declaration for it, enabled or disabled, lint shall report one warning under workspace/authored-package-declared stating its identity, type, authoring path, and manifest version, shall not report that package under workspace/managed-file-unowned, shall not report a lookalike with a missing, invalid, or mismatched manifest as undeclared, and lint --fix shall not add a declaration.",
+    "When a project workspace's standard authoring folder for an extension type holds an extension whose valid manifest matches its path identity and settings hold no declaration for it, enabled or disabled, lint shall report one warning under workspace/authored-package-declared stating its identity, type, authoring path, and manifest version, shall not report that extension under workspace/managed-file-unowned, shall not report a lookalike with a missing, invalid, or mismatched manifest as undeclared, and lint --fix shall not add a declaration.",
   class: "functional",
   role: "experience",
   goals: ["actionable-diagnostics", "workspace-intent-fidelity"],

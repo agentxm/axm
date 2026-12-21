@@ -1,5 +1,9 @@
 # Update log
 
+## 2026-12-21
+
+- Added a usage rule to [Agent extension](glossary.md#agent-extension): its definition may describe an extension as a kind of package, and other text does not use “package” in place of “extension”. Applied it across the guides and patterns.
+
 ## 2026-12-19
 
 - Distinguished [MCP servers](glossary.md#mcp-server), [MCP connections](glossary.md#mcp-connection), and [MCP extensions](glossary.md#mcp-extension) in the glossary.
@@ -16,7 +20,7 @@
 
 - Adopted `@agentxm/knowledge/axe` as the bundle identity. Existing concept IDs stay the same.
 
-- Clarified [workspace management](guides/workspace-management.md) for teams that use only published extensions and teams that also author packages. The branch-switch case traces the same stale instructions to either a newly selected release or a local rule edit.
+- Clarified [workspace management](guides/workspace-management.md) for teams that use only published extensions and teams that also author extensions. The branch-switch case traces the same stale instructions to either a newly selected release or a local rule edit.
 
 - Added a [consumer deprecation case](guides/workspace-management.md#a-publisher-deprecates-a-skill-our-team-still-uses) covering how a team can replace, remove, or temporarily retain a skill while preserving its release workflow.
 
@@ -46,7 +50,7 @@
 
 ## 2026-11-18
 
-- Added [pack-member README guidance](guides/authoring-readme.md#when-the-extension-belongs-to-a-pack) and a [review check](guides/reviewing-extensions.md#review-checklist) for readers who discover a package directly.
+- Added [pack-member README guidance](guides/authoring-readme.md#when-the-extension-belongs-to-a-pack) and a [review check](guides/reviewing-extensions.md#review-checklist) for readers who discover an extension directly.
 
 - Added [Preserve agent judgment](principles/preserve-agent-judgment.md) and applied it to skill authoring, scoped instructions, and extension review.
 

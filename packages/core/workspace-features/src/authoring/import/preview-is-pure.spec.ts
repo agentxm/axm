@@ -15,9 +15,9 @@ import { ImportNativeExtension } from "./import-native-extension.js";
 
 export const specification = defineSpecification({
   requirement: "cli/mcps/import/preview-is-pure",
-  title: "MCP package conversion preview describes the change without changing workspace state",
+  title: "MCP import conversion preview describes the change without changing workspace state",
   statement:
-    "When mcps import previews conversion of a native server into an authored package, whether or not it would enable the package, it shall describe the package, settings declaration, and native file changes without writing any workspace state or requesting confirmation.",
+    "When mcps import previews conversion of a native server into an authored extension, whether or not it would enable the extension, it shall describe the extension, settings declaration, and native file changes without writing any workspace state or requesting confirmation.",
   class: "functional",
   role: "experience",
   goals: ["safe-repetition", "workspace-intent-fidelity"],

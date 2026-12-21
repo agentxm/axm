@@ -101,6 +101,10 @@ A package managed by an Agent Extension Manager, giving skills, knowledge
 bundles, and other extension types a consistent way to be distributed, installed,
 and maintained.
 
+This definition describes an extension as a kind of package. Elsewhere, name
+the thing a person installs, creates, publishes, or updates an “extension”;
+“package” does not stand in for it.
+
 ### Agent instructions
 
 Guidance an agent reads to understand how it should behave and work, commonly

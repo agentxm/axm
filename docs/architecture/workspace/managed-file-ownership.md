@@ -31,7 +31,7 @@ entries; undeclared entries remain untouched.
 A Hook declaration selects registrations whose parsed direct `bash`, `node`,
 `bun` or `python3` invocation addresses a script strictly below its absolute
 canonical package root in the selected scope. Environment assignments and quoted
-arguments retain their meaning. Updating that package replaces its selected
+arguments retain their meaning. Updating the extension replaces its selected
 registrations, including changed event, matcher, entrypoint or arguments, and
 consolidates old duplicates. Other commands and matcher groups retain their
 order. Overlapping declaration roots, duplicate desired registrations and
@@ -45,7 +45,7 @@ execution stopped. Explicit `mcps uninstall` and `hooks uninstall` capture the
 selected name/package before changing intent and withdraw its registrations
 from configured agents in the selected scope. Explicit disable uses a supported
 native enable flag or withdraws the selected registration while retaining the
-package; it does not disable copies in other agents. Native files and their parent directories remain. After a declaration
+extension; it does not disable copies in other agents. Native files and their parent directories remain. After a declaration
 has gone, inspect the exact native file and remove only the selected key or
 registration manually; there is no automatic orphan sweep.
 
@@ -224,8 +224,8 @@ settings follow [declaration authority](#native-declaration-authority) and
 compare decoded values, independently of formatting or comments.
 
 Customization guidance lives in help topics rather than in projected files.
-Workspace-authored packages name the source to change before sync, acquired
-packages direct customization through `axm fork`, and bundled sources offer no
+Workspace-authored extensions name the source to change before sync, acquired
+extensions direct customization through `axm fork`, and bundled sources offer no
 edit path.
 
 `axm sync --preview --json` owns convergence: it identifies each managed unit

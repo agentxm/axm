@@ -27,7 +27,7 @@ may legitimately use a personal publishing helper. A release policy every
 contributor needs belongs on a shared installation path.
 
 For a review, compare that intended path with what the project declares,
-which packages and versions it resolves, and what the selected host receives.
+which extensions and versions it resolves, and what the selected host receives.
 Suppose the maintainer can draft the note because their personal setup
 supplies the policy. Follow the [pack installation](composing-packs.md) in a
 clean consumer to locate the missing dependency. If the contributor's draft

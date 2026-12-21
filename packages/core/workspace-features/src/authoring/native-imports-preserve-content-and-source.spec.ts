@@ -17,9 +17,9 @@ import {
 
 export const specification = defineSpecification({
   requirement: "cli/native-imports-preserve-content-and-source",
-  title: "Native imports create workspace packages without changing original content",
+  title: "Native imports create workspace extensions without changing original content",
   statement:
-    "When a person imports native Skill or Subagent content, AXM shall preserve the original source and its instructions while creating the requested workspace package. A new Subagent shall preserve the complete native definition and native identity and start disabled unless activation is requested. Existing Skill activation shall be preserved. A managed source or mismatched target type shall be refused.",
+    "When a person imports native Skill or Subagent content, AXM shall preserve the original source and its instructions while creating the requested workspace extension. A new Subagent shall preserve the complete native definition and native identity and start disabled unless activation is requested. Existing Skill activation shall be preserved. A managed source or mismatched target type shall be refused.",
   class: "functional",
   role: "experience",
   goals: ["authoring-and-creation", "workspace-intent-fidelity"],
@@ -188,7 +188,7 @@ describe("Importing native instructions", () => {
         if (fault === "managed-source") {
           expect(failure).toMatchObject({ _tag: "NativeImportInvalid" });
           expect(failure).toMatchObject({
-            detail: expect.stringContaining("already a managed AXM package"),
+            detail: expect.stringContaining("already a managed AXM extension"),
           });
         } else {
           expect(failure).toMatchObject({

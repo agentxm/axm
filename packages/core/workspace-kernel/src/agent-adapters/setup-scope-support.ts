@@ -444,7 +444,7 @@ export const setupScopeSupportOutcomes = (
       return [
         supportedOutcome({
           target: "workspace",
-          reason: `Rule packages and the canonical instruction source are supported in ${scope} scope.`,
+          reason: `Rule extensions and the canonical instruction source are supported in ${scope} scope.`,
         }),
         ...perAgentOutcomes(agentIds, (agentId) => instructionOutcome(agentId, scope)),
       ];

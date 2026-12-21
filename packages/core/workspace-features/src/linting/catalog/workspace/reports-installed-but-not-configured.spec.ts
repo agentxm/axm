@@ -15,9 +15,9 @@ import { emitLockfileToml } from "@agentxm/workspace-kernel/workspace-state";
 
 export const specification = defineSpecification({
   requirement: "cli/lint/reports-installed-but-not-configured",
-  title: "Lint reports installed packages that are not configured",
+  title: "Lint reports installed extensions that are not configured",
   statement:
-    "When a package proven by accepted metadata in the install root is reached by no desired route, lint shall report one warning per such package under workspace/installed-but-not-configured stating its identity, type, scope, canonical path, source directory, and whether a lock row exists, as facts without commands.",
+    "When an extension proven by accepted metadata in the install root is reached by no desired route, lint shall report one warning per such extension under workspace/installed-but-not-configured stating its identity, type, scope, canonical path, source directory, and whether a lock row exists, as facts without commands.",
   class: "functional",
   role: "experience",
   goals: ["actionable-diagnostics", "workspace-intent-fidelity"],

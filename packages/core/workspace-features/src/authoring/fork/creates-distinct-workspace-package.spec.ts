@@ -25,9 +25,9 @@ import { ForkExtension } from "./fork-extension.js";
 
 export const specification = defineSpecification({
   requirement: "cli/fork/creates-distinct-workspace-package",
-  title: "Fork creates a distinct workspace package while preserving its source",
+  title: "Fork creates a distinct workspace extension while preserving its source",
   statement:
-    "When a person forks one managed AXM package, AXM shall preserve the source and all payload bytes except the source's root CHANGELOG.md, which the fork leaves out and reports unless the manifest names it as content, while creating a workspace-authored package of the same type under the requested identity, initially disabled unless activation is requested or already configured.",
+    "When a person forks one managed AXM extension, AXM shall preserve the source and all payload bytes except the source's root CHANGELOG.md, which the fork leaves out and reports unless the manifest names it as content, while creating a workspace-authored extension of the same type under the requested identity, initially disabled unless activation is requested or already configured.",
   class: "functional",
   role: "experience",
   goals: ["authoring-and-creation", "workspace-intent-fidelity"],

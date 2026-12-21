@@ -20,9 +20,9 @@ import { ImportNativeExtension } from "./import-native-extension.js";
 
 export const specification = defineSpecification({
   requirement: "cli/mcps/import/package-enablement-is-explicit",
-  title: "Imported packages are enabled only by an explicit request",
+  title: "Imported extensions are enabled only by an explicit request",
   statement:
-    "The --enable option of mcps import shall enable the converted package when supplied and leaving it disabled when omitted.",
+    "The --enable option of mcps import shall enable the converted extension when supplied and leaving it disabled when omitted.",
   class: "functional",
   role: "experience",
   goals: ["authoring-and-creation", "workspace-intent-fidelity"],

@@ -48,7 +48,7 @@ export const projectionErrorToStepFailure = (error: ProjectionFamilyFailure): St
     case "AuthoredContributorUnsupported":
       return makeStepFailure({
         category: "validation",
-        detail: `User workspaces do not support workspace-authored ${error.type} packages`,
+        detail: `User workspaces do not support workspace-authored ${error.type} extensions`,
       });
     case "ContributorIdentityInvalid":
       return makeStepFailure({

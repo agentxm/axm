@@ -97,7 +97,7 @@ const makeNativeImportCommand = (type: NativeImportRouteType) => {
     withArgvTracking(config),
     withCommandCapabilities(previewableCapabilities("authored-source")),
     Command.withDescription(
-      `Convert a native ${noun} into a project-workspace AXM ${noun} package`,
+      `Convert a native ${noun} into a project-workspace AXM ${noun} extension`,
     ),
     Command.withExamples([
       {
@@ -141,7 +141,7 @@ export const subagentsImportCommand = Command.make(
     {
       command:
         "axm subagents import ./reviewer.md @me/subagents/reviewer --source-agent claude-code",
-      description: "Preserve the native definition and leave a new package disabled",
+      description: "Preserve the native definition and leave a new extension disabled",
     },
   ]),
 );

@@ -164,7 +164,7 @@ export const authoredPackageSelection =
         Effect.mapError((cause) =>
           authoringRefused({
             category: "validation",
-            detail: `The authored ${type} package could not be read from ${identity.root}`,
+            detail: `The authored ${type} extension could not be read from ${identity.root}`,
             cause,
           }),
         ),
@@ -172,7 +172,7 @@ export const authoredPackageSelection =
       if (!hasPackageType<Target["type"]>(ref, type))
         return yield* authoringRefused({
           category: "validation",
-          detail: `Expected a ${type} package at ${identity.root}`,
+          detail: `Expected a ${type} extension at ${identity.root}`,
         });
       return ref;
     }),

@@ -138,7 +138,7 @@ export const SubagentManagerLive = Layer.effect(
         Effect.mapError(
           (cause) =>
             new SubagentDefinitionInvalid({
-              detail: `Invalid Subagent package at ${root}: ${cause.detail}`,
+              detail: `Invalid Subagent extension at ${root}: ${cause.detail}`,
               cause,
             }),
         ),

@@ -163,7 +163,7 @@ General update and reinstall plans exclude inline MCP connections from
 operation units and counts. Naming an inline connection explicitly with
 `axm mcps update <name>` yields guidance without changing that connection.
 
-After an applied update, a unit or pack member artifact whose package moved
+After an applied update, a unit or pack member artifact whose extension moved
 from `previousVersion` to `version` and has a root `CHANGELOG.md` carries
 `changelog.path`, the file's workspace path, and `changelog.versions`, the
 versions in that range with entries in the file, in the file's order and empty
@@ -365,7 +365,7 @@ emits the ordinary error document instead of a verdict.
 In `axm list --json` and `axm mcps list --json`, counts describe inventory
 entries. Each local MCP connection has a `localName` and a `source` object.
 Two aliases of one extension count as two connections. Use the source to
-identify the shared package.
+identify the shared extension.
 
 - Package-backed connections carry `installed` and either a Registry
   `resolution` with exact version and integrity or `null`.

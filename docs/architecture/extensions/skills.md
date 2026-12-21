@@ -44,9 +44,9 @@ Publishing an existing directory creates the envelope in the archive without
 restructuring the source checkout. Import copies the complete directory into
 `src/`. Fork changes package metadata while preserving the skill payload.
 
-`skill.json.name` identifies the package. `SKILL.md` frontmatter `name`
+`skill.json.name` identifies the extension. `SKILL.md` frontmatter `name`
 identifies the skill and supplies its native directory name. For example,
-package `@alice/skills/review-package` can install as
+extension `@alice/skills/review-package` can install as
 `<agent skills directory>/review/`. There is no additional `skillName` or
 `nativeName` manifest field and no requirement that the two identities match.
 
@@ -55,7 +55,7 @@ uses its safe selected source or package name, prefixing Windows device names
 with `skill-`. It never derives that fallback
 from the envelope's physical `src` directory or rewrites the declaration.
 The fallback is stable for the same selection across archive wrapping and
-reinstallation; choosing a different package identity can change the fallback
+reinstallation; choosing a different extension identity can change the fallback
 of an unnamed skill. A deliberate skill rename is an author's content change.
 
 ## No per-agent skill rendering

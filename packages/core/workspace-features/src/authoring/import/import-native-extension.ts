@@ -362,7 +362,7 @@ const selectNativeMcpCandidate = (
       authoringRefused({
         category: "usage",
         detail:
-          "This MCP command cannot be represented losslessly as a managed package; adopt it inline with axm mcps adopt --name <name>",
+          "This MCP command cannot be represented losslessly as a managed extension; adopt it inline with axm mcps adopt --name <name>",
       }),
     );
   }
@@ -858,7 +858,7 @@ const prepareImportNativeExtension: (
     label: `Import ${settled.origin} -> ${fqn}`,
     message:
       request.type === "hook"
-        ? `Imported ${fqn} inactive. Original registrations remain; enabling this package may execute the same hook twice.`
+        ? `Imported ${fqn} inactive. Original registrations remain; enabling this extension may execute the same hook twice.`
         : `Imported ${fqn}`,
     enabled,
     nativeInsertionEligible: false,

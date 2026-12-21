@@ -19,7 +19,7 @@ export const specification = defineSpecification({
   requirement: "cli/adopt/preview-is-pure",
   title: "Adopt preview describes the authorship transition without changing any state",
   statement:
-    "When adopt runs in preview mode against a canonical package the workspace could author, or an undeclared authored package it could declare in place, it shall report the adoption it would apply with a previewed outcome and shall not move the package, create authored content, realize projections, or change settings or the lockfile.",
+    "When adopt runs in preview mode against a canonical extension the workspace could author, or an undeclared authored extension it could declare in place, it shall report the adoption it would apply with a previewed outcome and shall not move the package, create authored content, realize projections, or change settings or the lockfile.",
   class: "functional",
   role: "experience",
   goals: ["safe-repetition", "authoring-and-creation"],

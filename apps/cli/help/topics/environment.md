@@ -139,7 +139,7 @@ Empty standard flags do not disable it. Otherwise:
 - an explicitly empty or unrecognized value disables telemetry.
 
 Successful fresh skill installs report public coordinates only: a production
-Registry publisher binding and package name, or an unauthenticated GitHub-public
+Registry publisher binding and extension name, or an unauthenticated GitHub-public
 repository and the skill's repository-relative directory. Immutable revision,
 project/user scope, install/reinstall kind, and verified target agent IDs accompany
 the event. Local, private, unknown-visibility, and unsupported sources are omitted;

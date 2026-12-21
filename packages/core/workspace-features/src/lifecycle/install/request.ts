@@ -201,13 +201,13 @@ const MESSAGES: Record<
       source.type === "registry"
         ? "Verify the owner and subagent name exist in the configured registry."
         : source.type === "local"
-          ? "Verify the source path contains subagent packages with subagent.json and its referenced files."
-          : "Verify the source contains subagent packages with subagent.json and its referenced files.",
+          ? "Verify the source path contains subagent extensions with subagent.json and its referenced files."
+          : "Verify the source contains subagent extensions with subagent.json and its referenced files.",
     discoverFailure: (source) =>
       source.type === "registry"
         ? "Verify the configured registry is reachable and contains the requested owner/subagent."
         : source.type === "local"
-          ? "Verify the source path contains subagent packages with subagent.json and its referenced files."
+          ? "Verify the source path contains subagent extensions with subagent.json and its referenced files."
           : "Verify the source is reachable and contains valid subagent directories.",
   },
 };

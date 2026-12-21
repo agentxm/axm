@@ -30,9 +30,9 @@ import { AdoptExtension } from "./adopt-extension.js";
 
 export const specification = defineSpecification({
   requirement: "cli/adopt/moves-package-into-workspace-authorship",
-  title: "Adopt moves an existing package into workspace authorship",
+  title: "Adopt moves an existing extension into workspace authorship",
   statement:
-    "When a person adopts an existing AXM package into an unoccupied authoring location, AXM shall preserve its content in the workspace authoring directory, retain its declared activation (enabling a previously undeclared package), and remove the acquired copy and its external resolution. AXM shall refuse to move a retained package shared by other accepted components or desired consumers, preserving their content and bindings.",
+    "When a person adopts an existing AXM extension into an unoccupied authoring location, AXM shall preserve its content in the workspace authoring directory, retain its declared activation (enabling a previously undeclared extension), and remove the acquired copy and its external resolution. AXM shall refuse to move a retained package shared by other accepted components or desired consumers, preserving their content and bindings.",
   class: "functional",
   role: "experience",
   goals: ["authoring-and-creation", "workspace-intent-fidelity"],

@@ -75,7 +75,7 @@ export const resolveInstallSource = Effect.fnUntraced(function* (
         detail: `Workspace source "${parseResult.originalInput}" is locally authoritative and cannot be installed over`,
         suggestions: [
           {
-            description: "Sync the workspace package",
+            description: "Sync the workspace extension",
             invocation: { command: ["sync"], arguments: [] },
           },
           {

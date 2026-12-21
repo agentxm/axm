@@ -611,16 +611,21 @@ export const WorkspaceOperationsLive = Layer.effectContext(
             (fs === undefined || ports.has(fs)) &&
             (selectedPath === undefined || path === selectedPath),
           current: () => (selected?.phase.isActive() ? provide(selected) : undefined),
-          resume: (confirm) =>
+          resume: (confirm, providerReads) =>
             Effect.suspend(() => {
               if (!open) return Effect.succeed(undefined);
               if (confirm !== undefined && selected?.phase !== confirm)
                 return Effect.succeed(segments.current());
               if (confirm !== undefined) confirmed = confirm.confirmedContent?.();
               selected?.phase.close(confirm === undefined ? "mutation" : "changed-input");
-              const retire = confirm === undefined ? Effect.void : confirm.retireProviderReads;
-              return retire.pipe(
-                Effect.andThen(factory.resumeProviderReads),
+              const providers =
+                providerReads === "held"
+                  ? Effect.void
+                  : Effect.andThen(
+                      confirm?.retireProviderReads ?? Effect.void,
+                      factory.resumeProviderReads,
+                    );
+              return providers.pipe(
                 Effect.andThen(capture),
                 Effect.map((captured) => {
                   if (!open) {

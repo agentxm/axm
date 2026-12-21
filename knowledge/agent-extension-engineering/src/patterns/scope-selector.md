@@ -37,11 +37,11 @@ their qualified identities and ask for the missing distinction before
 inspecting any candidate. “The knowledge bundle” can settle the choice.
 
 Suppose a reader preparing a release asks to review `docs` after discussing
-what its packages ship. A review can cover all three matches. Use a native
+what its extensions ship. A review can cover all three matches. Use a native
 picker when it can show the complete choice. The same labels, in the same
 order, work as short replies in a text-only client.
 
-- **A · All 3 matches (Recommended)** (`all`) — review the three packages below.
+- **A · All 3 matches (Recommended)** (`all`) — review the three extensions below.
 - **B · Skill** (`skill`) — `@example/skills/docs`.
 - **C · Knowledge bundle** (`knowledge`) — `@example/knowledge/docs`.
 - **D · Pack** (`pack`) — `@example/packs/docs`.
@@ -49,7 +49,7 @@ order, work as short replies in a text-only client.
 Rank by what the caller is trying to do. A question about how `docs` responds
 to an invocation favors the skill. With equally plausible scopes, keep a
 stable order and leave the labels unmarked. Offer the whole set only when it
-is a valid answer. Choosing the single package that should own a new file
+is a valid answer. Choosing the single extension that should own a new file
 calls for the individual owners. Bind the reply to the displayed identities
 and continue the original task after the user selects. A highlighted first
 row still needs a selection.

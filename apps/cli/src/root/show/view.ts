@@ -364,7 +364,7 @@ const localInspectionGroups = (result: LocalInspectionDocument, detailed: boolea
         {
           label: "Editing",
           value: (value) =>
-            `${value.editing.kind === "authoring-transition-required" ? "Adopt or fork the package in a project before editing" : value.editing.kind.replaceAll("-", " ")}${value.editing.address === undefined ? "" : `: ${value.editing.address.path}${value.editing.address.keys === undefined ? "" : ` (${value.editing.address.keys.join(" → ")})`}`}`,
+            `${value.editing.kind === "authoring-transition-required" ? "Adopt or fork the extension in a project before editing" : value.editing.kind.replaceAll("-", " ")}${value.editing.address === undefined ? "" : `: ${value.editing.address.path}${value.editing.address.keys === undefined ? "" : ` (${value.editing.address.keys.join(" → ")})`}`}`,
         },
       ]),
       ...(item.duplicateDiscoveries.length === 0

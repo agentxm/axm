@@ -98,7 +98,7 @@ export const captureLocalCheck = <LE, LR, CE, CR>(
             ...(causes.length === 0
               ? {}
               : {
-                  incompleteReason: `${fact.subject.path}: ${causes.join("; ")}. Inspect the named packages with axm show and restore their declarations or readable content before checking again.`,
+                  incompleteReason: `${fact.subject.path}: ${causes.join("; ")}. Inspect the named extensions with axm show and restore their declarations or readable content before checking again.`,
                 }),
             // Contributor authority and output readability are independent evidence.
             complete:

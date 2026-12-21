@@ -1,6 +1,6 @@
 # Engineering routing skill maintenance
 
-Before changing this package, read the
+Before changing this extension, read the
 [Agent extension enablement architecture](../../docs/architecture/extension-enablement.md).
 It owns the routing skill's responsibility and its relationship to the knowledge
 bundle, AXM skill, CLI help, and website docs.

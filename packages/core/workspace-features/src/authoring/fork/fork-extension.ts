@@ -271,7 +271,7 @@ const selectPackage = (
       authoringRefused({
         category: "not_found",
         detail:
-          "No managed AXM extension package was found; use skills import or subagents import for supported unmanaged/native content",
+          "No managed AXM extension was found; use skills import or subagents import for supported unmanaged/native content",
       }),
     );
   }
@@ -279,7 +279,7 @@ const selectPackage = (
     return Effect.fail(
       authoringRefused({
         category: "validation",
-        detail: "The source contains multiple AXM packages; select one with --package <FQN>",
+        detail: "The source contains multiple AXM extensions; select one with --package <FQN>",
       }),
     );
   }
@@ -306,7 +306,7 @@ const forkStep = <TRef extends ExtensionRef, TFacts>(
   );
 
 /** The plan a fork resolves; it names the operation everywhere the fork is reported. */
-export const forkExtensionPlanName = "Fork AXM extension package";
+export const forkExtensionPlanName = "Fork AXM extension";
 
 // -----------------------------------------------------------------------------
 // prepare

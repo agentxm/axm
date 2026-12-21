@@ -493,7 +493,7 @@ export const selectSubagentImplementation = (
   if (core === undefined) {
     return {
       kind: "unsupported",
-      reason: `This package has no implementation for ${agentId}.`,
+      reason: `This extension has no implementation for ${agentId}.`,
       sourceDependencies: [manifestFilenameForType("subagent")],
     };
   }

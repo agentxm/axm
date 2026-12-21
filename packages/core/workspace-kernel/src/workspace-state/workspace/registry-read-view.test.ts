@@ -22,7 +22,7 @@ import {
 } from "./workspace-operations.js";
 
 it.effect(
-  "shares registry metadata within a workspace view and invalidates it before writing",
+  "shares registry metadata within a workspace view, across its prerequisites, and invalidates it before writing",
   () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -122,9 +122,26 @@ it.effect(
               void,
               Effect.Error<typeof acquire>
             >();
+            // The operation's own prerequisite reopens workspace reads and keeps its metadata.
+            yield* prerequisite(root, acquire, () => read);
+            expect(yield* read).toEqual(Option.some("2.0.0"));
+            expect(requests).toBe(5);
+            // Any other write still ends the metadata the operation holds.
+            yield* Effect.flatMap(FileSystem.FileSystem, (selected) =>
+              selected.writeFileString(`${root}/changed`, "changed"),
+            );
+            expect(yield* read.pipe(Effect.flip)).toMatchObject({ category: "conflict" });
+            expect(requests).toBe(5);
+            // A prerequisite that finds the metadata ended begins the next generation.
             yield* prerequisite(root, acquire, () => Effect.void);
             expect(yield* read).toEqual(Option.some("3.0.0"));
-            expect(yield* read).toEqual(Option.some("3.0.0"));
+            expect(requests).toBe(6);
+            // A prerequisite that fails ends the metadata it held, as its write would have.
+            const failing = makeWorkspaceObservationPrerequisite<void, string>();
+            expect(
+              yield* Effect.flip(failing(root, Effect.fail("unavailable"), () => Effect.void)),
+            ).toBe("unavailable");
+            expect(yield* read.pipe(Effect.flip)).toMatchObject({ category: "conflict" });
             expect(requests).toBe(6);
           }),
         );

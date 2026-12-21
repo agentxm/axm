@@ -3,7 +3,7 @@
 Before distributing package-root files, read `axm help publish` for the
 Registry-only archive policy and effective preview.
 
-Rule extensions are installable guidance packages. A rule package has a
+Rule extensions are installable guidance packages. A Rule extension has a
 `rule.json` manifest and a `src/RULE.md` body. When instruction-file management
 is enabled, active Rules contribute their bodies to the managed Rules region in
 the canonical instruction source, between `<!-- axm:rules -->` and
@@ -47,7 +47,7 @@ Run `axm help rule-schema` to inspect the raw `rule.json` schema.
 
 Rule lifecycle commands accept `--scope project` (default) or `--scope user`:
 
-- `axm rules new <name>` — scaffold a Rule package in the project workspace.
+- `axm rules new <name>` — scaffold a Rule extension in the project workspace.
 - `axm rules install <source>` — install a Rule from an explicit source.
 - `axm rules list` — inventory detected Rules and their lifecycle
   classification.

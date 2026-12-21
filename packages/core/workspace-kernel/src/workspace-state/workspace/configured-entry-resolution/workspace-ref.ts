@@ -89,7 +89,7 @@ export const resolveWorkspaceExtensionRef = (args: {
     if (args.layout.scope === "user" && args.staticPackage === undefined) {
       return yield* workspaceSourceError(
         args.source,
-        "user workspaces do not support workspace-authored packages",
+        "user workspaces do not support workspace-authored extensions",
       );
     }
     const owner = args.staticPackage?.owner ?? args.layout.owner;

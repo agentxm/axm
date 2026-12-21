@@ -30,7 +30,7 @@ import { withOperationLifecycle } from "../../operation-lifecycle.js";
 const demoteCapabilities = {
   preview: true,
   preapproval: {
-    purpose: "replacing workspace source authority with an external package",
+    purpose: "replacing workspace source authority with an external extension",
   },
   trust: [],
   inputs: "explicit",
@@ -96,7 +96,7 @@ export const demoteCommand = Command.make(
   withArgvTracking(config),
   withCommandCapabilities(demoteCapabilities),
   Command.withDescription("Explicitly remove project-workspace source authority"),
-  Command.withShortDescription("Give up project authorship of a package"),
+  Command.withShortDescription("Give up project authorship of an extension"),
   Command.withExamples([
     {
       command: "axm demote @acme/skills/code-review @upstream/skills/code-review",

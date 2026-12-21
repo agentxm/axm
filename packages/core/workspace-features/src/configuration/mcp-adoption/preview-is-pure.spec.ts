@@ -12,7 +12,7 @@ export const specification = defineSpecification({
   requirement: "cli/mcps/adopt/preview-is-pure",
   title: "MCP adoption preview describes the change without changing workspace state",
   statement:
-    "When mcps adopt previews unmanaged native connections, it shall count the selected connections in a successful batch and describe the inline ownership transfers and blockers without changing settings, the lockfile, any authored package, or any native agent MCP configuration.",
+    "When mcps adopt previews unmanaged native connections, it shall count the selected connections in a successful batch and describe the inline ownership transfers and blockers without changing settings, the lockfile, any authored extension, or any native agent MCP configuration.",
   class: "functional",
   role: "experience",
   goals: ["safe-repetition", "workspace-intent-fidelity"],

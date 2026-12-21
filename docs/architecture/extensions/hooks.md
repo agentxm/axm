@@ -35,7 +35,7 @@ values before activation.
 Native configuration is derived output. Hooks do not contribute instruction
 regions: model guidance cannot preserve executable effects or enforcement.
 Project and user activation use their respective native locations. Authoring
-and native import create inactive packages so that creating or converting
+and native import create inactive extensions so that creating or converting
 executable content does not also activate it.
 
 ## Declaration authority and coexistence
@@ -77,7 +77,7 @@ facts; human rendering does not infer them from a prose reason.
 
 ## Native interchange
 
-Native import preserves original registrations and creates an inactive package
+Native import preserves original registrations and creates an inactive extension
 with source provenance. Enabling that copy can cause duplicate execution.
 Export uses the projection serializer for an explicitly selected implementation
 and creates a new destination containing its scripts, declared resources, native

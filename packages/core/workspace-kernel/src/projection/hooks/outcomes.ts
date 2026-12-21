@@ -64,7 +64,7 @@ export const evaluateHookAgentOutputStatus = (args: {
     ...selected.conditions,
     ...(duplicateRisk
       ? [
-          "Import preserved the original native registrations; enabling this package can execute the hook twice until those originals are removed.",
+          "Import preserved the original native registrations; enabling this extension can execute the hook twice until those originals are removed.",
         ]
       : []),
   ];

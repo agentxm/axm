@@ -606,7 +606,7 @@ export const installRootEntriesRecognizedConformance: WorkspaceRuleConformanceCa
   expectedFindings: [
     {
       message:
-        "Unrecognized file agent_extensions/notes.txt in the project-scope install root is not an installed package or AXM staging.",
+        "Unrecognized file agent_extensions/notes.txt in the project-scope install root is not an installed extension or AXM staging.",
       location: { file: "agent_extensions/notes.txt" },
     },
   ],

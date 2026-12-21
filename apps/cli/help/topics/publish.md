@@ -43,7 +43,7 @@ With no selectors, publish selects every workspace-authored extension. `--owner`
 `--type`, and `--exclude` narrow that authored set. Explicit names, FQNs, globs,
 and per-type selectors must also resolve to workspace-authored extensions.
 
-An explicit installed Registry, Git, or local-source package fails as
+An explicit installed Registry, Git, or local-source extension fails as
 `not_authored` before AXM constructs an archive. Run `axm adopt <extension>`
 when this workspace should take ownership of retained canonical content. Run
 `axm fork <source> <extension>` when the result needs a separate authored
@@ -55,7 +55,7 @@ the Registry still validates their availability and version constraints.
 
 ## Existing versions
 
-Registry releases are immutable. For each selected package, AXM reads and
+Registry releases are immutable. For each selected extension, AXM reads and
 decodes the manifest, checks it against the configured identity, and looks up
 the manifest version in the Registry before any other preparation. Existing-directory
 publication uses the supplied identity/version envelope for this check:
@@ -75,11 +75,11 @@ fails.
 AXM does not lint, build, validate, or review an already-published version, so
 local content at that version does not affect the outcome and is never
 shipped. To publish local edits from an existing directory, supply a new
-`--package-version`. For an authored workspace package, increment its manifest
+`--package-version`. For an authored workspace extension, increment its manifest
 version, for example with `axm version <fqn> patch`, and publish again.
 
 Only versions that will upload are built and validated; workspace-authored
-packages also run authoring lint. AXM prepares all of them before the first upload. A preparation failure in any of
+extensions also run authoring lint. AXM prepares all of them before the first upload. A preparation failure in any of
 them blocks every upload; an already-published version never causes that block. When
 execution partially succeeds, run the same command again: uploaded versions are
 then skipped as already published and the remaining ones upload.
@@ -88,9 +88,9 @@ then skipped as already published and the remaining ones upload.
 
 For each version that will upload, AXM constructs one deterministic ZIP archive
 and computes its SRI SHA-512 digest before any upload. Configured publication
-does not select installed external packages as release inputs.
+does not select installed external extensions as release inputs.
 
-For workspace-authored packages, the package root is the Registry archive
+For workspace-authored extensions, the package root is the Registry archive
 boundary. Default selection applies repository `.gitignore` patterns to every
 path, including tracked files. Executable modes, retained empty directories,
 and contained link targets are preserved. The boundaries are
@@ -282,7 +282,7 @@ its ordinary error and exit code.
 ## Rename a published extension
 
 A Registry identifies an extension by its FQN and its releases are immutable,
-so no Registry operation renames an entry. A package confirmed as never
+so no Registry operation renames an entry. An extension confirmed as never
 published needs only the local rename. A published one is released under the
 new FQN at each Registry that holds the old one, and the old entry is then
 deprecated in favor of the replacement.
@@ -297,7 +297,7 @@ axm view @acme/skills/code-review versions --registry NAME_OR_URL
 
 A miss settles that Registry only; without `--registry` the lookup reads the
 default Registry. No metadata means the extension is absent or not visible to
-you, so misses alone do not confirm that a package was never published. State
+you, so misses alone do not confirm that an extension was never published. State
 which Registries remain unchecked.
 
 At each Registry that holds the old identity:

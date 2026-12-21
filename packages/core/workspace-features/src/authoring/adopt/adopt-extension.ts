@@ -330,7 +330,7 @@ const prepareAdoptExtension: (
         Effect.mapError((cause) =>
           authoringRefused({
             category: "validation",
-            detail: `The authored package at ${authoredPath} is not a valid ${fqn} package`,
+            detail: `The authored package at ${authoredPath} is not a valid ${fqn} extension`,
             cause,
           }),
         ),
@@ -553,7 +553,7 @@ const prepareAdoptExtension: (
     _tag: "Plan",
     name: adoptExtensionPlanName,
     description: Option.some(
-      "Adopt the canonical package as authoritative workspace source content",
+      "Adopt the canonical extension as authoritative workspace source content",
     ),
     presentation: operationPresentation(
       { imperative: "adopt", past: "Adopted", gerund: "Adopting" },

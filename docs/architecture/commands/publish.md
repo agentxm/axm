@@ -72,7 +72,7 @@ requirements unless a governing extension standard or Registry contract
 requires them.
 
 Publish validates authored intent; it never guesses, fills, normalizes, or
-rewrites a manifest to make the package eligible. The
+rewrites a manifest to make the extension eligible. The
 [authoring model](authoring.md) owns what scaffolding may populate before this
 gate.
 

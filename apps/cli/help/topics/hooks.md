@@ -4,7 +4,7 @@ Hook extensions contain native event handlers and their resources. AXM installs
 and reconciles native registrations for the workspace's configured agents.
 The native agent owns execution, trust, event timing, and decision aggregation.
 
-Project-authored packages live in `hooks/<name>`. Acquired packages use their
+Project-authored extensions live in `hooks/<name>`. Acquired extensions use their
 source-addressed package path, for example
 `agent_extensions/registry.agentxm.ai/@acme/hooks/block-secrets`.
 
@@ -46,7 +46,7 @@ matchers, and command handlers. Run `axm help hook-schema` for the complete sche
 }
 ```
 
-- `protocol` identifies the native host contract. A package can declare several
+- `protocol` identifies the native host contract. An extension can declare several
   implementations; AXM requires a unique compatible implementation for each
   configured target.
 - `event` and `matcher` retain native meaning. AXM does not translate canonical
@@ -76,7 +76,7 @@ archive; `hooks test` then requires the authoring source containing those files.
 ### Launch writer coverage
 
 The native command writers cover these surfaces and scopes. This is serializer
-coverage, not a claim that every host version has executed every package.
+coverage, not a claim that every host version has executed every extension.
 
 | Protocol      | Host surface                    | Writable scopes |
 | ------------- | ------------------------------- | --------------- |
@@ -150,7 +150,7 @@ package bytes, and enabled state; disabled hook extensions remain disabled.
 ## Creation and fixture execution
 
 `axm hooks new <name> --protocol claude-code --event PreToolUse --runtime node`
-creates an inactive project package with applicable and nonapplicable fixtures.
+creates an inactive project extension with applicable and nonapplicable fixtures.
 Review the source and native behavior before enabling it.
 
 `axm hooks test <directory>` explicitly executes declared fixtures. Use repeated
@@ -194,7 +194,7 @@ inspection does not inherit local fixture receipts or claim native invocation.
 
 A hook extension declaration selects direct `bash`, `node`, `bun` or `python3` invocations
 whose script is strictly beneath its exact canonical package root in the
-selected scope. Updating a package replaces those registrations across changed
+selected scope. Updating an extension replaces those registrations across changed
 events, matchers, scripts and arguments, consolidating old duplicates. AXM emits
 no ownership property and preserves other commands, matcher groups and their
 order. Overlapping roots, duplicate desired registrations and selected scripts
@@ -213,7 +213,7 @@ separate from registration currency and actual native-host invocation.
 ## Native bundles
 
 `axm hooks import <directory> @owner/hooks/<name> --protocol <host>` converts a
-local native command bundle into an inactive project package. The directory
+local native command bundle into an inactive project extension. The directory
 contains `hooks.json` and relative scripts. Use `--file <relative-path>` for a
 different JSON filename and repeat `--resource <relative-path>` for additional
 runtime files. Preview validates the bundle without creating or executing it.
@@ -224,7 +224,7 @@ followed by a package-relative script and literal arguments. Import refuses
 `python` because its interpreter version is unknown. Inline
 shell expressions, environment assignments, plugin substitutions, escaping
 resources, and unsupported native fields are refused. Original registrations
-remain untouched: enabling the imported package can run the same hook twice.
+remain untouched: enabling the imported extension can run the same hook twice.
 
 `axm hooks export <directory> <destination> --implementation <id>` creates a
 native bundle for one declared implementation. The destination must be a new
@@ -243,7 +243,7 @@ AXM does not discover dependencies by executing or parsing scripts.
 
 ## Commands
 
-- `axm hooks new <name>` — create an inactive project package.
+- `axm hooks new <name>` — create an inactive project extension.
 - `axm hooks test <directory>` — execute selected declared fixtures and save evidence.
 - `axm hooks import <directory> @owner/hooks/<name> --protocol <host>` — import an inactive native bundle.
 - `axm hooks export <directory> <destination> --implementation <id>` — create a portable native bundle.
@@ -253,12 +253,12 @@ AXM does not discover dependencies by executing or parsing scripts.
 - `axm hooks list` — list local hook extensions, source, lock state, and agent output statuses.
 - `axm hooks show <name>` — inspect installed state and per-agent reasons.
 - `axm hooks enable <name>` / `axm hooks disable <name>` — reconcile activation.
-- `axm hooks update <name>` — update the accepted package version.
+- `axm hooks update <name>` — update the accepted extension version.
 - `axm hooks uninstall <name>` — withdraw selected configured-agent registrations and remove unreferenced acquired state.
 - `axm sync --preview` — inspect reconciliation without writing.
 - `axm hooks publish @owner/hooks/<name> --preview` — inspect publication validation.
 
-Scoped commands accept `--scope project` or `--scope user`; package creation is
+Scoped commands accept `--scope project` or `--scope user`; extension creation is
 project authoring. Consult each command's `--help` for its supported flags.
 
 ## Recommended packs

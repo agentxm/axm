@@ -161,7 +161,7 @@ const renderAuthoringFailureDetails = (error: AuthoringFamilyFailure): StepFailu
     case "NativeImportUnsupported":
       return makeStepFailure({
         category: "usage",
-        detail: `Native package import is not supported for ${error.type}`,
+        detail: `Native extension import is not supported for ${error.type}`,
       });
     case "NativeSubagentRuntimeRequired":
       return makeStepFailure({
@@ -183,7 +183,7 @@ const renderAuthoringFailureDetails = (error: AuthoringFamilyFailure): StepFailu
     case "AuthoringOwnerMismatch":
       return makeStepFailure({
         category: "conflict",
-        detail: `Package owner ${error.requested} does not match workspace owner ${error.configured}`,
+        detail: `Extension owner ${error.requested} does not match workspace owner ${error.configured}`,
       });
     case "ScaffoldNameInvalid":
       return makeStepFailure({

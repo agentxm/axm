@@ -80,7 +80,7 @@ export const assessCapturedCheck = (
         ...base,
         coverage: {
           state: "not-applicable",
-          reason: "AXM could not identify a managed package or agent file at the selected paths.",
+          reason: "AXM could not identify a managed extension or agent file at the selected paths.",
         },
         conclusion: "not-applicable",
       };
@@ -122,7 +122,7 @@ export const assessCapturedCheck = (
       }
     } else if (kind === "lint") {
       if (captured.lint === undefined || Result.isFailure(captured.lint)) {
-        reasons.push("Lint did not finish for the selected packages");
+        reasons.push("Lint did not finish for the selected extensions");
       } else {
         attention = findings.some(({ severity }) => severity === "error");
         for (const subject of captured.scope.subjects) {

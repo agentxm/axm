@@ -20,9 +20,9 @@ import {
 export const specification = defineSpecification({
   requirement: "workspace-inventory/leftover-follows-desired-state-reachability",
   title:
-    "Inventory reports as leftover exactly the installed packages desired state no longer reaches",
+    "Inventory reports as leftover exactly the installed extensions desired state no longer reaches",
   statement:
-    "When a package proven by accepted metadata in the install root is reached by no desired route, the workspace inventory shall classify it as leftover; it shall classify as leftover no package a desired route reaches and none while desired state is incomplete or accepted ownership is absent; and the packages it names as leftover shall be the packages the install-root observation names, so list, lint and sync agree.",
+    "When an extension proven by accepted metadata in the install root is reached by no desired route, the workspace inventory shall classify it as leftover; it shall classify as leftover no extension a desired route reaches and none while desired state is incomplete or accepted ownership is absent; and the extensions it names as leftover shall be the extensions the install-root observation names, so list, lint and sync agree.",
   class: "functional",
   role: "interface",
   goals: ["workspace-intent-fidelity", "actionable-diagnostics"],

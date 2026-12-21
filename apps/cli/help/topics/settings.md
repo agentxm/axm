@@ -116,7 +116,7 @@ and `packs`) accept a source string or an object with metadata such as
 `enabled`.
 
 For those other extension types, prefer the plain source string. Use the object form when you need metadata such
-as `enabled: false`. A project-authored package uses the exact intrinsic source
+as `enabled: false`. A project-authored extension uses the exact intrinsic source
 `workspace`; authorship combines the project `owner`, the map key, the
 extension type, and the manifest at that type's authored root.
 User scope does not accept user-authored `workspace` sources or
@@ -244,10 +244,10 @@ defaults are `skills`, `mcps`, `subagents`, `rules`, `hooks`, `knowledge`, and
 Under `mcpServers`, use one object per local connection.
 
 - A package-backed connection declares `source`, a stable `distribution`
-  selection and optional `bindings`. Use `axm update` for external packages.
+  selection and optional `bindings`. Use `axm update` for external extensions.
 - An inline connection declares `connection` with an explicit `stdio`,
   `streamable-http` or `sse` transport. Edit it here and run `axm sync`.
-  It has no package version or lockfile entry.
+  It has no extension version or lockfile entry.
 
 Strings are literal. `{ "env": "NAME" }` declares a symbolic host
 environment reference. Source strings and flat command/URL entries are not
@@ -270,13 +270,13 @@ Registry endpoint, selecting `defaultRegistry`, or adjusting `lint.rules`.
 AXM writes new settings files in canonical key order. When editing an existing
 file, it preserves the file's key order and untouched formatting.
 
-Workspace-authored packages are authoritative local sources. AXM protects them
+Workspace-authored extensions are authoritative local sources. AXM protects them
 across their lifecycle:
 
-- **Install and update cannot replace source** — update reports the package unchanged and explicit reinstall/constraint flags do not bypass protection.
-- **Enable and sync resolve locally** — AXM validates the canonical package and never fetches the same FQN from a registry.
-- **Uninstall removes owned state** — canonical source is deleted when nothing else reaches it; use disable to retain a managed package without activating it.
-- **Editing requires authority** — version and pack membership commands reject non-workspace packages; use `axm adopt <extension>` first.
+- **Install and update cannot replace source** — update reports the extension unchanged and explicit reinstall/constraint flags do not bypass protection.
+- **Enable and sync resolve locally** — AXM validates the canonical extension and never fetches the same FQN from a registry.
+- **Uninstall removes owned state** — canonical source is deleted when nothing else reaches it; use disable to retain a managed extension without activating it.
+- **Editing requires authority** — version and pack membership commands reject non-workspace extensions; use `axm adopt <extension>` first.
 
 Omit `enabled` unless disabling an entry with `enabled: false`; enabled state
 does not affect workspace-authored publishing.

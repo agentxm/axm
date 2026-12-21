@@ -18,9 +18,9 @@ import {
 
 export const specification = defineSpecification({
   requirement: "cli/sync/preserves-undeclared-authored-packages",
-  title: "Sync leaves undeclared authored packages alone",
+  title: "Sync leaves undeclared authored extensions alone",
   statement:
-    "When an authoring root holds an authored package or authored lookalike that no workspace declaration names, sync shall not project, remove, or rewrite it and shall not count it as unconverged.",
+    "When an authoring root holds an authored extension or authored lookalike that no workspace declaration names, sync shall not project, remove, or rewrite it and shall not count it as unconverged.",
   class: "functional",
   role: "experience",
   goals: ["workspace-intent-fidelity", "safe-repetition"],

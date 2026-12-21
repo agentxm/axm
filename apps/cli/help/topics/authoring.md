@@ -18,8 +18,8 @@ where the agent can choose an equally sound approach. With the optional
 `@agentxm/packs/agent-extension-engineering` pack installed, read the principle
 with `axm knowledge concepts get '@agentxm/knowledge/agent-extension-engineering#principles/preserve-agent-judgment'`.
 
-For a new package, the type's `new` command scaffolds the authored source.
-For an existing package, `axm show <name>` identifies the source and editing
+For a new extension, the type's `new` command scaffolds the authored source.
+For an existing extension, `axm show <name>` identifies the source and editing
 authority. Edit the canonical workspace-authored source. For skill conventions,
 see `axm help skills`. For exact manifest fields, see `axm help skill-schema`.
 
@@ -39,30 +39,30 @@ AXM convention says otherwise.
 Use `fork` and the type-specific native import commands for different source
 states:
 
-- `axm fork <source> <extension>` starts a new workspace-authored package from
-  an existing managed AXM package. Registry, exact `workspace`, local, and Git
+- `axm fork <source> <extension>` starts a new workspace-authored extension from
+  an existing managed AXM extension. Registry, exact `workspace`, local, and Git
   sources are supported. The source and target types must match; packs are
   copied shallowly, so their dependency map remains unchanged. A fork leaves
   out the source's root `CHANGELOG.md`; its version history starts at `0.1.0`.
 - `axm skills import <source> <extension>` and `axm subagents import <source>
 <extension>` convert losslessly supported native content into managed Skill
-  and Subagent packages from local or Git sources. Rules, Knowledge bundles,
-  and Packs have no native package-conversion command.
+  and Subagent extensions from local or Git sources. Rules, Knowledge bundles,
+  and Packs have no native import command.
 - `axm hooks import <source> <extension>` packages a supported native hook
   registration and starts it inactive. See `axm help hooks` for its source
   and configuration selectors.
 - `axm mcps adopt` records existing native MCP connections directly in
   `axm.json` in the selected project or user scope. Repeat `--name` to select
-  a subset. These inline connections have no package to publish.
+  a subset. These inline connections have no extension to publish.
 - `axm mcps import <name> <extension>` converts one native MCP connection into
-  a workspace MCP extension when the package can preserve its configuration.
+  a workspace MCP extension when the extension can preserve its configuration.
   It starts disabled unless `--enable` is supplied.
 
-Every new, forked, or imported package starts at version `0.1.0`. The fork and
+Every new, forked, or imported extension starts at version `0.1.0`. The fork and
 native-import commands above start a fresh target disabled unless `--enable` is
 supplied. Disabled `fork`, `skills import`, and `subagents
 import` operations leave the original agent files untouched. MCP import
-validates the package, then replaces the
+validates the extension, then replaces the
 selected native config entry and leaves the managed target disabled unless
 `--enable` is supplied. Use
 `--preview` to inspect canonical and configuration changes without mutating the

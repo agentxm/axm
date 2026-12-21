@@ -19,7 +19,7 @@ export const specification = defineSpecification({
   requirement: "cli/skills/import/preview-is-pure",
   title: "Skill import preview describes the conversion without changing any state",
   statement:
-    "When skills import runs in preview mode against a native skill, it shall report the managed package it would create with a previewed outcome and shall not change settings, the lockfile, authored source, canonical content, agent projections, or the native source.",
+    "When skills import runs in preview mode against a native skill, it shall report the managed extension it would create with a previewed outcome and shall not change settings, the lockfile, authored source, canonical content, agent projections, or the native source.",
   class: "functional",
   role: "experience",
   goals: ["safe-repetition", "authoring-and-creation"],

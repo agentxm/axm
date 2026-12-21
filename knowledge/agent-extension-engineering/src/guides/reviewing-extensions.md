@@ -35,7 +35,7 @@ limit. For example, a host's configuration can identify two candidate writers.
 Attributing a duplicate entry to both takes evidence of the event and its effects.
 
 When a caller names a broad subject and asks a specific question about it,
-use that question as the focus. Opening a package or an event record for
+use that question as the focus. Opening an extension or an event record for
 evidence expands the findings only if it changes the answer to that question.
 
 When the review concerns relationships among extensions, [trace a change or a request across the set](extension-sets.md). A policy copied across a repository and an action performed twice in one workspace call for different evidence.
@@ -49,13 +49,13 @@ author choosing a particular approach before the agent sees the user's request?
 
 ## Review checklist
 
-For an open package review, account for the root `README.md` of each
-independently discoverable package in scope, including a pack and each
-selected member. Start as someone who found that package directly. Can they
+For an open extension review, account for the root `README.md` of each
+independently discoverable extension in scope, including a pack and each
+selected member. Start as someone who found that extension directly. Can they
 tell what it provides, what to install, and how to try it? Compare its advice
 with the declared pack relationships and the
 [README guidance](authoring-readme.md#when-the-extension-belongs-to-a-pack).
-In **Review coverage**, name which packages have a usable README and which
+In **Review coverage**, name which extensions have a usable README and which
 are missing one or give an unsupported install route. Use the checkout for
 source claims and a candidate preview or exact archive for shipping claims.
 An excerpt that omits a README leaves its presence open.
@@ -75,7 +75,7 @@ Start with the claim the supplied material lets you examine. A skill description
 that promises “every writing task” and a body limited to editing release notes
 are enough to identify a scope mismatch. Predicting how often the host will
 choose the wrong skill takes [routing evidence](verification.md). A snippet can
-also omit a resource that the full package contains. When reviewing [what a
+also omit a resource that the full extension contains. When reviewing [what a
 release ships](lifecycle.md#choose-what-ships), check a suspected omission or
 unintended inclusion against the candidate preview or the exact release
 archive and the purpose of the file.

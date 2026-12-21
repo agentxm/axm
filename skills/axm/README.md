@@ -2,7 +2,7 @@
 
 The official AXM Agent Skill helps coding agents manage every AXM extension
 type while keeping lifecycle work separate from semantic authoring and
-underlying software implementation. It resolves canonical packages, workspace
+underlying software implementation. It resolves canonical extensions, workspace
 state, agent projections, composition, installation, distribution, and
 lifecycle operations for skills, subagents, MCP connections, rules, hooks,
 Knowledge bundles, and packs.
@@ -25,9 +25,9 @@ for workspace setup and recovery.
 ## Example
 
 > Create a skill that audits API documentation, keep its source canonical under
-> AXM, and prepare the package for publication.
+> AXM, and prepare the extension for publication.
 
-AXM resolves package and lifecycle state, then routes basic authoring through
+AXM resolves extension and lifecycle state, then routes basic authoring through
 CLI help. The optional `@agentxm/packs/agent-extension-engineering` collection
 adds deeper design and review guidance; ordinary use does not require it.
 

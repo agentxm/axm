@@ -36,7 +36,7 @@ release history. Stop when the reader can choose, install, and try it.
 ## When the extension belongs to a pack
 
 Someone can discover a member before they discover its pack. Give each
-independently discoverable package its own root `README.md`. The pack README
+independently discoverable extension its own root `README.md`. The pack README
 owns shared setup and an example of a task the members accomplish together.
 The member README explains its contribution and shows a first use of that
 member. Link to the pack using a destination the reader can open from the

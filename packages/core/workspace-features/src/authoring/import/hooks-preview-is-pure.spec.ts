@@ -15,7 +15,7 @@ export const specification = defineSpecification({
   requirement: "cli/hooks/import/preview-is-pure",
   title: "Native Hook import preview changes no state",
   statement:
-    "Hook import preview shall validate the native source and describe the inactive authored package without executing package code or changing native source, settings, accepted state, authored content, or agent configuration.",
+    "Hook import preview shall validate the native source and describe the inactive authored extension without executing package code or changing native source, settings, accepted state, authored content, or agent configuration.",
   class: "functional",
   role: "experience",
   goals: ["safe-repetition", "authoring-and-creation"],

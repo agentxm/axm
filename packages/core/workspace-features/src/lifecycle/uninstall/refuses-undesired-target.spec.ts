@@ -17,9 +17,9 @@ import { applyUninstall, previewUninstall, uninstallRequest } from "./test-helpe
 
 export const specification = defineSpecification({
   requirement: "cli/uninstall/refuses-undesired-target",
-  title: "Uninstall refuses an installed package the workspace does not configure",
+  title: "Uninstall refuses an installed extension the workspace does not configure",
   statement:
-    "A root or typed uninstall shall preserve qualified identity through selection and shall never uninstall a different owner’s package by local name. When a root or type uninstall names an identity that no desired route reaches while an installed package for it exists in the install root, it shall refuse as an unmet precondition before any change and tell the user that axm sync reconciles installed packages that are not configured; and every uninstall preview and result shall list as removed only paths that exist and are removed, and as updated only files whose content changes.",
+    "A root or typed uninstall shall preserve qualified identity through selection and shall never uninstall a different owner’s extension by local name. When a root or type uninstall names an identity that no desired route reaches while it is installed in the install root, it shall refuse as an unmet precondition before any change and tell the user that axm sync reconciles installed extensions that are not configured; and every uninstall preview and result shall list as removed only paths that exist and are removed, and as updated only files whose content changes.",
   class: "functional",
   role: "experience",
   goals: ["workspace-intent-fidelity", "safe-repetition"],

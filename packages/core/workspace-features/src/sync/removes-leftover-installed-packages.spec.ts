@@ -23,9 +23,9 @@ import {
 
 export const specification = defineSpecification({
   requirement: "cli/sync/removes-leftover-installed-packages",
-  title: "Sync removes installed packages that desired state no longer includes",
+  title: "Sync removes installed extensions that desired state no longer includes",
   statement:
-    "When a package proven by accepted metadata in the install root is reached by no desired route, sync shall preview its canonical path for removal as unreachable acquired content, and shall remove that package directory, any accepted record for it, and the agent projections AXM owns for it without following symbolic links out of the install root, leaving desired packages and unproven install-root content untouched even after total accepted metadata loss, and shall report convergence only when no such package remains.",
+    "When an extension proven by accepted metadata in the install root is reached by no desired route, sync shall preview its canonical path for removal as unreachable acquired content, and shall remove that extension's package directory, any accepted record for it, and the agent projections AXM owns for it without following symbolic links out of the install root, leaving desired extensions and unproven install-root content untouched even after total accepted metadata loss, and shall report convergence only when no such extension remains.",
   class: "functional",
   role: "experience",
   goals: ["workspace-intent-fidelity", "safe-repetition"],

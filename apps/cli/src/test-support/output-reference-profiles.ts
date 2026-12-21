@@ -123,12 +123,12 @@ export const inspectionProfile = (count: number): LocalInspectionDocument => {
       reasons: [
         {
           kind: "direct-declaration",
-          detail: "The direct project declaration still selects this package.",
+          detail: "The direct project declaration still selects this extension.",
         },
         ...["review", "team"].map((name) => ({
           kind: "pack-route" as const,
           contributorRef: `pack-${name}`,
-          detail: `The enabled ${name} Pack still selects this package.`,
+          detail: `The enabled ${name} Pack still selects this extension.`,
         })),
       ],
       coverage: complete,
@@ -242,7 +242,7 @@ export const restorationProfile = () => {
     },
   }));
   return makeOperationResult({
-    name: "Restore selected workspace packages",
+    name: "Restore selected workspace extensions",
     description: Option.none(),
     mode: "apply",
     atomicity: { declared: "closure-atomic", applied: "closure-atomic" },

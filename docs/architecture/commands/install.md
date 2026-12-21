@@ -63,7 +63,7 @@ express the same durable intent and produce the same underlying plan and result.
 
 A source offers the extensions it authors. A source that is an AXM workspace
 authors what its configured type directories hold, and nothing elsewhere in the
-repository. It also holds packages it acquired from other publishers beneath
+repository. It also holds extensions it acquired from other publishers beneath
 its install root; discovery reports them as held, because a Pack beside them
 may inherit them as members, but neither `--all` nor the selection question
 takes them. They stay installable by name, and they arrive with a Pack that

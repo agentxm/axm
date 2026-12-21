@@ -267,13 +267,13 @@ const localAssessment = (
   if (item.management === "leftover") {
     return {
       state: "not-applicable",
-      reason: "Installed package is not configured",
+      reason: "Installed extension is not configured",
     } satisfies ExtensionAssessment;
   }
   if (item.management === "undeclared") {
     return {
       state: "not-applicable",
-      reason: "Authored package is not declared",
+      reason: "Authored extension is not declared",
     } satisfies ExtensionAssessment;
   }
   if (item.source !== undefined && isWorkspaceSourceLocator(item.source)) {

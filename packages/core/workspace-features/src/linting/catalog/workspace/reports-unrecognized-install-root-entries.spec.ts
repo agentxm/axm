@@ -17,7 +17,7 @@ export const specification = defineSpecification({
   requirement: "cli/lint/reports-unrecognized-install-root-entries",
   title: "Lint reports unrecognized install root entries",
   statement:
-    "When the install root holds an entry that is neither an installed package nor AXM staging, lint shall report one warning per such entry under workspace/install-root-entries-recognized stating its path, scope, and entry kind, and shall not change the entry.",
+    "When the install root holds an entry that is neither an installed extension nor AXM staging, lint shall report one warning per such entry under workspace/install-root-entries-recognized stating its path, scope, and entry kind, and shall not change the entry.",
   class: "functional",
   role: "experience",
   goals: ["actionable-diagnostics", "workspace-intent-fidelity"],
@@ -92,7 +92,7 @@ describe("Unrecognized install root entries", () => {
         ].map(([file, kind]) => ({
           ruleId: "workspace/install-root-entries-recognized",
           severity: "warning",
-          message: `Unrecognized ${kind} ${file} in the project-scope install root is not an installed package or AXM staging.`,
+          message: `Unrecognized ${kind} ${file} in the project-scope install root is not an installed extension or AXM staging.`,
           file,
         })),
       );

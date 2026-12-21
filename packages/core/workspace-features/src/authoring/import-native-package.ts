@@ -65,7 +65,7 @@ const rejectManagedPackage = (
     const manifest = entries.find((entry) => extensionTypeForManifestFilename(entry) !== undefined);
     if (manifest !== undefined) {
       return yield* new NativeImportInvalid({
-        detail: `Source is already a managed AXM package (${manifest}); use fork instead of import`,
+        detail: `Source is already a managed AXM extension (${manifest}); use fork instead of import`,
       });
     }
     const inspection: NativeSourceInspection =

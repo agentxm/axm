@@ -82,7 +82,7 @@ export const parseHookUninstallRequest: (
       Effect.mapError((cause) =>
         installRefused({
           category: "internal",
-          detail: `Hooks package "${target.name}" declaration could not be read`,
+          detail: `Hook extension "${target.name}" declaration could not be read`,
           cause,
         }),
       ),

@@ -15,9 +15,9 @@ import { createRequestFor } from "./test-support/create-requests.js";
 
 export const specification = defineSpecification({
   requirement: "cli/new-packages-start-at-one-initial-version",
-  title: "New packages start at one initial version",
+  title: "New extensions start at one initial version",
   statement:
-    "When a person creates, forks, or imports an extension, AXM shall give the new workspace package version 0.1.0 regardless of its extension type.",
+    "When a person creates, forks, or imports an extension, AXM shall give the new workspace extension version 0.1.0 regardless of its extension type.",
   class: "functional",
   role: "experience",
   goals: ["authoring-and-creation"],

@@ -26,7 +26,7 @@ skill's instructions execute correctly on every agent.
 Acquisition, management, and authoring answer different questions. Acquisition
 recognizes a source and obtains its selected package. Management checks accepted
 resolution, integrity, ownership, and placement. Authoring checks conformance to
-the creator's chosen format. Installing an external package does not transfer
+the creator's chosen format. Installing an external extension does not transfer
 authorship or submit its prose to AXM's authoring policy.
 
 Metadata extraction is permissive and does not change the input. Unknown keys,
@@ -230,7 +230,7 @@ converted into an AXM authoring workspace.
 The shared distribution validator checks the envelope and required payload
 structure for both existing-directory and authored skill publication.
 [Skills](skills.md) explains content preservation and explicit conformance
-checks. Consumers do not implicitly republish acquired packages.
+checks. Consumers do not implicitly republish acquired extensions.
 
 ## Verification and delivery
 

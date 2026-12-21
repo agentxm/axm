@@ -39,7 +39,7 @@ native identity, configuration, and instructions; it does not inherit the core.
 Canonical acquisition preserves the package tree. Every declared source
 reference must remain contained and present, including after publication
 filtering. Acquisition, activation, and projection remain distinct: a disabled
-package can be retained without a compatible target, while enabling a package
+extension can be retained without a compatible target, while enabling an extension
 with configured targets requires at least one compatible implementation.
 Mixed support realizes compatible targets and reports the others. Sync may
 retire old owned output when accepted state no longer supports any target.

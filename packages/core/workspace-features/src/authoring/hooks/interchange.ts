@@ -342,7 +342,7 @@ export const nativeHookExportDocument = Effect.fn("Hook.exportDocument")(functio
     return yield* safe(`No native writer is available for ${implementation.protocol}.`);
   if (Object.keys(manifest.configuration ?? {}).length > 0)
     return yield* safe(
-      "Native export currently requires a package without consumer configuration; provide a self-contained implementation before export.",
+      "Native export currently requires an extension without consumer configuration; provide a self-contained implementation before export.",
     );
   const hooks: Record<string, Array<Record<string, unknown>>> = {};
   for (const binding of implementation.bindings) {

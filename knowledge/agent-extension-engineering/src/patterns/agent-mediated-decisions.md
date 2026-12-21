@@ -53,7 +53,7 @@ it, put a small sample in front of them. Superpowers uses sketches and
 side-by-side mockups for visual choices.[^sketch] Anthropic’s skill creator
 lets authors inspect actual trial outputs while revising a skill.[^outputs]
 For a review skill, show two findings about the same broken link, one written
-for the package author and one for the installer. Ask which reader should
+for the extension author and one for the installer. Ask which reader should
 be able to act on the result. A short pair of drafts can settle the audience
 before the author spends time polishing the reporting format. For a choice
 about the layout itself, [compare variants in context](compare-variants-in-context.md).

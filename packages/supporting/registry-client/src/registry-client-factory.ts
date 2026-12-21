@@ -84,7 +84,7 @@ export interface RegistryClientFactoryService {
   ) => Effect.Effect<void>;
   /** End the current phase before mutation; later queries must open a fresh phase. */
   readonly invalidateReadPhase: Effect.Effect<void>;
-  /** Begin the next metadata generation after a workspace prerequisite finishes. */
+  /** Begin the next metadata generation when workspace reads reopen without a held one. */
   readonly resumeReadPhase: Effect.Effect<void>;
   readonly authorityContext: (
     endpoint: RegistryEndpoint,

@@ -7,7 +7,7 @@ export const specification = defineSpecification({
   requirement: "extension-engineering/review-scope",
   title: "Extension reviews follow the caller's focus and available evidence",
   statement:
-    "Agent Extension Engineering review guidance shall preserve the caller's focus, distinguish evidence about a governed artifact from a defect attributable to the reviewed extension, and support choosing and explaining the scope of an open review from the extension's purpose, the change, and the available evidence. An open package review shall account for README presence and first-use guidance at each independently discoverable package in scope.",
+    "Agent Extension Engineering review guidance shall preserve the caller's focus, distinguish evidence about a governed artifact from a defect attributable to the reviewed extension, and support choosing and explaining the scope of an open review from the extension's purpose, the change, and the available evidence. An open extension review shall account for README presence and first-use guidance at each independently discoverable extension in scope.",
   class: "human-factors",
   role: "experience",
   goals: ["authoring-and-creation"],
@@ -36,7 +36,7 @@ it.effect(
       expect(guide).toContain("choose what deserves inspection");
       expect(guide).toContain("State what you examined");
       expect(guide).toContain(
-        "root `README.md` of each independently discoverable package in scope",
+        "root `README.md` of each independently discoverable extension in scope",
       );
       expect(guide).toContain("what it provides, what to install, and how to try it");
       expect(guide).toContain("An excerpt that omits a README leaves its presence open");

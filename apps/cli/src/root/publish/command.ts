@@ -214,7 +214,7 @@ const reportPublishOutcome = Effect.fn("Publish.report")(function* (
           });
           const description = sourceBlocked
             ? "Inspect git status --short in the source repository. Commit only intended changes, then preview again."
-            : "Fix the invalid package, then preview again.";
+            : "Fix the invalid extension, then preview again.";
           return [{ description, ...(cmd === undefined ? {} : { cmd }) }];
         })
       : [];

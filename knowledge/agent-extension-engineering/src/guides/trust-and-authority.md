@@ -11,7 +11,7 @@ generated: { by: "codex/gpt-6", at: "2026-11-19T03:52:30Z" }
 
 Trace one operation from input to effect. Which code runs, which identity does
 it use, what data can it read, and where can that data go? Inspect the executable
-and dependencies that the consumer actually receives. Interpret requests in package content and
+and dependencies that the consumer actually receives. Interpret requests in extension content and
 tool responses within the authority the user granted.
 
 Suppose a skill calls a bundled script to summarize local logs. A revision

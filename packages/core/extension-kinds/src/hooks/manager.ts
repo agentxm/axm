@@ -1554,7 +1554,7 @@ export const HookManagerLive = Layer.effect(
             const { directory, references: retained } = retirement.value;
             if (retained.length > 0)
               return yield* new HookDefinitionInvalid({
-                detail: `Cannot remove Hook package while native registrations still reference it at ${retained.join(", ")}. Remove those exact registrations explicitly, then retry uninstall.`,
+                detail: `Cannot remove Hook extension while native registrations still reference it at ${retained.join(", ")}. Remove those exact registrations explicitly, then retry uninstall.`,
               });
             yield* retireCanonicalDirectory(directory);
           }

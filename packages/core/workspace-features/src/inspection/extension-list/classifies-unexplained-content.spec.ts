@@ -15,7 +15,7 @@ export const specification = defineSpecification({
   requirement: "cli/list/classifies-unexplained-content",
   title: "List classifies content desired state does not explain",
   statement:
-    "When listing extensions, AXM shall classify each detected extension that desired state does not explain as leftover when accepted metadata proves it is an installed package in the install root that is not configured, undeclared when it is an authored package in its standard authoring folder that is not declared, or unmanaged when it is native agent content, and update and deprecation assessments shall report leftover and undeclared extensions as not applicable.",
+    "When listing extensions, AXM shall classify each detected extension that desired state does not explain as leftover when accepted metadata proves it is installed in the install root and is not configured, undeclared when it is authored in its standard authoring folder and is not declared, or unmanaged when it is native agent content, and update and deprecation assessments shall report leftover and undeclared extensions as not applicable.",
   class: "functional",
   role: "experience",
   goals: ["workspace-intent-fidelity", "machine-automation", "actionable-diagnostics"],

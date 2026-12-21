@@ -72,12 +72,12 @@ const handleForkBody = Effect.fn("Fork.handle")(function* (args: ForkHandlerArgs
 const config = {
   source: Argument.String("source").pipe(
     Param.withDescription(
-      "AXM package from a registry FQN, Git locator, path, or workspace source",
+      "AXM extension from a registry FQN, Git locator, path, or workspace source",
     ),
   ),
   target: Argument.String("extension").pipe(Param.withDescription("New target FQN")),
   from: Flag.String("package").pipe(
-    Param.withDescription("Package FQN to fork when the source contains several packages"),
+    Param.withDescription("Extension FQN to fork when the source contains several extensions"),
     Flag.optional,
   ),
   enable: Flag.Boolean("enable").pipe(
@@ -92,17 +92,17 @@ export const forkCommand = Command.make("fork", config, (parsed) =>
 ).pipe(
   withArgvTracking(config),
   withCommandCapabilities(previewableCapabilities("authored-source")),
-  Command.withDescription("Fork a managed AXM package into project-workspace authorship"),
-  Command.withShortDescription("Fork a managed package into project authorship"),
+  Command.withDescription("Fork a managed AXM extension into project-workspace authorship"),
+  Command.withShortDescription("Fork a managed extension into project authorship"),
   Command.withExamples([
     {
       command: "axm fork @acme/skills/review @me/skills/review-custom",
-      description: "Fork a registry skill as a disabled workspace-authored package",
+      description: "Fork a registry skill as a disabled workspace-authored extension",
     },
     {
       command:
         "axm fork ./extensions @me/hooks/check-policy --package @acme/hooks/check-policy --enable",
-      description: "Fork one package from a local collection and enable it",
+      description: "Fork one extension from a local collection and enable it",
     },
   ]),
 );

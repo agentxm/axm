@@ -31,7 +31,7 @@ release pack that includes a third-party drafting skill. The team can change
 which skill the pack selects. The skill’s publisher owns its implementation.
 When the team changes its pack, check both the author's workspace and
 [what a clean consumer gets from the packaged release](composing-packs.md).
-The outcomes below apply whether the team authors any packages or only uses them.
+The outcomes below apply whether the team authors any extensions or only uses them.
 
 ## Outcomes of effective workspace management
 

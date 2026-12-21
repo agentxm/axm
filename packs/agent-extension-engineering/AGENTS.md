@@ -1,6 +1,6 @@
 # Engineering pack maintenance
 
-Before changing this package, read the
+Before changing this extension, read the
 [Agent extension enablement architecture](../../docs/architecture/extension-enablement.md).
 It owns the collection's responsibility, optionality, and composition boundary.
 

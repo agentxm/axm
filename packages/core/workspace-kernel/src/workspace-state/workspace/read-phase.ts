@@ -53,8 +53,10 @@ export interface PreparedReadSegment {
 export interface WorkspaceReadSegments {
   readonly accepts: (fs: FileSystem.FileSystem | undefined, path: Path.Path | undefined) => boolean;
   readonly current: () => PreparedReadSegment | undefined;
+  /** Provider reads begin a new generation unless the caller still holds the open one. */
   readonly resume: (
     confirm?: WorkspaceReadPhaseState,
+    providerReads?: "held",
   ) => Effect.Effect<PreparedReadSegment | undefined>;
   readonly serialize: <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>;
   readonly onExit: (release: () => void) => void;
@@ -162,22 +164,24 @@ export const makeWorkspaceObservationPrerequisite = <Capability, Failure>() => {
       let cell = table.get(key);
       if (cell === undefined) {
         const context = yield* Effect.context<P>();
-        const original = operation.current();
         const load = yield* Effect.cached(
           operation.serialize(
-            Effect.gen(function* () {
-              const value = yield* Effect.provideContext(acquire, context);
-              const segment = yield* operation.resume();
-              segment?.onRetire(() => table.delete(key));
-              return { value, segment };
-            }).pipe(
-              Effect.onError(() =>
-                Effect.sync(() => {
-                  if (original?.phase.isActive()) original.onRetire(() => table.delete(key));
-                  else table.delete(key);
+            Effect.suspend(() => {
+              // The operation owns this write: workspace reads end first, open provider reads continue.
+              const held = operation.current()?.phase;
+              held?.close("mutation");
+              return Effect.gen(function* () {
+                const value = yield* Effect.provideContext(acquire, context);
+                const segment = yield* operation.resume(undefined, held && "held");
+                segment?.onRetire(() => table.delete(key));
+                return { value, segment };
+              }).pipe(
+                Effect.onError(() => {
+                  table.delete(key);
+                  return held?.retireProviderReads ?? Effect.void;
                 }),
-              ),
-            ),
+              );
+            }),
           ),
         );
         cell = table.get(key) ?? load;

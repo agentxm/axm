@@ -58,7 +58,7 @@ export const desiredStateReconcilableRule: AdvisoryRule<WorkspaceRuleContext> = 
             );
           case "projection-collision":
             return extensionFinding(
-              `${problem.extensionType} '${problem.name}' matches multiple packages (${problem.identities.map(formatDesiredIdentity).join(", ")}).`,
+              `${problem.extensionType} '${problem.name}' matches multiple extensions (${problem.identities.map(formatDesiredIdentity).join(", ")}).`,
             );
           case "constraint-conflict":
             return extensionFinding(

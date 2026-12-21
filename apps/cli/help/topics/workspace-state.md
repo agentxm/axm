@@ -7,12 +7,12 @@ AXM separates three state families:
 - **Accepted resolution** — project `axm.lock` records the exact immutable
   identity and source accepted for each desired external extension, plus
   the digests AXM uses to check its managed outputs.
-- **Observed** — canonical packages, managed agent artifacts and instruction
+- **Observed** — canonical extensions, managed agent artifacts and instruction
   regions, and native config say what actually exists.
 
 Settings declare roots and activation. Authored Pack manifests and acquired
 Packs' accepted dependency declarations determine their members. A lock row
-never declares a root by itself. Canonical packages and agent-native outputs
+never declares a root by itself. Canonical extensions and agent-native outputs
 never reconstruct missing settings or lock authority.
 
 `axm sync` reconciles desired, accepted, and observed state. Use `axm sync
@@ -167,13 +167,13 @@ nor a managed symlink. `workspace/projection-modified` reports a projected file
 or region whose bytes differ from what AXM last wrote, and names `axm fork` for
 an acquired source or the authored source to edit; the next input change
 replaces those edits. Inspect and preserve unfamiliar content; AXM does not claim or
-delete it automatically. A valid authored package in its authoring folder is
+delete it automatically. A valid authored extension in its authoring folder is
 authored source, not an unowned artifact.
 
 `axm lint` also warns about content desired state does not explain:
 `workspace/installed-but-not-configured` for an installed package in the
 install root that no desired route reaches, `workspace/authored-package-declared`
-for a valid authored package in a standard authoring folder that `axm.json`
+for a valid authored extension in a standard authoring folder that `axm.json`
 does not declare, and `workspace/install-root-entries-recognized` for an
 install-root entry that is neither an installed package nor AXM staging.
 `axm lint --fix` adds no declarations and removes nothing.
@@ -264,7 +264,7 @@ Acquired Pack records also carry their manifest version, content identity, and
 complete `dependencies` declarations. Those accepted declarations preserve
 membership and constraints when installed Pack files are missing or changed.
 Authored Packs continue to use their current manifests. Settings determine the
-roots and activation; orphan lock rows never make a package desired. Knowing the dependency graph does not establish that
+roots and activation; orphan lock rows never make an extension desired. Knowing the dependency graph does not establish that
 its content is present or safe to project.
 
 Configured Registry names and the built-in `agentxm` name are locator
@@ -359,9 +359,9 @@ can make the acquired tree disagree with its accepted identity. `axm lint`
 reports that disagreement as canonical drift. The lockfile continues to identify
 the accepted external source; checking a file does not accept its edits.
 
-Use `axm fork` to create a workspace-authored package under a new identity when
+Use `axm fork` to create a workspace-authored extension under a new identity when
 you want to maintain your own changes. Publish rebuilds only workspace-authored
-packages; installed external trees are never publication inputs.
+extensions; installed external trees are never publication inputs.
 
 AXM does not create or modify `.gitattributes`, formatter configuration, or
 editor policy. The consuming repository owns those choices; AXM keeps package
@@ -401,7 +401,7 @@ copy at the locked resolution. It grants no permission to erase changes.
    For a Pack member, select its owning Pack. Use the original scope,
    adding `--scope user` for a user installation.
 4. Keep the saved directory for comparison. Verify the restored state with
-   `axm check` on the same root. To maintain edits, fork the restored package
+   `axm check` on the same root. To maintain edits, fork the restored extension
    and apply the changes you want to the authored copy.
 
 ## Unsupported lockfile versions
@@ -528,7 +528,7 @@ and Knowledge discovery are absent.
 `axm mcps list` shows one row per local connection. Multiple connections
 can share one MCP extension. Updating that extension affects all of them.
 An inline connection is defined entirely in `axm.json`. It participates in
-`axm check`, `axm lint`, and `axm sync` but has no package to update or
+`axm check`, `axm lint`, and `axm sync` but has no extension to update or
 reinstall. See `axm help mcps` for examples.
 
 To check the agent’s actual settings, use `axm mcps show <name>`. A declared
@@ -587,7 +587,7 @@ suggested recovery instead of deleting files by guessed ownership.
 and constraints. An unchanged update can leave a missing agent link untouched.
 If your automation relied on update for repair, check convergence separately
 and run `axm sync` for approved changes. After an applied update, each updated
-package with a root `CHANGELOG.md` names the versions it moved across that have
+extension with a root `CHANGELOG.md` names the versions it moved across that have
 entries there and the installed file's path, in a line under its row and in the
 machine output's `changelog` field. Read the file there for what changed.
 

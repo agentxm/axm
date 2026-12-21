@@ -10,8 +10,8 @@ Choose how to supply the connection based on what you have.
 - **An existing agent configuration** — use `axm mcps adopt --preview` to
   review which connections AXM can manage inline. Use `axm mcps import` if
   you want to create a reusable workspace extension instead.
-- **A package** — use `axm mcps install` to install an MCP extension and
-  configure a connection. Use `axm update` to update the supplying package.
+- **An extension** — use `axm mcps install` to install an MCP extension and
+  configure a connection. Use `axm update` to update the supplying extension.
 
 Run `axm mcps list` to see both inline and package-backed connections.
 Use `axm mcps show <name>` to see where to edit one and how it appears in
@@ -51,7 +51,7 @@ those files does not claim runtime compatibility.
 An authored MCP extension stores its connection definition in
 `./mcps/<name>/mcp.json`. The manifest uses the
 [Model Context Protocol](https://modelcontextprotocol.io) registry shape.
-There is no `src/` directory. AXM keeps acquired Registry packages under
+There is no `src/` directory. AXM keeps acquired Registry extensions under
 `./agent_extensions/registry.agentxm.ai/<@owner>/mcps/<name>`.
 Before distributing package-root files, read `axm help publish` for the
 Registry-only archive policy and effective preview.
@@ -96,11 +96,11 @@ which holds the actual transports:
 ## Installing and managing
 
 Connection commands accept `--scope project` (default) or `--scope user`.
-Package creation and conversion use the project workspace.
+Extension creation and conversion use the project workspace.
 
 - `axm mcps install @owner/mcps/<name>` — install a Registry MCP extension
   and configure a connection.
-  Use `--as <local-name>` for another connection to the same package. Select
+  Use `--as <local-name>` for another connection to the same extension. Select
   one distribution with `--distribution <id>` when the manifest offers several;
   a single candidate can be selected automatically by install. Sync never
   makes a new selection.
@@ -129,14 +129,14 @@ Package creation and conversion use the project workspace.
   Unsupported native fields and literal credentials remain untouched.
 - `axm mcps import <name> <extension>` — convert one named native connection
   into a workspace MCP extension, disabled unless `--enable` is supplied.
-  The name must identify one connection the package can represent losslessly.
+  The name must identify one connection the extension can represent losslessly.
   `--preview` describes the conversion without changing any files.
 - `axm mcps update` — update the extensions that supply connections. Select by
-  local name, glob or exact source (`--source @owner/mcps/<name>`). Updating a
-  package updates all connections that share it. General updates, globs and
+  local name, glob or exact source (`--source @owner/mcps/<name>`). Updating an
+  extension updates all connections that share it. General updates, globs and
   reinstalls exclude inline connections. If you name one explicitly, for
   example `axm mcps update linear`, AXM explains how to edit and sync it.
-  That connection has no package to update or reinstall, so the command
+  That connection has no extension to update or reinstall, so the command
   succeeds without changing it.
 - `axm mcps list` — show connection names, sources and any accepted resolutions.
   A shared file lists its configured readers separately from direct observations.
@@ -161,7 +161,7 @@ Authoring commands mirror the other extension types:
   distribution under `server.remotes` or `server.packages`. In `axm.json` set
   `mcpServers.<name>.distribution` to the matching selector shown below. Add
   bindings and auth as needed. Review `axm mcps enable <name> --preview`
-  before running `axm mcps enable <name>`. Publishing a finished package
+  before running `axm mcps enable <name>`. Publishing a finished extension
   does not require enabling it locally.
 - `axm version @owner/mcps/<name> <patch|minor|major>` — bump the manifest
   version.
@@ -336,7 +336,7 @@ never by file path. See `axm help packs` for pack composition.
 
 ## Where to go next
 
-- `axm mcps --help` — all MCP connection and package commands
+- `axm mcps --help` — all MCP connection and extension commands
 - `axm help mcp-schema` — raw `mcp.json` JSON Schema
 - `axm help settings` — workspace state and `mcpServers`
 - `axm help workspace-state` — observing agent configuration

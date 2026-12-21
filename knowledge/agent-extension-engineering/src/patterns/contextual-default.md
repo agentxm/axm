@@ -35,7 +35,7 @@ default for “review docs.” Ask which matching extension the caller means.
 State consequential defaults in the invocation examples. Try a bare request,
 an operation without a scope, an unknown name, and an ambiguous name.
 Observe the target actually inspected. An accidental full-workspace review
-can return plausible findings even when the caller named one package.
+can return plausible findings even when the caller named one extension.
 
 [^checks]: OpenAI, explicit PR and current-branch lookup.
 

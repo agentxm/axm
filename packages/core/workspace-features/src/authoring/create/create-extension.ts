@@ -486,7 +486,7 @@ const prepareCreateExtension: (
         Effect.mapError((cause) =>
           authoringRefused({
             category: "validation",
-            detail: `Cannot check native MCP configurations for "${name}". Repair the configuration before creating the package.`,
+            detail: `Cannot check native MCP configurations for "${name}". Repair the configuration before creating the extension.`,
             cause,
           }),
         ),

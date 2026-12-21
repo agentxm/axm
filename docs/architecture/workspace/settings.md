@@ -15,8 +15,8 @@ role in `~/.axm/workspace/axm.json`. Each records configuration, not the complet
 graph or what happens to be installed.
 
 Settings names desired extensions and capabilities. When a settings entry
-references a workspace-authored package, its manifest supplies canonical
-package meaning. Authored manifests outside settings remain authoring
+references a workspace-authored extension, its manifest supplies canonical
+extension meaning. Authored manifests outside settings remain authoring
 inventory, not desired roots. Lock rows, canonical extension content, and
 managed outputs must never be used to invent missing settings.
 
@@ -85,7 +85,7 @@ activation, configured agents, inline definitions, and workspace capabilities
 remain local to the selected scope. A command changes only that scope.
 
 Project settings also establish the physical authoring contract. User settings
-do not: user scope installs acquired and bundled packages but has no authored
+do not: user scope installs acquired and bundled extensions but has no authored
 type roots and does not accept user-authored `workspace` sources. The bundled
 AXM skill is a reserved internal static package. Each optional project
 type configuration may set a normalized, workspace-relative `dir`; absent

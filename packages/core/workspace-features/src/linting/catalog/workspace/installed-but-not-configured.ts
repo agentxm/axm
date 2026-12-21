@@ -20,7 +20,7 @@ const identityOf = (entry: InstalledPackageEntry): string =>
 
 export const installedButNotConfiguredRule: AdvisoryRule<WorkspaceRuleContext> = {
   id: RULE_ID,
-  description: "Installed packages in the install root are reached by desired state.",
+  description: "Installed extensions in the install root are reached by desired state.",
   kind: "advisory",
   severity: "warning",
   check: (context) =>

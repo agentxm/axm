@@ -1292,7 +1292,7 @@
           {
             "name": "import",
             "aliases": [],
-            "description": "Convert a native skill into a project-workspace AXM skill package",
+            "description": "Convert a native skill into a project-workspace AXM skill extension",
             "arguments": [
               {
                 "name": "source",
@@ -1412,11 +1412,11 @@
             "examples": [
               {
                 "command": "axm skills publish",
-                "description": "Publish every workspace-sourced skills package"
+                "description": "Publish every workspace-sourced skill"
               },
               {
                 "command": "axm skills publish example-*",
-                "description": "Publish matching skills packages"
+                "description": "Publish matching skills"
               }
             ],
             "subcommands": []
@@ -2630,7 +2630,7 @@
             "examples": [
               {
                 "command": "axm mcps publish",
-                "description": "Publish every project-workspace MCP extension"
+                "description": "Publish every workspace-sourced MCP extension"
               },
               {
                 "command": "axm mcps publish example-*",
@@ -3701,7 +3701,7 @@
             "examples": [
               {
                 "command": "axm subagents import ./reviewer.md @me/subagents/reviewer --source-agent claude-code",
-                "description": "Preserve the native definition and leave a new package disabled"
+                "description": "Preserve the native definition and leave a new extension disabled"
               }
             ],
             "subcommands": []
@@ -3782,11 +3782,11 @@
             "examples": [
               {
                 "command": "axm subagents publish",
-                "description": "Publish every workspace-sourced subagents package"
+                "description": "Publish every workspace-sourced subagent"
               },
               {
                 "command": "axm subagents publish example-*",
-                "description": "Publish matching subagents packages"
+                "description": "Publish matching subagents"
               }
             ],
             "subcommands": []
@@ -4727,12 +4727,9 @@
             "examples": [
               {
                 "command": "axm rules publish",
-                "description": "Publish every workspace-sourced rules package"
+                "description": "Publish every workspace-sourced rule"
               },
-              {
-                "command": "axm rules publish example-*",
-                "description": "Publish matching rules packages"
-              }
+              { "command": "axm rules publish example-*", "description": "Publish matching rules" }
             ],
             "subcommands": []
           }
@@ -5829,7 +5826,7 @@
             "examples": [
               {
                 "command": "axm hooks test hooks/tool-audit",
-                "description": "Execute a package's declared fixtures"
+                "description": "Execute a Hook extension's declared fixtures"
               }
             ],
             "subcommands": []
@@ -5956,11 +5953,11 @@
             "examples": [
               {
                 "command": "axm hooks publish",
-                "description": "Publish every workspace-sourced hooks package"
+                "description": "Publish every workspace-sourced hook extension"
               },
               {
                 "command": "axm hooks publish example-*",
-                "description": "Publish matching hooks packages"
+                "description": "Publish matching hook extensions"
               }
             ],
             "subcommands": []
@@ -7174,7 +7171,7 @@
                 "aliases": [],
                 "type": "string",
                 "required": false,
-                "description": "Validate an authored knowledge package directory instead of installed bundles"
+                "description": "Validate an authored knowledge bundle directory instead of installed bundles"
               },
               {
                 "name": "scope",
@@ -7198,7 +7195,7 @@
               },
               {
                 "command": "axm knowledge lint --path ./knowledge/platform",
-                "description": "Validate a locally authored Knowledge package"
+                "description": "Validate a locally authored knowledge bundle"
               }
             ],
             "subcommands": []
@@ -7279,11 +7276,11 @@
             "examples": [
               {
                 "command": "axm knowledge publish",
-                "description": "Publish every workspace-sourced knowledge package"
+                "description": "Publish every workspace-sourced knowledge bundle"
               },
               {
                 "command": "axm knowledge publish example-*",
-                "description": "Publish matching knowledge packages"
+                "description": "Publish matching knowledge bundles"
               }
             ],
             "subcommands": []
@@ -8373,12 +8370,9 @@
             "examples": [
               {
                 "command": "axm packs publish",
-                "description": "Publish every workspace-sourced packs package"
+                "description": "Publish every workspace-sourced pack"
               },
-              {
-                "command": "axm packs publish example-*",
-                "description": "Publish matching packs packages"
-              }
+              { "command": "axm packs publish example-*", "description": "Publish matching packs" }
             ],
             "subcommands": []
           }
@@ -9578,14 +9572,14 @@
       {
         "name": "fork",
         "aliases": [],
-        "description": "Fork a managed AXM package into project-workspace authorship",
+        "description": "Fork a managed AXM extension into project-workspace authorship",
         "arguments": [
           {
             "name": "source",
             "aliases": [],
             "type": "string",
             "required": true,
-            "description": "AXM package from a registry FQN, Git locator, path, or workspace source"
+            "description": "AXM extension from a registry FQN, Git locator, path, or workspace source"
           },
           {
             "name": "extension",
@@ -9601,7 +9595,7 @@
             "aliases": [],
             "type": "string",
             "required": false,
-            "description": "Package FQN to fork when the source contains several packages"
+            "description": "Extension FQN to fork when the source contains several extensions"
           },
           {
             "name": "enable",
@@ -9624,11 +9618,11 @@
         "examples": [
           {
             "command": "axm fork @acme/skills/review @me/skills/review-custom",
-            "description": "Fork a registry skill as a disabled workspace-authored package"
+            "description": "Fork a registry skill as a disabled workspace-authored extension"
           },
           {
             "command": "axm fork ./extensions @me/hooks/check-policy --package @acme/hooks/check-policy --enable",
-            "description": "Fork one package from a local collection and enable it"
+            "description": "Fork one extension from a local collection and enable it"
           }
         ],
         "subcommands": []
@@ -9636,7 +9630,7 @@
       {
         "name": "adopt",
         "aliases": [],
-        "description": "Adopt a canonical package into project-workspace authorship, or declare an undeclared authored package in place",
+        "description": "Adopt a canonical extension into project-workspace authorship, or declare an undeclared authored extension in place",
         "arguments": [
           {
             "name": "extension",
@@ -9660,7 +9654,7 @@
         "examples": [
           {
             "command": "axm adopt @acme/skills/code-review",
-            "description": "Adopt an installed package for authoring, or declare an authored package in place"
+            "description": "Adopt an installed extension for authoring, or declare an authored extension in place"
           }
         ],
         "subcommands": []
@@ -9691,7 +9685,7 @@
             "aliases": ["-y"],
             "type": "boolean",
             "required": false,
-            "description": "Approve replacing workspace source authority with an external package in advance",
+            "description": "Approve replacing workspace source authority with an external extension in advance",
             "default": false
           },
           {

@@ -13,9 +13,9 @@ import { ChangeAuthoredVersion, type AuthoredVersionChange } from "./change-auth
 
 export const specification = defineSpecification({
   requirement: "cli/version/refuses-invalid-or-unowned-targets",
-  title: "Version refuses invalid versions and packages outside workspace authorship",
+  title: "Version refuses invalid versions and extensions outside workspace authorship",
   statement:
-    "When a version request has an invalid target identity or version, or does not identify a matching workspace-authored package, AXM shall refuse it without changing package content or workspace declarations.",
+    "When a version request has an invalid target identity or version, or does not identify a matching workspace-authored extension, AXM shall refuse it without changing package content or workspace declarations.",
   class: "functional",
   role: "experience",
   goals: ["authoring-and-creation", "workspace-intent-fidelity"],

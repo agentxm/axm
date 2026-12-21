@@ -858,11 +858,12 @@ export const decodeCandidate = Effect.fn("axm.publish.prepare")(function* (
           suggestions: [
             {
               description:
-                "Adopt the canonical package when this workspace should own and publish it.",
+                "Adopt the canonical extension when this workspace should own and publish it.",
               cmd: `axm adopt ${selected.fqn}`,
             },
             {
-              description: "Fork the package when the published result should have a new identity.",
+              description:
+                "Fork the extension when the published result should have a new identity.",
               cmd: `axm fork ${selected.fqn} <new-extension>`,
             },
           ],

@@ -80,7 +80,7 @@ Actions flow in the [release runbook](devops/runbooks/release-cli.md).
 
 ## Guidance
 
-Before changing the AXM skill, CLI help, Agent Extension Engineering packages,
+Before changing the AXM skill, CLI help, Agent Extension Engineering extensions,
 website docs, or their relationships, read
 [Agent extension enablement architecture](docs/architecture/extension-enablement.md).
 

@@ -124,4 +124,4 @@ requirements; local checkouts do not cut release commits.
 ## License
 
 By contributing, you agree that your contributions will be licensed under the [Functional Source License, Version 1.1, MIT Future License (FSL-1.1-MIT)](LICENSE).
-Contributions to an extension package under `skills/`, `packs/`, or `knowledge/` are licensed under the license declared in that package's manifest: MIT for the `agent-extension-engineering` skill and pack, CC-BY-4.0 for its knowledge bundle, and Apache-2.0 for the `seq-search-and-query` skill.
+Contributions to an extension under `skills/`, `packs/`, or `knowledge/` are licensed under the license declared in that extension's manifest: MIT for the `agent-extension-engineering` skill and pack, CC-BY-4.0 for its knowledge bundle, and Apache-2.0 for the `seq-search-and-query` skill.

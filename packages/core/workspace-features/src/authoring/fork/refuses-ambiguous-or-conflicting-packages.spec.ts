@@ -19,7 +19,7 @@ export const specification = defineSpecification({
   requirement: "cli/fork/refuses-ambiguous-or-conflicting-packages",
   title: "Fork refuses ambiguous sources and incompatible or occupied destinations",
   statement:
-    "When a fork cannot identify one source package of the requested type or its destination already contains content, AXM shall refuse the operation without changing source packages, destination content, or workspace declarations.",
+    "When a fork cannot identify one source extension of the requested type or its destination already contains content, AXM shall refuse the operation without changing source extensions, destination content, or workspace declarations.",
   class: "functional",
   role: "experience",
   goals: ["authoring-and-creation", "workspace-intent-fidelity"],
@@ -97,7 +97,7 @@ describe("Fork refusal", () => {
         _tag: "OperationRefused",
         diagnostic: { kind: "authoring-failed" },
         category: "validation",
-        detail: "The source contains multiple AXM packages; select one with --package <FQN>",
+        detail: "The source contains multiple AXM extensions; select one with --package <FQN>",
       });
 
       // The named package resolves the ambiguity rather than the person

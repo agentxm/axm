@@ -161,7 +161,7 @@ Native MCP and Hook configuration instead follows
 including same-name replacement and retention when declarations disappear.
 Explicit `mcps adopt` records losslessly representable native MCP entries as
 inline declarations; `mcps import <name> <extension>` converts one into an
-authored package. Neither establishes file-artifact ownership.
+authored extension. Neither establishes file-artifact ownership.
 
 ## Recovery-conformance verification
 

@@ -366,11 +366,11 @@ People and agents can understand invalid workspace state and recover it through 
 - Additional evidence: process via [`apps/cli-e2e/src/lint.e2e.test.ts`](../apps/cli-e2e/src/lint.e2e.test.ts) — Runs the real lint process against built workspaces and Git repositories, proving exit codes, human and machine channel output, git-index views, and untouched on-disk and staged state that the in-memory entry cannot observe.
 - Source: [`packages/core/workspace-features/src/linting/run/reports-facts-without-mutation.spec.ts`](../packages/core/workspace-features/src/linting/run/reports-facts-without-mutation.spec.ts)
 
-##### Lint reports installed packages that are not configured
+##### Lint reports installed extensions that are not configured
 
 - Requirement: `cli/lint/reports-installed-but-not-configured`
 - Owner: `workspace-features`
-- Statement: When a package proven by accepted metadata in the install root is reached by no desired route, lint shall report one warning per such package under workspace/installed-but-not-configured stating its identity, type, scope, canonical path, source directory, and whether a lock row exists, as facts without commands.
+- Statement: When an extension proven by accepted metadata in the install root is reached by no desired route, lint shall report one warning per such extension under workspace/installed-but-not-configured stating its identity, type, scope, canonical path, source directory, and whether a lock row exists, as facts without commands.
 - Class: functional
 - Role: experience
 - Product goals: `actionable-diagnostics`, `workspace-intent-fidelity`
@@ -423,11 +423,11 @@ People and agents can understand invalid workspace state and recover it through 
 - Open questions: Which copy an agent loads when names collide is agent-defined and not recorded in the agent capability catalog, so the finding names no winner.
 - Source: [`packages/core/workspace-features/src/linting/catalog/workspace/reports-project-outputs-shadowed-by-user-scope.spec.ts`](../packages/core/workspace-features/src/linting/catalog/workspace/reports-project-outputs-shadowed-by-user-scope.spec.ts)
 
-##### Lint reports authored packages that are not declared
+##### Lint reports authored extensions that are not declared
 
 - Requirement: `cli/lint/reports-undeclared-authored-packages`
 - Owner: `workspace-features`
-- Statement: When a project workspace's standard authoring folder for an extension type holds a package whose valid manifest matches its path identity and settings hold no declaration for it, enabled or disabled, lint shall report one warning under workspace/authored-package-declared stating its identity, type, authoring path, and manifest version, shall not report that package under workspace/managed-file-unowned, shall not report a lookalike with a missing, invalid, or mismatched manifest as undeclared, and lint --fix shall not add a declaration.
+- Statement: When a project workspace's standard authoring folder for an extension type holds an extension whose valid manifest matches its path identity and settings hold no declaration for it, enabled or disabled, lint shall report one warning under workspace/authored-package-declared stating its identity, type, authoring path, and manifest version, shall not report that extension under workspace/managed-file-unowned, shall not report a lookalike with a missing, invalid, or mismatched manifest as undeclared, and lint --fix shall not add a declaration.
 - Class: functional
 - Role: experience
 - Product goals: `actionable-diagnostics`, `workspace-intent-fidelity`
@@ -442,7 +442,7 @@ People and agents can understand invalid workspace state and recover it through 
 
 - Requirement: `cli/lint/reports-unrecognized-install-root-entries`
 - Owner: `workspace-features`
-- Statement: When the install root holds an entry that is neither an installed package nor AXM staging, lint shall report one warning per such entry under workspace/install-root-entries-recognized stating its path, scope, and entry kind, and shall not change the entry.
+- Statement: When the install root holds an entry that is neither an installed extension nor AXM staging, lint shall report one warning per such entry under workspace/install-root-entries-recognized stating its path, scope, and entry kind, and shall not change the entry.
 - Class: functional
 - Role: experience
 - Product goals: `actionable-diagnostics`, `workspace-intent-fidelity`
@@ -1125,7 +1125,7 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 
 #### Functional
 
-##### Adopt declares an undeclared authored package where it already is
+##### Adopt declares an undeclared authored extension where it already is
 
 - Requirement: `cli/adopt/declares-authored-package-in-place`
 - Owner: `workspace-features`
@@ -1139,11 +1139,11 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 - Derived from: `cli/adopt/moves-package-into-workspace-authorship`, `apps/cli/src/root/adopt/command.ts`
 - Source: [`packages/core/workspace-features/src/authoring/adopt/declares-authored-package-in-place.spec.ts`](../packages/core/workspace-features/src/authoring/adopt/declares-authored-package-in-place.spec.ts)
 
-##### Adopt moves an existing package into workspace authorship
+##### Adopt moves an existing extension into workspace authorship
 
 - Requirement: `cli/adopt/moves-package-into-workspace-authorship`
 - Owner: `workspace-features`
-- Statement: When a person adopts an existing AXM package into an unoccupied authoring location, AXM shall preserve its content in the workspace authoring directory, retain its declared activation (enabling a previously undeclared package), and remove the acquired copy and its external resolution. AXM shall refuse to move a retained package shared by other accepted components or desired consumers, preserving their content and bindings.
+- Statement: When a person adopts an existing AXM extension into an unoccupied authoring location, AXM shall preserve its content in the workspace authoring directory, retain its declared activation (enabling a previously undeclared extension), and remove the acquired copy and its external resolution. AXM shall refuse to move a retained package shared by other accepted components or desired consumers, preserving their content and bindings.
 - Class: functional
 - Role: experience
 - Product goals: `authoring-and-creation`, `workspace-intent-fidelity`
@@ -1157,7 +1157,7 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 
 - Requirement: `cli/authoring-uses-project-workspace`
 - Owner: `cli`
-- Statement: Commands that create or change authored packages shall operate in the selected project workspace and reject a user-scope selector without changing either workspace.
+- Statement: Commands that create or change authored extensions shall operate in the selected project workspace and reject a user-scope selector without changing either workspace.
 - Class: functional
 - Role: experience
 - Product goals: `authoring-and-creation`, `workspace-intent-fidelity`
@@ -1197,7 +1197,7 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 - Additional evidence: process via [`apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts`](../apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts) — The public grammar creates packages on disk, selects exact candidates in two-package directories, and preserves authored bytes when imported, forked, or refused.
 - Source: [`packages/core/workspace-features/src/authoring/creation-uses-configured-workspace-ownership.spec.ts`](../packages/core/workspace-features/src/authoring/creation-uses-configured-workspace-ownership.spec.ts)
 
-##### Demote returns an authored package to the selected external source
+##### Demote returns an authored extension to the selected external source
 
 - Requirement: `cli/demote/replaces-workspace-source-with-selected-source`
 - Owner: `workspace-features`
@@ -1212,11 +1212,11 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 - Assumptions: Pack and MCP transitions use registry sources and the other types use local sources; additional registry and Git acquisition behavior is verified by its owning source requirements.
 - Source: [`packages/core/workspace-features/src/lifecycle/demote/replaces-workspace-source-with-selected-source.spec.ts`](../packages/core/workspace-features/src/lifecycle/demote/replaces-workspace-source-with-selected-source.spec.ts)
 
-##### Fork creates a distinct workspace package while preserving its source
+##### Fork creates a distinct workspace extension while preserving its source
 
 - Requirement: `cli/fork/creates-distinct-workspace-package`
 - Owner: `workspace-features`
-- Statement: When a person forks one managed AXM package, AXM shall preserve the source and all payload bytes except the source's root CHANGELOG.md, which the fork leaves out and reports unless the manifest names it as content, while creating a workspace-authored package of the same type under the requested identity, initially disabled unless activation is requested or already configured.
+- Statement: When a person forks one managed AXM extension, AXM shall preserve the source and all payload bytes except the source's root CHANGELOG.md, which the fork leaves out and reports unless the manifest names it as content, while creating a workspace-authored extension of the same type under the requested identity, initially disabled unless activation is requested or already configured.
 - Class: functional
 - Role: experience
 - Product goals: `authoring-and-creation`, `workspace-intent-fidelity`
@@ -1232,7 +1232,7 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 
 - Requirement: `cli/fork/refuses-ambiguous-or-conflicting-packages`
 - Owner: `workspace-features`
-- Statement: When a fork cannot identify one source package of the requested type or its destination already contains content, AXM shall refuse the operation without changing source packages, destination content, or workspace declarations.
+- Statement: When a fork cannot identify one source extension of the requested type or its destination already contains content, AXM shall refuse the operation without changing source extensions, destination content, or workspace declarations.
 - Class: functional
 - Role: experience
 - Product goals: `authoring-and-creation`, `workspace-intent-fidelity`
@@ -1257,7 +1257,7 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 - Assumptions: The exported commands run with the bundle root as their working directory; export does not activate them in a native host.
 - Source: [`packages/core/workspace-features/src/authoring/hooks/exports-self-contained-native-bundles.spec.ts`](../packages/core/workspace-features/src/authoring/hooks/exports-self-contained-native-bundles.spec.ts)
 
-##### Native Hook import preserves its source and creates an inactive package
+##### Native Hook import preserves its source and creates an inactive extension
 
 - Requirement: `cli/hooks/import/preserves-native-source`
 - Owner: `workspace-features`
@@ -1313,11 +1313,11 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 - Derived from: `cli/mcps/adopt/selected-batch-is-atomic`, `cli/mcps/adopt/preview-is-pure`, `cli/mcps/import/creates-authored-package-from-native-server`, `cli/mcps/import/package-enablement-is-explicit`
 - Source: [`apps/cli-e2e/src/mcp-adoption-and-import-are-distinct.spec.ts`](../apps/cli-e2e/src/mcp-adoption-and-import-are-distinct.spec.ts)
 
-##### A native MCP connection can become an authored package
+##### A native MCP connection can become an authored extension
 
 - Requirement: `cli/mcps/import/creates-authored-package-from-native-server`
 - Owner: `workspace-features`
-- Statement: Given one unmanaged native connection defined by an HTTP URL and optional non-secret literal headers, mcps import <name> <extension> shall create a workspace-authored MCP package under the supplied fully qualified MCP name with the same URL and headers.
+- Statement: Given one unmanaged native connection defined by an HTTP URL and optional non-secret literal headers, mcps import <name> <extension> shall create a workspace-authored MCP extension under the supplied fully qualified MCP name with the same URL and headers.
 - Class: functional
 - Role: experience
 - Product goals: `authoring-and-creation`, `workspace-intent-fidelity`
@@ -1329,11 +1329,11 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 - Limitation: These examples verify conversion of connection configuration without contacting the remote MCP service or exercising credentials. Retires when: Add evidence under accepted transport and credential obligations when those additional conversion conditions are decided.
 - Source: [`packages/core/workspace-features/src/authoring/import/creates-authored-package-from-native-server.spec.ts`](../packages/core/workspace-features/src/authoring/import/creates-authored-package-from-native-server.spec.ts)
 
-##### Imported packages are enabled only by an explicit request
+##### Imported extensions are enabled only by an explicit request
 
 - Requirement: `cli/mcps/import/package-enablement-is-explicit`
 - Owner: `workspace-features`
-- Statement: The --enable option of mcps import shall enable the converted package when supplied and leaving it disabled when omitted.
+- Statement: The --enable option of mcps import shall enable the converted extension when supplied and leaving it disabled when omitted.
 - Class: functional
 - Role: experience
 - Product goals: `authoring-and-creation`, `workspace-intent-fidelity`
@@ -1358,11 +1358,11 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 - Supersedes: `cli/mcps/new/creates-enabled-workspace-content`
 - Source: [`packages/core/workspace-features/src/authoring/create/mcp-connections/creates-inactive-workspace-content.spec.ts`](../packages/core/workspace-features/src/authoring/create/mcp-connections/creates-inactive-workspace-content.spec.ts)
 
-##### Native imports create workspace packages without changing original content
+##### Native imports create workspace extensions without changing original content
 
 - Requirement: `cli/native-imports-preserve-content-and-source`
 - Owner: `workspace-features`
-- Statement: When a person imports native Skill or Subagent content, AXM shall preserve the original source and its instructions while creating the requested workspace package. A new Subagent shall preserve the complete native definition and native identity and start disabled unless activation is requested. Existing Skill activation shall be preserved. A managed source or mismatched target type shall be refused.
+- Statement: When a person imports native Skill or Subagent content, AXM shall preserve the original source and its instructions while creating the requested workspace extension. A new Subagent shall preserve the complete native definition and native identity and start disabled unless activation is requested. Existing Skill activation shall be preserved. A managed source or mismatched target type shall be refused.
 - Class: functional
 - Role: experience
 - Product goals: `authoring-and-creation`, `workspace-intent-fidelity`
@@ -1373,11 +1373,11 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 - Additional evidence: process via [`apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts`](../apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts) — The public grammar creates packages on disk, selects exact candidates in two-package directories, and preserves authored bytes when imported, forked, or refused.
 - Source: [`packages/core/workspace-features/src/authoring/native-imports-preserve-content-and-source.spec.ts`](../packages/core/workspace-features/src/authoring/native-imports-preserve-content-and-source.spec.ts)
 
-##### New packages start at one initial version
+##### New extensions start at one initial version
 
 - Requirement: `cli/new-packages-start-at-one-initial-version`
 - Owner: `workspace-features`
-- Statement: When a person creates, forks, or imports an extension, AXM shall give the new workspace package version 0.1.0 regardless of its extension type.
+- Statement: When a person creates, forks, or imports an extension, AXM shall give the new workspace extension version 0.1.0 regardless of its extension type.
 - Class: functional
 - Role: experience
 - Product goals: `authoring-and-creation`
@@ -1576,11 +1576,11 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 - Derived from: `apps/cli/src/root/version/command.ts`
 - Source: [`packages/core/workspace-features/src/authoring/version/changes-only-the-authored-manifest-version.spec.ts`](../packages/core/workspace-features/src/authoring/version/changes-only-the-authored-manifest-version.spec.ts)
 
-##### Version refuses invalid versions and packages outside workspace authorship
+##### Version refuses invalid versions and extensions outside workspace authorship
 
 - Requirement: `cli/version/refuses-invalid-or-unowned-targets`
 - Owner: `workspace-features`
-- Statement: When a version request has an invalid target identity or version, or does not identify a matching workspace-authored package, AXM shall refuse it without changing package content or workspace declarations.
+- Statement: When a version request has an invalid target identity or version, or does not identify a matching workspace-authored extension, AXM shall refuse it without changing package content or workspace declarations.
 - Class: functional
 - Role: experience
 - Product goals: `authoring-and-creation`, `workspace-intent-fidelity`
@@ -1707,7 +1707,7 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 
 - Requirement: `extension-engineering/review-scope`
 - Owner: `axm`
-- Statement: Agent Extension Engineering review guidance shall preserve the caller's focus, distinguish evidence about a governed artifact from a defect attributable to the reviewed extension, and support choosing and explaining the scope of an open review from the extension's purpose, the change, and the available evidence. An open package review shall account for README presence and first-use guidance at each independently discoverable package in scope.
+- Statement: Agent Extension Engineering review guidance shall preserve the caller's focus, distinguish evidence about a governed artifact from a defect attributable to the reviewed extension, and support choosing and explaining the scope of an open review from the extension's purpose, the change, and the available evidence. An open extension review shall account for README presence and first-use guidance at each independently discoverable extension in scope.
 - Class: human-factors
 - Role: experience
 - Product goals: `authoring-and-creation`
@@ -3301,7 +3301,7 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 
 - Requirement: `cli/adopt/preview-is-pure`
 - Owner: `workspace-features`
-- Statement: When adopt runs in preview mode against a canonical package the workspace could author, or an undeclared authored package it could declare in place, it shall report the adoption it would apply with a previewed outcome and shall not move the package, create authored content, realize projections, or change settings or the lockfile.
+- Statement: When adopt runs in preview mode against a canonical extension the workspace could author, or an undeclared authored extension it could declare in place, it shall report the adoption it would apply with a previewed outcome and shall not move the package, create authored content, realize projections, or change settings or the lockfile.
 - Class: functional
 - Role: experience
 - Product goals: `safe-repetition`, `authoring-and-creation`
@@ -3485,11 +3485,11 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 - Additional evidence: process via [`apps/cli-e2e/src/root-activation.e2e.test.ts`](../apps/cli-e2e/src/root-activation.e2e.test.ts) — Runs the built CLI to exercise root FQN disable and enable of an authored skill, inspect settings after apply, and prove preview writes nothing.
 - Source: [`packages/core/workspace-features/src/lifecycle/activation/enable-preview-is-pure.spec.ts`](../packages/core/workspace-features/src/lifecycle/activation/enable-preview-is-pure.spec.ts)
 
-##### Fork preview describes the new authored package without changing any state
+##### Fork preview describes the new authored extension without changing any state
 
 - Requirement: `cli/fork/preview-is-pure`
 - Owner: `workspace-features`
-- Statement: When fork runs in preview mode against a resolvable source package, it shall report the authored package it would create with a previewed outcome and shall not create authored content or change settings, the lockfile, or the source package.
+- Statement: When fork runs in preview mode against a resolvable source extension, it shall report the authored extension it would create with a previewed outcome and shall not create authored content or change settings, the lockfile, or the source extension.
 - Class: functional
 - Role: experience
 - Product goals: `safe-repetition`, `authoring-and-creation`
@@ -3529,7 +3529,7 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 
 - Requirement: `cli/hooks/import/preview-is-pure`
 - Owner: `workspace-features`
-- Statement: Hook import preview shall validate the native source and describe the inactive authored package without executing package code or changing native source, settings, accepted state, authored content, or agent configuration.
+- Statement: Hook import preview shall validate the native source and describe the inactive authored extension without executing package code or changing native source, settings, accepted state, authored content, or agent configuration.
 - Class: functional
 - Role: experience
 - Product goals: `safe-repetition`, `authoring-and-creation`
@@ -3715,7 +3715,7 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 
 - Requirement: `cli/mcps/adopt/preview-is-pure`
 - Owner: `workspace-features`
-- Statement: When mcps adopt previews unmanaged native connections, it shall count the selected connections in a successful batch and describe the inline ownership transfers and blockers without changing settings, the lockfile, any authored package, or any native agent MCP configuration.
+- Statement: When mcps adopt previews unmanaged native connections, it shall count the selected connections in a successful batch and describe the inline ownership transfers and blockers without changing settings, the lockfile, any authored extension, or any native agent MCP configuration.
 - Class: functional
 - Role: experience
 - Product goals: `safe-repetition`, `workspace-intent-fidelity`
@@ -3726,11 +3726,11 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 - Additional evidence: process via [`apps/cli-e2e/src/command.e2e.test.ts`](../apps/cli-e2e/src/command.e2e.test.ts) — Runs the built CLI to observe inline MCP lifecycle argv, exit codes, JSON envelopes, connection counts in adoption previews, and native files, and invokes the built error runtime with a synthetic secret to establish redaction in human verbose and debug modes.
 - Source: [`packages/core/workspace-features/src/configuration/mcp-adoption/preview-is-pure.spec.ts`](../packages/core/workspace-features/src/configuration/mcp-adoption/preview-is-pure.spec.ts)
 
-##### MCP package conversion preview describes the change without changing workspace state
+##### MCP import conversion preview describes the change without changing workspace state
 
 - Requirement: `cli/mcps/import/preview-is-pure`
 - Owner: `workspace-features`
-- Statement: When mcps import previews conversion of a native server into an authored package, whether or not it would enable the package, it shall describe the package, settings declaration, and native file changes without writing any workspace state or requesting confirmation.
+- Statement: When mcps import previews conversion of a native server into an authored extension, whether or not it would enable the extension, it shall describe the extension, settings declaration, and native file changes without writing any workspace state or requesting confirmation.
 - Class: functional
 - Role: experience
 - Product goals: `safe-repetition`, `workspace-intent-fidelity`
@@ -3759,7 +3759,7 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 
 - Requirement: `cli/mcps/new/preview-is-pure`
 - Owner: `workspace-features`
-- Statement: When mcps new runs in preview mode for a name that is not yet authored, it shall report the inactive package and settings it would create with a previewed outcome and shall not change settings, the authored source root, or agent MCP configuration.
+- Statement: When mcps new runs in preview mode for a name that is not yet authored, it shall report the inactive extension and settings it would create with a previewed outcome and shall not change settings, the authored source root, or agent MCP configuration.
 - Class: functional
 - Role: experience
 - Product goals: `safe-repetition`, `authoring-and-creation`
@@ -3982,7 +3982,7 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 
 - Requirement: `cli/skills/import/preview-is-pure`
 - Owner: `workspace-features`
-- Statement: When skills import runs in preview mode against a native skill, it shall report the managed package it would create with a previewed outcome and shall not change settings, the lockfile, authored source, canonical content, agent projections, or the native source.
+- Statement: When skills import runs in preview mode against a native skill, it shall report the managed extension it would create with a previewed outcome and shall not change settings, the lockfile, authored source, canonical content, agent projections, or the native source.
 - Class: functional
 - Role: experience
 - Product goals: `safe-repetition`, `authoring-and-creation`
@@ -4010,7 +4010,7 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 
 - Requirement: `cli/subagents/import/preview-is-pure`
 - Owner: `workspace-features`
-- Statement: When subagents import runs in preview mode against a native subagent, it shall report the managed package it would create with a previewed outcome and shall not change settings, the lockfile, authored source, canonical content, agent projections, or the native source.
+- Statement: When subagents import runs in preview mode against a native subagent, it shall report the managed extension it would create with a previewed outcome and shall not change settings, the lockfile, authored source, canonical content, agent projections, or the native source.
 - Class: functional
 - Role: experience
 - Product goals: `safe-repetition`, `authoring-and-creation`
@@ -5352,7 +5352,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 
 - Requirement: `cli/list/classifies-unexplained-content`
 - Owner: `workspace-features`
-- Statement: When listing extensions, AXM shall classify each detected extension that desired state does not explain as leftover when accepted metadata proves it is an installed package in the install root that is not configured, undeclared when it is an authored package in its standard authoring folder that is not declared, or unmanaged when it is native agent content, and update and deprecation assessments shall report leftover and undeclared extensions as not applicable.
+- Statement: When listing extensions, AXM shall classify each detected extension that desired state does not explain as leftover when accepted metadata proves it is installed in the install root and is not configured, undeclared when it is authored in its standard authoring folder and is not declared, or unmanaged when it is native agent content, and update and deprecation assessments shall report leftover and undeclared extensions as not applicable.
 - Class: functional
 - Role: experience
 - Product goals: `workspace-intent-fidelity`, `machine-automation`, `actionable-diagnostics`
@@ -5955,11 +5955,11 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Derived from: `workspace/desired-state/effective-constraint-has-one-owner`
 - Source: [`packages/core/workspace-features/src/sync/preserves-configuration-and-resolutions.spec.ts`](../packages/core/workspace-features/src/sync/preserves-configuration-and-resolutions.spec.ts)
 
-##### Sync leaves undeclared authored packages alone
+##### Sync leaves undeclared authored extensions alone
 
 - Requirement: `cli/sync/preserves-undeclared-authored-packages`
 - Owner: `workspace-features`
-- Statement: When an authoring root holds an authored package or authored lookalike that no workspace declaration names, sync shall not project, remove, or rewrite it and shall not count it as unconverged.
+- Statement: When an authoring root holds an authored extension or authored lookalike that no workspace declaration names, sync shall not project, remove, or rewrite it and shall not count it as unconverged.
 - Class: functional
 - Role: experience
 - Product goals: `workspace-intent-fidelity`, `safe-repetition`
@@ -5983,11 +5983,11 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Methods: example
 - Source: [`packages/core/workspace-features/src/sync/preserves-unowned-agent-content.spec.ts`](../packages/core/workspace-features/src/sync/preserves-unowned-agent-content.spec.ts)
 
-##### Sync removes installed packages that desired state no longer includes
+##### Sync removes installed extensions that desired state no longer includes
 
 - Requirement: `cli/sync/removes-leftover-installed-packages`
 - Owner: `workspace-features`
-- Statement: When a package proven by accepted metadata in the install root is reached by no desired route, sync shall preview its canonical path for removal as unreachable acquired content, and shall remove that package directory, any accepted record for it, and the agent projections AXM owns for it without following symbolic links out of the install root, leaving desired packages and unproven install-root content untouched even after total accepted metadata loss, and shall report convergence only when no such package remains.
+- Statement: When an extension proven by accepted metadata in the install root is reached by no desired route, sync shall preview its canonical path for removal as unreachable acquired content, and shall remove that extension's package directory, any accepted record for it, and the agent projections AXM owns for it without following symbolic links out of the install root, leaving desired extensions and unproven install-root content untouched even after total accepted metadata loss, and shall report convergence only when no such extension remains.
 - Class: functional
 - Role: experience
 - Product goals: `workspace-intent-fidelity`, `safe-repetition`
@@ -6070,11 +6070,11 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Derived from: `apps/cli/src/root/shared/extension-show.test.ts`, `apps/cli/src/root/shared/extension-show.ts`
 - Source: [`apps/cli/src/root/shared/type-shows-report-missing-entries.spec.ts`](../apps/cli/src/root/shared/type-shows-report-missing-entries.spec.ts)
 
-##### Uninstall refuses an installed package the workspace does not configure
+##### Uninstall refuses an installed extension the workspace does not configure
 
 - Requirement: `cli/uninstall/refuses-undesired-target`
 - Owner: `workspace-features`
-- Statement: A root or typed uninstall shall preserve qualified identity through selection and shall never uninstall a different owner’s package by local name. When a root or type uninstall names an identity that no desired route reaches while an installed package for it exists in the install root, it shall refuse as an unmet precondition before any change and tell the user that axm sync reconciles installed packages that are not configured; and every uninstall preview and result shall list as removed only paths that exist and are removed, and as updated only files whose content changes.
+- Statement: A root or typed uninstall shall preserve qualified identity through selection and shall never uninstall a different owner’s extension by local name. When a root or type uninstall names an identity that no desired route reaches while it is installed in the install root, it shall refuse as an unmet precondition before any change and tell the user that axm sync reconciles installed extensions that are not configured; and every uninstall preview and result shall list as removed only paths that exist and are removed, and as updated only files whose content changes.
 - Class: functional
 - Role: experience
 - Product goals: `workspace-intent-fidelity`, `safe-repetition`
@@ -8634,11 +8634,11 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Methods: decision-table
 - Source: [`packages/core/extension-content/src/content/skill-directory-name.spec.ts`](../packages/core/extension-content/src/content/skill-directory-name.spec.ts)
 
-##### Inventory reports as leftover exactly the installed packages desired state no longer reaches
+##### Inventory reports as leftover exactly the installed extensions desired state no longer reaches
 
 - Requirement: `workspace-inventory/leftover-follows-desired-state-reachability`
 - Owner: `workspace-features`
-- Statement: When a package proven by accepted metadata in the install root is reached by no desired route, the workspace inventory shall classify it as leftover; it shall classify as leftover no package a desired route reaches and none while desired state is incomplete or accepted ownership is absent; and the packages it names as leftover shall be the packages the install-root observation names, so list, lint and sync agree.
+- Statement: When an extension proven by accepted metadata in the install root is reached by no desired route, the workspace inventory shall classify it as leftover; it shall classify as leftover no extension a desired route reaches and none while desired state is incomplete or accepted ownership is absent; and the extensions it names as leftover shall be the extensions the install-root observation names, so list, lint and sync agree.
 - Class: functional
 - Role: interface
 - Product goals: `workspace-intent-fidelity`, `actionable-diagnostics`
@@ -9300,6 +9300,22 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 - Open questions: If maintainers retain the absolute ban on source content reads for unchanged selections, how should update report that currency cannot be established for an HTTP source without identity metadata?
 - Limitation: The transition lock still writes its holder file, so the evidence counts writes by the paths the statement names rather than every write call. Retires when: Taking the workspace lock no longer writes a file.
 - Source: [`packages/core/workspace-features/src/lifecycle/update/no-op-work-is-bounded.spec.ts`](../packages/core/workspace-features/src/lifecycle/update/no-op-work-is-bounded.spec.ts)
+
+##### Update reads each Registry identity's selection metadata once
+
+- Requirement: `cli/update/reads-registry-metadata-once`
+- Owner: `workspace-features`
+- Statement: While planning an update, AXM shall read each identity's Registry metadata for selection once, including an identity that a direct declaration and a Pack both select and when a changed Pack membership makes AXM probe the workspace filesystem before it plans instruction projections.
+- Class: quality (performance)
+- Role: supporting
+- Product goals: `safe-repetition`
+- Boundary: platform; selection: per-change
+- Boundary rationale: Production planning, acquisition and settlement services run over a native temporary workspace installed from a file Registry; a recording filesystem beneath every service counts the reads of each published identity's metadata document, which a file Registry serves in place of a metadata request, and observes the probe AXM writes in the workspace.
+- Methods: example
+- Derived from: `cli/update/settles-current-entries-before-apply`, `cli/update/no-op-work-is-bounded`, `workspace/recheck-registry-exposure`
+- Assumptions: Registry metadata describes the Registry, so the probe AXM writes and removes in the workspace to learn whether it can project instructions through symbolic links cannot change it; any other write still ends the metadata an operation holds.
+- Limitation: A file Registry answers one identity per read and admits exact content by reading the same document, so the evidence counts reads per identity, where a second read of an instruction contributor is the exact admission that workspace/recheck-registry-exposure governs, and does not observe how an HTTP Registry groups identities into requests. Retires when: An owner-local HTTP Registry fixture records the metadata requests of a planned update.
+- Source: [`packages/core/workspace-features/src/lifecycle/update/reads-registry-metadata-once.spec.ts`](../packages/core/workspace-features/src/lifecycle/update/reads-registry-metadata-once.spec.ts)
 
 ##### Local publication coordinates owners and releases cancelled waits
 

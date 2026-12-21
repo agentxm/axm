@@ -721,7 +721,7 @@ export const LocalInspection = {
             ? {
                 kind: root === undefined ? "unavailable" : "authored-source",
                 ...(root === undefined ? {} : { address: { path: root } }),
-                reason: "The workspace authored package owns its source.",
+                reason: "The workspace authored extension owns its source.",
               }
             : source === "inline"
               ? {
@@ -740,7 +740,7 @@ export const LocalInspection = {
                 : source === "unmanaged"
                   ? {
                       kind: "unmanaged",
-                      reason: "No AXM authored package owns this native content.",
+                      reason: "No AXM authored extension owns this native content.",
                     }
                   : source === "unknown"
                     ? { kind: "unknown", reason: "Source authority has not been established." }

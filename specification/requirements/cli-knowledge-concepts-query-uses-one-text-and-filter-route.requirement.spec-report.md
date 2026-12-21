@@ -41,8 +41,8 @@ Memory checks using contract, example (per-change).
 
 ## Verification
 
-- [Memory checks in query-is-the-discovery-route.test.ts](<../../apps/cli/src/root/knowledge/concepts/query-is-the-discovery-route.test.ts>)
-- [Process checks in knowledge.e2e.test.ts](<../../apps/cli-e2e/src/knowledge.e2e.test.ts>)
+- [Acceptance memory checks in query-is-the-discovery-route.test.ts](<../../apps/cli/src/root/knowledge/concepts/query-is-the-discovery-route.test.ts>)
+- [Additional process checks in knowledge.e2e.test.ts](<../../apps/cli-e2e/src/knowledge.e2e.test.ts>)
 
 ---
 

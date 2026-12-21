@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_mcps_projects-to-every-configured-agent
 verification:
-  - name: "Platform checks in projects-to-every-configured-agent.test.ts"
+  - name: "Acceptance platform checks in projects-to-every-configured-agent.test.ts"
     source: ../../../../packages/core/workspace-features/src/sync/mcps/projects-to-every-configured-agent.test.ts
-  - name: "Process checks in activation-lifecycle.e2e.test.ts"
+  - name: "Additional process checks in activation-lifecycle.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/activation-lifecycle.e2e.test.ts
 ---
 

@@ -39,8 +39,8 @@ A real invocation and HTTP journal show that an unreadable credential stops disc
 
 ## Verification
 
-- [Platform checks in reads-carry-the-invocations-credential.test.ts](<../../packages/supporting/registry-access/src/adapters/reads-carry-the-invocations-credential.test.ts>)
-- [Process checks in rejected-read-credential.e2e.test.ts](<../../apps/cli-e2e/src/rejected-read-credential.e2e.test.ts>)
+- [Acceptance platform checks in reads-carry-the-invocations-credential.test.ts](<../../packages/supporting/registry-access/src/adapters/reads-carry-the-invocations-credential.test.ts>)
+- [Additional process checks in rejected-read-credential.e2e.test.ts](<../../apps/cli-e2e/src/rejected-read-credential.e2e.test.ts>)
 
 ---
 

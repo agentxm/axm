@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_fork_refuses-ambiguous-or-conflicting-extensions
 verification:
-  - name: "Platform checks in refuses-ambiguous-or-conflicting-extensions.test.ts"
+  - name: "Acceptance platform checks in refuses-ambiguous-or-conflicting-extensions.test.ts"
     source: ../../../../packages/core/workspace-features/src/authoring/fork/refuses-ambiguous-or-conflicting-extensions.test.ts
-  - name: "Process checks in workspace-authoring-observations.e2e.test.ts"
+  - name: "Additional process checks in workspace-authoring-observations.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts
 ---
 

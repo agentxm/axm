@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_creation-uses-configured-workspace-ownership
 verification:
-  - name: "Platform checks in creation-uses-configured-workspace-ownership.test.ts"
+  - name: "Acceptance platform checks in creation-uses-configured-workspace-ownership.test.ts"
     source: ../../../packages/core/workspace-features/src/authoring/creation-uses-configured-workspace-ownership.test.ts
-  - name: "Process checks in workspace-authoring-observations.e2e.test.ts"
+  - name: "Additional process checks in workspace-authoring-observations.e2e.test.ts"
     source: ../../../apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts
 ---
 

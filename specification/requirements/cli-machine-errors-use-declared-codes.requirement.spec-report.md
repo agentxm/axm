@@ -38,8 +38,8 @@ Memory checks using contract, decision-table (per-change).
 
 ## Verification
 
-- [Memory checks in machine-errors-use-declared-codes.test.ts](<../../apps/cli/src/screen/machine-errors-use-declared-codes.test.ts>)
-- [Process checks in signal-interruption.e2e.test.ts](<../../apps/cli-e2e/src/signal-interruption.e2e.test.ts>)
+- [Acceptance memory checks in machine-errors-use-declared-codes.test.ts](<../../apps/cli/src/screen/machine-errors-use-declared-codes.test.ts>)
+- [Additional process checks in signal-interruption.e2e.test.ts](<../../apps/cli-e2e/src/signal-interruption.e2e.test.ts>)
 
 ---
 

@@ -53,8 +53,8 @@ Must a request containing both matched and unmatched names install its matches, 
 
 ## Verification
 
-- [Platform checks in selects-requested-source-extensions.test.ts](<../../packages/core/workspace-features/src/lifecycle/install/selects-requested-source-extensions.test.ts>)
-- [Process checks in workspace-authoring-observations.e2e.test.ts](<../../apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts>)
+- [Acceptance platform checks in selects-requested-source-extensions.test.ts](<../../packages/core/workspace-features/src/lifecycle/install/selects-requested-source-extensions.test.ts>)
+- [Additional process checks in workspace-authoring-observations.e2e.test.ts](<../../apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts>)
 
 ---
 

@@ -37,8 +37,8 @@ The real Effect OTLP exporter sends completed spans to a loopback HTTP receiver.
 
 ## Verification
 
-- [Platform checks in local-tracing-describes-operation-work.test.ts](<../../apps/cli/src/cli-runtime/local-tracing-describes-operation-work.test.ts>)
-- [Binary checks in binary-local-tracing.e2e.test.ts](<../../apps/cli-e2e/src/binary-local-tracing.e2e.test.ts>)
+- [Acceptance platform checks in local-tracing-describes-operation-work.test.ts](<../../apps/cli/src/cli-runtime/local-tracing-describes-operation-work.test.ts>)
+- [Additional binary checks in binary-local-tracing.e2e.test.ts](<../../apps/cli-e2e/src/binary-local-tracing.e2e.test.ts>)
 
 ---
 

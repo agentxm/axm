@@ -37,8 +37,8 @@ The actual exporter is observed at a real loopback HTTP receiver, including reje
 
 ## Verification
 
-- [Platform checks in local-tracing-stays-local-and-private.test.ts](<../../apps/cli/src/cli-runtime/local-tracing-stays-local-and-private.test.ts>)
-- [Binary checks in binary-local-tracing.e2e.test.ts](<../../apps/cli-e2e/src/binary-local-tracing.e2e.test.ts>)
+- [Acceptance platform checks in local-tracing-stays-local-and-private.test.ts](<../../apps/cli/src/cli-runtime/local-tracing-stays-local-and-private.test.ts>)
+- [Additional binary checks in binary-local-tracing.e2e.test.ts](<../../apps/cli-e2e/src/binary-local-tracing.e2e.test.ts>)
 
 ## Related specifications
 

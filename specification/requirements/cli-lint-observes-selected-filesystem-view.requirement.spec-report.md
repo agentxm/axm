@@ -43,9 +43,9 @@ Only a real Git index, driven through the git executable, can hold staged conten
 
 ## Verification
 
-- [Process checks in observes-selected-filesystem-view.test.ts](<../../packages/core/workspace-features/src/linting/run/observes-selected-filesystem-view.test.ts>)
-- [Process checks in lint.e2e.test.ts](<../../apps/cli-e2e/src/lint.e2e.test.ts>)
-- [Platform checks in workspace-mutation.windows.e2e.test.ts](<../../apps/cli-e2e/src/windows/workspace-mutation.windows.e2e.test.ts>)
+- [Acceptance process checks in observes-selected-filesystem-view.test.ts](<../../packages/core/workspace-features/src/linting/run/observes-selected-filesystem-view.test.ts>)
+- [Additional process checks in lint.e2e.test.ts](<../../apps/cli-e2e/src/lint.e2e.test.ts>)
+- [Additional platform checks in workspace-mutation.windows.e2e.test.ts](<../../apps/cli-e2e/src/windows/workspace-mutation.windows.e2e.test.ts>)
 
 ---
 

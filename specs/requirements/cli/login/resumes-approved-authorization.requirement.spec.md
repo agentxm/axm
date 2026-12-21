@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_login_resumes-approved-authorization
 verification:
-  - name: "Memory checks in resumes-approved-authorization.test.ts"
+  - name: "Acceptance memory checks in resumes-approved-authorization.test.ts"
     source: ../../../../packages/supporting/registry-access/src/authentication/resumes-approved-authorization.test.ts
-  - name: "Process checks in login.e2e.test.ts"
+  - name: "Additional process checks in login.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/cli-commands/auth/login/login.e2e.test.ts
 ---
 

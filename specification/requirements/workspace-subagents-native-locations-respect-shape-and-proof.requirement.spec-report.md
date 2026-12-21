@@ -38,8 +38,8 @@ Production Subagent location observation reads native files and aliases in tempo
 
 ## Verification
 
-- [Platform checks in native-subagent-locations.test.ts](<../../packages/core/workspace-kernel/src/projection/subagents/native-subagent-locations.test.ts>)
-- [Platform checks in workspace-mutation.windows.e2e.test.ts](<../../apps/cli-e2e/src/windows/workspace-mutation.windows.e2e.test.ts>)
+- [Acceptance platform checks in native-subagent-locations.test.ts](<../../packages/core/workspace-kernel/src/projection/subagents/native-subagent-locations.test.ts>)
+- [Additional platform checks in workspace-mutation.windows.e2e.test.ts](<../../apps/cli-e2e/src/windows/workspace-mutation.windows.e2e.test.ts>)
 
 ---
 

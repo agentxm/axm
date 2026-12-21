@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_reads-carry-the-invocations-credential
 verification:
-  - name: "Platform checks in reads-carry-the-invocations-credential.test.ts"
+  - name: "Acceptance platform checks in reads-carry-the-invocations-credential.test.ts"
     source: ../../../packages/supporting/registry-access/src/adapters/reads-carry-the-invocations-credential.test.ts
-  - name: "Process checks in rejected-read-credential.e2e.test.ts"
+  - name: "Additional process checks in rejected-read-credential.e2e.test.ts"
     source: ../../../apps/cli-e2e/src/rejected-read-credential.e2e.test.ts
 ---
 

@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_quiet-preserves-machine-diagnostics
 verification:
-  - name: "Platform checks in quiet-preserves-machine-diagnostics.test.ts"
+  - name: "Acceptance platform checks in quiet-preserves-machine-diagnostics.test.ts"
     source: ../../../apps/cli/src/screen/quiet-preserves-machine-diagnostics.test.ts
-  - name: "Process checks in quiet-machine-output.e2e.test.ts"
+  - name: "Additional process checks in quiet-machine-output.e2e.test.ts"
     source: ../../../apps/cli-e2e/src/quiet-machine-output.e2e.test.ts
 ---
 

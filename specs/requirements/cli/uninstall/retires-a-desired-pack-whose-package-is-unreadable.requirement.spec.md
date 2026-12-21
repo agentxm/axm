@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_uninstall_retires-a-desired-pack-whose-package-is-unreadable
 verification:
-  - name: "Platform checks in retires-a-desired-pack-whose-package-is-unreadable.test.ts"
+  - name: "Acceptance platform checks in retires-a-desired-pack-whose-package-is-unreadable.test.ts"
     source: ../../../../packages/core/workspace-features/src/lifecycle/uninstall/retires-a-desired-pack-whose-package-is-unreadable.test.ts
-  - name: "Process checks in root-uninstall.e2e.test.ts"
+  - name: "Additional process checks in root-uninstall.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/root-uninstall.e2e.test.ts
 ---
 

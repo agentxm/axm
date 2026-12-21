@@ -40,8 +40,8 @@ The version a dependency records is read from the workspace's own accepted resol
 
 ## Verification
 
-- [Platform checks in add-to-pack-records-member-as-pack-dependency.test.ts](<../../packages/core/workspace-features/src/authoring/pack-membership/add-to-pack-records-member-as-pack-dependency.test.ts>)
-- [Process checks in packs.e2e.test.ts](<../../apps/cli-e2e/src/packs.e2e.test.ts>)
+- [Acceptance platform checks in add-to-pack-records-member-as-pack-dependency.test.ts](<../../packages/core/workspace-features/src/authoring/pack-membership/add-to-pack-records-member-as-pack-dependency.test.ts>)
+- [Additional process checks in packs.e2e.test.ts](<../../apps/cli-e2e/src/packs.e2e.test.ts>)
 
 ---
 

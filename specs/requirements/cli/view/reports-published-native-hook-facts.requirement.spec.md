@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_view_reports-published-native-hook-facts
 verification:
-  - name: "Platform checks in reports-published-native-hook-facts.test.ts"
+  - name: "Acceptance platform checks in reports-published-native-hook-facts.test.ts"
     source: ../../../../packages/core/workspace-features/src/inspection/view/reports-published-native-hook-facts.test.ts
-  - name: "Process checks in published-hook-access.e2e.test.ts"
+  - name: "Additional process checks in published-hook-access.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/published-hook-access.e2e.test.ts
 ---
 

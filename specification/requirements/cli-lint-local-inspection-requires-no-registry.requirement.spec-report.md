@@ -40,8 +40,8 @@ The compiled CLI inspects a real installed local Skill while its configured Regi
 
 ## Verification
 
-- [Platform checks in local-inspection-requires-no-registry.test.ts](<../../packages/core/workspace-features/src/linting/catalog/workspace/local-inspection-requires-no-registry.test.ts>)
-- [Process checks in local-inspection-without-registry.e2e.test.ts](<../../apps/cli-e2e/src/local-inspection-without-registry.e2e.test.ts>)
+- [Acceptance platform checks in local-inspection-requires-no-registry.test.ts](<../../packages/core/workspace-features/src/linting/catalog/workspace/local-inspection-requires-no-registry.test.ts>)
+- [Additional process checks in local-inspection-without-registry.e2e.test.ts](<../../apps/cli-e2e/src/local-inspection-without-registry.e2e.test.ts>)
 
 ---
 

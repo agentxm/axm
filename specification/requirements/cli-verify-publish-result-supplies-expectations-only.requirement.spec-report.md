@@ -43,8 +43,8 @@ Whether a publication-set item whose id disagrees with its owner, type and name 
 
 ## Verification
 
-- [Memory checks in publish-result-supplies-expectations-only.test.ts](<../../packages/core/workspace-features/src/publishing/verification/publish-result-supplies-expectations-only.test.ts>)
-- [Process checks in verify-published-releases.e2e.test.ts](<../../apps/cli-e2e/src/verify-published-releases.e2e.test.ts>)
+- [Acceptance memory checks in publish-result-supplies-expectations-only.test.ts](<../../packages/core/workspace-features/src/publishing/verification/publish-result-supplies-expectations-only.test.ts>)
+- [Additional process checks in verify-published-releases.e2e.test.ts](<../../apps/cli-e2e/src/verify-published-releases.e2e.test.ts>)
 
 ---
 

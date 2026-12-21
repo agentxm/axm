@@ -2,9 +2,9 @@
 type: requirement-spec
 id: workspace_recheck-registry-exposure
 verification:
-  - name: "Process checks in rechecks-registry-exposure.test.ts"
+  - name: "Acceptance process checks in rechecks-registry-exposure.test.ts"
     source: ../../../packages/core/workspace-kernel/src/planning/plan/rechecks-registry-exposure.test.ts
-  - name: "Process checks in warm-restore-admission.e2e.test.ts"
+  - name: "Additional process checks in warm-restore-admission.e2e.test.ts"
     source: ../../../apps/cli-e2e/src/warm-restore-admission.e2e.test.ts
 ---
 

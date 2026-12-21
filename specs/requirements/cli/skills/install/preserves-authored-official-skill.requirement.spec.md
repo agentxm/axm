@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_skills_install_preserves-authored-official-skill
 verification:
-  - name: "Platform checks in preserves-authored-official-skill.test.ts"
+  - name: "Acceptance platform checks in preserves-authored-official-skill.test.ts"
     source: ../../../../../packages/core/workspace-features/src/lifecycle/install/skills/preserves-authored-official-skill.test.ts
-  - name: "Process checks in workspace-authoring-observations.e2e.test.ts"
+  - name: "Additional process checks in workspace-authoring-observations.e2e.test.ts"
     source: ../../../../../apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts
 ---
 

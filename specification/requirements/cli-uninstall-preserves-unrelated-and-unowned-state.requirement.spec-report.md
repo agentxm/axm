@@ -45,10 +45,10 @@ Production lifecycle and settlement services read and mutate a native temporary 
 
 ## Verification
 
-- [Platform checks in preserves-unrelated-and-unowned-state.test.ts](<../../packages/core/workspace-features/src/lifecycle/uninstall/preserves-unrelated-and-unowned-state.test.ts>)
-- [Process checks in native-round-trip.e2e.test.ts](<../../apps/cli-e2e/src/native-round-trip.e2e.test.ts>)
-- [Process checks in command.e2e.test.ts](<../../apps/cli-e2e/src/command.e2e.test.ts>)
-- [Process checks in root-install.e2e.test.ts](<../../apps/cli-e2e/src/root-install.e2e.test.ts>)
+- [Acceptance platform checks in preserves-unrelated-and-unowned-state.test.ts](<../../packages/core/workspace-features/src/lifecycle/uninstall/preserves-unrelated-and-unowned-state.test.ts>)
+- [Additional process checks in native-round-trip.e2e.test.ts](<../../apps/cli-e2e/src/native-round-trip.e2e.test.ts>)
+- [Additional process checks in command.e2e.test.ts](<../../apps/cli-e2e/src/command.e2e.test.ts>)
+- [Additional process checks in root-install.e2e.test.ts](<../../apps/cli-e2e/src/root-install.e2e.test.ts>)
 
 ---
 

@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_root-activation-accepts-unversioned-fqns
 verification:
-  - name: "Platform checks in root-activation-accepts-unversioned-fqns.test.ts"
+  - name: "Acceptance platform checks in root-activation-accepts-unversioned-fqns.test.ts"
     source: ../../../packages/core/workspace-features/src/lifecycle/activation/root-activation-accepts-unversioned-fqns.test.ts
-  - name: "Process checks in root-activation.e2e.test.ts"
+  - name: "Additional process checks in root-activation.e2e.test.ts"
     source: ../../../apps/cli-e2e/src/root-activation.e2e.test.ts
 ---
 

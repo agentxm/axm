@@ -2,13 +2,13 @@
 type: requirement-spec
 id: cli_agents_remove_removes-membership-and-owned-outputs
 verification:
-  - name: "Platform checks in removes-membership-and-owned-outputs.test.ts"
+  - name: "Acceptance platform checks in removes-membership-and-owned-outputs.test.ts"
     source: ../../../../../apps/cli/src/root/agents/removes-membership-and-owned-outputs.test.ts
-  - name: "Process checks in workspace-agent-selection.e2e.test.ts"
+  - name: "Additional process checks in workspace-agent-selection.e2e.test.ts"
     source: ../../../../../apps/cli-e2e/src/workspace-agent-selection.e2e.test.ts
-  - name: "Binary checks in binary-smoke.e2e.test.ts"
+  - name: "Additional binary checks in binary-smoke.e2e.test.ts"
     source: ../../../../../apps/cli-e2e/src/binary-smoke.e2e.test.ts
-  - name: "Process checks in agent-membership.e2e.test.ts"
+  - name: "Additional process checks in agent-membership.e2e.test.ts"
     source: ../../../../../apps/cli-e2e/src/agent-membership.e2e.test.ts
 ---
 

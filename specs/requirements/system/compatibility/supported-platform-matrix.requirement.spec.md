@@ -3,13 +3,13 @@ type: requirement-spec
 id: system_compatibility_supported-platform-matrix
 quality_attributes: [compatibility]
 verification:
-  - name: "Repository checks in supported-platform-matrix.test.ts"
+  - name: "Acceptance repository checks in supported-platform-matrix.test.ts"
     source: ../../../../scripts/supported-platform-matrix.test.ts
-  - name: "Binary checks in binary-smoke.e2e.test.ts"
+  - name: "Additional binary checks in binary-smoke.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/binary-smoke.e2e.test.ts
-  - name: "Platform checks in workspace-mutation.windows.e2e.test.ts"
+  - name: "Additional platform checks in workspace-mutation.windows.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/windows/workspace-mutation.windows.e2e.test.ts
-  - name: "Installed checks in install-verification.e2e.test.ts"
+  - name: "Additional installed checks in install-verification.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/install-verification.e2e.test.ts
 ---
 

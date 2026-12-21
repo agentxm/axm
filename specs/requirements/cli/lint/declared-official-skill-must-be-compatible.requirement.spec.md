@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_lint_declared-official-skill-must-be-compatible
 verification:
-  - name: "Platform checks in declared-official-skill-must-be-compatible.test.ts"
+  - name: "Acceptance platform checks in declared-official-skill-must-be-compatible.test.ts"
     source: ../../../../packages/core/workspace-features/src/linting/catalog/workspace/declared-official-skill-must-be-compatible.test.ts
-  - name: "Process checks in startup-check-does-not-hide-findings.e2e.test.ts"
+  - name: "Additional process checks in startup-check-does-not-hide-findings.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/lint/startup-check-does-not-hide-findings.e2e.test.ts
 ---
 

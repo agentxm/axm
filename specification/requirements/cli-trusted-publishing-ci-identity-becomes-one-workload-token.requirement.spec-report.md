@@ -44,8 +44,8 @@ Only a built CLI invoked with a CI job's environment against real HTTP endpoints
 
 ## Verification
 
-- [Memory checks in ci-identity-becomes-one-workload-token.test.ts](<../../packages/supporting/registry-access/src/credentials/ci-identity-becomes-one-workload-token.test.ts>)
-- [Process checks in trusted-publishing.e2e.test.ts](<../../apps/cli-e2e/src/trusted-publishing.e2e.test.ts>)
+- [Acceptance memory checks in ci-identity-becomes-one-workload-token.test.ts](<../../packages/supporting/registry-access/src/credentials/ci-identity-becomes-one-workload-token.test.ts>)
+- [Additional process checks in trusted-publishing.e2e.test.ts](<../../apps/cli-e2e/src/trusted-publishing.e2e.test.ts>)
 
 ---
 

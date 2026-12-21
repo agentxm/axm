@@ -42,8 +42,8 @@ Whether a file Registry should later implement lifecycle management is undecided
 
 ## Verification
 
-- [Memory checks in operations-require-supported-transport.test.ts](<../../packages/supporting/registry-client/src/operations-require-supported-transport.test.ts>)
-- [Process checks in registry-service-origin.e2e.test.ts](<../../apps/cli-e2e/src/registry-service-origin.e2e.test.ts>)
+- [Acceptance memory checks in operations-require-supported-transport.test.ts](<../../packages/supporting/registry-client/src/operations-require-supported-transport.test.ts>)
+- [Additional process checks in registry-service-origin.e2e.test.ts](<../../apps/cli-e2e/src/registry-service-origin.e2e.test.ts>)
 
 ---
 

@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_verify_publish-result-supplies-expectations-only
 verification:
-  - name: "Memory checks in publish-result-supplies-expectations-only.test.ts"
+  - name: "Acceptance memory checks in publish-result-supplies-expectations-only.test.ts"
     source: ../../../../packages/core/workspace-features/src/publishing/verification/publish-result-supplies-expectations-only.test.ts
-  - name: "Process checks in verify-published-releases.e2e.test.ts"
+  - name: "Additional process checks in verify-published-releases.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/verify-published-releases.e2e.test.ts
 ---
 

@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_sync_removes-obsolete-storage-root-links
 verification:
-  - name: "Platform checks in removes-obsolete-storage-root-links.test.ts"
+  - name: "Acceptance platform checks in removes-obsolete-storage-root-links.test.ts"
     source: ../../../../packages/core/workspace-features/src/sync/removes-obsolete-storage-root-links.test.ts
-  - name: "Process checks in leftover-installed-extensions.e2e.test.ts"
+  - name: "Additional process checks in leftover-installed-extensions.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/leftover-installed-extensions.e2e.test.ts
 ---
 

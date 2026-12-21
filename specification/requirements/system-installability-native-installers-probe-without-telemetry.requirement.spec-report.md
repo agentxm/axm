@@ -37,8 +37,8 @@ The public installer executes version-answering programs that record their child
 
 ## Verification
 
-- [Process checks in native-installers-probe-without-telemetry.e2e.test.ts](<../../apps/cli-e2e/src/installers/native-installers-probe-without-telemetry.e2e.test.ts>)
-- [Process checks in installer-probe.windows.e2e.test.ts](<../../apps/cli-e2e/src/windows/installer-probe.windows.e2e.test.ts>)
+- [Acceptance process checks in native-installers-probe-without-telemetry.e2e.test.ts](<../../apps/cli-e2e/src/installers/native-installers-probe-without-telemetry.e2e.test.ts>)
+- [Additional process checks in installer-probe.windows.e2e.test.ts](<../../apps/cli-e2e/src/windows/installer-probe.windows.e2e.test.ts>)
 
 ---
 

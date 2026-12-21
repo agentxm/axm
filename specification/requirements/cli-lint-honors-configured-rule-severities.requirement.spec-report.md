@@ -38,8 +38,8 @@ Severity resolution reads the workspace's own settings document and decides the 
 
 ## Verification
 
-- [Platform checks in honors-configured-rule-severities.test.ts](<../../packages/core/workspace-features/src/linting/run/honors-configured-rule-severities.test.ts>)
-- [Process checks in lint.e2e.test.ts](<../../apps/cli-e2e/src/lint.e2e.test.ts>)
+- [Acceptance platform checks in honors-configured-rule-severities.test.ts](<../../packages/core/workspace-features/src/linting/run/honors-configured-rule-severities.test.ts>)
+- [Additional process checks in lint.e2e.test.ts](<../../apps/cli-e2e/src/lint.e2e.test.ts>)
 
 ---
 

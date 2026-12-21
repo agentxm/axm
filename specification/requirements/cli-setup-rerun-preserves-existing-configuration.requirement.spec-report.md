@@ -40,8 +40,8 @@ Production setup runs against native temporary project and user directories; per
 
 ## Verification
 
-- [Platform checks in rerun-preserves-existing-configuration.test.ts](<../../packages/core/workspace-features/src/configuration/setup/rerun-preserves-existing-configuration.test.ts>)
-- [Process checks in init.e2e.test.ts](<../../apps/cli-e2e/src/init.e2e.test.ts>)
+- [Acceptance platform checks in rerun-preserves-existing-configuration.test.ts](<../../packages/core/workspace-features/src/configuration/setup/rerun-preserves-existing-configuration.test.ts>)
+- [Additional process checks in init.e2e.test.ts](<../../apps/cli-e2e/src/init.e2e.test.ts>)
 
 ---
 

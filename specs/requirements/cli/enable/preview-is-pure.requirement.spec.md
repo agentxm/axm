@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_enable_preview-is-pure
 verification:
-  - name: "Platform checks in enable-preview-is-pure.test.ts"
+  - name: "Acceptance platform checks in enable-preview-is-pure.test.ts"
     source: ../../../../packages/core/workspace-features/src/lifecycle/activation/enable-preview-is-pure.test.ts
-  - name: "Process checks in root-activation.e2e.test.ts"
+  - name: "Additional process checks in root-activation.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/root-activation.e2e.test.ts
 ---
 

@@ -42,8 +42,8 @@ Production acquisition, state capture and settlement share a native temporary wo
 
 ## Verification
 
-- [Platform checks in refuses-undesired-target.test.ts](<../../packages/core/workspace-features/src/lifecycle/uninstall/refuses-undesired-target.test.ts>)
-- [Process checks in leftover-installed-extensions.e2e.test.ts](<../../apps/cli-e2e/src/leftover-installed-extensions.e2e.test.ts>)
+- [Acceptance platform checks in refuses-undesired-target.test.ts](<../../packages/core/workspace-features/src/lifecycle/uninstall/refuses-undesired-target.test.ts>)
+- [Additional process checks in leftover-installed-extensions.e2e.test.ts](<../../apps/cli-e2e/src/leftover-installed-extensions.e2e.test.ts>)
 
 ---
 

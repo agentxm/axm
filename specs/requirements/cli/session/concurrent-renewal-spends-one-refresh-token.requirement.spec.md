@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_session_concurrent-renewal-spends-one-refresh-token
 verification:
-  - name: "Memory checks in concurrent-renewal-spends-one-refresh-token.test.ts"
+  - name: "Acceptance memory checks in concurrent-renewal-spends-one-refresh-token.test.ts"
     source: ../../../../packages/supporting/registry-access/src/credentials/concurrent-renewal-spends-one-refresh-token.test.ts
-  - name: "Process checks in concurrent-session-renewal.e2e.test.ts"
+  - name: "Additional process checks in concurrent-session-renewal.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/concurrent-session-renewal.e2e.test.ts
 ---
 

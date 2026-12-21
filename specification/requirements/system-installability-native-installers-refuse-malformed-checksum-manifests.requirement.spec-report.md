@@ -39,8 +39,8 @@ The examples in this file run only the shell installer. PowerShell installer evi
 
 ## Verification
 
-- [Process checks in native-installers-refuse-malformed-checksum-manifests.e2e.test.ts](<../../apps/cli-e2e/src/installers/native-installers-refuse-malformed-checksum-manifests.e2e.test.ts>)
-- [Process checks in installer-downloads.windows.e2e.test.ts](<../../apps/cli-e2e/src/windows/installer-downloads.windows.e2e.test.ts>)
+- [Acceptance process checks in native-installers-refuse-malformed-checksum-manifests.e2e.test.ts](<../../apps/cli-e2e/src/installers/native-installers-refuse-malformed-checksum-manifests.e2e.test.ts>)
+- [Additional process checks in installer-downloads.windows.e2e.test.ts](<../../apps/cli-e2e/src/windows/installer-downloads.windows.e2e.test.ts>)
 
 ## Related specifications
 

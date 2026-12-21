@@ -42,8 +42,8 @@ Production acquisition, state capture and settlement share a native temporary wo
 
 ## Verification
 
-- [Platform checks in records-accepted-resolution.test.ts](<../../packages/core/workspace-features/src/lifecycle/install/records-accepted-resolution.test.ts>)
-- [Process checks in root-install.e2e.test.ts](<../../apps/cli-e2e/src/root-install.e2e.test.ts>)
+- [Acceptance platform checks in records-accepted-resolution.test.ts](<../../packages/core/workspace-features/src/lifecycle/install/records-accepted-resolution.test.ts>)
+- [Additional process checks in root-install.e2e.test.ts](<../../apps/cli-e2e/src/root-install.e2e.test.ts>)
 
 ## Related specifications
 

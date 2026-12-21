@@ -45,8 +45,8 @@ Production inspection reads a native temporary workspace; real files, links and 
 
 ## Verification
 
-- [Platform checks in inventories-can-run-before-setup.test.ts](<../../packages/core/workspace-features/src/inspection/inventories-can-run-before-setup.test.ts>)
-- [Process checks in skills.e2e.test.ts](<../../apps/cli-e2e/src/skills.e2e.test.ts>)
+- [Acceptance platform checks in inventories-can-run-before-setup.test.ts](<../../packages/core/workspace-features/src/inspection/inventories-can-run-before-setup.test.ts>)
+- [Additional process checks in skills.e2e.test.ts](<../../apps/cli-e2e/src/skills.e2e.test.ts>)
 
 ---
 

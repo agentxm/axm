@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_archive_archives-at-the-observed-revision
 verification:
-  - name: "Memory checks in archives-at-the-observed-revision.test.ts"
+  - name: "Acceptance memory checks in archives-at-the-observed-revision.test.ts"
     source: ../../../../packages/core/workspace-features/src/publishing/archival/archives-at-the-observed-revision.test.ts
-  - name: "Process checks in workspace-registry-observations.e2e.test.ts"
+  - name: "Additional process checks in workspace-registry-observations.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/workspace-registry-observations.e2e.test.ts
 ---
 

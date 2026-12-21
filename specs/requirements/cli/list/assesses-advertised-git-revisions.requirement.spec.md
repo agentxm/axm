@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_list_assesses-advertised-git-revisions
 verification:
-  - name: "Platform checks in assesses-advertised-git-revisions.test.ts"
+  - name: "Acceptance platform checks in assesses-advertised-git-revisions.test.ts"
     source: ../../../../packages/core/workspace-features/src/inspection/extension-list/assesses-advertised-git-revisions.test.ts
-  - name: "Process checks in update-source-selection.e2e.test.ts"
+  - name: "Additional process checks in update-source-selection.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/update-source-selection.e2e.test.ts
 ---
 

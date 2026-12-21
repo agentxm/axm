@@ -38,8 +38,8 @@ The disposable session and loopback Registry distinguish a pending authorization
 
 ## Verification
 
-- [Memory checks in reuses-pending-authorization.test.ts](<../../packages/supporting/registry-access/src/authentication/reuses-pending-authorization.test.ts>)
-- [Process checks in workspace-auth-observations.e2e.test.ts](<../../apps/cli-e2e/src/workspace-auth-observations.e2e.test.ts>)
+- [Acceptance memory checks in reuses-pending-authorization.test.ts](<../../packages/supporting/registry-access/src/authentication/reuses-pending-authorization.test.ts>)
+- [Additional process checks in workspace-auth-observations.e2e.test.ts](<../../apps/cli-e2e/src/workspace-auth-observations.e2e.test.ts>)
 
 ---
 

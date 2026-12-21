@@ -2,13 +2,13 @@
 type: requirement-spec
 id: cli_show_bounds-path-ownership
 verification:
-  - name: "Platform checks in local-inspection-bounds-path-ownership.test.ts"
+  - name: "Acceptance platform checks in local-inspection-bounds-path-ownership.test.ts"
     source: ../../../../packages/core/workspace-features/src/inspection/show/local-inspection-bounds-path-ownership.test.ts
-  - name: "Process checks in typed-workspace-paths.e2e.test.ts"
+  - name: "Additional process checks in typed-workspace-paths.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/typed-workspace-paths.e2e.test.ts
-  - name: "Process checks in workspace-hook-observations.e2e.test.ts"
+  - name: "Additional process checks in workspace-hook-observations.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/workspace-hook-observations.e2e.test.ts
-  - name: "Process checks in workspace-mcp-observations.e2e.test.ts"
+  - name: "Additional process checks in workspace-mcp-observations.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/workspace-mcp-observations.e2e.test.ts
 ---
 

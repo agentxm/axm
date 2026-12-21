@@ -39,8 +39,8 @@ A compiled CLI restores ten exact identities from its real warm archive cache. T
 
 ## Verification
 
-- [Memory checks in batches-exact-content-admission.test.ts](<../../packages/supporting/registry-client/src/batches-exact-content-admission.test.ts>)
-- [Process checks in warm-restore-admission.e2e.test.ts](<../../apps/cli-e2e/src/warm-restore-admission.e2e.test.ts>)
+- [Acceptance memory checks in batches-exact-content-admission.test.ts](<../../packages/supporting/registry-client/src/batches-exact-content-admission.test.ts>)
+- [Additional process checks in warm-restore-admission.e2e.test.ts](<../../apps/cli-e2e/src/warm-restore-admission.e2e.test.ts>)
 
 ---
 

@@ -2,11 +2,11 @@
 type: requirement-spec
 id: cli_interruption-preserves-authority-and-reports-recovery
 verification:
-  - name: "Process checks in interruption-preserves-authority-and-reports-recovery.e2e.test.ts"
+  - name: "Acceptance process checks in interruption-preserves-authority-and-reports-recovery.e2e.test.ts"
     source: ../../../apps/cli-e2e/src/interruption-preserves-authority-and-reports-recovery.e2e.test.ts
-  - name: "Process checks in signal-interruption.e2e.test.ts"
+  - name: "Additional process checks in signal-interruption.e2e.test.ts"
     source: ../../../apps/cli-e2e/src/signal-interruption.e2e.test.ts
-  - name: "Process checks in publication-lock-interruption.e2e.test.ts"
+  - name: "Additional process checks in publication-lock-interruption.e2e.test.ts"
     source: ../../../apps/cli-e2e/src/publication-lock-interruption.e2e.test.ts
 ---
 

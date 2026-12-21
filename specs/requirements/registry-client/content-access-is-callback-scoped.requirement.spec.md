@@ -2,9 +2,9 @@
 type: requirement-spec
 id: registry-client_content-access-is-callback-scoped
 verification:
-  - name: "Platform checks in content-access-is-callback-scoped.test.ts"
+  - name: "Acceptance platform checks in content-access-is-callback-scoped.test.ts"
     source: ../../../packages/supporting/registry-client/src/content-access-is-callback-scoped.test.ts
-  - name: "Process checks in warm-restore-admission.e2e.test.ts"
+  - name: "Additional process checks in warm-restore-admission.e2e.test.ts"
     source: ../../../apps/cli-e2e/src/warm-restore-admission.e2e.test.ts
 ---
 

@@ -43,8 +43,8 @@ Production inspection reads a native temporary workspace; real files, links and 
 
 ## Verification
 
-- [Platform checks in assesses-updates-through-recorded-registry.test.ts](<../../packages/core/workspace-features/src/inspection/extension-list/assesses-updates-through-recorded-registry.test.ts>)
-- [Process checks in http-registry.e2e.test.ts](<../../apps/cli-e2e/src/http-registry.e2e.test.ts>)
+- [Acceptance platform checks in assesses-updates-through-recorded-registry.test.ts](<../../packages/core/workspace-features/src/inspection/extension-list/assesses-updates-through-recorded-registry.test.ts>)
+- [Additional process checks in http-registry.e2e.test.ts](<../../apps/cli-e2e/src/http-registry.e2e.test.ts>)
 
 ---
 

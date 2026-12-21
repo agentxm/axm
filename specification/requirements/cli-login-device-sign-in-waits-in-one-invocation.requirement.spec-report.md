@@ -42,9 +42,9 @@ The disposable session and loopback Registry distinguish a pending authorization
 
 ## Verification
 
-- [Memory checks in device-sign-in-waits-in-one-invocation.test.ts](<../../packages/supporting/registry-access/src/authentication/device-sign-in-waits-in-one-invocation.test.ts>)
-- [Process checks in workspace-auth-observations.e2e.test.ts](<../../apps/cli-e2e/src/workspace-auth-observations.e2e.test.ts>)
-- [Process checks in login.e2e.test.ts](<../../apps/cli-e2e/src/cli-commands/auth/login/login.e2e.test.ts>)
+- [Acceptance memory checks in device-sign-in-waits-in-one-invocation.test.ts](<../../packages/supporting/registry-access/src/authentication/device-sign-in-waits-in-one-invocation.test.ts>)
+- [Additional process checks in workspace-auth-observations.e2e.test.ts](<../../apps/cli-e2e/src/workspace-auth-observations.e2e.test.ts>)
+- [Additional process checks in login.e2e.test.ts](<../../apps/cli-e2e/src/cli-commands/auth/login/login.e2e.test.ts>)
 
 ---
 

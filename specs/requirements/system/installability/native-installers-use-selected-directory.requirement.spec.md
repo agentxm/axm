@@ -2,9 +2,9 @@
 type: requirement-spec
 id: system_installability_native-installers-use-selected-directory
 verification:
-  - name: "Process checks in native-installers-use-selected-directory.e2e.test.ts"
+  - name: "Acceptance process checks in native-installers-use-selected-directory.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/installers/native-installers-use-selected-directory.e2e.test.ts
-  - name: "Installed checks in install-verification.e2e.test.ts"
+  - name: "Additional installed checks in install-verification.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/install-verification.e2e.test.ts
 ---
 

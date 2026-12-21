@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_packs_add_records-member-as-pack-dependency
 verification:
-  - name: "Platform checks in add-to-pack-records-member-as-pack-dependency.test.ts"
+  - name: "Acceptance platform checks in add-to-pack-records-member-as-pack-dependency.test.ts"
     source: ../../../../../packages/core/workspace-features/src/authoring/pack-membership/add-to-pack-records-member-as-pack-dependency.test.ts
-  - name: "Process checks in packs.e2e.test.ts"
+  - name: "Additional process checks in packs.e2e.test.ts"
     source: ../../../../../apps/cli-e2e/src/packs.e2e.test.ts
 ---
 

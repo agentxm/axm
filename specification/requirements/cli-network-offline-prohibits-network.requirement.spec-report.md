@@ -40,8 +40,8 @@ These examples do not establish separate-process or compiled-binary network sile
 
 ## Verification
 
-- [Platform checks in offline.test.ts](<../../apps/cli/src/cli-runtime/offline.test.ts>)
-- [Process checks in offline.e2e.test.ts](<../../apps/cli-e2e/src/offline.e2e.test.ts>)
+- [Acceptance platform checks in offline.test.ts](<../../apps/cli/src/cli-runtime/offline.test.ts>)
+- [Additional process checks in offline.e2e.test.ts](<../../apps/cli-e2e/src/offline.e2e.test.ts>)
 
 ---
 

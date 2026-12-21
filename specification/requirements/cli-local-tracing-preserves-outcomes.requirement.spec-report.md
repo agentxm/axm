@@ -38,8 +38,8 @@ Successful and failing Effects run through the real exporter against rejecting a
 
 ## Verification
 
-- [Platform checks in local-tracing-preserves-outcomes.test.ts](<../../apps/cli/src/cli-runtime/local-tracing-preserves-outcomes.test.ts>)
-- [Binary checks in binary-local-tracing.e2e.test.ts](<../../apps/cli-e2e/src/binary-local-tracing.e2e.test.ts>)
+- [Acceptance platform checks in local-tracing-preserves-outcomes.test.ts](<../../apps/cli/src/cli-runtime/local-tracing-preserves-outcomes.test.ts>)
+- [Additional binary checks in binary-local-tracing.e2e.test.ts](<../../apps/cli-e2e/src/binary-local-tracing.e2e.test.ts>)
 
 ## Related specifications
 

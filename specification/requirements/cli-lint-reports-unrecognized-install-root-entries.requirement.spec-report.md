@@ -38,8 +38,8 @@ Entry kinds (file, directory, symbolic link) and AXM staging names are observed 
 
 ## Verification
 
-- [Platform checks in reports-unrecognized-install-root-entries.test.ts](<../../packages/core/workspace-features/src/linting/catalog/workspace/reports-unrecognized-install-root-entries.test.ts>)
-- [Process checks in leftover-installed-extensions.e2e.test.ts](<../../apps/cli-e2e/src/leftover-installed-extensions.e2e.test.ts>)
+- [Acceptance platform checks in reports-unrecognized-install-root-entries.test.ts](<../../packages/core/workspace-features/src/linting/catalog/workspace/reports-unrecognized-install-root-entries.test.ts>)
+- [Additional process checks in leftover-installed-extensions.e2e.test.ts](<../../apps/cli-e2e/src/leftover-installed-extensions.e2e.test.ts>)
 
 ---
 

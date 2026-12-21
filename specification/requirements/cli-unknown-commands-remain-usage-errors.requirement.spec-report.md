@@ -39,9 +39,9 @@ A built CLI invocation verifies the process exit code and human and JSON output 
 
 ## Verification
 
-- [Memory checks in unknown-commands-remain-usage-errors.test.ts](<../../apps/cli/src/unknown-commands-remain-usage-errors.test.ts>)
-- [Process checks in unknown-command-help.e2e.test.ts](<../../apps/cli-e2e/src/unknown-command-help.e2e.test.ts>)
-- [Binary checks in binary-smoke.e2e.test.ts](<../../apps/cli-e2e/src/binary-smoke.e2e.test.ts>)
+- [Acceptance memory checks in unknown-commands-remain-usage-errors.test.ts](<../../apps/cli/src/unknown-commands-remain-usage-errors.test.ts>)
+- [Additional process checks in unknown-command-help.e2e.test.ts](<../../apps/cli-e2e/src/unknown-command-help.e2e.test.ts>)
+- [Additional binary checks in binary-smoke.e2e.test.ts](<../../apps/cli-e2e/src/binary-smoke.e2e.test.ts>)
 
 ---
 

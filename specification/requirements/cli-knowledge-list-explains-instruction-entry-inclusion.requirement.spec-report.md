@@ -45,8 +45,8 @@ Production workspace services execute over native temporary files and directorie
 
 ## Verification
 
-- [Platform checks in explains-instruction-entry-inclusion.test.ts](<../../packages/core/workspace-features/src/inspection/knowledge/explains-instruction-entry-inclusion.test.ts>)
-- [Process checks in knowledge.e2e.test.ts](<../../apps/cli-e2e/src/knowledge.e2e.test.ts>)
+- [Acceptance platform checks in explains-instruction-entry-inclusion.test.ts](<../../packages/core/workspace-features/src/inspection/knowledge/explains-instruction-entry-inclusion.test.ts>)
+- [Additional process checks in knowledge.e2e.test.ts](<../../apps/cli-e2e/src/knowledge.e2e.test.ts>)
 
 ---
 

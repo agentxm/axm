@@ -46,10 +46,10 @@ Native agent detection, filtered answers and membership configuration are observ
 
 ## Verification
 
-- [Platform checks in removes-membership-and-owned-outputs.test.ts](<../../apps/cli/src/root/agents/removes-membership-and-owned-outputs.test.ts>)
-- [Process checks in workspace-agent-selection.e2e.test.ts](<../../apps/cli-e2e/src/workspace-agent-selection.e2e.test.ts>)
-- [Binary checks in binary-smoke.e2e.test.ts](<../../apps/cli-e2e/src/binary-smoke.e2e.test.ts>)
-- [Process checks in agent-membership.e2e.test.ts](<../../apps/cli-e2e/src/agent-membership.e2e.test.ts>)
+- [Acceptance platform checks in removes-membership-and-owned-outputs.test.ts](<../../apps/cli/src/root/agents/removes-membership-and-owned-outputs.test.ts>)
+- [Additional process checks in workspace-agent-selection.e2e.test.ts](<../../apps/cli-e2e/src/workspace-agent-selection.e2e.test.ts>)
+- [Additional binary checks in binary-smoke.e2e.test.ts](<../../apps/cli-e2e/src/binary-smoke.e2e.test.ts>)
+- [Additional process checks in agent-membership.e2e.test.ts](<../../apps/cli-e2e/src/agent-membership.e2e.test.ts>)
 
 ---
 

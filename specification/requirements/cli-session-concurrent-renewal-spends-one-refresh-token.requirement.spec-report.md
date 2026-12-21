@@ -42,8 +42,8 @@ Only separate processes over one credential home exercise the cross-process file
 
 ## Verification
 
-- [Memory checks in concurrent-renewal-spends-one-refresh-token.test.ts](<../../packages/supporting/registry-access/src/credentials/concurrent-renewal-spends-one-refresh-token.test.ts>)
-- [Process checks in concurrent-session-renewal.e2e.test.ts](<../../apps/cli-e2e/src/concurrent-session-renewal.e2e.test.ts>)
+- [Acceptance memory checks in concurrent-renewal-spends-one-refresh-token.test.ts](<../../packages/supporting/registry-access/src/credentials/concurrent-renewal-spends-one-refresh-token.test.ts>)
+- [Additional process checks in concurrent-session-renewal.e2e.test.ts](<../../apps/cli-e2e/src/concurrent-session-renewal.e2e.test.ts>)
 
 ---
 

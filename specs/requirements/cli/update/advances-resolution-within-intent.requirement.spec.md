@@ -2,11 +2,11 @@
 type: requirement-spec
 id: cli_update_advances-resolution-within-intent
 verification:
-  - name: "Platform checks in advances-resolution-within-intent.test.ts"
+  - name: "Acceptance platform checks in advances-resolution-within-intent.test.ts"
     source: ../../../../packages/core/workspace-features/src/lifecycle/update/advances-resolution-within-intent.test.ts
-  - name: "Process checks in skills.e2e.test.ts"
+  - name: "Additional process checks in skills.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/skills.e2e.test.ts
-  - name: "Process checks in http-registry.e2e.test.ts"
+  - name: "Additional process checks in http-registry.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/http-registry.e2e.test.ts
 ---
 

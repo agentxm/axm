@@ -49,8 +49,8 @@ Must native installers preserve existing shell profile files and persistent user
 
 ## Verification
 
-- [Process checks in native-installers-explain-shell-access.e2e.test.ts](<../../apps/cli-e2e/src/installers/native-installers-explain-shell-access.e2e.test.ts>)
-- [Installed checks in install-verification.e2e.test.ts](<../../apps/cli-e2e/src/install-verification.e2e.test.ts>)
+- [Acceptance process checks in native-installers-explain-shell-access.e2e.test.ts](<../../apps/cli-e2e/src/installers/native-installers-explain-shell-access.e2e.test.ts>)
+- [Additional installed checks in install-verification.e2e.test.ts](<../../apps/cli-e2e/src/install-verification.e2e.test.ts>)
 
 ---
 

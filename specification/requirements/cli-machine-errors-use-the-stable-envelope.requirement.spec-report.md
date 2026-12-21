@@ -46,11 +46,11 @@ Only a real process shows the selected detail reaching rendered stderr: the buil
 
 ## Verification
 
-- [Platform checks in machine-errors-use-the-stable-envelope.test.ts](<../../apps/cli/src/cli-runtime/machine-errors-use-the-stable-envelope.test.ts>)
-- [Process checks in diagnostic-controls-select-the-requested-detail.e2e.test.ts](<../../apps/cli-e2e/src/diagnostic-controls-select-the-requested-detail.e2e.test.ts>)
-- [Binary checks in binary-launcher.e2e.test.ts](<../../apps/cli-e2e/src/binary-launcher.e2e.test.ts>)
-- [Process checks in workspace-lockfile-rejections.e2e.test.ts](<../../apps/cli-e2e/src/workspace-lockfile-rejections.e2e.test.ts>)
-- [Process checks in smoke.e2e.test.ts](<../../apps/cli-e2e/src/smoke.e2e.test.ts>)
+- [Acceptance platform checks in machine-errors-use-the-stable-envelope.test.ts](<../../apps/cli/src/cli-runtime/machine-errors-use-the-stable-envelope.test.ts>)
+- [Additional process checks in diagnostic-controls-select-the-requested-detail.e2e.test.ts](<../../apps/cli-e2e/src/diagnostic-controls-select-the-requested-detail.e2e.test.ts>)
+- [Additional binary checks in binary-launcher.e2e.test.ts](<../../apps/cli-e2e/src/binary-launcher.e2e.test.ts>)
+- [Additional process checks in workspace-lockfile-rejections.e2e.test.ts](<../../apps/cli-e2e/src/workspace-lockfile-rejections.e2e.test.ts>)
+- [Additional process checks in smoke.e2e.test.ts](<../../apps/cli-e2e/src/smoke.e2e.test.ts>)
 
 ---
 

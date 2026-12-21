@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_uninstall_rejects-versioned-root-targets
 verification:
-  - name: "Memory checks in rejects-versioned-root-targets.test.ts"
+  - name: "Acceptance memory checks in rejects-versioned-root-targets.test.ts"
     source: ../../../../packages/core/workspace-features/src/lifecycle/uninstall/rejects-versioned-root-targets.test.ts
-  - name: "Process checks in root-uninstall.e2e.test.ts"
+  - name: "Additional process checks in root-uninstall.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/root-uninstall.e2e.test.ts
 ---
 

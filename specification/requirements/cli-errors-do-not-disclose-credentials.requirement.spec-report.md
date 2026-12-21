@@ -48,9 +48,9 @@ These examples exercise production error construction and channel rendering with
 
 ## Verification
 
-- [Memory checks in errors-do-not-disclose-credentials.test.ts](<../../apps/cli/src/app-error/errors-do-not-disclose-credentials.test.ts>)
-- [Process checks in command.e2e.test.ts](<../../apps/cli-e2e/src/command.e2e.test.ts>)
-- [Process checks in smoke.e2e.test.ts](<../../apps/cli-e2e/src/smoke.e2e.test.ts>)
+- [Acceptance memory checks in errors-do-not-disclose-credentials.test.ts](<../../apps/cli/src/app-error/errors-do-not-disclose-credentials.test.ts>)
+- [Additional process checks in command.e2e.test.ts](<../../apps/cli-e2e/src/command.e2e.test.ts>)
+- [Additional process checks in smoke.e2e.test.ts](<../../apps/cli-e2e/src/smoke.e2e.test.ts>)
 
 ## Related specifications
 

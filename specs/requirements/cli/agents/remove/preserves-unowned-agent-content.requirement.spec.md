@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_agents_remove_preserves-unowned-agent-content
 verification:
-  - name: "Platform checks in preserves-unowned-agent-content.test.ts"
+  - name: "Acceptance platform checks in preserves-unowned-agent-content.test.ts"
     source: ../../../../../apps/cli/src/root/agents/preserves-unowned-agent-content.test.ts
-  - name: "Process checks in agent-membership.e2e.test.ts"
+  - name: "Additional process checks in agent-membership.e2e.test.ts"
     source: ../../../../../apps/cli-e2e/src/agent-membership.e2e.test.ts
 ---
 

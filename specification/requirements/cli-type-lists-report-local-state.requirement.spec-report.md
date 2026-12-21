@@ -45,8 +45,8 @@ Production workspace services execute over native temporary files and directorie
 
 ## Verification
 
-- [Platform checks in type-lists-report-local-state.test.ts](<../../packages/core/workspace-features/src/inspection/type-lists-report-local-state.test.ts>)
-- [Process checks in skills.e2e.test.ts](<../../apps/cli-e2e/src/skills.e2e.test.ts>)
+- [Acceptance platform checks in type-lists-report-local-state.test.ts](<../../packages/core/workspace-features/src/inspection/type-lists-report-local-state.test.ts>)
+- [Additional process checks in skills.e2e.test.ts](<../../apps/cli-e2e/src/skills.e2e.test.ts>)
 
 ---
 

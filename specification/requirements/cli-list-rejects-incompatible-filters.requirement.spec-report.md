@@ -41,8 +41,8 @@ The built CLI publishes and installs fixture packages in a file Registry, then o
 
 ## Verification
 
-- [Memory checks in rejects-incompatible-filters.test.ts](<../../apps/cli/src/root/list/rejects-incompatible-filters.test.ts>)
-- [Process checks in list-lifecycle.e2e.test.ts](<../../apps/cli-e2e/src/list-lifecycle.e2e.test.ts>)
+- [Acceptance memory checks in rejects-incompatible-filters.test.ts](<../../apps/cli/src/root/list/rejects-incompatible-filters.test.ts>)
+- [Additional process checks in list-lifecycle.e2e.test.ts](<../../apps/cli-e2e/src/list-lifecycle.e2e.test.ts>)
 
 ---
 

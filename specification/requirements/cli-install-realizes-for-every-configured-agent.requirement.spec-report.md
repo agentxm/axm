@@ -43,8 +43,8 @@ Production acquisition, state capture and settlement share a native temporary wo
 
 ## Verification
 
-- [Platform checks in realizes-for-every-configured-agent.test.ts](<../../packages/core/workspace-features/src/lifecycle/install/realizes-for-every-configured-agent.test.ts>)
-- [Process checks in root-install.e2e.test.ts](<../../apps/cli-e2e/src/root-install.e2e.test.ts>)
+- [Acceptance platform checks in realizes-for-every-configured-agent.test.ts](<../../packages/core/workspace-features/src/lifecycle/install/realizes-for-every-configured-agent.test.ts>)
+- [Additional process checks in root-install.e2e.test.ts](<../../apps/cli-e2e/src/root-install.e2e.test.ts>)
 
 ---
 

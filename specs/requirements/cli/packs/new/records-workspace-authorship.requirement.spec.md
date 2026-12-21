@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_packs_new_records-workspace-authorship
 verification:
-  - name: "Platform checks in new-pack-records-workspace-authorship.test.ts"
+  - name: "Acceptance platform checks in new-pack-records-workspace-authorship.test.ts"
     source: ../../../../../packages/core/workspace-features/src/authoring/create/packs/new-pack-records-workspace-authorship.test.ts
-  - name: "Process checks in packs.e2e.test.ts"
+  - name: "Additional process checks in packs.e2e.test.ts"
     source: ../../../../../apps/cli-e2e/src/packs.e2e.test.ts
 ---
 

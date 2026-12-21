@@ -40,8 +40,8 @@ Real native files expose complete-entry removal, retained containers, and receip
 
 ## Verification
 
-- [Platform checks in explicit-cleanup-preserves-unselected-state.test.ts](<../../packages/core/workspace-kernel/src/projection/mcps/explicit-cleanup-preserves-unselected-state.test.ts>)
-- [Process checks in native-round-trip.e2e.test.ts](<../../apps/cli-e2e/src/native-round-trip.e2e.test.ts>)
+- [Acceptance platform checks in explicit-cleanup-preserves-unselected-state.test.ts](<../../packages/core/workspace-kernel/src/projection/mcps/explicit-cleanup-preserves-unselected-state.test.ts>)
+- [Additional process checks in native-round-trip.e2e.test.ts](<../../apps/cli-e2e/src/native-round-trip.e2e.test.ts>)
 
 ---
 

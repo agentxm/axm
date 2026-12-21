@@ -42,8 +42,8 @@ Authored extensions, their manifests, and settings are real files; production li
 
 ## Verification
 
-- [Platform checks in reports-undeclared-authored-extensions.test.ts](<../../packages/core/workspace-features/src/linting/catalog/workspace/reports-undeclared-authored-extensions.test.ts>)
-- [Process checks in leftover-installed-extensions.e2e.test.ts](<../../apps/cli-e2e/src/leftover-installed-extensions.e2e.test.ts>)
+- [Acceptance platform checks in reports-undeclared-authored-extensions.test.ts](<../../packages/core/workspace-features/src/linting/catalog/workspace/reports-undeclared-authored-extensions.test.ts>)
+- [Additional process checks in leftover-installed-extensions.e2e.test.ts](<../../apps/cli-e2e/src/leftover-installed-extensions.e2e.test.ts>)
 
 ---
 

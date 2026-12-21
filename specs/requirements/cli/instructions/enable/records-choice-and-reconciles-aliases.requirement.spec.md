@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_instructions_enable_records-choice-and-reconciles-aliases
 verification:
-  - name: "Platform checks in records-choice-and-reconciles-aliases.test.ts"
+  - name: "Acceptance platform checks in records-choice-and-reconciles-aliases.test.ts"
     source: ../../../../../packages/core/workspace-features/src/configuration/instructions/records-choice-and-reconciles-aliases.test.ts
-  - name: "Process checks in instructions-file-options.e2e.test.ts"
+  - name: "Additional process checks in instructions-file-options.e2e.test.ts"
     source: ../../../../../apps/cli-e2e/src/instructions-file-options.e2e.test.ts
 ---
 

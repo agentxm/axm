@@ -3,9 +3,9 @@ type: requirement-spec
 id: cli_local-tracing-preserves-outcomes
 quality_attributes: [reliability]
 verification:
-  - name: "Platform checks in local-tracing-preserves-outcomes.test.ts"
+  - name: "Acceptance platform checks in local-tracing-preserves-outcomes.test.ts"
     source: ../../../apps/cli/src/cli-runtime/local-tracing-preserves-outcomes.test.ts
-  - name: "Binary checks in binary-local-tracing.e2e.test.ts"
+  - name: "Additional binary checks in binary-local-tracing.e2e.test.ts"
     source: ../../../apps/cli-e2e/src/binary-local-tracing.e2e.test.ts
 ---
 

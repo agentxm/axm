@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_lint_reports-undeclared-authored-extensions
 verification:
-  - name: "Platform checks in reports-undeclared-authored-extensions.test.ts"
+  - name: "Acceptance platform checks in reports-undeclared-authored-extensions.test.ts"
     source: ../../../../packages/core/workspace-features/src/linting/catalog/workspace/reports-undeclared-authored-extensions.test.ts
-  - name: "Process checks in leftover-installed-extensions.e2e.test.ts"
+  - name: "Additional process checks in leftover-installed-extensions.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/leftover-installed-extensions.e2e.test.ts
 ---
 

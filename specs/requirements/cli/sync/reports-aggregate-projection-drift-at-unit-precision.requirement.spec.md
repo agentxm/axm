@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_sync_reports-aggregate-projection-drift-at-unit-precision
 verification:
-  - name: "Platform checks in reports-aggregate-projection-drift-at-unit-precision.test.ts"
+  - name: "Acceptance platform checks in reports-aggregate-projection-drift-at-unit-precision.test.ts"
     source: ../../../../packages/core/workspace-features/src/sync/reports-aggregate-projection-drift-at-unit-precision.test.ts
-  - name: "Process checks in packs.e2e.test.ts"
+  - name: "Additional process checks in packs.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/packs.e2e.test.ts
 ---
 

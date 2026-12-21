@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_verify_selection-is-exact-and-explicit
 verification:
-  - name: "Memory checks in selection-is-exact-and-explicit.test.ts"
+  - name: "Acceptance memory checks in selection-is-exact-and-explicit.test.ts"
     source: ../../../../apps/cli/src/root/verify/selection-is-exact-and-explicit.test.ts
-  - name: "Process checks in verify-published-releases.e2e.test.ts"
+  - name: "Additional process checks in verify-published-releases.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/verify-published-releases.e2e.test.ts
 ---
 

@@ -2,11 +2,11 @@
 type: requirement-spec
 id: cli_projection-currency-follows-state-authority
 verification:
-  - name: "Platform checks in projection-currency-follows-state-authority.test.ts"
+  - name: "Acceptance platform checks in projection-currency-follows-state-authority.test.ts"
     source: ../../../packages/core/workspace-features/src/sync/projection-currency-follows-state-authority.test.ts
-  - name: "Process checks in packs.e2e.test.ts"
+  - name: "Additional process checks in packs.e2e.test.ts"
     source: ../../../apps/cli-e2e/src/packs.e2e.test.ts
-  - name: "Process checks in projection-currency.e2e.test.ts"
+  - name: "Additional process checks in projection-currency.e2e.test.ts"
     source: ../../../apps/cli-e2e/src/projection-currency.e2e.test.ts
 ---
 

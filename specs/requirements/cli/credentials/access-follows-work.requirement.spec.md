@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_credentials_access-follows-work
 verification:
-  - name: "Memory checks in credential-access-follows-work.test.ts"
+  - name: "Acceptance memory checks in credential-access-follows-work.test.ts"
     source: ../../../../packages/supporting/registry-access/src/adapters/credential-access-follows-work.test.ts
-  - name: "Binary checks in binary-local-tracing.e2e.test.ts"
+  - name: "Additional binary checks in binary-local-tracing.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/binary-local-tracing.e2e.test.ts
 ---
 

@@ -41,8 +41,8 @@ Real temporary source and workspace files observe byte preservation, slot owners
 
 ## Verification
 
-- [Platform checks in native-implementation-import.test.ts](<../../packages/core/workspace-features/src/authoring/import/subagents/native-implementation-import.test.ts>)
-- [Platform checks in workspace-mutation.windows.e2e.test.ts](<../../apps/cli-e2e/src/windows/workspace-mutation.windows.e2e.test.ts>)
+- [Acceptance platform checks in native-implementation-import.test.ts](<../../packages/core/workspace-features/src/authoring/import/subagents/native-implementation-import.test.ts>)
+- [Additional platform checks in workspace-mutation.windows.e2e.test.ts](<../../apps/cli-e2e/src/windows/workspace-mutation.windows.e2e.test.ts>)
 
 ---
 

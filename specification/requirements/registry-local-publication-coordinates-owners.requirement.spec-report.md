@@ -42,8 +42,8 @@ Independent public local Registry clients publish to native temporary storage. A
 
 ## Verification
 
-- [Platform checks in local-publication-coordinates-owners.test.ts](<../../packages/supporting/registry-client/src/local-publication-coordinates-owners.test.ts>)
-- [Process checks in publication-lock-interruption.e2e.test.ts](<../../apps/cli-e2e/src/publication-lock-interruption.e2e.test.ts>)
+- [Acceptance platform checks in local-publication-coordinates-owners.test.ts](<../../packages/supporting/registry-client/src/local-publication-coordinates-owners.test.ts>)
+- [Additional process checks in publication-lock-interruption.e2e.test.ts](<../../apps/cli-e2e/src/publication-lock-interruption.e2e.test.ts>)
 
 ## Related specifications
 

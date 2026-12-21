@@ -2,13 +2,13 @@
 type: requirement-spec
 id: cli_uninstall_removes-direct-route-and-recomputes-reachability
 verification:
-  - name: "Platform checks in removes-direct-route-and-recomputes-reachability.test.ts"
+  - name: "Acceptance platform checks in removes-direct-route-and-recomputes-reachability.test.ts"
     source: ../../../../packages/core/workspace-features/src/lifecycle/uninstall/removes-direct-route-and-recomputes-reachability.test.ts
-  - name: "Process checks in activation-lifecycle.e2e.test.ts"
+  - name: "Additional process checks in activation-lifecycle.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/activation-lifecycle.e2e.test.ts
-  - name: "Process checks in root-uninstall.e2e.test.ts"
+  - name: "Additional process checks in root-uninstall.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/root-uninstall.e2e.test.ts
-  - name: "Process checks in root-install.e2e.test.ts"
+  - name: "Additional process checks in root-install.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/root-install.e2e.test.ts
 ---
 

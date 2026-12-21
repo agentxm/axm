@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_verify_verdict-requires-complete-evidence
 verification:
-  - name: "Memory checks in verdict-requires-complete-evidence.test.ts"
+  - name: "Acceptance memory checks in verdict-requires-complete-evidence.test.ts"
     source: ../../../../packages/core/workspace-features/src/publishing/verification/verdict-requires-complete-evidence.test.ts
-  - name: "Process checks in verify-published-releases.e2e.test.ts"
+  - name: "Additional process checks in verify-published-releases.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/verify-published-releases.e2e.test.ts
 ---
 

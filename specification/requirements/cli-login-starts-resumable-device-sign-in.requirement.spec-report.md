@@ -40,8 +40,8 @@ Memory checks using example (per-change).
 
 ## Verification
 
-- [Memory checks in starts-resumable-device-sign-in.test.ts](<../../packages/supporting/registry-access/src/authentication/starts-resumable-device-sign-in.test.ts>)
-- [Process checks in login.e2e.test.ts](<../../apps/cli-e2e/src/cli-commands/auth/login/login.e2e.test.ts>)
+- [Acceptance memory checks in starts-resumable-device-sign-in.test.ts](<../../packages/supporting/registry-access/src/authentication/starts-resumable-device-sign-in.test.ts>)
+- [Additional process checks in login.e2e.test.ts](<../../apps/cli-e2e/src/cli-commands/auth/login/login.e2e.test.ts>)
 
 ---
 

@@ -40,8 +40,8 @@ The pass/fail verdict is the feature's own typed outcome; mapping it onto a proc
 
 ## Verification
 
-- [Platform checks in normal-and-strict-runs-fail-by-severity.test.ts](<../../packages/core/workspace-features/src/linting/run/normal-and-strict-runs-fail-by-severity.test.ts>)
-- [Process checks in lint.e2e.test.ts](<../../apps/cli-e2e/src/lint.e2e.test.ts>)
+- [Acceptance platform checks in normal-and-strict-runs-fail-by-severity.test.ts](<../../packages/core/workspace-features/src/linting/run/normal-and-strict-runs-fail-by-severity.test.ts>)
+- [Additional process checks in lint.e2e.test.ts](<../../apps/cli-e2e/src/lint.e2e.test.ts>)
 
 ---
 

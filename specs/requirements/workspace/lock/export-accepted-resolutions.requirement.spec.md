@@ -2,9 +2,9 @@
 type: requirement-spec
 id: workspace_lock_export-accepted-resolutions
 verification:
-  - name: "Memory checks in exports-accepted-resolutions.test.ts"
+  - name: "Acceptance memory checks in exports-accepted-resolutions.test.ts"
     source: ../../../../packages/core/workspace-features/src/inspection/exports-accepted-resolutions.test.ts
-  - name: "Process checks in lock-export.e2e.test.ts"
+  - name: "Additional process checks in lock-export.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/lock-export.e2e.test.ts
 ---
 

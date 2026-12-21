@@ -38,8 +38,8 @@ Production lifecycle and settlement services read and mutate a native temporary 
 
 ## Verification
 
-- [Platform checks in activation-follows-desired-state.test.ts](<../../packages/core/workspace-features/src/lifecycle/activation/activation-follows-desired-state.test.ts>)
-- [Process checks in activation-lifecycle.e2e.test.ts](<../../apps/cli-e2e/src/activation-lifecycle.e2e.test.ts>)
+- [Acceptance platform checks in activation-follows-desired-state.test.ts](<../../packages/core/workspace-features/src/lifecycle/activation/activation-follows-desired-state.test.ts>)
+- [Additional process checks in activation-lifecycle.e2e.test.ts](<../../apps/cli-e2e/src/activation-lifecycle.e2e.test.ts>)
 
 ---
 

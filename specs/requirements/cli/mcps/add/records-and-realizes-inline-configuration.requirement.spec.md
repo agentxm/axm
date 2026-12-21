@@ -2,11 +2,11 @@
 type: requirement-spec
 id: cli_mcps_add_records-and-realizes-inline-configuration
 verification:
-  - name: "Platform checks in add-records-and-realizes-inline-configuration.test.ts"
+  - name: "Acceptance platform checks in add-records-and-realizes-inline-configuration.test.ts"
     source: ../../../../../packages/core/workspace-features/src/configuration/inline-mcp/add-records-and-realizes-inline-configuration.test.ts
-  - name: "Process checks in workspace-mcp-observations.e2e.test.ts"
+  - name: "Additional process checks in workspace-mcp-observations.e2e.test.ts"
     source: ../../../../../apps/cli-e2e/src/workspace-mcp-observations.e2e.test.ts
-  - name: "Process checks in command.e2e.test.ts"
+  - name: "Additional process checks in command.e2e.test.ts"
     source: ../../../../../apps/cli-e2e/src/command.e2e.test.ts
 ---
 

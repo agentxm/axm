@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_mcps_adopt_preview-is-pure
 verification:
-  - name: "Platform checks in preview-is-pure.test.ts"
+  - name: "Acceptance platform checks in preview-is-pure.test.ts"
     source: ../../../../../packages/core/workspace-features/src/configuration/mcp-adoption/preview-is-pure.test.ts
-  - name: "Process checks in command.e2e.test.ts"
+  - name: "Additional process checks in command.e2e.test.ts"
     source: ../../../../../apps/cli-e2e/src/command.e2e.test.ts
 ---
 

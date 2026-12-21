@@ -51,10 +51,10 @@ The committed ci.yml and publish.yml workflow files are read only as a coverage 
 
 ## Verification
 
-- [Repository checks in supported-platform-matrix.test.ts](<../../scripts/supported-platform-matrix.test.ts>)
-- [Binary checks in binary-smoke.e2e.test.ts](<../../apps/cli-e2e/src/binary-smoke.e2e.test.ts>)
-- [Platform checks in workspace-mutation.windows.e2e.test.ts](<../../apps/cli-e2e/src/windows/workspace-mutation.windows.e2e.test.ts>)
-- [Installed checks in install-verification.e2e.test.ts](<../../apps/cli-e2e/src/install-verification.e2e.test.ts>)
+- [Acceptance repository checks in supported-platform-matrix.test.ts](<../../scripts/supported-platform-matrix.test.ts>)
+- [Additional binary checks in binary-smoke.e2e.test.ts](<../../apps/cli-e2e/src/binary-smoke.e2e.test.ts>)
+- [Additional platform checks in workspace-mutation.windows.e2e.test.ts](<../../apps/cli-e2e/src/windows/workspace-mutation.windows.e2e.test.ts>)
+- [Additional installed checks in install-verification.e2e.test.ts](<../../apps/cli-e2e/src/install-verification.e2e.test.ts>)
 
 ## Related specifications
 

@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_rules_new_creates-enabled-workspace-content
 verification:
-  - name: "Platform checks in creates-enabled-workspace-content.test.ts"
+  - name: "Acceptance platform checks in creates-enabled-workspace-content.test.ts"
     source: ../../../../../packages/core/workspace-features/src/authoring/create/instructions/creates-enabled-workspace-content.test.ts
-  - name: "Process checks in workspace-authoring-observations.e2e.test.ts"
+  - name: "Additional process checks in workspace-authoring-observations.e2e.test.ts"
     source: ../../../../../apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts
 ---
 

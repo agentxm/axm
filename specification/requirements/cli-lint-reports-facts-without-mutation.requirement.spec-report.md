@@ -38,8 +38,8 @@ The workspace is a real directory of files, directories and symbolic links, so t
 
 ## Verification
 
-- [Platform checks in reports-facts-without-mutation.test.ts](<../../packages/core/workspace-features/src/linting/run/reports-facts-without-mutation.test.ts>)
-- [Process checks in lint.e2e.test.ts](<../../apps/cli-e2e/src/lint.e2e.test.ts>)
+- [Acceptance platform checks in reports-facts-without-mutation.test.ts](<../../packages/core/workspace-features/src/linting/run/reports-facts-without-mutation.test.ts>)
+- [Additional process checks in lint.e2e.test.ts](<../../apps/cli-e2e/src/lint.e2e.test.ts>)
 
 ---
 

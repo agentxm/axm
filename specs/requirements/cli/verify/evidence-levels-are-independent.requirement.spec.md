@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_verify_evidence-levels-are-independent
 verification:
-  - name: "Platform checks in evidence-levels-are-independent.test.ts"
+  - name: "Acceptance platform checks in evidence-levels-are-independent.test.ts"
     source: ../../../../packages/core/workspace-features/src/publishing/verification/evidence-levels-are-independent.test.ts
-  - name: "Process checks in verify-published-releases.e2e.test.ts"
+  - name: "Additional process checks in verify-published-releases.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/verify-published-releases.e2e.test.ts
 ---
 

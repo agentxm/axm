@@ -54,8 +54,8 @@ Production reconciliation reads native workspace state and realizes files and li
 
 ## Verification
 
-- [Platform checks in projects-to-every-configured-agent.test.ts](<../../packages/core/workspace-features/src/sync/mcps/projects-to-every-configured-agent.test.ts>)
-- [Process checks in activation-lifecycle.e2e.test.ts](<../../apps/cli-e2e/src/activation-lifecycle.e2e.test.ts>)
+- [Acceptance platform checks in projects-to-every-configured-agent.test.ts](<../../packages/core/workspace-features/src/sync/mcps/projects-to-every-configured-agent.test.ts>)
+- [Additional process checks in activation-lifecycle.e2e.test.ts](<../../apps/cli-e2e/src/activation-lifecycle.e2e.test.ts>)
 
 ---
 

@@ -38,8 +38,8 @@ Temporary files expose real replacement identities and receipt store behavior; d
 
 ## Verification
 
-- [Platform checks in container-receipts-require-continuous-identity.test.ts](<../../packages/core/workspace-kernel/src/locations/container-receipts-require-continuous-identity.test.ts>)
-- [Process checks in native-round-trip.e2e.test.ts](<../../apps/cli-e2e/src/native-round-trip.e2e.test.ts>)
+- [Acceptance platform checks in container-receipts-require-continuous-identity.test.ts](<../../packages/core/workspace-kernel/src/locations/container-receipts-require-continuous-identity.test.ts>)
+- [Additional process checks in native-round-trip.e2e.test.ts](<../../apps/cli-e2e/src/native-round-trip.e2e.test.ts>)
 
 ---
 

@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_show_selection-is-explicit
 verification:
-  - name: "Memory checks in selection-is-explicit.test.ts"
+  - name: "Acceptance memory checks in selection-is-explicit.test.ts"
     source: ../../../../apps/cli/src/root/show/selection-is-explicit.test.ts
-  - name: "Process checks in local-inspection.e2e.test.ts"
+  - name: "Additional process checks in local-inspection.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/local-inspection.e2e.test.ts
 ---
 

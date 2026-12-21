@@ -2,11 +2,11 @@
 type: requirement-spec
 id: cli_unknown-commands-remain-usage-errors
 verification:
-  - name: "Memory checks in unknown-commands-remain-usage-errors.test.ts"
+  - name: "Acceptance memory checks in unknown-commands-remain-usage-errors.test.ts"
     source: ../../../apps/cli/src/unknown-commands-remain-usage-errors.test.ts
-  - name: "Process checks in unknown-command-help.e2e.test.ts"
+  - name: "Additional process checks in unknown-command-help.e2e.test.ts"
     source: ../../../apps/cli-e2e/src/unknown-command-help.e2e.test.ts
-  - name: "Binary checks in binary-smoke.e2e.test.ts"
+  - name: "Additional binary checks in binary-smoke.e2e.test.ts"
     source: ../../../apps/cli-e2e/src/binary-smoke.e2e.test.ts
 ---
 

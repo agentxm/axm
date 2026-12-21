@@ -40,8 +40,8 @@ The installed parser selects an authored file and gitignore policy, and the disk
 
 ## Verification
 
-- [Platform checks in enable-preview-is-pure.test.ts](<../../packages/core/workspace-features/src/configuration/instructions/enable-preview-is-pure.test.ts>)
-- [Process checks in instructions-file-options.e2e.test.ts](<../../apps/cli-e2e/src/instructions-file-options.e2e.test.ts>)
+- [Acceptance platform checks in enable-preview-is-pure.test.ts](<../../packages/core/workspace-features/src/configuration/instructions/enable-preview-is-pure.test.ts>)
+- [Additional process checks in instructions-file-options.e2e.test.ts](<../../apps/cli-e2e/src/instructions-file-options.e2e.test.ts>)
 
 ---
 

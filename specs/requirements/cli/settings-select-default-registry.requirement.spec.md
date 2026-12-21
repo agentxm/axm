@@ -2,11 +2,11 @@
 type: requirement-spec
 id: cli_settings-select-default-registry
 verification:
-  - name: "Platform checks in settings-select-default-registry.test.ts"
+  - name: "Acceptance platform checks in settings-select-default-registry.test.ts"
     source: ../../../apps/cli/src/settings-select-default-registry.test.ts
-  - name: "Process checks in registry-service-origin.e2e.test.ts"
+  - name: "Additional process checks in registry-service-origin.e2e.test.ts"
     source: ../../../apps/cli-e2e/src/registry-service-origin.e2e.test.ts
-  - name: "Process checks in workspace-registry-observations.e2e.test.ts"
+  - name: "Additional process checks in workspace-registry-observations.e2e.test.ts"
     source: ../../../apps/cli-e2e/src/workspace-registry-observations.e2e.test.ts
 ---
 

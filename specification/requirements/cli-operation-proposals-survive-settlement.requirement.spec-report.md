@@ -38,8 +38,8 @@ The plan executor runs instrumented steps and the machine and telemetry adapters
 
 ## Verification
 
-- [Memory checks in operation-proposals-survive-settlement.test.ts](<../../apps/cli/src/operation-proposals-survive-settlement.test.ts>)
-- [Process checks in root-uninstall.e2e.test.ts](<../../apps/cli-e2e/src/root-uninstall.e2e.test.ts>)
+- [Acceptance memory checks in operation-proposals-survive-settlement.test.ts](<../../apps/cli/src/operation-proposals-survive-settlement.test.ts>)
+- [Additional process checks in root-uninstall.e2e.test.ts](<../../apps/cli-e2e/src/root-uninstall.e2e.test.ts>)
 
 ---
 

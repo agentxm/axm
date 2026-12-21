@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_startup-controls-conform-to-parser
 verification:
-  - name: "Memory checks in startup-controls-conform-to-parser.test.ts"
+  - name: "Acceptance memory checks in startup-controls-conform-to-parser.test.ts"
     source: ../../../apps/cli/src/cli-flags/startup-controls-conform-to-parser.test.ts
-  - name: "Binary checks in binary-smoke.e2e.test.ts"
+  - name: "Additional binary checks in binary-smoke.e2e.test.ts"
     source: ../../../apps/cli-e2e/src/binary-smoke.e2e.test.ts
 ---
 

@@ -2,9 +2,9 @@
 type: requirement-spec
 id: workspace_native-locations_reports-independent-policy-and-readers
 verification:
-  - name: "Platform checks in native-artifact-locations.test.ts"
+  - name: "Acceptance platform checks in native-artifact-locations.test.ts"
     source: ../../../../packages/core/workspace-kernel/src/projection/native-artifact-locations.test.ts
-  - name: "Process checks in packs.e2e.test.ts"
+  - name: "Additional process checks in packs.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/packs.e2e.test.ts
 ---
 

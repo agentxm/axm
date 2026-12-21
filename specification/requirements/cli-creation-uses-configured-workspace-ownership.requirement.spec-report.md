@@ -40,8 +40,8 @@ The public grammar creates packages on disk, selects exact candidates in two-pac
 
 ## Verification
 
-- [Platform checks in creation-uses-configured-workspace-ownership.test.ts](<../../packages/core/workspace-features/src/authoring/creation-uses-configured-workspace-ownership.test.ts>)
-- [Process checks in workspace-authoring-observations.e2e.test.ts](<../../apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts>)
+- [Acceptance platform checks in creation-uses-configured-workspace-ownership.test.ts](<../../packages/core/workspace-features/src/authoring/creation-uses-configured-workspace-ownership.test.ts>)
+- [Additional process checks in workspace-authoring-observations.e2e.test.ts](<../../apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts>)
 
 ---
 

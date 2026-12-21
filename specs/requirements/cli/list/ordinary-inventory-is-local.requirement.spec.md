@@ -2,13 +2,13 @@
 type: requirement-spec
 id: cli_list_ordinary-inventory-is-local
 verification:
-  - name: "Platform checks in ordinary-inventory-is-local.test.ts"
+  - name: "Acceptance platform checks in ordinary-inventory-is-local.test.ts"
     source: ../../../../packages/core/workspace-features/src/inspection/extension-list/ordinary-inventory-is-local.test.ts
-  - name: "Process checks in list-lifecycle.e2e.test.ts"
+  - name: "Additional process checks in list-lifecycle.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/list-lifecycle.e2e.test.ts
-  - name: "Process checks in local-inspection-without-registry.e2e.test.ts"
+  - name: "Additional process checks in local-inspection-without-registry.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/local-inspection-without-registry.e2e.test.ts
-  - name: "Process checks in logical-agent-inventory.e2e.test.ts"
+  - name: "Additional process checks in logical-agent-inventory.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/logical-agent-inventory.e2e.test.ts
 ---
 

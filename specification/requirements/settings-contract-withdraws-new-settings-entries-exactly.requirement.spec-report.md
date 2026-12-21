@@ -40,8 +40,8 @@ Atomic file publication and independent receipt reads expose original bytes and 
 
 ## Verification
 
-- [Platform checks in withdraws-new-settings-entries-exactly.test.ts](<../../packages/core/workspace-kernel/src/workspace-state/desired/settings/withdraws-new-settings-entries-exactly.test.ts>)
-- [Process checks in native-round-trip.e2e.test.ts](<../../apps/cli-e2e/src/native-round-trip.e2e.test.ts>)
+- [Acceptance platform checks in withdraws-new-settings-entries-exactly.test.ts](<../../packages/core/workspace-kernel/src/workspace-state/desired/settings/withdraws-new-settings-entries-exactly.test.ts>)
+- [Additional process checks in native-round-trip.e2e.test.ts](<../../apps/cli-e2e/src/native-round-trip.e2e.test.ts>)
 
 ---
 

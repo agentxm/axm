@@ -113,6 +113,17 @@
         "cwd": "."
       }
     },
+    "bench:acceptance": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "metadata": {
+        "description": "Check the aggregate acceptance budget against the current owner JUnit reports"
+      },
+      "options": {
+        "command": "bun benchmarks/acceptance-time.ts",
+        "cwd": "."
+      }
+    },
     "bench": {
       "executor": "nx:run-commands",
       "cache": false,

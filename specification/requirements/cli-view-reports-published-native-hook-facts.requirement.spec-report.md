@@ -38,8 +38,8 @@ The compiled CLI warms a remote Hook archive cache, then refuses its content aft
 
 ## Verification
 
-- [Platform checks in reports-published-native-hook-facts.test.ts](<../../packages/core/workspace-features/src/inspection/view/reports-published-native-hook-facts.test.ts>)
-- [Process checks in published-hook-access.e2e.test.ts](<../../apps/cli-e2e/src/published-hook-access.e2e.test.ts>)
+- [Acceptance platform checks in reports-published-native-hook-facts.test.ts](<../../packages/core/workspace-features/src/inspection/view/reports-published-native-hook-facts.test.ts>)
+- [Additional process checks in published-hook-access.e2e.test.ts](<../../apps/cli-e2e/src/published-hook-access.e2e.test.ts>)
 
 ---
 

@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_native-imports-preserve-content-and-source
 verification:
-  - name: "Platform checks in native-imports-preserve-content-and-source.test.ts"
+  - name: "Acceptance platform checks in native-imports-preserve-content-and-source.test.ts"
     source: ../../../packages/core/workspace-features/src/authoring/native-imports-preserve-content-and-source.test.ts
-  - name: "Process checks in workspace-authoring-observations.e2e.test.ts"
+  - name: "Additional process checks in workspace-authoring-observations.e2e.test.ts"
     source: ../../../apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts
 ---
 

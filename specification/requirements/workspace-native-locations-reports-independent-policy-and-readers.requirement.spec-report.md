@@ -38,8 +38,8 @@ Production native-location observation resolves actual files and symbolic links,
 
 ## Verification
 
-- [Platform checks in native-artifact-locations.test.ts](<../../packages/core/workspace-kernel/src/projection/native-artifact-locations.test.ts>)
-- [Process checks in packs.e2e.test.ts](<../../apps/cli-e2e/src/packs.e2e.test.ts>)
+- [Acceptance platform checks in native-artifact-locations.test.ts](<../../packages/core/workspace-kernel/src/projection/native-artifact-locations.test.ts>)
+- [Additional process checks in packs.e2e.test.ts](<../../apps/cli-e2e/src/packs.e2e.test.ts>)
 
 ---
 

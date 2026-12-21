@@ -37,8 +37,8 @@ The assembled CLI parses root and typed selectors in the chosen directory, retur
 
 ## Verification
 
-- [Memory checks in selection-is-explicit.test.ts](<../../apps/cli/src/root/show/selection-is-explicit.test.ts>)
-- [Process checks in local-inspection.e2e.test.ts](<../../apps/cli-e2e/src/local-inspection.e2e.test.ts>)
+- [Acceptance memory checks in selection-is-explicit.test.ts](<../../apps/cli/src/root/show/selection-is-explicit.test.ts>)
+- [Additional process checks in local-inspection.e2e.test.ts](<../../apps/cli-e2e/src/local-inspection.e2e.test.ts>)
 
 ---
 

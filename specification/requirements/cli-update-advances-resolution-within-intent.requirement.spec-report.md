@@ -43,9 +43,9 @@ Production lifecycle and settlement services read and mutate a native temporary 
 
 ## Verification
 
-- [Platform checks in advances-resolution-within-intent.test.ts](<../../packages/core/workspace-features/src/lifecycle/update/advances-resolution-within-intent.test.ts>)
-- [Process checks in skills.e2e.test.ts](<../../apps/cli-e2e/src/skills.e2e.test.ts>)
-- [Process checks in http-registry.e2e.test.ts](<../../apps/cli-e2e/src/http-registry.e2e.test.ts>)
+- [Acceptance platform checks in advances-resolution-within-intent.test.ts](<../../packages/core/workspace-features/src/lifecycle/update/advances-resolution-within-intent.test.ts>)
+- [Additional process checks in skills.e2e.test.ts](<../../apps/cli-e2e/src/skills.e2e.test.ts>)
+- [Additional process checks in http-registry.e2e.test.ts](<../../apps/cli-e2e/src/http-registry.e2e.test.ts>)
 
 ---
 

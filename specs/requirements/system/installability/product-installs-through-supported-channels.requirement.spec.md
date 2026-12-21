@@ -3,9 +3,9 @@ type: requirement-spec
 id: system_installability_product-installs-through-supported-channels
 quality_attributes: [installability]
 verification:
-  - name: "Process checks in product-installs-through-supported-channels.e2e.test.ts"
+  - name: "Acceptance process checks in product-installs-through-supported-channels.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/installers/product-installs-through-supported-channels.e2e.test.ts
-  - name: "Installed checks in install-verification.e2e.test.ts"
+  - name: "Additional installed checks in install-verification.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/install-verification.e2e.test.ts
 ---
 

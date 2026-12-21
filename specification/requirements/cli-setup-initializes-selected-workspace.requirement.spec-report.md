@@ -40,8 +40,8 @@ Creating the settings document and lockfile belongs to the configuration feature
 
 ## Verification
 
-- [Platform checks in initializes-selected-workspace.test.ts](<../../apps/cli/src/root/init/initializes-selected-workspace.test.ts>)
-- [Process checks in init.e2e.test.ts](<../../apps/cli-e2e/src/init.e2e.test.ts>)
+- [Acceptance platform checks in initializes-selected-workspace.test.ts](<../../apps/cli/src/root/init/initializes-selected-workspace.test.ts>)
+- [Additional process checks in init.e2e.test.ts](<../../apps/cli-e2e/src/init.e2e.test.ts>)
 
 ---
 

@@ -1,6 +1,9 @@
 ---
 type: quality-attribute-spec
 id: testability
+verification:
+  - name: Measure aggregate acceptance test time
+    source: ../../../benchmarks/acceptance-time.ts
 ---
 
 # Testability
@@ -28,4 +31,16 @@ including setup. When a suite feels slow, measure that loop on a named host. Mov
 cases to a cheaper boundary where it gives the same evidence, retaining the case that
 needs the real boundary. [Repository task interface](../../../docs/guides/repository-task-interface.md).
 
-Measure elapsed time separately from total execution work. The budget for the fast acceptance cases is 360 seconds summed over their Vitest file durations on the reference run. The JUnit suite reports provide those durations.
+### Acceptance test budget
+
+The manual `pnpm run bench:acceptance` workflow must fail when the sum of Vitest
+file durations for acceptance examples exceeds 360 seconds. Count one file per requirement
+with a `*.test.ts` verification procedure. Use its sole test file, or the one
+named `Acceptance …` when several test procedures exist. Procedures named
+`Additional …` contribute separate evidence and never enter the budget.
+
+Measure the owning suites, including repository scripts and the isolated
+inventory performance run. Use the file durations in their JUnit reports,
+including the original durations of cached runs. A missing, ambiguous,
+duplicate or invalid measurement fails the benchmark. Measure elapsed time to
+feedback separately.

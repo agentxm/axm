@@ -39,8 +39,8 @@ Independent readback compares desired connections with native projections. The i
 
 ## Verification
 
-- [Platform checks in local-connection-names-share-source-resolution.test.ts](<../../packages/core/workspace-features/src/lifecycle/install/mcp-connections/local-connection-names-share-source-resolution.test.ts>)
-- [Process checks in workspace-mcp-observations.e2e.test.ts](<../../apps/cli-e2e/src/workspace-mcp-observations.e2e.test.ts>)
+- [Acceptance platform checks in local-connection-names-share-source-resolution.test.ts](<../../packages/core/workspace-features/src/lifecycle/install/mcp-connections/local-connection-names-share-source-resolution.test.ts>)
+- [Additional process checks in workspace-mcp-observations.e2e.test.ts](<../../apps/cli-e2e/src/workspace-mcp-observations.e2e.test.ts>)
 
 ---
 

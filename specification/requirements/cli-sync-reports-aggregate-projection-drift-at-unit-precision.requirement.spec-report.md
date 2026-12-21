@@ -39,8 +39,8 @@ Production reconciliation reads native workspace state and realizes files and li
 
 ## Verification
 
-- [Platform checks in reports-aggregate-projection-drift-at-unit-precision.test.ts](<../../packages/core/workspace-features/src/sync/reports-aggregate-projection-drift-at-unit-precision.test.ts>)
-- [Process checks in packs.e2e.test.ts](<../../apps/cli-e2e/src/packs.e2e.test.ts>)
+- [Acceptance platform checks in reports-aggregate-projection-drift-at-unit-precision.test.ts](<../../packages/core/workspace-features/src/sync/reports-aggregate-projection-drift-at-unit-precision.test.ts>)
+- [Additional process checks in packs.e2e.test.ts](<../../apps/cli-e2e/src/packs.e2e.test.ts>)
 
 ---
 

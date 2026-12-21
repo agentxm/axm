@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_mcps_inline-lifecycle-is-idempotent
 verification:
-  - name: "Platform checks in inline-lifecycle-is-idempotent.test.ts"
+  - name: "Acceptance platform checks in inline-lifecycle-is-idempotent.test.ts"
     source: ../../../../packages/core/workspace-features/src/configuration/inline-mcp/inline-lifecycle-is-idempotent.test.ts
-  - name: "Process checks in command.e2e.test.ts"
+  - name: "Additional process checks in command.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/command.e2e.test.ts
 ---
 

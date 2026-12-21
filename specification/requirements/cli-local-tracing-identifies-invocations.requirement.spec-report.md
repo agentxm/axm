@@ -37,8 +37,8 @@ Concurrent invocations write actual receipt files and export to a loopback OTLP 
 
 ## Verification
 
-- [Platform checks in local-tracing-identifies-invocations.test.ts](<../../apps/cli/src/cli-runtime/local-tracing-identifies-invocations.test.ts>)
-- [Binary checks in binary-local-tracing.e2e.test.ts](<../../apps/cli-e2e/src/binary-local-tracing.e2e.test.ts>)
+- [Acceptance platform checks in local-tracing-identifies-invocations.test.ts](<../../apps/cli/src/cli-runtime/local-tracing-identifies-invocations.test.ts>)
+- [Additional binary checks in binary-local-tracing.e2e.test.ts](<../../apps/cli-e2e/src/binary-local-tracing.e2e.test.ts>)
 
 ## Related specifications
 

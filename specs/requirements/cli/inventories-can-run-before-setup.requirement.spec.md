@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_inventories-can-run-before-setup
 verification:
-  - name: "Platform checks in inventories-can-run-before-setup.test.ts"
+  - name: "Acceptance platform checks in inventories-can-run-before-setup.test.ts"
     source: ../../../packages/core/workspace-features/src/inspection/inventories-can-run-before-setup.test.ts
-  - name: "Process checks in skills.e2e.test.ts"
+  - name: "Additional process checks in skills.e2e.test.ts"
     source: ../../../apps/cli-e2e/src/skills.e2e.test.ts
 ---
 

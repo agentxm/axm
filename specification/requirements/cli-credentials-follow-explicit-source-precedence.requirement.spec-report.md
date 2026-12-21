@@ -42,8 +42,8 @@ Production credential selection reads real token files under temporary directori
 
 ## Verification
 
-- [Platform checks in credentials-follow-explicit-source-precedence.test.ts](<../../packages/supporting/registry-access/src/credentials/credentials-follow-explicit-source-precedence.test.ts>)
-- [Process checks in auth.e2e.test.ts](<../../apps/cli-e2e/src/auth.e2e.test.ts>)
+- [Acceptance platform checks in credentials-follow-explicit-source-precedence.test.ts](<../../packages/supporting/registry-access/src/credentials/credentials-follow-explicit-source-precedence.test.ts>)
+- [Additional process checks in auth.e2e.test.ts](<../../apps/cli-e2e/src/auth.e2e.test.ts>)
 
 ---
 

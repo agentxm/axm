@@ -40,8 +40,8 @@ Authorship is settings-authoritative: the declaration, the manifest, and the abs
 
 ## Verification
 
-- [Platform checks in new-pack-records-workspace-authorship.test.ts](<../../packages/core/workspace-features/src/authoring/create/packs/new-pack-records-workspace-authorship.test.ts>)
-- [Process checks in packs.e2e.test.ts](<../../apps/cli-e2e/src/packs.e2e.test.ts>)
+- [Acceptance platform checks in new-pack-records-workspace-authorship.test.ts](<../../packages/core/workspace-features/src/authoring/create/packs/new-pack-records-workspace-authorship.test.ts>)
+- [Additional process checks in packs.e2e.test.ts](<../../apps/cli-e2e/src/packs.e2e.test.ts>)
 
 ---
 

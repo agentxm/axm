@@ -42,8 +42,8 @@ The public grammar creates packages on disk, selects exact candidates in two-pac
 
 ## Verification
 
-- [Platform checks in native-imports-preserve-content-and-source.test.ts](<../../packages/core/workspace-features/src/authoring/native-imports-preserve-content-and-source.test.ts>)
-- [Process checks in workspace-authoring-observations.e2e.test.ts](<../../apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts>)
+- [Acceptance platform checks in native-imports-preserve-content-and-source.test.ts](<../../packages/core/workspace-features/src/authoring/native-imports-preserve-content-and-source.test.ts>)
+- [Additional process checks in workspace-authoring-observations.e2e.test.ts](<../../apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts>)
 
 ---
 

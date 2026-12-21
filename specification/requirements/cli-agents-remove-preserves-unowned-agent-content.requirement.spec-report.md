@@ -40,8 +40,8 @@ Ownership is proven by what a real agent directory entry is — a link into a ca
 
 ## Verification
 
-- [Platform checks in preserves-unowned-agent-content.test.ts](<../../apps/cli/src/root/agents/preserves-unowned-agent-content.test.ts>)
-- [Process checks in agent-membership.e2e.test.ts](<../../apps/cli-e2e/src/agent-membership.e2e.test.ts>)
+- [Acceptance platform checks in preserves-unowned-agent-content.test.ts](<../../apps/cli/src/root/agents/preserves-unowned-agent-content.test.ts>)
+- [Additional process checks in agent-membership.e2e.test.ts](<../../apps/cli-e2e/src/agent-membership.e2e.test.ts>)
 
 ---
 

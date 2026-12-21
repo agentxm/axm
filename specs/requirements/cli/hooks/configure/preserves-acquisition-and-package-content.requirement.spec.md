@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_hooks_configure_preserves-acquisition-and-package-content
 verification:
-  - name: "Platform checks in configuration-preserves-acquisition.test.ts"
+  - name: "Acceptance platform checks in configuration-preserves-acquisition.test.ts"
     source: ../../../../../packages/core/workspace-features/src/configuration/hooks/configuration-preserves-acquisition.test.ts
-  - name: "Process checks in workspace-hook-observations.e2e.test.ts"
+  - name: "Additional process checks in workspace-hook-observations.e2e.test.ts"
     source: ../../../../../apps/cli-e2e/src/workspace-hook-observations.e2e.test.ts
 ---
 

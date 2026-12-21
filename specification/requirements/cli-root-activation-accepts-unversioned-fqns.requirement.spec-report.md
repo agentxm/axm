@@ -41,8 +41,8 @@ Production lifecycle and settlement services read and mutate a native temporary 
 
 ## Verification
 
-- [Platform checks in root-activation-accepts-unversioned-fqns.test.ts](<../../packages/core/workspace-features/src/lifecycle/activation/root-activation-accepts-unversioned-fqns.test.ts>)
-- [Process checks in root-activation.e2e.test.ts](<../../apps/cli-e2e/src/root-activation.e2e.test.ts>)
+- [Acceptance platform checks in root-activation-accepts-unversioned-fqns.test.ts](<../../packages/core/workspace-features/src/lifecycle/activation/root-activation-accepts-unversioned-fqns.test.ts>)
+- [Additional process checks in root-activation.e2e.test.ts](<../../apps/cli-e2e/src/root-activation.e2e.test.ts>)
 
 ---
 

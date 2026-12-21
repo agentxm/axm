@@ -40,8 +40,8 @@ The adapter examples use a real restricted credential file and an injected nativ
 
 ## Verification
 
-- [Platform checks in credential-store-native.test.ts](<../../packages/supporting/registry-access/src/credentials/credential-store-native.test.ts>)
-- [Binary checks in binary-keychain.e2e.test.ts](<../../apps/cli-e2e/src/binary-keychain.e2e.test.ts>)
+- [Acceptance platform checks in credential-store-native.test.ts](<../../packages/supporting/registry-access/src/credentials/credential-store-native.test.ts>)
+- [Additional binary checks in binary-keychain.e2e.test.ts](<../../apps/cli-e2e/src/binary-keychain.e2e.test.ts>)
 
 ---
 

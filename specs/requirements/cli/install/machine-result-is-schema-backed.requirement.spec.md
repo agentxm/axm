@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_install_machine-result-is-schema-backed
 verification:
-  - name: "Platform checks in machine-result-is-schema-backed.test.ts"
+  - name: "Acceptance platform checks in machine-result-is-schema-backed.test.ts"
     source: ../../../../apps/cli/src/root/install/machine-result-is-schema-backed.test.ts
-  - name: "Process checks in output-ux.e2e.test.ts"
+  - name: "Additional process checks in output-ux.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/cli-commands/skills/install/output-ux.e2e.test.ts
 ---
 

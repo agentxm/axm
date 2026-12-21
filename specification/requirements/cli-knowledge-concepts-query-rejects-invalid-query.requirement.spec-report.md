@@ -42,8 +42,8 @@ Memory checks using example (per-change).
 
 ## Verification
 
-- [Memory checks in rejects-invalid-query.test.ts](<../../packages/core/workspace-features/src/knowledge-query/query/rejects-invalid-query.test.ts>)
-- [Process checks in knowledge.e2e.test.ts](<../../apps/cli-e2e/src/knowledge.e2e.test.ts>)
+- [Acceptance memory checks in rejects-invalid-query.test.ts](<../../packages/core/workspace-features/src/knowledge-query/query/rejects-invalid-query.test.ts>)
+- [Additional process checks in knowledge.e2e.test.ts](<../../apps/cli-e2e/src/knowledge.e2e.test.ts>)
 
 ---
 

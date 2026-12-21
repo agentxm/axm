@@ -38,8 +38,8 @@ Memory checks using example (per-change).
 
 ## Verification
 
-- [Memory checks in token-returns-effective-token.test.ts](<../../apps/cli/src/root/auth/token-returns-effective-token.test.ts>)
-- [Process checks in auth.e2e.test.ts](<../../apps/cli-e2e/src/auth.e2e.test.ts>)
+- [Acceptance memory checks in token-returns-effective-token.test.ts](<../../apps/cli/src/root/auth/token-returns-effective-token.test.ts>)
+- [Additional process checks in auth.e2e.test.ts](<../../apps/cli-e2e/src/auth.e2e.test.ts>)
 
 ---
 

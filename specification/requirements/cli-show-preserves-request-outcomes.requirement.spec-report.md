@@ -39,8 +39,8 @@ The assembled CLI parses root and typed selectors in the chosen directory, retur
 
 ## Verification
 
-- [Platform checks in local-inspection-preserves-request-outcomes.test.ts](<../../packages/core/workspace-features/src/inspection/show/local-inspection-preserves-request-outcomes.test.ts>)
-- [Process checks in local-inspection.e2e.test.ts](<../../apps/cli-e2e/src/local-inspection.e2e.test.ts>)
+- [Acceptance platform checks in local-inspection-preserves-request-outcomes.test.ts](<../../packages/core/workspace-features/src/inspection/show/local-inspection-preserves-request-outcomes.test.ts>)
+- [Additional process checks in local-inspection.e2e.test.ts](<../../apps/cli-e2e/src/local-inspection.e2e.test.ts>)
 
 ---
 

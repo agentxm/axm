@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_yank_submits-the-requested-version-selection
 verification:
-  - name: "Memory checks in submits-the-requested-version-selection.test.ts"
+  - name: "Acceptance memory checks in submits-the-requested-version-selection.test.ts"
     source: ../../../../packages/core/workspace-features/src/publishing/yank/submits-the-requested-version-selection.test.ts
-  - name: "Process checks in workspace-registry-observations.e2e.test.ts"
+  - name: "Additional process checks in workspace-registry-observations.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/workspace-registry-observations.e2e.test.ts
 ---
 

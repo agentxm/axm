@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_setup_initializes-selected-workspace
 verification:
-  - name: "Platform checks in initializes-selected-workspace.test.ts"
+  - name: "Acceptance platform checks in initializes-selected-workspace.test.ts"
     source: ../../../../apps/cli/src/root/init/initializes-selected-workspace.test.ts
-  - name: "Process checks in init.e2e.test.ts"
+  - name: "Additional process checks in init.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/init.e2e.test.ts
 ---
 

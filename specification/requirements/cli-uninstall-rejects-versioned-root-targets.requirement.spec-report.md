@@ -36,8 +36,8 @@ Memory checks using decision-table (per-change).
 
 ## Verification
 
-- [Memory checks in rejects-versioned-root-targets.test.ts](<../../packages/core/workspace-features/src/lifecycle/uninstall/rejects-versioned-root-targets.test.ts>)
-- [Process checks in root-uninstall.e2e.test.ts](<../../apps/cli-e2e/src/root-uninstall.e2e.test.ts>)
+- [Acceptance memory checks in rejects-versioned-root-targets.test.ts](<../../packages/core/workspace-features/src/lifecycle/uninstall/rejects-versioned-root-targets.test.ts>)
+- [Additional process checks in root-uninstall.e2e.test.ts](<../../apps/cli-e2e/src/root-uninstall.e2e.test.ts>)
 
 ---
 

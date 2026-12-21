@@ -2,13 +2,13 @@
 type: requirement-spec
 id: cli_machine-output_publishes-route-result-schemas
 verification:
-  - name: "Memory checks in machine-output-schemas.test.ts"
+  - name: "Acceptance memory checks in machine-output-schemas.test.ts"
     source: ../../../../apps/cli/src/machine-output-schemas.test.ts
-  - name: "Process checks in schema-ignores-workspace-state.e2e.test.ts"
+  - name: "Additional process checks in schema-ignores-workspace-state.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/schema-ignores-workspace-state.e2e.test.ts
-  - name: "Process checks in wire-contract-evidence.e2e.test.ts"
+  - name: "Additional process checks in wire-contract-evidence.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/wire-contract-evidence.e2e.test.ts
-  - name: "Process checks in wire-remote-adapters.e2e.test.ts"
+  - name: "Additional process checks in wire-remote-adapters.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/wire-remote-adapters.e2e.test.ts
 ---
 

@@ -46,8 +46,8 @@ The public grammar creates packages on disk, selects exact candidates in two-pac
 
 ## Verification
 
-- [Platform checks in creates-distinct-workspace-extension.test.ts](<../../packages/core/workspace-features/src/authoring/fork/creates-distinct-workspace-extension.test.ts>)
-- [Process checks in workspace-authoring-observations.e2e.test.ts](<../../apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts>)
+- [Acceptance platform checks in creates-distinct-workspace-extension.test.ts](<../../packages/core/workspace-features/src/authoring/fork/creates-distinct-workspace-extension.test.ts>)
+- [Additional process checks in workspace-authoring-observations.e2e.test.ts](<../../apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts>)
 
 ---
 

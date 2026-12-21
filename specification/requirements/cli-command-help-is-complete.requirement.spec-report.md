@@ -42,9 +42,9 @@ A registered-tree walk cannot show what a help request does to a populated works
 
 ## Verification
 
-- [Memory checks in command-help-is-complete.test.ts](<../../apps/cli/src/command-help-is-complete.test.ts>)
-- [Process checks in help-ignores-workspace-state.e2e.test.ts](<../../apps/cli-e2e/src/help-ignores-workspace-state.e2e.test.ts>)
-- [Binary checks in binary-smoke.e2e.test.ts](<../../apps/cli-e2e/src/binary-smoke.e2e.test.ts>)
+- [Acceptance memory checks in command-help-is-complete.test.ts](<../../apps/cli/src/command-help-is-complete.test.ts>)
+- [Additional process checks in help-ignores-workspace-state.e2e.test.ts](<../../apps/cli-e2e/src/help-ignores-workspace-state.e2e.test.ts>)
+- [Additional binary checks in binary-smoke.e2e.test.ts](<../../apps/cli-e2e/src/binary-smoke.e2e.test.ts>)
 
 ---
 

@@ -38,8 +38,8 @@ Memory checks using example (per-change).
 
 ## Verification
 
-- [Memory checks in terminal-authorization-failures-preserve-credentials.test.ts](<../../packages/supporting/registry-access/src/authentication/terminal-authorization-failures-preserve-credentials.test.ts>)
-- [Process checks in login.e2e.test.ts](<../../apps/cli-e2e/src/cli-commands/auth/login/login.e2e.test.ts>)
+- [Acceptance memory checks in terminal-authorization-failures-preserve-credentials.test.ts](<../../packages/supporting/registry-access/src/authentication/terminal-authorization-failures-preserve-credentials.test.ts>)
+- [Additional process checks in login.e2e.test.ts](<../../apps/cli-e2e/src/cli-commands/auth/login/login.e2e.test.ts>)
 
 ---
 

@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_operation-proposals-survive-settlement
 verification:
-  - name: "Memory checks in operation-proposals-survive-settlement.test.ts"
+  - name: "Acceptance memory checks in operation-proposals-survive-settlement.test.ts"
     source: ../../../apps/cli/src/operation-proposals-survive-settlement.test.ts
-  - name: "Process checks in root-uninstall.e2e.test.ts"
+  - name: "Additional process checks in root-uninstall.e2e.test.ts"
     source: ../../../apps/cli-e2e/src/root-uninstall.e2e.test.ts
 ---
 

@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_knowledge_concepts_query_uses-one-text-and-filter-route
 verification:
-  - name: "Memory checks in query-is-the-discovery-route.test.ts"
+  - name: "Acceptance memory checks in query-is-the-discovery-route.test.ts"
     source: ../../../../../../apps/cli/src/root/knowledge/concepts/query-is-the-discovery-route.test.ts
-  - name: "Process checks in knowledge.e2e.test.ts"
+  - name: "Additional process checks in knowledge.e2e.test.ts"
     source: ../../../../../../apps/cli-e2e/src/knowledge.e2e.test.ts
 ---
 

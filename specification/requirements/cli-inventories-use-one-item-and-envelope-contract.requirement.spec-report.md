@@ -38,8 +38,8 @@ A Skill installed from a controlled Registry is visible through overlapping nati
 
 ## Verification
 
-- [Platform checks in inventories-use-one-item-and-envelope-contract.test.ts](<../../packages/core/workspace-features/src/inspection/inventories-use-one-item-and-envelope-contract.test.ts>)
-- [Process checks in logical-agent-inventory.e2e.test.ts](<../../apps/cli-e2e/src/logical-agent-inventory.e2e.test.ts>)
+- [Acceptance platform checks in inventories-use-one-item-and-envelope-contract.test.ts](<../../packages/core/workspace-features/src/inspection/inventories-use-one-item-and-envelope-contract.test.ts>)
+- [Additional process checks in logical-agent-inventory.e2e.test.ts](<../../apps/cli-e2e/src/logical-agent-inventory.e2e.test.ts>)
 
 ---
 

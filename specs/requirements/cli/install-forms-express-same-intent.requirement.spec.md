@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_install-forms-express-same-intent
 verification:
-  - name: "Platform checks in install-forms-express-same-intent.test.ts"
+  - name: "Acceptance platform checks in install-forms-express-same-intent.test.ts"
     source: ../../../packages/core/workspace-features/src/lifecycle/install/install-forms-express-same-intent.test.ts
-  - name: "Process checks in workspace-authoring-observations.e2e.test.ts"
+  - name: "Additional process checks in workspace-authoring-observations.e2e.test.ts"
     source: ../../../apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts
 ---
 

@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_installed-state-stays-in-selected-scope
 verification:
-  - name: "Process checks in installed-state-stays-in-selected-scope.e2e.test.ts"
+  - name: "Acceptance process checks in installed-state-stays-in-selected-scope.e2e.test.ts"
     source: ../../../apps/cli-e2e/src/installed-state-stays-in-selected-scope.e2e.test.ts
-  - name: "Process checks in scope-consistency.e2e.test.ts"
+  - name: "Additional process checks in scope-consistency.e2e.test.ts"
     source: ../../../apps/cli-e2e/src/scope-consistency.e2e.test.ts
 ---
 

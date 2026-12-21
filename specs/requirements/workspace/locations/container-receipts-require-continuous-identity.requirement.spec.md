@@ -2,9 +2,9 @@
 type: requirement-spec
 id: workspace_locations_container-receipts-require-continuous-identity
 verification:
-  - name: "Platform checks in container-receipts-require-continuous-identity.test.ts"
+  - name: "Acceptance platform checks in container-receipts-require-continuous-identity.test.ts"
     source: ../../../../packages/core/workspace-kernel/src/locations/container-receipts-require-continuous-identity.test.ts
-  - name: "Process checks in native-round-trip.e2e.test.ts"
+  - name: "Additional process checks in native-round-trip.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/native-round-trip.e2e.test.ts
 ---
 

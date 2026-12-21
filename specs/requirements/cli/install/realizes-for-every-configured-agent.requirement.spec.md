@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_install_realizes-for-every-configured-agent
 verification:
-  - name: "Platform checks in realizes-for-every-configured-agent.test.ts"
+  - name: "Acceptance platform checks in realizes-for-every-configured-agent.test.ts"
     source: ../../../../packages/core/workspace-features/src/lifecycle/install/realizes-for-every-configured-agent.test.ts
-  - name: "Process checks in root-install.e2e.test.ts"
+  - name: "Additional process checks in root-install.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/root-install.e2e.test.ts
 ---
 

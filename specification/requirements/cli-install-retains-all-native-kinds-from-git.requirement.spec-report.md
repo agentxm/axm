@@ -41,8 +41,8 @@ Compiled installation records two packages from a real Git repository. Preview a
 
 ## Verification
 
-- [Platform checks in retains-all-native-kinds-from-git.test.ts](<../../packages/core/workspace-features/src/lifecycle/install/retains-all-native-kinds-from-git.test.ts>)
-- [Process checks in update-source-selection.e2e.test.ts](<../../apps/cli-e2e/src/update-source-selection.e2e.test.ts>)
+- [Acceptance platform checks in retains-all-native-kinds-from-git.test.ts](<../../packages/core/workspace-features/src/lifecycle/install/retains-all-native-kinds-from-git.test.ts>)
+- [Additional process checks in update-source-selection.e2e.test.ts](<../../apps/cli-e2e/src/update-source-selection.e2e.test.ts>)
 
 ---
 

@@ -14,6 +14,7 @@ export default defineConfig({
       "markdown-command-references.test.ts",
       "documentation-requirement-citations.test.ts",
       "cli-quality-targets.test.ts",
+      "acceptance-time.test.ts",
     ],
     testTimeout: 20000,
   },

@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_token_list_reports-token-inventory
 verification:
-  - name: "Memory checks in token-list-reports-token-inventory.test.ts"
+  - name: "Acceptance memory checks in token-list-reports-token-inventory.test.ts"
     source: ../../../../../apps/cli/src/root/auth/token-list-reports-token-inventory.test.ts
-  - name: "Process checks in workspace-auth-observations.e2e.test.ts"
+  - name: "Additional process checks in workspace-auth-observations.e2e.test.ts"
     source: ../../../../../apps/cli-e2e/src/workspace-auth-observations.e2e.test.ts
 ---
 

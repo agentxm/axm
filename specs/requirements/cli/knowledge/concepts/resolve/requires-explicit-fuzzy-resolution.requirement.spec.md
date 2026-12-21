@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_knowledge_concepts_resolve_requires-explicit-fuzzy-resolution
 verification:
-  - name: "Platform checks in requires-explicit-fuzzy-resolution.test.ts"
+  - name: "Acceptance platform checks in requires-explicit-fuzzy-resolution.test.ts"
     source: ../../../../../../packages/core/workspace-features/src/knowledge-query/graph/requires-explicit-fuzzy-resolution.test.ts
-  - name: "Process checks in knowledge.e2e.test.ts"
+  - name: "Additional process checks in knowledge.e2e.test.ts"
     source: ../../../../../../apps/cli-e2e/src/knowledge.e2e.test.ts
 ---
 

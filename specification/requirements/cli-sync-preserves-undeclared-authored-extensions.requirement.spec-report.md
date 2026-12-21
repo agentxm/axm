@@ -42,8 +42,8 @@ Production reconciliation reads native workspace state and realizes files and li
 
 ## Verification
 
-- [Platform checks in preserves-undeclared-authored-extensions.test.ts](<../../packages/core/workspace-features/src/sync/preserves-undeclared-authored-extensions.test.ts>)
-- [Process checks in leftover-installed-extensions.e2e.test.ts](<../../apps/cli-e2e/src/leftover-installed-extensions.e2e.test.ts>)
+- [Acceptance platform checks in preserves-undeclared-authored-extensions.test.ts](<../../packages/core/workspace-features/src/sync/preserves-undeclared-authored-extensions.test.ts>)
+- [Additional process checks in leftover-installed-extensions.e2e.test.ts](<../../apps/cli-e2e/src/leftover-installed-extensions.e2e.test.ts>)
 
 ---
 

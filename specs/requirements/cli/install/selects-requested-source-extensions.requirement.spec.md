@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_install_selects-requested-source-extensions
 verification:
-  - name: "Platform checks in selects-requested-source-extensions.test.ts"
+  - name: "Acceptance platform checks in selects-requested-source-extensions.test.ts"
     source: ../../../../packages/core/workspace-features/src/lifecycle/install/selects-requested-source-extensions.test.ts
-  - name: "Process checks in workspace-authoring-observations.e2e.test.ts"
+  - name: "Additional process checks in workspace-authoring-observations.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts
 ---
 

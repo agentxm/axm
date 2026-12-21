@@ -46,9 +46,9 @@ Signal delivery, atomic replacement, and lock reclamation are process and filesy
 
 ## Verification
 
-- [Process checks in interruption-preserves-authority-and-reports-recovery.e2e.test.ts](<../../apps/cli-e2e/src/interruption-preserves-authority-and-reports-recovery.e2e.test.ts>)
-- [Process checks in signal-interruption.e2e.test.ts](<../../apps/cli-e2e/src/signal-interruption.e2e.test.ts>)
-- [Process checks in publication-lock-interruption.e2e.test.ts](<../../apps/cli-e2e/src/publication-lock-interruption.e2e.test.ts>)
+- [Acceptance process checks in interruption-preserves-authority-and-reports-recovery.e2e.test.ts](<../../apps/cli-e2e/src/interruption-preserves-authority-and-reports-recovery.e2e.test.ts>)
+- [Additional process checks in signal-interruption.e2e.test.ts](<../../apps/cli-e2e/src/signal-interruption.e2e.test.ts>)
+- [Additional process checks in publication-lock-interruption.e2e.test.ts](<../../apps/cli-e2e/src/publication-lock-interruption.e2e.test.ts>)
 
 ---
 

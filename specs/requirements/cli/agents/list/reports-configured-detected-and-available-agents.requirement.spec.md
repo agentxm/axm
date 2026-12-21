@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_agents_list_reports-configured-detected-and-available-agents
 verification:
-  - name: "Platform checks in reports-configured-detected-and-available-agents.test.ts"
+  - name: "Acceptance platform checks in reports-configured-detected-and-available-agents.test.ts"
     source: ../../../../../packages/core/workspace-features/src/configuration/membership/reports-configured-detected-and-available-agents.test.ts
-  - name: "Process checks in workspace-agent-selection.e2e.test.ts"
+  - name: "Additional process checks in workspace-agent-selection.e2e.test.ts"
     source: ../../../../../apps/cli-e2e/src/workspace-agent-selection.e2e.test.ts
 ---
 

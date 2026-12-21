@@ -38,8 +38,8 @@ A compiled CLI restores ten exact identities from its real warm archive cache. T
 
 ## Verification
 
-- [Process checks in rechecks-registry-exposure.test.ts](<../../packages/core/workspace-kernel/src/planning/plan/rechecks-registry-exposure.test.ts>)
-- [Process checks in warm-restore-admission.e2e.test.ts](<../../apps/cli-e2e/src/warm-restore-admission.e2e.test.ts>)
+- [Acceptance process checks in rechecks-registry-exposure.test.ts](<../../packages/core/workspace-kernel/src/planning/plan/rechecks-registry-exposure.test.ts>)
+- [Additional process checks in warm-restore-admission.e2e.test.ts](<../../apps/cli-e2e/src/warm-restore-admission.e2e.test.ts>)
 
 ---
 

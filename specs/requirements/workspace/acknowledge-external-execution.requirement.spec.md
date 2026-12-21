@@ -2,9 +2,9 @@
 type: requirement-spec
 id: workspace_acknowledge-external-execution
 verification:
-  - name: "Platform checks in acknowledges-execution-exposure.test.ts"
+  - name: "Acceptance platform checks in acknowledges-execution-exposure.test.ts"
     source: ../../../packages/core/workspace-kernel/src/planning/plan/acknowledges-execution-exposure.test.ts
-  - name: "Process checks in hooks-outcomes.e2e.test.ts"
+  - name: "Additional process checks in hooks-outcomes.e2e.test.ts"
     source: ../../../apps/cli-e2e/src/hooks-outcomes.e2e.test.ts
 ---
 

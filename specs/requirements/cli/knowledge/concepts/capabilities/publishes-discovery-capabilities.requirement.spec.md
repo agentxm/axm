@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_knowledge_concepts_capabilities_publishes-discovery-capabilities
 verification:
-  - name: "Platform checks in publishes-discovery-capabilities.test.ts"
+  - name: "Acceptance platform checks in publishes-discovery-capabilities.test.ts"
     source: ../../../../../../packages/core/workspace-features/src/knowledge-query/capabilities/publishes-discovery-capabilities.test.ts
-  - name: "Process checks in knowledge.e2e.test.ts"
+  - name: "Additional process checks in knowledge.e2e.test.ts"
     source: ../../../../../../apps/cli-e2e/src/knowledge.e2e.test.ts
 ---
 

@@ -40,8 +40,8 @@ The live authorization service observes per-origin evidence over a recording cre
 
 ## Verification
 
-- [Memory checks in credential-access-follows-work.test.ts](<../../packages/supporting/registry-access/src/adapters/credential-access-follows-work.test.ts>)
-- [Binary checks in binary-local-tracing.e2e.test.ts](<../../apps/cli-e2e/src/binary-local-tracing.e2e.test.ts>)
+- [Acceptance memory checks in credential-access-follows-work.test.ts](<../../packages/supporting/registry-access/src/adapters/credential-access-follows-work.test.ts>)
+- [Additional binary checks in binary-local-tracing.e2e.test.ts](<../../apps/cli-e2e/src/binary-local-tracing.e2e.test.ts>)
 
 ---
 

@@ -36,8 +36,8 @@ The installed CLI selects and executes one named fixture with consumer values, p
 
 ## Verification
 
-- [Memory checks in configuration.test.ts](<../../packages/core/extension-model/src/unstable/hooks/configuration.test.ts>)
-- [Process checks in workspace-hook-observations.e2e.test.ts](<../../apps/cli-e2e/src/workspace-hook-observations.e2e.test.ts>)
+- [Acceptance memory checks in configuration.test.ts](<../../packages/core/extension-model/src/unstable/hooks/configuration.test.ts>)
+- [Additional process checks in workspace-hook-observations.e2e.test.ts](<../../apps/cli-e2e/src/workspace-hook-observations.e2e.test.ts>)
 
 ---
 

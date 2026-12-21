@@ -2,9 +2,9 @@
 type: requirement-spec
 id: extensions_hooks_resolve-typed-consumer-configuration
 verification:
-  - name: "Memory checks in configuration.test.ts"
+  - name: "Acceptance memory checks in configuration.test.ts"
     source: ../../../../packages/core/extension-model/src/unstable/hooks/configuration.test.ts
-  - name: "Process checks in workspace-hook-observations.e2e.test.ts"
+  - name: "Additional process checks in workspace-hook-observations.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/workspace-hook-observations.e2e.test.ts
 ---
 

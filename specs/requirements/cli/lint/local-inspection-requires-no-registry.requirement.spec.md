@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_lint_local-inspection-requires-no-registry
 verification:
-  - name: "Platform checks in local-inspection-requires-no-registry.test.ts"
+  - name: "Acceptance platform checks in local-inspection-requires-no-registry.test.ts"
     source: ../../../../packages/core/workspace-features/src/linting/catalog/workspace/local-inspection-requires-no-registry.test.ts
-  - name: "Process checks in local-inspection-without-registry.e2e.test.ts"
+  - name: "Additional process checks in local-inspection-without-registry.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/local-inspection-without-registry.e2e.test.ts
 ---
 

@@ -38,8 +38,8 @@ The finding's fact fields are fields of the feature's own machine document; the 
 
 ## Verification
 
-- [Platform checks in findings-name-the-violated-invariant.test.ts](<../../packages/core/workspace-features/src/linting/document/findings-name-the-violated-invariant.test.ts>)
-- [Process checks in lint.e2e.test.ts](<../../apps/cli-e2e/src/lint.e2e.test.ts>)
+- [Acceptance platform checks in findings-name-the-violated-invariant.test.ts](<../../packages/core/workspace-features/src/linting/document/findings-name-the-violated-invariant.test.ts>)
+- [Additional process checks in lint.e2e.test.ts](<../../apps/cli-e2e/src/lint.e2e.test.ts>)
 
 ---
 

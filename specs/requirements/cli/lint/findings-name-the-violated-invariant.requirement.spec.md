@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_lint_findings-name-the-violated-invariant
 verification:
-  - name: "Platform checks in findings-name-the-violated-invariant.test.ts"
+  - name: "Acceptance platform checks in findings-name-the-violated-invariant.test.ts"
     source: ../../../../packages/core/workspace-features/src/linting/document/findings-name-the-violated-invariant.test.ts
-  - name: "Process checks in lint.e2e.test.ts"
+  - name: "Additional process checks in lint.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/lint.e2e.test.ts
 ---
 

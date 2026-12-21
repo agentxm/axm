@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_uninstall_is-idempotent
 verification:
-  - name: "Platform checks in is-idempotent.test.ts"
+  - name: "Acceptance platform checks in is-idempotent.test.ts"
     source: ../../../../packages/core/workspace-features/src/lifecycle/uninstall/is-idempotent.test.ts
-  - name: "Process checks in root-uninstall.e2e.test.ts"
+  - name: "Additional process checks in root-uninstall.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/root-uninstall.e2e.test.ts
 ---
 

@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_update_selects-configured-sources
 verification:
-  - name: "Platform checks in selector.test.ts"
+  - name: "Acceptance platform checks in selector.test.ts"
     source: ../../../../packages/core/workspace-features/src/lifecycle/update/selector.test.ts
-  - name: "Process checks in update-source-selection.e2e.test.ts"
+  - name: "Additional process checks in update-source-selection.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/update-source-selection.e2e.test.ts
 ---
 

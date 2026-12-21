@@ -38,8 +38,8 @@ Separate file publications and receipt reads expose exact lockfile bytes and phy
 
 ## Verification
 
-- [Platform checks in withdraws-new-resolutions-exactly.test.ts](<../../packages/core/workspace-kernel/src/workspace-state/desired/lockfile/withdraws-new-resolutions-exactly.test.ts>)
-- [Process checks in native-round-trip.e2e.test.ts](<../../apps/cli-e2e/src/native-round-trip.e2e.test.ts>)
+- [Acceptance platform checks in withdraws-new-resolutions-exactly.test.ts](<../../packages/core/workspace-kernel/src/workspace-state/desired/lockfile/withdraws-new-resolutions-exactly.test.ts>)
+- [Additional process checks in native-round-trip.e2e.test.ts](<../../apps/cli-e2e/src/native-round-trip.e2e.test.ts>)
 
 ---
 

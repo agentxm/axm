@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_instructions_enable_preview-is-pure
 verification:
-  - name: "Platform checks in enable-preview-is-pure.test.ts"
+  - name: "Acceptance platform checks in enable-preview-is-pure.test.ts"
     source: ../../../../../packages/core/workspace-features/src/configuration/instructions/enable-preview-is-pure.test.ts
-  - name: "Process checks in instructions-file-options.e2e.test.ts"
+  - name: "Additional process checks in instructions-file-options.e2e.test.ts"
     source: ../../../../../apps/cli-e2e/src/instructions-file-options.e2e.test.ts
 ---
 

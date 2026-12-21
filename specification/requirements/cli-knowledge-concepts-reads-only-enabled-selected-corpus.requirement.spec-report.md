@@ -47,8 +47,8 @@ This evidence observes the selection rule in a project workspace only. Which wor
 
 ## Verification
 
-- [Platform checks in reads-only-enabled-selected-corpus.test.ts](<../../packages/core/workspace-features/src/knowledge-query/corpus/reads-only-enabled-selected-corpus.test.ts>)
-- [Process checks in knowledge.e2e.test.ts](<../../apps/cli-e2e/src/knowledge.e2e.test.ts>)
+- [Acceptance platform checks in reads-only-enabled-selected-corpus.test.ts](<../../packages/core/workspace-features/src/knowledge-query/corpus/reads-only-enabled-selected-corpus.test.ts>)
+- [Additional process checks in knowledge.e2e.test.ts](<../../apps/cli-e2e/src/knowledge.e2e.test.ts>)
 
 ---
 

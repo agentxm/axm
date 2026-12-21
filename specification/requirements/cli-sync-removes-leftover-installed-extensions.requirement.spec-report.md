@@ -44,8 +44,8 @@ Production reconciliation reads native workspace state and realizes files and li
 
 ## Verification
 
-- [Platform checks in removes-leftover-installed-extensions.test.ts](<../../packages/core/workspace-features/src/sync/removes-leftover-installed-extensions.test.ts>)
-- [Process checks in leftover-installed-extensions.e2e.test.ts](<../../apps/cli-e2e/src/leftover-installed-extensions.e2e.test.ts>)
+- [Acceptance platform checks in removes-leftover-installed-extensions.test.ts](<../../packages/core/workspace-features/src/sync/removes-leftover-installed-extensions.test.ts>)
+- [Additional process checks in leftover-installed-extensions.e2e.test.ts](<../../apps/cli-e2e/src/leftover-installed-extensions.e2e.test.ts>)
 
 ---
 

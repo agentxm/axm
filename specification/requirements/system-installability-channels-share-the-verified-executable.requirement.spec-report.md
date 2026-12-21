@@ -42,9 +42,9 @@ The package selectors, dependency ordering and producer records are checked agai
 
 ## Verification
 
-- [Repository checks in channels-share-the-verified-executable.test.ts](<../../scripts/channels-share-the-verified-executable.test.ts>)
-- [Binary checks in binary-launcher.e2e.test.ts](<../../apps/cli-e2e/src/binary-launcher.e2e.test.ts>)
-- [Installed checks in install-verification.e2e.test.ts](<../../apps/cli-e2e/src/install-verification.e2e.test.ts>)
+- [Acceptance repository checks in channels-share-the-verified-executable.test.ts](<../../scripts/channels-share-the-verified-executable.test.ts>)
+- [Additional binary checks in binary-launcher.e2e.test.ts](<../../apps/cli-e2e/src/binary-launcher.e2e.test.ts>)
+- [Additional installed checks in install-verification.e2e.test.ts](<../../apps/cli-e2e/src/install-verification.e2e.test.ts>)
 
 ## Related specifications
 

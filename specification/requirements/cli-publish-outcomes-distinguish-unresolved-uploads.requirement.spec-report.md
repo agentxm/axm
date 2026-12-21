@@ -45,8 +45,8 @@ How the unresolved run reads to a person — the rendered lines that name each c
 
 ## Verification
 
-- [Platform checks in outcomes-distinguish-unresolved-uploads.test.ts](<../../packages/core/workspace-features/src/publishing/settlement/outcomes-distinguish-unresolved-uploads.test.ts>)
-- [Process checks in publication-timeout.e2e.test.ts](<../../apps/cli-e2e/src/publication-timeout.e2e.test.ts>)
+- [Acceptance platform checks in outcomes-distinguish-unresolved-uploads.test.ts](<../../packages/core/workspace-features/src/publishing/settlement/outcomes-distinguish-unresolved-uploads.test.ts>)
+- [Additional process checks in publication-timeout.e2e.test.ts](<../../apps/cli-e2e/src/publication-timeout.e2e.test.ts>)
 
 ---
 

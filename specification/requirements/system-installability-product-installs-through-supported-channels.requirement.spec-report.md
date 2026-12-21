@@ -44,8 +44,8 @@ Must a direct native installer preserve an existing working executable when down
 
 ## Verification
 
-- [Process checks in product-installs-through-supported-channels.e2e.test.ts](<../../apps/cli-e2e/src/installers/product-installs-through-supported-channels.e2e.test.ts>)
-- [Installed checks in install-verification.e2e.test.ts](<../../apps/cli-e2e/src/install-verification.e2e.test.ts>)
+- [Acceptance process checks in product-installs-through-supported-channels.e2e.test.ts](<../../apps/cli-e2e/src/installers/product-installs-through-supported-channels.e2e.test.ts>)
+- [Additional installed checks in install-verification.e2e.test.ts](<../../apps/cli-e2e/src/install-verification.e2e.test.ts>)
 
 ## Related specifications
 

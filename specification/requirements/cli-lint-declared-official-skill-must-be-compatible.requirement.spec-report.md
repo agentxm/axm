@@ -43,8 +43,8 @@ Each state is a declaration plus a canonical package on a real workspace directo
 
 ## Verification
 
-- [Platform checks in declared-official-skill-must-be-compatible.test.ts](<../../packages/core/workspace-features/src/linting/catalog/workspace/declared-official-skill-must-be-compatible.test.ts>)
-- [Process checks in startup-check-does-not-hide-findings.e2e.test.ts](<../../apps/cli-e2e/src/lint/startup-check-does-not-hide-findings.e2e.test.ts>)
+- [Acceptance platform checks in declared-official-skill-must-be-compatible.test.ts](<../../packages/core/workspace-features/src/linting/catalog/workspace/declared-official-skill-must-be-compatible.test.ts>)
+- [Additional process checks in startup-check-does-not-hide-findings.e2e.test.ts](<../../apps/cli-e2e/src/lint/startup-check-does-not-hide-findings.e2e.test.ts>)
 
 ---
 

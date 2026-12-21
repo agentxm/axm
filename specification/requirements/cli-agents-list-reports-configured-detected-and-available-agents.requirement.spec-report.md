@@ -40,8 +40,8 @@ Native agent detection, filtered answers and membership configuration are observ
 
 ## Verification
 
-- [Platform checks in reports-configured-detected-and-available-agents.test.ts](<../../packages/core/workspace-features/src/configuration/membership/reports-configured-detected-and-available-agents.test.ts>)
-- [Process checks in workspace-agent-selection.e2e.test.ts](<../../apps/cli-e2e/src/workspace-agent-selection.e2e.test.ts>)
+- [Acceptance platform checks in reports-configured-detected-and-available-agents.test.ts](<../../packages/core/workspace-features/src/configuration/membership/reports-configured-detected-and-available-agents.test.ts>)
+- [Additional process checks in workspace-agent-selection.e2e.test.ts](<../../apps/cli-e2e/src/workspace-agent-selection.e2e.test.ts>)
 
 ---
 

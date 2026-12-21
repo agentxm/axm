@@ -38,8 +38,8 @@ The built CLI verifies releases it published through its own publish command aga
 
 ## Verification
 
-- [Memory checks in verdict-requires-complete-evidence.test.ts](<../../packages/core/workspace-features/src/publishing/verification/verdict-requires-complete-evidence.test.ts>)
-- [Process checks in verify-published-releases.e2e.test.ts](<../../apps/cli-e2e/src/verify-published-releases.e2e.test.ts>)
+- [Acceptance memory checks in verdict-requires-complete-evidence.test.ts](<../../packages/core/workspace-features/src/publishing/verification/verdict-requires-complete-evidence.test.ts>)
+- [Additional process checks in verify-published-releases.e2e.test.ts](<../../apps/cli-e2e/src/verify-published-releases.e2e.test.ts>)
 
 ---
 

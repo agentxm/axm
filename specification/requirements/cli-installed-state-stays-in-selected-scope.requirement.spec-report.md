@@ -56,8 +56,8 @@ Separate built CLI invocations establish explicit and default workspace scope th
 
 ## Verification
 
-- [Process checks in installed-state-stays-in-selected-scope.e2e.test.ts](<../../apps/cli-e2e/src/installed-state-stays-in-selected-scope.e2e.test.ts>)
-- [Process checks in scope-consistency.e2e.test.ts](<../../apps/cli-e2e/src/scope-consistency.e2e.test.ts>)
+- [Acceptance process checks in installed-state-stays-in-selected-scope.e2e.test.ts](<../../apps/cli-e2e/src/installed-state-stays-in-selected-scope.e2e.test.ts>)
+- [Additional process checks in scope-consistency.e2e.test.ts](<../../apps/cli-e2e/src/scope-consistency.e2e.test.ts>)
 
 ---
 

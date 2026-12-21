@@ -2,9 +2,9 @@
 type: requirement-spec
 id: system_installability_native-installers-probe-without-telemetry
 verification:
-  - name: "Process checks in native-installers-probe-without-telemetry.e2e.test.ts"
+  - name: "Acceptance process checks in native-installers-probe-without-telemetry.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/installers/native-installers-probe-without-telemetry.e2e.test.ts
-  - name: "Process checks in installer-probe.windows.e2e.test.ts"
+  - name: "Additional process checks in installer-probe.windows.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/windows/installer-probe.windows.e2e.test.ts
 ---
 

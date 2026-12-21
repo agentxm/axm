@@ -43,8 +43,8 @@ Production publishing reads authored packages from a native temporary workspace 
 
 ## Verification
 
-- [Platform checks in requires-explicit-acceptance-for-non-head-source.test.ts](<../../packages/core/workspace-features/src/publishing/source-state/requires-explicit-acceptance-for-non-head-source.test.ts>)
-- [Process checks in skills.e2e.test.ts](<../../apps/cli-e2e/src/skills.e2e.test.ts>)
+- [Acceptance platform checks in requires-explicit-acceptance-for-non-head-source.test.ts](<../../packages/core/workspace-features/src/publishing/source-state/requires-explicit-acceptance-for-non-head-source.test.ts>)
+- [Additional process checks in skills.e2e.test.ts](<../../apps/cli-e2e/src/skills.e2e.test.ts>)
 
 ---
 

@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_credentials_native-keychain-packaging
 verification:
-  - name: "Platform checks in credential-store-native.test.ts"
+  - name: "Acceptance platform checks in credential-store-native.test.ts"
     source: ../../../../packages/supporting/registry-access/src/credentials/credential-store-native.test.ts
-  - name: "Binary checks in binary-keychain.e2e.test.ts"
+  - name: "Additional binary checks in binary-keychain.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/binary-keychain.e2e.test.ts
 ---
 

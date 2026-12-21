@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_login_new-account-opens-account-creation
 verification:
-  - name: "Platform checks in new-account-opens-account-creation.test.ts"
+  - name: "Acceptance platform checks in new-account-opens-account-creation.test.ts"
     source: ../../../../packages/supporting/registry-access/src/authentication/new-account-opens-account-creation.test.ts
-  - name: "Process checks in workspace-auth-observations.e2e.test.ts"
+  - name: "Additional process checks in workspace-auth-observations.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/workspace-auth-observations.e2e.test.ts
 ---
 

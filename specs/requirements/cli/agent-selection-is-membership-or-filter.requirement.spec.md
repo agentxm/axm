@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_agent-selection-is-membership-or-filter
 verification:
-  - name: "Memory checks in agent-selection-is-membership-or-filter.test.ts"
+  - name: "Acceptance memory checks in agent-selection-is-membership-or-filter.test.ts"
     source: ../../../apps/cli/src/cli-flags/agent-selection-is-membership-or-filter.test.ts
-  - name: "Process checks in typed-inspection-agent-filters.e2e.test.ts"
+  - name: "Additional process checks in typed-inspection-agent-filters.e2e.test.ts"
     source: ../../../apps/cli-e2e/src/typed-inspection-agent-filters.e2e.test.ts
 ---
 

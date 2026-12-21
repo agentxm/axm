@@ -42,8 +42,8 @@ Production configuration and reconciliation share a native temporary workspace; 
 
 ## Verification
 
-- [Platform checks in inline-lifecycle-is-idempotent.test.ts](<../../packages/core/workspace-features/src/configuration/inline-mcp/inline-lifecycle-is-idempotent.test.ts>)
-- [Process checks in command.e2e.test.ts](<../../apps/cli-e2e/src/command.e2e.test.ts>)
+- [Acceptance platform checks in inline-lifecycle-is-idempotent.test.ts](<../../packages/core/workspace-features/src/configuration/inline-mcp/inline-lifecycle-is-idempotent.test.ts>)
+- [Additional process checks in command.e2e.test.ts](<../../apps/cli-e2e/src/command.e2e.test.ts>)
 
 ---
 

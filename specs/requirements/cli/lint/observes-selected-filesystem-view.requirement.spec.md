@@ -2,11 +2,11 @@
 type: requirement-spec
 id: cli_lint_observes-selected-filesystem-view
 verification:
-  - name: "Process checks in observes-selected-filesystem-view.test.ts"
+  - name: "Acceptance process checks in observes-selected-filesystem-view.test.ts"
     source: ../../../../packages/core/workspace-features/src/linting/run/observes-selected-filesystem-view.test.ts
-  - name: "Process checks in lint.e2e.test.ts"
+  - name: "Additional process checks in lint.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/lint.e2e.test.ts
-  - name: "Platform checks in workspace-mutation.windows.e2e.test.ts"
+  - name: "Additional platform checks in workspace-mutation.windows.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/windows/workspace-mutation.windows.e2e.test.ts
 ---
 

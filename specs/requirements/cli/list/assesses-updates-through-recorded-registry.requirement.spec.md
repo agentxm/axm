@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_list_assesses-updates-through-recorded-registry
 verification:
-  - name: "Platform checks in assesses-updates-through-recorded-registry.test.ts"
+  - name: "Acceptance platform checks in assesses-updates-through-recorded-registry.test.ts"
     source: ../../../../packages/core/workspace-features/src/inspection/extension-list/assesses-updates-through-recorded-registry.test.ts
-  - name: "Process checks in http-registry.e2e.test.ts"
+  - name: "Additional process checks in http-registry.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/http-registry.e2e.test.ts
 ---
 

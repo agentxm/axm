@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_mcps_credentials-remain-host-owned
 verification:
-  - name: "Memory checks in credentials-remain-host-owned.test.ts"
+  - name: "Acceptance memory checks in credentials-remain-host-owned.test.ts"
     source: ../../../../packages/core/workspace-kernel/src/agent-adapters/mcps/credentials-remain-host-owned.test.ts
-  - name: "Process checks in workspace-mcp-observations.e2e.test.ts"
+  - name: "Additional process checks in workspace-mcp-observations.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/workspace-mcp-observations.e2e.test.ts
 ---
 

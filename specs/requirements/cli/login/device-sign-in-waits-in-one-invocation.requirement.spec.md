@@ -2,11 +2,11 @@
 type: requirement-spec
 id: cli_login_device-sign-in-waits-in-one-invocation
 verification:
-  - name: "Memory checks in device-sign-in-waits-in-one-invocation.test.ts"
+  - name: "Acceptance memory checks in device-sign-in-waits-in-one-invocation.test.ts"
     source: ../../../../packages/supporting/registry-access/src/authentication/device-sign-in-waits-in-one-invocation.test.ts
-  - name: "Process checks in workspace-auth-observations.e2e.test.ts"
+  - name: "Additional process checks in workspace-auth-observations.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/workspace-auth-observations.e2e.test.ts
-  - name: "Process checks in login.e2e.test.ts"
+  - name: "Additional process checks in login.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/cli-commands/auth/login/login.e2e.test.ts
 ---
 

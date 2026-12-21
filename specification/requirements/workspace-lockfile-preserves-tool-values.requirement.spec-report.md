@@ -38,8 +38,8 @@ Actual locked filesystem writes establish preservation and refusal without repla
 
 ## Verification
 
-- [Platform checks in preserves-tool-values.test.ts](<../../packages/core/workspace-kernel/src/workspace-state/desired/lockfile/preserves-tool-values.test.ts>)
-- [Process checks in workspace-lockfile-rejections.e2e.test.ts](<../../apps/cli-e2e/src/workspace-lockfile-rejections.e2e.test.ts>)
+- [Acceptance platform checks in preserves-tool-values.test.ts](<../../packages/core/workspace-kernel/src/workspace-state/desired/lockfile/preserves-tool-values.test.ts>)
+- [Additional process checks in workspace-lockfile-rejections.e2e.test.ts](<../../apps/cli-e2e/src/workspace-lockfile-rejections.e2e.test.ts>)
 
 ---
 

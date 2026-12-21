@@ -44,8 +44,8 @@ The public grammar creates packages on disk, selects exact candidates in two-pac
 
 ## Verification
 
-- [Platform checks in refuses-ambiguous-or-conflicting-extensions.test.ts](<../../packages/core/workspace-features/src/authoring/fork/refuses-ambiguous-or-conflicting-extensions.test.ts>)
-- [Process checks in workspace-authoring-observations.e2e.test.ts](<../../apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts>)
+- [Acceptance platform checks in refuses-ambiguous-or-conflicting-extensions.test.ts](<../../packages/core/workspace-features/src/authoring/fork/refuses-ambiguous-or-conflicting-extensions.test.ts>)
+- [Additional process checks in workspace-authoring-observations.e2e.test.ts](<../../apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts>)
 
 ---
 

@@ -44,10 +44,10 @@ Production acquisition, state capture and settlement share a native temporary wo
 
 ## Verification
 
-- [Platform checks in removes-direct-route-and-recomputes-reachability.test.ts](<../../packages/core/workspace-features/src/lifecycle/uninstall/removes-direct-route-and-recomputes-reachability.test.ts>)
-- [Process checks in activation-lifecycle.e2e.test.ts](<../../apps/cli-e2e/src/activation-lifecycle.e2e.test.ts>)
-- [Process checks in root-uninstall.e2e.test.ts](<../../apps/cli-e2e/src/root-uninstall.e2e.test.ts>)
-- [Process checks in root-install.e2e.test.ts](<../../apps/cli-e2e/src/root-install.e2e.test.ts>)
+- [Acceptance platform checks in removes-direct-route-and-recomputes-reachability.test.ts](<../../packages/core/workspace-features/src/lifecycle/uninstall/removes-direct-route-and-recomputes-reachability.test.ts>)
+- [Additional process checks in activation-lifecycle.e2e.test.ts](<../../apps/cli-e2e/src/activation-lifecycle.e2e.test.ts>)
+- [Additional process checks in root-uninstall.e2e.test.ts](<../../apps/cli-e2e/src/root-uninstall.e2e.test.ts>)
+- [Additional process checks in root-install.e2e.test.ts](<../../apps/cli-e2e/src/root-install.e2e.test.ts>)
 
 ---
 

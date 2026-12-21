@@ -2,13 +2,13 @@
 type: requirement-spec
 id: cli_invalid-workspace-state-gates-operations
 verification:
-  - name: "Platform checks in invalid-workspace-state-gates-operations.test.ts"
+  - name: "Acceptance platform checks in invalid-workspace-state-gates-operations.test.ts"
     source: ../../../packages/core/workspace-kernel/src/reconciliation/invalid-workspace-state-gates-operations.test.ts
-  - name: "Process checks in skills.e2e.test.ts"
+  - name: "Additional process checks in skills.e2e.test.ts"
     source: ../../../apps/cli-e2e/src/skills.e2e.test.ts
-  - name: "Process checks in workspace-lockfile-rejections.e2e.test.ts"
+  - name: "Additional process checks in workspace-lockfile-rejections.e2e.test.ts"
     source: ../../../apps/cli-e2e/src/workspace-lockfile-rejections.e2e.test.ts
-  - name: "Process checks in workspace-settings-validity.e2e.test.ts"
+  - name: "Additional process checks in workspace-settings-validity.e2e.test.ts"
     source: ../../../apps/cli-e2e/src/workspace-settings-validity.e2e.test.ts
 ---
 

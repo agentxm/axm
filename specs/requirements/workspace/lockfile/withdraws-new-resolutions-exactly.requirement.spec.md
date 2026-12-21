@@ -2,9 +2,9 @@
 type: requirement-spec
 id: workspace_lockfile_withdraws-new-resolutions-exactly
 verification:
-  - name: "Platform checks in withdraws-new-resolutions-exactly.test.ts"
+  - name: "Acceptance platform checks in withdraws-new-resolutions-exactly.test.ts"
     source: ../../../../packages/core/workspace-kernel/src/workspace-state/desired/lockfile/withdraws-new-resolutions-exactly.test.ts
-  - name: "Process checks in native-round-trip.e2e.test.ts"
+  - name: "Additional process checks in native-round-trip.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/native-round-trip.e2e.test.ts
 ---
 

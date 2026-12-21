@@ -37,8 +37,8 @@ The built CLI verifies releases it published through its own publish command aga
 
 ## Verification
 
-- [Memory checks in selection-is-exact-and-explicit.test.ts](<../../apps/cli/src/root/verify/selection-is-exact-and-explicit.test.ts>)
-- [Process checks in verify-published-releases.e2e.test.ts](<../../apps/cli-e2e/src/verify-published-releases.e2e.test.ts>)
+- [Acceptance memory checks in selection-is-exact-and-explicit.test.ts](<../../apps/cli/src/root/verify/selection-is-exact-and-explicit.test.ts>)
+- [Additional process checks in verify-published-releases.e2e.test.ts](<../../apps/cli-e2e/src/verify-published-releases.e2e.test.ts>)
 
 ---
 

@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_knowledge_concepts_related_traverses-authored-links
 verification:
-  - name: "Platform checks in traverses-authored-links.test.ts"
+  - name: "Acceptance platform checks in traverses-authored-links.test.ts"
     source: ../../../../../../packages/core/workspace-features/src/knowledge-query/graph/traverses-authored-links.test.ts
-  - name: "Process checks in knowledge.e2e.test.ts"
+  - name: "Additional process checks in knowledge.e2e.test.ts"
     source: ../../../../../../apps/cli-e2e/src/knowledge.e2e.test.ts
 ---
 

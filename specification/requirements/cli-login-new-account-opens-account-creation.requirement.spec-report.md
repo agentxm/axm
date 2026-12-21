@@ -37,8 +37,8 @@ The disposable session and loopback Registry distinguish a pending authorization
 
 ## Verification
 
-- [Platform checks in new-account-opens-account-creation.test.ts](<../../packages/supporting/registry-access/src/authentication/new-account-opens-account-creation.test.ts>)
-- [Process checks in workspace-auth-observations.e2e.test.ts](<../../apps/cli-e2e/src/workspace-auth-observations.e2e.test.ts>)
+- [Acceptance platform checks in new-account-opens-account-creation.test.ts](<../../packages/supporting/registry-access/src/authentication/new-account-opens-account-creation.test.ts>)
+- [Additional process checks in workspace-auth-observations.e2e.test.ts](<../../apps/cli-e2e/src/workspace-auth-observations.e2e.test.ts>)
 
 ---
 

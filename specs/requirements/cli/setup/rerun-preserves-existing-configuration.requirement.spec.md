@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_setup_rerun-preserves-existing-configuration
 verification:
-  - name: "Platform checks in rerun-preserves-existing-configuration.test.ts"
+  - name: "Acceptance platform checks in rerun-preserves-existing-configuration.test.ts"
     source: ../../../../packages/core/workspace-features/src/configuration/setup/rerun-preserves-existing-configuration.test.ts
-  - name: "Process checks in init.e2e.test.ts"
+  - name: "Additional process checks in init.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/init.e2e.test.ts
 ---
 

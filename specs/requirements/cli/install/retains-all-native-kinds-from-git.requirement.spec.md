@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_install_retains-all-native-kinds-from-git
 verification:
-  - name: "Platform checks in retains-all-native-kinds-from-git.test.ts"
+  - name: "Acceptance platform checks in retains-all-native-kinds-from-git.test.ts"
     source: ../../../../packages/core/workspace-features/src/lifecycle/install/retains-all-native-kinds-from-git.test.ts
-  - name: "Process checks in update-source-selection.e2e.test.ts"
+  - name: "Additional process checks in update-source-selection.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/update-source-selection.e2e.test.ts
 ---
 

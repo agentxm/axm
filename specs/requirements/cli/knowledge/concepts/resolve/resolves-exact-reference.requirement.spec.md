@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_knowledge_concepts_resolve_resolves-exact-reference
 verification:
-  - name: "Platform checks in resolves-exact-reference.test.ts"
+  - name: "Acceptance platform checks in resolves-exact-reference.test.ts"
     source: ../../../../../../packages/core/workspace-features/src/knowledge-query/graph/resolves-exact-reference.test.ts
-  - name: "Process checks in knowledge.e2e.test.ts"
+  - name: "Additional process checks in knowledge.e2e.test.ts"
     source: ../../../../../../apps/cli-e2e/src/knowledge.e2e.test.ts
 ---
 

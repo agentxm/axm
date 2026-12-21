@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_machine-errors-use-declared-codes
 verification:
-  - name: "Memory checks in machine-errors-use-declared-codes.test.ts"
+  - name: "Acceptance memory checks in machine-errors-use-declared-codes.test.ts"
     source: ../../../apps/cli/src/screen/machine-errors-use-declared-codes.test.ts
-  - name: "Process checks in signal-interruption.e2e.test.ts"
+  - name: "Additional process checks in signal-interruption.e2e.test.ts"
     source: ../../../apps/cli-e2e/src/signal-interruption.e2e.test.ts
 ---
 

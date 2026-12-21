@@ -36,8 +36,8 @@ Independent readback compares desired connections with native projections. The i
 
 ## Verification
 
-- [Memory checks in selected-distribution-inputs-follow-registry-semantics.test.ts](<../../packages/core/workspace-kernel/src/agent-adapters/mcps/selected-distribution-inputs-follow-registry-semantics.test.ts>)
-- [Process checks in workspace-mcp-observations.e2e.test.ts](<../../apps/cli-e2e/src/workspace-mcp-observations.e2e.test.ts>)
+- [Acceptance memory checks in selected-distribution-inputs-follow-registry-semantics.test.ts](<../../packages/core/workspace-kernel/src/agent-adapters/mcps/selected-distribution-inputs-follow-registry-semantics.test.ts>)
+- [Additional process checks in workspace-mcp-observations.e2e.test.ts](<../../apps/cli-e2e/src/workspace-mcp-observations.e2e.test.ts>)
 
 ---
 

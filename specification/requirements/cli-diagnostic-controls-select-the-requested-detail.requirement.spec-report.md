@@ -55,8 +55,8 @@ What diagnostic selection is promised for failures before parsed command runtime
 
 ## Verification
 
-- [Memory checks in diagnostic-controls-select-the-requested-detail.test.ts](<../../apps/cli/src/cli-flags/diagnostic-controls-select-the-requested-detail.test.ts>)
-- [Process checks in diagnostic-controls-select-the-requested-detail.e2e.test.ts](<../../apps/cli-e2e/src/diagnostic-controls-select-the-requested-detail.e2e.test.ts>)
+- [Acceptance memory checks in diagnostic-controls-select-the-requested-detail.test.ts](<../../apps/cli/src/cli-flags/diagnostic-controls-select-the-requested-detail.test.ts>)
+- [Additional process checks in diagnostic-controls-select-the-requested-detail.e2e.test.ts](<../../apps/cli-e2e/src/diagnostic-controls-select-the-requested-detail.e2e.test.ts>)
 
 ---
 

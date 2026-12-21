@@ -2,13 +2,13 @@
 type: requirement-spec
 id: cli_check_selection-is-explicit
 verification:
-  - name: "Memory checks in selection-is-explicit.test.ts"
+  - name: "Acceptance memory checks in selection-is-explicit.test.ts"
     source: ../../../../apps/cli/src/root/check/selection-is-explicit.test.ts
-  - name: "Process checks in typed-workspace-paths.e2e.test.ts"
+  - name: "Additional process checks in typed-workspace-paths.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/typed-workspace-paths.e2e.test.ts
-  - name: "Process checks in workspace-hook-observations.e2e.test.ts"
+  - name: "Additional process checks in workspace-hook-observations.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/workspace-hook-observations.e2e.test.ts
-  - name: "Process checks in workspace-mcp-observations.e2e.test.ts"
+  - name: "Additional process checks in workspace-mcp-observations.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/workspace-mcp-observations.e2e.test.ts
 ---
 

@@ -37,8 +37,8 @@ The in-process CLI handler composes production workspace services over native te
 
 ## Verification
 
-- [Platform checks in machine-result-is-schema-backed.test.ts](<../../apps/cli/src/root/install/machine-result-is-schema-backed.test.ts>)
-- [Process checks in output-ux.e2e.test.ts](<../../apps/cli-e2e/src/cli-commands/skills/install/output-ux.e2e.test.ts>)
+- [Acceptance platform checks in machine-result-is-schema-backed.test.ts](<../../apps/cli/src/root/install/machine-result-is-schema-backed.test.ts>)
+- [Additional process checks in output-ux.e2e.test.ts](<../../apps/cli-e2e/src/cli-commands/skills/install/output-ux.e2e.test.ts>)
 
 ---
 

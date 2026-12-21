@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_knowledge_concepts_query_rejects-invalid-query
 verification:
-  - name: "Memory checks in rejects-invalid-query.test.ts"
+  - name: "Acceptance memory checks in rejects-invalid-query.test.ts"
     source: ../../../../../../packages/core/workspace-features/src/knowledge-query/query/rejects-invalid-query.test.ts
-  - name: "Process checks in knowledge.e2e.test.ts"
+  - name: "Additional process checks in knowledge.e2e.test.ts"
     source: ../../../../../../apps/cli-e2e/src/knowledge.e2e.test.ts
 ---
 

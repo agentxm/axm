@@ -41,9 +41,9 @@ The official-skill provider probes real cached archive bytes through the product
 
 ## Verification
 
-- [Platform checks in cached-archives-require-current-authorization.test.ts](<../../packages/supporting/registry-client/src/cached-archives-require-current-authorization.test.ts>)
-- [Process checks in published-hook-access.e2e.test.ts](<../../apps/cli-e2e/src/published-hook-access.e2e.test.ts>)
-- [Platform checks in official-skill-cache-access.test.ts](<../../packages/core/workspace-kernel/src/sources/providers/registry/official-skill-cache-access.test.ts>)
+- [Acceptance platform checks in cached-archives-require-current-authorization.test.ts](<../../packages/supporting/registry-client/src/cached-archives-require-current-authorization.test.ts>)
+- [Additional process checks in published-hook-access.e2e.test.ts](<../../apps/cli-e2e/src/published-hook-access.e2e.test.ts>)
+- [Additional platform checks in official-skill-cache-access.test.ts](<../../packages/core/workspace-kernel/src/sources/providers/registry/official-skill-cache-access.test.ts>)
 
 ---
 

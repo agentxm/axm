@@ -40,8 +40,8 @@ The selected loopback Registry records the exact body, method and revision for e
 
 ## Verification
 
-- [Memory checks in archives-at-the-observed-revision.test.ts](<../../packages/core/workspace-features/src/publishing/archival/archives-at-the-observed-revision.test.ts>)
-- [Process checks in workspace-registry-observations.e2e.test.ts](<../../apps/cli-e2e/src/workspace-registry-observations.e2e.test.ts>)
+- [Acceptance memory checks in archives-at-the-observed-revision.test.ts](<../../packages/core/workspace-features/src/publishing/archival/archives-at-the-observed-revision.test.ts>)
+- [Additional process checks in workspace-registry-observations.e2e.test.ts](<../../apps/cli-e2e/src/workspace-registry-observations.e2e.test.ts>)
 
 ---
 

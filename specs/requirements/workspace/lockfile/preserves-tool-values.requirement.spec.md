@@ -2,9 +2,9 @@
 type: requirement-spec
 id: workspace_lockfile_preserves-tool-values
 verification:
-  - name: "Platform checks in preserves-tool-values.test.ts"
+  - name: "Acceptance platform checks in preserves-tool-values.test.ts"
     source: ../../../../packages/core/workspace-kernel/src/workspace-state/desired/lockfile/preserves-tool-values.test.ts
-  - name: "Process checks in workspace-lockfile-rejections.e2e.test.ts"
+  - name: "Additional process checks in workspace-lockfile-rejections.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/workspace-lockfile-rejections.e2e.test.ts
 ---
 

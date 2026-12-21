@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_login_reuses-pending-authorization
 verification:
-  - name: "Memory checks in reuses-pending-authorization.test.ts"
+  - name: "Acceptance memory checks in reuses-pending-authorization.test.ts"
     source: ../../../../packages/supporting/registry-access/src/authentication/reuses-pending-authorization.test.ts
-  - name: "Process checks in workspace-auth-observations.e2e.test.ts"
+  - name: "Additional process checks in workspace-auth-observations.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/workspace-auth-observations.e2e.test.ts
 ---
 

@@ -40,8 +40,8 @@ The built CLI must show the producer's path and recovery in both ordinary and ma
 
 ## Verification
 
-- [Platform checks in reports-instruction-recovery.test.ts](<../../packages/core/workspace-features/src/lifecycle/update/reports-instruction-recovery.test.ts>)
-- [Process checks in pack-instruction-recovery.e2e.test.ts](<../../apps/cli-e2e/src/pack-instruction-recovery.e2e.test.ts>)
+- [Acceptance platform checks in reports-instruction-recovery.test.ts](<../../packages/core/workspace-features/src/lifecycle/update/reports-instruction-recovery.test.ts>)
+- [Additional process checks in pack-instruction-recovery.e2e.test.ts](<../../apps/cli-e2e/src/pack-instruction-recovery.e2e.test.ts>)
 
 ---
 

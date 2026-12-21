@@ -52,9 +52,9 @@ The selected loopback Registry records the exact body, method and revision for e
 
 ## Verification
 
-- [Platform checks in settings-select-default-registry.test.ts](<../../apps/cli/src/settings-select-default-registry.test.ts>)
-- [Process checks in registry-service-origin.e2e.test.ts](<../../apps/cli-e2e/src/registry-service-origin.e2e.test.ts>)
-- [Process checks in workspace-registry-observations.e2e.test.ts](<../../apps/cli-e2e/src/workspace-registry-observations.e2e.test.ts>)
+- [Acceptance platform checks in settings-select-default-registry.test.ts](<../../apps/cli/src/settings-select-default-registry.test.ts>)
+- [Additional process checks in registry-service-origin.e2e.test.ts](<../../apps/cli-e2e/src/registry-service-origin.e2e.test.ts>)
+- [Additional process checks in workspace-registry-observations.e2e.test.ts](<../../apps/cli-e2e/src/workspace-registry-observations.e2e.test.ts>)
 
 ---
 

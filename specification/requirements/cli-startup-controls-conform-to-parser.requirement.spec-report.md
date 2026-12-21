@@ -36,8 +36,8 @@ Memory checks using contract, decision-table (per-change).
 
 ## Verification
 
-- [Memory checks in startup-controls-conform-to-parser.test.ts](<../../apps/cli/src/cli-flags/startup-controls-conform-to-parser.test.ts>)
-- [Binary checks in binary-smoke.e2e.test.ts](<../../apps/cli-e2e/src/binary-smoke.e2e.test.ts>)
+- [Acceptance memory checks in startup-controls-conform-to-parser.test.ts](<../../apps/cli/src/cli-flags/startup-controls-conform-to-parser.test.ts>)
+- [Additional binary checks in binary-smoke.e2e.test.ts](<../../apps/cli-e2e/src/binary-smoke.e2e.test.ts>)
 
 ---
 

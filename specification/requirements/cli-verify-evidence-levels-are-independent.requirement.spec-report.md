@@ -40,8 +40,8 @@ The controlled HTTP Registry decides admission and serves bytes from fixtures, s
 
 ## Verification
 
-- [Platform checks in evidence-levels-are-independent.test.ts](<../../packages/core/workspace-features/src/publishing/verification/evidence-levels-are-independent.test.ts>)
-- [Process checks in verify-published-releases.e2e.test.ts](<../../apps/cli-e2e/src/verify-published-releases.e2e.test.ts>)
+- [Acceptance platform checks in evidence-levels-are-independent.test.ts](<../../packages/core/workspace-features/src/publishing/verification/evidence-levels-are-independent.test.ts>)
+- [Additional process checks in verify-published-releases.e2e.test.ts](<../../apps/cli-e2e/src/verify-published-releases.e2e.test.ts>)
 
 ---
 

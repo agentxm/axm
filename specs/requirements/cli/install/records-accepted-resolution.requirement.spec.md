@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_install_records-accepted-resolution
 verification:
-  - name: "Platform checks in records-accepted-resolution.test.ts"
+  - name: "Acceptance platform checks in records-accepted-resolution.test.ts"
     source: ../../../../packages/core/workspace-features/src/lifecycle/install/records-accepted-resolution.test.ts
-  - name: "Process checks in root-install.e2e.test.ts"
+  - name: "Additional process checks in root-install.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/root-install.e2e.test.ts
 ---
 

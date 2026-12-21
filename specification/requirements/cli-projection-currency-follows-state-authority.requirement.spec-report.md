@@ -47,9 +47,9 @@ The direct instruction-management copy rows run beside their owner in `packages/
 
 ## Verification
 
-- [Platform checks in projection-currency-follows-state-authority.test.ts](<../../packages/core/workspace-features/src/sync/projection-currency-follows-state-authority.test.ts>)
-- [Process checks in packs.e2e.test.ts](<../../apps/cli-e2e/src/packs.e2e.test.ts>)
-- [Process checks in projection-currency.e2e.test.ts](<../../apps/cli-e2e/src/projection-currency.e2e.test.ts>)
+- [Acceptance platform checks in projection-currency-follows-state-authority.test.ts](<../../packages/core/workspace-features/src/sync/projection-currency-follows-state-authority.test.ts>)
+- [Additional process checks in packs.e2e.test.ts](<../../apps/cli-e2e/src/packs.e2e.test.ts>)
+- [Additional process checks in projection-currency.e2e.test.ts](<../../apps/cli-e2e/src/projection-currency.e2e.test.ts>)
 
 ---
 

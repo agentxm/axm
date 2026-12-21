@@ -3,11 +3,11 @@ type: requirement-spec
 id: system_installability_channels-share-the-verified-executable
 quality_attributes: [installability]
 verification:
-  - name: "Repository checks in channels-share-the-verified-executable.test.ts"
+  - name: "Acceptance repository checks in channels-share-the-verified-executable.test.ts"
     source: ../../../../scripts/channels-share-the-verified-executable.test.ts
-  - name: "Binary checks in binary-launcher.e2e.test.ts"
+  - name: "Additional binary checks in binary-launcher.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/binary-launcher.e2e.test.ts
-  - name: "Installed checks in install-verification.e2e.test.ts"
+  - name: "Additional installed checks in install-verification.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/install-verification.e2e.test.ts
 ---
 

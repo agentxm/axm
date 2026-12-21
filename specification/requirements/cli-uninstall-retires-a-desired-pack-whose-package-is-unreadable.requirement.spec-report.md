@@ -38,8 +38,8 @@ Production acquisition, state capture and settlement share a native temporary wo
 
 ## Verification
 
-- [Platform checks in retires-a-desired-pack-whose-package-is-unreadable.test.ts](<../../packages/core/workspace-features/src/lifecycle/uninstall/retires-a-desired-pack-whose-package-is-unreadable.test.ts>)
-- [Process checks in root-uninstall.e2e.test.ts](<../../apps/cli-e2e/src/root-uninstall.e2e.test.ts>)
+- [Acceptance platform checks in retires-a-desired-pack-whose-package-is-unreadable.test.ts](<../../packages/core/workspace-features/src/lifecycle/uninstall/retires-a-desired-pack-whose-package-is-unreadable.test.ts>)
+- [Additional process checks in root-uninstall.e2e.test.ts](<../../apps/cli-e2e/src/root-uninstall.e2e.test.ts>)
 
 ---
 

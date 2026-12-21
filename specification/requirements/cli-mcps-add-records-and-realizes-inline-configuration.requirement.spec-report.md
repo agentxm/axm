@@ -50,9 +50,9 @@ Independent readback compares desired connections with native projections. The i
 
 ## Verification
 
-- [Platform checks in add-records-and-realizes-inline-configuration.test.ts](<../../packages/core/workspace-features/src/configuration/inline-mcp/add-records-and-realizes-inline-configuration.test.ts>)
-- [Process checks in workspace-mcp-observations.e2e.test.ts](<../../apps/cli-e2e/src/workspace-mcp-observations.e2e.test.ts>)
-- [Process checks in command.e2e.test.ts](<../../apps/cli-e2e/src/command.e2e.test.ts>)
+- [Acceptance platform checks in add-records-and-realizes-inline-configuration.test.ts](<../../packages/core/workspace-features/src/configuration/inline-mcp/add-records-and-realizes-inline-configuration.test.ts>)
+- [Additional process checks in workspace-mcp-observations.e2e.test.ts](<../../apps/cli-e2e/src/workspace-mcp-observations.e2e.test.ts>)
+- [Additional process checks in command.e2e.test.ts](<../../apps/cli-e2e/src/command.e2e.test.ts>)
 
 ---
 

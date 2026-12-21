@@ -44,8 +44,8 @@ Only a real invocation shows a scope selector refused before the command runs an
 
 ## Verification
 
-- [Memory checks in authoring-uses-project-workspace.test.ts](<../../apps/cli/src/root/authoring-uses-project-workspace.test.ts>)
-- [Process checks in authoring-uses-project-workspace.e2e.test.ts](<../../apps/cli-e2e/src/authoring-uses-project-workspace.e2e.test.ts>)
+- [Acceptance memory checks in authoring-uses-project-workspace.test.ts](<../../apps/cli/src/root/authoring-uses-project-workspace.test.ts>)
+- [Additional process checks in authoring-uses-project-workspace.e2e.test.ts](<../../apps/cli-e2e/src/authoring-uses-project-workspace.e2e.test.ts>)
 
 ---
 

@@ -41,10 +41,10 @@ Independent readback compares desired connections with native projections. The i
 
 ## Verification
 
-- [Memory checks in selection-is-explicit.test.ts](<../../apps/cli/src/root/check/selection-is-explicit.test.ts>)
-- [Process checks in typed-workspace-paths.e2e.test.ts](<../../apps/cli-e2e/src/typed-workspace-paths.e2e.test.ts>)
-- [Process checks in workspace-hook-observations.e2e.test.ts](<../../apps/cli-e2e/src/workspace-hook-observations.e2e.test.ts>)
-- [Process checks in workspace-mcp-observations.e2e.test.ts](<../../apps/cli-e2e/src/workspace-mcp-observations.e2e.test.ts>)
+- [Acceptance memory checks in selection-is-explicit.test.ts](<../../apps/cli/src/root/check/selection-is-explicit.test.ts>)
+- [Additional process checks in typed-workspace-paths.e2e.test.ts](<../../apps/cli-e2e/src/typed-workspace-paths.e2e.test.ts>)
+- [Additional process checks in workspace-hook-observations.e2e.test.ts](<../../apps/cli-e2e/src/workspace-hook-observations.e2e.test.ts>)
+- [Additional process checks in workspace-mcp-observations.e2e.test.ts](<../../apps/cli-e2e/src/workspace-mcp-observations.e2e.test.ts>)
 
 ---
 

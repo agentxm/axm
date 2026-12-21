@@ -52,8 +52,8 @@ Production publishing reads authored packages from a native temporary workspace 
 
 ## Verification
 
-- [Platform checks in preview-is-pure.test.ts](<../../packages/core/workspace-features/src/publishing/preview-is-pure.test.ts>)
-- [Process checks in http-registry.e2e.test.ts](<../../apps/cli-e2e/src/http-registry.e2e.test.ts>)
+- [Acceptance platform checks in preview-is-pure.test.ts](<../../packages/core/workspace-features/src/publishing/preview-is-pure.test.ts>)
+- [Additional process checks in http-registry.e2e.test.ts](<../../apps/cli-e2e/src/http-registry.e2e.test.ts>)
 
 ## Related specifications
 

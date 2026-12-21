@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_hooks_test_executes-declared-fixtures
 verification:
-  - name: "Platform checks in executes-declared-fixtures.test.ts"
+  - name: "Acceptance platform checks in executes-declared-fixtures.test.ts"
     source: ../../../../../packages/core/workspace-features/src/authoring/hooks/executes-declared-fixtures.test.ts
-  - name: "Process checks in workspace-hook-observations.e2e.test.ts"
+  - name: "Additional process checks in workspace-hook-observations.e2e.test.ts"
     source: ../../../../../apps/cli-e2e/src/workspace-hook-observations.e2e.test.ts
 ---
 

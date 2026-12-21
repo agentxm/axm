@@ -3,11 +3,11 @@ type: requirement-spec
 id: cli_errors-do-not-disclose-credentials
 quality_attributes: [security]
 verification:
-  - name: "Memory checks in errors-do-not-disclose-credentials.test.ts"
+  - name: "Acceptance memory checks in errors-do-not-disclose-credentials.test.ts"
     source: ../../../apps/cli/src/app-error/errors-do-not-disclose-credentials.test.ts
-  - name: "Process checks in command.e2e.test.ts"
+  - name: "Additional process checks in command.e2e.test.ts"
     source: ../../../apps/cli-e2e/src/command.e2e.test.ts
-  - name: "Process checks in smoke.e2e.test.ts"
+  - name: "Additional process checks in smoke.e2e.test.ts"
     source: ../../../apps/cli-e2e/src/smoke.e2e.test.ts
 ---
 

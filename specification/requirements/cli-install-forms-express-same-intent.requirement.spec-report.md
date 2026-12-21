@@ -40,8 +40,8 @@ The public grammar creates packages on disk, selects exact candidates in two-pac
 
 ## Verification
 
-- [Platform checks in install-forms-express-same-intent.test.ts](<../../packages/core/workspace-features/src/lifecycle/install/install-forms-express-same-intent.test.ts>)
-- [Process checks in workspace-authoring-observations.e2e.test.ts](<../../apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts>)
+- [Acceptance platform checks in install-forms-express-same-intent.test.ts](<../../packages/core/workspace-features/src/lifecycle/install/install-forms-express-same-intent.test.ts>)
+- [Additional process checks in workspace-authoring-observations.e2e.test.ts](<../../apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts>)
 
 ---
 

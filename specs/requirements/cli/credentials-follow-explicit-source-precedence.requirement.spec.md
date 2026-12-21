@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_credentials-follow-explicit-source-precedence
 verification:
-  - name: "Platform checks in credentials-follow-explicit-source-precedence.test.ts"
+  - name: "Acceptance platform checks in credentials-follow-explicit-source-precedence.test.ts"
     source: ../../../packages/supporting/registry-access/src/credentials/credentials-follow-explicit-source-precedence.test.ts
-  - name: "Process checks in auth.e2e.test.ts"
+  - name: "Additional process checks in auth.e2e.test.ts"
     source: ../../../apps/cli-e2e/src/auth.e2e.test.ts
 ---
 

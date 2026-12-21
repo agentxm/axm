@@ -46,8 +46,8 @@ Only a real invocation shows the quiet flag spellings reaching the machine scree
 
 ## Verification
 
-- [Platform checks in quiet-preserves-machine-diagnostics.test.ts](<../../apps/cli/src/screen/quiet-preserves-machine-diagnostics.test.ts>)
-- [Process checks in quiet-machine-output.e2e.test.ts](<../../apps/cli-e2e/src/quiet-machine-output.e2e.test.ts>)
+- [Acceptance platform checks in quiet-preserves-machine-diagnostics.test.ts](<../../apps/cli/src/screen/quiet-preserves-machine-diagnostics.test.ts>)
+- [Additional process checks in quiet-machine-output.e2e.test.ts](<../../apps/cli-e2e/src/quiet-machine-output.e2e.test.ts>)
 
 ---
 

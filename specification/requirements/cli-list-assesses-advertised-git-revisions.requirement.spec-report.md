@@ -40,8 +40,8 @@ Compiled installation records two packages from a real Git repository. Preview a
 
 ## Verification
 
-- [Platform checks in assesses-advertised-git-revisions.test.ts](<../../packages/core/workspace-features/src/inspection/extension-list/assesses-advertised-git-revisions.test.ts>)
-- [Process checks in update-source-selection.e2e.test.ts](<../../apps/cli-e2e/src/update-source-selection.e2e.test.ts>)
+- [Acceptance platform checks in assesses-advertised-git-revisions.test.ts](<../../packages/core/workspace-features/src/inspection/extension-list/assesses-advertised-git-revisions.test.ts>)
+- [Additional process checks in update-source-selection.e2e.test.ts](<../../apps/cli-e2e/src/update-source-selection.e2e.test.ts>)
 
 ---
 

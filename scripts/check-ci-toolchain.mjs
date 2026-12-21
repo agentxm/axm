@@ -347,6 +347,7 @@ const documentationFiles = [
   "scripts/markdown-command-references.test.ts",
   "scripts/documentation-requirement-citations.test.ts",
   "scripts/cli-quality-targets.test.ts",
+  "scripts/acceptance-time.test.ts",
 ];
 const documentationCommand = documentationTarget?.options?.command ?? "";
 const documentationConfig = /^pnpm exec vitest run --config (\S+)$/u.exec(

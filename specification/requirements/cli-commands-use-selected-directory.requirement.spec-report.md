@@ -45,8 +45,8 @@ Should repeated or empty directory options be rejected or have an explicit selec
 
 ## Verification
 
-- [Process checks in commands-use-selected-directory.e2e.test.ts](<../../apps/cli-e2e/src/commands-use-selected-directory.e2e.test.ts>)
-- [Process checks in local-inspection.e2e.test.ts](<../../apps/cli-e2e/src/local-inspection.e2e.test.ts>)
+- [Acceptance process checks in commands-use-selected-directory.e2e.test.ts](<../../apps/cli-e2e/src/commands-use-selected-directory.e2e.test.ts>)
+- [Additional process checks in local-inspection.e2e.test.ts](<../../apps/cli-e2e/src/local-inspection.e2e.test.ts>)
 
 ---
 

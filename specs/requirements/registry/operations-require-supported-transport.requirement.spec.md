@@ -2,9 +2,9 @@
 type: requirement-spec
 id: registry_operations-require-supported-transport
 verification:
-  - name: "Memory checks in operations-require-supported-transport.test.ts"
+  - name: "Acceptance memory checks in operations-require-supported-transport.test.ts"
     source: ../../../packages/supporting/registry-client/src/operations-require-supported-transport.test.ts
-  - name: "Process checks in registry-service-origin.e2e.test.ts"
+  - name: "Additional process checks in registry-service-origin.e2e.test.ts"
     source: ../../../apps/cli-e2e/src/registry-service-origin.e2e.test.ts
 ---
 

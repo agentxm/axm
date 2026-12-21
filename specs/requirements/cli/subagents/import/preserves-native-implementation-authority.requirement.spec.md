@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_subagents_import_preserves-native-implementation-authority
 verification:
-  - name: "Platform checks in native-implementation-import.test.ts"
+  - name: "Acceptance platform checks in native-implementation-import.test.ts"
     source: ../../../../../packages/core/workspace-features/src/authoring/import/subagents/native-implementation-import.test.ts
-  - name: "Platform checks in workspace-mutation.windows.e2e.test.ts"
+  - name: "Additional platform checks in workspace-mutation.windows.e2e.test.ts"
     source: ../../../../../apps/cli-e2e/src/windows/workspace-mutation.windows.e2e.test.ts
 ---
 

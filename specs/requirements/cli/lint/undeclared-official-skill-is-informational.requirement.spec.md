@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_lint_undeclared-official-skill-is-informational
 verification:
-  - name: "Platform checks in undeclared-official-skill-is-informational.test.ts"
+  - name: "Acceptance platform checks in undeclared-official-skill-is-informational.test.ts"
     source: ../../../../packages/core/workspace-features/src/linting/catalog/workspace/undeclared-official-skill-is-informational.test.ts
-  - name: "Process checks in lint.e2e.test.ts"
+  - name: "Additional process checks in lint.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/lint.e2e.test.ts
 ---
 

@@ -3,9 +3,9 @@ type: requirement-spec
 id: system_installability_native-installers-retry-release-downloads
 quality_attributes: [installability]
 verification:
-  - name: "Process checks in native-installers-retry-release-downloads.e2e.test.ts"
+  - name: "Acceptance process checks in native-installers-retry-release-downloads.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/installers/native-installers-retry-release-downloads.e2e.test.ts
-  - name: "Process checks in installer-downloads.windows.e2e.test.ts"
+  - name: "Additional process checks in installer-downloads.windows.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/windows/installer-downloads.windows.e2e.test.ts
 ---
 

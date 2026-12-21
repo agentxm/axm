@@ -42,8 +42,8 @@ Production configuration and reconciliation share a native temporary workspace; 
 
 ## Verification
 
-- [Platform checks in preview-is-pure.test.ts](<../../packages/core/workspace-features/src/configuration/mcp-adoption/preview-is-pure.test.ts>)
-- [Process checks in command.e2e.test.ts](<../../apps/cli-e2e/src/command.e2e.test.ts>)
+- [Acceptance platform checks in preview-is-pure.test.ts](<../../packages/core/workspace-features/src/configuration/mcp-adoption/preview-is-pure.test.ts>)
+- [Additional process checks in command.e2e.test.ts](<../../apps/cli-e2e/src/command.e2e.test.ts>)
 
 ---
 

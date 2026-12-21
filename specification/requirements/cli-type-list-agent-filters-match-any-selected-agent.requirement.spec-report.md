@@ -43,8 +43,8 @@ The built CLI publishes and installs fixture packages in a file Registry, then o
 
 ## Verification
 
-- [Platform checks in type-list-agent-filters-match-any-selected-agent.test.ts](<../../packages/core/workspace-features/src/inspection/type-list-agent-filters-match-any-selected-agent.test.ts>)
-- [Process checks in list-lifecycle.e2e.test.ts](<../../apps/cli-e2e/src/list-lifecycle.e2e.test.ts>)
+- [Acceptance platform checks in type-list-agent-filters-match-any-selected-agent.test.ts](<../../packages/core/workspace-features/src/inspection/type-list-agent-filters-match-any-selected-agent.test.ts>)
+- [Additional process checks in list-lifecycle.e2e.test.ts](<../../apps/cli-e2e/src/list-lifecycle.e2e.test.ts>)
 
 ---
 

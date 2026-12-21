@@ -49,10 +49,10 @@ The gate is the construction of the workspace records themselves: every operatio
 
 ## Verification
 
-- [Platform checks in invalid-workspace-state-gates-operations.test.ts](<../../packages/core/workspace-kernel/src/reconciliation/invalid-workspace-state-gates-operations.test.ts>)
-- [Process checks in skills.e2e.test.ts](<../../apps/cli-e2e/src/skills.e2e.test.ts>)
-- [Process checks in workspace-lockfile-rejections.e2e.test.ts](<../../apps/cli-e2e/src/workspace-lockfile-rejections.e2e.test.ts>)
-- [Process checks in workspace-settings-validity.e2e.test.ts](<../../apps/cli-e2e/src/workspace-settings-validity.e2e.test.ts>)
+- [Acceptance platform checks in invalid-workspace-state-gates-operations.test.ts](<../../packages/core/workspace-kernel/src/reconciliation/invalid-workspace-state-gates-operations.test.ts>)
+- [Additional process checks in skills.e2e.test.ts](<../../apps/cli-e2e/src/skills.e2e.test.ts>)
+- [Additional process checks in workspace-lockfile-rejections.e2e.test.ts](<../../apps/cli-e2e/src/workspace-lockfile-rejections.e2e.test.ts>)
+- [Additional process checks in workspace-settings-validity.e2e.test.ts](<../../apps/cli-e2e/src/workspace-settings-validity.e2e.test.ts>)
 
 ---
 

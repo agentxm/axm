@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_mcps_selected-distribution-inputs-follow-registry-semantics
 verification:
-  - name: "Memory checks in selected-distribution-inputs-follow-registry-semantics.test.ts"
+  - name: "Acceptance memory checks in selected-distribution-inputs-follow-registry-semantics.test.ts"
     source: ../../../../packages/core/workspace-kernel/src/agent-adapters/mcps/selected-distribution-inputs-follow-registry-semantics.test.ts
-  - name: "Process checks in workspace-mcp-observations.e2e.test.ts"
+  - name: "Additional process checks in workspace-mcp-observations.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/workspace-mcp-observations.e2e.test.ts
 ---
 

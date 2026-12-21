@@ -53,8 +53,8 @@ Memory checks using contract, example (per-change).
 
 ## Verification
 
-- [Memory checks in agent-selection-is-membership-or-filter.test.ts](<../../apps/cli/src/cli-flags/agent-selection-is-membership-or-filter.test.ts>)
-- [Process checks in typed-inspection-agent-filters.e2e.test.ts](<../../apps/cli-e2e/src/typed-inspection-agent-filters.e2e.test.ts>)
+- [Acceptance memory checks in agent-selection-is-membership-or-filter.test.ts](<../../apps/cli/src/cli-flags/agent-selection-is-membership-or-filter.test.ts>)
+- [Additional process checks in typed-inspection-agent-filters.e2e.test.ts](<../../apps/cli-e2e/src/typed-inspection-agent-filters.e2e.test.ts>)
 
 ---
 

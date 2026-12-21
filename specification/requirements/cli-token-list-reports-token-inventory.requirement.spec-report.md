@@ -38,8 +38,8 @@ The disposable session and loopback Registry distinguish a pending authorization
 
 ## Verification
 
-- [Memory checks in token-list-reports-token-inventory.test.ts](<../../apps/cli/src/root/auth/token-list-reports-token-inventory.test.ts>)
-- [Process checks in workspace-auth-observations.e2e.test.ts](<../../apps/cli-e2e/src/workspace-auth-observations.e2e.test.ts>)
+- [Acceptance memory checks in token-list-reports-token-inventory.test.ts](<../../apps/cli/src/root/auth/token-list-reports-token-inventory.test.ts>)
+- [Additional process checks in workspace-auth-observations.e2e.test.ts](<../../apps/cli-e2e/src/workspace-auth-observations.e2e.test.ts>)
 
 ---
 

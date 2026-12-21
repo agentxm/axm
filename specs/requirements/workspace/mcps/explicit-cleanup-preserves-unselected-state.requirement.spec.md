@@ -2,9 +2,9 @@
 type: requirement-spec
 id: workspace_mcps_explicit-cleanup-preserves-unselected-state
 verification:
-  - name: "Platform checks in explicit-cleanup-preserves-unselected-state.test.ts"
+  - name: "Acceptance platform checks in explicit-cleanup-preserves-unselected-state.test.ts"
     source: ../../../../packages/core/workspace-kernel/src/projection/mcps/explicit-cleanup-preserves-unselected-state.test.ts
-  - name: "Process checks in native-round-trip.e2e.test.ts"
+  - name: "Additional process checks in native-round-trip.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/native-round-trip.e2e.test.ts
 ---
 

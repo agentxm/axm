@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_inventories_use-one-item-and-envelope-contract
 verification:
-  - name: "Platform checks in inventories-use-one-item-and-envelope-contract.test.ts"
+  - name: "Acceptance platform checks in inventories-use-one-item-and-envelope-contract.test.ts"
     source: ../../../../packages/core/workspace-features/src/inspection/inventories-use-one-item-and-envelope-contract.test.ts
-  - name: "Process checks in logical-agent-inventory.e2e.test.ts"
+  - name: "Additional process checks in logical-agent-inventory.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/logical-agent-inventory.e2e.test.ts
 ---
 

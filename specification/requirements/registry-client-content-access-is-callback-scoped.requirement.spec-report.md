@@ -37,8 +37,8 @@ A compiled CLI restores ten exact identities from its real warm archive cache. T
 
 ## Verification
 
-- [Platform checks in content-access-is-callback-scoped.test.ts](<../../packages/supporting/registry-client/src/content-access-is-callback-scoped.test.ts>)
-- [Process checks in warm-restore-admission.e2e.test.ts](<../../apps/cli-e2e/src/warm-restore-admission.e2e.test.ts>)
+- [Acceptance platform checks in content-access-is-callback-scoped.test.ts](<../../packages/supporting/registry-client/src/content-access-is-callback-scoped.test.ts>)
+- [Additional process checks in warm-restore-admission.e2e.test.ts](<../../apps/cli-e2e/src/warm-restore-admission.e2e.test.ts>)
 
 ---
 

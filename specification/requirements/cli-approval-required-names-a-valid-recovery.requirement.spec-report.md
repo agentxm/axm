@@ -47,8 +47,8 @@ The activation and partial-install examples compose the recovery from the invoca
 
 ## Verification
 
-- [Platform checks in approval-required-names-a-valid-recovery.test.ts](<../../apps/cli/src/root/shared/approval-required-names-a-valid-recovery.test.ts>)
-- [Process checks in approval-required-recovery.e2e.test.ts](<../../apps/cli-e2e/src/approval-required-recovery.e2e.test.ts>)
+- [Acceptance platform checks in approval-required-names-a-valid-recovery.test.ts](<../../apps/cli/src/root/shared/approval-required-names-a-valid-recovery.test.ts>)
+- [Additional process checks in approval-required-recovery.e2e.test.ts](<../../apps/cli-e2e/src/approval-required-recovery.e2e.test.ts>)
 
 ---
 

@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_type-lists-report-local-state
 verification:
-  - name: "Platform checks in type-lists-report-local-state.test.ts"
+  - name: "Acceptance platform checks in type-lists-report-local-state.test.ts"
     source: ../../../packages/core/workspace-features/src/inspection/type-lists-report-local-state.test.ts
-  - name: "Process checks in skills.e2e.test.ts"
+  - name: "Additional process checks in skills.e2e.test.ts"
     source: ../../../apps/cli-e2e/src/skills.e2e.test.ts
 ---
 

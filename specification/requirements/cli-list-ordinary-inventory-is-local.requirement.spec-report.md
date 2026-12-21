@@ -48,10 +48,10 @@ A Skill installed from a controlled Registry is visible through overlapping nati
 
 ## Verification
 
-- [Platform checks in ordinary-inventory-is-local.test.ts](<../../packages/core/workspace-features/src/inspection/extension-list/ordinary-inventory-is-local.test.ts>)
-- [Process checks in list-lifecycle.e2e.test.ts](<../../apps/cli-e2e/src/list-lifecycle.e2e.test.ts>)
-- [Process checks in local-inspection-without-registry.e2e.test.ts](<../../apps/cli-e2e/src/local-inspection-without-registry.e2e.test.ts>)
-- [Process checks in logical-agent-inventory.e2e.test.ts](<../../apps/cli-e2e/src/logical-agent-inventory.e2e.test.ts>)
+- [Acceptance platform checks in ordinary-inventory-is-local.test.ts](<../../packages/core/workspace-features/src/inspection/extension-list/ordinary-inventory-is-local.test.ts>)
+- [Additional process checks in list-lifecycle.e2e.test.ts](<../../apps/cli-e2e/src/list-lifecycle.e2e.test.ts>)
+- [Additional process checks in local-inspection-without-registry.e2e.test.ts](<../../apps/cli-e2e/src/local-inspection-without-registry.e2e.test.ts>)
+- [Additional process checks in logical-agent-inventory.e2e.test.ts](<../../apps/cli-e2e/src/logical-agent-inventory.e2e.test.ts>)
 
 ---
 

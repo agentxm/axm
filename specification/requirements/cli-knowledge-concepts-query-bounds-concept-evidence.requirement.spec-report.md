@@ -43,8 +43,8 @@ Production Knowledge queries discover and read authored documents from a native 
 
 ## Verification
 
-- [Platform checks in bounds-concept-evidence.test.ts](<../../packages/core/workspace-features/src/knowledge-query/index/bounds-concept-evidence.test.ts>)
-- [Process checks in knowledge.e2e.test.ts](<../../apps/cli-e2e/src/knowledge.e2e.test.ts>)
+- [Acceptance platform checks in bounds-concept-evidence.test.ts](<../../packages/core/workspace-features/src/knowledge-query/index/bounds-concept-evidence.test.ts>)
+- [Additional process checks in knowledge.e2e.test.ts](<../../apps/cli-e2e/src/knowledge.e2e.test.ts>)
 
 ---
 

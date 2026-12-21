@@ -2,11 +2,11 @@
 type: requirement-spec
 id: cli_agents_add_records-membership-and-realizes-outputs
 verification:
-  - name: "Platform checks in records-membership-and-realizes-outputs.test.ts"
+  - name: "Acceptance platform checks in records-membership-and-realizes-outputs.test.ts"
     source: ../../../../../apps/cli/src/root/agents/records-membership-and-realizes-outputs.test.ts
-  - name: "Process checks in workspace-agent-selection.e2e.test.ts"
+  - name: "Additional process checks in workspace-agent-selection.e2e.test.ts"
     source: ../../../../../apps/cli-e2e/src/workspace-agent-selection.e2e.test.ts
-  - name: "Process checks in agent-membership.e2e.test.ts"
+  - name: "Additional process checks in agent-membership.e2e.test.ts"
     source: ../../../../../apps/cli-e2e/src/agent-membership.e2e.test.ts
 ---
 

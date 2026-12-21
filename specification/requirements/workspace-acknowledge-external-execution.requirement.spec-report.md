@@ -38,8 +38,8 @@ The compiled CLI renders source-derived Hook changes, refuses unattended first e
 
 ## Verification
 
-- [Platform checks in acknowledges-execution-exposure.test.ts](<../../packages/core/workspace-kernel/src/planning/plan/acknowledges-execution-exposure.test.ts>)
-- [Process checks in hooks-outcomes.e2e.test.ts](<../../apps/cli-e2e/src/hooks-outcomes.e2e.test.ts>)
+- [Acceptance platform checks in acknowledges-execution-exposure.test.ts](<../../packages/core/workspace-kernel/src/planning/plan/acknowledges-execution-exposure.test.ts>)
+- [Additional process checks in hooks-outcomes.e2e.test.ts](<../../apps/cli-e2e/src/hooks-outcomes.e2e.test.ts>)
 
 ---
 

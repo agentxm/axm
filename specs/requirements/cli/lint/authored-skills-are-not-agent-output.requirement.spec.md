@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_lint_authored-skills-are-not-agent-output
 verification:
-  - name: "Platform checks in authored-skills-are-not-agent-output.test.ts"
+  - name: "Acceptance platform checks in authored-skills-are-not-agent-output.test.ts"
     source: ../../../../packages/core/workspace-features/src/linting/catalog/workspace/authored-skills-are-not-agent-output.test.ts
-  - name: "Process checks in lint.e2e.test.ts"
+  - name: "Additional process checks in lint.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/lint.e2e.test.ts
 ---
 

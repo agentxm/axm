@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_lint_reports-installed-but-not-configured
 verification:
-  - name: "Platform checks in reports-installed-but-not-configured.test.ts"
+  - name: "Acceptance platform checks in reports-installed-but-not-configured.test.ts"
     source: ../../../../packages/core/workspace-features/src/linting/catalog/workspace/reports-installed-but-not-configured.test.ts
-  - name: "Process checks in leftover-installed-extensions.e2e.test.ts"
+  - name: "Additional process checks in leftover-installed-extensions.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/leftover-installed-extensions.e2e.test.ts
 ---
 

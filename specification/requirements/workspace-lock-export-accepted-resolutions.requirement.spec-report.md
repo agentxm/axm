@@ -38,8 +38,8 @@ The packaged CLI exports recorded Registry identity with no installed content or
 
 ## Verification
 
-- [Memory checks in exports-accepted-resolutions.test.ts](<../../packages/core/workspace-features/src/inspection/exports-accepted-resolutions.test.ts>)
-- [Process checks in lock-export.e2e.test.ts](<../../apps/cli-e2e/src/lock-export.e2e.test.ts>)
+- [Acceptance memory checks in exports-accepted-resolutions.test.ts](<../../packages/core/workspace-features/src/inspection/exports-accepted-resolutions.test.ts>)
+- [Additional process checks in lock-export.e2e.test.ts](<../../apps/cli-e2e/src/lock-export.e2e.test.ts>)
 
 ---
 

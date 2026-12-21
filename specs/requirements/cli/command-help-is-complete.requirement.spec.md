@@ -2,11 +2,11 @@
 type: requirement-spec
 id: cli_command-help-is-complete
 verification:
-  - name: "Memory checks in command-help-is-complete.test.ts"
+  - name: "Acceptance memory checks in command-help-is-complete.test.ts"
     source: ../../../apps/cli/src/command-help-is-complete.test.ts
-  - name: "Process checks in help-ignores-workspace-state.e2e.test.ts"
+  - name: "Additional process checks in help-ignores-workspace-state.e2e.test.ts"
     source: ../../../apps/cli-e2e/src/help-ignores-workspace-state.e2e.test.ts
-  - name: "Binary checks in binary-smoke.e2e.test.ts"
+  - name: "Additional binary checks in binary-smoke.e2e.test.ts"
     source: ../../../apps/cli-e2e/src/binary-smoke.e2e.test.ts
 ---
 

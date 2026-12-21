@@ -38,8 +38,8 @@ Leftovers are decided from a real install root, lockfile, and settings on disk; 
 
 ## Verification
 
-- [Platform checks in reports-installed-but-not-configured.test.ts](<../../packages/core/workspace-features/src/linting/catalog/workspace/reports-installed-but-not-configured.test.ts>)
-- [Process checks in leftover-installed-extensions.e2e.test.ts](<../../apps/cli-e2e/src/leftover-installed-extensions.e2e.test.ts>)
+- [Acceptance platform checks in reports-installed-but-not-configured.test.ts](<../../packages/core/workspace-features/src/linting/catalog/workspace/reports-installed-but-not-configured.test.ts>)
+- [Additional process checks in leftover-installed-extensions.e2e.test.ts](<../../apps/cli-e2e/src/leftover-installed-extensions.e2e.test.ts>)
 
 ---
 

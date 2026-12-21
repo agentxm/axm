@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_network_offline-prohibits-network
 verification:
-  - name: "Platform checks in offline.test.ts"
+  - name: "Acceptance platform checks in offline.test.ts"
     source: ../../../../apps/cli/src/cli-runtime/offline.test.ts
-  - name: "Process checks in offline.e2e.test.ts"
+  - name: "Additional process checks in offline.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/offline.e2e.test.ts
 ---
 

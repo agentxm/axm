@@ -251,6 +251,7 @@ describe("repository task interface", () => {
     const rootTargets = readTargets("project.json");
     for (const targetName of [
       "bench",
+      "bench:acceptance",
       "lint-bundled-skill",
       "resolve-release-preparation-source",
       // Candidate generation mutates versioned source and must always execute

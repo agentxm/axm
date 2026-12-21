@@ -39,10 +39,10 @@ A controlled HTTP Registry acknowledges actual token and lifecycle requests, whi
 
 ## Verification
 
-- [Memory checks in machine-output-schemas.test.ts](<../../apps/cli/src/machine-output-schemas.test.ts>)
-- [Process checks in schema-ignores-workspace-state.e2e.test.ts](<../../apps/cli-e2e/src/schema-ignores-workspace-state.e2e.test.ts>)
-- [Process checks in wire-contract-evidence.e2e.test.ts](<../../apps/cli-e2e/src/wire-contract-evidence.e2e.test.ts>)
-- [Process checks in wire-remote-adapters.e2e.test.ts](<../../apps/cli-e2e/src/wire-remote-adapters.e2e.test.ts>)
+- [Acceptance memory checks in machine-output-schemas.test.ts](<../../apps/cli/src/machine-output-schemas.test.ts>)
+- [Additional process checks in schema-ignores-workspace-state.e2e.test.ts](<../../apps/cli-e2e/src/schema-ignores-workspace-state.e2e.test.ts>)
+- [Additional process checks in wire-contract-evidence.e2e.test.ts](<../../apps/cli-e2e/src/wire-contract-evidence.e2e.test.ts>)
+- [Additional process checks in wire-remote-adapters.e2e.test.ts](<../../apps/cli-e2e/src/wire-remote-adapters.e2e.test.ts>)
 
 ---
 

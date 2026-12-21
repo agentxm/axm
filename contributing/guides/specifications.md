@@ -42,6 +42,11 @@ for each changed behavior. Check that the intended cases actually ran on the
 right platform and revision. Skipped, stale, filtered or missing results leave
 a gap. The report describes what to verify, while the runner records the result.
 
+- Run `pnpm run bench:acceptance` on the Linux reference host to measure the
+  [acceptance test budget](../../specs/quality/testability/testability.quality-attribute.spec.md#acceptance-test-budget).
+  It runs the owner suites and the isolated performance test before checking
+  their JUnit reports. When adding a second test procedure, name the
+  measured procedure `Acceptance …` and the other procedures `Additional …`.
 - The policy coverage target measures the selection in
   [the policy configuration](../../packages/core/workspace-features/vitest.policy.config.ts).
 - `pnpm exec nx run cli-e2e:test:performance` builds the host executable

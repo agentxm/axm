@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_mcps_install_local-connection-names-share-source-resolution
 verification:
-  - name: "Platform checks in local-connection-names-share-source-resolution.test.ts"
+  - name: "Acceptance platform checks in local-connection-names-share-source-resolution.test.ts"
     source: ../../../../../packages/core/workspace-features/src/lifecycle/install/mcp-connections/local-connection-names-share-source-resolution.test.ts
-  - name: "Process checks in workspace-mcp-observations.e2e.test.ts"
+  - name: "Additional process checks in workspace-mcp-observations.e2e.test.ts"
     source: ../../../../../apps/cli-e2e/src/workspace-mcp-observations.e2e.test.ts
 ---
 

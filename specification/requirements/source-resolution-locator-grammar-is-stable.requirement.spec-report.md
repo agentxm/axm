@@ -38,8 +38,8 @@ This grammar specification proves expansion and classification without contactin
 
 ## Verification
 
-- [Memory checks in locator-grammar-is-stable.test.ts](<../../packages/core/workspace-kernel/src/sources/locator-grammar-is-stable.test.ts>)
-- [Process checks in http-registry.e2e.test.ts](<../../apps/cli-e2e/src/http-registry.e2e.test.ts>)
+- [Acceptance memory checks in locator-grammar-is-stable.test.ts](<../../packages/core/workspace-kernel/src/sources/locator-grammar-is-stable.test.ts>)
+- [Additional process checks in http-registry.e2e.test.ts](<../../apps/cli-e2e/src/http-registry.e2e.test.ts>)
 
 ---
 

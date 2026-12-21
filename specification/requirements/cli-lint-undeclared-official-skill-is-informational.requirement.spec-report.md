@@ -40,8 +40,8 @@ The rule reads a declaration and a canonical package off a real workspace direct
 
 ## Verification
 
-- [Platform checks in undeclared-official-skill-is-informational.test.ts](<../../packages/core/workspace-features/src/linting/catalog/workspace/undeclared-official-skill-is-informational.test.ts>)
-- [Process checks in lint.e2e.test.ts](<../../apps/cli-e2e/src/lint.e2e.test.ts>)
+- [Acceptance platform checks in undeclared-official-skill-is-informational.test.ts](<../../packages/core/workspace-features/src/linting/catalog/workspace/undeclared-official-skill-is-informational.test.ts>)
+- [Additional process checks in lint.e2e.test.ts](<../../apps/cli-e2e/src/lint.e2e.test.ts>)
 
 ---
 

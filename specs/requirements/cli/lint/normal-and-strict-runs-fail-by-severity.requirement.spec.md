@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_lint_normal-and-strict-runs-fail-by-severity
 verification:
-  - name: "Platform checks in normal-and-strict-runs-fail-by-severity.test.ts"
+  - name: "Acceptance platform checks in normal-and-strict-runs-fail-by-severity.test.ts"
     source: ../../../../packages/core/workspace-features/src/linting/run/normal-and-strict-runs-fail-by-severity.test.ts
-  - name: "Process checks in lint.e2e.test.ts"
+  - name: "Additional process checks in lint.e2e.test.ts"
     source: ../../../../apps/cli-e2e/src/lint.e2e.test.ts
 ---
 

@@ -38,8 +38,8 @@ A real workspace holds the source package and overlapping native agent directory
 
 ## Verification
 
-- [Platform checks in authored-skills-are-not-agent-output.test.ts](<../../packages/core/workspace-features/src/linting/catalog/workspace/authored-skills-are-not-agent-output.test.ts>)
-- [Process checks in lint.e2e.test.ts](<../../apps/cli-e2e/src/lint.e2e.test.ts>)
+- [Acceptance platform checks in authored-skills-are-not-agent-output.test.ts](<../../packages/core/workspace-features/src/linting/catalog/workspace/authored-skills-are-not-agent-output.test.ts>)
+- [Additional process checks in lint.e2e.test.ts](<../../apps/cli-e2e/src/lint.e2e.test.ts>)
 
 ---
 

@@ -45,8 +45,8 @@ The installed CLI selects and executes one named fixture with consumer values, p
 
 ## Verification
 
-- [Platform checks in configuration-preserves-acquisition.test.ts](<../../packages/core/workspace-features/src/configuration/hooks/configuration-preserves-acquisition.test.ts>)
-- [Process checks in workspace-hook-observations.e2e.test.ts](<../../apps/cli-e2e/src/workspace-hook-observations.e2e.test.ts>)
+- [Acceptance platform checks in configuration-preserves-acquisition.test.ts](<../../packages/core/workspace-features/src/configuration/hooks/configuration-preserves-acquisition.test.ts>)
+- [Additional process checks in workspace-hook-observations.e2e.test.ts](<../../apps/cli-e2e/src/workspace-hook-observations.e2e.test.ts>)
 
 ---
 

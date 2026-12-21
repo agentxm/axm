@@ -2,9 +2,9 @@
 type: requirement-spec
 id: cli_approval-required-names-a-valid-recovery
 verification:
-  - name: "Platform checks in approval-required-names-a-valid-recovery.test.ts"
+  - name: "Acceptance platform checks in approval-required-names-a-valid-recovery.test.ts"
     source: ../../../apps/cli/src/root/shared/approval-required-names-a-valid-recovery.test.ts
-  - name: "Process checks in approval-required-recovery.e2e.test.ts"
+  - name: "Additional process checks in approval-required-recovery.e2e.test.ts"
     source: ../../../apps/cli-e2e/src/approval-required-recovery.e2e.test.ts
 ---
 

@@ -2,15 +2,15 @@
 type: requirement-spec
 id: cli_machine-errors-use-the-stable-envelope
 verification:
-  - name: "Platform checks in machine-errors-use-the-stable-envelope.test.ts"
+  - name: "Acceptance platform checks in machine-errors-use-the-stable-envelope.test.ts"
     source: ../../../apps/cli/src/cli-runtime/machine-errors-use-the-stable-envelope.test.ts
-  - name: "Process checks in diagnostic-controls-select-the-requested-detail.e2e.test.ts"
+  - name: "Additional process checks in diagnostic-controls-select-the-requested-detail.e2e.test.ts"
     source: ../../../apps/cli-e2e/src/diagnostic-controls-select-the-requested-detail.e2e.test.ts
-  - name: "Binary checks in binary-launcher.e2e.test.ts"
+  - name: "Additional binary checks in binary-launcher.e2e.test.ts"
     source: ../../../apps/cli-e2e/src/binary-launcher.e2e.test.ts
-  - name: "Process checks in workspace-lockfile-rejections.e2e.test.ts"
+  - name: "Additional process checks in workspace-lockfile-rejections.e2e.test.ts"
     source: ../../../apps/cli-e2e/src/workspace-lockfile-rejections.e2e.test.ts
-  - name: "Process checks in smoke.e2e.test.ts"
+  - name: "Additional process checks in smoke.e2e.test.ts"
     source: ../../../apps/cli-e2e/src/smoke.e2e.test.ts
 ---
 

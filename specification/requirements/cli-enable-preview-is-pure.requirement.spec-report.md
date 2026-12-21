@@ -52,8 +52,8 @@ Whether an unconfigured target should refuse for every type, or settle as unchan
 
 ## Verification
 
-- [Platform checks in enable-preview-is-pure.test.ts](<../../packages/core/workspace-features/src/lifecycle/activation/enable-preview-is-pure.test.ts>)
-- [Process checks in root-activation.e2e.test.ts](<../../apps/cli-e2e/src/root-activation.e2e.test.ts>)
+- [Acceptance platform checks in enable-preview-is-pure.test.ts](<../../packages/core/workspace-features/src/lifecycle/activation/enable-preview-is-pure.test.ts>)
+- [Additional process checks in root-activation.e2e.test.ts](<../../apps/cli-e2e/src/root-activation.e2e.test.ts>)
 
 ---
 

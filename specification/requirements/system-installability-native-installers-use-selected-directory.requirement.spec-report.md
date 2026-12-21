@@ -43,8 +43,8 @@ The primary macOS/Linux example installs a version-answering fixture and does no
 
 ## Verification
 
-- [Process checks in native-installers-use-selected-directory.e2e.test.ts](<../../apps/cli-e2e/src/installers/native-installers-use-selected-directory.e2e.test.ts>)
-- [Installed checks in install-verification.e2e.test.ts](<../../apps/cli-e2e/src/install-verification.e2e.test.ts>)
+- [Acceptance process checks in native-installers-use-selected-directory.e2e.test.ts](<../../apps/cli-e2e/src/installers/native-installers-use-selected-directory.e2e.test.ts>)
+- [Additional installed checks in install-verification.e2e.test.ts](<../../apps/cli-e2e/src/install-verification.e2e.test.ts>)
 
 ---
 

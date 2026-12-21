@@ -339,15 +339,14 @@ requireText(
   "ci.yml verify-e2e must not select full-only partitions for release-artifact runs",
 );
 
-// Documentation-only changes select no source verification, so the hosted
-// documentation job runs the checks that hold Markdown to the command surface
-// and the specification corpus through a target that owns exactly the builds
-// those files import. Its own Vitest configuration names the two files and a
-// suite of its own, so a run leaves the receipts of the scripts suite alone.
+// Documentation-only changes run dotspec and the checks for command references,
+// citations and performance targets. The separate suite needs exactly the
+// package builds imported by those checks and their configuration.
 const documentationTarget = projectManifest.targets["test:documentation"];
 const documentationFiles = [
   "scripts/markdown-command-references.test.ts",
   "scripts/documentation-requirement-citations.test.ts",
+  "scripts/cli-quality-targets.test.ts",
 ];
 const documentationCommand = documentationTarget?.options?.command ?? "";
 const documentationConfig = /^pnpm exec vitest run --config (\S+)$/u.exec(
@@ -439,6 +438,13 @@ while (pendingDocumentationSources.length > 0) {
   }
 }
 const ownedDocumentationBuilds = new Set(documentationTarget?.dependsOn ?? []);
+if (
+  !ownedDocumentationBuilds.delete("check:dotspec") ||
+  projectManifest.targets["check:dotspec"]?.cache !== false ||
+  projectManifest.targets["check:dotspec"]?.options?.command !== "dotspec check"
+) {
+  errors.push("axm:test:documentation must run a fresh dotspec check");
+}
 for (const build of builtDocumentationImports) {
   if (!ownedDocumentationBuilds.has(build)) {
     errors.push(`axm:test:documentation imports build output it does not depend on: ${build}`);

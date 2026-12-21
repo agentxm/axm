@@ -1,3 +1,13 @@
+## 0.57.3 (2026-12-21)
+
+### 🩹 Fixes
+
+- CLI help, results, errors, and lint messages now call the thing you install, create, fork, adopt, import, publish, or uninstall an extension, or use its type noun such as knowledge bundle or pack; "package" remains for retained on-disk content and software packages. A workspace update that changes a Pack no longer asks the Registry again for metadata it already read in the same run. ([b1a319b98](https://github.com/agentxm/axm/commit/b1a319b98))
+
+### ❤️ Thank You
+
+- Craig Smitham
+
 ## 0.57.2 (2026-12-20)
 
 ### 🚀 Features

@@ -83,7 +83,7 @@ import {
   type RenderedFinding,
 } from "../runner.js";
 import type { LintInput, LintJsonDocument } from "../json-schema.js";
-import { observeAuthoredPackages } from "./authored-packages.js";
+import { observeAuthoredExtensions } from "./authored-extensions.js";
 import {
   observeProjectAgentContent,
   observeUserScope,
@@ -448,8 +448,8 @@ const inspectLint = (selection: LintSelection, options: { readonly strict: boole
       graph: desiredGraph,
       locks: lockfile,
     }).pipe(Effect.option);
-    const authoredPackages = Option.isSome(settings)
-      ? yield* observeAuthoredPackages({ layout, settings: settings.value })
+    const authoredExtensions = Option.isSome(settings)
+      ? yield* observeAuthoredExtensions({ layout, settings: settings.value })
       : [];
     const evaluations = yield* evaluateAllCatalogs({
       view: selection.input.view,
@@ -471,7 +471,7 @@ const inspectLint = (selection: LintSelection, options: { readonly strict: boole
             ...(Option.isSome(installRoot)
               ? { installRoot: Effect.succeed(installRoot.value) }
               : {}),
-            authoredPackages: Effect.succeed(authoredPackages),
+            authoredExtensions: Effect.succeed(authoredExtensions),
             ...(Option.isSome(userScope) ? { userScope: Effect.succeed(userScope.value) } : {}),
             ...(Option.isSome(agentContent)
               ? { agentContent: Effect.succeed(agentContent.value) }

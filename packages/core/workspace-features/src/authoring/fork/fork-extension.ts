@@ -4,15 +4,15 @@ import {
   type ExecutionCandidate,
 } from "@agentxm/workspace-kernel/planning";
 /**
- * Forking a managed AXM package into workspace authorship.
+ * Forking a managed AXM extension into workspace authorship.
  *
- * A fork reads one package out of a source the person named, rewrites its
+ * A fork reads one extension out of a source the person named, rewrites its
  * identity to the target the workspace will author, and publishes it as a new
  * canonical package. The source is never touched, and the fork starts at its
  * own initial version rather than inheriting the original's.
  *
  * `prepare` settles every decision and stages the rewritten package into a
- * scoped temporary directory: which package the source resolves to, whether
+ * scoped temporary directory: which extension the source resolves to, whether
  * the target identity is one this workspace may author, whether the
  * destination is free, and what activation the fork carries. Nothing under
  * the workspace is written. `previewOrApply` resolves the frozen candidate, so
@@ -101,11 +101,11 @@ import {
   type WorkspaceSettingsReadFailure,
 } from "@agentxm/workspace-kernel/workspace-state";
 
-import { authoredDeclaration, authoredPackageSelection } from "../authored-declaration.js";
+import { authoredDeclaration, authoredExtensionSelection } from "../authored-declaration.js";
 import { authoredNativeArtifact, preflightAuthoredNativeProjection } from "../native-projection.js";
 import type { SourceHash } from "@agentxm/extension-model/unstable/sources/source-hash";
 import { preflightCreateOnly } from "../create-preflight.js";
-import type { AuthoredPackageError } from "../authored-package-errors.js";
+import type { AuthoredExtensionError } from "../authored-extension-errors.js";
 import { authoringStepFailure, type AuthoringStepFailure } from "../step-failure.js";
 import { requireAuthoredOwner, settingsRelativePath } from "../create/authoring-owner.js";
 import {
@@ -113,7 +113,7 @@ import {
   type AuthoringOwnerMismatch,
   type AuthoringOwnerRequired,
 } from "../create/errors.js";
-import { forkExtensionPackage } from "../fork-package.js";
+import { forkExtensionDirectory } from "../fork-extension-directory.js";
 import {
   copyExtensionDirectory,
   createCanonicalDirectory,
@@ -131,7 +131,7 @@ interface ForkExtensionRequest {
   readonly source: string;
   /** Owner-qualified identity the fork will carry. */
   readonly target: string;
-  /** Source package identity, when the source holds more than one package. */
+  /** Source extension identity, when the source holds more than one extension. */
   readonly from: Option.Option<string>;
   /** Materialize the fork immediately instead of leaving it declared and inert. */
   readonly enable: boolean;
@@ -167,9 +167,9 @@ interface ForkExtensionCandidate {
   readonly fqn: string;
   readonly owner: Handle;
   readonly name: string;
-  /** Owner-qualified identity of the package the fork was taken from. */
+  /** Owner-qualified identity of the extension the fork was taken from. */
   readonly sourceFqn: string;
-  /** Where the source package was found, in operator-facing terms. */
+  /** Where the source extension was found, in operator-facing terms. */
   readonly origin: string;
   /** Workspace-relative directory the fork will occupy. */
   readonly authoredPath: string;
@@ -186,7 +186,7 @@ interface ForkExtensionCandidate {
 type ForkExtensionFailure =
   | ExtensionManagerFailure
   | OperationRefused
-  | AuthoredPackageError
+  | AuthoredExtensionError
   | AuthoringOwnerRequired
   | AuthoringOwnerMismatch
   | AuthoringScopeUnsupported
@@ -236,11 +236,11 @@ const exactFilter = (fqn: ExtensionFqnParts): ExtensionPackageFilter => ({
 });
 
 /**
- * Which packages in the named source the fork will consider.
+ * Which extensions in the named source the fork will consider.
  *
  * An explicit `--source-extension` identity is decisive. Otherwise a source that already
- * names an owner, type, and name in its own syntax narrows to that package,
- * and anything else considers every package the source holds — which is what
+ * names an owner, type, and name in its own syntax narrows to that extension,
+ * and anything else considers every extension the source holds — which is what
  * makes "the source contains more than one" an answerable ambiguity rather
  * than a silent first-match.
  */
@@ -262,10 +262,10 @@ const filterForSource = (
   return Effect.succeed({ names: [], owner: Option.none(), type: "*" });
 };
 
-const selectPackage = (
-  packages: ReadonlyArray<ResolvedExtensionPackage>,
+const selectSourceExtension = (
+  candidates: ReadonlyArray<ResolvedExtensionPackage>,
 ): Effect.Effect<ResolvedExtensionPackage, OperationRefused> => {
-  const candidate = packages[0];
+  const candidate = candidates[0];
   if (candidate === undefined) {
     return Effect.fail(
       authoringRefused({
@@ -275,7 +275,7 @@ const selectPackage = (
       }),
     );
   }
-  if (packages.length > 1) {
+  if (candidates.length > 1) {
     return Effect.fail(
       authoringRefused({
         category: "validation",
@@ -335,7 +335,7 @@ const prepareForkExtension: (
 
     const source = yield* resolveSource(request.source);
     const filter = yield* filterForSource(request.source, request.from);
-    const packages =
+    const candidates =
       source.type === "workspace"
         ? [
             {
@@ -354,7 +354,7 @@ const prepareForkExtension: (
                 : Option.isNone(filter.owner) || filter.owner.value === candidate.identity.owner,
           )
         : yield* findExtensionPackagesFromSource(source, filter);
-    const selected = yield* selectPackage(packages);
+    const selected = yield* selectSourceExtension(candidates);
 
     const name = target.name;
     const targetDir = path.join(layout.authoredRoot(target.type), name);
@@ -379,7 +379,7 @@ const prepareForkExtension: (
           Effect.gen(function* () {
             const stagedPackage = path.join(directory, "package");
             const { manifestText: stagedManifestText, changelogOmitted } =
-              yield* forkExtensionPackage({
+              yield* forkExtensionDirectory({
                 sourceDir: selected.directory,
                 targetDir: stagedPackage,
                 sourceIdentity: selected.identity,
@@ -439,7 +439,11 @@ const prepareForkExtension: (
       ],
     };
     const sourceFqn = `${selected.identity.owner}/${extensionTypeToPlural[selected.identity.type]}/${selected.identity.name}`;
-    const authoredTarget = authoredPackageSelection({ owner: target.owner, name, root: targetDir });
+    const authoredTarget = authoredExtensionSelection({
+      owner: target.owner,
+      name,
+      root: targetDir,
+    });
     const common = {
       toStepFailure: authoringStepFailure,
       location: targetDir,
@@ -590,8 +594,8 @@ const previewOrApplyForkExtension = (candidate: ForkExtensionCandidate, executio
   resolveExecutionCandidate(candidate.execution, execution);
 
 /**
- * Prepare an authored copy under a new identity. Supply `from` for a multi-package source.
- * Ambiguous packages, destination conflicts and content changes during staging fail the
+ * Prepare an authored copy under a new identity. Supply `from` for a source that holds several extensions.
+ * Ambiguous extensions, destination conflicts and content changes during staging fail the
  * operation.
  */
 export const ForkExtension = {

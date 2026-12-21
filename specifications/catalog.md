@@ -377,7 +377,7 @@ People and agents can understand invalid workspace state and recover it through 
 - Boundary: platform; selection: per-change
 - Boundary rationale: Leftovers are decided from a real install root, lockfile, and settings on disk; production lint observes them without mutating the workspace.
 - Methods: example, decision-table
-- Additional evidence: process via [`apps/cli-e2e/src/leftover-installed-packages.e2e.test.ts`](../apps/cli-e2e/src/leftover-installed-packages.e2e.test.ts) — Runs the built CLI against a persisted workspace holding leftover installed packages, an undeclared authored package, an unrecognized install-root entry, and obsolete skill links, proving lint facts, the sync convergence exit status, uninstall refusal, and the files a real sync removes and keeps.
+- Additional evidence: process via [`apps/cli-e2e/src/leftover-installed-extensions.e2e.test.ts`](../apps/cli-e2e/src/leftover-installed-extensions.e2e.test.ts) — Runs the built CLI against a persisted workspace holding leftover installed extensions, an undeclared authored extension, an unrecognized install-root entry, and obsolete skill links, proving lint facts, the sync convergence exit status, uninstall refusal, and the files a real sync removes and keeps.
 - Source: [`packages/core/workspace-features/src/linting/catalog/workspace/reports-installed-but-not-configured.spec.ts`](../packages/core/workspace-features/src/linting/catalog/workspace/reports-installed-but-not-configured.spec.ts)
 
 ##### Lint reports a folder without workspace settings instead of refusing to run
@@ -425,18 +425,19 @@ People and agents can understand invalid workspace state and recover it through 
 
 ##### Lint reports authored extensions that are not declared
 
-- Requirement: `cli/lint/reports-undeclared-authored-packages`
+- Requirement: `cli/lint/reports-undeclared-authored-extensions`
 - Owner: `workspace-features`
 - Statement: When a project workspace's standard authoring folder for an extension type holds an extension whose valid manifest matches its path identity and settings hold no declaration for it, enabled or disabled, lint shall report one warning under workspace/authored-extension-declared stating its identity, type, authoring path, and manifest version, shall not report that extension under workspace/managed-file-unowned, shall not report a lookalike with a missing, invalid, or mismatched manifest as undeclared, and lint --fix shall not add a declaration.
 - Class: functional
 - Role: experience
 - Product goals: `actionable-diagnostics`, `workspace-intent-fidelity`
 - Boundary: platform; selection: per-change
-- Boundary rationale: Authored packages, their manifests, and settings are real files; production lint and lint --fix observe them and the settings document on disk.
+- Boundary rationale: Authored extensions, their manifests, and settings are real files; production lint and lint --fix observe them and the settings document on disk.
 - Methods: example, decision-table
 - Derived from: `cli/lint/authored-skills-are-not-agent-output`
-- Additional evidence: process via [`apps/cli-e2e/src/leftover-installed-packages.e2e.test.ts`](../apps/cli-e2e/src/leftover-installed-packages.e2e.test.ts) — Runs the built CLI against a persisted workspace holding leftover installed packages, an undeclared authored package, an unrecognized install-root entry, and obsolete skill links, proving lint facts, the sync convergence exit status, uninstall refusal, and the files a real sync removes and keeps.
-- Source: [`packages/core/workspace-features/src/linting/catalog/workspace/reports-undeclared-authored-packages.spec.ts`](../packages/core/workspace-features/src/linting/catalog/workspace/reports-undeclared-authored-packages.spec.ts)
+- Supersedes: `cli/lint/reports-undeclared-authored-packages`
+- Additional evidence: process via [`apps/cli-e2e/src/leftover-installed-extensions.e2e.test.ts`](../apps/cli-e2e/src/leftover-installed-extensions.e2e.test.ts) — Runs the built CLI against a persisted workspace holding leftover installed extensions, an undeclared authored extension, an unrecognized install-root entry, and obsolete skill links, proving lint facts, the sync convergence exit status, uninstall refusal, and the files a real sync removes and keeps.
+- Source: [`packages/core/workspace-features/src/linting/catalog/workspace/reports-undeclared-authored-extensions.spec.ts`](../packages/core/workspace-features/src/linting/catalog/workspace/reports-undeclared-authored-extensions.spec.ts)
 
 ##### Lint reports unrecognized install root entries
 
@@ -449,7 +450,7 @@ People and agents can understand invalid workspace state and recover it through 
 - Boundary: platform; selection: per-change
 - Boundary rationale: Entry kinds (file, directory, symbolic link) and AXM staging names are observed from a real install root on disk.
 - Methods: example, decision-table
-- Additional evidence: process via [`apps/cli-e2e/src/leftover-installed-packages.e2e.test.ts`](../apps/cli-e2e/src/leftover-installed-packages.e2e.test.ts) — Runs the built CLI against a persisted workspace holding leftover installed packages, an undeclared authored package, an unrecognized install-root entry, and obsolete skill links, proving lint facts, the sync convergence exit status, uninstall refusal, and the files a real sync removes and keeps.
+- Additional evidence: process via [`apps/cli-e2e/src/leftover-installed-extensions.e2e.test.ts`](../apps/cli-e2e/src/leftover-installed-extensions.e2e.test.ts) — Runs the built CLI against a persisted workspace holding leftover installed extensions, an undeclared authored extension, an unrecognized install-root entry, and obsolete skill links, proving lint facts, the sync convergence exit status, uninstall refusal, and the files a real sync removes and keeps.
 - Source: [`packages/core/workspace-features/src/linting/catalog/workspace/reports-unrecognized-install-root-entries.spec.ts`](../packages/core/workspace-features/src/linting/catalog/workspace/reports-unrecognized-install-root-entries.spec.ts)
 
 ##### Lint reports AXM-owned user-scope agent outputs when user settings are unreadable
@@ -1127,9 +1128,9 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 
 ##### Adopt declares an undeclared authored extension where it already is
 
-- Requirement: `cli/adopt/declares-authored-package-in-place`
+- Requirement: `cli/adopt/declares-authored-extension-in-place`
 - Owner: `workspace-features`
-- Statement: When a person adopts an identity whose valid, identity-matching package already sits at its authoring location and no workspace declaration or installed copy of it exists, AXM shall add an enabled workspace declaration and realize its projections without moving content or writing a lockfile row, shall report that declaration without writing anything in preview, and shall refuse without changes when the name is already declared, the manifest is invalid or names another identity, or an installed copy also exists.
+- Statement: When a person adopts an identity whose valid, identity-matching extension already sits at its authoring location and no workspace declaration or installed copy of it exists, AXM shall add an enabled workspace declaration and realize its projections without moving content or writing a lockfile row, shall report that declaration without writing anything in preview, and shall refuse without changes when the name is already declared, the manifest is invalid or names another identity, or an installed copy also exists.
 - Class: functional
 - Role: experience
 - Product goals: `authoring-and-creation`, `workspace-intent-fidelity`
@@ -1137,11 +1138,12 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 - Boundary rationale: In-place adoption is a decision of the authoring use case over real directories: a temporary project workspace shows the authored bytes untouched, the declaration added, the lockfile without a row, and the agent projection realized — none of which a double could stand in for.
 - Methods: example, decision-table
 - Derived from: `cli/adopt/moves-package-into-workspace-authorship`, `apps/cli/src/root/adopt/command.ts`
-- Source: [`packages/core/workspace-features/src/authoring/adopt/declares-authored-package-in-place.spec.ts`](../packages/core/workspace-features/src/authoring/adopt/declares-authored-package-in-place.spec.ts)
+- Supersedes: `cli/adopt/declares-authored-package-in-place`
+- Source: [`packages/core/workspace-features/src/authoring/adopt/declares-authored-extension-in-place.spec.ts`](../packages/core/workspace-features/src/authoring/adopt/declares-authored-extension-in-place.spec.ts)
 
 ##### Adopt moves an existing extension into workspace authorship
 
-- Requirement: `cli/adopt/moves-package-into-workspace-authorship`
+- Requirement: `cli/adopt/moves-extension-into-workspace-authorship`
 - Owner: `workspace-features`
 - Statement: When a person adopts an existing AXM extension into an unoccupied authoring location, AXM shall preserve its content in the workspace authoring directory, retain its declared activation (enabling a previously undeclared extension), and remove the acquired copy and its external resolution. AXM shall refuse to move a retained package shared by other accepted components or desired consumers, preserving their content and bindings.
 - Class: functional
@@ -1151,7 +1153,8 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 - Boundary rationale: Adoption is a decision of the authoring use case over real directories: a temporary project workspace shows the acquired copy gone, the authored copy byte-identical, the declaration rewritten, and the retired lockfile row — none of which a double could stand in for.
 - Methods: example, decision-table
 - Derived from: `apps/cli/src/root/adopt/command.ts`
-- Source: [`packages/core/workspace-features/src/authoring/adopt/moves-package-into-workspace-authorship.spec.ts`](../packages/core/workspace-features/src/authoring/adopt/moves-package-into-workspace-authorship.spec.ts)
+- Supersedes: `cli/adopt/moves-package-into-workspace-authorship`
+- Source: [`packages/core/workspace-features/src/authoring/adopt/moves-extension-into-workspace-authorship.spec.ts`](../packages/core/workspace-features/src/authoring/adopt/moves-extension-into-workspace-authorship.spec.ts)
 
 ##### Authoring commands use the project workspace
 
@@ -1214,7 +1217,7 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 
 ##### Fork creates a distinct workspace extension while preserving its source
 
-- Requirement: `cli/fork/creates-distinct-workspace-package`
+- Requirement: `cli/fork/creates-distinct-workspace-extension`
 - Owner: `workspace-features`
 - Statement: When a person forks one managed AXM extension, AXM shall preserve the source and all payload bytes except the source's root CHANGELOG.md, which the fork leaves out and reports unless the manifest names it as content, while creating a workspace-authored extension of the same type under the requested identity, initially disabled unless activation is requested or already configured.
 - Class: functional
@@ -1223,14 +1226,15 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 - Boundary: platform; selection: per-change
 - Boundary rationale: Forking is a decision of the authoring use case: it reads a real package from a real directory and publishes a real canonical package, so a temporary project workspace observes every byte the operation copied, rewrote, and left alone.
 - Methods: example, decision-table
-- Derived from: `packages/core/workspace-features/src/authoring/fork-package.test.ts`, `apps/cli/src/root/fork/command.ts`
+- Derived from: `packages/core/workspace-features/src/authoring/fork-extension-directory.test.ts`, `apps/cli/src/root/fork/command.ts`
+- Supersedes: `cli/fork/creates-distinct-workspace-package`
 - Assumptions: Forks made by earlier CLIs keep their source's root CHANGELOG.md, so their version history still describes the source's releases.
 - Additional evidence: process via [`apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts`](../apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts) — The public grammar creates packages on disk, selects exact candidates in two-package directories, and preserves authored bytes when imported, forked, or refused.
-- Source: [`packages/core/workspace-features/src/authoring/fork/creates-distinct-workspace-package.spec.ts`](../packages/core/workspace-features/src/authoring/fork/creates-distinct-workspace-package.spec.ts)
+- Source: [`packages/core/workspace-features/src/authoring/fork/creates-distinct-workspace-extension.spec.ts`](../packages/core/workspace-features/src/authoring/fork/creates-distinct-workspace-extension.spec.ts)
 
 ##### Fork refuses ambiguous sources and incompatible or occupied destinations
 
-- Requirement: `cli/fork/refuses-ambiguous-or-conflicting-packages`
+- Requirement: `cli/fork/refuses-ambiguous-or-conflicting-extensions`
 - Owner: `workspace-features`
 - Statement: When a fork cannot identify one source extension of the requested type or its destination already contains content, AXM shall refuse the operation without changing source extensions, destination content, or workspace declarations.
 - Class: functional
@@ -1239,9 +1243,10 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 - Boundary: platform; selection: per-change
 - Boundary rationale: Each refusal is a decision the fork use case settles before it stages anything, so a real project workspace shows both the typed refusal and that not one byte of the source or the destination moved.
 - Methods: example, decision-table
-- Derived from: `packages/core/workspace-features/src/authoring/fork-package.test.ts`, `apps/cli/src/root/fork/command.ts`
+- Derived from: `packages/core/workspace-features/src/authoring/fork-extension-directory.test.ts`, `apps/cli/src/root/fork/command.ts`
+- Supersedes: `cli/fork/refuses-ambiguous-or-conflicting-packages`
 - Additional evidence: process via [`apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts`](../apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts) — The public grammar creates packages on disk, selects exact candidates in two-package directories, and preserves authored bytes when imported, forked, or refused.
-- Source: [`packages/core/workspace-features/src/authoring/fork/refuses-ambiguous-or-conflicting-packages.spec.ts`](../packages/core/workspace-features/src/authoring/fork/refuses-ambiguous-or-conflicting-packages.spec.ts)
+- Source: [`packages/core/workspace-features/src/authoring/fork/refuses-ambiguous-or-conflicting-extensions.spec.ts`](../packages/core/workspace-features/src/authoring/fork/refuses-ambiguous-or-conflicting-extensions.spec.ts)
 
 ##### Native Hook export preserves a self-contained implementation without private configuration
 
@@ -1299,7 +1304,7 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 - Derived from: `packages/core/workspace-features/src/authoring/create/scaffolds/knowledge.ts`
 - Source: [`packages/core/workspace-features/src/authoring/create/knowledge/creates-enabled-workspace-content.spec.ts`](../packages/core/workspace-features/src/authoring/create/knowledge/creates-enabled-workspace-content.spec.ts)
 
-##### MCP adoption and package conversion have separate command grammars
+##### MCP adoption and extension import have separate command grammars
 
 - Requirement: `cli/mcps/adoption-and-import-are-distinct`
 - Owner: `cli-e2e`
@@ -1315,7 +1320,7 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 
 ##### A native MCP connection can become an authored extension
 
-- Requirement: `cli/mcps/import/creates-authored-package-from-native-server`
+- Requirement: `cli/mcps/import/creates-authored-extension-from-native-server`
 - Owner: `workspace-features`
 - Statement: Given one unmanaged native connection defined by an HTTP URL and optional non-secret literal headers, mcps import <name> <extension> shall create a workspace-authored MCP extension under the supplied fully qualified MCP name with the same URL and headers.
 - Class: functional
@@ -1325,13 +1330,14 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 - Boundary rationale: Reading the native definition, writing a schema-valid manifest under the supplied identity, and recording the workspace declaration are all decisions of the import use case; a real project directory observes each one without a built binary.
 - Methods: example, decision-table
 - Derived from: `apps/cli/src/root/mcps/import.ts`, `apps/cli-e2e/src/fork-import.e2e.test.ts`, `cli/creation-uses-configured-workspace-ownership`, `cli/authoring-uses-project-workspace`
-- Open questions: Which native transports and configuration fields beyond the represented HTTP URL and headers must package conversion support without loss?; May a conversion replace an existing configured connection under the target name, and how should existing authored content be treated? The current configured-source transition is an observation, not a new fallback policy.
+- Supersedes: `cli/mcps/import/creates-authored-package-from-native-server`
+- Open questions: Which native transports and configuration fields beyond the represented HTTP URL and headers must extension conversion support without loss?; May a conversion replace an existing configured connection under the target name, and how should existing authored content be treated? The current configured-source transition is an observation, not a new fallback policy.
 - Limitation: These examples verify conversion of connection configuration without contacting the remote MCP service or exercising credentials. Retires when: Add evidence under accepted transport and credential obligations when those additional conversion conditions are decided.
-- Source: [`packages/core/workspace-features/src/authoring/import/creates-authored-package-from-native-server.spec.ts`](../packages/core/workspace-features/src/authoring/import/creates-authored-package-from-native-server.spec.ts)
+- Source: [`packages/core/workspace-features/src/authoring/import/creates-authored-extension-from-native-server.spec.ts`](../packages/core/workspace-features/src/authoring/import/creates-authored-extension-from-native-server.spec.ts)
 
 ##### Imported extensions are enabled only by an explicit request
 
-- Requirement: `cli/mcps/import/package-enablement-is-explicit`
+- Requirement: `cli/mcps/import/extension-enablement-is-explicit`
 - Owner: `workspace-features`
 - Statement: The --enable option of mcps import shall enable the converted extension when supplied and leaving it disabled when omitted.
 - Class: functional
@@ -1341,7 +1347,8 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 - Boundary rationale: Activation is carried on the conversion request and settled by the import use case: a real project directory shows the persisted declaration and the native configurations the conversion reconciled, without a built binary.
 - Methods: example, decision-table
 - Derived from: `apps/cli/src/root/mcps/import.ts`, `apps/cli-e2e/src/mcp-adoption-and-import-are-distinct.spec.ts`, `apps/cli-e2e/src/fork-import.e2e.test.ts`, `cli/mcps/projects-to-every-configured-agent`
-- Source: [`packages/core/workspace-features/src/authoring/import/package-enablement-is-explicit.spec.ts`](../packages/core/workspace-features/src/authoring/import/package-enablement-is-explicit.spec.ts)
+- Supersedes: `cli/mcps/import/package-enablement-is-explicit`
+- Source: [`packages/core/workspace-features/src/authoring/import/extension-enablement-is-explicit.spec.ts`](../packages/core/workspace-features/src/authoring/import/extension-enablement-is-explicit.spec.ts)
 
 ##### Creating an MCP extension leaves the connection inactive
 
@@ -1369,13 +1376,13 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 - Boundary: platform; selection: per-change
 - Boundary rationale: Preservation and activation are decisions of the import use case over real files: a temporary project workspace shows the native source byte-identical, the converted package's instructions intact, and the projection present exactly when the import ends up enabled.
 - Methods: example, decision-table
-- Derived from: `packages/core/workspace-features/src/authoring/import-native-package.test.ts`, `apps/cli/src/root/import/command.ts`
+- Derived from: `packages/core/workspace-features/src/authoring/import-native-extension-directory.test.ts`, `apps/cli/src/root/import/command.ts`
 - Additional evidence: process via [`apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts`](../apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts) — The public grammar creates packages on disk, selects exact candidates in two-package directories, and preserves authored bytes when imported, forked, or refused.
 - Source: [`packages/core/workspace-features/src/authoring/native-imports-preserve-content-and-source.spec.ts`](../packages/core/workspace-features/src/authoring/native-imports-preserve-content-and-source.spec.ts)
 
 ##### New extensions start at one initial version
 
-- Requirement: `cli/new-packages-start-at-one-initial-version`
+- Requirement: `cli/new-extensions-start-at-one-initial-version`
 - Owner: `workspace-features`
 - Statement: When a person creates, forks, or imports an extension, AXM shall give the new workspace extension version 0.1.0 regardless of its extension type.
 - Class: functional
@@ -1385,8 +1392,9 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 - Boundary rationale: The initial version is the value the authoring feature writes into the new package's manifest, so a real project directory shows it for every extension type a person can create.
 - Methods: example, decision-table
 - Derived from: `packages/core/workspace-features/src/authoring/initial-version.ts`, `apps/cli/help/topics/authoring.md`
-- Assumptions: The fork and native-import examples of their own specifications observe the same version for forked and imported packages.
-- Source: [`packages/core/workspace-features/src/authoring/new-packages-start-at-one-initial-version.spec.ts`](../packages/core/workspace-features/src/authoring/new-packages-start-at-one-initial-version.spec.ts)
+- Supersedes: `cli/new-packages-start-at-one-initial-version`
+- Assumptions: The fork and native-import examples of their own specifications observe the same version for forked and imported extensions.
+- Source: [`packages/core/workspace-features/src/authoring/new-extensions-start-at-one-initial-version.spec.ts`](../packages/core/workspace-features/src/authoring/new-extensions-start-at-one-initial-version.spec.ts)
 
 ##### Every extension type records an optional discovery summary
 
@@ -5957,7 +5965,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 
 ##### Sync leaves undeclared authored extensions alone
 
-- Requirement: `cli/sync/preserves-undeclared-authored-packages`
+- Requirement: `cli/sync/preserves-undeclared-authored-extensions`
 - Owner: `workspace-features`
 - Statement: When an authoring root holds an authored extension or authored lookalike that no workspace declaration names, sync shall not project, remove, or rewrite it and shall not count it as unconverged.
 - Class: functional
@@ -5967,8 +5975,9 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Boundary rationale: Production reconciliation reads native workspace state and realizes files and links; snapshots and generation records observe preservation, refusal and convergence.
 - Methods: example
 - Derived from: `cli/sync/realizes-desired-state`
-- Additional evidence: process via [`apps/cli-e2e/src/leftover-installed-packages.e2e.test.ts`](../apps/cli-e2e/src/leftover-installed-packages.e2e.test.ts) — Runs the built CLI against a persisted workspace holding leftover installed packages, an undeclared authored package, an unrecognized install-root entry, and obsolete skill links, proving lint facts, the sync convergence exit status, uninstall refusal, and the files a real sync removes and keeps.
-- Source: [`packages/core/workspace-features/src/sync/preserves-undeclared-authored-packages.spec.ts`](../packages/core/workspace-features/src/sync/preserves-undeclared-authored-packages.spec.ts)
+- Supersedes: `cli/sync/preserves-undeclared-authored-packages`
+- Additional evidence: process via [`apps/cli-e2e/src/leftover-installed-extensions.e2e.test.ts`](../apps/cli-e2e/src/leftover-installed-extensions.e2e.test.ts) — Runs the built CLI against a persisted workspace holding leftover installed extensions, an undeclared authored extension, an unrecognized install-root entry, and obsolete skill links, proving lint facts, the sync convergence exit status, uninstall refusal, and the files a real sync removes and keeps.
+- Source: [`packages/core/workspace-features/src/sync/preserves-undeclared-authored-extensions.spec.ts`](../packages/core/workspace-features/src/sync/preserves-undeclared-authored-extensions.spec.ts)
 
 ##### Sync preserves content outside declaration or ownership authority
 
@@ -5985,7 +5994,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 
 ##### Sync removes installed extensions that desired state no longer includes
 
-- Requirement: `cli/sync/removes-leftover-installed-packages`
+- Requirement: `cli/sync/removes-leftover-installed-extensions`
 - Owner: `workspace-features`
 - Statement: When an extension proven by accepted metadata in the install root is reached by no desired route, sync shall preview its canonical path for removal as unreachable acquired content, and shall remove that extension's package directory, any accepted record for it, and the agent projections AXM owns for it without following symbolic links out of the install root, leaving desired extensions and unproven install-root content untouched even after total accepted metadata loss, and shall report convergence only when no such extension remains.
 - Class: functional
@@ -5995,8 +6004,9 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Boundary rationale: Production reconciliation reads native workspace state and realizes files and links; snapshots and generation records observe preservation, refusal and convergence.
 - Methods: example
 - Derived from: `cli/sync/realizes-desired-state`, `cli/sync/preserves-unowned-agent-content`
-- Additional evidence: process via [`apps/cli-e2e/src/leftover-installed-packages.e2e.test.ts`](../apps/cli-e2e/src/leftover-installed-packages.e2e.test.ts) — Runs the built CLI against a persisted workspace holding leftover installed packages, an undeclared authored package, an unrecognized install-root entry, and obsolete skill links, proving lint facts, the sync convergence exit status, uninstall refusal, and the files a real sync removes and keeps.
-- Source: [`packages/core/workspace-features/src/sync/removes-leftover-installed-packages.spec.ts`](../packages/core/workspace-features/src/sync/removes-leftover-installed-packages.spec.ts)
+- Supersedes: `cli/sync/removes-leftover-installed-packages`
+- Additional evidence: process via [`apps/cli-e2e/src/leftover-installed-extensions.e2e.test.ts`](../apps/cli-e2e/src/leftover-installed-extensions.e2e.test.ts) — Runs the built CLI against a persisted workspace holding leftover installed extensions, an undeclared authored extension, an unrecognized install-root entry, and obsolete skill links, proving lint facts, the sync convergence exit status, uninstall refusal, and the files a real sync removes and keeps.
+- Source: [`packages/core/workspace-features/src/sync/removes-leftover-installed-extensions.spec.ts`](../packages/core/workspace-features/src/sync/removes-leftover-installed-extensions.spec.ts)
 
 ##### Sync removes obsolete skill links only with exact accepted source proof
 
@@ -6010,7 +6020,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Boundary rationale: Production reconciliation reads native workspace state and realizes files and links; snapshots and generation records observe preservation, refusal and convergence.
 - Methods: example
 - Derived from: `cli/sync/preserves-unowned-agent-content`
-- Additional evidence: process via [`apps/cli-e2e/src/leftover-installed-packages.e2e.test.ts`](../apps/cli-e2e/src/leftover-installed-packages.e2e.test.ts) — Runs the built CLI against a persisted workspace holding leftover installed packages, an undeclared authored package, an unrecognized install-root entry, and obsolete skill links, proving lint facts, the sync convergence exit status, uninstall refusal, and the files a real sync removes and keeps.
+- Additional evidence: process via [`apps/cli-e2e/src/leftover-installed-extensions.e2e.test.ts`](../apps/cli-e2e/src/leftover-installed-extensions.e2e.test.ts) — Runs the built CLI against a persisted workspace holding leftover installed extensions, an undeclared authored extension, an unrecognized install-root entry, and obsolete skill links, proving lint facts, the sync convergence exit status, uninstall refusal, and the files a real sync removes and keeps.
 - Source: [`packages/core/workspace-features/src/sync/removes-obsolete-storage-root-links.spec.ts`](../packages/core/workspace-features/src/sync/removes-obsolete-storage-root-links.spec.ts)
 
 ##### Unreadable agent configuration prevents reconciliation
@@ -6082,7 +6092,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Boundary rationale: Production acquisition, state capture and settlement share a native temporary workspace and file Registry; accepted resolutions and realized output bytes are observed on disk.
 - Methods: decision-table
 - Derived from: `cli/uninstall/is-idempotent`, `cli/uninstall/reports-removed-and-retained-state`
-- Additional evidence: process via [`apps/cli-e2e/src/leftover-installed-packages.e2e.test.ts`](../apps/cli-e2e/src/leftover-installed-packages.e2e.test.ts) — Runs the built CLI against a persisted workspace holding leftover installed packages, an undeclared authored package, an unrecognized install-root entry, and obsolete skill links, proving lint facts, the sync convergence exit status, uninstall refusal, and the files a real sync removes and keeps.
+- Additional evidence: process via [`apps/cli-e2e/src/leftover-installed-extensions.e2e.test.ts`](../apps/cli-e2e/src/leftover-installed-extensions.e2e.test.ts) — Runs the built CLI against a persisted workspace holding leftover installed extensions, an undeclared authored extension, an unrecognized install-root entry, and obsolete skill links, proving lint facts, the sync convergence exit status, uninstall refusal, and the files a real sync removes and keeps.
 - Source: [`packages/core/workspace-features/src/lifecycle/uninstall/refuses-undesired-target.spec.ts`](../packages/core/workspace-features/src/lifecycle/uninstall/refuses-undesired-target.spec.ts)
 
 ##### Uninstall reports exact removed and retained state
@@ -6644,16 +6654,17 @@ Configured extensions realize correctly and completely for every configured codi
 - Methods: example, decision-table
 - Source: [`packages/core/extension-model/src/unstable/hooks/native-implementations.spec.ts`](../packages/core/extension-model/src/unstable/hooks/native-implementations.spec.ts)
 
-##### Subagent packages declare a portable core or complete native implementations
+##### Subagent extensions declare a portable core or complete native implementations
 
-- Requirement: `subagents/packages-declare-explicit-implementations`
+- Requirement: `subagents/extensions-declare-explicit-implementations`
 - Owner: `extension-model`
-- Statement: A subagent package shall declare a described portable core or at least one complete native implementation, permit customization only with a core, identify implementations by canonical agent identity, and reject obsolete fallback and override contracts, reserved customization fields, and unsafe compile-time source paths.
+- Statement: A subagent extension shall declare a described portable core or at least one complete native implementation, permit customization only with a core, identify implementations by canonical agent identity, and reject obsolete fallback and override contracts, reserved customization fields, and unsafe compile-time source paths.
 - Class: functional
 - Role: interface
 - Product goals: `agent-interoperability`, `workspace-intent-fidelity`
 - Boundary: memory; selection: per-change
 - Methods: decision-table, example
+- Supersedes: `subagents/packages-declare-explicit-implementations`
 - Source: [`packages/core/extension-model/src/unstable/subagents/explicit-implementations.spec.ts`](../packages/core/extension-model/src/unstable/subagents/explicit-implementations.spec.ts)
 
 ##### Subagent selection composes only explicit customization and keeps native definitions complete

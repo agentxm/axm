@@ -13,7 +13,7 @@ import { fixProject, lintProject, lintServices } from "../../test-helpers.js";
 import { isolatedLintRules, makeLintWorkspace } from "../../testing.js";
 
 export const specification = defineSpecification({
-  requirement: "cli/lint/reports-undeclared-authored-packages",
+  requirement: "cli/lint/reports-undeclared-authored-extensions",
   title: "Lint reports authored extensions that are not declared",
   statement:
     "When a project workspace's standard authoring folder for an extension type holds an extension whose valid manifest matches its path identity and settings hold no declaration for it, enabled or disabled, lint shall report one warning under workspace/authored-extension-declared stating its identity, type, authoring path, and manifest version, shall not report that extension under workspace/managed-file-unowned, shall not report a lookalike with a missing, invalid, or mismatched manifest as undeclared, and lint --fix shall not add a declaration.",
@@ -23,9 +23,9 @@ export const specification = defineSpecification({
   methods: ["example", "decision-table"],
   boundary: "platform",
   boundaryRationale:
-    "Authored packages, their manifests, and settings are real files; production lint and lint --fix observe them and the settings document on disk.",
+    "Authored extensions, their manifests, and settings are real files; production lint and lint --fix observe them and the settings document on disk.",
   derivedFrom: ["cli/lint/authored-skills-are-not-agent-output"],
-  supersedes: [],
+  supersedes: ["cli/lint/reports-undeclared-authored-packages"],
   assumptions: [],
   openQuestions: [],
 });
@@ -80,7 +80,7 @@ const settings = {
   lint: { rules },
 };
 
-describe("Undeclared authored packages", () => {
+describe("Undeclared authored extensions", () => {
   const cleanups: Array<() => void> = [];
   afterEach(() => {
     for (const cleanup of cleanups.splice(0)) cleanup();
@@ -138,7 +138,7 @@ describe("Undeclared authored packages", () => {
   ];
 
   it.effect(
-    "reports only valid undeclared packages and keeps lookalikes out of the undeclared report",
+    "reports only valid undeclared extensions and keeps lookalikes out of the undeclared report",
     () => {
       const workspace = arrange();
       return Effect.gen(function* () {

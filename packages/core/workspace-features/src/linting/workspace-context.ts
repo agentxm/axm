@@ -31,7 +31,7 @@ import type {
   ConfiguredExtensionObservation,
   WorkspaceReadModel,
 } from "@agentxm/workspace-kernel/workspace-state";
-import type { AuthoredPackageObservation } from "./run/authored-packages.js";
+import type { AuthoredExtensionObservation } from "./run/authored-extensions.js";
 import type {
   AgentContentEntry,
   UserScopeObservation,
@@ -99,8 +99,8 @@ export interface WorkspaceRuleContext {
   >;
   /** The scope's install root: installed packages, leftovers, and unrecognized entries. */
   readonly installRoot?: Effect.Effect<InstallRootInventory>;
-  /** Valid authored packages in each type's standard authoring folder (project scope). */
-  readonly authoredPackages?: Effect.Effect<ReadonlyArray<AuthoredPackageObservation>>;
+  /** Valid authored extensions in each type's standard authoring folder (project scope). */
+  readonly authoredExtensions?: Effect.Effect<ReadonlyArray<AuthoredExtensionObservation>>;
   /** The user scope's agent outputs and settings readability; absent when it is the project itself. */
   readonly userScope?: Effect.Effect<UserScopeObservation>;
   readonly exposedOfficialSkills?: ReadonlyArray<ExposedOfficialSkill>;

@@ -48,27 +48,27 @@ import {
   ScaffoldNameInvalid,
 } from "./create/errors.js";
 import {
-  type AuthoredPackageError,
+  type AuthoredExtensionError,
   CreateDestinationInspectionFailed,
   CreateNameConfigured,
-  ForkPackageConflict,
-  ForkPackageFailed,
-  ForkPackageInvalid,
+  ForkExtensionConflict,
+  ForkExtensionFailed,
+  ForkExtensionInvalid,
   NativeImportConflict,
   NativeImportFailed,
   NativeImportInvalid,
   NativeImportUnsupported,
   NativeSubagentRuntimeRequired,
   NativeSubagentImportUnsupported,
-} from "./authored-package-errors.js";
+} from "./authored-extension-errors.js";
 
 /** Every failure the authoring feature and Pack membership edits construct. */
 export type AuthoringFamilyFailure =
   | CreateNameConfigured
   | CreateDestinationInspectionFailed
-  | ForkPackageInvalid
-  | ForkPackageConflict
-  | ForkPackageFailed
+  | ForkExtensionInvalid
+  | ForkExtensionConflict
+  | ForkExtensionFailed
   | NativeImportUnsupported
   | NativeSubagentRuntimeRequired
   | NativeSubagentImportUnsupported
@@ -150,12 +150,12 @@ const renderAuthoringFailureDetails = (error: AuthoringFamilyFailure): StepFailu
         detail: `Failed to inspect create destination: ${error.path}`,
         cause: error.cause,
       });
-    case "ForkPackageInvalid":
+    case "ForkExtensionInvalid":
     case "NativeImportInvalid":
       return makeStepFailure({ category: "validation", detail: error.detail, cause: error.cause });
-    case "ForkPackageConflict":
+    case "ForkExtensionConflict":
       return makeStepFailure({ category: "conflict", detail: error.detail });
-    case "ForkPackageFailed":
+    case "ForkExtensionFailed":
     case "NativeImportFailed":
       return makeStepFailure({ category: "internal", detail: error.detail, cause: error.cause });
     case "NativeImportUnsupported":
@@ -336,9 +336,9 @@ export const authoringFailures = defineFailureFamily({
     [
       CreateNameConfigured,
       CreateDestinationInspectionFailed,
-      ForkPackageInvalid,
-      ForkPackageConflict,
-      ForkPackageFailed,
+      ForkExtensionInvalid,
+      ForkExtensionConflict,
+      ForkExtensionFailed,
       NativeImportUnsupported,
       NativeSubagentRuntimeRequired,
       NativeSubagentImportUnsupported,
@@ -370,7 +370,7 @@ export type AuthoringStepFailure =
   | NativeLocationError
   | ExtensionManagerFailure
   | ScaffoldedExtensionUnresolved
-  | AuthoredPackageError
+  | AuthoredExtensionError
   | OperationRefused
   | StepFailure;
 

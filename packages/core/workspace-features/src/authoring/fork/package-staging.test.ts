@@ -172,7 +172,7 @@ it.effect("fork refuses an identity changed between package selection and privat
       from: Option.none(),
       enable: false,
     }).pipe(Effect.flip, Effect.provide(recordingAuthoringWorkspaceLayer(data, host)));
-    expect(error).toMatchObject({ _tag: "ForkPackageConflict" });
+    expect(error).toMatchObject({ _tag: "ForkExtensionConflict" });
     expect(reads).toBe(2);
     expect(data.exists("skills/copied")).toBe(false);
     expect(nodeFs.readFileSync(manifest, "utf8")).toContain('"replaced"');

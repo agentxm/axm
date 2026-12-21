@@ -23,7 +23,7 @@ import {
 import { ImportNativeExtension } from "./import-native-extension.js";
 
 export const specification = defineSpecification({
-  requirement: "cli/mcps/import/creates-authored-package-from-native-server",
+  requirement: "cli/mcps/import/creates-authored-extension-from-native-server",
   title: "A native MCP connection can become an authored extension",
   statement:
     "Given one unmanaged native connection defined by an HTTP URL and optional non-secret literal headers, mcps import <name> <extension> shall create a workspace-authored MCP extension under the supplied fully qualified MCP name with the same URL and headers.",
@@ -40,10 +40,10 @@ export const specification = defineSpecification({
     "cli/creation-uses-configured-workspace-ownership",
     "cli/authoring-uses-project-workspace",
   ],
-  supersedes: [],
+  supersedes: ["cli/mcps/import/creates-authored-package-from-native-server"],
   assumptions: [],
   openQuestions: [
-    "Which native transports and configuration fields beyond the represented HTTP URL and headers must package conversion support without loss?",
+    "Which native transports and configuration fields beyond the represented HTTP URL and headers must extension conversion support without loss?",
     "May a conversion replace an existing configured connection under the target name, and how should existing authored content be treated? The current configured-source transition is an observation, not a new fallback policy.",
   ],
   limitations: [
@@ -56,7 +56,7 @@ export const specification = defineSpecification({
   ],
 });
 
-describe("Converting a native MCP connection into an authored package", () => {
+describe("Converting a native MCP connection into an authored extension", () => {
   const cleanups: Array<() => void> = [];
   afterEach(() => {
     for (const cleanup of cleanups.splice(0)) cleanup();
@@ -64,7 +64,7 @@ describe("Converting a native MCP connection into an authored package", () => {
 
   for (const targetName of [NATIVE_MCP_KEY, "context"])
     it.effect(
-      `creates the requested ${targetName} package with the complete remote definition`,
+      `creates the requested ${targetName} extension with the complete remote definition`,
       () =>
         Effect.gen(function* () {
           const created = makeAuthoringWorkspace({

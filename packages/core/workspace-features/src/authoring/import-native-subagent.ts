@@ -21,7 +21,7 @@ import {
   NativeImportInvalid,
   NativeSubagentImportUnsupported,
   NativeSubagentRuntimeRequired,
-} from "./authored-package-errors.js";
+} from "./authored-extension-errors.js";
 import {
   manifestFilenameForType,
   manifestSchemaUrlForType,

@@ -560,13 +560,13 @@ export const installedButNotConfiguredConformance: WorkspaceRuleConformanceCase 
   inapplicable: () => contextFor({ settings: validSettings(), lockfile: validLockfile }),
 };
 
-const authoredPackagesContext = (declared: boolean) =>
+const authoredExtensionsContext = (declared: boolean) =>
   contextFor({ settings: validSettings(), lockfile: validLockfile }).pipe(
     Effect.map(
       (context) =>
         ({
           ...context,
-          authoredPackages: Effect.succeed([
+          authoredExtensions: Effect.succeed([
             {
               type: "rule",
               name: "style",
@@ -582,8 +582,8 @@ const authoredPackagesContext = (declared: boolean) =>
 
 export const authoredExtensionDeclaredConformance: WorkspaceRuleConformanceCase = {
   rule: authoredExtensionDeclaredRule,
-  satisfied: () => authoredPackagesContext(true),
-  violated: () => authoredPackagesContext(false),
+  satisfied: () => authoredExtensionsContext(true),
+  violated: () => authoredExtensionsContext(false),
   expectedFindings: [
     {
       message:

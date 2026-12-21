@@ -14,7 +14,7 @@ import {
   NativeImportUnsupported,
   NativeSubagentRuntimeRequired,
   NativeSubagentImportUnsupported,
-} from "./authored-package-errors.js";
+} from "./authored-extension-errors.js";
 import { copyExtensionDirectory, observeCopyRoot } from "@agentxm/workspace-kernel/acquisition";
 import {
   extensionTypeForManifestFilename,
@@ -22,7 +22,7 @@ import {
   manifestSchemaUrlForType,
 } from "@agentxm/extension-model/unstable/extensions/common";
 import { INITIAL_EXTENSION_VERSION } from "./initial-version.js";
-export interface ImportNativeExtensionPackageArgs {
+export interface ImportNativeExtensionDirectoryArgs {
   readonly sourcePath: string;
   readonly targetDir: string;
   readonly target: ExtensionFqnParts;
@@ -48,7 +48,7 @@ const mapWriteError =
  * observed about the source so the rest of the same import need not inspect
  * it again. A file source's parent listing stays private to this check.
  */
-const rejectManagedPackage = (
+const rejectManagedExtension = (
   sourcePath: string,
 ): Effect.Effect<
   NativeSourceInspection,
@@ -77,8 +77,8 @@ const rejectManagedPackage = (
     return Object.freeze(inspection);
   });
 
-export const importNativeExtensionPackage = (
-  args: ImportNativeExtensionPackageArgs,
+export const importNativeExtensionDirectory = (
+  args: ImportNativeExtensionDirectoryArgs,
 ): Effect.Effect<void, NativeImportError, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -89,7 +89,7 @@ export const importNativeExtensionPackage = (
     }
     // The inspection belongs to this call: the source is not written before
     // the definition-file or copy choice reads it.
-    const source = yield* rejectManagedPackage(args.sourcePath);
+    const source = yield* rejectManagedExtension(args.sourcePath);
     if (yield* fs.exists(args.targetDir).pipe(Effect.mapError(importFailed))) {
       return yield* new NativeImportConflict({ targetDir: args.targetDir });
     }

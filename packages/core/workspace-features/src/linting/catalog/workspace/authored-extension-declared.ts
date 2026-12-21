@@ -20,11 +20,11 @@ export const authoredExtensionDeclaredRule: AdvisoryRule<WorkspaceRuleContext> =
   kind: "advisory",
   severity: "warning",
   check: (context) =>
-    context.authoredPackages === undefined
+    context.authoredExtensions === undefined
       ? Effect.succeed(EMPTY_LINT_FINDINGS)
-      : context.authoredPackages.pipe(
-          Effect.map((packages) =>
-            packages
+      : context.authoredExtensions.pipe(
+          Effect.map((extensions) =>
+            extensions
               .filter((authored) => !authored.declared)
               .map((authored) => {
                 const display = workspaceDisplayPath(context.subject.root, authored.path);

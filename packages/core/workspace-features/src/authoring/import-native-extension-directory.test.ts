@@ -8,13 +8,13 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
-import { NativeImportInvalid } from "./authored-package-errors.js";
+import { NativeImportInvalid } from "./authored-extension-errors.js";
 import { extensionName, handle } from "./test-helpers.js";
-import { importNativeExtensionPackage } from "./import-native-package.js";
+import { importNativeExtensionDirectory } from "./import-native-extension-directory.js";
 
 const nativeSubagent = "---\nname: reviewer\ndescription: Review evidence\n---\n\nReview.\n";
 
-describe("importNativeExtensionPackage", () => {
+describe("importNativeExtensionDirectory", () => {
   let root: string;
 
   beforeEach(() => {
@@ -40,7 +40,7 @@ describe("importNativeExtensionPackage", () => {
         const source = path.join(root, "native");
         const target = path.join(root, "stage");
         const recording = yield* FileSystemRecorder;
-        yield* importNativeExtensionPackage({
+        yield* importNativeExtensionDirectory({
           sourcePath: source,
           targetDir: target,
           target: {
@@ -78,7 +78,7 @@ describe("importNativeExtensionPackage", () => {
       const targetDir = path.join(root, "staging", "package");
 
       const result = yield* Effect.result(
-        importNativeExtensionPackage({
+        importNativeExtensionDirectory({
           sourcePath: path.join(root, "native"),
           targetDir,
           target: { owner: handle("@acme"), type: "subagent", name: extensionName("reviewer") },

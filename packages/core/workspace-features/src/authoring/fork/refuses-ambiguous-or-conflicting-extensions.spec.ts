@@ -16,7 +16,7 @@ import { authoringTypeFor, writeAuthoringPackage } from "../test-support/authori
 import { ForkExtension } from "./fork-extension.js";
 
 export const specification = defineSpecification({
-  requirement: "cli/fork/refuses-ambiguous-or-conflicting-packages",
+  requirement: "cli/fork/refuses-ambiguous-or-conflicting-extensions",
   title: "Fork refuses ambiguous sources and incompatible or occupied destinations",
   statement:
     "When a fork cannot identify one source extension of the requested type or its destination already contains content, AXM shall refuse the operation without changing source extensions, destination content, or workspace declarations.",
@@ -28,17 +28,17 @@ export const specification = defineSpecification({
   boundaryRationale:
     "Each refusal is a decision the fork use case settles before it stages anything, so a real project workspace shows both the typed refusal and that not one byte of the source or the destination moved.",
   derivedFrom: [
-    "packages/core/workspace-features/src/authoring/fork-package.test.ts",
+    "packages/core/workspace-features/src/authoring/fork-extension-directory.test.ts",
     "apps/cli/src/root/fork/command.ts",
   ],
-  supersedes: [],
+  supersedes: ["cli/fork/refuses-ambiguous-or-conflicting-packages"],
   assumptions: [],
   openQuestions: [],
 });
 
 /** Each fault, and the typed refusal the fork settles it with. */
 const faults = [
-  { fault: "different-type", tag: "ForkPackageInvalid", category: "validation" },
+  { fault: "different-type", tag: "ForkExtensionInvalid", category: "validation" },
   { fault: "occupied", tag: "CreateDestinationExists", category: "conflict" },
   { fault: "ambiguous", tag: "OperationRefused", category: "validation" },
 ] as const;
@@ -78,7 +78,7 @@ describe("Fork refusal", () => {
       }),
     );
 
-  it.effect("names the recovery when the refused source holds several packages", () =>
+  it.effect("names the recovery when the refused source holds several extensions", () =>
     Effect.gen(function* () {
       const created = makeAuthoringWorkspace({ owner: "@acme", agents: [] });
       cleanups.push(created.cleanup);
@@ -101,7 +101,7 @@ describe("Fork refusal", () => {
           "The source contains multiple AXM extensions; select one with --source-extension <FQN>",
       });
 
-      // The named package resolves the ambiguity rather than the person
+      // The named extension resolves the ambiguity rather than the person
       // guessing which one the source meant.
       const candidate = yield* ForkExtension.prepare({
         source: nodePath.join(created.root, "vendor"),

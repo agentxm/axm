@@ -4,16 +4,16 @@ import { defineSpecification } from "@agentxm/specification-metadata";
 import { SubagentManifestSchema } from "./manifest-schema.js";
 
 export const specification = defineSpecification({
-  requirement: "subagents/packages-declare-explicit-implementations",
-  title: "Subagent packages declare a portable core or complete native implementations",
+  requirement: "subagents/extensions-declare-explicit-implementations",
+  title: "Subagent extensions declare a portable core or complete native implementations",
   statement:
-    "A subagent package shall declare a described portable core or at least one complete native implementation, permit customization only with a core, identify implementations by canonical agent identity, and reject obsolete fallback and override contracts, reserved customization fields, and unsafe compile-time source paths.",
+    "A subagent extension shall declare a described portable core or at least one complete native implementation, permit customization only with a core, identify implementations by canonical agent identity, and reject obsolete fallback and override contracts, reserved customization fields, and unsafe compile-time source paths.",
   class: "functional",
   role: "interface",
   goals: ["agent-interoperability", "workspace-intent-fidelity"],
   methods: ["decision-table", "example"],
   derivedFrom: [],
-  supersedes: [],
+  supersedes: ["subagents/packages-declare-explicit-implementations"],
   assumptions: [],
   openQuestions: [],
 });
@@ -22,8 +22,8 @@ const identity = { owner: "@acme", type: "subagent", name: "reviewer", version: 
 const core = { instructions: "prompts/core.md", name: "native-reviewer" };
 const decode = Schema.decodeUnknownSync(SubagentManifestSchema, { onExcessProperty: "error" });
 
-describe("explicit subagent package implementations", () => {
-  it("accepts a native-only package and retains separate native and package names", () => {
+describe("explicit subagent extension implementations", () => {
+  it("accepts a native-only extension and retains separate native and extension names", () => {
     const native = decode({
       ...identity,
       implementations: { codex: { kind: "native", source: "native/review.toml" } },
@@ -56,7 +56,7 @@ describe("explicit subagent package implementations", () => {
   });
 
   it.each([
-    ["empty package", {}],
+    ["empty manifest", {}],
     ["empty implementation map", { implementations: {} }],
     ["undescribed core", { core }],
     ["blank core description", { core, description: "  " }],

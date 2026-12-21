@@ -29,7 +29,7 @@ import {
 import { AdoptExtension } from "./adopt-extension.js";
 
 export const specification = defineSpecification({
-  requirement: "cli/adopt/moves-package-into-workspace-authorship",
+  requirement: "cli/adopt/moves-extension-into-workspace-authorship",
   title: "Adopt moves an existing extension into workspace authorship",
   statement:
     "When a person adopts an existing AXM extension into an unoccupied authoring location, AXM shall preserve its content in the workspace authoring directory, retain its declared activation (enabling a previously undeclared extension), and remove the acquired copy and its external resolution. AXM shall refuse to move a retained package shared by other accepted components or desired consumers, preserving their content and bindings.",
@@ -41,14 +41,14 @@ export const specification = defineSpecification({
   boundaryRationale:
     "Adoption is a decision of the authoring use case over real directories: a temporary project workspace shows the acquired copy gone, the authored copy byte-identical, the declaration rewritten, and the retired lockfile row — none of which a double could stand in for.",
   derivedFrom: ["apps/cli/src/root/adopt/command.ts"],
-  supersedes: [],
+  supersedes: ["cli/adopt/moves-package-into-workspace-authorship"],
   assumptions: [],
   openQuestions: [],
 });
 
 const ACQUIRED_PARENT = "agent_extensions/registry.example.com/@acme/skills";
 
-describe("Adopting existing packages", () => {
+describe("Adopting existing extensions", () => {
   const cleanups: Array<() => void> = [];
   afterEach(() => {
     for (const cleanup of cleanups.splice(0)) cleanup();
@@ -66,7 +66,7 @@ describe("Adopting existing packages", () => {
       return yield* AdoptExtension.previewOrApply(candidate, applyExecution);
     }).pipe(Effect.provide(authoringWorkspaceLayer(target)));
 
-  // Every type moves through its own manager. An undeclared package becomes
+  // Every type moves through its own manager. An undeclared extension becomes
   // enabled; retaining a declared activation is shown by the retirement rows.
   for (const row of authoringTypes)
     it.effect(`adopts an undeclared ${row.type} without losing package content`, () =>
@@ -153,7 +153,7 @@ describe("Adopting existing packages", () => {
           expect(deriveOperationOutcome(resolution)).toBe("applied");
           expect(created.snapshot(`${row.plural}/review`)).toEqual(before);
           expect(created.lockfileText()).not.toMatch(/^review = /mu);
-          // Only the adopted package's resolution is retired; the unrelated
+          // Only the adopted extension's resolution is retired; the unrelated
           // one keeps every field it was accepted with.
           expect(created.lockfileText()).toMatch(/^test-helper = /mu);
           expect(helperLock).toMatch(/^test-helper = /mu);

@@ -142,8 +142,8 @@ type KnowledgePackageInspector = (
 export interface BuildLintWorkspaceArgs {
   /** The full workspace report returns managed instructions as well as package findings. */
   readonly reportInstructions?: true;
-  /** Selected packages, including required contributors; omitted for workspace lint. */
-  readonly selectsPackage?: (type: ExtensionType, name: string) => boolean;
+  /** Selected extensions, including required contributors; omitted for workspace lint. */
+  readonly selectsExtension?: (type: ExtensionType, name: string) => boolean;
   readonly nativeDirectoryInputs: NativeDirectoryInputs;
   readonly platform: {
     readonly fs: FileSystem.FileSystem;
@@ -250,7 +250,7 @@ export const buildLintWorkspace = (
       scope: args.scope,
       inspectKnowledge: args.inspectKnowledge ?? inspectKnowledgePackage,
       defersExtensionRules: args.defersExtensionRules ?? (() => false),
-      selectsPackage: args.selectsPackage ?? (() => true),
+      selectsExtension: args.selectsExtension ?? (() => true),
     });
     const rule: WorkspaceRuleContext = {
       subject: { root: args.workspaceRoot, scope: args.scope },
@@ -440,7 +440,7 @@ const makeProjectionOutputAccessors = (args: {
 
 interface BuildLintWorkspaceViewArgs {
   readonly desiredState: DesiredStateGraph | undefined;
-  readonly selectsPackage: (type: ExtensionType, name: string) => boolean;
+  readonly selectsExtension: (type: ExtensionType, name: string) => boolean;
   readonly platform: {
     readonly fs: FileSystem.FileSystem;
     readonly path: Path.Path;
@@ -522,7 +522,7 @@ const buildLintWorkspaceView = (
       { concurrency: "unbounded" },
     );
     const namedSkills = skills.flatMap((skill): ReadonlyArray<NamedSkill> => {
-      if (!args.selectsPackage("skill", skill.key.name)) return [];
+      if (!args.selectsExtension("skill", skill.key.name)) return [];
       const built = installedSkillToInfo(args, skill);
       return built === undefined
         ? []
@@ -538,40 +538,40 @@ const buildLintWorkspaceView = (
           ];
     });
     const installedPacks = packs.flatMap((pack): ReadonlyArray<NamedPack> => {
-      if (!args.selectsPackage("pack", pack.key.name)) return [];
+      if (!args.selectsExtension("pack", pack.key.name)) return [];
       const info = installedPackToInfo(args, pack);
       return info === undefined ? [] : [{ record: pack, info }];
     });
     const namedSubagents = subagents.flatMap((subagent) => {
-      if (!args.selectsPackage("subagent", subagent.key.name)) return [];
+      if (!args.selectsExtension("subagent", subagent.key.name)) return [];
       const context = installedSubagentToContext(args, subagent);
       return context === undefined
         ? []
         : [namedContext(subagent.key.name, context, manifestFilenameForType("subagent"))];
     });
     const namedMcpServers = mcpServers.flatMap((mcpServer) => {
-      if (!args.selectsPackage("mcp-server", mcpServer.key.name)) return [];
+      if (!args.selectsExtension("mcp-server", mcpServer.key.name)) return [];
       const context = installedMcpServerToContext(args, mcpServer);
       return context === undefined
         ? []
         : [namedContext(mcpServer.key.name, context, manifestFilenameForType("mcp-server"))];
     });
     const namedHooks = hooks.flatMap((hook) => {
-      if (!args.selectsPackage("hook", hook.key.name)) return [];
+      if (!args.selectsExtension("hook", hook.key.name)) return [];
       const context = installedHookToContext(args, hook);
       return context === undefined
         ? []
         : [namedContext(hook.key.name, context, manifestFilenameForType("hook"))];
     });
     const namedRules = rules.flatMap((rule) => {
-      if (!args.selectsPackage("rule", rule.key.name)) return [];
+      if (!args.selectsExtension("rule", rule.key.name)) return [];
       const context = installedRuleToContext(args, rule);
       return context === undefined
         ? []
         : [namedContext(rule.key.name, context, manifestFilenameForType("rule"))];
     });
     const namedKnowledge = knowledge.flatMap((bundle) => {
-      if (!args.selectsPackage("knowledge", bundle.key.name)) return [];
+      if (!args.selectsExtension("knowledge", bundle.key.name)) return [];
       const context = installedKnowledgeToContext(args, bundle);
       return context === undefined
         ? []

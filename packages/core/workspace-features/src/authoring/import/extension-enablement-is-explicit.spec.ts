@@ -19,7 +19,7 @@ import {
 import { ImportNativeExtension } from "./import-native-extension.js";
 
 export const specification = defineSpecification({
-  requirement: "cli/mcps/import/package-enablement-is-explicit",
+  requirement: "cli/mcps/import/extension-enablement-is-explicit",
   title: "Imported extensions are enabled only by an explicit request",
   statement:
     "The --enable option of mcps import shall enable the converted extension when supplied and leaving it disabled when omitted.",
@@ -36,12 +36,12 @@ export const specification = defineSpecification({
     "apps/cli-e2e/src/fork-import.e2e.test.ts",
     "cli/mcps/projects-to-every-configured-agent",
   ],
-  supersedes: [],
+  supersedes: ["cli/mcps/import/package-enablement-is-explicit"],
   assumptions: [],
   openQuestions: [],
 });
 
-describe("Opt-in activation of an imported MCP package", () => {
+describe("Opt-in activation of an imported MCP extension", () => {
   const cleanups: Array<() => void> = [];
   afterEach(() => {
     for (const cleanup of cleanups.splice(0)) cleanup();

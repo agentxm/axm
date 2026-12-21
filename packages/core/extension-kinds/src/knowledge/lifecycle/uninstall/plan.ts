@@ -89,10 +89,10 @@ export const parseKnowledgeUninstallRequest: (
         ? Option.none<string>()
         : yield* manager.getConfiguredSource({ target });
     const installed = yield* manager.isInstalled({ target });
-    const authoredPackagePresent =
+    const authoredExtensionPresent =
       layout.scope === "project" &&
       (yield* fs.exists(path.join(layout.authoredRoot("knowledge"), target.name)));
-    if (Option.isNone(configured) && (authoredPackagePresent || !installed)) {
+    if (Option.isNone(configured) && (authoredExtensionPresent || !installed)) {
       return { targets: [] } satisfies KnowledgeUninstallIntent;
     }
     return { targets: [target] } satisfies KnowledgeUninstallIntent;

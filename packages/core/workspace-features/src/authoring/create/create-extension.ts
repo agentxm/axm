@@ -6,7 +6,7 @@ import {
 /**
  * Creating a new authored extension.
  *
- * One use case for every extension type: the owner the package is created
+ * One use case for every extension type: the owner the extension is created
  * under, the name it may carry, the canonical location it occupies, the
  * create-only refusal that protects existing content, the desired-state
  * entry that declares it, and the projection that makes it observable are all
@@ -103,7 +103,7 @@ import {
   type WorkspaceLayout,
 } from "@agentxm/workspace-kernel/workspace-state";
 
-import { authoredDeclaration, authoredPackageSelection } from "../authored-declaration.js";
+import { authoredDeclaration, authoredExtensionSelection } from "../authored-declaration.js";
 import {
   authoredNativeArtifact,
   hasAuthoredNativePreflight,
@@ -217,7 +217,7 @@ type CreateExtensionRequirements =
  */
 export interface CreateExtensionCandidate {
   readonly type: CreatableExtensionType;
-  /** Owner-qualified identity of the package being created. */
+  /** Owner-qualified identity of the extension being created. */
   readonly fqn: string;
   readonly owner: Handle;
   readonly name: string;
@@ -400,7 +400,7 @@ const skillTargetLocations = Effect.fnUntraced(function* () {
  * Build the authored-creation step for a type whose canonical content is
  * realized by an installer rather than by its own manager.
  */
-const authoredPackageStep = <TRef extends ExtensionRef, TFacts>(
+const authoredExtensionStep = <TRef extends ExtensionRef, TFacts>(
   manager: AuthorMaterialization<TRef, TFacts, ExtensionManagerFailure, ManagerRequirements>,
   args: AuthoredExtensionOperationArgs<
     TRef,
@@ -651,7 +651,7 @@ const prepareCreateExtension: (
     ...(request.type === "skill" ? { nativeLocations: plannedNativeLocations } : {}),
   };
 
-  const authoredTarget = authoredPackageSelection({ owner, name, root: location });
+  const authoredTarget = authoredExtensionSelection({ owner, name, root: location });
   const common = {
     toStepFailure: authoringStepFailure,
 
@@ -684,7 +684,7 @@ const prepareCreateExtension: (
   const step = yield* Effect.gen(function* () {
     switch (request.type) {
       case "skill":
-        return authoredPackageStep(yield* SkillManager, {
+        return authoredExtensionStep(yield* SkillManager, {
           ...common,
           ...authoredTarget({ type: "skill", name }),
           buildArtifact: ({ change, materialization }) =>
@@ -718,7 +718,7 @@ const prepareCreateExtension: (
             }),
         });
       case "subagent":
-        return authoredPackageStep(yield* SubagentManager, {
+        return authoredExtensionStep(yield* SubagentManager, {
           ...common,
           ...authoredTarget({ type: "subagent", name }),
           buildArtifact: ({ change, materialization }) =>
@@ -731,7 +731,7 @@ const prepareCreateExtension: (
             }),
         });
       case "rule":
-        return authoredPackageStep(yield* RuleManager, {
+        return authoredExtensionStep(yield* RuleManager, {
           ...common,
           ...authoredTarget({ type: "rule", name }),
           buildArtifact: ({ change }) =>
@@ -744,7 +744,7 @@ const prepareCreateExtension: (
         });
       case "hook": {
         const hook = yield* HookManager;
-        return authoredPackageStep(hook, {
+        return authoredExtensionStep(hook, {
           ...common,
           ...authoredTarget({ type: "hook", name }),
           buildArtifact: ({ change }) =>
@@ -757,7 +757,7 @@ const prepareCreateExtension: (
         });
       }
       case "knowledge":
-        return authoredPackageStep(yield* KnowledgeManager, {
+        return authoredExtensionStep(yield* KnowledgeManager, {
           ...common,
           ...authoredTarget({ type: "knowledge", name }),
           buildArtifact: ({ change }) =>
@@ -769,13 +769,13 @@ const prepareCreateExtension: (
             }),
         });
       case "pack":
-        return authoredPackageStep(yield* PackManager, {
+        return authoredExtensionStep(yield* PackManager, {
           ...common,
           ...authoredTarget({ type: "pack", owner, name }),
           buildArtifact: () => Effect.succeed(plannedArtifact),
         });
       case "mcp-server":
-        return authoredPackageStep(yield* McpConnectionManager, {
+        return authoredExtensionStep(yield* McpConnectionManager, {
           ...common,
           ...authoredTarget({ type: "mcp-server", name }),
           buildArtifact: () => Effect.succeed(plannedArtifact),
@@ -830,7 +830,7 @@ const previewOrApplyCreateExtension = (
 ) => resolveExecutionCandidate(candidate.execution, execution);
 
 /**
- * Plan a new authored package for the selected type and owner. An invalid name, conflicting
+ * Plan a new authored extension for the selected type and owner. An invalid name, conflicting
  * destination or unsupported scope fails preparation. Preview or apply the returned
  * candidate.
  *

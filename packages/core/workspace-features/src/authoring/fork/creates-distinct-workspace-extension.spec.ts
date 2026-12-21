@@ -24,7 +24,7 @@ import {
 import { ForkExtension } from "./fork-extension.js";
 
 export const specification = defineSpecification({
-  requirement: "cli/fork/creates-distinct-workspace-package",
+  requirement: "cli/fork/creates-distinct-workspace-extension",
   title: "Fork creates a distinct workspace extension while preserving its source",
   statement:
     "When a person forks one managed AXM extension, AXM shall preserve the source and all payload bytes except the source's root CHANGELOG.md, which the fork leaves out and reports unless the manifest names it as content, while creating a workspace-authored extension of the same type under the requested identity, initially disabled unless activation is requested or already configured.",
@@ -36,10 +36,10 @@ export const specification = defineSpecification({
   boundaryRationale:
     "Forking is a decision of the authoring use case: it reads a real package from a real directory and publishes a real canonical package, so a temporary project workspace observes every byte the operation copied, rewrote, and left alone.",
   derivedFrom: [
-    "packages/core/workspace-features/src/authoring/fork-package.test.ts",
+    "packages/core/workspace-features/src/authoring/fork-extension-directory.test.ts",
     "apps/cli/src/root/fork/command.ts",
   ],
-  supersedes: [],
+  supersedes: ["cli/fork/creates-distinct-workspace-package"],
   assumptions: [
     "Forks made by earlier CLIs keep their source's root CHANGELOG.md, so their version history still describes the source's releases.",
   ],
@@ -67,7 +67,7 @@ const bodyFile = (type: AuthoringType["type"], name: string): string | undefined
 
 const readJson = (absolute: string): unknown => JSON.parse(fs.readFileSync(absolute, "utf8"));
 
-describe("Forking a managed package", () => {
+describe("Forking a managed extension", () => {
   const cleanups: Array<() => void> = [];
   afterEach(() => {
     for (const cleanup of cleanups.splice(0)) cleanup();

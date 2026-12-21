@@ -12,11 +12,11 @@ import {
   readImportedMcpDeclaration,
   readImportedMcpManifest,
   readNativeMcpServers,
-} from "./test-support/mcp-package-import-fixture.js";
+} from "./test-support/mcp-import-fixture.js";
 
 export const specification = defineSpecification({
   requirement: "cli/mcps/adoption-and-import-are-distinct",
-  title: "MCP adoption and package conversion have separate command grammars",
+  title: "MCP adoption and extension import have separate command grammars",
   statement:
     "The mcps adopt command shall adopt selected native servers as inline entries in project or user scope. The mcps import command shall convert only the native server selected by its required name positional into the required project-workspace target extension, disabled unless --enable is supplied. Both routes shall preview without writes. Import shall refuse a missing or conflicting selection and native commands that cannot be represented losslessly. An import missing a required positional shall fail as a usage error before reading workspace state.",
   class: "functional",
@@ -81,7 +81,7 @@ describe("Separate MCP adoption and import routes", () => {
   });
 
   for (const enable of [false, true]) {
-    it(`converts only the named server into a ${enable ? "enabled" : "disabled"} authored package`, async () => {
+    it(`converts only the named server into a ${enable ? "enabled" : "disabled"} authored extension`, async () => {
       const fixture = makeDirectoryFixture();
       try {
         writeWorkspaceState(fixture.invoking, { owner: "@acme", agents: ["claude-code"] });

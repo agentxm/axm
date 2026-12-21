@@ -21,11 +21,11 @@ import { makeDirectoryFixture, unattendedProjectSetup } from "./test-support/dir
 import { ErrorEnvelope } from "./test-support/machine-documents.js";
 import {
   importedRemote,
-  makeMcpPackageImportProcessFixture,
+  makeMcpImportProcessFixture,
   readImportedMcpManifest,
   readNativeMcpServers,
   writeNativeRemoteMcp,
-} from "./test-support/mcp-package-import-fixture.js";
+} from "./test-support/mcp-import-fixture.js";
 import { snapshotProtectedState, snapshotTree } from "@agentxm/test-support";
 import { writeWorkspaceState } from "./test-support/protected-state.js";
 
@@ -70,7 +70,7 @@ describe("Authoring commands use the project workspace", () => {
 
   for (const preview of [false, true])
     it(`MCP package import refuses user scope in ${preview ? "preview" : "apply and creates in the selected project"}`, async () => {
-      const fixture = makeMcpPackageImportProcessFixture();
+      const fixture = makeMcpImportProcessFixture();
       try {
         const userRoot = path.join(fixture.home, ".axm", "workspace");
         writeWorkspaceState(path.join(fixture.home, ".axm"), {
@@ -85,7 +85,7 @@ describe("Authoring commands use the project workspace", () => {
         const beforeUser = snapshotProtectedState(userRoot);
         const beforeInvoking = snapshotTree(fixture.invoking);
 
-        const refused = await fixture.importPackage([
+        const refused = await fixture.importExtension([
           "--scope",
           "user",
           ...(preview ? ["--preview"] : []),
@@ -102,7 +102,7 @@ describe("Authoring commands use the project workspace", () => {
         // Creation is the same apply path for both rows; run it once.
         if (preview) return;
 
-        const created = await fixture.importPackage([]);
+        const created = await fixture.importExtension([]);
         expect(created.exitCode, created.stdout + created.stderr).toBe(0);
         expect(readImportedMcpManifest(fixture.selected)).toMatchObject({
           owner: "@acme",

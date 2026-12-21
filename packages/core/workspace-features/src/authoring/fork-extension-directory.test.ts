@@ -9,17 +9,17 @@ import * as PlatformError from "effect/PlatformError";
 import * as Layer from "effect/Layer";
 import { FileSystemRecorder, layerRecordingFileSystem } from "@agentxm/test-support";
 
-import { ForkPackageInvalid } from "./authored-package-errors.js";
+import { ForkExtensionInvalid } from "./authored-extension-errors.js";
 import { extensionName, handle } from "./test-helpers.js";
-import { forkExtensionPackage } from "./fork-package.js";
+import { forkExtensionDirectory } from "./fork-extension-directory.js";
 
-describe("forkExtensionPackage", () => {
+describe("forkExtensionDirectory", () => {
   let tempDir: string;
   let sourceDir: string;
   let targetDir: string;
 
   beforeEach(() => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "axm-fork-package-"));
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "axm-fork-extension-"));
     sourceDir = path.join(tempDir, "source");
     targetDir = path.join(tempDir, "target");
   });
@@ -43,7 +43,7 @@ describe("forkExtensionPackage", () => {
         }),
       );
       const recorder = yield* FileSystemRecorder;
-      const converted = yield* forkExtensionPackage({
+      const converted = yield* forkExtensionDirectory({
         sourceDir,
         targetDir,
         sourceIdentity: {
@@ -88,7 +88,7 @@ describe("forkExtensionPackage", () => {
         method: "readLink",
         pathOrDescriptor: link,
       });
-      const failure = yield* forkExtensionPackage({
+      const failure = yield* forkExtensionDirectory({
         sourceDir,
         targetDir,
         sourceIdentity: {
@@ -107,7 +107,7 @@ describe("forkExtensionPackage", () => {
         Effect.flip,
       );
 
-      expect(failure).toBeInstanceOf(ForkPackageInvalid);
+      expect(failure).toBeInstanceOf(ForkExtensionInvalid);
       if (kind === "unreadable") expect(failure).toMatchObject({ cause: denied });
       expect(fs.existsSync(targetDir)).toBe(false);
     }).pipe(Effect.provide(NodeServices.layer)),

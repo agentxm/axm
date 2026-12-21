@@ -228,7 +228,7 @@ const containerIsDesired = (
  * A valid authored package — declared or not — is authored source, never an
  * agent output eligible for retirement or an unowned footprint.
  */
-const isAuthoredSkillPackage = (
+const isAuthoredSkill = (
   args: ObserveAgentOutputsArgs["authoredSkills"],
   artifactPath: string,
   name: string,
@@ -454,7 +454,7 @@ const loadSkillOutputs = Effect.fnUntraced(function* (
           )?.packageName;
         }
       } else if (Option.isSome(address) && address.value.kind === "directory") {
-        if (yield* isAuthoredSkillPackage(args.authoredSkills, artifactPath, entry)) continue;
+        if (yield* isAuthoredSkill(args.authoredSkills, artifactPath, entry)) continue;
         const receipt = yield* readCopiedDirectory(artifactPath);
         if (Option.isSome(receipt)) {
           if (expectedSkillSources.some((candidate) => candidate.source === receipt.value.source)) {

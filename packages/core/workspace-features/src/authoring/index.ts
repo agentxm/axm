@@ -1,5 +1,5 @@
 /**
- * Extension-authoring feature: creating new authored packages, forking and
+ * Extension-authoring feature: creating new authored extensions, forking and
  * importing existing ones, authored identity decoding, and authored pack
  * membership. Every use case settles its decisions in a `prepare` phase that
  * writes nothing and resolves them in `previewOrApply`; failures are typed
@@ -13,16 +13,16 @@ export { authoringRefused } from "./errors.js";
 export {
   CreateDestinationInspectionFailed,
   CreateNameConfigured,
-  ForkPackageConflict,
-  ForkPackageFailed,
-  ForkPackageInvalid,
+  ForkExtensionConflict,
+  ForkExtensionFailed,
+  ForkExtensionInvalid,
   NativeImportConflict,
   NativeImportFailed,
   NativeImportInvalid,
   NativeImportUnsupported,
   NativeSubagentRuntimeRequired,
   NativeSubagentImportUnsupported,
-} from "./authored-package-errors.js";
+} from "./authored-extension-errors.js";
 export {
   authoringFailures,
   authoringFailureToStepFailure,
@@ -65,13 +65,13 @@ export {
   PackSourceMissing,
 } from "./pack-membership/membership-errors.js";
 
-// Forking a managed package into workspace authorship
+// Forking a managed extension into workspace authorship
 export { ForkExtension, forkExtensionPlanName } from "./fork/fork-extension.js";
 
-// Adopting an acquired package into workspace authorship
+// Adopting an acquired extension into workspace authorship
 export { AdoptExtension, adoptExtensionPlanName } from "./adopt/adopt-extension.js";
 
-// Importing native content as an authored package
+// Importing native content as an authored extension
 export {
   ImportNativeExtension,
   importNativeExtensionPlanName,

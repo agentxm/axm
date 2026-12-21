@@ -4,11 +4,11 @@ import type {
   McpDistribution,
 } from "@agentxm/workspace-kernel/agent-adapters";
 /**
- * How a workspace declares that it authors a package, for every extension
+ * How a workspace declares that it authors an extension, for every extension
  * type.
  *
  * Creating, forking, adopting and importing use the same settings declaration
- * for a workspace package and preserve the inputs its extension type supports.
+ * for an authored extension and preserve the inputs its extension type supports.
  *
  * @experimental This API is unstable and may change without notice.
  */
@@ -136,17 +136,17 @@ export const authoredDeclaration = (
   };
 };
 
-type ResolvedWorkspacePackage = Effect.Success<ReturnType<typeof resolveWorkspaceExtensionRef>>;
+type ResolvedWorkspaceExtension = Effect.Success<ReturnType<typeof resolveWorkspaceExtensionRef>>;
 
-function hasPackageType<T extends ExtensionType>(
-  ref: ResolvedWorkspacePackage,
+function hasExtensionType<T extends ExtensionType>(
+  ref: ResolvedWorkspaceExtension,
   expected: T,
-): ref is Extract<ResolvedWorkspacePackage, { readonly type: T }> {
+): ref is Extract<ResolvedWorkspaceExtension, { readonly type: T }> {
   return ref.type === expected;
 }
 
 /** Read the exact scaffolded package under admission, independently of its activation. */
-export const authoredPackageSelection =
+export const authoredExtensionSelection =
   (identity: NonNullable<Parameters<typeof resolveWorkspaceExtensionRef>[0]["staticPackage"]>) =>
   <Target extends ExtensionTarget>(target: Target) => ({
     target,
@@ -169,7 +169,7 @@ export const authoredPackageSelection =
           }),
         ),
       );
-      if (!hasPackageType<Target["type"]>(ref, type))
+      if (!hasExtensionType<Target["type"]>(ref, type))
         return yield* authoringRefused({
           category: "validation",
           detail: `Expected a ${type} extension at ${identity.root}`,

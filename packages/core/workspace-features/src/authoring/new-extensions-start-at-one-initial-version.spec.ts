@@ -14,7 +14,7 @@ import {
 import { createRequestFor } from "./test-support/create-requests.js";
 
 export const specification = defineSpecification({
-  requirement: "cli/new-packages-start-at-one-initial-version",
+  requirement: "cli/new-extensions-start-at-one-initial-version",
   title: "New extensions start at one initial version",
   statement:
     "When a person creates, forks, or imports an extension, AXM shall give the new workspace extension version 0.1.0 regardless of its extension type.",
@@ -29,14 +29,14 @@ export const specification = defineSpecification({
     "packages/core/workspace-features/src/authoring/initial-version.ts",
     "apps/cli/help/topics/authoring.md",
   ],
-  supersedes: [],
+  supersedes: ["cli/new-packages-start-at-one-initial-version"],
   assumptions: [
-    "The fork and native-import examples of their own specifications observe the same version for forked and imported packages.",
+    "The fork and native-import examples of their own specifications observe the same version for forked and imported extensions.",
   ],
   openQuestions: [],
 });
 
-describe("Initial package version", () => {
+describe("Initial extension version", () => {
   const cleanups: Array<() => void> = [];
   afterEach(() => {
     for (const cleanup of cleanups.splice(0)) cleanup();

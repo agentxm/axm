@@ -1,5 +1,5 @@
 /**
- * Typed failure family for authored-package creation: create preflight, fork,
+ * Typed failure family for authored-extension creation: create preflight, fork,
  * and native import. Fields are domain facts; the application error boundary
  * owns rendering, codes, and suggestions.
  *
@@ -25,23 +25,23 @@ export class CreateDestinationInspectionFailed extends Data.TaggedError(
 }> {}
 
 /** Fork input content or identity did not validate. */
-export class ForkPackageInvalid extends Data.TaggedError("ForkPackageInvalid")<{
+export class ForkExtensionInvalid extends Data.TaggedError("ForkExtensionInvalid")<{
   readonly detail: string;
   readonly cause?: unknown;
 }> {}
 
 /** Fork found conflicting workspace or source state. */
-export class ForkPackageConflict extends Data.TaggedError("ForkPackageConflict")<{
+export class ForkExtensionConflict extends Data.TaggedError("ForkExtensionConflict")<{
   readonly detail: string;
 }> {}
 
 /** A fork filesystem step failed. */
-export class ForkPackageFailed extends Data.TaggedError("ForkPackageFailed")<{
+export class ForkExtensionFailed extends Data.TaggedError("ForkExtensionFailed")<{
   readonly detail: string;
   readonly cause: unknown;
 }> {}
 
-/** Native package import does not support the requested extension type. */
+/** Native import does not support the requested extension type. */
 export class NativeImportUnsupported extends Data.TaggedError("NativeImportUnsupported")<{
   readonly type: ExtensionType;
 }> {}
@@ -75,14 +75,14 @@ export class NativeImportFailed extends Data.TaggedError("NativeImportFailed")<{
   readonly cause: unknown;
 }> {}
 
-/** Every failure the authored-package creation operations construct. */
-export type AuthoredPackageError =
+/** Every failure the authored-extension creation operations construct. */
+export type AuthoredExtensionError =
   | CreateDestinationExists
   | CreateNameConfigured
   | CreateDestinationInspectionFailed
-  | ForkPackageInvalid
-  | ForkPackageConflict
-  | ForkPackageFailed
+  | ForkExtensionInvalid
+  | ForkExtensionConflict
+  | ForkExtensionFailed
   | NativeImportUnsupported
   | NativeSubagentRuntimeRequired
   | NativeSubagentImportUnsupported

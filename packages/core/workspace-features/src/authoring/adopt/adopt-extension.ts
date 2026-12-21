@@ -4,7 +4,7 @@ import {
   type ExecutionCandidate,
 } from "@agentxm/workspace-kernel/planning";
 /**
- * Adopting an acquired package into workspace authorship.
+ * Adopting an acquired extension into workspace authorship.
  *
  * Adoption moves rather than copies: the canonical package the workspace
  * acquired becomes the authored package, its accepted external resolution is
@@ -94,12 +94,12 @@ import {
 } from "@agentxm/workspace-kernel/workspace-state";
 import { moveWorkspaceDirectory } from "@agentxm/workspace-kernel/settlement";
 
-import { authoredDeclaration, authoredPackageSelection } from "../authored-declaration.js";
+import { authoredDeclaration, authoredExtensionSelection } from "../authored-declaration.js";
 import { authoredNativeArtifact, preflightAuthoredNativeProjection } from "../native-projection.js";
 import {
   CreateDestinationInspectionFailed,
-  type AuthoredPackageError,
-} from "../authored-package-errors.js";
+  type AuthoredExtensionError,
+} from "../authored-extension-errors.js";
 import { preflightCreateOnly } from "../create-preflight.js";
 import { requireAuthoredOwner, settingsRelativePath } from "../create/authoring-owner.js";
 import {
@@ -116,7 +116,7 @@ import { authoringRefused } from "../errors.js";
 // -----------------------------------------------------------------------------
 
 interface AdoptExtensionRequest {
-  /** Canonical, owner-qualified identity of the package being adopted. */
+  /** Canonical, owner-qualified identity of the extension being adopted. */
   readonly fqn: string;
 }
 
@@ -157,7 +157,7 @@ interface AdoptExtensionCandidate {
   readonly authoredPath: string;
   /** Workspace-relative settings file the declaration is rewritten in. */
   readonly settingsPath: string;
-  /** The activation the adopted package keeps. */
+  /** The activation the adopted extension keeps. */
   readonly enabled: boolean;
   readonly execution: ExecutionCandidate<AdoptExtensionRequirements>;
 }
@@ -166,7 +166,7 @@ interface AdoptExtensionCandidate {
 type AdoptExtensionFailure =
   | ExtensionManagerFailure
   | OperationRefused
-  | AuthoredPackageError
+  | AuthoredExtensionError
   | AuthoringOwnerRequired
   | AuthoringOwnerMismatch
   | AuthoringScopeUnsupported
@@ -379,7 +379,7 @@ const prepareAdoptExtension: (
   }
   const acquiredPath = path.relative(location.baseDir, sourceDir);
 
-  // A package the workspace never declared becomes enabled: adopting content
+  // An extension the workspace never declared becomes enabled: adopting content
   // that stays invisible is not what adoption was asked for.
   const enabled = mode === "in-place" ? true : Option.getOrElse(current.enabled, () => true);
 
@@ -407,7 +407,7 @@ const prepareAdoptExtension: (
     targets: [{ path: settingsPath, change: "updated" }, ...(nativeProjection.targets ?? [])],
   };
 
-  const authoredTarget = authoredPackageSelection({ owner: parsed.owner, name, root: targetDir });
+  const authoredTarget = authoredExtensionSelection({ owner: parsed.owner, name, root: targetDir });
   const shared = {
     toStepFailure: authoringStepFailure,
     location: targetDir,
@@ -587,7 +587,7 @@ const previewOrApplyAdoptExtension = (
 ) => resolveExecutionCandidate(candidate.execution, execution);
 
 /**
- * Plan the transition to workspace ownership of an installed package. Preparation refuses an
+ * Plan the transition to workspace ownership of an installed extension. Preparation refuses an
  * absent acquired copy or a conflicting authored declaration.
  *
  * @example

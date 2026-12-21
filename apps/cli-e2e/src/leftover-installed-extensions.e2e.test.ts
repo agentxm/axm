@@ -13,17 +13,17 @@ import { makeDirectoryFixture, unattendedProjectSetup } from "./test-support/dir
  */
 export const executionBinding = {
   requirements: [
-    "cli/sync/removes-leftover-installed-packages",
-    "cli/sync/preserves-undeclared-authored-packages",
+    "cli/sync/removes-leftover-installed-extensions",
+    "cli/sync/preserves-undeclared-authored-extensions",
     "cli/sync/removes-obsolete-storage-root-links",
     "cli/lint/reports-installed-but-not-configured",
-    "cli/lint/reports-undeclared-authored-packages",
+    "cli/lint/reports-undeclared-authored-extensions",
     "cli/lint/reports-unrecognized-install-root-entries",
     "cli/uninstall/refuses-undesired-target",
   ],
   boundary: "process",
   rationale:
-    "Runs the built CLI against a persisted workspace holding leftover installed packages, an undeclared authored package, an unrecognized install-root entry, and obsolete skill links, proving lint facts, the sync convergence exit status, uninstall refusal, and the files a real sync removes and keeps.",
+    "Runs the built CLI against a persisted workspace holding leftover installed extensions, an undeclared authored extension, an unrecognized install-root entry, and obsolete skill links, proving lint facts, the sync convergence exit status, uninstall refusal, and the files a real sync removes and keeps.",
 } as const;
 
 const LEFTOVERS = ["audit-docs", "author-docs", "engineer-requirements"] as const;
@@ -57,7 +57,7 @@ const exists = (file: string) => {
   }
 };
 
-describe("Leftover installed packages", () => {
+describe("Leftover installed extensions", () => {
   it("are reported by lint, refused by uninstall, and removed only by sync", async () => {
     const fixture = makeDirectoryFixture();
     try {

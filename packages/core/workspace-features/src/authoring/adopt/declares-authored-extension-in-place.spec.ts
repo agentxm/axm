@@ -21,10 +21,10 @@ import {
 import { AdoptExtension } from "./adopt-extension.js";
 
 export const specification = defineSpecification({
-  requirement: "cli/adopt/declares-authored-package-in-place",
+  requirement: "cli/adopt/declares-authored-extension-in-place",
   title: "Adopt declares an undeclared authored extension where it already is",
   statement:
-    "When a person adopts an identity whose valid, identity-matching package already sits at its authoring location and no workspace declaration or installed copy of it exists, AXM shall add an enabled workspace declaration and realize its projections without moving content or writing a lockfile row, shall report that declaration without writing anything in preview, and shall refuse without changes when the name is already declared, the manifest is invalid or names another identity, or an installed copy also exists.",
+    "When a person adopts an identity whose valid, identity-matching extension already sits at its authoring location and no workspace declaration or installed copy of it exists, AXM shall add an enabled workspace declaration and realize its projections without moving content or writing a lockfile row, shall report that declaration without writing anything in preview, and shall refuse without changes when the name is already declared, the manifest is invalid or names another identity, or an installed copy also exists.",
   class: "functional",
   role: "experience",
   goals: ["authoring-and-creation", "workspace-intent-fidelity"],
@@ -36,12 +36,12 @@ export const specification = defineSpecification({
     "cli/adopt/moves-package-into-workspace-authorship",
     "apps/cli/src/root/adopt/command.ts",
   ],
-  supersedes: [],
+  supersedes: ["cli/adopt/declares-authored-package-in-place"],
   assumptions: [],
   openQuestions: [],
 });
 
-describe("Adopting an authored package in place", () => {
+describe("Adopting an authored extension in place", () => {
   const cleanups: Array<() => void> = [];
   afterEach(() => {
     for (const cleanup of cleanups.splice(0)) cleanup();

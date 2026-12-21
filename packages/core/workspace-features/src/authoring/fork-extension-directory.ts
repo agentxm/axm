@@ -6,10 +6,10 @@ import * as Schema from "effect/Schema";
 import * as Predicate from "effect/Predicate";
 
 import {
-  ForkPackageConflict,
-  ForkPackageFailed,
-  ForkPackageInvalid,
-} from "./authored-package-errors.js";
+  ForkExtensionConflict,
+  ForkExtensionFailed,
+  ForkExtensionInvalid,
+} from "./authored-extension-errors.js";
 import {
   ManifestIdentitySchema,
   readManifestJsonSyntax,
@@ -29,7 +29,7 @@ import { INITIAL_EXTENSION_VERSION } from "./initial-version.js";
 /** The source's version history, which describes releases the fork never made. */
 const ROOT_CHANGELOG = "CHANGELOG.md";
 
-export interface ForkExtensionPackageArgs {
+export interface ForkExtensionDirectoryArgs {
   readonly sourceDir: string;
   readonly targetDir: string;
   readonly sourceIdentity: {
@@ -45,7 +45,7 @@ const readJson = (
   filePath: string,
 ): Effect.Effect<
   { readonly raw: unknown; readonly bytes: Uint8Array },
-  ForkPackageInvalid,
+  ForkExtensionInvalid,
   FileSystem.FileSystem
 > =>
   Effect.gen(function* () {
@@ -55,13 +55,16 @@ const readJson = (
       .pipe(
         Effect.mapError(
           (cause) =>
-            new ForkPackageInvalid({ detail: `Manifest could not be read: ${filePath}`, cause }),
+            new ForkExtensionInvalid({ detail: `Manifest could not be read: ${filePath}`, cause }),
         ),
       );
     const raw = yield* readManifestJsonSyntax(new TextDecoder().decode(bytes), filePath).pipe(
       Effect.mapError(
         (cause) =>
-          new ForkPackageInvalid({ detail: `Manifest contains invalid JSON: ${filePath}`, cause }),
+          new ForkExtensionInvalid({
+            detail: `Manifest contains invalid JSON: ${filePath}`,
+            cause,
+          }),
       ),
     );
     return { raw, bytes };
@@ -69,14 +72,14 @@ const readJson = (
 
 const validateSourceIdentity = (
   actual: ManifestIdentity,
-  expected: ForkExtensionPackageArgs["sourceIdentity"],
-): Effect.Effect<void, ForkPackageConflict> =>
+  expected: ForkExtensionDirectoryArgs["sourceIdentity"],
+): Effect.Effect<void, ForkExtensionConflict> =>
   actual.owner === expected.owner &&
   actual.type === expected.type &&
   actual.name === expected.name &&
   actual.version === expected.version
     ? Effect.void
-    : new ForkPackageConflict({
+    : new ForkExtensionConflict({
         detail: `Fork source changed after it was resolved; expected ${expected.owner}/${expected.type}/${expected.name}@${expected.version}`,
       });
 
@@ -109,7 +112,7 @@ const validateContainedSymlinks = (
     const realRoot = yield* fs.realPath(sourceRoot).pipe(
       Effect.mapError(
         (cause) =>
-          new ForkPackageInvalid({
+          new ForkExtensionInvalid({
             detail: `Fork source could not be resolved: ${sourceRoot}`,
             cause,
           }),
@@ -118,7 +121,7 @@ const validateContainedSymlinks = (
     const entries = yield* fs.readDirectory(sourceRoot, { recursive: true }).pipe(
       Effect.mapError(
         (cause) =>
-          new ForkPackageInvalid({
+          new ForkExtensionInvalid({
             detail: `Fork source could not be inspected: ${sourceRoot}`,
             cause,
           }),
@@ -130,7 +133,7 @@ const validateContainedSymlinks = (
         Effect.gen(function* () {
           const entry = path.join(sourceRoot, relativePath);
           const unreadable = (cause: unknown) =>
-            new ForkPackageInvalid({
+            new ForkExtensionInvalid({
               detail: `Fork source could not be inspected: ${entry}`,
               cause,
             });
@@ -142,7 +145,7 @@ const validateContainedSymlinks = (
           const realTarget = yield* fs.realPath(entry).pipe(
             Effect.mapError(
               (cause) =>
-                new ForkPackageInvalid({
+                new ForkExtensionInvalid({
                   detail: `Fork source contains an unresolved symlink: ${entry}`,
                   cause,
                 }),
@@ -151,7 +154,7 @@ const validateContainedSymlinks = (
           const contained =
             realTarget === realRoot || realTarget.startsWith(`${realRoot}${path.sep}`);
           if (!contained) {
-            return yield* new ForkPackageInvalid({
+            return yield* new ForkExtensionInvalid({
               detail: `Fork source symlink escapes the package root: ${entry}`,
             });
           }
@@ -167,7 +170,7 @@ const validateContainedSymlinks = (
   });
 
 /** What a fork wrote: its manifest text, and whether it left the source's changelog behind. */
-export interface ForkedPackage {
+export interface ForkedExtension {
   readonly manifestText: string;
   readonly changelogOmitted: boolean;
 }
@@ -177,32 +180,32 @@ export interface ForkedPackage {
  * rewrite its manifest to the target identity, returning the exact manifest
  * text it wrote there and whether it left a changelog out.
  */
-export const forkExtensionPackage = (
-  args: ForkExtensionPackageArgs,
+export const forkExtensionDirectory = (
+  args: ForkExtensionDirectoryArgs,
 ): Effect.Effect<
-  ForkedPackage,
-  ForkPackageInvalid | ForkPackageConflict | ForkPackageFailed,
+  ForkedExtension,
+  ForkExtensionInvalid | ForkExtensionConflict | ForkExtensionFailed,
   FileSystem.FileSystem | Path.Path
 > =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     if (args.sourceIdentity.type !== args.target.type) {
-      return yield* new ForkPackageInvalid({
+      return yield* new ForkExtensionInvalid({
         detail: `Cannot fork ${args.sourceIdentity.type} as ${args.target.type}; source and target types must match`,
       });
     }
     const targetExists = yield* fs.exists(args.targetDir).pipe(
       Effect.mapError(
         (cause) =>
-          new ForkPackageFailed({
+          new ForkExtensionFailed({
             detail: `Fork target could not be inspected: ${args.targetDir}`,
             cause,
           }),
       ),
     );
     if (targetExists) {
-      return yield* new ForkPackageConflict({
+      return yield* new ForkExtensionConflict({
         detail: `Fork target already exists: ${args.targetDir}`,
       });
     }
@@ -216,7 +219,7 @@ export const forkExtensionPackage = (
     const identity = yield* Schema.decodeUnknownEffect(ManifestIdentitySchema)(raw).pipe(
       Effect.mapError(
         (cause) =>
-          new ForkPackageInvalid({
+          new ForkExtensionInvalid({
             detail: `Fork source manifest identity is invalid: ${sourceManifestPath}`,
             cause,
           }),
@@ -224,7 +227,7 @@ export const forkExtensionPackage = (
     );
     yield* validateSourceIdentity(identity, args.sourceIdentity);
     if (!Predicate.isReadonlyObject(raw)) {
-      return yield* new ForkPackageInvalid({
+      return yield* new ForkExtensionInvalid({
         detail: `Fork source manifest must contain a JSON object: ${sourceManifestPath}`,
       });
     }
@@ -244,7 +247,7 @@ export const forkExtensionPackage = (
     yield* copyExtensionDirectory(args.sourceDir, args.targetDir, { sourceObservation }).pipe(
       Effect.mapError(
         (cause) =>
-          new ForkPackageFailed({
+          new ForkExtensionFailed({
             detail: `Failed to copy AXM package from ${args.sourceDir} to ${args.targetDir}`,
             cause,
           }),
@@ -264,7 +267,7 @@ export const forkExtensionPackage = (
     yield* fs.writeFileString(targetManifestPath, manifestText).pipe(
       Effect.mapError(
         (cause) =>
-          new ForkPackageFailed({
+          new ForkExtensionFailed({
             detail: `Fork target manifest could not be written: ${targetManifestPath}`,
             cause,
           }),
@@ -273,7 +276,7 @@ export const forkExtensionPackage = (
     yield* Schema.decodeUnknownEffect(manifestSchemaForType(args.target.type))(rewritten).pipe(
       Effect.mapError(
         (cause) =>
-          new ForkPackageInvalid({
+          new ForkExtensionInvalid({
             detail: `Fork target manifest is invalid: ${targetManifestPath}`,
             cause,
           }),

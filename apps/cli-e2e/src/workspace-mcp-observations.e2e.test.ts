@@ -5,7 +5,7 @@ import { defineExecutionBinding } from "@agentxm/specification-metadata";
 import { snapshotTree } from "@agentxm/test-support";
 import { makeDirectoryFixture } from "./test-support/directory-harness.js";
 import { writeWorkspaceState } from "./test-support/protected-state.js";
-import { readNativeMcpServers } from "./test-support/mcp-package-import-fixture.js";
+import { readNativeMcpServers } from "./test-support/mcp-import-fixture.js";
 
 export const executionBinding = defineExecutionBinding({
   requirements: [

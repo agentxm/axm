@@ -10,7 +10,7 @@ import {
   type ExecutionCandidate,
 } from "@agentxm/workspace-kernel/planning";
 /**
- * Importing native, unmanaged content as an authored AXM package.
+ * Importing native, unmanaged content as an authored AXM extension.
  *
  * Three routes share one decision: a native skill directory or file, a native
  * subagent document, and a native MCP connection declared in an agent's own
@@ -116,9 +116,9 @@ import {
   type WorkspaceSettingsReadFailure,
 } from "@agentxm/workspace-kernel/workspace-state";
 
-import { authoredDeclaration, authoredPackageSelection } from "../authored-declaration.js";
+import { authoredDeclaration, authoredExtensionSelection } from "../authored-declaration.js";
 import { authoringRefused } from "../errors.js";
-import type { AuthoredPackageError } from "../authored-package-errors.js";
+import type { AuthoredExtensionError } from "../authored-extension-errors.js";
 import { preflightCreateOnly } from "../create-preflight.js";
 import { requireAuthoredOwner, settingsRelativePath } from "../create/authoring-owner.js";
 import {
@@ -126,7 +126,7 @@ import {
   type AuthoringOwnerMismatch,
   type AuthoringOwnerRequired,
 } from "../create/errors.js";
-import { importNativeExtensionPackage } from "../import-native-package.js";
+import { importNativeExtensionDirectory } from "../import-native-extension-directory.js";
 import { INITIAL_EXTENSION_VERSION } from "../initial-version.js";
 import {
   preflightAuthoredSubagentProjection,
@@ -156,7 +156,7 @@ import {
 export type NativeImportType = ImportNativeExtensionRequest["type"];
 
 interface ImportRequestBase {
-  /** Owner-qualified identity the imported package will carry. */
+  /** Owner-qualified identity the imported extension will carry. */
   readonly target: string;
   /** Materialize the import immediately instead of leaving it declared and inert. */
   readonly enable: boolean;
@@ -263,7 +263,7 @@ interface ImportNativeExtensionCandidate {
 type ImportNativeExtensionFailure =
   | OperationRefused
   | ExtensionManagerFailure
-  | AuthoredPackageError
+  | AuthoredExtensionError
   | AuthoringOwnerRequired
   | AuthoringOwnerMismatch
   | AuthoringScopeUnsupported
@@ -477,7 +477,7 @@ const nativeConversion = Effect.fnUntraced(function* (args: {
     (stagingRoot) =>
       Effect.gen(function* () {
         const stagedPackage = path.join(stagingRoot, "package");
-        yield* importNativeExtensionPackage({
+        yield* importNativeExtensionDirectory({
           sourcePath: acquired.directory,
           targetDir: stagedPackage,
           target: args.target,
@@ -849,7 +849,7 @@ const prepareImportNativeExtension: (
     ],
   };
 
-  const authoredTarget = authoredPackageSelection({ owner: target.owner, name, root: targetDir });
+  const authoredTarget = authoredExtensionSelection({ owner: target.owner, name, root: targetDir });
   const common = {
     toStepFailure: authoringStepFailure,
     location: targetDir,
@@ -1009,7 +1009,7 @@ const previewOrApplyImportNativeExtension = (
 ) => resolveExecutionCandidate(candidate.execution, execution);
 
 /**
- * Plan conversion of native content to an authored package. Choose the source and target for
+ * Plan conversion of native content to an authored extension. Choose the source and target for
  * the requested type. Unsupported runtimes and conversion conflicts fail before
  * installation.
  *

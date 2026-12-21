@@ -1,10 +1,10 @@
 /**
- * Authored packages in each type's standard authoring folder.
+ * Authored extensions in each type's standard authoring folder.
  *
- * A directory there is an authored package only when its manifest resolves
+ * A directory there is an authored extension only when its manifest resolves
  * with the identity its path names; anything else is a lookalike and is not
  * observed here. Declaration is read from local settings, including disabled
- * entries, so an undeclared package is visible without resolving desired
+ * entries, so an undeclared extension is visible without resolving desired
  * state. User scope has no authoring folders.
  *
  * @experimental This API is unstable and may change without notice.
@@ -28,8 +28,8 @@ import {
   type WorkspaceLayout,
 } from "@agentxm/workspace-kernel/workspace-state";
 
-/** One valid authored package at its authoring location. */
-export interface AuthoredPackageObservation {
+/** One valid authored extension at its authoring location. */
+export interface AuthoredExtensionObservation {
   readonly type: ExtensionType;
   readonly name: string;
   readonly owner: string;
@@ -40,11 +40,11 @@ export interface AuthoredPackageObservation {
   readonly declared: boolean;
 }
 
-export const observeAuthoredPackages = (args: {
+export const observeAuthoredExtensions = (args: {
   readonly layout: WorkspaceLayout;
   readonly settings: Settings;
 }): Effect.Effect<
-  ReadonlyArray<AuthoredPackageObservation>,
+  ReadonlyArray<AuthoredExtensionObservation>,
   never,
   FileSystem.FileSystem | Path.Path
 > =>
@@ -57,11 +57,11 @@ export const observeAuthoredPackages = (args: {
       Effect.gen(function* () {
         const root = layout.authoredRoot(type);
         const names = yield* fs.readDirectory(root).pipe(Effect.orElseSucceed(() => []));
-        const observed: Array<AuthoredPackageObservation> = [];
+        const observed: Array<AuthoredExtensionObservation> = [];
         for (const name of [...names].sort()) {
           if (!Schema.is(ExtensionNameSchema)(name)) continue;
-          const packagePath = path.join(root, name);
-          const entry = yield* fs.lstat(packagePath).pipe(Effect.option);
+          const authoredPath = path.join(root, name);
+          const entry = yield* fs.lstat(authoredPath).pipe(Effect.option);
           if (Option.isNone(entry) || entry.value.type !== "Directory") continue;
           const ref = yield* resolveWorkspaceExtensionRef({
             settingsName: name,
@@ -76,7 +76,7 @@ export const observeAuthoredPackages = (args: {
             name,
             owner: ref.value.owner,
             version: ref.value.version,
-            path: packagePath,
+            path: authoredPath,
             declared: settingsEntries[type].entries(args.settings)[name]?.source === "workspace",
           });
         }

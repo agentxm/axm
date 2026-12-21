@@ -31,7 +31,7 @@ export const specification = defineSpecification({
   openQuestions: [],
 });
 
-describe("MCP package conversion preview purity", () => {
+describe("MCP extension import preview purity", () => {
   const cleanups: Array<() => void> = [];
   afterEach(() => {
     for (const cleanup of cleanups.splice(0)) cleanup();
@@ -72,7 +72,7 @@ describe("MCP package conversion preview purity", () => {
           expect(deriveOperationOutcome(operationResult)).toBe("previewed");
           expect(candidate.enabled).toBe(enable);
 
-          // The preview names the package, the declaration, and the native
+          // The preview names the extension, the declaration, and the native
           // file the conversion would retire the connection from.
           expect(
             operationResult.units.flatMap((unit) =>

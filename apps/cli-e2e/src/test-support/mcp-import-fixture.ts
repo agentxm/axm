@@ -1,5 +1,5 @@
 /**
- * MCP package-import fixtures for built-CLI examples.
+ * MCP import fixtures for built-CLI examples.
  *
  * An end-to-end project observes only shipped artifacts, so this variant
  * writes the workspace itself and decodes only the manifest contract package.
@@ -63,13 +63,13 @@ export const readImportedMcpDeclaration = (root: string, name = "context") => {
   return { source: entry.source, enabled: entry.enabled !== false };
 };
 
-export const makeMcpPackageImportProcessFixture = () => {
+export const makeMcpImportProcessFixture = () => {
   const fixture = makeDirectoryFixture();
   writeWorkspaceState(fixture.selected, { owner: "@acme", agents: ["claude-code", "cursor"] });
   writeNativeRemoteMcp(fixture.selected);
   return {
     ...fixture,
-    importPackage: (options: ReadonlyArray<string> = [], target = "@acme/mcps/context") =>
+    importExtension: (options: ReadonlyArray<string> = [], target = "@acme/mcps/context") =>
       fixture.run([
         "-C",
         fixture.selected,

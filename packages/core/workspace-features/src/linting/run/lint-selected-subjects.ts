@@ -45,7 +45,7 @@ const evaluateSelectedSubjects = Effect.fn("LintSelectedSubjects")(function* (
     ...args,
     platform,
     readModel,
-    selectsPackage: selectsSubject,
+    selectsExtension: selectsSubject,
   });
   const config = lintConfigFromSettings(yield* rule.workspace.state.settings);
   const evaluations = yield* evaluateAllCatalogs({

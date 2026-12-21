@@ -4,7 +4,7 @@ import * as FileSystem from "effect/FileSystem";
 import {
   CreateDestinationInspectionFailed,
   CreateNameConfigured,
-} from "./authored-package-errors.js";
+} from "./authored-extension-errors.js";
 import { CreateDestinationExists } from "@agentxm/workspace-kernel/acquisition";
 export interface CreateOnlyPreflightArgs {
   readonly subject: string;

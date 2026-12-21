@@ -17,7 +17,7 @@ import {
 } from "../testing/sync-fixture.js";
 
 export const specification = defineSpecification({
-  requirement: "cli/sync/preserves-undeclared-authored-packages",
+  requirement: "cli/sync/preserves-undeclared-authored-extensions",
   title: "Sync leaves undeclared authored extensions alone",
   statement:
     "When an authoring root holds an authored extension or authored lookalike that no workspace declaration names, sync shall not project, remove, or rewrite it and shall not count it as unconverged.",
@@ -29,7 +29,7 @@ export const specification = defineSpecification({
   boundary: "platform",
   methods: ["example"],
   derivedFrom: ["cli/sync/realizes-desired-state"],
-  supersedes: [],
+  supersedes: ["cli/sync/preserves-undeclared-authored-packages"],
   assumptions: [],
   openQuestions: [],
 });
@@ -39,7 +39,7 @@ const BASE = { owner: "@acme", agents: ["claude-code"] };
 const manifest = (name: string) =>
   `${JSON.stringify({ owner: "@acme", type: "skill", name, version: "1.0.0", description: `The ${name} skill.` })}\n`;
 
-/** Undeclared authored content: a valid package and two lookalikes. */
+/** Undeclared authored content: a valid extension and two lookalikes. */
 const AUTHORED: Readonly<Record<string, string>> = {
   "skills/drafted/skill.json": manifest("drafted"),
   "skills/drafted/src/SKILL.md":
@@ -49,7 +49,7 @@ const AUTHORED: Readonly<Record<string, string>> = {
   "skills/mismatched/src/SKILL.md": "# Mismatched\n",
 };
 
-describe("Sync preserves undeclared authored packages", () => {
+describe("Sync preserves undeclared authored extensions", () => {
   const cleanups: Array<() => void> = [];
   afterEach(() => {
     for (const cleanup of cleanups.splice(0)) cleanup();

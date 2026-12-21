@@ -205,11 +205,11 @@ The website and web application for **AgentXM**, the platform for discovering,
 creating, sharing, and using agent extensions. It provides access to the
 Agent Extension Marketplace and management of registry resources.
 
-[^agentxm-model]: The AgentXM product model, `@agentxm/knowledge/agentxm@1.6.2#domain/extension-model`.
+[^agentxm-model]: The AgentXM product model, `@agentxm/knowledge/agentxm@1.6.3#domain/extension-model`.
 
-[^agentxm-types]: Extension types, `@agentxm/knowledge/agentxm@1.6.2#domain/extension-types`.
+[^agentxm-types]: Extension types, `@agentxm/knowledge/agentxm@1.6.3#domain/extension-types`.
 
-[^agentxm-naming]: AXM and AgentXM naming, `@agentxm/knowledge/agentxm@1.6.2#domain/naming`.
+[^agentxm-naming]: AXM and AgentXM naming, `@agentxm/knowledge/agentxm@1.6.3#domain/naming`.
 
 [^harness-anatomy]: Vivek Trivedy, [The Anatomy of an Agent Harness](https://www.langchain.com/blog/the-anatomy-of-an-agent-harness), LangChain.
 

@@ -1,5 +1,26 @@
 # Directory Update Log
 
+## 2026-12-19
+
+- **Update**:
+  [Whole-extension lifecycle](domain/visibility-and-discovery.md#whole-extension-lifecycle)
+  adds the third deletion condition the registry enforces: no current paid
+  marketplace period or open checkout includes the extension.
+- **Update**: [Extension types](domain/extension-types.md) and
+  [Identifier grammar](domain/identifier-grammar.md) use the product's
+  sentence-case labels, "MCP servers" and "Extension packs".
+- Pointed glossary links in [AXM and AgentXM naming](domain/naming.md),
+  [Extension types](domain/extension-types.md), and
+  [The AgentXM product model](domain/extension-model.md) at the
+  [Agent Extension Glossary](https://github.com/agentxm/axm/blob/cli-v0.56.0/knowledge/agent-extension-engineering/src/glossary.md)
+  in the agent-extension-engineering bundle; the AXE path no longer exists.
+
+## 2026-12-18
+
+- **Update**: [Activity Feed and Follow](domain/activity-feed-and-follow.md) now
+  says every person and organization reads activity on Home; the separate Feed
+  page and the organization dashboard's preview are gone.
+
 ## 2026-12-14
 
 - Updated [Public platform surfaces](architecture/platform-surfaces.md) and

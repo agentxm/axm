@@ -25,20 +25,20 @@ ID (used in manifests, APIs, and persistence), a plural route segment (used in
 FQNs and CLI subcommands), and a product-facing label — the exact spellings are
 normative in [Identifier grammar](identifier-grammar.md).
 
-| Type ID      | Product label | What it does                                                                                                                                    |
-| ------------ | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `skill`      | Skills        | [Definition](https://github.com/agentxm/axm/blob/816919df87690d7d8bf6d44a0c4003f56bfa75fc/knowledge/axe/src/glossary.md#agent-skill).           |
-| `mcp-server` | MCP Servers   | [Definition](https://github.com/agentxm/axm/blob/816919df87690d7d8bf6d44a0c4003f56bfa75fc/knowledge/axe/src/glossary.md#mcp-server-connection). |
-| `subagent`   | Subagents     | [Definition](https://github.com/agentxm/axm/blob/816919df87690d7d8bf6d44a0c4003f56bfa75fc/knowledge/axe/src/glossary.md#subagent).              |
-| `rule`       | Rules         | [Definition](https://github.com/agentxm/axm/blob/816919df87690d7d8bf6d44a0c4003f56bfa75fc/knowledge/axe/src/glossary.md#rule).                  |
-| `hook`       | Hooks         | [Definition](https://github.com/agentxm/axm/blob/816919df87690d7d8bf6d44a0c4003f56bfa75fc/knowledge/axe/src/glossary.md#hook).                  |
-| `knowledge`  | Knowledge     | [Definition](https://github.com/agentxm/axm/blob/816919df87690d7d8bf6d44a0c4003f56bfa75fc/knowledge/axe/src/glossary.md#knowledge-bundle).      |
-| `pack`       | Packs         | [Definition](https://github.com/agentxm/axm/blob/816919df87690d7d8bf6d44a0c4003f56bfa75fc/knowledge/axe/src/glossary.md#extension-pack).        |
+| Type ID      | Product label   | What it does                                                                                                                               |
+| ------------ | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `skill`      | Skills          | [Definition](https://github.com/agentxm/axm/blob/cli-v0.56.0/knowledge/agent-extension-engineering/src/glossary.md#agent-skill).           |
+| `mcp-server` | MCP servers     | [Definition](https://github.com/agentxm/axm/blob/cli-v0.56.0/knowledge/agent-extension-engineering/src/glossary.md#mcp-server-connection). |
+| `subagent`   | Subagents       | [Definition](https://github.com/agentxm/axm/blob/cli-v0.56.0/knowledge/agent-extension-engineering/src/glossary.md#subagent).              |
+| `rule`       | Rules           | [Definition](https://github.com/agentxm/axm/blob/cli-v0.56.0/knowledge/agent-extension-engineering/src/glossary.md#rule).                  |
+| `hook`       | Hooks           | [Definition](https://github.com/agentxm/axm/blob/cli-v0.56.0/knowledge/agent-extension-engineering/src/glossary.md#hook).                  |
+| `knowledge`  | Knowledge       | [Definition](https://github.com/agentxm/axm/blob/cli-v0.56.0/knowledge/agent-extension-engineering/src/glossary.md#knowledge-bundle).      |
+| `pack`       | Extension packs | [Definition](https://github.com/agentxm/axm/blob/cli-v0.56.0/knowledge/agent-extension-engineering/src/glossary.md#extension-pack).        |
 
 ## Governing standards
 
 Several types implement open standards rather than AXM-proprietary formats:
-Skills follow [Agent Skills](../ecosystem/agent-skills.md), MCP Servers follow
+Skills follow [Agent Skills](../ecosystem/agent-skills.md), MCP servers follow
 the [Model Context Protocol](../ecosystem/model-context-protocol.md), Rules
 target the [AGENTS.md](../ecosystem/agents-md.md) instruction-file convention,
 and Knowledge bundles use
@@ -50,8 +50,7 @@ manifest shape.[^schemas]
 ## Distinctions worth knowing
 
 - **Extension type vs. product feature.** The technical type ID (`mcp-server`)
-  and the product label ("MCP Servers") map one-to-one; only case and style
-  differ.
+  and the product label ("MCP servers") map one-to-one.
 - **Library is not a type.** Registry Libraries collect extension identities
   live; they have no version, archive, manifest, or publish step and are never
   install targets.

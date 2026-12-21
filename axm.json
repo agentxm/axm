@@ -19,7 +19,7 @@
     "spot-sprawl": "agentxm:@craigsmitham/skills/spot-sprawl"
   },
   "knowledge": {
-    "agentxm": "agentxm:@agentxm/knowledge/agentxm@1.6.2",
+    "agentxm": "agentxm:@agentxm/knowledge/agentxm@1.6.3",
     "agent-extension-engineering": "workspace",
     "sdlc": "agentxm:@craigsmitham/knowledge/sdlc@^2.0.2"
   },

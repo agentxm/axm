@@ -5,10 +5,10 @@ version = 1
 [[package]]
 id = "registry.agentxm.ai/@agentxm/knowledge/agentxm"
 source = { registry = "https://registry.agentxm.ai" }
-version = "1.6.2"
-archive = "sha512-dmhew1ngRyaTT9ZqXQDg8xWLMlUYdcKNkKPi6VS8Ang6Bg+zYsCD8pI56v271x3jmlDIzBHNTc0RCX2SLa3R3g=="
+version = "1.6.3"
+archive = "sha512-P+I492UoWUFGQOpVTVlZLABWeKwmde8S30U1OP0iJgairzGt5BC9zFd5EhEFWLEvibllCha/2XgHs6bzAtJvZg=="
 publisher = "hbnd_01ks5vvdf0efz9m4w5qsv4q5qp"
-tree = "sha256-tree-v2:fa12711ed05a4a2282517862e2ac2fea02a0a8d33dc508a714c917ef27ac5058"
+tree = "sha256-tree-v2:af8113b28ccb6c08420375b43c1a93b69da28b9bb99b0ce173fc640c45942234"
 
 [[package]]
 id = "registry.agentxm.ai/@craigsmitham/knowledge/docs"

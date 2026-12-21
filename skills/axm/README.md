@@ -67,7 +67,7 @@ supplied release facts and changed no Registry. Four cases passed:
 - A miss in the default Registry alone left the release history unresolved.
 - A confirmed unpublished identity took the local rename.
 
-[The rename-routing trial](https://github.com/agentxm/axm/blob/main/benchmarks/evidence/axm-rename-routing/README.md)
+[The rename-routing trial](https://github.com/agentxm/axm/blob/6dd871978a82bad30224ad5e6cfaf52c88e6af5b/benchmarks/evidence/axm-rename-routing/README.md)
 of 2026-12-20 and 2026-12-21 repeated those cases and eight held-out
 variations with the previous skill, no skill, and the routing sentence. Each
 arm planned from supplied facts with access to CLI help alone, and a separate
@@ -83,7 +83,7 @@ lost that criterion in the repeat. The record states what the remaining
 single-plan losses do and do not show, how to run the retained harness, and
 how the trial falls short of a frozen-binary comparison.
 
-[The 2026-12-21 description triggering trial](https://github.com/agentxm/axm/blob/main/benchmarks/evidence/skill-description-triggering/README.md)
+[The 2026-12-21 description triggering trial](https://github.com/agentxm/axm/blob/6dd871978a82bad30224ad5e6cfaf52c88e6af5b/benchmarks/evidence/skill-description-triggering/README.md)
 compared the skill's description before and after "agent-extension packages"
 became "agent extensions". A fresh process without tools chose among six
 skill descriptions for each of 56 requests, five times per wording, with two

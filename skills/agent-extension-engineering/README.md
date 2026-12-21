@@ -37,7 +37,7 @@ root or in the website package?” calls for guidance on scoped instructions.
 
 ## Behavioral evidence
 
-[The 2026-12-21 description triggering trial](https://github.com/agentxm/axm/blob/main/benchmarks/evidence/skill-description-triggering/README.md)
+[The 2026-12-21 description triggering trial](https://github.com/agentxm/axm/blob/6dd871978a82bad30224ad5e6cfaf52c88e6af5b/benchmarks/evidence/skill-description-triggering/README.md)
 compared the skill's description before and after "package READMEs" became
 "extension READMEs". A fresh process without tools chose among six skill
 descriptions for each request, with two models. On 56 requests both wordings

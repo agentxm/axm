@@ -56,10 +56,12 @@ yank, access removal, deletion, and reads remain available.
 
 An owner can **delete** a whole extension only before anyone could have come to
 depend on it: while nothing is published, or within 24 hours of its first
-published version while no other extension depends on it. The rule is the same
-for public and private extensions, on the web and from the CLI. Deletion is
-immediate and cannot be undone: every published version is permanently retired,
-the name is held for 24 hours before anyone can reuse it, and the owner — for an
+published version while no other extension depends on it. In either case, no
+current paid marketplace period or open checkout may include it: buyers keep the
+content they paid for until that access ends. The rule is the same for public
+and private extensions, on the web and from the CLI. Deletion is immediate and
+cannot be undone: every published version is permanently retired, the name is
+held for 24 hours before anyone can reuse it, and the owner — for an
 Organization, every administrator — is notified. Past that point an owner
 deprecates or archives the extension instead, or asks AgentXM support to remove
 it.

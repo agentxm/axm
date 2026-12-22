@@ -406,6 +406,7 @@ const hookManifest = {
   type: "hook",
   name: "tool-audit",
   version: "1.0.0",
+  bindings: { audit: { event: "native", effects: [], coverage: "matched", onFailure: "host" } },
   implementations: [
     {
       id: "claude",
@@ -446,6 +447,9 @@ registerConformance("hook-specific", hookRules.slice(3, 5), [
     violated: makeHookContext(
       {
         ...hookManifest,
+        bindings: {
+          audit: { event: "native", effects: [], coverage: "matched", onFailure: "host" },
+        },
         implementations: [
           {
             id: "claude",

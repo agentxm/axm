@@ -1,3 +1,14 @@
+import {
+  reviewedHooks,
+  regex,
+  nativeEvent,
+  beforeTool,
+  afterTool,
+  sessionStart,
+  promptSubmit,
+  permissionRequest,
+  stop,
+} from "../hook-events.js";
 import type { Agent } from "../../schema.js";
 
 export const continueAgent = {
@@ -144,12 +155,10 @@ export const continueAgent = {
         vendorStatus: {
           state: "active",
         },
-        notes:
-          "The Continue CLI ships a Claude Code-compatible hooks system keyed under settings.json hooks, merged across ~/.continue, .continue, and the matching .claude locations. Beyond the events mapped here it also fires PostToolUseFailure, PermissionRequest, SessionEnd, Notification, SubagentStart, ConfigChange, TeammateIdle, TaskCompleted, WorktreeCreate, and WorktreeRemove, which have no canonical AXM event. Command handlers sit beside http, prompt, and agent handler types, and the surface is not yet covered by the published Continue docs.",
         docs: [],
-        sources: ["https://github.com/continuedev/continue/issues/11678"],
         scopes: ["user", "project"],
-        mechanism: ["command-stdin"],
+        notes:
+          "Continue CLI source declares lifecycle events. Its runner executes command and HTTP handlers and skips prompt and agent declarations.",
         locations: [
           {
             id: "user",
@@ -203,166 +212,58 @@ export const continueAgent = {
             gitignored: true,
           },
         ],
-        events: [
-          {
-            nativeName: "PreToolUse",
-            canonical: "tool.pre",
-            matcher: {
-              kind: "regex",
-              example: "Write|Edit",
-              notes:
-                "Matchers select tools by name; an optional per-handler if condition narrows by argument, such as Edit(src/**).",
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-              {
-                kind: "block",
-                outcomes: ["allow", "deny"],
-              },
-            ],
-            sources: ["https://github.com/continuedev/continue/issues/11678"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "PostToolUse",
-            canonical: "tool.post",
-            matcher: {
-              kind: "regex",
-              example: "Bash",
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-            ],
-            sources: ["https://github.com/continuedev/continue/issues/11678"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "UserPromptSubmit",
-            canonical: "prompt.submit",
-            matcher: {
-              kind: "none-imperative",
-              example: null,
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-              {
-                kind: "block",
-                outcomes: ["allow", "deny"],
-              },
-            ],
-            sources: ["https://github.com/continuedev/continue/issues/11678"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "SessionStart",
-            canonical: "session.start",
-            matcher: {
-              kind: "none-imperative",
-              example: null,
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-            ],
-            sources: ["https://github.com/continuedev/continue/issues/11678"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "Stop",
-            canonical: "turn.end",
-            matcher: {
-              kind: "none-imperative",
-              example: null,
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-              {
-                kind: "block",
-                outcomes: ["allow", "deny"],
-              },
-            ],
-            sources: ["https://github.com/continuedev/continue/issues/11678"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "SubagentStop",
-            canonical: "subagent.stop",
-            matcher: {
-              kind: "none-imperative",
-              example: null,
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-            ],
-            sources: ["https://github.com/continuedev/continue/issues/11678"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "PreCompact",
-            canonical: "compaction.pre",
-            matcher: {
-              kind: "none-imperative",
-              example: null,
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-            ],
-            sources: ["https://github.com/continuedev/continue/issues/11678"],
-            lastVerified: "2026-08-05",
-          },
-        ],
-        tools: [
-          {
-            nativeName: "Read",
-            canonical: "file.read",
-            sources: ["https://github.com/continuedev/continue/issues/11678"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "Write",
-            canonical: "file.write",
-            sources: ["https://github.com/continuedev/continue/issues/11678"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "Edit",
-            canonical: "file.edit",
-            sources: ["https://github.com/continuedev/continue/issues/11678"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "Bash",
-            canonical: "shell.exec",
-            sources: ["https://github.com/continuedev/continue/issues/11678"],
-            lastVerified: "2026-08-05",
-          },
-        ],
         entryDialect: null,
+        ...reviewedHooks({
+          reviewedAt: "2026-12-21",
+          protocol: "continue",
+          sources: [
+            "https://github.com/continuedev/continue/blob/5522c6f44ca0ac3528b37244818fbfa39b5af470/extensions/cli/src/hooks/hookRunner.ts",
+            "https://github.com/continuedev/continue/blob/5522c6f44ca0ac3528b37244818fbfa39b5af470/extensions/cli/src/hooks/types.ts",
+          ],
+          mechanism: ["command-stdin", "http"],
+          conditions: ["CLI implementation source."],
+          limitations: [
+            "Declared event types and runner outcomes do not establish every caller's behavior.",
+          ],
+          events: [
+            beforeTool("PreToolUse", {
+              matcher: regex("Bash"),
+              effects: ["deny-call", "rewrite-input"],
+              output:
+                "permissionDecision deny sets the blocked result. updatedInput supplies the replacement.",
+              precedence: "A blocking result sets the aggregate blocked flag.",
+            }),
+            afterTool("PostToolUse", {
+              matcher: regex("Bash"),
+              coverage: "partial",
+              limitations: ["Failed calls have their own event."],
+            }),
+            nativeEvent("PostToolUseFailure", "Tool failure", { matcher: regex("Bash") }),
+            permissionRequest({
+              matcher: regex("Bash"),
+              effects: ["deny-approval"],
+              output: "decision.behavior deny blocks approval.",
+            }),
+            promptSubmit({}),
+            sessionStart("Startup, resume, clear or compact", { matcher: regex("startup") }),
+            nativeEvent("SessionEnd", "Session ends"),
+            stop({}),
+            nativeEvent("SubagentStart", "Subagent starts", { participants: "subagent" }),
+            nativeEvent("SubagentStop", "Subagent stops", { participants: "subagent" }),
+            nativeEvent("PreCompact", "Before compaction"),
+            nativeEvent("Notification", "Notification dispatched"),
+            nativeEvent("ConfigChange", "Configuration changes"),
+            nativeEvent("TeammateIdle", "Teammate idle"),
+            nativeEvent("TaskCompleted", "Task completed"),
+            nativeEvent("WorktreeCreate", "Worktree creation"),
+            nativeEvent("WorktreeRemove", "Worktree removal"),
+          ],
+        }),
       },
       axm: {
         status: "unsupported",
         writer: null,
-        reason:
-          "Continue's hook surface is only described in tracking issues, not published reference docs, so the settings key and handler shape are not stable enough to write.",
+        reason: "Continue CLI exposes command and HTTP handlers. AXM has no verified writer.",
       },
     },
   },

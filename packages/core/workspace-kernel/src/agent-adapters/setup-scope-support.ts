@@ -346,36 +346,31 @@ const hookOutcome = (
     });
   }
   const locationIds = capability.axm.writer.locationIds;
-  const hasProjectTarget =
+  const hasTarget =
     "locations" in capability.native &&
     capability.native.locations.some(
       (target) =>
-        target.scope === "project" &&
+        target.scope === scope &&
         target.applicability.kind === "always" &&
-        locationIds.some((id) => id === target.id),
+        !target.gitignored &&
+        (target.format === "json" || target.format === "jsonc") &&
+        locationIds.includes(target.id),
     );
-  if (!hasProjectTarget) {
-    return capabilityUnavailableOutcome({
+  if (hasTarget)
+    return supportedOutcome({
+      target: "agent",
       agentId,
       agentName: agent.name,
-      typeLabel: "Hooks",
-      axmReason: `AXM has no project-scope hook writer target for ${agent.name}.`,
+      reason: `${agent.name} has an AXM-managed ${scope}-scope hook target.`,
     });
-  }
-  if (scope === "user") {
-    return projectOnlyOutcome({
-      agentId,
-      agentName: agent.name,
-      typeLabel: "Hooks",
-      reason: `AXM hook materialization for ${agent.name} is intentionally project-only.`,
-    });
-  }
-  return supportedOutcome({
-    target: "agent",
-    agentId,
-    agentName: agent.name,
-    reason: `${agent.name} has an AXM-managed project-scope hook target.`,
-  });
+  return scope === "user"
+    ? projectOnlyOutcome({ agentId, agentName: agent.name, typeLabel: "Hooks" })
+    : capabilityUnavailableOutcome({
+        agentId,
+        agentName: agent.name,
+        typeLabel: "Hooks",
+        axmReason: `AXM has no project-scope hook writer target for ${agent.name}.`,
+      });
 };
 
 const instructionOutcome = (

@@ -42,7 +42,10 @@ const selections = (lock: StoredLock) => [
   ...(["skills", "subagents", "rules", "hooks", "knowledge", "packs"] as const).flatMap((kind) =>
     Object.values(lock[kind] ?? {}).map((binding) => ({ kind, binding })),
   ),
-  ...(lock.mcp ?? []).map((binding) => ({ kind: "mcps", binding })),
+  ...(lock.mcp ?? []).map((binding) => ({
+    kind: "mcps",
+    binding: { ...binding, component: undefined },
+  })),
 ];
 
 const validateSource = (pkg: Package) => {

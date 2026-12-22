@@ -58,6 +58,20 @@ layer(NodeServices.layer, { excludeTestServices: true })("readExtensionManifest"
     }).pipe(Effect.scoped),
   );
 
+  it.effect("rejects duplicate Hook keys before decoding the last value", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped();
+      yield* fs.writeFileString(
+        path.join(root, "hook.json"),
+        String.raw`{"type":"hook","bindings":{"guard":{},"gu\u0061rd":{}}}`,
+      );
+      expect((yield* Effect.flip(readExtensionManifest(root, "hook"))).code).toBe(
+        "manifest_invalid_json",
+      );
+    }).pipe(Effect.scoped),
+  );
   it.effect("rejects an obsolete native Hook field", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -71,6 +85,9 @@ layer(NodeServices.layer, { excludeTestServices: true })("readExtensionManifest"
           name: "audit",
           version: "1.0.0",
           fallback: "auto",
+          bindings: {
+            audit: { event: "native", effects: [], coverage: "matched", onFailure: "host" },
+          },
           implementations: [
             {
               id: "claude",

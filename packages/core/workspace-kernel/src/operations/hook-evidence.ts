@@ -9,6 +9,7 @@ export const HookFixtureResultSchema = Schema.Struct({
   runtime: Schema.String,
   runtimeVersion: Schema.NullOr(Schema.String),
   outcome: Schema.Literals(["passed", "failed"]),
+  response: Schema.Literals(["deny-call", "abstain", "failure", "unclassified"]),
   expectedExitCode: Schema.Number,
   observedExitCode: Schema.NullOr(Schema.Number),
   stdoutMatches: Schema.NullOr(Schema.Boolean),

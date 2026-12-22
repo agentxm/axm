@@ -1,3 +1,12 @@
+import {
+  reviewedHooks,
+  regex,
+  nativeEvent,
+  beforeTool,
+  afterTool,
+  promptSubmit,
+  stop,
+} from "../hook-events.js";
 import type { Agent } from "../../schema.js";
 export const openhandsAgent = {
   id: "openhands",
@@ -131,12 +140,10 @@ export const openhandsAgent = {
       native: {
         availability: { via: "native" },
         vendorStatus: { state: "active" },
-        notes:
-          "OpenHands lifecycle hooks are shell commands receiving JSON event payloads on stdin. Blocking events can deny with exit code 2 or a JSON decision; several events can inject additional context.",
         docs: [],
-        sources: ["https://docs.openhands.dev/openhands/usage/customization/hooks"],
         scopes: ["project"],
-        mechanism: ["command-stdin"],
+        notes:
+          "OpenHands reads repository hook files using snake_case or PascalCase keys. The SDK uses an event_type field.",
         locations: [
           {
             id: "project",
@@ -156,55 +163,43 @@ export const openhandsAgent = {
             gitignored: false,
           },
         ],
-        events: [
-          {
-            nativeName: "PreToolUse",
-            canonical: "tool.pre",
-            matcher: { kind: "literal-list", example: "terminal", notes: null },
-            decision: [{ kind: "observe" }, { kind: "block", outcomes: ["allow", "deny"] }],
-            sources: ["https://docs.openhands.dev/openhands/usage/customization/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "PostToolUse",
-            canonical: "tool.post",
-            matcher: { kind: "literal-list", example: "terminal", notes: null },
-            decision: [{ kind: "observe" }],
-            sources: ["https://docs.openhands.dev/openhands/usage/customization/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "UserPromptSubmit",
-            canonical: "prompt.submit",
-            matcher: { kind: "none-imperative", example: null, notes: null },
-            decision: [
-              { kind: "observe" },
-              { kind: "block", outcomes: ["allow", "deny"] },
-              { kind: "modify", operations: ["inject-context"] },
-            ],
-            sources: ["https://docs.openhands.dev/openhands/usage/customization/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "Stop",
-            canonical: "turn.end",
-            matcher: { kind: "none-imperative", example: null, notes: null },
-            decision: [{ kind: "observe" }, { kind: "block", outcomes: ["allow", "deny"] }],
-            sources: ["https://docs.openhands.dev/openhands/usage/customization/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "SessionStart",
-            canonical: "session.start",
-            matcher: { kind: "none-imperative", example: null, notes: null },
-            decision: [{ kind: "observe" }, { kind: "modify", operations: ["inject-context"] }],
-            sources: ["https://docs.openhands.dev/openhands/usage/customization/hooks"],
-            lastVerified: "2026-08-05",
-          },
-        ],
-        tools: [],
-
         entryDialect: null,
+        ...reviewedHooks({
+          reviewedAt: "2026-12-21",
+          protocol: "openhands",
+          sources: [
+            "https://docs.openhands.dev/openhands/usage/customization/hooks",
+            "https://github.com/OpenHands/software-agent-sdk/blob/3c9210e89d1037d7371681409e040a0b59a7f252/openhands-sdk/openhands/sdk/hooks/executor.py",
+            "https://github.com/OpenHands/software-agent-sdk/blob/3c9210e89d1037d7371681409e040a0b59a7f252/openhands-sdk/openhands/sdk/hooks/types.py",
+          ],
+          mechanism: ["command-stdin"],
+          conditions: ["Repository command hooks."],
+          limitations: [
+            "SDK prompt and agent execution paths do not establish support in the documented command-only file format.",
+          ],
+          tools: { terminal: "shell" },
+          events: [
+            beforeTool("PreToolUse", {
+              matcher: regex("/terminal|browser/", "Also accepts a literal name or wildcard."),
+              effects: ["deny-call"],
+              output: "Exit 2 or decision deny prevents execution.",
+              failure: { abnormalTermination: "proceed" },
+            }),
+            afterTool("PostToolUse", { matcher: regex("/terminal|browser/") }),
+            promptSubmit({
+              input: ["message"],
+              effects: ["add-context", "deny-request"],
+              output: "A blocking result prevents processing. Additional text can supply context.",
+            }),
+            stop({
+              input: ["event_type", "session_id"],
+              effects: ["request-continuation"],
+              output: "A blocking result asks the agent to keep working.",
+            }),
+            nativeEvent("SessionStart", "Conversation begins"),
+            nativeEvent("SessionEnd", "Conversation ends"),
+          ],
+        }),
       },
       axm: {
         status: "unsupported",

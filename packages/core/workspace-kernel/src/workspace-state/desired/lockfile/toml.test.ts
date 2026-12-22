@@ -31,7 +31,7 @@ const mcpEntries = [
   },
   {
     source: { type: "git", url: "https://github.com/acme/tools.git", path: "mcps/search" },
-    identity: { name: "search" },
+    identity: { owner: "@acme", name: "search" },
     resolved: {
       commit: "238ae8e25d90fefb6a01644334c30cb1f5232efc",
       tree: "13ab38e6293145d89ff12a8478c55b32c408d262",
@@ -192,7 +192,7 @@ const decode = Schema.decodeUnknownSync(LockfileSchema);
 const emit = (lockfile: Lockfile) => emitLockfileToml(encode(lockfile), tool);
 
 describe("canonical lockfile TOML", () => {
-  it("keeps mixed binding and MCP component tables attached to their own records", () => {
+  it("keeps skill components attached to their own bindings beside MCP rows", () => {
     const component = (path: string) => ({
       format: "claude",
       root: "plugins/review",
@@ -210,8 +210,8 @@ describe("canonical lockfile TOML", () => {
         omega: { ...binding, component: component("skills/omega") },
       },
       mcp: [
-        { ...binding, name: "alpha", component: component("mcps/alpha") },
-        { ...binding, name: "beta", component: component("mcps/beta") },
+        { ...binding, name: "@acme/mcps/alpha" },
+        { ...binding, name: "@acme/mcps/beta" },
       ],
       projections: {
         rules: {

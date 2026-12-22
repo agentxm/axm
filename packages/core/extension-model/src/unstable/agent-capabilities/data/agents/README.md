@@ -13,9 +13,20 @@ Each capability is authored with `native` and `axm` top-level blocks:
 - `axm`: AXM integration state and writer mechanics, edited on the AXM release
   cadence
 
-Hook capabilities also carry `canonical`, AXM's vendor-neutral projection:
-canonical event IDs, invocation mechanism families, matcher kinds, and decision
-capabilities derived from the native event map.
+For a modeled Hook, use [reviewedHooks](../hook-events.ts) to record the
+protocol, dated sources and one event contract per native name and handler
+mechanism. Keep a protocol's spelling and input fields intact. Set an event's
+optional `canonical` only when its delivery boundary matches the shared event.
+Leave it absent for per-model calls, approval prompts and other native events.
+An empty effect list supports observation alone. Document handler authority,
+failure defaults, precedence, participant coverage and known exceptions on
+the applicable event. A tool name is an inventory fact. It cannot establish
+a normalized payload or coverage of an operation.
+
+The published reference exposes modeled contracts in `native.hooks`. An
+agent's mechanism list also includes families whose individual events remain
+unmodeled. Use the Hook resolver to check an implementation for a target.
+Do not combine effects, matchers or permissions across records.
 
 Capability claims with `axm.status: "supported"` or `"planned"` require:
 
@@ -51,7 +62,9 @@ Keep three clocks separate:
   primary sources, with `claimScope`, conditions and limitations.
 - `axm.verification` records an exercised boundary (`configuration` or
   `vendor-runtime`), date, evidence references and limitations. Projection tests
-  do not prove execution by a vendor.
+  do not prove execution by a vendor. An event-level `verification` must
+  identify the exercised version, profile, date and sources for the guarantees
+  it supports. Keep narrower observations with their exercise reports.
 
 `capabilityVerificationAgeReport` exposes source review age and execution age
 independently. Missing or expired evidence is visible;

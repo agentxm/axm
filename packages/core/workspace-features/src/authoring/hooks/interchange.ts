@@ -7,6 +7,7 @@ import * as Schema from "effect/Schema";
 import { createHash } from "node:crypto";
 import {
   AGENTS_BY_ID,
+  type HookEntryDialect,
   evaluateHookInstallability,
 } from "@agentxm/extension-model/unstable/agent-capabilities";
 import {
@@ -26,9 +27,18 @@ import { INITIAL_EXTENSION_VERSION } from "../initial-version.js";
 
 export const NATIVE_HOOK_BUNDLE_CONFIG = "hooks.json";
 export const NATIVE_HOOK_BUNDLE_METADATA = "hook-bundle.json";
+const unresolvedBehavior = (bindings: readonly Pick<HookBinding, "id">[]) =>
+  Object.fromEntries(
+    bindings.map(({ id }) => [
+      id,
+      { event: "native", effects: [], coverage: "matched", onFailure: "host" },
+    ]),
+  );
 const MAX_RESOURCE_BYTES = 256 * 1024 * 1024;
 const MAX_RESOURCE_FILES = 10_000;
 const safe = (detail: string) => authoringRefused({ category: "validation", detail });
+const optionLikeEntrypoint =
+  "Native script paths cannot begin with '-' because the interpreter would read an option.";
 const NativeCommandSchema = Schema.Struct({
   type: Schema.optional(Schema.Literal("command")),
   command: Schema.NonEmptyString,
@@ -66,7 +76,7 @@ const decode = <A, I>(schema: Schema.Codec<A, I>, input: unknown, detail: string
     Effect.mapError(() => safe(detail)),
   );
 
-const dialectFor = (protocol: ConfigurableAgentId) => {
+const dialectFor = (protocol: ConfigurableAgentId): HookEntryDialect | null => {
   const hook = AGENTS_BY_ID[protocol].capabilities.hook;
   return "entryDialect" in hook.native && hook.axm.writer !== null
     ? hook.native.entryDialect
@@ -97,6 +107,7 @@ const commandHandler = (native: typeof NativeCommandSchema.Type, protocol: Confi
       entrypoint,
       "Native entrypoint must be a safe package-relative file path.",
     );
+    if (entrypoint.startsWith("-")) return yield* safe(optionLikeEntrypoint);
     if (executable === "python")
       return yield* safe(
         "Native import requires an explicit python3 interpreter; the version behind python is unknown.",
@@ -113,7 +124,11 @@ const commandHandler = (native: typeof NativeCommandSchema.Type, protocol: Confi
       native.timeout === undefined
         ? undefined
         : native.timeout * (dialect.timeoutSerialization === "seconds" ? 1000 : 1);
-    if (timeoutMs !== undefined && !Number.isSafeInteger(timeoutMs))
+    if (
+      timeoutMs !== undefined &&
+      (!Number.isSafeInteger(timeoutMs) ||
+        (dialect.maxTimeoutMs !== undefined && timeoutMs > dialect.maxTimeoutMs))
+    )
       return yield* safe("Native timeout cannot be represented exactly in milliseconds.");
     return {
       type: "command" as const,
@@ -175,6 +190,7 @@ const parseNativeHookDocument = Effect.fn("Hook.parseNativeDocument")(function* 
       name: "imported",
       type: "hook",
       version: "0.1.0",
+      bindings: unresolvedBehavior(bindings),
       implementations: [{ id: protocol, protocol, bindings }],
     },
     "Native Hook definitions cannot form a valid package.",
@@ -239,29 +255,6 @@ export const readHookResources = Effect.fn(RESOURCES_SPAN)(function* (
   return yield* readResourcesWithinRealRoot(yield* fs.realPath(root), resources);
 });
 
-/**
- * Read the optional native-export metadata, or `None` when it is absent.
- *
- * A missing entry is absence. Any other read failure is settled by an
- * existence probe, so the failure reported is the one probing first would
- * report: the probe's own failure for an entry it cannot reach, absence when
- * the probe finds nothing, and the read's failure for an entry that exists
- * but cannot be read.
- */
-const readOptionalMetadata = (fs: FileSystem.FileSystem, metadataPath: string) =>
-  fs.readFileString(metadataPath).pipe(
-    Effect.map(Option.some),
-    Effect.catchTag("PlatformError", (readFailure) =>
-      isNotFound(readFailure)
-        ? Effect.succeedNone
-        : fs
-            .exists(metadataPath)
-            .pipe(
-              Effect.flatMap((exists) => (exists ? Effect.fail(readFailure) : Effect.succeedNone)),
-            ),
-    ),
-  );
-
 export const prepareNativeHookImport = Effect.fn("Hook.prepareNativeImport")(function* (args: {
   readonly source: string;
   readonly target: ExtensionFqnParts;
@@ -291,11 +284,18 @@ export const prepareNativeHookImport = Effect.fn("Hook.prepareNativeImport")(fun
   const resources = [...(args.resources ?? [])];
   const metadataPath = path.join(root, NATIVE_HOOK_BUNDLE_METADATA);
   let source: typeof BundleMetadataSchema.Type.source;
-  const metadataText = yield* readOptionalMetadata(fs, metadataPath);
-  if (Option.isSome(metadataText)) {
+  const metadataReal = yield* fs.realPath(metadataPath).pipe(
+    Effect.map(Option.some),
+    Effect.catchTag("PlatformError", (error) =>
+      isNotFound(error) ? Effect.succeedNone : Effect.fail(error),
+    ),
+  );
+  if (Option.isSome(metadataReal)) {
+    if (!isLexicallyWithin(path, root, metadataReal.value))
+      return yield* safe("Native metadata escapes its bundle directory.");
     const metadata = yield* decode(
       Schema.fromJsonString(BundleMetadataSchema),
-      metadataText.value,
+      yield* fs.readFileString(metadataReal.value),
       "Invalid native Hook bundle metadata.",
     );
     if (metadata.protocol !== args.protocol)
@@ -316,6 +316,8 @@ export const prepareNativeHookImport = Effect.fn("Hook.prepareNativeImport")(fun
       type: "hook",
       version: INITIAL_EXTENSION_VERSION,
       description: `Imported native ${args.protocol} hooks`,
+      reviewRequired: true,
+      bindings: unresolvedBehavior(implementation.bindings),
       implementations: [implementation],
       assets: files.map((file) => file.path),
       metadata: {
@@ -346,8 +348,13 @@ export const nativeHookExportDocument = Effect.fn("Hook.exportDocument")(functio
     );
   const hooks: Record<string, Array<Record<string, unknown>>> = {};
   for (const binding of implementation.bindings) {
-    const verdict = evaluateHookInstallability(AGENTS_BY_ID[implementation.protocol], binding);
+    const verdict = evaluateHookInstallability(
+      AGENTS_BY_ID[implementation.protocol],
+      binding,
+      manifest.bindings[binding.id],
+    );
     if (!verdict.installable) return yield* safe(verdict.reason);
+    if (binding.handler.entrypoint.startsWith("-")) return yield* safe(optionLikeEntrypoint);
     if (
       Object.keys(binding.handler.env ?? {}).length > 0 ||
       !/^[a-zA-Z0-9_./-]+$/.test(binding.handler.entrypoint)

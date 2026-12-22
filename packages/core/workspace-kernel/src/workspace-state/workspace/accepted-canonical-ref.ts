@@ -235,11 +235,7 @@ export const prepareAcceptedCanonicalTransition = (
       layout,
       args.ref,
       toExtensionTypePlural(args.ref.type),
-      args.ref.type === "mcp-server" &&
-        "nativeComponent" in args.ref &&
-        args.ref.nativeComponent !== undefined
-        ? args.ref.name
-        : extensionRefName(args.ref),
+      extensionRefName(args.ref),
     ).canonicalPath;
     if (path.resolve(previous.value.path) === path.resolve(next)) {
       return yield* Effect.succeed(Effect.void);
@@ -325,14 +321,6 @@ const refFromAcceptedEntry = <T extends InstallableExtensionType>(
       key,
       Effect.gen(function* () {
         const ref = yield* lockEntryToRef[type](name, entry, lockRefDeps(location, settings, path));
-        if (
-          ref.type === "mcp-server" &&
-          (ref.refType === "local" || ref.refType === "git-hosted")
-        ) {
-          const nativeComponent = (yield* settings.entries("mcp-server"))[name]?.nativeComponent;
-          if (nativeComponent !== undefined)
-            return freezeWorkspaceValue({ ...ref, nativeComponent });
-        }
         return freezeWorkspaceValue(ref);
       }),
     );

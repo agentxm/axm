@@ -1,5 +1,3 @@
-import { createHash } from "node:crypto";
-import { decodeExtensionNameSync } from "@agentxm/extension-model/unstable/extensions";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
@@ -27,19 +25,6 @@ import type { SourceError } from "../errors.js";
 import type { AcquiredTreeObservation } from "../../acquisition/index.js";
 
 type ExternalSource = GitBasedSource | LocalSource;
-
-/** Internal MCP package identity follows original source coordinates, never a staging path. */
-export const pluginMcpPackageName = (
-  source:
-    | { readonly type: "local"; readonly path: string }
-    | { readonly type: "git"; readonly url: URL; readonly packageRoot: string },
-) =>
-  decodeExtensionNameSync(
-    `plugin-${createHash("sha256")
-      .update(source.type === "local" ? source.path : `${source.url.href}#${source.packageRoot}`)
-      .digest("hex")
-      .slice(0, 16)}`,
-  );
 
 type LocalSourceRefDetails = {
   readonly refType: "local";
@@ -162,34 +147,6 @@ const refForCandidate = (
       candidate.standing,
       metadata,
     );
-    if (candidate.kind === "plugin-mcp") {
-      const packagePath =
-        path.relative(basePath, candidate.directory).split(path.sep).join("/") || ".";
-      const packageName = pluginMcpPackageName(
-        details.refType === "local"
-          ? { type: "local", path: path.resolve(candidate.directory) }
-          : { type: "git", url: details.source.url, packageRoot: packagePath },
-      );
-      const member = {
-        type: "mcp-server" as const,
-        name: packageName,
-        server: { name: candidate.name },
-        nativeComponent: candidate.nativeComponent,
-        distribution: { ...candidate.distribution, packageRoot: packagePath },
-      };
-      return Option.some<ExtensionRef>(
-        details.refType === "local"
-          ? { ...details, ...member, source: { ...details.source, path: candidate.directory } }
-          : {
-              ...details,
-              ...member,
-              source: {
-                ...details.source,
-                subPath: packagePath === "." ? Option.none() : Option.some(packagePath),
-              },
-            },
-      );
-    }
     if (candidate.kind === "portable-skill") {
       return Option.some<ExtensionRef>({
         type: "skill",

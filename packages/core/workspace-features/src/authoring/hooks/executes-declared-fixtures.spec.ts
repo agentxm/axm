@@ -49,6 +49,8 @@ describe("Explicit Hook fixture execution", () => {
     script: string,
     options: {
       readonly exitCode?: number;
+      readonly response?: string;
+      readonly stdout?: string;
       readonly timeoutMs?: number;
       readonly input?: string;
       readonly repeatedOutput?: boolean;
@@ -63,6 +65,9 @@ describe("Explicit Hook fixture execution", () => {
         type: "hook",
         name: "audit",
         version: "1.0.0",
+        bindings: {
+          audit: { event: "native", effects: [], coverage: "matched", onFailure: "host" },
+        },
         implementations: [
           {
             id: "claude",
@@ -88,6 +93,7 @@ describe("Explicit Hook fixture execution", () => {
           input: "fixtures/input.json",
           expect: {
             exitCode: options.exitCode ?? 0,
+            response: options.response,
             stdout: "fixtures/stdout.txt",
             stderr: options.repeatedOutput ? "fixtures/stdout.txt" : "fixtures/stderr.txt",
           },
@@ -99,7 +105,7 @@ describe("Explicit Hook fixture execution", () => {
       "hooks/audit/fixtures/input.json",
       options.input ?? '{"hook_event_name":"PreToolUse"}',
     );
-    workspace.write("hooks/audit/fixtures/stdout.txt", "expected\n");
+    workspace.write("hooks/audit/fixtures/stdout.txt", options.stdout ?? "expected\n");
     workspace.write("hooks/audit/fixtures/stderr.txt", "");
     return workspace;
   };
@@ -138,6 +144,40 @@ describe("Explicit Hook fixture execution", () => {
   }
 
   for (const row of [
+    {
+      name: "Claude denial response",
+      script:
+        'console.log(JSON.stringify({hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision:"deny"}}))',
+      stdout: '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny"}}\n',
+      response: "deny-call",
+      passed: true,
+      detail: "Expected exit",
+    },
+    {
+      name: "Claude exit 2",
+      script: "process.exitCode=2;",
+      stdout: "",
+      exitCode: 2,
+      response: "deny-call",
+      passed: true,
+      detail: "Expected exit",
+    },
+    {
+      name: "whitespace abstention",
+      script: 'console.log("  ")',
+      stdout: "  \n",
+      response: "abstain",
+      passed: true,
+      detail: "Expected exit",
+    },
+    {
+      name: "malformed denial",
+      script: 'console.log("{")',
+      stdout: "{\n",
+      response: "deny-call",
+      passed: false,
+      detail: "Exit or declared output differed",
+    },
     {
       name: "declared nonzero exit",
       script: 'console.log("expected"); process.exitCode = 2;',

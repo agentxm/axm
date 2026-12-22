@@ -1,3 +1,5 @@
+import { HookEventMappingSchema } from "@agentxm/extension-model/unstable/agent-capabilities";
+import { HookBehaviorSchema } from "@agentxm/extension-model/unstable/hooks/manifest-schema";
 /**
  * Planned or observed output for one extension and agent.
  *
@@ -41,6 +43,7 @@ export const AgentOutputReasonCodeSchema = Schema.Literals([
   "hook-native-implementation-unavailable",
   "hook-native-implementation-ambiguous",
   "hook-native-conditional",
+  "hook-configuration-invalid",
   "hook-native",
   "stale-projection",
   "mcp-absent",
@@ -87,6 +90,13 @@ export const AgentOutputStatusSchema = Schema.Struct({
   mechanism: Schema.optional(Schema.String),
   path: Schema.optional(Schema.String),
   nativeUnits: Schema.optional(Schema.Array(NativeUnitReferenceSchema)),
+  hookResolution: Schema.optionalKey(
+    Schema.Struct({
+      status: Schema.Literals(["selected", "conditional", "ambiguous", "unsupported"]),
+      canWrite: Schema.Boolean,
+      implementationIds: Schema.Array(Schema.String),
+    }),
+  ),
   hook: Schema.optionalKey(
     Schema.Struct({
       implementationId: Schema.String,
@@ -98,8 +108,8 @@ export const AgentOutputStatusSchema = Schema.Struct({
           matcher: Schema.optionalKey(Schema.String),
           runtime: Schema.String,
           entrypoint: Schema.String,
-          requiredOutcomes: Schema.Array(Schema.String),
-          requiredOperations: Schema.Array(Schema.String),
+          behavior: HookBehaviorSchema,
+          native: HookEventMappingSchema,
         }),
       ),
       conditions: Schema.Array(Schema.String),

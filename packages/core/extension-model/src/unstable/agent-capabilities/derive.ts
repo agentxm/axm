@@ -1,3 +1,4 @@
+import type { HookBehavior } from "../hooks/manifest-schema.js";
 /**
  * Pure derivation helpers for the agent capability catalog.
  *
@@ -19,14 +20,9 @@ import {
   type Agent,
   type AgentExtensionCapability,
   type AxmSupport,
-  type CanonicalHookEventId,
   type Detection,
-  type HookBlockOutcome,
-  type HookDecisionCapability,
-  type HookMechanismFamily,
-  type HookModifyOperation,
+  type HookEventMapping,
   type Scope,
-  type StandardsCompliance,
   type NativeReadLocation,
   type DetectionMarker,
 } from "./schema.js";
@@ -455,15 +451,6 @@ export const getSupportedAgentsForExtension = (
     ? getSupportedAgentsForExtensionTypes(extension.memberTypes, catalog)
     : getSupportedAgentsForExtensionType(extension.type, catalog);
 
-/** @experimental This API is unstable and may change without notice. */
-export type HookDecisionKind = HookDecisionCapability["kind"];
-
-/** Exact native outcomes required by one implementation binding. */
-export interface HookDecisionRequirement {
-  readonly outcomes?: ReadonlyArray<HookBlockOutcome> | undefined;
-  readonly operations?: ReadonlyArray<HookModifyOperation> | undefined;
-}
-
 /** Structural contract accepts native bindings without depending on the manifest module. */
 export interface HookInstallBinding {
   readonly event: string;
@@ -473,73 +460,12 @@ export interface HookInstallBinding {
     readonly name?: string | undefined;
     readonly timeoutMs?: number | undefined;
   };
-  readonly requires?: HookDecisionRequirement | undefined;
 }
 
 /** @experimental This API is unstable and may change without notice. */
-export interface HookInstallabilityVerdict {
-  readonly installable: boolean;
-  readonly reason: string;
-}
-
-/** @experimental This API is unstable and may change without notice. */
-export interface HookPortabilityRequirement {
-  readonly events: ReadonlyArray<CanonicalHookEventId>;
-  readonly mechanisms: ReadonlyArray<HookMechanismFamily>;
-  readonly decisions: ReadonlyArray<HookDecisionKind>;
-}
-
-/** @experimental This API is unstable and may change without notice. */
-export interface HookPortabilityVerdict {
-  readonly standardsCompliance: StandardsCompliance;
-  readonly reason: string;
-}
-
-const hookDecisionKinds = (
-  decisions: ReadonlyArray<HookDecisionCapability>,
-): ReadonlySet<HookDecisionKind> => new Set(decisions.map((decision) => decision.kind));
-
-const missingValues = <T extends string>(
-  required: ReadonlyArray<T>,
-  available: ReadonlySet<T>,
-): ReadonlyArray<T> => required.filter((value) => !available.has(value));
-
-const unique = <T extends string>(values: ReadonlyArray<T>): ReadonlyArray<T> =>
-  Array.from(new Set(values));
-
-/**
- * Summarize the canonical events, tools and decisions of a native hook system. An unmodeled
- * system yields empty lists.
- *
- * @example
- * ```ts
- * import { canonicalHookCoverage, agentById } from "@agentxm/extension-model/unstable/agent-capabilities";
- * const agent = agentById("codex");
- * canonicalHookCoverage(agent);
- * ```
- *
- * @experimental
- */
-export const canonicalHookCoverage = (agent: Agent) => {
-  const hook = agent.capabilities.hook;
-  if (!("events" in hook.native)) {
-    return {
-      events: [],
-      tools: [],
-      mechanism: [],
-      matcherKinds: [],
-      decision: [],
-    };
-  }
-
-  return {
-    events: unique(hook.native.events.map((event) => event.canonical)),
-    tools: unique(hook.native.tools.map((tool) => tool.canonical)),
-    mechanism: unique(hook.native.mechanism),
-    matcherKinds: unique(hook.native.events.map((event) => event.matcher.kind)),
-    decision: hook.native.events.flatMap((event) => event.decision),
-  };
-};
+export type HookInstallabilityVerdict =
+  | { readonly installable: false; readonly reason: string }
+  | { readonly installable: true; readonly event: HookEventMapping; readonly reason: string };
 
 /**
  * Check a native Hook binding against the agent and its writer. An unsupported binding
@@ -555,6 +481,8 @@ export const canonicalHookCoverage = (agent: Agent) => {
 export const evaluateHookInstallability = (
   agent: Agent,
   binding: HookInstallBinding,
+  behavior?: HookBehavior,
+  purpose: "activation" | "publication" = "activation",
 ): HookInstallabilityVerdict => {
   const hook = agent.capabilities.hook;
   if (hook.native.availability.via === "unknown")
@@ -564,10 +492,18 @@ export const evaluateHookInstallability = (
     };
   if (hook.native.availability.via === "none" || hook.native.vendorStatus.state === "removed")
     return { installable: false, reason: `${agent.name} has no available native hook system.` };
-  if (!("events" in hook.native) || hook.axm.writer === null || hook.native.entryDialect === null)
+  if (
+    !("events" in hook.native) ||
+    (purpose === "activation" && (hook.axm.writer === null || hook.native.entryDialect === null))
+  )
     return {
       installable: false,
       reason: `AXM has no verified native hook writer for ${agent.name}.`,
+    };
+  if (purpose === "publication" && hook.native.protocol !== agent.id)
+    return {
+      installable: false,
+      reason: `${agent.name} uses the ${hook.native.protocol} Hook protocol. Declare that protocol in the implementation.`,
     };
   if (binding.handler.type !== "command" || !hook.native.mechanism.includes("command-stdin"))
     return {
@@ -575,6 +511,7 @@ export const evaluateHookInstallability = (
       reason: `${agent.name} cannot project the ${binding.handler.type} handler.`,
     };
   if (
+    hook.native.entryDialect !== null &&
     binding.handler.name !== undefined &&
     hook.native.entryDialect.commandNameSerialization !== "manifest"
   )
@@ -583,6 +520,7 @@ export const evaluateHookInstallability = (
       reason: `${agent.name}'s writer cannot preserve an explicit command name.`,
     };
   if (
+    hook.native.entryDialect !== null &&
     binding.handler.timeoutMs !== undefined &&
     hook.native.entryDialect.timeoutSerialization === "seconds" &&
     binding.handler.timeoutMs % 1000 !== 0
@@ -591,105 +529,71 @@ export const evaluateHookInstallability = (
       installable: false,
       reason: `${agent.name}'s writer accepts whole-second timeouts; the declared milliseconds cannot be represented exactly.`,
     };
-  const matches = hook.native.events.filter((event) => event.nativeName === binding.event);
+  const matches = hook.native.events.filter(
+    (event) => event.nativeName === binding.event && event.mechanism === "command-stdin",
+  );
   const event = matches[0];
   if (matches.length !== 1 || event === undefined)
     return {
       installable: false,
       reason: `${agent.name} has no unambiguous native ${binding.event} event.`,
     };
+  for (const maximum of [event.maxTimeoutMs, hook.native.entryDialect?.maxTimeoutMs]) {
+    if (
+      maximum !== undefined &&
+      binding.handler.timeoutMs !== undefined &&
+      binding.handler.timeoutMs > maximum
+    )
+      return {
+        installable: false,
+        reason: `${agent.name} ${binding.event} cannot preserve a timeout above ${maximum} ms.`,
+      };
+  }
   if (binding.matcher !== undefined && event.matcher.kind === "none-imperative")
     return {
       installable: false,
       reason: `${agent.name} cannot express a matcher for ${binding.event}.`,
     };
-  const outcomes = new Set(
-    event.decision.flatMap((decision) => (decision.kind === "block" ? decision.outcomes : [])),
-  );
-  const operations = new Set(
-    event.decision.flatMap((decision) => (decision.kind === "modify" ? decision.operations : [])),
-  );
-  const missingOutcomes = missingValues(binding.requires?.outcomes ?? [], outcomes);
-  const missingOperations = missingValues(binding.requires?.operations ?? [], operations);
-  if (missingOutcomes.length > 0 || missingOperations.length > 0)
-    return {
-      installable: false,
-      reason: `${agent.name} ${binding.event} cannot preserve required semantics: ${[...missingOutcomes, ...missingOperations].join(", ")}.`,
-    };
+  if (behavior !== undefined) {
+    if (behavior.event !== "native" && event.canonical !== behavior.event)
+      return {
+        installable: false,
+        reason: `${agent.name} ${binding.event} cannot guarantee the ${behavior.event} delivery boundary.`,
+      };
+    const missing = behavior.effects.filter((effect) => !event.effects.includes(effect));
+    if (missing.length > 0)
+      return {
+        installable: false,
+        reason: `${agent.name} ${binding.event} cannot preserve required effects: ${missing.join(", ")}.`,
+      };
+    if (
+      behavior.coverage === "all" &&
+      (binding.matcher !== undefined ||
+        event.coverage === "partial" ||
+        (event.participants !== "unknown" &&
+          event.participants !==
+            (behavior.event === "Stop" || behavior.event === "SessionStart" ? "root" : "both")))
+    )
+      return {
+        installable: false,
+        reason: `${agent.name} ${binding.event} only reaches a subset of required occurrences.`,
+      };
+    if (behavior.onFailure === "prevent") {
+      const gaps = Object.entries(event.failure).filter(
+        ([kind, action]) =>
+          (kind !== "skipped" || behavior.coverage === "all") && action === "proceed",
+      );
+      if (gaps.length > 0)
+        return {
+          installable: false,
+          reason: `${agent.name} ${binding.event} permits execution on ${gaps.map(([kind]) => kind).join(", ")}.`,
+        };
+    }
+  }
   return {
     installable: true,
-    reason: `${agent.name} can project native ${binding.event}; runtime execution remains unverified.`,
-  };
-};
-
-/**
- * Grade Hook interoperability against the requested events, mechanisms and decisions. Missing
- * support produces a partial or absent compliance grade with the reason.
- *
- * @example
- * ```ts
- * import { deriveHookPortability, agentById } from "@agentxm/extension-model/unstable/agent-capabilities";
- * const agent = agentById("codex");
- * deriveHookPortability(agent, { events: [], mechanisms: ["command-stdin"], decisions: [] });
- * ```
- *
- * @experimental
- */
-export const deriveHookPortability = (
-  agent: Agent,
-  requirement: HookPortabilityRequirement,
-): HookPortabilityVerdict => {
-  const hook = agent.capabilities.hook;
-  if (hook.native.availability.via === "none") {
-    return {
-      standardsCompliance: "none",
-      reason: `${agent.name} has no known native hook surface.`,
-    };
-  }
-  if (!("events" in hook.native)) {
-    return {
-      standardsCompliance: "none",
-      reason: `${agent.name} has no modeled native hook events.`,
-    };
-  }
-
-  const coverage = canonicalHookCoverage(agent);
-  const eventIds = new Set<CanonicalHookEventId>(coverage.events);
-  const missingEvents = missingValues(requirement.events, eventIds);
-  if (missingEvents.length > 0) {
-    return {
-      standardsCompliance: "none",
-      reason: `${agent.name} does not expose required hook event(s): ${missingEvents.join(", ")}.`,
-    };
-  }
-
-  const mechanisms = new Set<HookMechanismFamily>(coverage.mechanism);
-  const missingMechanisms = missingValues(requirement.mechanisms, mechanisms);
-  const availableDecisionKinds = hookDecisionKinds(coverage.decision);
-  const missingDecisions = missingValues(requirement.decisions, availableDecisionKinds);
-  const partialReasons = [
-    ...(requirement.mechanisms.some((mechanism) => mechanism !== "command-stdin")
-      ? ["AXM implements command-stdin hook invocation only"]
-      : []),
-    ...(missingMechanisms.length === 0
-      ? []
-      : [`missing mechanism(s): ${missingMechanisms.join(", ")}`]),
-    ...(missingDecisions.length === 0
-      ? []
-      : [`missing decision(s): ${missingDecisions.join(", ")}`]),
-    ...(hook.axm.writer !== null ? [] : ["AXM has no writer"]),
-  ];
-
-  if (partialReasons.length > 0) {
-    return {
-      standardsCompliance: "partial",
-      reason: `${agent.name} has a native hook surface, but ${partialReasons.join("; ")}.`,
-    };
-  }
-
-  return {
-    standardsCompliance: "full",
-    reason: `${agent.name} supports the required hook events, mechanism, decisions, and AXM writer.`,
+    event,
+    reason: `${agent.name} can project native ${binding.event}. Runtime execution remains unverified.`,
   };
 };
 

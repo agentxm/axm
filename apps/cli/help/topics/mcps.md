@@ -17,35 +17,6 @@ Run `axm mcps list` to see both inline and package-backed connections.
 Use `axm mcps show <name>` to see where to edit one and how it appears in
 your agents’ settings.
 
-## Install a portable plugin connection
-
-Agent Plugins 1.0 packages from local directories and Git can expose remote
-connections in their root `mcp.json`. Select the upstream connection name and
-optionally give it a local alias:
-
-```sh
-axm mcps install ./plugin --mcp-server context --as work-context --agent claude-code
-```
-
-Use `--preview` first. On first install, repeat `--agent` for each destination;
-existing workspaces retain their configured agents. No Registry account or AXM
-manifest is required. For duplicate names in a repository, select
-`--mcp-server plugins/review#context` with the exact package path.
-
-AXM retains the complete package unchanged and activates only selected
-connections. When an update advances a shared package, AXM reconciles all
-its connections. A missing file in that package affects every alias. See
-`axm help workspace-state` for recovery. Removing a connection releases its package
-only when no other connection, Pack route or retained reference needs it.
-
-Supported portable connections declare `streamable-http` or `sse` explicitly.
-AXM preserves that transport and literal URL/header values, and reports a host
-as unsupported if its configuration would change those values. Portable stdio
-connections are currently unsupported because their plugin working directory
-and variable semantics require runtime support. Vendor-specific MCP manifest
-loaders and unknown plugin runtime components are not activated. Retaining
-those files does not claim runtime compatibility.
-
 ## Registry mcp.json
 
 An authored MCP extension stores its connection definition in

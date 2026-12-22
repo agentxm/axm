@@ -31,7 +31,6 @@ import {
   McpConfigInvalid,
   McpSharedTargetConflict,
   resolveMcpInvocation,
-  readPluginMcpDefinition,
 } from "@agentxm/workspace-kernel/agent-adapters";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
@@ -651,14 +650,6 @@ const settleLeaf = <R>(
         return describeMcpConnection(entry.connection, entry.auth);
       const root = canonical?.observation.path;
       if (root === undefined) return undefined;
-      if (entry?.nativeComponent !== undefined) {
-        const definition = yield* readPluginMcpDefinition(root, entry.nativeComponent).pipe(
-          Effect.mapError(conflictFrom("Cannot review the plugin MCP connection")),
-        );
-        return definition.kind === "remote"
-          ? describeMcpConnection(definition, undefined)
-          : undefined;
-      }
       const manifest = capturedManifestFor(yield* Path.Path, capture?.manifest, root, "mcp-server");
       if (Option.isNone(manifest)) return undefined;
       const invocation = resolveMcpInvocation({ manifest: manifest.value, ...entry });

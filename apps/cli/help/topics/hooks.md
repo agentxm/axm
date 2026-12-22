@@ -22,6 +22,14 @@ matchers, and command handlers. Run `axm help hook-schema` for the complete sche
   "owner": "@acme",
   "name": "block-secrets",
   "version": "1.0.0",
+  "bindings": {
+    "guard": {
+      "event": "PreToolUse",
+      "effects": ["deny-call"],
+      "coverage": "matched",
+      "onFailure": "host"
+    }
+  },
   "implementations": [
     {
       "id": "claude",
@@ -36,8 +44,7 @@ matchers, and command handlers. Run `axm help hook-schema` for the complete sche
             "runtime": "bash",
             "entrypoint": "src/hook.sh",
             "timeoutMs": 5000
-          },
-          "requires": { "outcomes": ["deny"] }
+          }
         }
       ]
     }
@@ -54,13 +61,37 @@ matchers, and command handlers. Run `axm help hook-schema` for the complete sche
 - Command handlers support `bash`, `node`, and `python` interpreter families;
   Python commands use `python3`. `entrypoint` is package-relative. `args` and
   `env` can contain literals or typed configuration references.
-- `requires.outcomes` and `requires.operations` require every named native
-  decision effect. Unsupported fields or effects block projection.
+- Each key in `bindings` names a required behavior. Every implementation
+  registers that ID exactly once. Use separate IDs for independent behaviors.
+  The order of entries does not determine native execution order.
+- Choose `native` for host-specific timing or effects. It requires `matched`
+  and `host`. An explicit empty `effects` array requests observation. Even a
+  command that only observes an event can read sensitive data or change files.
+- `matched` covers deliveries to this registration. `all` requires evidence
+  of complete delivery, including eligible subagent activity and failed results
+  for tool completion. A restricting matcher rules out complete coverage.
+- `host` accepts the host's behavior on handler failure. `prevent` requires a
+  denial effect and evidence that launch failures, timeout, abnormal termination
+  and invalid output prevent the pending action. It cannot protect skipped calls.
 - Implementation `requires` can constrain scopes, platforms, host versions, and
-  profiles. Unknown host facts remain conditions, not verified compatibility.
+  profiles. Missing facts that could change the selection block registration.
+  Check the conditions in `axm hooks show`.
 - `assets` identifies additional package resources. Executables and required
   resources must remain inside the package and survive publication filtering.
   See `axm help publish` for archive validation and preview.
+
+| Shared boundary                                        | Permitted effects                 |
+| ------------------------------------------------------ | --------------------------------- |
+| `SessionStart`, once per new root session              | `add-context`                     |
+| `UserPromptSubmit`, before external input is processed | `add-context`, `deny-request`     |
+| `PreToolUse`, before dispatch                          | `deny-call`, `satisfy-permission` |
+| `PostToolUse`, completed result before continuation    | `add-context`                     |
+| `Stop`, normal root completion                         | `request-continuation`            |
+
+A host must support each requested effect through the same event and command.
+`all`, `prevent` and `satisfy-permission` require a recent exercise of the
+matching host version and profile. Absent that evidence, AXM blocks activation.
+A fixture receipt cannot establish any of these guarantees.
 
 The launch writer supports command handlers only. A host advertising HTTP,
 MCP, prompt, or agent hooks does not make those handler types installable by AXM.
@@ -157,7 +188,11 @@ Review the source and native behavior before enabling it.
 `--fixture <id>` flags to select fixtures and `--configuration '<JSON object>'`
 to supply typed consumer values. Execution uses the package root as its working
 directory. Fixture input must be JSON; expected exit codes and optional stdout
-and stderr files determine pass or failure.
+and stderr files determine pass or failure. For a Claude Code or Codex
+`PreToolUse` request, set `expect.response` to `deny-call`, `abstain` or
+`failure` to require a matching event and check the result. Exit 2 or a
+native permission denial requests denial. Empty successful output abstains.
+Other nonzero exits fail. Unrecognized output cannot satisfy an assertion.
 
 The runner limits each input, expected-output file, and output stream to 1 MiB.
 The default process deadline is 10 seconds, with declared deadlines capped at
@@ -217,6 +252,10 @@ local native command bundle into an inactive project extension. The directory
 contains `hooks.json` and relative scripts. Use `--file <relative-path>` for a
 different JSON filename and repeat `--resource <relative-path>` for additional
 runtime files. Preview validates the bundle without creating or executing it.
+
+Import sets `reviewRequired` to true. The generated empty effect lists are
+placeholders. Inspect each command, declare its intended behavior, then remove
+`reviewRequired` before publication or activation.
 
 Import accepts grouped command arrays for grouped native protocols and version-1
 flat command arrays for Cursor. Commands must name `bash`, `node`, or `python3`,

@@ -11,7 +11,7 @@ export const specification = defineSpecification({
   requirement: "skills/acquisition/plugin-skills-respect-package-layout",
   title: "Plugin skill discovery retains package context and declared layout",
   statement:
-    "When discovering skills from a supported plugin manifest, AXM shall retain the package root and selected component paths, discover Agent Plugins 1.0 skills only from immediate children of skills, augment Claude's default skill directory with declared paths, apply Cursor's replacement paths and Codex's recursive explicit-root discovery separately from Claude's defaults, validate Agent Plugins core manifest fields by their declared JSON types and name constraints without imposing semantic-version or URL formats on descriptive metadata, and refuse declared skill paths that escape the package.",
+    "AXM shall retain the package root and selected component paths for supported vendor plugins, augment Claude's default skill directory with declared paths, apply Cursor's replacement paths and Codex's recursive explicit-root discovery separately from Claude's defaults, and refuse declared skill paths that escape the package. A generic plugin.json, hooks.json or foreign MCP configuration shall neither establish a package boundary nor activate executable content. Explicit selection of an invalid MCP manifest shall fail.",
   class: "functional",
   role: "interface",
   goals: ["extension-adoption", "trustworthy-distribution"],
@@ -36,38 +36,27 @@ const write = (root: string, relative: string, content: string) =>
   });
 
 describe("Plugin skill layouts", () => {
-  it.effect("retains the portable package while selecting immediate skill children", () =>
+  it.effect("keeps standalone skills discoverable beside foreign manifests", () =>
     Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const root = yield* fs.makeTempDirectoryScoped({ prefix: "axm-portable-plugin-" });
-      yield* write(
-        root,
-        "plugin.json",
-        JSON.stringify({
-          $schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
-          name: "reviews",
-          skills: 42,
-        }),
-      );
-      yield* write(root, "mcp.json", '{"mcpServers":{}}');
-      for (const relative of [
-        "skills/SKILL.md",
-        "skills/review/SKILL.md",
-        "skills/group/nested/SKILL.md",
-      ])
-        yield* write(root, relative, `# ${relative}\n`);
-      const found = yield* discoverExtensionPackages(root, filter);
-      expect(found).toHaveLength(1);
-      expect(found[0]).toMatchObject({
-        kind: "portable-skill",
-        sourcePath: "skills/review",
-        distribution: {
-          format: "agent-plugins",
-          packageRoot: ".",
-          componentPath: "skills/review",
-          manifestPath: "plugin.json",
-        },
+      const root = yield* (yield* FileSystem.FileSystem).makeTempDirectoryScoped({
+        prefix: "axm-foreign-files-",
       });
+      yield* write(root, "plugin.json", '{"name":"reviews","skills":"./other"}');
+      yield* write(root, "hooks.json", '{"hooks":{"SessionStart":[{"command":"untrusted"}]}}');
+      yield* write(root, "skills/review/SKILL.md", "# Review");
+      for (const content of ['{"mcpServers":{"foreign":{"command":"untrusted"}}}', "{"]) {
+        yield* write(root, "mcp.json", content);
+        const found = yield* discoverExtensionPackages(root, { ...filter, type: "*" });
+        expect(found).toHaveLength(1);
+        expect(found[0]).toMatchObject({ kind: "portable-skill", sourcePath: "skills/review" });
+        expect(found[0]).not.toHaveProperty("distribution");
+        const error = yield* discoverExtensionPackages(root, {
+          ...filter,
+          type: "mcp-server",
+        }).pipe(Effect.flip);
+        expect(error.category).toBe("validation");
+        expect(error.detail).toContain("mcp.json");
+      }
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
@@ -177,63 +166,6 @@ describe("Plugin skill layouts", () => {
       const failure = yield* discoverExtensionPackages(plugin, filter).pipe(Effect.flip);
       expect(failure.category).toBe("validation");
       expect(failure.detail).toContain("escapes");
-    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-  );
-});
-
-describe("Agent Plugins core manifest validation", () => {
-  it.effect.each([
-    { name: "Uppercase" },
-    { name: "a".repeat(65) },
-    { name: "double--hyphen" },
-    { name: "double..period" },
-    { version: 42 },
-    { author: { unknown: "value" } },
-  ])("refuses invalid declared core fields: %j", (fields) =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const root = yield* fs.makeTempDirectoryScoped({ prefix: "axm-plugin-invalid-" });
-      yield* write(
-        root,
-        "plugin.json",
-        JSON.stringify({
-          $schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
-          name: "reviews",
-          ...fields,
-        }),
-      );
-      yield* write(root, "skills/review/SKILL.md", "# Review\n");
-      const result = yield* discoverExtensionPackages(root, filter).pipe(Effect.result);
-      expect(result).toMatchObject({
-        _tag: "Failure",
-        failure: {
-          category: "validation",
-          detail: expect.stringContaining("Agent Plugins manifest"),
-        },
-      });
-    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-  );
-
-  it.effect("accepts descriptive strings without imposing unrelated publication formats", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const root = yield* fs.makeTempDirectoryScoped({ prefix: "axm-plugin-metadata-" });
-      const manifest = JSON.stringify({
-        $schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
-        name: "a.tools",
-        version: "next week",
-        homepage: "internal docs",
-        repository: "elsewhere",
-        license: "custom terms",
-        author: { email: "ask in person", url: "team directory" },
-        extensions: 42,
-        future: { retained: true },
-      });
-      yield* write(root, "plugin.json", manifest);
-      yield* write(root, "skills/review/SKILL.md", "# Review\n");
-      expect(yield* discoverExtensionPackages(root, filter)).toHaveLength(1);
-      const path = yield* Path.Path;
-      expect(yield* fs.readFileString(path.join(root, "plugin.json"))).toBe(manifest);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 });

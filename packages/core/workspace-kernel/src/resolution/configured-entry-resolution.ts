@@ -26,7 +26,6 @@ import {
 import {
   extensionRefName,
   isExtensionRefOfType,
-  type ExtensionRef,
 } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 import type { ReleaseAgeEvaluation } from "@agentxm/extension-model/unstable/extensions/release-age";
 import type { Source } from "@agentxm/extension-model/unstable/sources/types";
@@ -437,29 +436,19 @@ export const prepareConfiguredEntry = <T extends ExtensionType>({
               : acceptedGitSkill !== undefined
                 ? { ...acceptedGitSkill.source, subPath: Option.none<string>() }
                 : resolvedSource;
-          const configuredMcp =
-            expectedType === "mcp-server"
-              ? (yield* SettingsReader.entries("mcp-server"))[name]
-              : undefined;
-          const nativeComponent =
-            configuredMcp?.kind === "sourced" && configuredMcp.source === source
-              ? configuredMcp.nativeComponent
-              : undefined;
           const selectedNames =
-            nativeComponent !== undefined
-              ? [nativeComponent.name]
-              : acceptedGitSkill?.sourcePath !== undefined
-                ? [acceptedGitSkill.sourcePath]
-                : selectedLocalPath !== undefined &&
-                    discoverySource.type === "local" &&
-                    distribution !== undefined
-                  ? [
-                      path
-                        .relative(discoverySource.path, selectedLocalPath)
-                        .split(path.sep)
-                        .join("/") || ".",
-                    ]
-                  : [name];
+            acceptedGitSkill?.sourcePath !== undefined
+              ? [acceptedGitSkill.sourcePath]
+              : selectedLocalPath !== undefined &&
+                  discoverySource.type === "local" &&
+                  distribution !== undefined
+                ? [
+                    path
+                      .relative(discoverySource.path, selectedLocalPath)
+                      .split(path.sep)
+                      .join("/") || ".",
+                  ]
+                : [name];
           const refs = yield* providers
             .find(discoverySource, {
               ...(acceptedHttpSkill === undefined ? {} : { acceptedHttpSkill }),
@@ -491,15 +480,7 @@ export const prepareConfiguredEntry = <T extends ExtensionType>({
 
           const matches = refs
             .filter(isExpected)
-            .filter((entry: ExtensionRef) =>
-              nativeComponent === undefined
-                ? extensionRefName(entry) === name
-                : entry.type === "mcp-server" &&
-                  (entry.refType === "local" || entry.refType === "git-hosted") &&
-                  entry.nativeComponent?.name === nativeComponent.name &&
-                  entry.nativeComponent.configPath === nativeComponent.configPath &&
-                  entry.nativeComponent.format === nativeComponent.format,
-            );
+            .filter((entry) => extensionRefName(entry) === name);
           if (matches.length > 1)
             return yield* new ExtensionResolutionFailed({
               category: "conflict",

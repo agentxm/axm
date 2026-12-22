@@ -26,9 +26,7 @@ import type { McpInspectionError } from "./errors.js";
 import type { AgentOutputStatus } from "../../operations/index.js";
 import type { McpServerEntry } from "../../workspace-state/index.js";
 import {
-  decodeMcpServerManifestAt,
   decodeMcpServerManifestRead,
-  readPluginMcpDefinition,
   resolveConfiguredMcpTargets,
   resolveConfiguredMcpTargetAdmissions,
   mcpTargetAdmissionKey,
@@ -447,20 +445,19 @@ const inspectUnavailableSource = (
   );
 
 /**
- * The first canonical root holding an MCP manifest. When the caller decodes
- * that manifest, the read that finds it also supplies its text: absence moves
- * on, and only a read failing for another reason is followed by the existence
- * probe, which decides between moving on and carrying that failure to the
- * decode. Otherwise the probe alone selects the root.
+ * The read that finds the first canonical MCP manifest supplies its text.
+ * Probe existence only on read failure to distinguish missing files from
+ * failures the decoder must report.
  */
-const findManifestRoot = Effect.fnUntraced(function* (
+const findManifest = Effect.fnUntraced(function* (
   workspaceRoot: string,
   canonicalPaths: ReadonlyArray<string>,
-  readManifest: boolean,
 ): Effect.fn.Return<
   {
-    readonly root: Option.Option<string>;
-    readonly manifest: Option.Option<Result.Result<string, PlatformError.PlatformError>>;
+    readonly manifest: Option.Option<{
+      readonly path: string;
+      readonly text: Result.Result<string, PlatformError.PlatformError>;
+    }>;
     readonly diagnostics: ReadonlyArray<McpConfigIoFailed>;
   },
   never,
@@ -472,14 +469,11 @@ const findManifestRoot = Effect.fnUntraced(function* (
   for (const candidate of canonicalPaths) {
     const resolved = path.resolve(workspaceRoot, candidate);
     const manifestPath = path.join(resolved, manifestFilenameForType("mcp-server"));
-    const read = readManifest
-      ? yield* readFileStringIfPresent(fs, manifestPath).pipe(Effect.result)
-      : undefined;
-    if (read !== undefined && Result.isSuccess(read)) {
+    const read = yield* readFileStringIfPresent(fs, manifestPath).pipe(Effect.result);
+    if (Result.isSuccess(read)) {
       if (Option.isNone(read.success)) continue;
       return {
-        root: Option.some(resolved),
-        manifest: Option.some(Result.succeed(read.success.value)),
+        manifest: Option.some({ path: manifestPath, text: Result.succeed(read.success.value) }),
         diagnostics,
       };
     }
@@ -496,12 +490,11 @@ const findManifestRoot = Effect.fnUntraced(function* (
     }
     if (exists.success)
       return {
-        root: Option.some(resolved),
-        manifest: read === undefined ? Option.none() : Option.some(Result.fail(read.failure)),
+        manifest: Option.some({ path: manifestPath, text: Result.fail(read.failure) }),
         diagnostics,
       };
   }
-  return { root: Option.none(), manifest: Option.none(), diagnostics };
+  return { manifest: Option.none(), diagnostics };
 });
 
 /** The declaration an inspection renders: the entry as it would be projected when enabled. */
@@ -658,17 +651,11 @@ const inspectEnabledMcpServer = (
       });
     }
     const inline = declaration.connection !== undefined;
-    const nativeComponent = args.entry?.kind === "sourced" ? args.entry.nativeComponent : undefined;
     const source = inline
-      ? { root: Option.none<string>(), manifest: Option.none(), diagnostics: [] }
-      : yield* findManifestRoot(
-          args.workspaceRoot,
-          args.canonicalPaths,
-          nativeComponent === undefined,
-        );
-    const manifestRoot = source.root;
+      ? { manifest: Option.none(), diagnostics: [] }
+      : yield* findManifest(args.workspaceRoot, args.canonicalPaths);
     const observed = yield* Effect.gen(function* () {
-      if (!inline && Option.isNone(manifestRoot))
+      if (!inline && Option.isNone(source.manifest))
         return {
           inspections: yield* inspectUnavailableSource(
             args,
@@ -679,24 +666,12 @@ const inspectEnabledMcpServer = (
           conflict: Option.none<string>(),
         };
       const path = yield* Path.Path;
-      const nativeDefinition =
-        nativeComponent === undefined || Option.isNone(manifestRoot)
-          ? undefined
-          : yield* readPluginMcpDefinition(manifestRoot.value, nativeComponent);
-      const manifest =
-        Option.isNone(manifestRoot) || nativeComponent !== undefined
-          ? undefined
-          : yield* Option.match(source.manifest, {
-              onNone: () =>
-                decodeMcpServerManifestAt(
-                  path.join(manifestRoot.value, manifestFilenameForType("mcp-server")),
-                ),
-              onSome: (read) =>
-                decodeMcpServerManifestRead(
-                  path.join(manifestRoot.value, manifestFilenameForType("mcp-server")),
-                  Effect.fromResult(read),
-                ),
-            });
+      const manifest = Option.isNone(source.manifest)
+        ? undefined
+        : yield* decodeMcpServerManifestRead(
+            source.manifest.value.path,
+            Effect.fromResult(source.manifest.value.text),
+          );
       const { groups, admitted, observedConfig } = yield* resolveTargets(args);
       const plan = planMcpServerTargets({
         groups,
@@ -705,7 +680,6 @@ const inspectEnabledMcpServer = (
         serverName: args.node.name,
         declaration,
         manifest,
-        ...(nativeDefinition === undefined ? {} : { nativeDefinition }),
         resolvedCwd:
           declaration.connection?.transport === "stdio" &&
           declaration.connection.cwd?.base === "scope"

@@ -192,7 +192,10 @@ const validateReaders = (
             continue;
           const event =
             "events" in hook
-              ? hook.events.find(({ nativeName }) => nativeName === name)
+              ? hook.events.find(
+                  ({ nativeName, mechanism }) =>
+                    nativeName === name && mechanism === "command-stdin",
+                )
               : undefined;
           const dialect = "entryDialect" in hook ? hook.entryDialect : null;
           if (event === undefined || dialect === null || !("tools" in hook))

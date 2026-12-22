@@ -50,8 +50,8 @@ AXM writes the whole file in one canonical layout: a `#:schema` header,
 remaining binding tables, the projection tables, and any `[tool.<name>]`
 tables, with keys and rows in code-point order. Identical accepted state yields
 identical bytes on every machine. Simple bindings remain inline; bindings with
-components use standard binding and component subtables. MCP components attach
-to their own array row. Formatting and comments may change on the next write.
+components use standard binding and component subtables. Formatting and
+comments may change on the next write.
 
 `[tool.<name>]` tables belong to other tools and never influence installation.
 The TOML 1.0 parser carries them separately from AXM's resolution model, retaining

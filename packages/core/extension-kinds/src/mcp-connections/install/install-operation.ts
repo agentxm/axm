@@ -25,7 +25,6 @@ import {
   resolveMcpInvocation,
   readMcpServerManifestAt,
   syncManifestMcpServerToAgents,
-  syncPluginMcpServerToAgents,
   type McpServerSyncOutcome,
 } from "@agentxm/workspace-kernel/agent-adapters";
 import { CodingAgentRepository, currentMcpOutput } from "@agentxm/workspace-kernel/projection";
@@ -145,8 +144,7 @@ const syncConfiguredAgentsOnInstall = (args: {
   readonly nothingRunnable: boolean;
   readonly enabled: boolean;
   readonly entry: McpServerEntry;
-  /** The canonical manifest this install already decoded, when it read one. */
-  readonly manifest: Option.Option<McpServerManifest>;
+  readonly manifest: McpServerManifest;
 }) =>
   Effect.gen(function* () {
     const warnings: Array<string> = [];
@@ -165,7 +163,8 @@ const syncConfiguredAgentsOnInstall = (args: {
         },
       }));
     } else {
-      const syncArgs = {
+      const synced = yield* syncManifestMcpServerToAgents({
+        manifest: args.manifest,
         agentIds: configuredAgentIds,
         workspaceRoot: args.wsBaseDir,
         nativeDirectoryInputs: args.nativeDirectoryInputs,
@@ -176,19 +175,7 @@ const syncConfiguredAgentsOnInstall = (args: {
         ...(args.entry.distribution === undefined ? {} : { distribution: args.entry.distribution }),
         ...(args.entry.bindings === undefined ? {} : { bindings: args.entry.bindings }),
         ...(args.entry.auth === undefined ? {} : { auth: args.entry.auth }),
-      };
-      const synced = yield* args.entry.kind === "sourced" &&
-      args.entry.nativeComponent !== undefined
-        ? syncPluginMcpServerToAgents({
-            ...syncArgs,
-            source: args.entry.source,
-            nativeComponent: args.entry.nativeComponent,
-          })
-        : syncManifestMcpServerToAgents(
-            Option.isSome(args.manifest)
-              ? { ...syncArgs, manifest: args.manifest.value }
-              : syncArgs,
-          );
+      });
       outcomes = configuredAgentIds.map((agentId, index) => ({
         agentId,
         outcome: synced[index] ?? {
@@ -304,21 +291,16 @@ export const installMcpServer: (
       });
     const lockEntry = Option.getOrUndefined(resolution)?.entry;
     const resolutionKey = Option.getOrUndefined(resolution)?.key;
-    const nativeComponent =
-      ref.refType === "local" || ref.refType === "git-hosted" ? ref.nativeComponent : undefined;
     // A kept accepted tree's manifest is the decode its observation made at
     // this same root; any other install reads the manifest it acquired.
-    const manifest: Option.Option<McpServerManifest> =
-      nativeComponent !== undefined
-        ? Option.none()
-        : yield* Option.match(
-            capturedManifestFor(path, facts.capturedManifest, canonicalPath, "mcp-server"),
-            {
-              onSome: (kept) => Effect.succeed(Option.some(kept)),
-              onNone: () =>
-                Effect.map(readMcpServerManifestAt(canonicalPath), Option.map(frozenManifest)),
-            },
-          );
+    const manifest: Option.Option<McpServerManifest> = yield* Option.match(
+      capturedManifestFor(path, facts.capturedManifest, canonicalPath, "mcp-server"),
+      {
+        onSome: (kept) => Effect.succeed(Option.some(kept)),
+        onNone: () =>
+          Effect.map(readMcpServerManifestAt(canonicalPath), Option.map(frozenManifest)),
+      },
+    );
     const nothingRunnable = isNothingRunnableManifest(manifest);
     const currentMcpServers = yield* settings.entries("mcp-server");
     const currentEntry = currentMcpServers[localName];
@@ -333,7 +315,7 @@ export const installMcpServer: (
     const requestedDistribution = op.args.distribution ?? currentEntry?.distribution;
     const bindings = op.args.bindings ?? currentEntry?.bindings;
     const auth = op.args.auth ?? currentEntry?.auth;
-    if (Option.isNone(manifest) && nativeComponent === undefined) {
+    if (Option.isNone(manifest)) {
       return yield* new McpConfigurationRefused({
         localName,
         reason: "Acquired manifest is missing",
@@ -344,18 +326,17 @@ export const installMcpServer: (
       nothingRunnable &&
       requestedDistribution === undefined &&
       op.args.distributionId === undefined;
-    const selected =
-      unfinishedAuthoredDefinition || Option.isNone(manifest)
-        ? undefined
-        : selectMcpDistribution({
-            manifest: manifest.value,
-            selector: requestedDistribution,
-            id: op.args.distributionId,
-            allowUnambiguous:
-              op.args.authorizeDistributionSelection === true ||
-              op.args.declaration !== undefined ||
-              firstDeclaration,
-          });
+    const selected = unfinishedAuthoredDefinition
+      ? undefined
+      : selectMcpDistribution({
+          manifest: manifest.value,
+          selector: requestedDistribution,
+          id: op.args.distributionId,
+          allowUnambiguous:
+            op.args.authorizeDistributionSelection === true ||
+            op.args.declaration !== undefined ||
+            firstDeclaration,
+        });
     if (selected?._tag === "blocked") {
       return yield* new McpConfigurationRefused({ localName, reason: selected.reason });
     }
@@ -364,22 +345,19 @@ export const installMcpServer: (
       ...(bindings === undefined ? {} : { bindings }),
       ...(auth === undefined ? {} : { auth }),
     };
-    const invocation = Option.isSome(manifest)
-      ? resolveMcpInvocation({ manifest: manifest.value, ...preferences })
-      : undefined;
-    if (!unfinishedAuthoredDefinition && invocation?._tag === "blocked") {
+    const invocation = resolveMcpInvocation({ manifest: manifest.value, ...preferences });
+    if (!unfinishedAuthoredDefinition && invocation._tag === "blocked") {
       return yield* new McpConfigurationRefused({ localName, reason: invocation.reason });
     }
     const projectionNames =
-      nativeComponent !== undefined ||
-      (ref.refType === "registry" &&
-        Option.isSome(acceptedEntry) &&
-        !registryEntrySelects(acceptedEntry.value, ref))
+      ref.refType === "registry" &&
+      Option.isSome(acceptedEntry) &&
+      !registryEntrySelects(acceptedEntry.value, ref)
         ? [...new Set([...(existingClosure?.localNames ?? []), localName])].sort()
         : [localName];
     // A shared source update must remain valid for every alias before any declaration changes.
     for (const projectionName of projectionNames) {
-      if (projectionName === localName || Option.isNone(manifest)) continue;
+      if (projectionName === localName) continue;
       const entry = currentMcpServers[projectionName];
       const alias = resolveMcpInvocation({
         manifest: manifest.value,
@@ -398,7 +376,6 @@ export const installMcpServer: (
       kind: "sourced",
       source: ref.refType === "workspace" ? "workspace" : printSourceParams(ref.source),
       ...preferences,
-      ...(nativeComponent === undefined ? {} : { nativeComponent }),
       enabled,
     };
     const writeEffect =
@@ -437,7 +414,6 @@ export const installMcpServer: (
               lockEntry,
               versionRange: op.args.declaration.versionRange,
               ...preferences,
-              ...(nativeComponent === undefined ? {} : { nativeComponent }),
               enabled,
             });
     yield* writeEffect;
@@ -481,7 +457,7 @@ export const installMcpServer: (
                 nothingRunnable,
                 enabled: entry.enabled !== false,
                 entry,
-                manifest,
+                manifest: manifest.value,
                 unknownConfiguredAgentIds: placement.unknownConfiguredAgentIds,
                 configuredAgentIds: placement.configuredAgentIds,
               }),
@@ -497,7 +473,7 @@ export const installMcpServer: (
     };
 
     const warnings = [
-      ...(invocation?._tag === "resolved" ? invocation.warnings : []),
+      ...(invocation._tag === "resolved" ? invocation.warnings : []),
       ...agentSync.warnings,
     ];
     const change = classifyInstallChange({

@@ -67,6 +67,12 @@ const writeHookPackage = (
         type: "hook",
         name,
         version: "1.0.0",
+        bindings: Object.fromEntries(
+          (options?.bindings ?? [{}]).map((_, index) => [
+            `binding-${index}`,
+            { event: "native", effects: [], coverage: "matched", onFailure: "host" },
+          ]),
+        ),
         implementations: ["claude-code", "codex", "devin"].map((protocol) => ({
           id: protocol,
           protocol,

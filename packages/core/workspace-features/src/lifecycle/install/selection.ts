@@ -133,24 +133,9 @@ export interface InstallSelectionRequest {
   readonly nonInteractive: boolean;
 }
 
-/** Patterns match declared names. Only external Skill paths and native MCP identities
- * provide additional exact selectors, including when considering a retained package. */
-export const matchesInstallSelector = (ref: ExtensionRef, selector: string): boolean => {
-  if (matchesPattern(selector, extensionRefName(ref))) return true;
-  if (selector === skillSourcePath(ref)) return true;
-  if (
-    ref.type === "mcp-server" &&
-    (ref.refType === "local" || ref.refType === "git-hosted") &&
-    ref.nativeComponent !== undefined
-  ) {
-    const name = ref.nativeComponent.name;
-    return (
-      selector === name ||
-      selector === `${ref.distribution?.packageRoot ?? ref.sourcePath ?? "."}#${name}`
-    );
-  }
-  return false;
-};
+/** Patterns match names and exact paths select external skills. */
+export const matchesInstallSelector = (ref: ExtensionRef, selector: string): boolean =>
+  matchesPattern(selector, extensionRefName(ref)) || selector === skillSourcePath(ref);
 
 export const selectInstallRefs = <Ref extends ExtensionRef>(
   refs: ReadonlyArray<Ref>,

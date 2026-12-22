@@ -77,6 +77,9 @@ describe("Hook install planning of an accepted Registry Hook", () => {
               name: HOOK,
               version: "2.0.0",
               description: `The ${HOOK} hook.`,
+              bindings: {
+                release: { event: "native", effects: [], coverage: "matched", onFailure: "host" },
+              },
               implementations: [
                 {
                   id: "claude-code",

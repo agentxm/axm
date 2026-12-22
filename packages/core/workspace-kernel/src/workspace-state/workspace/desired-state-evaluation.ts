@@ -633,9 +633,7 @@ export const evaluateDesiredState = (inputs: DesiredEvaluationInputs): DesiredSt
           identity: {
             ...identity,
             acceptedSource: McpSourceIdentity.fromLockEntry(entry),
-            ...(entry.identity.owner === undefined
-              ? {}
-              : { fqn: `${entry.identity.owner}/mcps/${entry.identity.name}` }),
+            fqn: `${entry.identity.owner}/mcps/${entry.identity.name}`,
           },
         };
       }

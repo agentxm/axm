@@ -1,3 +1,14 @@
+import {
+  reviewedHooks,
+  regex,
+  nativeEvent,
+  beforeTool,
+  afterTool,
+  sessionStart,
+  promptSubmit,
+  permissionRequest,
+  stop,
+} from "../hook-events.js";
 import type { Agent } from "../../schema.js";
 
 export const kimiCliAgent = {
@@ -249,12 +260,10 @@ export const kimiCliAgent = {
         vendorStatus: {
           state: "active",
         },
-        notes:
-          "Kimi Code hooks are TOML array entries, execute commands with JSON on standard input, and can block selected events.",
         docs: [],
-        sources: ["https://www.kimi.com/code/docs/en/kimi-code-cli/customization/hooks.html"],
         scopes: ["user"],
-        mechanism: ["command-stdin"],
+        notes:
+          "Kimi Code CLI uses TOML command entries with regular expressions. Event targets differ for messages, tools and task lifecycle changes.",
         locations: [
           {
             id: "user",
@@ -274,134 +283,83 @@ export const kimiCliAgent = {
             gitignored: false,
           },
         ],
-        events: [
-          {
-            nativeName: "PreToolUse",
-            canonical: "tool.pre",
-            matcher: {
-              kind: "regex",
-              example: "Bash|Read|Write",
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-              {
-                kind: "block",
-                outcomes: ["allow", "deny"],
-              },
-            ],
-            sources: ["https://www.kimi.com/code/docs/en/kimi-code-cli/customization/hooks.html"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "PostToolUse",
-            canonical: "tool.post",
-            matcher: {
-              kind: "regex",
-              example: "Bash|Read|Write",
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-            ],
-            sources: ["https://www.kimi.com/code/docs/en/kimi-code-cli/customization/hooks.html"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "UserPromptSubmit",
-            canonical: "prompt.submit",
-            matcher: {
-              kind: "regex",
-              example: "deploy|release",
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-              {
-                kind: "block",
-                outcomes: ["allow", "deny"],
-              },
-            ],
-            sources: ["https://www.kimi.com/code/docs/en/kimi-code-cli/customization/hooks.html"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "Stop",
-            canonical: "turn.end",
-            matcher: {
-              kind: "none-imperative",
-              example: null,
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-              {
-                kind: "block",
-                outcomes: ["allow", "deny"],
-              },
-            ],
-            sources: ["https://www.kimi.com/code/docs/en/kimi-code-cli/customization/hooks.html"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "SessionStart",
-            canonical: "session.start",
-            matcher: {
-              kind: "none-imperative",
-              example: null,
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-            ],
-            sources: ["https://www.kimi.com/code/docs/en/kimi-code-cli/customization/hooks.html"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "SubagentStop",
-            canonical: "subagent.stop",
-            matcher: {
-              kind: "none-imperative",
-              example: null,
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-            ],
-            sources: ["https://www.kimi.com/code/docs/en/kimi-code-cli/customization/hooks.html"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "PreCompact",
-            canonical: "compaction.pre",
-            matcher: {
-              kind: "none-imperative",
-              example: null,
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-            ],
-            sources: ["https://www.kimi.com/code/docs/en/kimi-code-cli/customization/hooks.html"],
-            lastVerified: "2026-08-05",
-          },
-        ],
-        tools: [],
         entryDialect: null,
+        ...reviewedHooks({
+          reviewedAt: "2026-12-21",
+          protocol: "kimi-cli",
+          sources: [
+            "https://www.kimi.com/code/docs/en/kimi-code-cli/customization/hooks.html",
+            "https://github.com/MoonshotAI/kimi-cli/blob/9ab1286b8fe4e6bcd116949a27ce5e0ac3389c82/src/kimi_cli/hooks/events.py",
+            "https://github.com/MoonshotAI/kimi-cli/blob/9ab1286b8fe4e6bcd116949a27ce5e0ac3389c82/src/kimi_cli/hooks/runner.py",
+          ],
+          mechanism: ["command-stdin"],
+          conditions: ["CLI TOML hooks."],
+          limitations: [
+            "The published reference describes more events and rewrite behavior than the reviewed open-source runner. Confirm the installed version.",
+          ],
+          events: [
+            beforeTool("PreToolUse", {
+              matcher: regex("Bash"),
+              input: ["tool_name", "tool_input", "tool_call_id"],
+              effects: ["deny-call", "rewrite-input"],
+              output:
+                "Exit 2 or deny prevents a call before permission checks. updatedInput replaces arguments.",
+              precedence: "Block wins. The last valid rewrite in configuration order applies.",
+              failure: {
+                missingExecutable: "proceed",
+                launchError: "proceed",
+                timeout: "proceed",
+                abnormalTermination: "proceed",
+              },
+            }),
+            afterTool("PostToolUse", {
+              matcher: regex("Bash"),
+              input: ["tool_name", "tool_input", "tool_call_id", "tool_output"],
+              coverage: "partial",
+              effects: ["replace-result"],
+              output: "updatedToolOutput replaces successful tool output.",
+              precedence: "Last valid replacement wins.",
+            }),
+            nativeEvent("PostToolUseFailure", "Failed or blocked tool call", {
+              matcher: regex("Bash"),
+              input: ["tool_name", "tool_input", "tool_call_id", "error"],
+            }),
+            permissionRequest({ matcher: regex("Bash") }),
+            nativeEvent("PermissionResult", "After approval completes", { matcher: regex("Bash") }),
+            promptSubmit({
+              matcher: regex("^review", "Matches prompt text."),
+              effects: ["deny-request", "add-context"],
+              output: "Exit 2 blocks. Returned text can append context.",
+            }),
+            nativeEvent("UserPromptQueued", "Message queued during an active turn"),
+            nativeEvent("TurnStarted", "Turn begins"),
+            stop({
+              effects: ["request-continuation"],
+              output: "Blocking asks the host to continue.",
+            }),
+            nativeEvent("StopFailure", "Turn fails"),
+            nativeEvent("Interrupt", "Turn interrupted by the user"),
+            sessionStart("Startup or resume", {
+              matcher: regex("startup"),
+              effects: ["add-context"],
+              output: "additionalContext supplies context.",
+            }),
+            nativeEvent("SessionEnd", "Session closed"),
+            nativeEvent("SessionHeartbeat", "While session is active", {
+              frequency: "Every 60 seconds when configured",
+            }),
+            nativeEvent("TaskStarted", "Background task starts"),
+            nativeEvent("SubagentStart", "Subagent starts", { participants: "subagent" }),
+            nativeEvent("SubagentStop", "Subagent succeeds", { participants: "subagent" }),
+            nativeEvent("PreCompact", "Before context compaction", {
+              matcher: regex("manual|auto"),
+            }),
+            nativeEvent("PostCompact", "After context compaction", {
+              matcher: regex("manual|auto"),
+            }),
+            nativeEvent("Notification", "Background task status changes"),
+          ],
+        }),
       },
       axm: {
         status: "unsupported",

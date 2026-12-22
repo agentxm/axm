@@ -235,11 +235,11 @@ The binding tables `[skills]`, `[subagents]`, `[rules]`, `[hooks]`,
 binding names the `package` record it selects and the declared `name`
 (`@owner/<type>/<name>`, or a bare name for an identity without an owner). A Git
 binding also records the `spec` revision the source asked for, and a component
-of a plugin or other distribution records its `component` paths. MCP selections
-are `[[mcp]]` rows identified by `package` and `name`: local connection names
-belong to `axm.json`, not the lockfile. Multiple selections can share one
-package record and directory, including different native kinds and multiple MCP
-connections.
+of a vendor skill distribution records its `component` paths. MCP selections
+are `[[mcp]]` rows identified by `package` and `@owner/mcps/<name>`. Local
+connection names belong to `axm.json`. Multiple selections can share one
+package record and directory, including different native kinds and multiple
+MCP connections.
 
 Registry snapshots pin `version`, `archive` integrity, and `publisher` binding.
 Git snapshots pin `commit` and `git-tree`. Local snapshots pin a tree at

@@ -1,3 +1,11 @@
+import {
+  reviewedHooks,
+  regex,
+  nativeEvent,
+  beforeTool,
+  afterTool,
+  sessionStart,
+} from "../hook-events.js";
 import type { Agent } from "../../schema.js";
 export const tabnineCliAgent = {
   id: "tabnine-cli",
@@ -148,12 +156,9 @@ export const tabnineCliAgent = {
       native: {
         availability: { via: "native" },
         vendorStatus: { state: "active" },
-        notes:
-          "Tabnine hooks execute synchronously from layered agent settings and can observe, block, or modify selected lifecycle operations.",
         docs: [],
-        sources: ["https://docs.tabnine.com/main/getting-started/tabnine-cli/features/hooks"],
         scopes: ["user", "project"],
-        mechanism: ["command-stdin"],
+        notes: "Tabnine CLI executes synchronous command hooks from agent settings.",
         locations: [
           {
             id: "project",
@@ -190,63 +195,46 @@ export const tabnineCliAgent = {
             gitignored: false,
           },
         ],
-        events: [
-          {
-            nativeName: "SessionStart",
-            canonical: "session.start",
-            matcher: { kind: "none-imperative", example: null, notes: null },
-            decision: [{ kind: "observe" }],
-            sources: ["https://docs.tabnine.com/main/getting-started/tabnine-cli/features/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "BeforeAgent",
-            canonical: "prompt.submit",
-            matcher: { kind: "none-imperative", example: null, notes: null },
-            decision: [{ kind: "observe" }],
-            sources: ["https://docs.tabnine.com/main/getting-started/tabnine-cli/features/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "AfterAgent",
-            canonical: "turn.end",
-            matcher: { kind: "none-imperative", example: null, notes: null },
-            decision: [{ kind: "observe" }],
-            sources: ["https://docs.tabnine.com/main/getting-started/tabnine-cli/features/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "BeforeTool",
-            canonical: "tool.pre",
-            matcher: { kind: "literal-list", example: "shell,read,write", notes: null },
-            decision: [
-              { kind: "observe" },
-              { kind: "block", outcomes: ["allow", "deny"] },
-              { kind: "modify", operations: ["modify-input"] },
-            ],
-            sources: ["https://docs.tabnine.com/main/getting-started/tabnine-cli/features/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "AfterTool",
-            canonical: "tool.post",
-            matcher: { kind: "literal-list", example: "shell,read,write", notes: null },
-            decision: [{ kind: "observe" }],
-            sources: ["https://docs.tabnine.com/main/getting-started/tabnine-cli/features/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "PreCompress",
-            canonical: "compaction.pre",
-            matcher: { kind: "none-imperative", example: null, notes: null },
-            decision: [{ kind: "observe" }],
-            sources: ["https://docs.tabnine.com/main/getting-started/tabnine-cli/features/hooks"],
-            lastVerified: "2026-08-05",
-          },
-        ],
-        tools: [],
-
         entryDialect: null,
+        ...reviewedHooks({
+          reviewedAt: "2026-12-21",
+          protocol: "tabnine-cli",
+          sources: ["https://docs.tabnine.com/main/getting-started/tabnine-cli/features/hooks"],
+          mechanism: ["command-stdin"],
+          conditions: ["Tabnine CLI agent settings."],
+          limitations: ["Model requests can repeat within a single turn."],
+          events: [
+            beforeTool("BeforeTool", {
+              matcher: regex("run_shell_command"),
+              effects: ["deny-call"],
+              output: "decision deny or exit 2 prevents dispatch.",
+            }),
+            afterTool("AfterTool", {
+              matcher: regex("run_shell_command"),
+              effects: ["add-context"],
+              output: "Supply additional context after execution.",
+            }),
+            nativeEvent("BeforeAgent", "After submission and before planning", {
+              input: ["prompt"],
+              effects: ["add-context", "deny-request"],
+              output: "Add context or deny planning.",
+            }),
+            nativeEvent("AfterAgent", "After a response", {
+              effects: ["retry-response"],
+              output: "A rejection requests a retry.",
+            }),
+            nativeEvent("BeforeModel", "Before a model request"),
+            nativeEvent("AfterModel", "After receiving model output"),
+            nativeEvent("BeforeToolSelection", "Before the model selects tools"),
+            sessionStart("Startup, resume or clear", {
+              effects: ["add-context"],
+              output: "Supply initial context.",
+            }),
+            nativeEvent("SessionEnd", "Session closes"),
+            nativeEvent("PreCompress", "Before context compression"),
+            nativeEvent("Notification", "System notification"),
+          ],
+        }),
       },
       axm: {
         status: "unsupported",

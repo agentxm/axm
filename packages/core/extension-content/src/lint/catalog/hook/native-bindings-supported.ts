@@ -14,7 +14,7 @@ import { manifestFilenameForType } from "@agentxm/extension-model/unstable/exten
 const RULE_ID = "hook/native-bindings-supported";
 export const nativeBindingsSupportedRule: AdvisoryRule<ManifestRuleContext<HookContent>> = {
   id: RULE_ID,
-  description: "Native Hook events preserve every required outcome and modification operation.",
+  description: "Native Hook events preserve every required behavior.",
   kind: "advisory",
   severity: "error",
   check: (context) => {
@@ -30,7 +30,12 @@ export const nativeBindingsSupportedRule: AdvisoryRule<ManifestRuleContext<HookC
     const findings: Array<AdvisoryFinding> = [];
     for (const implementation of decoded.success.implementations) {
       for (const binding of implementation.bindings) {
-        const verdict = evaluateHookInstallability(AGENTS_BY_ID[implementation.protocol], binding);
+        const verdict = evaluateHookInstallability(
+          AGENTS_BY_ID[implementation.protocol],
+          binding,
+          decoded.success.bindings[binding.id],
+          "publication",
+        );
         if (!verdict.installable)
           findings.push({
             kind: "advisory",

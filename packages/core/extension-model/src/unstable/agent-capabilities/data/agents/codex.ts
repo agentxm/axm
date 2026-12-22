@@ -1,3 +1,14 @@
+import {
+  reviewedHooks,
+  regex,
+  nativeEvent,
+  beforeTool,
+  afterTool,
+  sessionStart,
+  promptSubmit,
+  permissionRequest,
+  stop,
+} from "../hook-events.js";
 import type { Agent } from "../../schema.js";
 
 export const codexAgent = {
@@ -301,12 +312,10 @@ export const codexAgent = {
         vendorStatus: {
           state: "active",
         },
-        notes:
-          "Command and mcp_tool hooks execute. Prompt and agent handlers are parsed but skipped. AXM projects command handlers only; native allow/deny and updatedInput semantics do not expand the AXM canonical decision subset.",
         docs: [],
-        sources: ["https://learn.chatgpt.com/docs/hooks"],
         scopes: ["user", "project"],
-        mechanism: ["command-stdin", "mcp"],
+        notes:
+          "Codex reads trusted command and MCP tool handlers. Parsed prompt and agent declarations do not execute.",
         locations: [
           {
             id: "user",
@@ -345,164 +354,42 @@ export const codexAgent = {
             keyPath: ["hooks"],
             gitignored: false,
           },
-        ],
-        events: [
           {
-            nativeName: "PreToolUse",
-            canonical: "tool.pre",
-            matcher: {
-              kind: "regex",
-              example: "Bash|apply_patch",
-              notes: null,
+            id: "user-toml",
+            scope: "user",
+            root: "home",
+            path: ".codex/config.toml",
+            shape: "file",
+            role: "additional",
+            status: "canonical",
+            applicability: {
+              kind: "always",
             },
-            decision: [
-              {
-                kind: "block",
-                outcomes: ["allow", "deny"],
-              },
-            ],
-            sources: ["https://learn.chatgpt.com/docs/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "PermissionRequest",
-            canonical: "tool.pre",
-            matcher: {
-              kind: "regex",
-              example: "Bash|apply_patch",
-              notes: null,
+            provenance: {
+              kind: "capability-sources",
             },
-            decision: [
-              {
-                kind: "block",
-                outcomes: ["allow", "deny"],
-              },
-            ],
-            sources: ["https://learn.chatgpt.com/docs/hooks"],
-            lastVerified: "2026-08-05",
+            format: "toml",
+            keyPath: ["hooks"],
+            gitignored: false,
+            configRootRelativePath: "config.toml",
           },
           {
-            nativeName: "PostToolUse",
-            canonical: "tool.post",
-            matcher: {
-              kind: "regex",
-              example: "Bash|apply_patch",
-              notes: null,
+            id: "project-toml",
+            scope: "project",
+            root: "project",
+            path: ".codex/config.toml",
+            shape: "file",
+            role: "additional",
+            status: "canonical",
+            applicability: {
+              kind: "always",
             },
-            decision: [
-              {
-                kind: "observe",
-              },
-            ],
-            sources: ["https://learn.chatgpt.com/docs/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "UserPromptSubmit",
-            canonical: "prompt.submit",
-            matcher: {
-              kind: "none-imperative",
-              example: null,
-              notes: null,
+            provenance: {
+              kind: "capability-sources",
             },
-            decision: [
-              {
-                kind: "block",
-                outcomes: ["deny"],
-              },
-            ],
-            sources: ["https://learn.chatgpt.com/docs/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "SessionStart",
-            canonical: "session.start",
-            matcher: {
-              kind: "regex",
-              example: "startup|resume|clear|compact",
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-            ],
-            sources: ["https://learn.chatgpt.com/docs/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "Stop",
-            canonical: "turn.end",
-            matcher: {
-              kind: "none-imperative",
-              example: null,
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-            ],
-            sources: ["https://learn.chatgpt.com/docs/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "SubagentStop",
-            canonical: "subagent.stop",
-            matcher: {
-              kind: "regex",
-              example: null,
-              notes: "Matcher filters subagent type.",
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-            ],
-            sources: ["https://learn.chatgpt.com/docs/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "PreCompact",
-            canonical: "compaction.pre",
-            matcher: {
-              kind: "regex",
-              example: "manual|auto",
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-            ],
-            sources: ["https://learn.chatgpt.com/docs/hooks"],
-            lastVerified: "2026-08-05",
-          },
-        ],
-        tools: [
-          {
-            nativeName: "apply_patch",
-            canonical: "file.edit",
-            sources: ["https://learn.chatgpt.com/docs/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "Edit",
-            canonical: "file.edit",
-            sources: ["https://learn.chatgpt.com/docs/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "Write",
-            canonical: "file.write",
-            sources: ["https://learn.chatgpt.com/docs/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "Bash",
-            canonical: "shell.exec",
-            sources: ["https://learn.chatgpt.com/docs/hooks"],
-            lastVerified: "2026-08-05",
+            format: "toml",
+            keyPath: ["hooks"],
+            gitignored: false,
           },
         ],
         entryDialect: {
@@ -512,13 +399,123 @@ export const codexAgent = {
           timeoutSerialization: "seconds",
           commandNameSerialization: "omit",
         },
-        review: {
-          reviewedAt: "2026-10-01",
-          sources: ["https://learn.chatgpt.com/docs/hooks"],
-          claimScope: "Documented executable hook mechanisms and permission decision behavior",
-          conditions: [],
-          limitations: ["AXM writes command handlers only."],
-        },
+        ...reviewedHooks({
+          reviewedAt: "2026-12-21",
+          protocol: "codex",
+          sources: [
+            "https://learn.chatgpt.com/docs/hooks",
+            "https://github.com/openai/codex/blob/b3155d33aebca26713c214d2211174b0dfddd357/codex-rs/hooks/src/events/common.rs",
+            "https://github.com/openai/codex/blob/b3155d33aebca26713c214d2211174b0dfddd357/codex-rs/hooks/src/events/permission_request.rs",
+            "https://github.com/openai/codex/blob/b3155d33aebca26713c214d2211174b0dfddd357/codex-rs/hooks/src/events/pre_tool_use.rs",
+            "https://github.com/openai/codex/blob/b3155d33aebca26713c214d2211174b0dfddd357/codex-rs/hooks/src/events/stop.rs",
+          ],
+          mechanism: ["command-stdin", "mcp"],
+          conditions: [
+            "Synchronous command hooks with the default failure policy. Codex requires review of the exact non-managed definition and trusts only approved project layers.",
+          ],
+          limitations: [
+            "MCP tool hooks are a separate host capability. Oversized output can be truncated and saved on disk.",
+          ],
+          tools: { apply_patch: "file.modify", Bash: "shell" },
+          events: [
+            beforeTool("PreToolUse", {
+              matcher: regex(
+                "Bash|apply_patch",
+                "Edit and Write match apply_patch. The payload retains apply_patch.",
+              ),
+              coverage: "partial",
+              participants: "both",
+              input: ["tool_name", "tool_use_id", "tool_input", "turn_id"],
+              effects: ["deny-call", "rewrite-input", "add-context"],
+              output:
+                "Exit 2 or permissionDecision deny prevents dispatch. updatedInput requires allow and grants no permission.",
+              precedence: "Any denial wins. Otherwise the last completed valid rewrite wins.",
+              failure: {
+                timeout: "proceed",
+                invalidOutput: "proceed",
+                abnormalTermination: "proceed",
+                skipped: "proceed",
+              },
+              limitations: [
+                "Most local tools, including nested code mode calls. Specialized routes and write_stdin polling can bypass delivery.",
+              ],
+            }),
+            permissionRequest({
+              matcher: regex("Bash|apply_patch"),
+              effects: ["grant-approval", "deny-approval"],
+              output: "hookSpecificOutput.decision.behavior chooses allow or deny.",
+              precedence: "Any denial wins over approval. No decision leaves approval to the host.",
+            }),
+            afterTool("PostToolUse", {
+              matcher: regex("Bash|apply_patch"),
+              coverage: "partial",
+              participants: "both",
+              input: ["turn_id", "tool_name", "tool_input", "tool_use_id", "tool_response"],
+              effects: ["add-context", "replace-result"],
+              output:
+                "additionalContext appends developer context. A blocking decision replaces the result with feedback without undoing the call.",
+              limitations: [
+                "Includes nonzero Bash exits. A nested call in code mode may reject its promise. updatedMCPToolOutput is unsupported.",
+              ],
+            }),
+            promptSubmit({
+              effects: ["deny-request", "add-context"],
+              output:
+                "decision block or exit 2 prevents submission. additionalContext supplies developer context.",
+              limitations: ["Prompt denial does not establish the disposition of all attachments."],
+            }),
+            sessionStart("Startup, resume, clear, compact or fork", {
+              matcher: regex("startup"),
+              effects: ["add-context"],
+              output: "Return plain stdout or hookSpecificOutput.additionalContext.",
+            }),
+            nativeEvent("SessionEnd", "When the main thread ends", {
+              participants: "root",
+              matcher: regex("other"),
+              maxTimeoutMs: 3000,
+            }),
+            stop({
+              participants: "root",
+              canonical: "Stop",
+              effects: ["continue-as-prompt", "stop-agent"],
+              output: "decision block creates a continuation prompt from the hook reason.",
+              limitations: [
+                "A hook prompt acts as input to the next turn. No separate UserPromptSubmit delivery or portable continuation semantics are established.",
+              ],
+              precedence: "continue false overrides requests to continue.",
+            }),
+            nativeEvent("SubagentStart", "Subagent starts", {
+              participants: "subagent",
+              matcher: regex("explorer"),
+              effects: ["add-context"],
+              output: "additionalContext reaches the new subagent.",
+            }),
+            nativeEvent("SubagentStop", "Subagent finishes", {
+              participants: "subagent",
+              matcher: regex("explorer"),
+              effects: ["request-continuation"],
+              output: "decision block or exit 2 requests another subagent attempt.",
+              precedence: "continue false overrides continuation.",
+            }),
+            nativeEvent("Interrupt", "A turn is interrupted", { maxTimeoutMs: 3000 }),
+            nativeEvent("PreCompact", "Before compaction", {
+              matcher: regex("manual|auto"),
+              input: ["trigger"],
+            }),
+            nativeEvent("PostCompact", "After compaction", {
+              matcher: regex("manual|auto"),
+              input: ["trigger"],
+            }),
+            nativeEvent("PreModelRequest", "Immediately before sending a model request", {
+              frequency: "Per attempt including retries",
+              input: ["model", "turn_id"],
+            }),
+            nativeEvent("PostModelRequest", "After a model response or error", {
+              frequency: "Per attempt including retries",
+              input: ["model", "turn_id"],
+            }),
+          ],
+        }),
       },
       axm: {
         status: "supported",

@@ -64,6 +64,7 @@ const manifest = JSON.stringify({
   name: "audit",
   version: "1.0.0",
   configuration: { label: { type: "string", default: "original" } },
+  bindings: { audit: { event: "native", effects: [], coverage: "matched", onFailure: "host" } },
   implementations: [
     {
       id: "claude",

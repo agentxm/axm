@@ -31,8 +31,9 @@ skills, and it records no instruction-file choice; `axm help getting-started`
 explains how `axm init` settles that later. Use `--preview` to inspect the operation
 first.
 
-Plugin skills retain their package context, including inactive siblings and
-shared assets. A selected skill that relies on content outside its own directory
+Skills in Claude, Codex and Cursor plugin layouts retain their package context,
+including inactive siblings and shared assets. A selected skill that relies on
+content outside its own directory
 requires directory-link support; AXM refuses a copy fallback that would lose
 that context. Standalone skills support faithful copies, including contained
 relative links and executable files. Preserved plugin hooks and other runtime
@@ -95,8 +96,7 @@ than all of these. Manifest exclusions do not hide those two roots.
 Check the source in the App's Customizations settings or the CLI's `/skills`
 panel. Give different implementations distinct names. Discovery order alone
 cannot tell you which same-name skill a slash command will expand. AXM does
-not resolve discovery manifests or execute Antigravity plugin overlays or
-Agent Plugins 1.1 packages.
+not resolve discovery manifests or execute Antigravity plugin overlays.
 
 ## File references
 

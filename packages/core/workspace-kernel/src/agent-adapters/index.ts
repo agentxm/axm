@@ -160,8 +160,6 @@ export {
   syncInlineMcpServerToAgents,
   projectionCoversMcpAdoption,
   syncManifestMcpServerToAgents,
-  syncPluginMcpServerToAgents,
-  validatePluginMcpServerTargets,
   validateManifestMcpServerTargets,
   validateInlineMcpServerTargets,
   validateInlineMcpServerTargetsInOrder,
@@ -206,9 +204,4 @@ export {
   selectMcpDistribution,
   mcpRunner,
 } from "./mcps/distribution.js";
-export {
-  AGENT_PLUGINS_MANIFEST_SCHEMA,
-  AGENT_PLUGINS_SCHEMA_BASE,
-} from "./agent-plugins-schema.js";
-export { PluginMcpContainerSchema, readPluginMcpDefinition } from "./mcps/plugin-definition.js";
 export { renderNativeHookGroup } from "./hooks/native-entry.js";

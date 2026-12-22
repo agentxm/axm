@@ -11,6 +11,14 @@ generated: { by: "codex/gpt-6", at: "2026-11-19T03:52:30Z" }
 
 ## Hooks
 
+Name each behavior once. For example, a check that can deny a write before
+dispatch has a different obligation from an audit that needs the completed
+result. Give each its own binding and provide one registration for each in
+every supported implementation. Check which calls reach the handler, including
+subagent calls. Record what happens when a tool fails or a handler times out.
+An approval prompt alone cannot intercept calls that already have permission.
+Use a native event when the host offers a different boundary or extra effects.
+
 Decide what should happen if the event fires twice or the executable times
 out. A hook that refreshes a local index can rebuild from current state. A hook
 that appends a notification could send it twice. Choose the event and duplicate

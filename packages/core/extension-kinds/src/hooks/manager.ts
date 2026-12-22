@@ -863,13 +863,17 @@ export const HookManagerLive = Layer.effect(
             scope: location.scope,
             platform: platform(),
           });
-          if (selected.status === "unsupported" || selected.status === "ambiguous")
+          if (!selected.canWrite)
             return yield* new HookDefinitionInvalid({
-              detail: `Hook ${rendered.name} has no unique compatible implementation for ${target.agent.id}`,
+              detail: `Hook ${rendered.name} has no unique compatible implementation for ${target.agent.id}: ${selected.status === "unsupported" ? selected.reasons.join(" ") : selected.status === "ambiguous" ? selected.implementationIds.join(", ") : selected.conditions.join(" ")}`,
             });
           const values =
             rendered.configuration ?? (yield* hookEntries)[rendered.name]?.configuration;
-          const configuration = resolveHookConfiguration(rendered.manifest, values);
+          const configuration = resolveHookConfiguration(
+            rendered.manifest,
+            values,
+            selected.implementation,
+          );
           if (Result.isFailure(configuration))
             return yield* new HookDefinitionInvalid({
               detail: configuration.failure
@@ -1301,6 +1305,9 @@ export const HookManagerLive = Layer.effect(
               marker: formatFqn({ owner: manifest.owner, type: "hook", name: manifest.name }),
               manifest,
               root: "",
+              ...(options?.configuration === undefined
+                ? {}
+                : { configuration: options.configuration }),
             },
           ],
           state,

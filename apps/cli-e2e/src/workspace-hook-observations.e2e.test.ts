@@ -50,6 +50,7 @@ it("selects Hook fixture, configuration and owned path through the installed com
       name: "audit",
       version: "1.0.0",
       configuration: { label: { type: "string", default: "default" } },
+      bindings: { audit: { event: "native", effects: [], coverage: "matched", onFailure: "host" } },
       implementations: [
         {
           id: "claude",

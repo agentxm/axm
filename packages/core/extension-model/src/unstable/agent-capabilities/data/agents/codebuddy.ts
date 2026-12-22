@@ -1,3 +1,13 @@
+import {
+  reviewedHooks,
+  regex,
+  nativeEvent,
+  beforeTool,
+  afterTool,
+  sessionStart,
+  promptSubmit,
+  stop,
+} from "../hook-events.js";
 import type { Agent } from "../../schema.js";
 export const codebuddyAgent = {
   id: "codebuddy",
@@ -207,15 +217,10 @@ export const codebuddyAgent = {
       native: {
         availability: { via: "native" },
         vendorStatus: { state: "active" },
-        notes:
-          "CLI v1.16+ documents Beta hooks with 27+ events. User, project and local settings are supported; the modeled mappings are a subset of the vendor event surface.",
         docs: [],
-        sources: [
-          "https://www.codebuddy.ai/docs/cli/hooks-guide",
-          "https://www.codebuddy.ai/docs/cli/hooks",
-        ],
         scopes: ["user", "project"],
-        mechanism: ["command-stdin"],
+        notes:
+          "CodeBuddy Code executes grouped commands or evaluates prompts. Reload the session after changing settings.",
         locations: [
           {
             id: "project",
@@ -254,101 +259,6 @@ export const codebuddyAgent = {
             gitignored: false,
           },
         ],
-        events: [
-          {
-            nativeName: "SessionStart",
-            canonical: "session.start",
-            matcher: { kind: "literal-list", example: "startup|resume", notes: null },
-            decision: [{ kind: "observe" }],
-            sources: ["https://www.codebuddy.ai/docs/cli/hooks-guide"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "UserPromptSubmit",
-            canonical: "prompt.submit",
-            matcher: { kind: "none-imperative", example: null, notes: null },
-            decision: [{ kind: "observe" }, { kind: "modify", operations: ["inject-context"] }],
-            sources: ["https://www.codebuddy.ai/docs/cli/hooks-guide"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "PreToolUse",
-            canonical: "tool.pre",
-            matcher: { kind: "regex", example: "Bash|Edit|Write", notes: null },
-            decision: [
-              { kind: "observe" },
-              { kind: "block", outcomes: ["allow", "deny", "ask"] },
-              { kind: "modify", operations: ["modify-input"] },
-            ],
-            sources: ["https://www.codebuddy.ai/docs/cli/hooks-guide"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "PostToolUse",
-            canonical: "tool.post",
-            matcher: { kind: "regex", example: "Edit|Write", notes: null },
-            decision: [{ kind: "observe" }, { kind: "modify", operations: ["inject-context"] }],
-            sources: ["https://www.codebuddy.ai/docs/cli/hooks-guide"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "Stop",
-            canonical: "turn.end",
-            matcher: { kind: "none-imperative", example: null, notes: null },
-            decision: [{ kind: "observe" }],
-            sources: ["https://www.codebuddy.ai/docs/cli/hooks-guide"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "SubagentStop",
-            canonical: "subagent.stop",
-            matcher: { kind: "none-imperative", example: null, notes: null },
-            decision: [{ kind: "observe" }],
-            sources: ["https://www.codebuddy.ai/docs/cli/hooks-guide"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "PreCompact",
-            canonical: "compaction.pre",
-            matcher: { kind: "literal-list", example: "manual|auto", notes: null },
-            decision: [{ kind: "observe" }],
-            sources: ["https://www.codebuddy.ai/docs/cli/hooks-guide"],
-            lastVerified: "2026-08-05",
-          },
-        ],
-        tools: [
-          {
-            nativeName: "Read",
-            canonical: "file.read",
-            sources: ["https://www.codebuddy.ai/docs/cli/settings"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "Write",
-            canonical: "file.write",
-            sources: ["https://www.codebuddy.ai/docs/cli/hooks-guide"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "Edit",
-            canonical: "file.edit",
-            sources: ["https://www.codebuddy.ai/docs/cli/hooks-guide"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "Bash",
-            canonical: "shell.exec",
-            sources: ["https://www.codebuddy.ai/docs/cli/settings"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "WebFetch",
-            canonical: "web.fetch",
-            sources: ["https://www.codebuddy.ai/docs/cli/settings"],
-            lastVerified: "2026-08-05",
-          },
-        ],
-
         entryDialect: {
           serializer: "command-stdin",
           matcherKind: "regex",
@@ -356,17 +266,61 @@ export const codebuddyAgent = {
           timeoutSerialization: "seconds",
           commandNameSerialization: "omit",
         },
-
-        review: {
-          reviewedAt: "2026-10-01",
+        ...reviewedHooks({
+          reviewedAt: "2026-12-21",
+          protocol: "codebuddy",
           sources: ["https://www.codebuddy.ai/docs/cli/hooks"],
-          conditions: ["Hooks are documented as Beta in CLI v1.16+."],
-          limitations: [
-            "No vendor runtime or AXM writer execution was performed.",
-            "The pre-existing event mappings and entry dialect cover a subset and were not exhaustively revalidated.",
+          mechanism: ["command-stdin", "prompt"],
+          conditions: ["CodeBuddy Code CLI v1.16 or later."],
+          limitations: ["Prompt hooks evaluate a different response contract."],
+          tools: { Bash: "shell", Read: "file.read", Edit: "file.modify", Write: "file.modify" },
+          events: [
+            beforeTool("PreToolUse", {
+              matcher: regex("Write|Edit"),
+              effects: ["grant-approval", "deny-call", "ask-approval"],
+              output:
+                "hookSpecificOutput.permissionDecision grants, denies or asks for approval. Allow bypasses permission checks.",
+              failure: { abnormalTermination: "proceed" },
+            }),
+            afterTool("PostToolUse", {
+              matcher: regex("Write|Edit"),
+              coverage: "partial",
+              effects: ["add-context", "replace-result"],
+              output:
+                "updatedToolOutput replaces built-in or MCP results. additionalContext appends to the resulting content.",
+              limitations: ["Only successful calls."],
+            }),
+            promptSubmit({
+              effects: ["add-context", "deny-request"],
+              output:
+                "continue false blocks processing and displays the reason to the sender. additionalContext augments a prompt.",
+              limitations: [
+                "Excludes internal commands. Attachment handling on denial is unverified.",
+              ],
+            }),
+            sessionStart("Startup, resume, clear or compact", {
+              matcher: regex("startup"),
+              effects: ["add-context"],
+              output: "Return plain stdout or hookSpecificOutput.additionalContext.",
+            }),
+            nativeEvent("SessionEnd", "Session terminates", { matcher: regex("logout") }),
+            stop({
+              participants: "root",
+              effects: ["request-continuation"],
+              output: "continue false and a reason asks the agent to keep working.",
+            }),
+            nativeEvent("SubagentStop", "Subagent task completes", {
+              participants: "subagent",
+              effects: ["request-continuation"],
+              output: "continue false asks the subagent to keep working.",
+            }),
+            nativeEvent("PreCompact", "Before context compaction", {
+              matcher: regex("manual|auto"),
+            }),
+            nativeEvent("PostCompact", "Successful compaction completes"),
+            nativeEvent("Notification", "Permission or idle reminder"),
           ],
-          claimScope: "Beta hook availability, settings scopes and additional lifecycle events",
-        },
+        }),
       },
       axm: {
         status: "supported",

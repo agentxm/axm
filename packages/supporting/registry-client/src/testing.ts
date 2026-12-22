@@ -465,6 +465,14 @@ export const makeFileRegistry = (options: { readonly root?: string } = {}): File
               ...(type === "subagent" ? { core: { instructions: `src/${name}.md` } } : {}),
               ...(type === "hook"
                 ? {
+                    bindings: {
+                      audit: {
+                        event: "native",
+                        effects: [],
+                        coverage: "matched",
+                        onFailure: "host",
+                      },
+                    },
                     implementations: ["claude-code", "codex"].map((protocol) => ({
                       id: protocol,
                       protocol,

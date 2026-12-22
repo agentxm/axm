@@ -64,9 +64,9 @@ describe("Plugin package context", () => {
       for (const name of ["review", "other"])
         fs.mkdirSync(path.join(source, "skills", name), { recursive: true });
       fs.mkdirSync(path.join(source, "assets"));
-      const manifest =
-        '{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"example","future":{"unchanged":true}}\n';
-      fs.writeFileSync(path.join(source, "plugin.json"), manifest);
+      const manifest = '{"name":"example","future":{"unchanged":true}}\n';
+      fs.mkdirSync(path.join(source, ".claude-plugin"), { recursive: true });
+      fs.writeFileSync(path.join(source, ".claude-plugin/plugin.json"), manifest);
       fs.writeFileSync(path.join(source, "assets", "run"), "#!/bin/sh\necho shared\n", {
         mode: 0o755,
       });
@@ -95,7 +95,9 @@ describe("Plugin package context", () => {
         expect(fs.statSync(path.join(activated, "run")).mode & 0o111).toBe(0o111);
         const canonicalComponent = fs.realpathSync(activated);
         const canonicalPackage = path.resolve(canonicalComponent, "../..");
-        expect(fs.readFileSync(path.join(canonicalPackage, "plugin.json"), "utf8")).toBe(manifest);
+        expect(
+          fs.readFileSync(path.join(canonicalPackage, ".claude-plugin/plugin.json"), "utf8"),
+        ).toBe(manifest);
         expect(
           fs.readFileSync(path.join(canonicalPackage, "skills", "other", "SKILL.md"), "utf8"),
         ).toBe("# Other\n");
@@ -161,9 +163,7 @@ describe("Plugin package context", () => {
 });
 
 describe("Shared package updates", () => {
-  // The mixed row also observes the plain shared advance: both enabled skills
-  // update together at one tree integrity.
-  it.effect.each(["disabled", "mixed", "missing-component"] as const)(
+  it.effect.each(["disabled", "enabled", "missing-component"] as const)(
     "settles the complete retained package: %s",
     (scenario) =>
       Effect.gen(function* () {
@@ -173,10 +173,10 @@ describe("Shared package updates", () => {
         );
         const source = path.join(world.workspace.root, "vendor/plugin");
         fs.mkdirSync(source, { recursive: true });
+        fs.mkdirSync(path.join(source, ".claude-plugin"), { recursive: true });
         fs.writeFileSync(
-          path.join(source, "plugin.json"),
+          path.join(source, ".claude-plugin/plugin.json"),
           JSON.stringify({
-            $schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
             name: "example",
           }),
         );
@@ -184,13 +184,6 @@ describe("Shared package updates", () => {
           fs.mkdirSync(path.join(source, "skills", name), { recursive: true });
           fs.writeFileSync(path.join(source, "skills", name, "SKILL.md"), `# Accepted ${name}\n`);
         }
-        const mcp = (url: string) =>
-          JSON.stringify({
-            $schema: "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
-            mcpServers: { context: { type: "streamable-http", url } },
-          });
-        if (scenario === "mixed")
-          fs.writeFileSync(path.join(source, "mcp.json"), mcp("https://example.test/accepted"));
         yield* world.workspace.provide(
           applyInstallAcceptingExecutionChanges(
             installRequest({
@@ -201,20 +194,6 @@ describe("Shared package updates", () => {
             }),
           ),
         );
-        if (scenario === "mixed") {
-          // The inactive connection was retained with the original skill package.
-          yield* world.workspace.provide(
-            applyInstallAcceptingExecutionChanges(
-              installRequest({
-                type: "mcp-server",
-                subject: { kind: "source", source },
-                names: ["context"],
-                all: false,
-                localName: "work-context",
-              }),
-            ),
-          );
-        }
         const retained = path.resolve(
           fs.realpathSync(path.join(world.workspace.root, ".claude/skills/first")),
           "../..",
@@ -229,8 +208,6 @@ describe("Shared package updates", () => {
         if (scenario !== "missing-component")
           fs.writeFileSync(path.join(source, "skills/second/SKILL.md"), "# Updated second\n");
         else fs.rmSync(path.join(source, "skills/second"), { recursive: true });
-        if (scenario === "mixed")
-          fs.writeFileSync(path.join(source, "mcp.json"), mcp("https://example.test/updated"));
         const outcome = yield* world.workspace.provide(
           applyUpdateAcceptingExecutionChanges(
             configuredUpdateRequest({ type: "skill", nameFilters: ["first"] }),
@@ -260,15 +237,6 @@ describe("Shared package updates", () => {
             }),
           );
           expect(lock.skills["first"]?.treeIntegrity).toBe(lock.skills["second"]?.treeIntegrity);
-          if (scenario === "mixed") {
-            const native: unknown = JSON.parse(world.workspace.readFile(".mcp.json"));
-            expect(native).toMatchObject({
-              mcpServers: { "work-context": { url: "https://example.test/updated" } },
-            });
-            expect(
-              Object.values(lock.mcpServers ?? {}).map((entry) => entry.treeIntegrity),
-            ).toEqual([lock.skills["first"]?.treeIntegrity]);
-          }
         } else {
           expect(fs.readFileSync(lockPath, "utf8")).toBe(before);
           for (const name of ["first", "second"])
@@ -357,10 +325,9 @@ describe("HTTP plugin package context", () => {
     () =>
       Effect.gen(function* () {
         const encode = (text: string) => new TextEncoder().encode(text);
-        const manifest =
-          '{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"example"}\n';
+        const manifest = '{"name":"example"}\n';
         const archive = zipSync({
-          "plugin.json": encode(manifest),
+          ".claude-plugin/plugin.json": encode(manifest),
           "skills/review/SKILL.md": encode("# Review\nUse ../../assets/run.\n"),
           "skills/other/SKILL.md": encode("# Other\n"),
           "assets/run": [encode("#!/bin/sh\necho shared\n"), { os: 3, attrs: 0o100755 << 16 }],
@@ -405,7 +372,9 @@ describe("HTTP plugin package context", () => {
         const active = path.join(workspace.root, ".claude/skills/review");
         const canonical = fs.realpathSync(active);
         const packageRoot = path.resolve(canonical, "../..");
-        expect(fs.readFileSync(path.join(packageRoot, "plugin.json"), "utf8")).toBe(manifest);
+        expect(fs.readFileSync(path.join(packageRoot, ".claude-plugin/plugin.json"), "utf8")).toBe(
+          manifest,
+        );
         expect(fs.readFileSync(path.join(packageRoot, "skills/other/SKILL.md"), "utf8")).toBe(
           "# Other\n",
         );
@@ -646,10 +615,10 @@ describe("Plugin activation on filesystems without directory links", () => {
       const source = path.join(workspace.root, "vendor/plugin");
       fs.mkdirSync(path.join(source, "skills/review"), { recursive: true });
       fs.mkdirSync(path.join(source, "assets"));
+      fs.mkdirSync(path.join(source, ".claude-plugin"), { recursive: true });
       fs.writeFileSync(
-        path.join(source, "plugin.json"),
+        path.join(source, ".claude-plugin/plugin.json"),
         JSON.stringify({
-          $schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
           name: "reviews",
         }),
       );
@@ -721,10 +690,10 @@ describe("Shared package installation", () => {
         fs.mkdirSync(path.join(source, "skills", name), { recursive: true });
         fs.writeFileSync(path.join(source, "skills", name, "SKILL.md"), `# ${name}\n`);
       }
+      fs.mkdirSync(path.join(source, ".claude-plugin"), { recursive: true });
       fs.writeFileSync(
-        path.join(source, "plugin.json"),
+        path.join(source, ".claude-plugin/plugin.json"),
         JSON.stringify({
-          $schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
           name: "reviews",
         }),
       );
@@ -781,10 +750,10 @@ describe("Shared package failure atomicity", () => {
           fs.mkdirSync(path.join(source, "skills", name), { recursive: true });
           fs.writeFileSync(path.join(source, "skills", name, "SKILL.md"), `# Accepted ${name}\n`);
         }
+        fs.mkdirSync(path.join(source, ".claude-plugin"), { recursive: true });
         fs.writeFileSync(
-          path.join(source, "plugin.json"),
+          path.join(source, ".claude-plugin/plugin.json"),
           JSON.stringify({
-            $schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
             name: "shared",
           }),
         );

@@ -44,6 +44,7 @@ export const evaluateHookAgentOutputStatus = (args: {
       ...base,
       outcome: "blocked",
       reasonCode: "hook-native-implementation-unavailable",
+      hookResolution: { status: selected.status, canWrite: false, implementationIds: [] },
       reason: selected.reasons.join(" "),
     };
   if (selected.status === "ambiguous")
@@ -51,9 +52,35 @@ export const evaluateHookAgentOutputStatus = (args: {
       ...base,
       outcome: "blocked",
       reasonCode: "hook-native-implementation-ambiguous",
+      hookResolution: {
+        status: selected.status,
+        canWrite: false,
+        implementationIds: selected.implementationIds,
+      },
       reason: `Multiple implementations match: ${selected.implementationIds.join(", ")}.`,
     };
-  const configuration = resolveHookConfiguration(args.manifest, args.configuration ?? {});
+  if (!selected.canWrite)
+    return {
+      ...base,
+      outcome: "blocked",
+      reasonCode: "hook-native-conditional",
+      reason: selected.conditions.join(" "),
+      hookResolution: {
+        status: selected.status,
+        canWrite: false,
+        implementationIds: selected.implementationIds,
+      },
+    };
+  const configuration = resolveHookConfiguration(
+    args.manifest,
+    args.configuration,
+    selected.implementation,
+  );
+  const issues =
+    args.configuration !== undefined && Result.isFailure(configuration)
+      ? configuration.failure
+      : [];
+  const blocked = issues.length > 0;
   const nativeImport = args.manifest.metadata?.["nativeImport"];
   const duplicateRisk =
     typeof nativeImport === "object" &&
@@ -70,35 +97,36 @@ export const evaluateHookAgentOutputStatus = (args: {
   ];
   return {
     ...base,
-    outcome: args.state,
-    reasonCode: selected.status === "conditional" ? "hook-native-conditional" : "hook-native",
-    reason:
-      `Native implementation ${selected.implementation.id} has a supported settings representation. ${conditions.join(" ")} Runtime prerequisites and host execution remain unverified.`.replace(
-        / +/g,
-        " ",
-      ),
+    outcome: blocked ? "blocked" : args.state,
+    reasonCode: blocked
+      ? "hook-configuration-invalid"
+      : selected.status === "conditional"
+        ? "hook-native-conditional"
+        : "hook-native",
+    reason: blocked
+      ? issues.map(({ key, message }) => `${key}: ${message}`).join(" ")
+      : `Native implementation ${selected.implementation.id} has a supported settings representation. ${conditions.join(" ")} Runtime prerequisites and host execution remain unverified.`.replace(
+          / +/g,
+          " ",
+        ),
     mechanism: "native",
     path: args.target.nativePath,
+    hookResolution: {
+      status: selected.status,
+      canWrite: !blocked,
+      implementationIds: [selected.implementation.id],
+    },
     hook: {
       implementationId: selected.implementation.id,
       protocol: selected.implementation.protocol,
-      bindings: selected.implementation.bindings.map((binding) => ({
-        id: binding.id,
-        event: binding.event,
-        ...(binding.matcher === undefined ? {} : { matcher: binding.matcher }),
-        runtime: binding.handler.runtime,
-        entrypoint: binding.handler.entrypoint,
-        requiredOutcomes: binding.requires?.outcomes ?? [],
-        requiredOperations: binding.requires?.operations ?? [],
+      bindings: selected.bindings.map(({ event, ...binding }) => ({
+        ...binding,
+        event: event.nativeName,
+        native: event,
       })),
       conditions,
       configuration: {
-        status:
-          args.configuration === undefined
-            ? "not-evaluated"
-            : Result.isFailure(configuration)
-              ? "invalid"
-              : "valid",
+        status: args.configuration === undefined ? "not-evaluated" : blocked ? "invalid" : "valid",
         fields:
           args.configuration === undefined
             ? []
@@ -113,10 +141,7 @@ export const evaluateHookAgentOutputStatus = (args: {
                   redacted,
                 };
               }),
-        issues:
-          args.configuration !== undefined && Result.isFailure(configuration)
-            ? configuration.failure
-            : [],
+        issues,
       },
       runtimeAvailability: "unverified",
       nativeInvocation: "not-observed",

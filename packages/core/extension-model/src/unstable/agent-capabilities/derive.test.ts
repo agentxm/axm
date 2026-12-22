@@ -4,7 +4,6 @@ import {
   agentCapabilityStatus,
   agentSupportsType,
   axmIntegrationStatus,
-  canonicalHookCoverage,
   capabilityInstallability,
   makeAgentCatalogCapability,
   deriveAgentDescriptor,
@@ -118,19 +117,6 @@ describe("agent capability derivation", () => {
     expect(capabilityInstallability(baseAgent, baseAgent.capabilities.hook).status).toBe(
       "unsupported",
     );
-    expect(canonicalHookCoverage(baseAgent)).toEqual({
-      events: [],
-      tools: [],
-      mechanism: [],
-      matcherKinds: [],
-      decision: [],
-    });
-  });
-
-  it("uses canonical event names for native hook coverage", () => {
-    const coverage = canonicalHookCoverage(agentById("claude-code"));
-    expect(coverage.events).toContain("tool.pre");
-    expect(coverage.events).not.toContain("PreToolUse");
   });
 
   it("keeps hosted agents out of filesystem descriptors", () => {
@@ -163,11 +149,14 @@ describe("agent capability derivation", () => {
   });
   it("rejects an unsupported native decision outcome during hook installability checks", () => {
     expect(
-      evaluateHookInstallability(agentById("claude-code"), {
-        event: "Stop",
-        handler: { type: "command" },
-        requires: { outcomes: ["ask"] },
-      }),
+      evaluateHookInstallability(
+        agentById("claude-code"),
+        {
+          event: "Stop",
+          handler: { type: "command" },
+        },
+        { event: "native", effects: ["ask-approval"], coverage: "matched", onFailure: "host" },
+      ),
     ).toMatchObject({ installable: false });
   });
   it("refuses native fields that the selected writer cannot preserve exactly", () => {

@@ -70,6 +70,9 @@ const writeAuthoredPackage = () => {
   writeFiles(root, {
     "hook.json": JSON.stringify({
       ...identity,
+      bindings: {
+        "binding-0": { event: "native", effects: [], coverage: "matched", onFailure: "host" },
+      },
       implementations: [
         {
           id: "claude-code",

@@ -1,3 +1,4 @@
+import { reviewedHooks, nativeEvent, beforeTool, afterTool } from "../hook-events.js";
 import type { Agent } from "../../schema.js";
 export const mistralVibeAgent = {
   id: "mistral-vibe",
@@ -131,12 +132,10 @@ export const mistralVibeAgent = {
       native: {
         availability: { via: "native" },
         vendorStatus: { state: "active" },
-        notes:
-          "Vibe executes TOML-configured hook commands with event data on standard input; pre-tool hooks can deny or modify tool input and hook output can inject context.",
         docs: [],
-        sources: ["https://docs.mistral.ai/vibe/code/cli/hooks"],
         scopes: ["user", "project"],
-        mechanism: ["command-stdin"],
+        notes:
+          "Vibe runs commands declared in hooks.toml. The match field can select the tool, agent or notification type.",
         locations: [
           {
             id: "project",
@@ -173,39 +172,69 @@ export const mistralVibeAgent = {
             gitignored: false,
           },
         ],
-        events: [
-          {
-            nativeName: "pre_tool",
-            canonical: "tool.pre",
-            matcher: { kind: "regex", example: "bash|read_file|write_file", notes: null },
-            decision: [
-              { kind: "observe" },
-              { kind: "block", outcomes: ["deny"] },
-              { kind: "modify", operations: ["modify-input", "inject-context"] },
-            ],
-            sources: ["https://docs.mistral.ai/vibe/code/cli/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "post_tool",
-            canonical: "tool.post",
-            matcher: { kind: "regex", example: "bash|read_file|write_file", notes: null },
-            decision: [{ kind: "observe" }, { kind: "modify", operations: ["inject-context"] }],
-            sources: ["https://docs.mistral.ai/vibe/code/cli/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "post_agent",
-            canonical: "turn.end",
-            matcher: { kind: "none-imperative", example: null, notes: null },
-            decision: [{ kind: "observe" }, { kind: "modify", operations: ["inject-context"] }],
-            sources: ["https://docs.mistral.ai/vibe/code/cli/hooks"],
-            lastVerified: "2026-08-05",
-          },
-        ],
-        tools: [],
-
         entryDialect: null,
+        ...reviewedHooks({
+          reviewedAt: "2026-12-21",
+          protocol: "mistral-vibe",
+          sources: [
+            "https://docs.mistral.ai/vibe/code/cli/hooks",
+            "https://github.com/mistralai/mistral-vibe/blob/c3b1461b22133d2b6154b2ad0c54ca74c6c6320b/harness/core/src/core/hooks/mod.rs",
+          ],
+          mechanism: ["command-stdin"],
+          conditions: ["Default strict setting."],
+          limitations: [
+            "Strict mode changes parse errors and runtime failures. Core hook points are distinct from CLI event names.",
+          ],
+          tools: { "file_system.bash": "shell" },
+          events: [
+            beforeTool("pre_tool", {
+              input: ["tool_name", "tool_call_id", "tool_input"],
+              effects: ["deny-call", "rewrite-input"],
+              output:
+                "decision deny skips dispatch before the permission prompt. hook_specific_output.tool_input replaces and validates arguments.",
+              precedence: "First denial skips remaining pre-tool hooks.",
+              failure: { timeout: "proceed", invalidOutput: "proceed" },
+            }),
+            afterTool("post_tool", {
+              input: [
+                "tool_name",
+                "tool_call_id",
+                "tool_input",
+                "tool_status",
+                "tool_output",
+                "tool_output_text",
+                "tool_error",
+              ],
+              effects: ["replace-result", "add-context"],
+              output:
+                "Deny replaces visible text with a reason. additional_context appends feedback.",
+              precedence: "Replacement precedes addition. Subsequent handlers see earlier changes.",
+              limitations: [
+                "Only dispatched calls, including failures. A shell nonzero exit is not necessarily a failed tool call.",
+              ],
+            }),
+            nativeEvent("pre_agent", "Before reading a new turn", {
+              participants: "both",
+              frequency: "Once per turn",
+              effects: ["deny-request"],
+              output: "Deny skips input. hide_message can conceal the blocked message.",
+            }),
+            nativeEvent("pre_llm", "Before each model request"),
+            nativeEvent("post_llm", "Before acting on a model response", {
+              effects: ["retry-response"],
+              output: "Deny discards the response and requests a retry.",
+            }),
+            nativeEvent("post_agent", "Assistant turn ends with no pending calls", {
+              participants: "both",
+              effects: ["continue-as-prompt"],
+              output: "Deny submits the reason as a user message.",
+              limitations: ["Retries share a three-attempt budget."],
+            }),
+            nativeEvent("notification", "Notification emitted"),
+            nativeEvent("session_start", "Session starts"),
+            nativeEvent("session_end", "Session ends"),
+          ],
+        }),
       },
       axm: {
         status: "unsupported",

@@ -82,6 +82,9 @@ const review = ({
         type: "hook",
         name: "audit",
         version: "1.0.0",
+        bindings: {
+          stop: { event: "native", effects: [], coverage: "matched", onFailure: "host" },
+        },
         implementations: [
           {
             id: "claude",

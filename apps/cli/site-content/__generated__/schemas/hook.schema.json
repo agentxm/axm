@@ -209,6 +209,55 @@
       "description": "The name of an extension — lowercase letters, numbers, and hyphens (e.g. my-skill).",
       "examples": ["my-skill", "code-review", "prettier"]
     },
+    "CanonicalHookEventId": {
+      "type": "string",
+      "enum": ["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop"],
+      "title": "Shared Hook Event",
+      "description": "A shared delivery boundary, independent of a host's event spelling.",
+      "examples": ["PreToolUse", "PostToolUse", "UserPromptSubmit"]
+    },
+    "HookEffect": {
+      "type": "string",
+      "enum": [
+        "add-context",
+        "deny-request",
+        "deny-call",
+        "satisfy-permission",
+        "request-continuation",
+        "ask-approval",
+        "grant-approval",
+        "deny-approval",
+        "rewrite-input",
+        "replace-result",
+        "retry-response",
+        "continue-as-prompt",
+        "block-response",
+        "stop-agent",
+        "start-turn",
+        "change-environment"
+      ],
+      "description": "One event-specific output effect. Observation requires no effect."
+    },
+    "HookBehavior": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "anyOf": [
+            { "$ref": "#/definitions/CanonicalHookEventId" },
+            { "type": "string", "enum": ["native"] }
+          ]
+        },
+        "effects": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/definitions/HookEffect" }
+        },
+        "coverage": { "type": "string", "enum": ["matched", "all"] },
+        "onFailure": { "type": "string", "enum": ["host", "prevent"] }
+      },
+      "required": ["event", "effects", "coverage", "onFailure"],
+      "additionalProperties": false
+    },
     "ConfigurableAgentId": {
       "type": "string",
       "enum": [
@@ -283,14 +332,6 @@
       "title": "Configurable Agent ID",
       "description": "Supported coding agent identifier used in workspace settings `agents`.",
       "examples": ["claude-code", "codex", "cursor"]
-    },
-    "VersionRange": {
-      "type": "string",
-      "minLength": 1,
-      "pattern": "^[~^<>=*xXvV0-9A-Za-z+| .-]+$",
-      "title": "Version Range",
-      "description": "A semver version range like ^1.0.0, ~2.3.0, >=1.0.0 <3.0.0, or an exact version 1.2.3. Use \"*\" to always resolve to the latest available version.",
-      "examples": ["^1.0.0", "~2.4", ">=1 <3", "1.2.3", "*"]
     },
     "HookEvent": {
       "type": "string",
@@ -372,59 +413,13 @@
       "required": ["type", "runtime", "entrypoint"],
       "additionalProperties": false
     },
-    "HookBlockOutcome": {
-      "type": "string",
-      "enum": ["allow", "deny", "ask"],
-      "title": "Hook Block Outcome",
-      "description": "Decision outcome available to blocking hook systems."
-    },
-    "HookModifyOperation": {
-      "type": "string",
-      "enum": ["modify-input", "inject-context", "modify-output", "synthesize", "redact"],
-      "title": "Hook Modify Operation",
-      "description": "Transform operation available to modifying hook systems."
-    },
-    "HookBindingRequirements": {
-      "type": "object",
-      "properties": {
-        "outcomes": {
-          "anyOf": [
-            {
-              "type": "array",
-              "minItems": 1,
-              "uniqueItems": true,
-              "items": [{ "$ref": "#/definitions/HookBlockOutcome" }],
-              "additionalItems": { "$ref": "#/definitions/HookBlockOutcome" }
-            },
-            { "type": "null" }
-          ]
-        },
-        "operations": {
-          "anyOf": [
-            {
-              "type": "array",
-              "minItems": 1,
-              "uniqueItems": true,
-              "items": [{ "$ref": "#/definitions/HookModifyOperation" }],
-              "additionalItems": { "$ref": "#/definitions/HookModifyOperation" }
-            },
-            { "type": "null" }
-          ]
-        }
-      },
-      "additionalProperties": false,
-      "description": "Every declared outcome and operation must be supported by this native event. Omit for observation only."
-    },
     "HookBinding": {
       "type": "object",
       "properties": {
         "id": { "type": "string", "minLength": 1, "pattern": "^[a-z][a-z0-9-]*$", "maxLength": 80 },
         "event": { "$ref": "#/definitions/HookEvent" },
         "matcher": { "anyOf": [{ "type": "string", "minLength": 1 }, { "type": "null" }] },
-        "handler": { "$ref": "#/definitions/HookCommandHandler" },
-        "requires": {
-          "anyOf": [{ "$ref": "#/definitions/HookBindingRequirements" }, { "type": "null" }]
-        }
+        "handler": { "$ref": "#/definitions/HookCommandHandler" }
       },
       "required": ["id", "event", "handler"],
       "additionalProperties": false
@@ -440,7 +435,17 @@
               "type": "object",
               "properties": {
                 "hostVersion": {
-                  "anyOf": [{ "$ref": "#/definitions/VersionRange" }, { "type": "null" }]
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "^[~^<>=*xXvV0-9A-Za-z+| .-]+$",
+                      "title": "Version Range",
+                      "description": "A semver version range like ^1.0.0, ~2.3.0, >=1.0.0 <3.0.0, or an exact version 1.2.3. Use \"*\" to always resolve to the latest available version.",
+                      "examples": ["^1.0.0", "~2.4", ">=1 <3", "1.2.3", "*"]
+                    },
+                    { "type": "null" }
+                  ]
                 },
                 "profiles": {
                   "anyOf": [
@@ -585,6 +590,7 @@
         "expect": {
           "type": "object",
           "properties": {
+            "response": { "type": "string", "enum": ["deny-call", "abstain", "failure"] },
             "exitCode": { "type": "integer", "minimum": 0, "maximum": 255 },
             "stdout": {
               "anyOf": [{ "$ref": "#/definitions/HookPackagePath" }, { "type": "null" }]
@@ -724,12 +730,24 @@
         "type": { "type": "string", "enum": ["hook"] },
         "name": { "$ref": "#/definitions/ExtensionName" },
         "title": { "anyOf": [{ "type": "string", "minLength": 1 }, { "type": "null" }] },
+        "bindings": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9-]*$",
+            "maxLength": 80
+          },
+          "additionalProperties": { "$ref": "#/definitions/HookBehavior" },
+          "minProperties": 1
+        },
         "implementations": {
           "type": "array",
           "minItems": 1,
           "items": [{ "$ref": "#/definitions/HookImplementation" }],
           "additionalItems": { "$ref": "#/definitions/HookImplementation" }
         },
+        "reviewRequired": { "type": "boolean", "enum": [true] },
         "configuration": {
           "anyOf": [
             {
@@ -762,7 +780,7 @@
           ]
         }
       },
-      "required": ["owner", "version", "type", "name", "implementations"],
+      "required": ["owner", "version", "type", "name", "bindings", "implementations"],
       "additionalProperties": false
     }
   }

@@ -16,7 +16,6 @@ import {
   McpBindingSchema,
   McpDistributionSchema,
   decodeMcpServerManifestAt,
-  readPluginMcpDefinition,
   resolveMcpInvocation,
   selectMcpDistribution,
 } from "../../agent-adapters/index.js";
@@ -72,8 +71,7 @@ const hookReferences = (
   for (const agent of targets) {
     if (!isConfigurableAgentId(agent)) continue;
     const selection = resolveHookImplementation(manifest, agent, { scope, platform: platform() });
-    if (selection.status === "selected" || selection.status === "conditional")
-      references.push(...secretReferences(selection.implementation.bindings));
+    if (selection.canWrite) references.push(...secretReferences(selection.implementation.bindings));
   }
   return references;
 };
@@ -354,59 +352,44 @@ const reviewExposure = Effect.fnUntraced(function* (plan: Plan<unknown, unknown>
                   bindings: preference?.bindings,
                   auth: preference?.auth,
                 };
-                const nativeComponent =
-                  ref.refType === "local" || ref.refType === "git-hosted"
-                    ? ref.nativeComponent
-                    : undefined;
-                if (nativeComponent !== undefined) {
-                  const definition = yield* readPluginMcpDefinition(packageRoot, nativeComponent);
-                  if (definition.kind !== "remote")
-                    return yield* new StepFailure({
-                      category: "conflict",
-                      detail: "Plugin MCP execution cannot be reviewed for this target.",
-                    });
-                  details.push(...describeMcpConnection(definition, undefined).details);
-                } else {
-                  const manifest = yield* decodeMcpServerManifestAt(
-                    path.join(root, manifestFilenameForType("mcp-server")),
-                  );
-                  if (reviewsAcceptedTree) {
-                    const reviewed = freezeWorkspaceValue(manifest);
-                    previousFromReviewed = Option.some(() => mcpReferences(reviewed, previous));
-                  }
-                  const selected = selectMcpDistribution({
-                    manifest,
-                    selector: preference?.distribution,
-                    allowUnambiguous:
-                      proposed?.type === "mcp-server" &&
-                      proposed.authorizeDistributionSelection === true,
-                  });
-                  const invocation = resolveMcpInvocation({
-                    manifest,
-                    ...preference,
-                    ...(selected._tag === "selected"
-                      ? { distribution: selected.candidate.selector }
-                      : {}),
-                  });
-                  if (invocation._tag === "blocked")
-                    return yield* new StepFailure({
-                      category: "validation",
-                      detail:
-                        "MCP execution cannot be resolved for review; configure its required inputs.",
-                    });
-                  configured = {
-                    distribution: invocation.distribution,
-                    bindings: preference?.bindings,
-                    auth: preference?.auth,
-                  };
-                  const connection = describeMcpConnection(
-                    invocation.connection,
-                    preference?.auth,
-                    { manifest, selector: invocation.distribution },
-                  );
-                  details.push(...connection.details);
-                  symbolic = connection.references;
+                const manifest = yield* decodeMcpServerManifestAt(
+                  path.join(root, manifestFilenameForType("mcp-server")),
+                );
+                if (reviewsAcceptedTree) {
+                  const reviewed = freezeWorkspaceValue(manifest);
+                  previousFromReviewed = Option.some(() => mcpReferences(reviewed, previous));
                 }
+                const selected = selectMcpDistribution({
+                  manifest,
+                  selector: preference?.distribution,
+                  allowUnambiguous:
+                    proposed?.type === "mcp-server" &&
+                    proposed.authorizeDistributionSelection === true,
+                });
+                const invocation = resolveMcpInvocation({
+                  manifest,
+                  ...preference,
+                  ...(selected._tag === "selected"
+                    ? { distribution: selected.candidate.selector }
+                    : {}),
+                });
+                if (invocation._tag === "blocked")
+                  return yield* new StepFailure({
+                    category: "validation",
+                    detail:
+                      "MCP execution cannot be resolved for review; configure its required inputs.",
+                  });
+                configured = {
+                  distribution: invocation.distribution,
+                  bindings: preference?.bindings,
+                  auth: preference?.auth,
+                };
+                const connection = describeMcpConnection(invocation.connection, preference?.auth, {
+                  manifest,
+                  selector: invocation.distribution,
+                });
+                details.push(...connection.details);
+                symbolic = connection.references;
               }
               const unchangedRegistration =
                 targets.every((target) => verifiedTargets.includes(target)) ||
@@ -466,11 +449,6 @@ const reviewExposure = Effect.fnUntraced(function* (plan: Plan<unknown, unknown>
                     hookReferences(manifest, previousConfiguration, targets, location.scope),
                   );
                 }
-                const nativeComponent =
-                  ref.refType === "local" || ref.refType === "git-hosted"
-                    ? ref.nativeComponent
-                    : undefined;
-                if (nativeComponent !== undefined) return Option.none<string[]>();
                 const manifest = yield* decodeMcpServerManifestAt(
                   path.join(canonical.value, manifestFilenameForType("mcp-server")),
                 );

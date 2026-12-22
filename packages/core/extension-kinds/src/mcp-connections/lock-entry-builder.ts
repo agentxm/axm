@@ -4,7 +4,6 @@ import {
   type McpServerLockEntry,
   type TreeIntegrity,
   gitSourceLockFields,
-  portableGitSourceLockFields,
   pathSourceLockFields,
 } from "@agentxm/workspace-kernel/workspace-state";
 
@@ -17,24 +16,14 @@ export const buildExternalMcpServerLockEntry = (args: {
   if (ref.refType === "http")
     return {
       source: { ...ref.source, path: ref.sourcePath, portable: false },
-      identity: { name: ref.name, ...(ref.owner === undefined ? {} : { owner: ref.owner }) },
+      identity: { name: ref.name, owner: ref.owner },
       resolved: ref.snapshot,
       treeIntegrity: args.treeIntegrity,
     };
-  const distribution = ref.distribution === undefined ? {} : { distribution: ref.distribution };
   const { treeIntegrity } = args;
   if (ref.refType === "local") {
     const path = ref.sourcePath ?? Option.getOrElse(args.localPath, () => ref.source.path);
-    const entry =
-      ref.owner === undefined
-        ? {
-            source: { type: "path" as const, path },
-            identity: { name: ref.name },
-            resolved: { tree: treeIntegrity },
-            treeIntegrity,
-          }
-        : pathSourceLockFields({ path, name: ref.name, treeIntegrity, owner: ref.owner });
-    return { ...entry, source: { ...entry.source, ...distribution } };
+    return pathSourceLockFields({ path, name: ref.name, treeIntegrity, owner: ref.owner });
   }
   const selection = {
     source: ref.source,
@@ -46,9 +35,5 @@ export const buildExternalMcpServerLockEntry = (args: {
     name: ref.name,
     treeIntegrity,
   };
-  const entry =
-    ref.owner === undefined
-      ? portableGitSourceLockFields(selection)
-      : gitSourceLockFields({ ...selection, owner: ref.owner });
-  return { ...entry, source: { ...entry.source, ...distribution } };
+  return gitSourceLockFields({ ...selection, owner: ref.owner });
 };

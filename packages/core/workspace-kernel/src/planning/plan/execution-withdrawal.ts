@@ -6,11 +6,7 @@ import {
   manifestFilenameForType,
   type ExtensionType,
 } from "@agentxm/extension-model/unstable/extensions/common";
-import {
-  decodeMcpServerManifestAt,
-  readPluginMcpDefinition,
-  resolveMcpInvocation,
-} from "../../agent-adapters/index.js";
+import { decodeMcpServerManifestAt, resolveMcpInvocation } from "../../agent-adapters/index.js";
 import type { ExecutionChange, JobStepArtifact, Plan } from "../../operations/index.js";
 import {
   acceptedLockedCanonicalPath,
@@ -145,7 +141,7 @@ const describeWithdrawal = Effect.fn("describeExecutionWithdrawal")(function* (
     )
       return undefined;
     const details: string[] = [];
-    let references: string[] = [];
+    let references: string[];
     if (subject.type === "hook") {
       const { manifest } = yield* readExtensionManifest(canonical.value, "hook");
       const location = yield* WorkspaceLocation;
@@ -155,26 +151,17 @@ const describeWithdrawal = Effect.fn("describeExecutionWithdrawal")(function* (
       references.push(...hook.references);
     } else {
       const preference = (yield* settings.entries("mcp-server"))[subject.name];
-      if (preference?.nativeComponent !== undefined) {
-        const definition = yield* readPluginMcpDefinition(
-          canonical.value,
-          preference.nativeComponent,
-        );
-        if (definition.kind !== "remote") return undefined;
-        details.push(...describeMcpConnection(definition, undefined).details);
-      } else {
-        const manifest = yield* decodeMcpServerManifestAt(
-          path.join(canonical.value, manifestFilenameForType("mcp-server")),
-        );
-        const invocation = resolveMcpInvocation({ manifest, ...preference });
-        if (invocation._tag === "blocked") return undefined;
-        const connection = describeMcpConnection(invocation.connection, preference?.auth, {
-          manifest,
-          selector: invocation.distribution,
-        });
-        details.push(...connection.details);
-        references = connection.references;
-      }
+      const manifest = yield* decodeMcpServerManifestAt(
+        path.join(canonical.value, manifestFilenameForType("mcp-server")),
+      );
+      const invocation = resolveMcpInvocation({ manifest, ...preference });
+      if (invocation._tag === "blocked") return undefined;
+      const connection = describeMcpConnection(invocation.connection, preference?.auth, {
+        manifest,
+        selector: invocation.distribution,
+      });
+      details.push(...connection.details);
+      references = connection.references;
     }
     return { details, references: [...new Set(references)].sort() };
   }).pipe(Effect.catch(() => Effect.succeed(undefined)));

@@ -1,6 +1,10 @@
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Predicate from "effect/Predicate";
+import {
+  evaluateHookInstallability,
+  agentById,
+} from "@agentxm/extension-model/unstable/agent-capabilities";
 import { requiredHookRuntimeFiles } from "@agentxm/extension-model/unstable/hooks/manifest-schema";
 import { parseFrontmatterEffect } from "../content/frontmatter.js";
 import type { ExtensionType } from "@agentxm/extension-model/unstable/extensions";
@@ -132,6 +136,26 @@ export const validateFilteredPackage = (
             code: "reference_invalid",
             detail: "Filtered Hook package must have a validated Hook manifest.",
           });
+        if (manifest.reviewRequired)
+          return yield* new FilteredPackageError({
+            code: "content_invalid",
+            detail: "Declare imported Hook behavior and remove reviewRequired before publishing.",
+          });
+        for (const implementation of manifest.implementations) {
+          for (const binding of implementation.bindings) {
+            const verdict = evaluateHookInstallability(
+              agentById(implementation.protocol),
+              binding,
+              manifest.bindings[binding.id],
+              "publication",
+            );
+            if (!verdict.installable)
+              return yield* new FilteredPackageError({
+                code: "content_invalid",
+                detail: `${implementation.id}/${binding.id}: ${verdict.reason}`,
+              });
+          }
+        }
         for (const file of requiredHookRuntimeFiles(manifest))
           yield* requireEntry(args.entries, file);
         return;

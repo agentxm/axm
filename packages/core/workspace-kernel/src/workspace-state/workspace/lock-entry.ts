@@ -391,7 +391,7 @@ const mcpServerLockEntryToRef = (
         return Effect.succeed({
           ...acceptedHttpFields(deps, entry, "mcp-server", extensionName),
           type: "mcp-server",
-          ...(entry.identity.owner === undefined ? {} : { owner: entry.identity.owner }),
+          owner: entry.identity.owner,
           server,
         });
       if (isRegistryLockEntry(entry))
@@ -404,14 +404,14 @@ const mcpServerLockEntryToRef = (
         return Effect.succeed({
           ...acceptedLocalFields(deps, entry),
           type: "mcp-server" as const,
-          ...(entry.identity.owner === undefined ? {} : { owner: entry.identity.owner }),
+          owner: entry.identity.owner,
           server,
         });
       if (isGitLockEntry(entry))
         return Effect.succeed({
           ...acceptedGitFields(deps, entry, "mcp-server", entry.identity.name),
           type: "mcp-server" as const,
-          ...(entry.identity.owner === undefined ? {} : { owner: entry.identity.owner }),
+          owner: entry.identity.owner,
           server,
         });
       return Effect.die("Unrecognized lock entry source family");

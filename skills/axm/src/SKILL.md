@@ -45,6 +45,11 @@ the package aside requires authority over every selection that shares it.
 Keep literal secrets out of commands, authored files, and reports; use symbolic
 secret references.
 
+For Hooks, check the selected native implementation and effects for each
+agent. Treat imported behavior as unresolved until reviewed. A fixture runs
+local code and cannot establish native delivery or enforcement. Follow
+`axm help hooks` for the registration and evidence boundaries.
+
 Validate direct edits and exercise the requested behavior. Use relevant scoped
 checks for claims the operation's evidence leaves unverified. An unchanged
 update leaves package integrity and agent health unverified. Configuration,

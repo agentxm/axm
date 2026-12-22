@@ -44,6 +44,7 @@ import {
   RuleManager,
   SkillManager,
   SubagentManager,
+  isExtensionKindFailure,
   type ExtensionManagerFailure,
   type ManagerRequirements,
 } from "../materialization/index.js";
@@ -206,7 +207,9 @@ export const prepareSharedProjectionExposure = Effect.fn("prepareSharedProjectio
       projectionNativeLocations: [],
       projectionFailure: syncRefused({
         category: "conflict",
-        detail: "Cannot establish the sources exposed by the transition's shared projections",
+        detail: isExtensionKindFailure(cause)
+          ? cause.detail
+          : "Cannot establish the sources exposed by the transition's shared projections",
         cause,
       }),
     }),

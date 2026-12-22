@@ -6,7 +6,6 @@ import {
   AgentSchema,
   AgentCatalogReferenceSchema,
   capabilityVerificationAgeReport,
-  deriveHookPortability,
   isCapabilitySupported,
   makeAgentCatalogReference,
   type Agent,
@@ -335,15 +334,9 @@ describe("qualified agent catalog claims", () => {
     expect(
       makeAgentCatalogReference([agent]).entries[0]?.capabilities.hook.native.mechanisms,
     ).toContain("http");
-    expect(
-      deriveHookPortability(agent, {
-        events: ["tool.pre"],
-        mechanisms: ["http"],
-        decisions: ["observe"],
-      }),
-    ).toMatchObject({
-      standardsCompliance: "partial",
-      reason: expect.stringContaining("command-stdin"),
-    });
+    const native = agent.capabilities.hook.native;
+    expect("events" in native && native.events.some((event) => event.mechanism === "http")).toBe(
+      false,
+    );
   });
 });

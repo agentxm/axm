@@ -1,3 +1,4 @@
+import { reviewedHooks, regex, nativeEvent, beforeTool, afterTool } from "../hook-events.js";
 import type { Agent } from "../../schema.js";
 
 export const cursorAgent = {
@@ -298,12 +299,10 @@ export const cursorAgent = {
         vendorStatus: {
           state: "active",
         },
-        notes:
-          "Command handlers use flat event arrays. User handlers run from the Cursor configuration directory; project handlers run from the project root. Runtime execution remains unverified.",
         docs: [],
-        sources: ["https://cursor.com/docs/hooks"],
         scopes: ["user", "project"],
-        mechanism: ["command-stdin"],
+        notes:
+          "Agent window hooks use a version 1 hooks.json file and flat entries. Grok CLI uses a different file layout and protocol.",
         locations: [
           {
             id: "user",
@@ -343,164 +342,6 @@ export const cursorAgent = {
             gitignored: false,
           },
         ],
-        events: [
-          {
-            nativeName: "preToolUse",
-            canonical: "tool.pre",
-            matcher: {
-              kind: "regex",
-              example: null,
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-              {
-                kind: "block",
-                outcomes: ["allow", "deny"],
-              },
-              {
-                kind: "modify",
-                operations: ["modify-input"],
-              },
-            ],
-            sources: ["https://cursor.com/docs/hooks"],
-            lastVerified: "2026-10-02",
-          },
-          {
-            nativeName: "postToolUse",
-            canonical: "tool.post",
-            matcher: {
-              kind: "regex",
-              example: null,
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-              {
-                kind: "modify",
-                operations: ["modify-output", "inject-context"],
-              },
-            ],
-            sources: ["https://cursor.com/docs/hooks"],
-            lastVerified: "2026-10-02",
-          },
-          {
-            nativeName: "beforeSubmitPrompt",
-            canonical: "prompt.submit",
-            matcher: {
-              kind: "regex",
-              example: null,
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-              {
-                kind: "block",
-                outcomes: ["allow", "deny"],
-              },
-            ],
-            sources: ["https://cursor.com/docs/hooks"],
-            lastVerified: "2026-10-02",
-          },
-          {
-            nativeName: "sessionStart",
-            canonical: "session.start",
-            matcher: {
-              kind: "none-imperative",
-              example: null,
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-              {
-                kind: "block",
-                outcomes: ["allow", "deny"],
-              },
-              {
-                kind: "modify",
-                operations: ["inject-context"],
-              },
-            ],
-            sources: ["https://cursor.com/docs/hooks"],
-            lastVerified: "2026-10-02",
-          },
-          {
-            nativeName: "stop",
-            canonical: "turn.end",
-            matcher: {
-              kind: "regex",
-              example: null,
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-            ],
-            sources: ["https://cursor.com/docs/hooks"],
-            lastVerified: "2026-10-02",
-          },
-          {
-            nativeName: "subagentStop",
-            canonical: "subagent.stop",
-            matcher: {
-              kind: "regex",
-              example: null,
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-            ],
-            sources: ["https://cursor.com/docs/hooks"],
-            lastVerified: "2026-10-02",
-          },
-          {
-            nativeName: "preCompact",
-            canonical: "compaction.pre",
-            matcher: {
-              kind: "none-imperative",
-              example: null,
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-            ],
-            sources: ["https://cursor.com/docs/hooks"],
-            lastVerified: "2026-10-02",
-          },
-        ],
-        tools: [
-          {
-            nativeName: "Shell",
-            canonical: "shell.exec",
-            sources: ["https://cursor.com/docs/hooks"],
-            lastVerified: "2026-10-02",
-          },
-          {
-            nativeName: "Read",
-            canonical: "file.read",
-            sources: ["https://cursor.com/docs/hooks"],
-            lastVerified: "2026-10-02",
-          },
-          {
-            nativeName: "Write",
-            canonical: "file.write",
-            sources: ["https://cursor.com/docs/hooks"],
-            lastVerified: "2026-10-02",
-          },
-        ],
         entryDialect: {
           serializer: "flat-command-stdin",
           matcherKind: "regex",
@@ -508,16 +349,121 @@ export const cursorAgent = {
           timeoutSerialization: "seconds",
           commandNameSerialization: "omit",
         },
-        review: {
-          reviewedAt: "2026-10-02",
+        ...reviewedHooks({
+          reviewedAt: "2026-12-21",
+          protocol: "cursor",
           sources: ["https://cursor.com/docs/hooks"],
-          claimScope:
-            "Documented native command event grammar, native decisions, and project/user locations",
-          conditions: [],
+          mechanism: ["command-stdin", "prompt"],
+          conditions: ["Desktop agent window. Default failClosed setting."],
           limitations: [
-            "AXM projects command handlers only. The preToolUse ask response is not enforced and is not advertised. Cloud profiles do not load user hooks or sessionStart. No native host execution was observed.",
+            "Cloud agents skip early read-only turns and support fewer events. Grok CLI uses PascalCase and different failure defaults.",
           ],
-        },
+          tools: { Shell: "shell", Read: "file.read", Write: "file.modify", Delete: "file.modify" },
+          events: [
+            beforeTool("preToolUse", {
+              matcher: regex("Shell|Write"),
+              effects: ["deny-call", "rewrite-input"],
+              output:
+                "permission deny or exit 2 blocks the call. updated_input rewrites arguments.",
+              failure: {
+                timeout: "proceed",
+                abnormalTermination: "proceed",
+                invalidOutput: "prevent",
+                skipped: "proceed",
+              },
+              limitations: ["The schema accepts ask but the host does not enforce it."],
+            }),
+            afterTool("postToolUse", {
+              matcher: regex("Shell|Write"),
+              coverage: "partial",
+              input: ["tool_name", "tool_input", "tool_output"],
+              effects: ["add-context"],
+              output:
+                "additional_context appends feedback. updated_mcp_tool_output can replace MCP results.",
+              limitations: [
+                "Failure has a separate event. Output is serialized JSON and replacement is MCP-only.",
+              ],
+            }),
+            nativeEvent("postToolUseFailure", "Following a failed or denied tool", {
+              matcher: regex("Shell"),
+              input: ["failure_type", "error_message", "is_interrupt"],
+              effects: ["add-context"],
+              output: "additional_context supplies extra feedback.",
+            }),
+            nativeEvent("subagentStart", "Before spawning a subagent", {
+              matcher: regex("explore"),
+              participants: "subagent",
+              effects: ["deny-call"],
+              output: "permission deny or ask blocks subagent creation.",
+            }),
+            nativeEvent("subagentStop", "When a subagent stops", {
+              matcher: regex("explore"),
+              participants: "subagent",
+              effects: ["continue-as-prompt"],
+              output: "followup_message continues a completed subagent within the loop limit.",
+            }),
+            nativeEvent("beforeSubmitPrompt", "Before prompt submission", {
+              matcher: regex("UserPromptSubmit"),
+              input: ["prompt", "attachments"],
+              effects: ["deny-request"],
+              output: "continue false blocks submission. user_message explains why.",
+            }),
+            nativeEvent("stop", "When the agent loop ends", {
+              matcher: regex("Stop"),
+              input: ["status", "loop_count"],
+              effects: ["continue-as-prompt"],
+              output: "followup_message submits a new user message, subject to the loop limit.",
+            }),
+            nativeEvent("sessionStart", "When a conversation is created", {
+              effects: ["add-context", "change-environment"],
+              output: "additional_context or env supplies initial settings.",
+              limitations: ["Runs asynchronously. The host does not enforce continue false."],
+            }),
+            nativeEvent("sessionEnd", "Session ends"),
+            nativeEvent("preCompact", "Before compaction"),
+            nativeEvent("beforeShellExecution", "Before executing a shell command", {
+              matcher: regex("^git ", "Matches command text."),
+              input: ["command", "cwd"],
+              effects: ["deny-call", "ask-approval"],
+              output: "permission chooses deny or ask.",
+              failure: {
+                timeout: "proceed",
+                abnormalTermination: "proceed",
+                invalidOutput: "prevent",
+              },
+            }),
+            nativeEvent("afterShellExecution", "After a shell command", {
+              matcher: regex("^git "),
+            }),
+            nativeEvent("beforeMCPExecution", "Before an MCP call", {
+              input: ["mcp_server_name", "tool_name"],
+              effects: ["deny-call", "ask-approval"],
+              output: "permission chooses deny or ask.",
+              failure: {
+                timeout: "proceed",
+                abnormalTermination: "proceed",
+                invalidOutput: "prevent",
+              },
+            }),
+            nativeEvent("afterMCPExecution", "After an MCP call"),
+            nativeEvent("beforeReadFile", "Before the agent reads a file", {
+              matcher: regex("Read"),
+              effects: ["deny-call"],
+              output: "permission deny blocks reading.",
+            }),
+            nativeEvent("afterFileEdit", "After the agent edits a file", {
+              matcher: regex("Write"),
+            }),
+            nativeEvent("beforeTabFileRead", "Before reading a file for inline completion", {
+              matcher: regex("TabRead"),
+            }),
+            nativeEvent("afterTabFileEdit", "After editing a file for inline completion", {
+              matcher: regex("TabWrite"),
+            }),
+            nativeEvent("afterAgentResponse", "After an agent response"),
+            nativeEvent("afterAgentThought", "After an agent thought"),
+          ],
+        }),
       },
       axm: {
         status: "supported",

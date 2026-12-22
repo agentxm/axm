@@ -1,3 +1,5 @@
+import { reviewedHooks } from "../hook-events.js";
+import { devinHookLocations, devinHookFacts } from "../devin-hooks.js";
 import type { Agent } from "../../schema.js";
 
 export const devinAgent = {
@@ -262,206 +264,11 @@ export const devinAgent = {
         vendorStatus: {
           state: "active",
         },
-        notes:
-          "Devin CLI hooks are compatible with Claude Code hooks. AXM writes to the hooks key in .devin/config.json rather than the standalone hooks.v1.json file.",
         docs: [],
-        sources: ["https://docs.devin.ai/cli/extensibility/hooks/overview"],
         scopes: ["user", "project"],
-        mechanism: ["command-stdin"],
-        locations: [
-          {
-            id: "project",
-            scope: "project",
-            root: "project",
-            path: ".devin/hooks.v1.json",
-            shape: "file",
-            role: "primary",
-            status: "canonical",
-            applicability: {
-              kind: "always",
-            },
-            provenance: {
-              kind: "capability-sources",
-            },
-            format: "json",
-            keyPath: ["hooks"],
-            gitignored: false,
-          },
-          {
-            id: "project-additional-1",
-            scope: "project",
-            root: "project",
-            path: ".devin/config.json",
-            shape: "file",
-            role: "additional",
-            status: "canonical",
-            applicability: {
-              kind: "always",
-            },
-            provenance: {
-              kind: "capability-sources",
-            },
-            format: "json",
-            keyPath: ["hooks"],
-            gitignored: false,
-          },
-          {
-            id: "project-additional-2",
-            scope: "project",
-            root: "project",
-            path: ".devin/config.local.json",
-            shape: "file",
-            role: "additional",
-            status: "canonical",
-            applicability: {
-              kind: "always",
-            },
-            provenance: {
-              kind: "capability-sources",
-            },
-            format: "json",
-            keyPath: ["hooks"],
-            gitignored: true,
-          },
-          {
-            id: "user",
-            scope: "user",
-            root: "home",
-            path: ".config/devin/config.json",
-            shape: "file",
-            role: "primary",
-            status: "canonical",
-            applicability: {
-              kind: "always",
-            },
-            provenance: {
-              kind: "capability-sources",
-            },
-            format: "json",
-            keyPath: ["hooks"],
-            gitignored: false,
-          },
-        ],
-        events: [
-          {
-            nativeName: "SessionStart",
-            canonical: "session.start",
-            matcher: {
-              kind: "none-imperative",
-              example: null,
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-            ],
-            sources: ["https://docs.devin.ai/cli/extensibility/hooks/overview"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "UserPromptSubmit",
-            canonical: "prompt.submit",
-            matcher: {
-              kind: "none-imperative",
-              example: null,
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-              {
-                kind: "modify",
-                operations: ["inject-context"],
-              },
-            ],
-            sources: ["https://docs.devin.ai/cli/extensibility/hooks/overview"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "PreToolUse",
-            canonical: "tool.pre",
-            matcher: {
-              kind: "regex",
-              example: "exec|edit|write",
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-              {
-                kind: "block",
-                outcomes: ["allow", "deny"],
-              },
-              {
-                kind: "modify",
-                operations: ["modify-input"],
-              },
-            ],
-            sources: ["https://docs.devin.ai/cli/extensibility/hooks/overview"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "PostToolUse",
-            canonical: "tool.post",
-            matcher: {
-              kind: "regex",
-              example: "exec|edit|write",
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-            ],
-            sources: ["https://docs.devin.ai/cli/extensibility/hooks/overview"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "Stop",
-            canonical: "turn.end",
-            matcher: {
-              kind: "none-imperative",
-              example: null,
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-            ],
-            sources: ["https://docs.devin.ai/cli/extensibility/hooks/overview"],
-            lastVerified: "2026-08-05",
-          },
-        ],
-        tools: [
-          {
-            nativeName: "read",
-            canonical: "file.read",
-            sources: ["https://docs.devin.ai/cli/reference/permissions"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "write",
-            canonical: "file.write",
-            sources: ["https://docs.devin.ai/cli/reference/permissions"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "edit",
-            canonical: "file.edit",
-            sources: ["https://docs.devin.ai/cli/reference/permissions"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "exec",
-            canonical: "shell.exec",
-            sources: ["https://docs.devin.ai/cli/reference/permissions"],
-            lastVerified: "2026-08-05",
-          },
-        ],
+        notes:
+          "Devin CLI reads the standalone event map and nested configuration. Tool names vary with mode, model and available tools.",
+        locations: devinHookLocations,
         entryDialect: {
           serializer: "command-stdin",
           matcherKind: "regex",
@@ -469,6 +276,20 @@ export const devinAgent = {
           timeoutSerialization: "seconds",
           commandNameSerialization: "omit",
         },
+        ...reviewedHooks({
+          reviewedAt: "2026-12-21",
+          protocol: "devin",
+          sources: [
+            "https://docs.devin.ai/cli/extensibility/hooks/overview",
+            "https://docs.devin.ai/cli/extensibility/hooks/lifecycle-hooks",
+          ],
+          mechanism: ["command-stdin", "prompt"],
+          conditions: ["Local CLI command hooks."],
+          limitations: [
+            "SessionTitle and SessionEnd are unavailable in cloud sessions. Optional Claude settings readers may contribute additional hooks.",
+          ],
+          ...devinHookFacts,
+        }),
       },
       axm: {
         status: "supported",

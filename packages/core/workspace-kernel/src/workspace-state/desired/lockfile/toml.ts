@@ -289,7 +289,6 @@ export const emitLockfileToml = (
   for (const binding of mcp) {
     header("[[mcp]]");
     for (const [key, value] of bindingFields(binding)) lines.push(`${tomlKey(key)} = ${value}`);
-    if (binding.component !== undefined) componentTable("mcp", binding.component);
   }
 
   for (const name of BINDING_TABLE_NAMES) bindingTable(name, document[name]);

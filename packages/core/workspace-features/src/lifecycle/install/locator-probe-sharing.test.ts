@@ -74,18 +74,7 @@ const locatorAll = (source: string) =>
 const retainSkill = (skill: string) =>
   applyInstall(installRequest({ type: "skill", subject: { kind: "source", source: skill } }));
 
-/** An Agent Plugins package under `plugins/tools` with the given MCP configuration. */
-const writePlugin = (root: string, mcp: unknown) => {
-  const plugin = nodePath.join(root, "plugins", "tools");
-  fs.mkdirSync(plugin, { recursive: true });
-  fs.writeFileSync(
-    nodePath.join(plugin, "plugin.json"),
-    '{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"tools"}\n',
-  );
-  fs.writeFileSync(nodePath.join(plugin, "mcp.json"), JSON.stringify(mcp));
-};
-
-/** A source tree offering every installable type, including plugin connections and a pack. */
+/** A source tree offering every installable type, including a pack. */
 const writeEveryKind = (world: InstallWorld) => {
   const root = nodePath.join(world.workspace.root, "catalog");
   writeLocalSkillPackage(root, { name: "review" });
@@ -97,13 +86,6 @@ const writeEveryKind = (world: InstallWorld) => {
   writeLocalKnowledgePackage(root, { name: "handbook" });
   writeMinimalPackage(nodePath.join(root, "vendor", "context"), "mcp-server", { name: "context" });
   writeMinimalPackage(nodePath.join(root, "vendor", "bundle"), "pack", { name: "bundle" });
-  writePlugin(root, {
-    $schema: "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
-    mcpServers: {
-      search: { type: "streamable-http", url: "https://example.test/search" },
-      docs: { type: "sse", url: "https://example.test/docs" },
-    },
-  });
   return root;
 };
 

@@ -53,6 +53,7 @@ import {
   installRefused,
   type OperationRefused,
 } from "@agentxm/workspace-kernel/operations";
+import { HookDefinitionInvalid } from "../../errors.js";
 import { captureAgentOutputAuthority } from "@agentxm/workspace-kernel/projection";
 
 /** Hooks packages the request selected. */
@@ -154,7 +155,10 @@ export const planHookInstall: (
       Effect.mapError((cause) =>
         installRefused({
           category: "validation",
-          detail: "Hook native locations cannot realize the proposed content",
+          detail:
+            cause instanceof HookDefinitionInvalid
+              ? cause.detail
+              : "Hook native locations cannot realize the proposed content",
           cause,
         }),
       ),
@@ -199,6 +203,9 @@ export const planHookInstall: (
           hookManager.agentOutputStatusesForRef === undefined
             ? []
             : yield* hookManager.agentOutputStatusesForRef(ref, "projected", {
+                ...(intent.configuration === undefined
+                  ? {}
+                  : { configuration: intent.configuration }),
                 ...(acceptedContent === undefined ? {} : { acceptedContent }),
                 ...(writerRoutes === undefined ? {} : { writerRoutes }),
                 ...(preparedManifests === undefined ? {} : { preparedManifests }),

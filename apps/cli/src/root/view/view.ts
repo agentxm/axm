@@ -114,6 +114,15 @@ export const viewPageDoc = (data: ViewDocument): Lines => {
             value: "Published static facts; native invocation not observed",
           },
           {
+            label: "Required behavior",
+            value: Object.entries(data.hook.manifest.bindings)
+              .map(
+                ([id, requirement]) =>
+                  `${id} ${requirement.event} (${requirement.effects.join(", ") || "observe"}), ${requirement.coverage} coverage, ${requirement.onFailure} on failure`,
+              )
+              .join("; "),
+          },
+          {
             label: "Implementations",
             value: data.hook.manifest.implementations
               .map(

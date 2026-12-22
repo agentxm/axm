@@ -1,5 +1,3 @@
-import type { NativeMcpComponent } from "@agentxm/extension-model/unstable/extensions/refs/mcp-server";
-import { discoverPluginMcpComponents } from "./plugin-mcp-components.js";
 import { createHash } from "node:crypto";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -72,18 +70,8 @@ interface DiscoveredPortableSkillPackage {
   readonly skill: SkillExtensionRef["skill"];
 }
 
-interface DiscoveredPluginMcpPackage {
-  readonly kind: "plugin-mcp";
-  readonly standing: SourceStanding;
-  readonly directory: string;
-  readonly sourcePath: string;
-  readonly distribution: DistributionDescriptor;
-  readonly name: ExtensionName;
-  readonly nativeComponent: NativeMcpComponent;
-}
-
 export type DiscoveredExtensionPackage =
-  DiscoveredManifestExtensionPackage | DiscoveredPortableSkillPackage | DiscoveredPluginMcpPackage;
+  DiscoveredManifestExtensionPackage | DiscoveredPortableSkillPackage;
 
 export const isManifestExtensionPackage = (
   candidate: DiscoveredExtensionPackage,
@@ -277,19 +265,15 @@ const distinctPortableNames = <Candidate extends DiscoveredExtensionPackage>(
 };
 
 /** The key a workspace entry's distribution intent names a discovered package by. */
-const distributionKey = (candidate: DiscoveredExtensionPackage): Option.Option<string> =>
+const distributionKey = (candidate: DiscoveredExtensionPackage): string =>
   candidate.kind === "manifest"
-    ? Option.some(`${candidate.identity.type}:${candidate.identity.name}`)
-    : candidate.kind === "portable-skill"
-      ? Option.some(`skill:${candidate.name}`)
-      : Option.none();
+    ? `${candidate.identity.type}:${candidate.identity.name}`
+    : `skill:${candidate.name}`;
 
 const identityKey = (candidate: DiscoveredExtensionPackage): string =>
   candidate.kind === "manifest"
     ? `${candidate.identity.owner}:${candidate.identity.type}:${candidate.identity.name}`
-    : candidate.kind === "portable-skill"
-      ? `portable:skill:${candidate.sourcePath}`
-      : `plugin:mcp:${candidate.sourcePath}:${candidate.nativeComponent.name}`;
+    : `portable:skill:${candidate.sourcePath}`;
 
 const rejectAmbiguousDuplicates = (candidates: ReadonlyArray<DiscoveredExtensionPackage>) =>
   Effect.gen(function* () {
@@ -411,61 +395,17 @@ export const discoverExtensionPackages = (
           distribution: PluginSkillDistribution,
           marketplace?: { readonly path: string; readonly name: string },
         ) =>
-          Effect.gen(function* () {
-            const skills = yield* Effect.forEach(distribution.skills, (skillPath) =>
-              readPortableSkill(
-                skillPath,
-                path.relative(resolvedRoot, skillPath).split(path.sep).join("/") || ".",
-                options.rootName ?? path.basename(resolvedRoot),
-                {
-                  format: distribution.format,
-                  packageRoot:
-                    path.relative(resolvedRoot, packageDirectory).split(path.sep).join("/") || ".",
-                  componentPath:
-                    path.relative(packageDirectory, skillPath).split(path.sep).join("/") || ".",
-                  ...(distribution.manifestPath === undefined
-                    ? {}
-                    : { manifestPath: distribution.manifestPath }),
-                  ...(marketplace === undefined
-                    ? {}
-                    : {
-                        marketplace: {
-                          path: path
-                            .relative(resolvedRoot, marketplace.path)
-                            .split(path.sep)
-                            .join("/"),
-                          name: marketplace.name,
-                        },
-                      }),
-                },
-              ).pipe(
-                Effect.provideService(FileSystem.FileSystem, fs),
-                Effect.provideService(Path.Path, path),
-              ),
-            ).pipe(
-              Effect.map((candidates) =>
-                candidates.flatMap((candidate) =>
-                  Option.isSome(candidate) ? [candidate.value] : [],
-                ),
-              ),
-            );
-            const mcps =
-              filter.type === "mcp-server" || filter.type === "*"
-                ? yield* discoverPluginMcpComponents(packageDirectory, distribution)
-                : [];
-            const rootPath =
-              path.relative(resolvedRoot, packageDirectory).split(path.sep).join("/") || ".";
-            const components: DiscoveredPluginMcpPackage[] = mcps.map((nativeComponent) => ({
-              kind: "plugin-mcp",
-              standing: "offered",
-              directory: packageDirectory,
-              sourcePath: rootPath,
-              name: sourceName(nativeComponent.name),
-              nativeComponent,
-              distribution: {
+          Effect.forEach(distribution.skills, (skillPath) =>
+            readPortableSkill(
+              skillPath,
+              path.relative(resolvedRoot, skillPath).split(path.sep).join("/") || ".",
+              options.rootName ?? path.basename(resolvedRoot),
+              {
                 format: distribution.format,
-                packageRoot: rootPath,
-                componentPath: ".",
+                packageRoot:
+                  path.relative(resolvedRoot, packageDirectory).split(path.sep).join("/") || ".",
+                componentPath:
+                  path.relative(packageDirectory, skillPath).split(path.sep).join("/") || ".",
                 ...(distribution.manifestPath === undefined
                   ? {}
                   : { manifestPath: distribution.manifestPath }),
@@ -481,15 +421,18 @@ export const discoverExtensionPackages = (
                       },
                     }),
               },
-            }));
-            return [...skills, ...components];
-          }).pipe(
+            ),
+          ).pipe(
+            Effect.map((candidates) =>
+              candidates.flatMap((candidate) =>
+                Option.isSome(candidate) ? [candidate.value] : [],
+              ),
+            ),
             Effect.provideService(FileSystem.FileSystem, fs),
             Effect.provideService(Path.Path, path),
           );
         const marketplace =
-          physicalRoot === undefined ||
-          (Option.isSome(plugin) && plugin.value.format === "agent-plugins")
+          physicalRoot === undefined
             ? Option.none()
             : yield* readPluginMarketplace(directory, {
                 physicalRoot,
@@ -531,20 +474,41 @@ export const discoverExtensionPackages = (
         const manifests = entries.filter(
           (entry) => extensionTypeForManifestFilename(entry) !== undefined,
         );
-        if (manifests.length > 0) {
-          const candidates = yield* Effect.forEach(manifests.sort(), (manifest) =>
-            inspectManifestPackageEntries(
-              directory,
-              entries,
-              workspace.owner,
-              extensionTypeForManifestFilename(manifest),
-            ).pipe(
-              Effect.provideService(FileSystem.FileSystem, fs),
-              Effect.provideService(Path.Path, path),
-            ),
+        const candidates: DiscoveredManifestExtensionPackage[] = [];
+        for (const manifest of manifests.sort()) {
+          const type = extensionTypeForManifestFilename(manifest);
+          const inspect = inspectManifestPackageEntries(
+            directory,
+            entries,
+            workspace.owner,
+            type,
+          ).pipe(
+            Effect.provideService(FileSystem.FileSystem, fs),
+            Effect.provideService(Path.Path, path),
           );
-          return { entries, packages: Option.some(candidates) };
+          // Many tools use mcp.json for native configuration. Only a validated
+          // AXM manifest can establish a package boundary during a broad walk.
+          if (type === "mcp-server") {
+            const selected = filter.type === type && directory === resolvedRoot;
+            const target = path.join(directory, manifest);
+            const info = yield* fs.lstat(target).pipe(Effect.option);
+            if (Option.isNone(info) || info.value.type !== "File") {
+              if (selected)
+                return yield* new SourceNotResolvable({
+                  category: "validation",
+                  detail: `Expected a regular AXM MCP manifest file at ${target}`,
+                });
+              continue;
+            }
+            if (!selected) {
+              const candidate = yield* inspect.pipe(Effect.option);
+              if (Option.isSome(candidate)) candidates.push(candidate.value);
+              continue;
+            }
+          }
+          candidates.push(yield* inspect);
         }
+        if (candidates.length > 0) return { entries, packages: Option.some(candidates) };
 
         const portable = entries.includes("SKILL.md")
           ? yield* readPortableSkill(
@@ -651,11 +615,8 @@ export const discoverExtensionPackages = (
     });
 
     const offered = distinctPortableNames(
-      own.authored.filter((candidate) =>
-        Option.match(distributionKey(candidate), {
-          onNone: () => true,
-          onSome: (key) => !workspace.distributionOptOuts.has(key),
-        }),
+      own.authored.filter(
+        (candidate) => !workspace.distributionOptOuts.has(distributionKey(candidate)),
       ),
     );
     // A package the source both authors and holds a copy of is the source's own.
@@ -679,17 +640,7 @@ export const discoverExtensionPackages = (
               filter,
               path.relative(resolvedRoot, candidate.directory).split(path.sep).join("/") || ".",
             )
-          : candidate.kind === "portable-skill"
-            ? matchesPortableSkillFilter(candidate, filter)
-            : (filter.type === "*" || filter.type === "mcp-server") &&
-              Option.isNone(filter.owner) &&
-              (filter.names.length === 0 ||
-                filter.names.some(
-                  (name) =>
-                    name === candidate.name ||
-                    name === candidate.nativeComponent.name ||
-                    name === `${candidate.sourcePath}#${candidate.nativeComponent.name}`,
-                )),
+          : matchesPortableSkillFilter(candidate, filter),
       )
       .sort((left, right) => left.directory.localeCompare(right.directory));
     return yield* rejectAmbiguousDuplicates(sorted);

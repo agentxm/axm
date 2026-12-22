@@ -1,3 +1,12 @@
+import {
+  reviewedHooks,
+  regex,
+  nativeEvent,
+  beforeTool,
+  afterTool,
+  promptSubmit,
+  permissionRequest,
+} from "../hook-events.js";
 import type { Agent } from "../../schema.js";
 export const cortexAgent = {
   id: "cortex",
@@ -137,11 +146,10 @@ export const cortexAgent = {
       native: {
         availability: { via: "native" },
         vendorStatus: { state: "active" },
-        notes: "Cortex Code hooks execute commands with event data on standard input.",
         docs: [],
-        sources: ["https://docs.snowflake.com/en/user-guide/cortex-code/extensibility"],
         scopes: ["user", "project"],
-        mechanism: ["command-stdin"],
+        notes:
+          "Cortex Code permits blocking on pre-tool and permission events. Other event handlers are informational.",
         locations: [
           {
             id: "user",
@@ -195,78 +203,36 @@ export const cortexAgent = {
             gitignored: true,
           },
         ],
-        events: [
-          {
-            nativeName: "SessionStart",
-            canonical: "session.start",
-            matcher: { kind: "none-imperative", example: null, notes: null },
-            decision: [{ kind: "observe" }],
-            sources: ["https://docs.snowflake.com/en/user-guide/cortex-code/extensibility"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "UserPromptSubmit",
-            canonical: "prompt.submit",
-            matcher: { kind: "none-imperative", example: null, notes: null },
-            decision: [{ kind: "observe" }],
-            sources: ["https://docs.snowflake.com/en/user-guide/cortex-code/extensibility"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "PreToolUse",
-            canonical: "tool.pre",
-            matcher: { kind: "regex", example: "Bash|Write|Edit", notes: null },
-            decision: [{ kind: "observe" }, { kind: "block", outcomes: ["allow", "deny", "ask"] }],
-            sources: ["https://docs.snowflake.com/en/user-guide/cortex-code/extensibility"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "PostToolUse",
-            canonical: "tool.post",
-            matcher: { kind: "regex", example: "Bash|Write|Edit", notes: null },
-            decision: [{ kind: "observe" }],
-            sources: ["https://docs.snowflake.com/en/user-guide/cortex-code/extensibility"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "Stop",
-            canonical: "turn.end",
-            matcher: { kind: "none-imperative", example: null, notes: null },
-            decision: [{ kind: "observe" }],
-            sources: ["https://docs.snowflake.com/en/user-guide/cortex-code/extensibility"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "SubagentStop",
-            canonical: "subagent.stop",
-            matcher: { kind: "none-imperative", example: null, notes: null },
-            decision: [{ kind: "observe" }],
-            sources: ["https://docs.snowflake.com/en/user-guide/cortex-code/extensibility"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "PreCompact",
-            canonical: "compaction.pre",
-            matcher: { kind: "none-imperative", example: null, notes: null },
-            decision: [{ kind: "observe" }],
-            sources: ["https://docs.snowflake.com/en/user-guide/cortex-code/extensibility"],
-            lastVerified: "2026-08-05",
-          },
-        ],
-        tools: [],
-
         entryDialect: null,
-
-        review: {
-          reviewedAt: "2026-10-01",
+        ...reviewedHooks({
+          reviewedAt: "2026-12-21",
+          protocol: "cortex",
           sources: ["https://docs.snowflake.com/en/user-guide/cortex-code/extensibility"],
-          conditions: [],
-          limitations: [
-            "No vendor runtime or AXM writer execution was performed.",
-            "Detailed existing CLI paths and serialization were not revalidated by this overview.",
+          mechanism: ["command-stdin", "prompt"],
+          conditions: ["Cortex Code CLI."],
+          limitations: ["Prompt evaluation has separate semantics."],
+          events: [
+            beforeTool("PreToolUse", {
+              matcher: regex("Bash"),
+              effects: ["deny-call", "rewrite-input"],
+              output: "Exit 2 blocks execution. updatedInput supplies replacement arguments.",
+            }),
+            afterTool("PostToolUse", { matcher: regex("Bash") }),
+            permissionRequest({
+              matcher: regex("Bash"),
+              effects: ["deny-approval"],
+              output: "A blocking return code refuses permission.",
+            }),
+            promptSubmit({}),
+            nativeEvent("SessionStart", "Session starts"),
+            nativeEvent("SessionEnd", "Session ends"),
+            nativeEvent("PreCompact", "Before compaction"),
+            nativeEvent("Stop", "User stops the agent"),
+            nativeEvent("SubagentStop", "Subagent stops", { participants: "subagent" }),
+            nativeEvent("Notification", "System notification"),
+            nativeEvent("Setup", "Initialization"),
           ],
-          claimScope: "Capability availability and CLI/Desktop/Snowsight boundaries",
-        },
+        }),
       },
       axm: {
         status: "unsupported",

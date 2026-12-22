@@ -23,7 +23,39 @@ describe("native Hook import resources", () => {
     return dir;
   };
 
-  it.effect("refuses a resource that escapes a symlinked bundle directory", () =>
+  const importBundle = (source: string) =>
+    prepareNativeHookImport({
+      source,
+      protocol: "claude-code",
+      target: {
+        owner: decodeHandleSync("@acme"),
+        type: "hook",
+        name: decodeExtensionNameSync("audit"),
+      },
+    });
+
+  it.effect("refuses an interpreter option even when quoted and backed by a file", () =>
+    Effect.gen(function* () {
+      const root = tempDir("hook-import-");
+      nodeFs.writeFileSync(nodePath.join(root, "-audit.sh"), "#!/bin/bash\n");
+      nodeFs.writeFileSync(
+        nodePath.join(root, "hooks.json"),
+        JSON.stringify({
+          hooks: { PreToolUse: [{ hooks: [{ type: "command", command: "bash '-audit.sh'" }] }] },
+        }),
+      );
+      const failure = yield* importBundle(root).pipe(Effect.flip);
+      expect(failure).toMatchObject({ detail: expect.stringContaining("interpreter") });
+    }).pipe(Effect.provide(NativePlatformTest)),
+  );
+
+  it.effect.each([
+    {
+      file: "data/shared.txt",
+      detail: "Hook resource escapes its source package: data/shared.txt.",
+    },
+    { file: NATIVE_HOOK_BUNDLE_METADATA, detail: "Native metadata escapes its bundle directory." },
+  ])("refuses $file outside a symlinked bundle directory", ({ file, detail }) =>
     Effect.gen(function* () {
       const root = tempDir("hook-import-");
       nodeFs.writeFileSync(
@@ -54,27 +86,16 @@ describe("native Hook import resources", () => {
         }),
       );
       const outside = tempDir("hook-import-outside-");
-      nodeFs.writeFileSync(nodePath.join(outside, "shared.txt"), "outside\n");
-      nodeFs.symlinkSync(
-        nodePath.join(outside, "shared.txt"),
-        nodePath.join(root, "data/shared.txt"),
-      );
+      nodeFs.writeFileSync(nodePath.join(root, "data/shared.txt"), "payload\n");
+      const selected = nodePath.join(root, file);
+      const external = nodePath.join(outside, nodePath.basename(file));
+      nodeFs.renameSync(selected, external);
+      nodeFs.symlinkSync(external, selected);
       const alias = nodePath.join(outside, "bundle");
       nodeFs.symlinkSync(root, alias);
 
-      const failure = yield* prepareNativeHookImport({
-        source: alias,
-        protocol: "claude-code",
-        target: {
-          owner: decodeHandleSync("@acme"),
-          type: "hook",
-          name: decodeExtensionNameSync("audit"),
-        },
-      }).pipe(Effect.flip);
-
-      expect(failure).toMatchObject({
-        detail: "Hook resource escapes its source package: data/shared.txt.",
-      });
+      const failure = yield* importBundle(alias).pipe(Effect.flip);
+      expect(failure).toMatchObject({ detail });
     }).pipe(Effect.provide(NativePlatformTest)),
   );
 });

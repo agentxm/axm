@@ -1252,6 +1252,7 @@
         "hook-native-implementation-unavailable",
         "hook-native-implementation-ambiguous",
         "hook-native-conditional",
+        "hook-configuration-invalid",
         "hook-native",
         "stale-projection",
         "mcp-absent",
@@ -1349,6 +1350,189 @@
       "required": ["scope", "address"],
       "additionalProperties": false
     },
+    "CanonicalHookEventId": {
+      "type": "string",
+      "enum": ["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop"],
+      "title": "Shared Hook Event",
+      "description": "A shared delivery boundary, independent of a host's event spelling.",
+      "examples": ["PreToolUse", "PostToolUse", "UserPromptSubmit"]
+    },
+    "HookEffect": {
+      "type": "string",
+      "enum": [
+        "add-context",
+        "deny-request",
+        "deny-call",
+        "satisfy-permission",
+        "request-continuation",
+        "ask-approval",
+        "grant-approval",
+        "deny-approval",
+        "rewrite-input",
+        "replace-result",
+        "retry-response",
+        "continue-as-prompt",
+        "block-response",
+        "stop-agent",
+        "start-turn",
+        "change-environment"
+      ],
+      "description": "One event-specific output effect. Observation requires no effect."
+    },
+    "HookBehavior": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "anyOf": [
+            { "$ref": "#/$defs/CanonicalHookEventId" },
+            { "type": "string", "enum": ["native"] }
+          ]
+        },
+        "effects": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/HookEffect" },
+          "uniqueItems": true
+        },
+        "coverage": { "type": "string", "enum": ["matched", "all"] },
+        "onFailure": { "type": "string", "enum": ["host", "prevent"] }
+      },
+      "required": ["event", "effects", "coverage", "onFailure"],
+      "additionalProperties": false
+    },
+    "HookMechanismFamily": {
+      "type": "string",
+      "enum": ["command-stdin", "http", "prompt", "agent", "mcp", "raw"],
+      "title": "Hook Mechanism Family",
+      "description": "How a native hook system invokes a hook.",
+      "examples": ["command-stdin", "raw"]
+    },
+    "HookMatcherKind": {
+      "type": "string",
+      "enum": [
+        "regex",
+        "literal-list",
+        "glob",
+        "tool-category",
+        "exact-substring",
+        "none-imperative"
+      ],
+      "title": "Hook Matcher Kind",
+      "description": "Native matcher syntax used to scope hook invocation.",
+      "examples": ["regex", "glob", "none-imperative"]
+    },
+    "HookMatcher": {
+      "type": "object",
+      "properties": {
+        "kind": { "$ref": "#/$defs/HookMatcherKind" },
+        "example": { "anyOf": [{ "type": "string", "minLength": 1 }, { "type": "null" }] },
+        "notes": { "anyOf": [{ "type": "string", "minLength": 1 }, { "type": "null" }] }
+      },
+      "required": ["kind", "example", "notes"],
+      "additionalProperties": false,
+      "title": "Hook Matcher",
+      "description": "Matcher model for a native hook event."
+    },
+    "Url": { "type": "string", "minLength": 1 },
+    "LastVerifiedDate": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+      "title": "Last Verified Date",
+      "description": "Date a capability claim was last verified.",
+      "examples": ["2026-05-16"]
+    },
+    "HookEventMapping": {
+      "type": "object",
+      "properties": {
+        "nativeName": { "type": "string", "minLength": 1 },
+        "canonical": { "$ref": "#/$defs/CanonicalHookEventId" },
+        "mechanism": { "$ref": "#/$defs/HookMechanismFamily" },
+        "matcher": { "$ref": "#/$defs/HookMatcher" },
+        "maxTimeoutMs": { "type": "integer", "maximum": 9007199254740991, "exclusiveMinimum": 0 },
+        "phase": { "type": "string", "minLength": 1 },
+        "frequency": { "type": "string", "minLength": 1 },
+        "participants": { "type": "string", "enum": ["root", "subagent", "both", "unknown"] },
+        "coverage": { "type": "string", "enum": ["all", "partial", "unknown"] },
+        "input": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        },
+        "toolProfile": { "type": "string", "enum": ["absent", "unknown"] },
+        "effects": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/HookEffect" },
+          "uniqueItems": true
+        },
+        "output": { "type": "string", "minLength": 1 },
+        "precedence": { "type": "string", "minLength": 1 },
+        "failure": {
+          "type": "object",
+          "properties": {
+            "missingExecutable": { "type": "string", "enum": ["prevent", "proceed", "unknown"] },
+            "launchError": { "type": "string", "enum": ["prevent", "proceed", "unknown"] },
+            "timeout": { "type": "string", "enum": ["prevent", "proceed", "unknown"] },
+            "abnormalTermination": { "type": "string", "enum": ["prevent", "proceed", "unknown"] },
+            "invalidOutput": { "type": "string", "enum": ["prevent", "proceed", "unknown"] },
+            "skipped": { "type": "string", "enum": ["prevent", "proceed", "unknown"] }
+          },
+          "required": [
+            "missingExecutable",
+            "launchError",
+            "timeout",
+            "abnormalTermination",
+            "invalidOutput",
+            "skipped"
+          ],
+          "additionalProperties": false
+        },
+        "limitations": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "sources": {
+          "type": "array",
+          "prefixItems": [{ "$ref": "#/$defs/Url" }],
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/Url" }
+        },
+        "lastVerified": { "$ref": "#/$defs/LastVerifiedDate" },
+        "verification": {
+          "type": "object",
+          "properties": {
+            "version": { "type": "string", "minLength": 1 },
+            "profile": { "type": "string", "minLength": 1 },
+            "verifiedAt": { "$ref": "#/$defs/LastVerifiedDate" },
+            "sources": {
+              "type": "array",
+              "prefixItems": [{ "$ref": "#/$defs/Url" }],
+              "minItems": 1,
+              "items": { "$ref": "#/$defs/Url" }
+            }
+          },
+          "required": ["version", "profile", "verifiedAt", "sources"],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "nativeName",
+        "mechanism",
+        "matcher",
+        "phase",
+        "frequency",
+        "participants",
+        "coverage",
+        "input",
+        "toolProfile",
+        "effects",
+        "output",
+        "precedence",
+        "failure",
+        "limitations",
+        "sources",
+        "lastVerified"
+      ],
+      "additionalProperties": false,
+      "title": "Native Hook Event",
+      "description": "Delivery, payload and decision contract for a single native event and handler mechanism."
+    },
     "AgentOutputStatus": {
       "type": "object",
       "properties": {
@@ -1370,6 +1554,19 @@
             { "type": "null" }
           ]
         },
+        "hookResolution": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": ["selected", "conditional", "ambiguous", "unsupported"]
+            },
+            "canWrite": { "type": "boolean" },
+            "implementationIds": { "type": "array", "items": { "type": "string" } }
+          },
+          "required": ["status", "canWrite", "implementationIds"],
+          "additionalProperties": false
+        },
         "hook": {
           "type": "object",
           "properties": {
@@ -1385,17 +1582,10 @@
                   "matcher": { "type": "string" },
                   "runtime": { "type": "string" },
                   "entrypoint": { "type": "string" },
-                  "requiredOutcomes": { "type": "array", "items": { "type": "string" } },
-                  "requiredOperations": { "type": "array", "items": { "type": "string" } }
+                  "behavior": { "$ref": "#/$defs/HookBehavior" },
+                  "native": { "$ref": "#/$defs/HookEventMapping" }
                 },
-                "required": [
-                  "id",
-                  "event",
-                  "runtime",
-                  "entrypoint",
-                  "requiredOutcomes",
-                  "requiredOperations"
-                ],
+                "required": ["id", "event", "runtime", "entrypoint", "behavior", "native"],
                 "additionalProperties": false
               }
             },
@@ -1492,6 +1682,10 @@
                           "runtime": { "type": "string" },
                           "runtimeVersion": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
                           "outcome": { "type": "string", "enum": ["passed", "failed"] },
+                          "response": {
+                            "type": "string",
+                            "enum": ["deny-call", "abstain", "failure", "unclassified"]
+                          },
                           "expectedExitCode": {
                             "anyOf": [
                               { "type": "number" },
@@ -1517,6 +1711,7 @@
                           "runtime",
                           "runtimeVersion",
                           "outcome",
+                          "response",
                           "expectedExitCode",
                           "observedExitCode",
                           "stdoutMatches",
@@ -2935,6 +3130,10 @@
               "runtime": { "type": "string" },
               "runtimeVersion": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
               "outcome": { "type": "string", "enum": ["passed", "failed"] },
+              "response": {
+                "type": "string",
+                "enum": ["deny-call", "abstain", "failure", "unclassified"]
+              },
               "expectedExitCode": {
                 "anyOf": [
                   { "type": "number" },
@@ -2960,6 +3159,7 @@
               "runtime",
               "runtimeVersion",
               "outcome",
+              "response",
               "expectedExitCode",
               "observedExitCode",
               "stdoutMatches",
@@ -4297,15 +4497,6 @@
       "description": "AXM-owned integration status for an agent capability. This is not a vendor fact.",
       "examples": ["supported", "unsupported", "unknown"]
     },
-    "LastVerifiedDate": {
-      "type": "string",
-      "minLength": 1,
-      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-      "title": "Last Verified Date",
-      "description": "Date a capability claim was last verified.",
-      "examples": ["2026-05-16"]
-    },
-    "Url": { "type": "string", "minLength": 1 },
     "CatalogReview": {
       "type": "object",
       "properties": {
@@ -4552,12 +4743,80 @@
       "title": "Documentation Link",
       "description": "Documentation reference for an agent or capability."
     },
-    "HookMechanismFamily": {
+    "ConfigurableAgentId": {
       "type": "string",
-      "enum": ["command-stdin", "http", "prompt", "agent", "mcp", "raw"],
-      "title": "Hook Mechanism Family",
-      "description": "How a native hook system invokes a hook.",
-      "examples": ["command-stdin", "raw"]
+      "enum": [
+        "adal",
+        "fx",
+        "muse-code",
+        "mimo-code",
+        "coder-agents",
+        "aider-desk",
+        "amp",
+        "antigravity",
+        "antigravity-cli",
+        "augment",
+        "claude-code",
+        "cline",
+        "codearts-agent",
+        "codebuddy",
+        "codemaker",
+        "codestudio",
+        "codex",
+        "command-code",
+        "continue",
+        "cortex",
+        "crush",
+        "cursor",
+        "deepagents",
+        "devin",
+        "dexto",
+        "droid",
+        "firebender",
+        "forgecode",
+        "gemini-cli",
+        "github-copilot-cli",
+        "goose",
+        "grok-cli",
+        "hermes",
+        "ibm-bob",
+        "iflow-cli",
+        "junie",
+        "lingma",
+        "kilo",
+        "kimi-cli",
+        "kiro-cli",
+        "kode",
+        "mcpjam",
+        "minimax-code",
+        "mistral-vibe",
+        "mux",
+        "neovate",
+        "openclaw",
+        "opencode",
+        "openhands",
+        "ona",
+        "pi",
+        "vscode",
+        "pochi",
+        "qoder",
+        "qoder-cn",
+        "qwen-code",
+        "replit",
+        "roo",
+        "rovodev",
+        "tabnine-cli",
+        "trae-cn",
+        "trae",
+        "warp",
+        "windsurf",
+        "zencoder",
+        "zed",
+        "zenflow"
+      ],
+      "title": "Configurable Agent ID",
+      "description": "Supported coding agent identifier used in workspace settings `agents`.",
+      "examples": ["claude-code", "codex", "cursor"]
     },
     "AxmVerification": {
       "type": "object",
@@ -4725,6 +4984,20 @@
                       "mechanisms": {
                         "type": "array",
                         "items": { "$ref": "#/$defs/HookMechanismFamily" }
+                      },
+                      "hooks": {
+                        "type": "object",
+                        "properties": {
+                          "protocol": { "$ref": "#/$defs/ConfigurableAgentId" },
+                          "events": {
+                            "type": "array",
+                            "prefixItems": [{ "$ref": "#/$defs/HookEventMapping" }],
+                            "minItems": 1,
+                            "items": { "$ref": "#/$defs/HookEventMapping" }
+                          }
+                        },
+                        "required": ["protocol", "events"],
+                        "additionalProperties": false
                       }
                     },
                     "required": [
@@ -6731,6 +7004,19 @@
                         { "type": "null" }
                       ]
                     },
+                    "hookResolution": {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": ["selected", "conditional", "ambiguous", "unsupported"]
+                        },
+                        "canWrite": { "type": "boolean" },
+                        "implementationIds": { "type": "array", "items": { "type": "string" } }
+                      },
+                      "required": ["status", "canWrite", "implementationIds"],
+                      "additionalProperties": false
+                    },
                     "hook": {
                       "type": "object",
                       "properties": {
@@ -6746,22 +7032,16 @@
                               "matcher": { "type": "string" },
                               "runtime": { "type": "string" },
                               "entrypoint": { "type": "string" },
-                              "requiredOutcomes": {
-                                "type": "array",
-                                "items": { "type": "string" }
-                              },
-                              "requiredOperations": {
-                                "type": "array",
-                                "items": { "type": "string" }
-                              }
+                              "behavior": { "$ref": "#/$defs/HookBehavior" },
+                              "native": { "$ref": "#/$defs/HookEventMapping" }
                             },
                             "required": [
                               "id",
                               "event",
                               "runtime",
                               "entrypoint",
-                              "requiredOutcomes",
-                              "requiredOperations"
+                              "behavior",
+                              "native"
                             ],
                             "additionalProperties": false
                           }
@@ -6879,6 +7159,10 @@
                                         "anyOf": [{ "type": "string" }, { "type": "null" }]
                                       },
                                       "outcome": { "type": "string", "enum": ["passed", "failed"] },
+                                      "response": {
+                                        "type": "string",
+                                        "enum": ["deny-call", "abstain", "failure", "unclassified"]
+                                      },
                                       "expectedExitCode": {
                                         "anyOf": [
                                           { "type": "number" },
@@ -6914,6 +7198,7 @@
                                       "runtime",
                                       "runtimeVersion",
                                       "outcome",
+                                      "response",
                                       "expectedExitCode",
                                       "observedExitCode",
                                       "stdoutMatches",
@@ -7675,6 +7960,19 @@
                             { "type": "null" }
                           ]
                         },
+                        "hookResolution": {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": ["selected", "conditional", "ambiguous", "unsupported"]
+                            },
+                            "canWrite": { "type": "boolean" },
+                            "implementationIds": { "type": "array", "items": { "type": "string" } }
+                          },
+                          "required": ["status", "canWrite", "implementationIds"],
+                          "additionalProperties": false
+                        },
                         "hook": {
                           "type": "object",
                           "properties": {
@@ -7690,22 +7988,16 @@
                                   "matcher": { "type": "string" },
                                   "runtime": { "type": "string" },
                                   "entrypoint": { "type": "string" },
-                                  "requiredOutcomes": {
-                                    "type": "array",
-                                    "items": { "type": "string" }
-                                  },
-                                  "requiredOperations": {
-                                    "type": "array",
-                                    "items": { "type": "string" }
-                                  }
+                                  "behavior": { "$ref": "#/$defs/HookBehavior" },
+                                  "native": { "$ref": "#/$defs/HookEventMapping" }
                                 },
                                 "required": [
                                   "id",
                                   "event",
                                   "runtime",
                                   "entrypoint",
-                                  "requiredOutcomes",
-                                  "requiredOperations"
+                                  "behavior",
+                                  "native"
                                 ],
                                 "additionalProperties": false
                               }
@@ -7838,6 +8130,15 @@
                                             "type": "string",
                                             "enum": ["passed", "failed"]
                                           },
+                                          "response": {
+                                            "type": "string",
+                                            "enum": [
+                                              "deny-call",
+                                              "abstain",
+                                              "failure",
+                                              "unclassified"
+                                            ]
+                                          },
                                           "expectedExitCode": {
                                             "anyOf": [
                                               { "type": "number" },
@@ -7873,6 +8174,7 @@
                                           "runtime",
                                           "runtimeVersion",
                                           "outcome",
+                                          "response",
                                           "expectedExitCode",
                                           "observedExitCode",
                                           "stdoutMatches",
@@ -8852,6 +9154,19 @@
                             { "type": "null" }
                           ]
                         },
+                        "hookResolution": {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": ["selected", "conditional", "ambiguous", "unsupported"]
+                            },
+                            "canWrite": { "type": "boolean" },
+                            "implementationIds": { "type": "array", "items": { "type": "string" } }
+                          },
+                          "required": ["status", "canWrite", "implementationIds"],
+                          "additionalProperties": false
+                        },
                         "hook": {
                           "type": "object",
                           "properties": {
@@ -8867,22 +9182,16 @@
                                   "matcher": { "type": "string" },
                                   "runtime": { "type": "string" },
                                   "entrypoint": { "type": "string" },
-                                  "requiredOutcomes": {
-                                    "type": "array",
-                                    "items": { "type": "string" }
-                                  },
-                                  "requiredOperations": {
-                                    "type": "array",
-                                    "items": { "type": "string" }
-                                  }
+                                  "behavior": { "$ref": "#/$defs/HookBehavior" },
+                                  "native": { "$ref": "#/$defs/HookEventMapping" }
                                 },
                                 "required": [
                                   "id",
                                   "event",
                                   "runtime",
                                   "entrypoint",
-                                  "requiredOutcomes",
-                                  "requiredOperations"
+                                  "behavior",
+                                  "native"
                                 ],
                                 "additionalProperties": false
                               }
@@ -9015,6 +9324,15 @@
                                             "type": "string",
                                             "enum": ["passed", "failed"]
                                           },
+                                          "response": {
+                                            "type": "string",
+                                            "enum": [
+                                              "deny-call",
+                                              "abstain",
+                                              "failure",
+                                              "unclassified"
+                                            ]
+                                          },
                                           "expectedExitCode": {
                                             "anyOf": [
                                               { "type": "number" },
@@ -9050,6 +9368,7 @@
                                           "runtime",
                                           "runtimeVersion",
                                           "outcome",
+                                          "response",
                                           "expectedExitCode",
                                           "observedExitCode",
                                           "stdoutMatches",
@@ -13470,89 +13789,6 @@
       "description": "Pack reference with an optional version constraint suffix.",
       "examples": ["@acme/packs/typescript", "@acme/packs/typescript@^1.0.0"]
     },
-    "ConfigurableAgentId": {
-      "type": "string",
-      "enum": [
-        "adal",
-        "fx",
-        "muse-code",
-        "mimo-code",
-        "coder-agents",
-        "aider-desk",
-        "amp",
-        "antigravity",
-        "antigravity-cli",
-        "augment",
-        "claude-code",
-        "cline",
-        "codearts-agent",
-        "codebuddy",
-        "codemaker",
-        "codestudio",
-        "codex",
-        "command-code",
-        "continue",
-        "cortex",
-        "crush",
-        "cursor",
-        "deepagents",
-        "devin",
-        "dexto",
-        "droid",
-        "firebender",
-        "forgecode",
-        "gemini-cli",
-        "github-copilot-cli",
-        "goose",
-        "grok-cli",
-        "hermes",
-        "ibm-bob",
-        "iflow-cli",
-        "junie",
-        "lingma",
-        "kilo",
-        "kimi-cli",
-        "kiro-cli",
-        "kode",
-        "mcpjam",
-        "minimax-code",
-        "mistral-vibe",
-        "mux",
-        "neovate",
-        "openclaw",
-        "opencode",
-        "openhands",
-        "ona",
-        "pi",
-        "vscode",
-        "pochi",
-        "qoder",
-        "qoder-cn",
-        "qwen-code",
-        "replit",
-        "roo",
-        "rovodev",
-        "tabnine-cli",
-        "trae-cn",
-        "trae",
-        "warp",
-        "windsurf",
-        "zencoder",
-        "zed",
-        "zenflow"
-      ],
-      "title": "Configurable Agent ID",
-      "description": "Supported coding agent identifier used in workspace settings `agents`.",
-      "examples": ["claude-code", "codex", "cursor"]
-    },
-    "VersionRange": {
-      "type": "string",
-      "minLength": 1,
-      "pattern": "^[~^<>=*xXvV0-9A-Za-z+| .-]+$",
-      "title": "Version Range",
-      "description": "A semver version range like ^1.0.0, ~2.3.0, >=1.0.0 <3.0.0, or an exact version 1.2.3. Use \"*\" to always resolve to the latest available version.",
-      "examples": ["^1.0.0", "~2.4", ">=1 <3", "1.2.3", "*"]
-    },
     "HookEvent": {
       "type": "string",
       "minLength": 1,
@@ -13633,57 +13869,13 @@
       "required": ["type", "runtime", "entrypoint"],
       "additionalProperties": false
     },
-    "HookBlockOutcome": {
-      "type": "string",
-      "enum": ["allow", "deny", "ask"],
-      "title": "Hook Block Outcome",
-      "description": "Decision outcome available to blocking hook systems."
-    },
-    "HookModifyOperation": {
-      "type": "string",
-      "enum": ["modify-input", "inject-context", "modify-output", "synthesize", "redact"],
-      "title": "Hook Modify Operation",
-      "description": "Transform operation available to modifying hook systems."
-    },
-    "HookBindingRequirements": {
-      "type": "object",
-      "properties": {
-        "outcomes": {
-          "anyOf": [
-            {
-              "type": "array",
-              "prefixItems": [{ "$ref": "#/$defs/HookBlockOutcome" }],
-              "minItems": 1,
-              "items": { "$ref": "#/$defs/HookBlockOutcome" },
-              "uniqueItems": true
-            },
-            { "type": "null" }
-          ]
-        },
-        "operations": {
-          "anyOf": [
-            {
-              "type": "array",
-              "prefixItems": [{ "$ref": "#/$defs/HookModifyOperation" }],
-              "minItems": 1,
-              "items": { "$ref": "#/$defs/HookModifyOperation" },
-              "uniqueItems": true
-            },
-            { "type": "null" }
-          ]
-        }
-      },
-      "additionalProperties": false,
-      "description": "Every declared outcome and operation must be supported by this native event. Omit for observation only."
-    },
     "HookBinding": {
       "type": "object",
       "properties": {
         "id": { "type": "string", "minLength": 1, "pattern": "^[a-z][a-z0-9-]*$", "maxLength": 80 },
         "event": { "$ref": "#/$defs/HookEvent" },
         "matcher": { "anyOf": [{ "type": "string", "minLength": 1 }, { "type": "null" }] },
-        "handler": { "$ref": "#/$defs/HookCommandHandler" },
-        "requires": { "anyOf": [{ "$ref": "#/$defs/HookBindingRequirements" }, { "type": "null" }] }
+        "handler": { "$ref": "#/$defs/HookCommandHandler" }
       },
       "required": ["id", "event", "handler"],
       "additionalProperties": false
@@ -13699,7 +13891,17 @@
               "type": "object",
               "properties": {
                 "hostVersion": {
-                  "anyOf": [{ "$ref": "#/$defs/VersionRange" }, { "type": "null" }]
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "^[~^<>=*xXvV0-9A-Za-z+| .-]+$",
+                      "title": "Version Range",
+                      "description": "A semver version range like ^1.0.0, ~2.3.0, >=1.0.0 <3.0.0, or an exact version 1.2.3. Use \"*\" to always resolve to the latest available version.",
+                      "examples": ["^1.0.0", "~2.4", ">=1 <3", "1.2.3", "*"]
+                    },
+                    { "type": "null" }
+                  ]
                 },
                 "profiles": {
                   "anyOf": [
@@ -13844,6 +14046,7 @@
         "expect": {
           "type": "object",
           "properties": {
+            "response": { "type": "string", "enum": ["deny-call", "abstain", "failure"] },
             "exitCode": { "type": "integer", "minimum": 0, "maximum": 255 },
             "stdout": { "anyOf": [{ "$ref": "#/$defs/HookPackagePath" }, { "type": "null" }] },
             "stderr": { "anyOf": [{ "$ref": "#/$defs/HookPackagePath" }, { "type": "null" }] }
@@ -13978,12 +14181,24 @@
         "type": { "type": "string", "enum": ["hook"] },
         "name": { "$ref": "#/$defs/ExtensionName" },
         "title": { "anyOf": [{ "type": "string", "minLength": 1 }, { "type": "null" }] },
+        "bindings": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9-]*$",
+            "maxLength": 80
+          },
+          "additionalProperties": { "$ref": "#/$defs/HookBehavior" },
+          "minProperties": 1
+        },
         "implementations": {
           "type": "array",
           "prefixItems": [{ "$ref": "#/$defs/HookImplementation" }],
           "minItems": 1,
           "items": { "$ref": "#/$defs/HookImplementation" }
         },
+        "reviewRequired": { "type": "boolean", "enum": [true] },
         "configuration": {
           "anyOf": [
             {
@@ -14016,7 +14231,7 @@
           ]
         }
       },
-      "required": ["owner", "version", "type", "name", "implementations"],
+      "required": ["owner", "version", "type", "name", "bindings", "implementations"],
       "additionalProperties": false
     },
     "payload.registry-view": {

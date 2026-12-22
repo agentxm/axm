@@ -266,7 +266,7 @@ const SubagentsLockMapSchema = Schema.Record(
  *
  * @experimental This API is unstable and may change without notice.
  */
-export const McpServerLockEntrySchema = makeSourceLockUnion(Schema.optional(HandleSchema), {});
+export const McpServerLockEntrySchema = makeSourceLockUnion(HandleSchema, {});
 
 /**
  * Inferred type for McpServerLockEntry schema.
@@ -587,13 +587,7 @@ export type Lockfile = Schema.Schema.Type<typeof LockfileViewSchema>;
 // Stored document (axm.lock)
 // =============================================================================
 
-const SourceFormatSchema = Schema.Literals([
-  "native",
-  "agent-plugins",
-  "claude",
-  "codex",
-  "cursor",
-]);
+const SourceFormatSchema = Schema.Literals(["native", "claude", "codex", "cursor"]);
 type SourceFormat = typeof SourceFormatSchema.Type;
 
 const StoredRegistrySourceSchema = Schema.Struct({ registry: RegistryEndpointFromString });
@@ -711,7 +705,7 @@ const StoredPackageSchema = Schema.Union([
 type StoredPackage = typeof StoredPackageSchema.Type;
 
 const StoredComponentSchema = Schema.Struct({
-  format: Schema.Literals(["agent-plugins", "claude", "codex", "cursor"]),
+  format: Schema.Literals(["claude", "codex", "cursor"]),
   root: Schema.String,
   path: Schema.String,
   manifest: Schema.optionalKey(Schema.String),
@@ -719,10 +713,13 @@ const StoredComponentSchema = Schema.Struct({
 });
 
 /** One selected extension: the package it is retained in and its declared identity. */
-const StoredBindingSchema = Schema.Struct({
+const StoredPackageBindingSchema = Schema.Struct({
   package: Schema.NonEmptyString,
   name: Schema.NonEmptyString,
   spec: Schema.optionalKey(SourceRefSchema),
+});
+const StoredBindingSchema = Schema.Struct({
+  ...StoredPackageBindingSchema.fields,
   component: Schema.optionalKey(StoredComponentSchema),
 });
 type StoredBinding = typeof StoredBindingSchema.Type;
@@ -751,7 +748,7 @@ export const StoredLockfileSchema = Schema.Struct({
   }),
   package: Schema.optionalKey(Schema.Array(StoredPackageSchema)),
   skills: Schema.optionalKey(StoredBindingsSchema),
-  mcp: Schema.optionalKey(Schema.Array(StoredBindingSchema)),
+  mcp: Schema.optionalKey(Schema.Array(StoredPackageBindingSchema)),
   subagents: Schema.optionalKey(StoredBindingsSchema),
   rules: Schema.optionalKey(StoredBindingsSchema),
   hooks: Schema.optionalKey(StoredBindingsSchema),
@@ -1029,7 +1026,7 @@ const normalizeLockfile = (view: Lockfile) =>
     const mcpRows = mcp.sort((left, right) => compareCodePoints(mcpKey(left), mcpKey(right)));
     if (new Set(mcpRows.map(mcpKey)).size !== mcpRows.length)
       return yield* Effect.fail(
-        invalidStoredLock("Two accepted MCP resolutions select one package component"),
+        invalidStoredLock("Two accepted MCP resolutions select the same extension"),
       );
     const projections = normalizeProjections(view.projections);
     return {
@@ -1204,6 +1201,8 @@ const expandBinding = (
       ...pack,
     };
     if (table.view !== "mcpServers") return { entry };
+    if (identity.owner === undefined)
+      return yield* Effect.fail(invalidStoredLock("An MCP extension requires an owner"));
     const row =
       "registry" in source
         ? { type: "registry" as const, url: source.registry }
@@ -1212,7 +1211,13 @@ const expandBinding = (
           : "http" in source
             ? { type: "http" as const, url: source.http, path: selectedPath }
             : { type: "path" as const, path: selectedPath };
-    return { entry, mcpKey: McpSourceKey.fromLockEntry({ source: row, identity }) };
+    return {
+      entry,
+      mcpKey: McpSourceKey.fromLockEntry({
+        source: row,
+        identity: { owner: identity.owner, name: identity.name },
+      }),
+    };
   });
 
 const storedBindingsOf = (
@@ -1258,7 +1263,7 @@ const expandLockfile = (stored: StoredLockfile) =>
         if (key === undefined) continue;
         if (entries.has(key))
           return yield* Effect.fail(
-            invalidStoredLock("Two accepted MCP resolutions select one package component"),
+            invalidStoredLock("Two accepted MCP resolutions select the same extension"),
           );
         entries.set(key, expanded.entry);
       }

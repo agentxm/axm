@@ -58,7 +58,10 @@ import type {
 import type { CapturedManifest } from "../workspace-state/index.js";
 import type { NativeLocationOutcome } from "../locations/index.js";
 import type { HookExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/hook";
-import type { HookManifest } from "@agentxm/extension-model/unstable/hooks/manifest-schema";
+import type {
+  HookConfigurationValues,
+  HookManifest,
+} from "@agentxm/extension-model/unstable/hooks/manifest-schema";
 import type { KnowledgeExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/knowledge";
 import type { McpServerExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/mcp-server";
 import type { PackRef } from "@agentxm/extension-model/unstable/extensions/refs/pack";
@@ -536,6 +539,8 @@ export interface HookManagerService
     ref: HookExtensionRef,
     state: "projected" | "current",
     options?: {
+      /** Proposed consumer values before the install writes the workspace declaration. */
+      readonly configuration?: HookConfigurationValues;
       /** Observations of accepted packages the caller's preparation made in this same call. */
       readonly acceptedContent?: ReadonlyArray<AcceptedContentObservation>;
       /**

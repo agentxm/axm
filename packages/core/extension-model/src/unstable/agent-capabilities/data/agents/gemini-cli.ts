@@ -1,3 +1,11 @@
+import {
+  reviewedHooks,
+  regex,
+  nativeEvent,
+  beforeTool,
+  afterTool,
+  sessionStart,
+} from "../hook-events.js";
 import type { Agent } from "../../schema.js";
 
 export const geminiCliAgent = {
@@ -297,16 +305,10 @@ export const geminiCliAgent = {
         vendorStatus: {
           state: "active",
         },
-        notes:
-          "Gemini CLI hooks run command hooks from settings files and use JSON on stdin/stdout. Native Gemini CLI exposes additional events such as SessionEnd, BeforeModel, AfterModel, BeforeToolSelection, and Notification; this catalog maps the subset covered by AXM's canonical hook event registry.",
         docs: [],
-        sources: [
-          "https://github.com/google-gemini/gemini-cli/blob/main/docs/hooks/index.md",
-          "https://github.com/google-gemini/gemini-cli/blob/main/docs/hooks/reference.md",
-          "https://github.com/google-gemini/gemini-cli/blob/main/docs/reference/configuration.md",
-        ],
         scopes: ["user", "project"],
-        mechanism: ["command-stdin"],
+        notes:
+          "Gemini CLI runs synchronous commands. Its model, planning and response events have distinct boundaries.",
         locations: [
           {
             id: "user",
@@ -345,201 +347,6 @@ export const geminiCliAgent = {
             gitignored: false,
           },
         ],
-        events: [
-          {
-            nativeName: "SessionStart",
-            canonical: "session.start",
-            matcher: {
-              kind: "regex",
-              example: "startup|resume|clear",
-              notes:
-                "Gemini CLI lifecycle matchers are exact strings; AXM serializes raw matcher text.",
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-              {
-                kind: "modify",
-                operations: ["inject-context"],
-              },
-            ],
-            sources: [
-              "https://github.com/google-gemini/gemini-cli/blob/main/docs/hooks/reference.md",
-            ],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "BeforeAgent",
-            canonical: "prompt.submit",
-            matcher: {
-              kind: "none-imperative",
-              example: null,
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-              {
-                kind: "block",
-                outcomes: ["allow", "deny"],
-              },
-              {
-                kind: "modify",
-                operations: ["inject-context"],
-              },
-            ],
-            sources: [
-              "https://github.com/google-gemini/gemini-cli/blob/main/docs/hooks/reference.md",
-            ],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "AfterAgent",
-            canonical: "turn.end",
-            matcher: {
-              kind: "none-imperative",
-              example: null,
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-              {
-                kind: "block",
-                outcomes: ["allow", "deny"],
-              },
-              {
-                kind: "modify",
-                operations: ["inject-context"],
-              },
-            ],
-            sources: [
-              "https://github.com/google-gemini/gemini-cli/blob/main/docs/hooks/reference.md",
-            ],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "BeforeTool",
-            canonical: "tool.pre",
-            matcher: {
-              kind: "regex",
-              example: "write_file|replace",
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-              {
-                kind: "block",
-                outcomes: ["allow", "deny"],
-              },
-              {
-                kind: "modify",
-                operations: ["modify-input"],
-              },
-            ],
-            sources: [
-              "https://github.com/google-gemini/gemini-cli/blob/main/docs/hooks/reference.md",
-            ],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "AfterTool",
-            canonical: "tool.post",
-            matcher: {
-              kind: "regex",
-              example: "write_file|replace",
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-              {
-                kind: "block",
-                outcomes: ["allow", "deny"],
-              },
-              {
-                kind: "modify",
-                operations: ["inject-context"],
-              },
-            ],
-            sources: [
-              "https://github.com/google-gemini/gemini-cli/blob/main/docs/hooks/reference.md",
-            ],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "PreCompress",
-            canonical: "compaction.pre",
-            matcher: {
-              kind: "none-imperative",
-              example: null,
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-            ],
-            sources: ["https://github.com/google-gemini/gemini-cli/blob/main/docs/hooks/index.md"],
-            lastVerified: "2026-08-05",
-          },
-        ],
-        tools: [
-          {
-            nativeName: "read_file",
-            canonical: "file.read",
-            sources: [
-              "https://github.com/google-gemini/gemini-cli/blob/main/docs/reference/tools.md",
-            ],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "read_many_files",
-            canonical: "file.read",
-            sources: [
-              "https://github.com/google-gemini/gemini-cli/blob/main/docs/reference/tools.md",
-            ],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "write_file",
-            canonical: "file.write",
-            sources: [
-              "https://github.com/google-gemini/gemini-cli/blob/main/docs/reference/tools.md",
-            ],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "replace",
-            canonical: "file.edit",
-            sources: [
-              "https://github.com/google-gemini/gemini-cli/blob/main/docs/reference/tools.md",
-            ],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "run_shell_command",
-            canonical: "shell.exec",
-            sources: [
-              "https://github.com/google-gemini/gemini-cli/blob/main/docs/reference/tools.md",
-            ],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "web_fetch",
-            canonical: "web.fetch",
-            sources: [
-              "https://github.com/google-gemini/gemini-cli/blob/main/docs/reference/tools.md",
-            ],
-            lastVerified: "2026-08-05",
-          },
-        ],
         entryDialect: {
           serializer: "command-stdin",
           matcherKind: "regex",
@@ -547,6 +354,93 @@ export const geminiCliAgent = {
           timeoutSerialization: "milliseconds",
           commandNameSerialization: "manifest",
         },
+        ...reviewedHooks({
+          reviewedAt: "2026-12-21",
+          protocol: "gemini-cli",
+          sources: [
+            "https://geminicli.com/docs/hooks/reference/",
+            "https://github.com/google-gemini/gemini-cli/blob/153967b395520a79fb9c1839eaa47c0fb73764c0/packages/core/src/hooks/hookAggregator.ts",
+            "https://github.com/google-gemini/gemini-cli/blob/153967b395520a79fb9c1839eaa47c0fb73764c0/packages/core/src/hooks/hookRunner.ts",
+            "https://github.com/google-gemini/gemini-cli/blob/153967b395520a79fb9c1839eaa47c0fb73764c0/packages/core/src/hooks/types.ts",
+          ],
+          mechanism: ["command-stdin"],
+          conditions: ["Commands receive native JSON on standard input."],
+          limitations: [
+            "Tool filters accept regular expressions. Lifecycle matchers compare exact values.",
+          ],
+          tools: {
+            read_file: "file.read",
+            read_many_files: "file.read",
+            write_file: "file.modify",
+            replace: "file.modify",
+            run_shell_command: "shell",
+            web_fetch: "web.fetch",
+            google_web_search: "web.search",
+          },
+          events: [
+            beforeTool("BeforeTool", {
+              input: ["tool_name", "tool_input", "mcp_context", "original_request_name"],
+              matcher: regex("run_shell_command|write_file"),
+              effects: ["deny-call", "rewrite-input", "stop-agent"],
+              output:
+                "decision deny or exit 2 blocks a call. hookSpecificOutput.tool_input rewrites arguments. continue false ends the turn.",
+              precedence: "A blocking decision wins. Argument changes merge in host order.",
+              failure: { timeout: "proceed", abnormalTermination: "proceed" },
+            }),
+            afterTool("AfterTool", {
+              input: [
+                "tool_name",
+                "tool_input",
+                "tool_response",
+                "mcp_context",
+                "original_request_name",
+              ],
+              matcher: regex("run_shell_command"),
+              effects: ["add-context", "replace-result", "stop-agent"],
+              output:
+                "hookSpecificOutput.additionalContext appends context. Denial hides the result and supplies feedback.",
+              limitations: ["The original action already ran."],
+            }),
+            nativeEvent("BeforeAgent", "Before planning on submitted input", {
+              input: ["prompt"],
+              effects: ["add-context", "deny-request"],
+              output:
+                "additionalContext augments the prompt. Denial or exit 2 aborts the turn and erases the prompt.",
+              limitations: ["Follow-up and retry prompts are not proven external submissions."],
+            }),
+            nativeEvent("AfterAgent", "After the final response", {
+              frequency: "Once per completed turn",
+              input: ["prompt", "prompt_response", "stop_hook_active"],
+              effects: ["retry-response"],
+              output: "Deny or exit 2 rejects the response and retries with feedback.",
+            }),
+            nativeEvent("BeforeModel", "Before sending a model request", {
+              input: ["llm_request"],
+              effects: ["stop-agent"],
+              output: "Exit 2 skips the model call and ends the turn.",
+            }),
+            nativeEvent("AfterModel", "On model output", {
+              frequency: "Per response chunk",
+              input: ["llm_response"],
+              effects: ["block-response"],
+              output: "Exit 2 aborts the turn and discards model output.",
+            }),
+            nativeEvent("BeforeToolSelection", "Before the model selects tools", {
+              input: ["llm_request"],
+            }),
+            sessionStart("Startup, resume or clear", {
+              matcher: { kind: "literal-list", example: "startup", notes: "Exact start source." },
+              effects: ["add-context"],
+              output: "Return additionalContext or plain text. Flow control is ignored.",
+            }),
+            nativeEvent("SessionEnd", "When a session ends", {
+              matcher: { kind: "literal-list", example: "exit", notes: "Exact reason." },
+              limitations: ["Best effort. The CLI does not wait."],
+            }),
+            nativeEvent("Notification", "When permission is requested"),
+            nativeEvent("PreCompress", "Before context compression"),
+          ],
+        }),
       },
       axm: {
         status: "supported",

@@ -108,6 +108,9 @@ it.effect(
         type: "hook",
         version: "1.0.0",
         description: "Audit tool calls.",
+        bindings: {
+          audit: { event: "native", effects: [], coverage: "matched", onFailure: "host" },
+        },
         implementations: [
           ["claude-code", "PreToolUse"],
           ["gemini-cli", "BeforeTool"],

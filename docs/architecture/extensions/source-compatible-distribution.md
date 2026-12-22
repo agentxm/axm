@@ -112,7 +112,6 @@ or a Pack that depends on it, still reaches it.
 
 An explicitly selected package uses its declared format:
 
-- Agent Plugins 1.0 discovers immediate `skills/` children and root `mcp.json`.
 - Claude manifests and marketplace entries retain their distinct default and
   additional-path semantics.
 - Codex portable packages and compatibility manifests retain their package
@@ -124,8 +123,7 @@ Conventions identify input locations independently of native activation support.
 An already-installed dependency directory can be inspected without implementing
 another package manager's dependency solver.
 
-The [Agent Skills format](https://agentskills.io/specification),
-[Agent Plugins format](https://agent-plugins.org/specification), and
+The [Agent Skills format](https://agentskills.io/specification) and
 [Claude manifest reference](https://code.claude.com/docs/en/plugins-reference)
 own their external semantics. The
 [well-known discovery proposal](https://github.com/cloudflare/agent-skills-discovery-rfc)
@@ -150,21 +148,16 @@ major-host integration. Preserved unknown extensions are not advertised as
 active capabilities. Repository-maintenance instruction files are fetched only
 as content; their presence does not promote them into consumer instructions.
 
-Portable Agent Plugins MCP activation supports explicitly declared HTTP and
-SSE connections from local and Git packages. The selected configuration name is
-stored separately from the local alias and accepted package identity. Several
-connections can share one immutable package snapshot without inventing a
-publisher or semantic version. Update advances that shared source; restore and
-reinstall retain the accepted content; removal releases it after its last route.
+A generic `plugin.json` cannot expand a standalone skill's package boundary.
+Resources must fit within the selected skill or a supported vendor layout.
+Root `hooks.json` files and foreign `mcp.json` configurations confer no
+authority to register handlers or servers. A broad source walk recognizes an
+MCP package only after validating its AXM extension manifest. An explicit
+MCP selection surfaces validation errors.
 
-The adapter preserves explicit transport and literal URL/header semantics, and
-checks native output through the [declaration authority](../workspace/managed-file-ownership.md#native-declaration-authority)
-and readback boundary.
-Portable stdio working-directory and plugin-variable semantics, vendor MCP
-manifest loaders, and unknown plugin runtime components remain unsupported.
-Their files can be retained without activation. CLI evidence for Claude Code,
-Codex, and Cursor establishes configuration lifecycle behavior, not execution of
-every remote server or conformance to an entire plugin specification.
+Unsupported lock formats stop resolution before mutation. Existing native
+registrations may still run. Inspect and withdraw them through the host or
+the version of AXM that installed them before replacing a retired source.
 
 AXM does not infer dependency installation by reading prose. Package selection
 retains explicit grouping and context; the user selects the offered activation

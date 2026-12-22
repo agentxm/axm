@@ -161,6 +161,9 @@ describe("Adding a coding agent", () => {
               name: "review-guard",
               version: "1.0.0",
               description: "The review-guard hook.",
+              bindings: {
+                audit: { event: "native", effects: [], coverage: "matched", onFailure: "host" },
+              },
               implementations: ["claude-code", "codex"].map((protocol) => ({
                 id: protocol,
                 protocol,

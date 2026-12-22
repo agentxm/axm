@@ -334,7 +334,6 @@ const makeDesiredStateWriter = (
     { settings, graph, sourceFor }: DeclareInputs,
     {
       name,
-      nativeComponent,
       resolutionKey,
       lockEntry,
       versionRange,
@@ -356,7 +355,6 @@ const makeDesiredStateWriter = (
         current,
         settingsEntries["mcp-server"].set(current, name, {
           kind: "sourced" as const,
-          ...(nativeComponent === undefined ? {} : { nativeComponent }),
           source: yield* sourceFor("mcp-server", lockEntry, versionRange),
           enabled: enabled ?? existing?.enabled ?? true,
           ...(selected === undefined ? {} : { distribution: selected }),

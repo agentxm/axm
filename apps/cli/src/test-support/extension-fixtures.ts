@@ -69,6 +69,7 @@ export const writeLocalHookPackage = (
     name: fixture.name,
     version: fixture.version ?? "1.0.0",
     description,
+    bindings: { audit: { event: "native", effects: [], coverage: "matched", onFailure: "host" } },
     implementations: ["claude-code", "codex"].map((protocol) => ({
       id: protocol,
       protocol,

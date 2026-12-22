@@ -198,6 +198,9 @@ describe("new intent and precise withdrawal across CLI processes", () => {
             version: "1.0.0",
             ...(kind === "hook"
               ? {
+                  bindings: {
+                    start: { event: "native", effects: [], coverage: "matched", onFailure: "host" },
+                  },
                   implementations: [
                     {
                       id: "claude",

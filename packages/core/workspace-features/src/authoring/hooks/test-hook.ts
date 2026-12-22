@@ -38,6 +38,7 @@ import {
   WorkspaceLocation,
   withLiveWorkspaceObservations,
 } from "@agentxm/workspace-kernel/workspace-state";
+import { fixtureResponse } from "./fixture-response.js";
 import { authoringRefused } from "../errors.js";
 
 /** Limits apply independently to stdin, expected files, and each output stream. */
@@ -201,10 +202,20 @@ const executeFixtures = Effect.fnUntraced(function* (request: HookTestRequest) {
       }).pipe(Effect.withSpan("Hook.selectFixtureInput"));
     const input = yield* fixtureText(fixture.input);
     // Fixtures describe native JSON requests; reject invalid JSON before launching executable code.
-    yield* Effect.try({
-      try: () => JSON.parse(input),
+    const requestBody: unknown = yield* Effect.try({
+      try: (): unknown => JSON.parse(input),
       catch: () => failed(`Fixture ${fixture.id} is not valid native JSON`),
     });
+    if (
+      fixture.expect.response !== undefined &&
+      (typeof requestBody !== "object" ||
+        requestBody === null ||
+        !("hook_event_name" in requestBody) ||
+        requestBody.hook_event_name !== binding.event)
+    )
+      return yield* failed(
+        `Fixture ${fixture.id} must provide a matching native hook_event_name for a response assertion`,
+      );
     const expectedOut =
       fixture.expect.stdout === undefined ? undefined : yield* fixtureText(fixture.expect.stdout);
     const expectedErr =
@@ -264,7 +275,9 @@ const executeFixtures = Effect.fnUntraced(function* (request: HookTestRequest) {
       observation === undefined || expectedErr === undefined
         ? null
         : observation.stderr === expectedErr;
+    const response = fixtureResponse(implementation.protocol, binding.event, observation);
     const passed =
+      (fixture.expect.response === undefined || fixture.expect.response === response) &&
       observation?.exitCode === fixture.expect.exitCode &&
       stdoutMatches !== false &&
       stderrMatches !== false;
@@ -276,6 +289,7 @@ const executeFixtures = Effect.fnUntraced(function* (request: HookTestRequest) {
       runtime,
       runtimeVersion: null,
       outcome: passed ? "passed" : "failed",
+      response,
       expectedExitCode: fixture.expect.exitCode,
       observedExitCode: observation?.exitCode ?? null,
       stdoutMatches,
@@ -284,7 +298,7 @@ const executeFixtures = Effect.fnUntraced(function* (request: HookTestRequest) {
         ? invocation.failure
         : passed
           ? "Expected exit and declared output matched"
-          : "Exit or declared output differed; raw output is omitted to protect consumer secrets",
+          : "Exit or declared output differed. Response assertions require a recognized native result. Raw output is omitted to protect consumer secrets",
     });
   }
   const afterHash = yield* computePackageContentHash(root).pipe(

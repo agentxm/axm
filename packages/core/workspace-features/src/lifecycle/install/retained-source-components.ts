@@ -33,11 +33,7 @@ import {
   retainedPackageBindings,
   retainedPackageKeyForRef,
 } from "@agentxm/workspace-kernel/workspace-state";
-import {
-  SourceHostProviders,
-  pluginMcpPackageName,
-  bindHttpPackageRef,
-} from "@agentxm/workspace-kernel/sources";
+import { SourceHostProviders, bindHttpPackageRef } from "@agentxm/workspace-kernel/sources";
 import { installRefused } from "@agentxm/workspace-kernel/operations";
 import { sourceResolutionRefused } from "@agentxm/workspace-kernel/reconciliation";
 import { matchesInstallSelector } from "./selection.js";
@@ -131,15 +127,6 @@ const findRetainedGitComponents = (source: GitSource, type: ExtensionType) =>
             ...(ref.distribution === undefined
               ? {}
               : { distribution: { ...ref.distribution, packageRoot: root } }),
-            ...(ref.type === "mcp-server" && ref.nativeComponent !== undefined
-              ? {
-                  name: pluginMcpPackageName({
-                    type: "git",
-                    url: entry.source.url,
-                    packageRoot: root,
-                  }),
-                }
-              : {}),
           });
         }
         continue;
@@ -276,18 +263,6 @@ export const findRetainedSourceComponents = (source: Source, type: ExtensionType
             ...ref,
             source,
             sourcePath,
-            ...(ref.type === "mcp-server" && ref.nativeComponent !== undefined
-              ? {
-                  name: pluginMcpPackageName({
-                    type: "local",
-                    path: path.resolve(location.baseDir, packageRoot),
-                  }),
-                  source: {
-                    type: "local" as const,
-                    path: path.resolve(location.baseDir, packageRoot),
-                  },
-                }
-              : {}),
             sourceRelativePath:
               path
                 .relative(
@@ -299,7 +274,6 @@ export const findRetainedSourceComponents = (source: Source, type: ExtensionType
             ...(distribution === undefined ? {} : { distribution }),
           });
         else if (entry.source.type === "http" && "format" in entry.resolved) {
-          if (ref.type === "mcp-server" && ref.owner === undefined) continue;
           const acceptedSource = {
             ...source,
             ...(entry.source.entry === undefined ? {} : { entry: entry.source.entry }),

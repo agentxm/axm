@@ -82,6 +82,9 @@ export const hookScaffold = (args: {
     name: decodeExtensionNameSync(args.name),
     version: INITIAL_EXTENSION_VERSION,
     ...(args.description === undefined ? {} : { description: args.description }),
+    bindings: {
+      [binding]: { event: "native", effects: [], coverage: "matched", onFailure: "host" },
+    },
     implementations: [
       {
         id: implementation,

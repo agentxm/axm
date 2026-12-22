@@ -116,21 +116,9 @@ export const bindHttpPackageRef = (
       skill: ref.skill,
       ...(ref.owner === undefined ? {} : { owner: ref.owner }),
     };
-  // Native plugin MCP components have a different package contract from manifest-backed MCPs.
-  if (ref.type === "mcp-server")
-    return {
-      ...common,
-      type: "mcp-server",
-      server: ref.server,
-      ...(ref.owner === undefined ? {} : { owner: ref.owner }),
-    };
   if (ref.type === "pack") {
     const members = ref.sourceMembers.flatMap((member) => {
-      if (
-        member.refType !== "local" ||
-        (member.type === "mcp-server" && member.owner === undefined)
-      )
-        return [];
+      if (member.refType !== "local") return [];
       const converted = bindHttpPackageRef(member, source, snapshot, sourceRoot);
       return converted.type === "pack" ? [] : [converted];
     });
@@ -145,6 +133,8 @@ export const bindHttpPackageRef = (
   }
   const owned = { ...common, owner: ref.owner };
   switch (ref.type) {
+    case "mcp-server":
+      return { ...owned, type: ref.type, server: ref.server };
     case "knowledge":
       return { ...owned, type: ref.type, knowledge: ref.knowledge };
     case "hook":
@@ -321,7 +311,6 @@ export const findHttpSource = (
       );
       for (const candidate of candidates) {
         if (candidate.refType !== "local") continue;
-        if (candidate.type === "mcp-server" && candidate.owner === undefined) continue;
         const sourcePath = candidate.sourceRelativePath ?? ".";
         if (
           source.kind !== "index" &&

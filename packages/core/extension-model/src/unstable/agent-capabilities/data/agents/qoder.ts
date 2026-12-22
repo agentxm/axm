@@ -1,3 +1,14 @@
+import {
+  reviewedHooks,
+  regex,
+  nativeEvent,
+  beforeTool,
+  afterTool,
+  sessionStart,
+  promptSubmit,
+  permissionRequest,
+  stop,
+} from "../hook-events.js";
 import type { Agent } from "../../schema.js";
 export const qoderAgent = {
   id: "qoder",
@@ -197,12 +208,10 @@ export const qoderAgent = {
       native: {
         availability: { via: "native" },
         vendorStatus: { state: "active" },
-        notes:
-          "Qoder CLI hooks run command hooks from settings files and use JSON on stdin/stdout. Native Qoder exposes additional events such as SessionEnd, PostToolUseFailure, SubagentStart, Notification, and PermissionRequest; this catalog maps the subset covered by AXM's canonical hook event registry.",
         docs: [],
-        sources: ["https://docs.qoder.com/en/cli/hooks"],
         scopes: ["user", "project"],
-        mechanism: ["command-stdin"],
+        notes:
+          "Qoder CLI command handlers can run synchronously or in the background. Only synchronous handlers participate in decisions.",
         locations: [
           {
             id: "user",
@@ -259,99 +268,6 @@ export const qoderAgent = {
             gitignored: true,
           },
         ],
-        events: [
-          {
-            nativeName: "SessionStart",
-            canonical: "session.start",
-            matcher: {
-              kind: "regex",
-              example: "startup|resume|compact",
-              notes: "Qoder matcher values can be exact strings, pipe-separated values, or regex.",
-            },
-            decision: [{ kind: "observe" }],
-            sources: ["https://docs.qoder.com/en/cli/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "UserPromptSubmit",
-            canonical: "prompt.submit",
-            matcher: { kind: "none-imperative", example: null, notes: null },
-            decision: [{ kind: "observe" }],
-            sources: ["https://docs.qoder.com/en/cli/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "PreToolUse",
-            canonical: "tool.pre",
-            matcher: { kind: "regex", example: "Write|Edit|Bash", notes: null },
-            decision: [{ kind: "observe" }, { kind: "block", outcomes: ["allow", "deny", "ask"] }],
-            sources: ["https://docs.qoder.com/en/cli/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "PostToolUse",
-            canonical: "tool.post",
-            matcher: { kind: "regex", example: "Write|Edit|Bash", notes: null },
-            decision: [{ kind: "observe" }],
-            sources: ["https://docs.qoder.com/en/cli/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "Stop",
-            canonical: "turn.end",
-            matcher: { kind: "none-imperative", example: null, notes: null },
-            decision: [{ kind: "observe" }, { kind: "block", outcomes: ["allow", "deny"] }],
-            sources: ["https://docs.qoder.com/en/cli/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "SubagentStop",
-            canonical: "subagent.stop",
-            matcher: {
-              kind: "regex",
-              example: "task",
-              notes: "Matcher targets the agent type name.",
-            },
-            decision: [{ kind: "observe" }, { kind: "block", outcomes: ["allow", "deny"] }],
-            sources: ["https://docs.qoder.com/en/cli/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "PreCompact",
-            canonical: "compaction.pre",
-            matcher: { kind: "regex", example: "manual|auto", notes: null },
-            decision: [{ kind: "observe" }],
-            sources: ["https://docs.qoder.com/en/cli/hooks"],
-            lastVerified: "2026-08-05",
-          },
-        ],
-        tools: [
-          {
-            nativeName: "Read",
-            canonical: "file.read",
-            sources: ["https://docs.qoder.com/en/cli/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "Write",
-            canonical: "file.write",
-            sources: ["https://docs.qoder.com/en/cli/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "Edit",
-            canonical: "file.edit",
-            sources: ["https://docs.qoder.com/en/cli/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "Bash",
-            canonical: "shell.exec",
-            sources: ["https://docs.qoder.com/en/cli/hooks"],
-            lastVerified: "2026-08-05",
-          },
-        ],
-
         entryDialect: {
           serializer: "command-stdin",
           matcherKind: "regex",
@@ -359,6 +275,116 @@ export const qoderAgent = {
           timeoutSerialization: "seconds",
           commandNameSerialization: "omit",
         },
+        ...reviewedHooks({
+          reviewedAt: "2026-12-21",
+          protocol: "qoder",
+          sources: ["https://docs.qoder.com/cli/hooks"],
+          mechanism: ["command-stdin", "http", "prompt", "agent"],
+          conditions: ["Synchronous settings handlers."],
+          limitations: [
+            "Parallel execution is the default. A sequential group changes scheduling for all matching synchronous hooks.",
+          ],
+          tools: { Bash: "shell", Write: "file.modify", Edit: "file.modify", Read: "file.read" },
+          events: [
+            beforeTool("PreToolUse", {
+              matcher: regex("Bash|Write"),
+              effects: [
+                "deny-call",
+                "grant-approval",
+                "ask-approval",
+                "rewrite-input",
+                "add-context",
+              ],
+              output:
+                "permissionDecision sets the disposition. updatedInput replaces the arguments and undergoes validation.",
+              precedence: "Deny wins over ask, then allow.",
+              failure: { abnormalTermination: "proceed" },
+            }),
+            beforeTool("PreToolUse", {
+              mechanism: "http",
+              matcher: regex("Bash|Write"),
+              effects: ["deny-call"],
+              output:
+                "A successful HTTP response with hookSpecificOutput.permissionDecision deny blocks dispatch.",
+              precedence: "Deny wins over ask, then allow.",
+              limitations: ["A transport failure does not itself deny the call."],
+            }),
+            afterTool("PostToolUse", {
+              matcher: regex("Bash|Write"),
+              coverage: "partial",
+              effects: ["add-context", "replace-result"],
+              output: "updatedToolOutput replaces the result. additionalContext adds feedback.",
+              precedence: "updatedToolOutput takes priority over updatedMCPToolOutput.",
+              limitations: ["Only successful calls."],
+            }),
+            nativeEvent("PostToolUseFailure", "After a failed call", {
+              matcher: regex("Bash"),
+              input: ["tool_name", "error"],
+              effects: ["add-context"],
+              output: "additionalContext provides troubleshooting guidance.",
+            }),
+            permissionRequest({
+              matcher: regex("Bash"),
+              effects: ["grant-approval", "deny-approval", "rewrite-input"],
+              output:
+                "decision.behavior sets the disposition. updatedInput replaces the arguments.",
+            }),
+            nativeEvent("PermissionDenied", "After automatic permission denial", {
+              matcher: regex("Bash"),
+            }),
+            promptSubmit({
+              effects: ["add-context", "deny-request"],
+              output: "Exit 2 rejects the prompt. additionalContext supplements the message.",
+            }),
+            sessionStart("Startup, resume, clear, compact or new conversation", {
+              matcher: regex("startup"),
+              effects: ["add-context"],
+              output: "additionalContext supplies session context.",
+            }),
+            nativeEvent("SessionEnd", "Session ends", { matcher: regex("logout") }),
+            nativeEvent("QueryEnd", "After a main conversation request", {
+              participants: "root",
+              input: ["reason"],
+              limitations: ["Includes interruption and failure. Wait time is bounded by the host."],
+            }),
+            stop({
+              participants: "root",
+              effects: ["request-continuation"],
+              output: "Exit 2 with a reason requests continuation.",
+            }),
+            nativeEvent("StopFailure", "Agent stops with an error"),
+            nativeEvent("SubagentStart", "Subagent starts", {
+              matcher: regex("explore"),
+              participants: "subagent",
+              effects: ["add-context"],
+              output: "additionalContext supplies task context.",
+            }),
+            nativeEvent("SubagentStop", "Subagent completes", {
+              matcher: regex("explore"),
+              participants: "subagent",
+              effects: ["request-continuation"],
+              output: "Exit 2 and stderr request further work.",
+            }),
+            nativeEvent("PreCompact", "Before compaction", {
+              matcher: regex("manual|auto"),
+              effects: ["add-context"],
+              output: "additionalContext provides information to retain.",
+            }),
+            nativeEvent("PostCompact", "After compaction", { matcher: regex("manual|auto") }),
+            nativeEvent("Notification", "Notification sent"),
+            nativeEvent("TaskCreated", "When creating a task"),
+            nativeEvent("TaskCompleted", "Before marking a task complete"),
+            nativeEvent("TeammateIdle", "Before a teammate goes idle"),
+            nativeEvent("PreModelSwitch", "Before an explicit model switch"),
+            nativeEvent("PostModelSwitch", "After a successful explicit model switch"),
+            nativeEvent("InstructionsLoaded", "Instruction file loaded"),
+            nativeEvent("ConfigChange", "Before reloading configuration"),
+            nativeEvent("CwdChanged", "Working directory changed"),
+            nativeEvent("FileChanged", "Watched file changed", { matcher: regex("package.json") }),
+            nativeEvent("Elicitation", "MCP server requests information"),
+            nativeEvent("ElicitationResult", "Before sending an elicitation response"),
+          ],
+        }),
       },
       axm: {
         status: "supported",

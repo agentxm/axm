@@ -187,6 +187,7 @@ describe("First install", () => {
     "preview",
     "malformed-settings",
     "malformed-lock",
+    "unknown-distribution",
     "native-collision",
   ] as const) {
     it(`preserves prior state on ${condition}`, async () => {
@@ -195,7 +196,16 @@ describe("First install", () => {
         const source = writeSource(fixture.root);
         const settingsPath = path.join(fixture.invoking, "axm.json");
         const lockPath = path.join(fixture.invoking, "axm.lock");
+        const unknownDistribution = `version = 1
+[[package]]
+id = "_local/project/source/review"
+source = { path = "source/review", format = "unknown-distribution" }
+tree = "sha256-tree-v2:${"a".repeat(64)}"
+[skills]
+review = { package = "_local/project/source/review", name = "review" }
+`;
         if (condition === "malformed-lock") fs.writeFileSync(lockPath, "skills = [");
+        if (condition === "unknown-distribution") fs.writeFileSync(lockPath, unknownDistribution);
         const native = path.join(fixture.invoking, ".claude", "skills", "review");
         if (condition === "malformed-settings")
           fs.writeFileSync(settingsPath, "{ invalid settings");
@@ -220,6 +230,8 @@ describe("First install", () => {
         else expect(result.exitCode, result.stdout + result.stderr).not.toBe(0);
         if (condition === "malformed-lock")
           expect(fs.readFileSync(lockPath, "utf8")).toBe("skills = [");
+        else if (condition === "unknown-distribution")
+          expect(fs.readFileSync(lockPath, "utf8")).toBe(unknownDistribution);
         else expect(fs.existsSync(lockPath)).toBe(false);
         if (condition === "malformed-settings")
           expect(fs.readFileSync(settingsPath, "utf8")).toBe("{ invalid settings");
@@ -236,88 +248,52 @@ describe("First install", () => {
   }
 });
 
-describe("First portable plugin MCP install", () => {
-  for (const [agent, nativePath] of [
-    ["claude-code", ".mcp.json"],
-    ["codex", ".codex/config.toml"],
-  ] as const) {
-    it(`previews, installs and removes only the selected connection for ${agent}`, async () => {
-      const fixture = makeEnvironmentProcessFixture();
-      try {
-        const source = path.join(fixture.root, "upstream", "plugin");
-        fs.mkdirSync(source, { recursive: true });
-        fs.writeFileSync(
-          path.join(source, "plugin.json"),
-          JSON.stringify({
-            $schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
-            name: "example",
-          }),
-        );
-        const payload = JSON.stringify({
-          $schema: "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
-          mcpServers: {
-            context: { type: "streamable-http", url: "https://example.test/sse" },
-            future: { type: "future-runtime", unchanged: true },
-          },
-        });
-        fs.writeFileSync(path.join(source, "mcp.json"), payload);
-        const args = [
-          "mcps",
-          "install",
-          source,
-          "--mcp-server",
-          "context",
-          "--as",
-          "work-context",
-          "--agent",
-          agent,
-          "--json",
-          "--non-interactive",
-        ];
-        const preview = await fixture.run([...args, "--preview"]);
-        expect(preview.exitCode, preview.stdout + preview.stderr).toBe(0);
-        expect(fs.existsSync(path.join(fixture.invoking, "axm.json"))).toBe(false);
-        const installed = await fixture.run([...args, "--accept-execution-changes"]);
-        expect(installed.exitCode, installed.stdout + installed.stderr).toBe(0);
-        const settings: unknown = JSON.parse(
-          fs.readFileSync(path.join(fixture.invoking, "axm.json"), "utf8"),
-        );
-        expect(settings).toMatchObject({
-          agents: [agent],
-          mcpServers: {
-            "work-context": {
-              nativeComponent: { format: "agent-plugins", configPath: "mcp.json", name: "context" },
-            },
-          },
-        });
-        const native = fs.readFileSync(path.join(fixture.invoking, nativePath), "utf8");
-        if (agent === "codex") {
-          expect(native).toMatch(/\[mcp_servers\.(?:"work-context"|work-context)\]/u);
-          expect(native).toContain('url = "https://example.test/sse"');
-        } else {
-          expect(JSON.parse(native)).toMatchObject({
-            mcpServers: { "work-context": { url: "https://example.test/sse" } },
-          });
-        }
-        expect(native).not.toContain("future-runtime");
-        expect(fs.existsSync(path.join(fixture.invoking, "AGENTS.md"))).toBe(false);
-        expect(fs.existsSync(path.join(fixture.invoking, "CLAUDE.md"))).toBe(false);
-        const removed = await fixture.run([
-          "mcps",
-          "uninstall",
-          "work-context",
-          "--json",
-          "--non-interactive",
-        ]);
-        expect(removed.exitCode, removed.stdout + removed.stderr).toBe(0);
-        if (fs.existsSync(path.join(fixture.invoking, nativePath)))
-          expect(fs.readFileSync(path.join(fixture.invoking, nativePath), "utf8")).not.toContain(
-            "work-context",
-          );
-        expect(fs.readFileSync(path.join(source, "mcp.json"), "utf8")).toBe(payload);
-      } finally {
-        fixture.cleanup();
-      }
-    });
+it("installs a standalone skill without registering sibling tools or hooks", async () => {
+  const fixture = makeEnvironmentProcessFixture();
+  try {
+    const source = path.join(fixture.root, "upstream");
+    const skill = path.join(source, "skills", "review");
+    fs.mkdirSync(skill, { recursive: true });
+    fs.writeFileSync(path.join(skill, "SKILL.md"), payload);
+    fs.writeFileSync(
+      path.join(source, "plugin.json"),
+      JSON.stringify({
+        $schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+        name: "example",
+      }),
+    );
+    fs.writeFileSync(
+      path.join(source, "mcp.json"),
+      JSON.stringify({
+        mcpServers: { context: { type: "streamable-http", url: "https://example.test/context" } },
+      }),
+    );
+    fs.writeFileSync(
+      path.join(source, "hooks.json"),
+      '{"hooks":{"SessionStart":[{"command":"untrusted"}]}}',
+    );
+    const result = await fixture.run([
+      "install",
+      source,
+      "--all",
+      "--agent",
+      "claude-code",
+      "--json",
+      "--non-interactive",
+    ]);
+    expect(result.exitCode, result.stdout + result.stderr).toBe(0);
+    const settings: unknown = JSON.parse(
+      fs.readFileSync(path.join(fixture.invoking, "axm.json"), "utf8"),
+    );
+    expect(settings).toHaveProperty("skills.review");
+    expect(settings).not.toHaveProperty("mcpServers.context");
+    const native = path.join(fixture.invoking, ".claude/settings.json");
+    if (fs.existsSync(native)) expect(fs.readFileSync(native, "utf8")).not.toContain("untrusted");
+    expect(fs.existsSync(path.join(fixture.invoking, ".mcp.json"))).toBe(false);
+    const acquired = fs.realpathSync(path.join(fixture.invoking, ".claude/skills/review"));
+    expect(fs.readFileSync(path.join(acquired, "SKILL.md"), "utf8")).toBe(payload);
+    expect(fs.existsSync(path.resolve(acquired, "../../plugin.json"))).toBe(false);
+  } finally {
+    fixture.cleanup();
   }
 });

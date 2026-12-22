@@ -74,7 +74,7 @@ anything = "value preserved, formatting may change"
   use a standard binding table and component subtable, after the simple bindings.
   Empty tables are omitted.
 - **MCP rows.** MCP selections are `[[mcp]]` rows identified by `package` and
-  `name`. A component is emitted as `[mcp.component]` before the next row.
+  the declared name `@owner/mcps/<name>`.
   The in-memory key is computed from the row on read and not stored.
 - **Projections.** `[projections.<kind>]` tables come after every binding, each
   with its own `contract` and a `units` table of `gen` and `output` digests keyed

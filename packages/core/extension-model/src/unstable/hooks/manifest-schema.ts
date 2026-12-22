@@ -1,7 +1,13 @@
 /** Native Hook extension contract. @experimental */
+import * as semver from "semver";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import { HookBlockOutcomeSchema, HookModifyOperationSchema } from "../agent-capabilities/schema.js";
+import {
+  CanonicalHookEventIdSchema,
+  HookEffectSchema,
+  type HookEffect,
+  type CanonicalHookEventId,
+} from "../agent-capabilities/schema.js";
 import {
   CommonManifestBaseFields,
   ExtensionNameSchema,
@@ -95,16 +101,42 @@ export const HookConfigurationFieldSchema = Schema.Union([
 ]).annotate({ identifier: "HookConfigurationField" });
 export type HookConfigurationField = Schema.Schema.Type<typeof HookConfigurationFieldSchema>;
 
-export const HookBindingRequirementsSchema = Schema.Struct({
-  outcomes: Schema.optional(Schema.NonEmptyArray(HookBlockOutcomeSchema).check(Schema.isUnique())),
-  operations: Schema.optional(
-    Schema.NonEmptyArray(HookModifyOperationSchema).check(Schema.isUnique()),
-  ),
-}).annotate({
-  identifier: "HookBindingRequirements",
-  description:
-    "Every declared outcome and operation must be supported by this native event. Omit for observation only.",
-});
+const sharedEffects: Record<CanonicalHookEventId, readonly HookEffect[]> = {
+  SessionStart: ["add-context"],
+  UserPromptSubmit: ["add-context", "deny-request"],
+  PreToolUse: ["deny-call", "satisfy-permission"],
+  PostToolUse: ["add-context"],
+  Stop: ["request-continuation"],
+};
+
+/** A required behavior, shared by every native implementation of the Hook. */
+export const HookBehaviorSchema = Schema.Struct({
+  event: Schema.Union([CanonicalHookEventIdSchema, Schema.Literal("native")]),
+  effects: Schema.Array(HookEffectSchema).check(Schema.isUnique()),
+  coverage: Schema.Literals(["matched", "all"]),
+  onFailure: Schema.Literals(["host", "prevent"]),
+})
+  .check(
+    Schema.makeFilter((behavior) => {
+      if (behavior.event === "native") {
+        return (
+          (behavior.coverage === "matched" && behavior.onFailure === "host") ||
+          "Native bindings require matched coverage and host failure handling."
+        );
+      }
+      const permitted = sharedEffects[behavior.event];
+      const invalid = behavior.effects.find((effect) => !permitted.includes(effect));
+      if (invalid !== undefined) return `${behavior.event} cannot request ${invalid}.`;
+      return (
+        behavior.onFailure === "host" ||
+        behavior.effects.includes("deny-request") ||
+        behavior.effects.includes("deny-call") ||
+        "Prevention on failure requires a denial effect."
+      );
+    }),
+  )
+  .annotate({ identifier: "HookBehavior" });
+export type HookBehavior = Schema.Schema.Type<typeof HookBehaviorSchema>;
 
 export const HookCommandHandlerSchema = Schema.Struct({
   type: Schema.Literal("command"),
@@ -130,7 +162,6 @@ export const HookBindingSchema = Schema.Struct({
   event: HookEventSchema,
   matcher: Schema.optional(Schema.NonEmptyString),
   handler: HookCommandHandlerSchema,
-  requires: Schema.optional(HookBindingRequirementsSchema),
 }).annotate({ identifier: "HookBinding" });
 export type HookBinding = Schema.Schema.Type<typeof HookBindingSchema>;
 
@@ -139,7 +170,15 @@ export const HookImplementationSchema = Schema.Struct({
   protocol: ConfigurableAgentIdSchema,
   requires: Schema.optional(
     Schema.Struct({
-      hostVersion: Schema.optional(VersionRangeSchema),
+      hostVersion: Schema.optional(
+        VersionRangeSchema.check(
+          Schema.makeFilter((range) =>
+            semver.minVersion(range) === null
+              ? "No host version can satisfy this range."
+              : undefined,
+          ),
+        ),
+      ),
       profiles: Schema.optional(
         Schema.NonEmptyArray(Schema.NonEmptyString).check(Schema.isUnique()),
       ),
@@ -163,6 +202,7 @@ export const HookFixtureSchema = Schema.Struct({
   binding: HookIdSchema,
   input: HookPackagePathSchema,
   expect: Schema.Struct({
+    response: Schema.optionalKey(Schema.Literals(["deny-call", "abstain", "failure"])),
     exitCode: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 255 })),
     stdout: Schema.optional(HookPackagePathSchema),
     stderr: Schema.optional(HookPackagePathSchema),
@@ -184,13 +224,20 @@ const HookManifestStruct = Schema.Struct({
   type: Schema.Literal("hook"),
   name: ExtensionNameSchema,
   title: Schema.optional(Schema.NonEmptyString),
+  bindings: Schema.Record(HookIdSchema, HookBehaviorSchema).check(Schema.isMinProperties(1)),
   implementations: Schema.NonEmptyArray(HookImplementationSchema),
+  reviewRequired: Schema.optionalKey(Schema.Literal(true)),
   configuration: Schema.optional(
     Schema.Record(ConfigurationKeySchema, HookConfigurationFieldSchema),
   ),
   assets: Schema.optional(Schema.Array(HookPackagePathSchema).check(Schema.isUnique())),
   fixtures: Schema.optional(Schema.Array(HookFixtureSchema)),
 });
+
+const configurationReferences = (binding: HookBinding) =>
+  [...(binding.handler.args ?? []), ...Object.values(binding.handler.env ?? {})].flatMap((value) =>
+    typeof value === "object" && "config" in value ? [value.config] : [],
+  );
 
 const configurationValueProblem = (
   field: HookConfigurationField,
@@ -244,22 +291,27 @@ export const HookManifestSchema = HookManifestStruct.check(
             path: ["implementations", index, "bindings", bindingIndex, "id"],
             issue: "Binding IDs must be unique within an implementation.",
           });
+        if (!Object.hasOwn(manifest.bindings, binding.id))
+          issues.push({
+            path: ["implementations", index, "bindings", bindingIndex, "id"],
+            issue: `Undeclared binding: ${binding.id}.`,
+          });
         bindingIds.add(binding.id);
-        for (const value of [
-          ...(binding.handler.args ?? []),
-          ...Object.values(binding.handler.env ?? {}),
-        ]) {
-          if (
-            typeof value === "object" &&
-            "config" in value &&
-            !Object.hasOwn(manifest.configuration ?? {}, value.config)
-          ) {
+        for (const key of configurationReferences(binding)) {
+          if (!Object.hasOwn(manifest.configuration ?? {}, key)) {
             issues.push({
               path: ["implementations", index, "bindings", bindingIndex, "handler"],
-              issue: `Unknown configuration reference: ${value.config}.`,
+              issue: `Unknown configuration reference: ${key}.`,
             });
           }
         }
+      }
+      for (const id of Object.keys(manifest.bindings)) {
+        if (!bindingIds.has(id))
+          issues.push({
+            path: ["implementations", index, "bindings"],
+            issue: `Missing required binding: ${id}.`,
+          });
       }
     }
     for (const [key, field] of Object.entries(manifest.configuration ?? {})) {
@@ -363,7 +415,8 @@ export interface HookConfigurationIssue {
 
 /**
  * Apply consumer overrides before author defaults. Unknown keys, invalid values and missing
- * required fields fail together as a list of issues. The input remains unchanged.
+ * required fields fail together as a list of issues. When preparing a native implementation,
+ * its command references require values even for fields optional on other implementations.
  *
  * @example
  * ```ts
@@ -374,11 +427,13 @@ export interface HookConfigurationIssue {
 export const resolveHookConfiguration = (
   manifest: Pick<HookManifest, "configuration">,
   values: Readonly<Record<string, unknown>> = {},
+  implementation?: HookImplementation,
 ): Result.Result<
   Readonly<Record<string, HookConfigurationValue>>,
   ReadonlyArray<HookConfigurationIssue>
 > => {
   const fields = manifest.configuration ?? {};
+  const referenced = new Set(implementation?.bindings.flatMap(configurationReferences));
   const issues: Array<HookConfigurationIssue> = [];
   const resolved: Record<string, HookConfigurationValue> = {};
   for (const key of Object.keys(values))
@@ -387,7 +442,7 @@ export const resolveHookConfiguration = (
   for (const [key, field] of Object.entries(fields)) {
     const input = Object.hasOwn(values, key) ? values[key] : field.default;
     if (input === undefined) {
-      if (field.required === true)
+      if (field.required === true || referenced.has(key))
         issues.push({ key, code: "missing", message: "Required hook configuration is missing." });
       continue;
     }

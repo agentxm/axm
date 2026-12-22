@@ -48,6 +48,7 @@ import {
   type Url,
 } from "../extension-types/schema.js";
 import { type PerAgentType } from "../extensions/common.js";
+import { ConfigurableAgentIdSchema } from "./identity.js";
 
 const AGENT_ID_PATTERN = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/u;
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/u;
@@ -1222,76 +1223,40 @@ export type PermissionGrammarStyle = Schema.Schema.Type<typeof PermissionGrammar
 
 /** @experimental This API is unstable and may change without notice. */
 export const CANONICAL_HOOK_EVENT_IDS = [
-  "session.start",
-  "prompt.submit",
-  "turn.end",
-  "tool.pre",
-  "tool.post",
-  "subagent.stop",
-  "compaction.pre",
+  "SessionStart",
+  "UserPromptSubmit",
+  "PreToolUse",
+  "PostToolUse",
+  "Stop",
 ] as const;
 
 /** @experimental This API is unstable and may change without notice. */
 export const CanonicalHookEventIdSchema = Schema.Literals(CANONICAL_HOOK_EVENT_IDS).annotate({
   identifier: "CanonicalHookEventId",
-  title: "Canonical Hook Event ID",
-  description: "Vendor-neutral hook lifecycle event identifier.",
-  examples: ["tool.pre", "tool.post", "prompt.submit"],
+  title: "Shared Hook Event",
+  description: "A shared delivery boundary, independent of a host's event spelling.",
+  examples: ["PreToolUse", "PostToolUse", "UserPromptSubmit"],
 });
 
 /** @experimental This API is unstable and may change without notice. */
 export type CanonicalHookEventId = Schema.Schema.Type<typeof CanonicalHookEventIdSchema>;
 
-/** @experimental This API is unstable and may change without notice. */
-export const HookEventTierSchema = Schema.Literals(["core", "extended"]).annotate({
-  identifier: "HookEventTier",
-  title: "Hook Event Tier",
-  description: "Whether a canonical hook event belongs to the stable core or extended tail.",
-});
-
-/** @experimental This API is unstable and may change without notice. */
-export type HookEventTier = Schema.Schema.Type<typeof HookEventTierSchema>;
-
-/** @experimental This API is unstable and may change without notice. */
-export const CanonicalHookEventSchema = Schema.Struct({
-  id: CanonicalHookEventIdSchema,
-  tier: HookEventTierSchema,
-}).annotate({
-  identifier: "CanonicalHookEvent",
-  title: "Canonical Hook Event",
-  description: "Registered AXM hook event concept.",
-});
-
-/** @experimental This API is unstable and may change without notice. */
-export type CanonicalHookEvent = Schema.Schema.Type<typeof CanonicalHookEventSchema>;
-
-/** @experimental This API is unstable and may change without notice. */
-export const CANONICAL_HOOK_EVENTS = [
-  { id: "session.start", tier: "core" },
-  { id: "prompt.submit", tier: "core" },
-  { id: "turn.end", tier: "core" },
-  { id: "tool.pre", tier: "core" },
-  { id: "tool.post", tier: "core" },
-  { id: "subagent.stop", tier: "extended" },
-  { id: "compaction.pre", tier: "extended" },
-] as const satisfies ReadonlyArray<CanonicalHookEvent>;
-
-/** @experimental This API is unstable and may change without notice. */
+/** Native tool labels are descriptive. They never certify portable payloads or coverage. */
 export const CANONICAL_HOOK_TOOL_IDS = [
+  "shell",
   "file.read",
-  "file.write",
-  "file.edit",
-  "shell.exec",
+  "file.modify",
   "web.fetch",
-  "mcp.call",
+  "web.search",
+  "mcp",
 ] as const;
 
 /** @experimental This API is unstable and may change without notice. */
 export const CanonicalHookToolIdSchema = Schema.Literals(CANONICAL_HOOK_TOOL_IDS).annotate({
   identifier: "CanonicalHookToolId",
   title: "Canonical Hook Tool ID",
-  description: "Vendor-neutral tool identity used by portable hook matchers.",
-  examples: ["file.write", "file.edit", "shell.exec"],
+  description: "Tool operation observed in a native hook payload.",
+  examples: ["file.modify", "file.read", "shell"],
 });
 
 /** @experimental This API is unstable and may change without notice. */
@@ -1366,64 +1331,75 @@ export const HookMatcherSchema = Schema.Struct({
 export type HookMatcher = Schema.Schema.Type<typeof HookMatcherSchema>;
 
 /** @experimental This API is unstable and may change without notice. */
-export const HookBlockOutcomeSchema = Schema.Literals(["allow", "deny", "ask"]).annotate({
-  identifier: "HookBlockOutcome",
-  title: "Hook Block Outcome",
-  description: "Decision outcome available to blocking hook systems.",
+export const HOOK_EFFECTS = [
+  "add-context",
+  "deny-request",
+  "deny-call",
+  "satisfy-permission",
+  "request-continuation",
+  "ask-approval",
+  "grant-approval",
+  "deny-approval",
+  "rewrite-input",
+  "replace-result",
+  "retry-response",
+  "continue-as-prompt",
+  "block-response",
+  "stop-agent",
+  "start-turn",
+  "change-environment",
+] as const;
+
+/** @experimental This API is unstable and may change without notice. */
+export const HookEffectSchema = Schema.Literals(HOOK_EFFECTS).annotate({
+  identifier: "HookEffect",
+  description: "One event-specific output effect. Observation requires no effect.",
 });
 
 /** @experimental This API is unstable and may change without notice. */
-export type HookBlockOutcome = Schema.Schema.Type<typeof HookBlockOutcomeSchema>;
+export type HookEffect = Schema.Schema.Type<typeof HookEffectSchema>;
 
-/** @experimental This API is unstable and may change without notice. */
-export const HookModifyOperationSchema = Schema.Literals([
-  "modify-input",
-  "inject-context",
-  "modify-output",
-  "synthesize",
-  "redact",
-]).annotate({
-  identifier: "HookModifyOperation",
-  title: "Hook Modify Operation",
-  description: "Transform operation available to modifying hook systems.",
-});
+const FailureDispositionSchema = Schema.Literals(["prevent", "proceed", "unknown"]);
 
-/** @experimental This API is unstable and may change without notice. */
-export type HookModifyOperation = Schema.Schema.Type<typeof HookModifyOperationSchema>;
-
-/** @experimental This API is unstable and may change without notice. */
-export const HookDecisionCapabilitySchema = Schema.Union([
-  Schema.Struct({ kind: Schema.Literal("observe") }),
-  Schema.Struct({
-    kind: Schema.Literal("block"),
-    outcomes: Schema.NonEmptyArray(HookBlockOutcomeSchema).pipe(Schema.check(Schema.isUnique())),
-  }),
-  Schema.Struct({
-    kind: Schema.Literal("modify"),
-    operations: Schema.NonEmptyArray(HookModifyOperationSchema).pipe(
-      Schema.check(Schema.isUnique()),
-    ),
-  }),
-]).annotate({
-  identifier: "HookDecisionCapability",
-  title: "Hook Decision Capability",
-  description: "Whether a hook event can observe, block, or modify lifecycle behavior.",
-});
-
-/** @experimental This API is unstable and may change without notice. */
-export type HookDecisionCapability = Schema.Schema.Type<typeof HookDecisionCapabilitySchema>;
-
-/** @experimental This API is unstable and may change without notice. */
+/** Source review is independent of execution evidence for one host version and profile. */
 export const HookEventMappingSchema = Schema.Struct({
   nativeName: Schema.NonEmptyString,
-  canonical: CanonicalHookEventIdSchema,
+  canonical: Schema.optionalKey(CanonicalHookEventIdSchema),
+  mechanism: HookMechanismFamilySchema,
   matcher: HookMatcherSchema,
-  decision: Schema.NonEmptyArray(HookDecisionCapabilitySchema),
+  maxTimeoutMs: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThan(0))),
+  phase: Schema.NonEmptyString,
+  frequency: Schema.NonEmptyString,
+  participants: Schema.Literals(["root", "subagent", "both", "unknown"]),
+  coverage: Schema.Literals(["all", "partial", "unknown"]),
+  input: Schema.Array(Schema.NonEmptyString).check(Schema.isUnique()),
+  toolProfile: Schema.Literals(["absent", "unknown"]),
+  effects: Schema.Array(HookEffectSchema).check(Schema.isUnique()),
+  output: Schema.NonEmptyString,
+  precedence: Schema.NonEmptyString,
+  failure: Schema.Struct({
+    missingExecutable: FailureDispositionSchema,
+    launchError: FailureDispositionSchema,
+    timeout: FailureDispositionSchema,
+    abnormalTermination: FailureDispositionSchema,
+    invalidOutput: FailureDispositionSchema,
+    skipped: FailureDispositionSchema,
+  }),
+  limitations: Schema.Array(Schema.NonEmptyString),
   ...VerifiedProvenanceFields,
+  verification: Schema.optionalKey(
+    Schema.Struct({
+      version: Schema.NonEmptyString,
+      profile: Schema.NonEmptyString,
+      verifiedAt: LastVerifiedDateSchema,
+      sources: Schema.NonEmptyArray(UrlSchema),
+    }),
+  ),
 }).annotate({
   identifier: "HookEventMapping",
-  title: "Hook Event Mapping",
-  description: "Native hook event name with its canonical AXM event pointer and provenance.",
+  title: "Native Hook Event",
+  description:
+    "Delivery, payload and decision contract for a single native event and handler mechanism.",
 });
 
 /** @experimental This API is unstable and may change without notice. */
@@ -1487,6 +1463,7 @@ export const HookEntryDialectSchema = Schema.Struct({
   matcherKind: HookMatcherKindSchema,
   matcherSerialization: HookMatcherSerializationSchema,
   timeoutSerialization: HookTimeoutSerializationSchema,
+  maxTimeoutMs: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThan(0))),
   commandNameSerialization: HookCommandNameSerializationSchema,
 }).annotate({
   identifier: "HookEntryDialect",
@@ -1512,6 +1489,7 @@ export type HooksWriter = Schema.Schema.Type<typeof HooksWriterSchema>;
 
 const HooksAvailableNativeCapabilitySchema = Schema.Struct({
   ...AvailableNativeCapabilityBaseFields,
+  protocol: ConfigurableAgentIdSchema,
   mechanism: NonEmptyHookMechanismFamiliesSchema,
   entryDialect: Schema.NullOr(HookEntryDialectSchema),
   locations: Schema.Array(NativeConfigReadLocationSchema),
@@ -1577,6 +1555,17 @@ const HooksExtensionCapabilitySchema = HooksExtensionCapabilityStruct.pipe(
       }
 
       if ("events" in capability.native) {
+        const pairs = new Set<string>();
+        for (const [index, event] of capability.native.events.entries()) {
+          const key = JSON.stringify([event.nativeName, event.mechanism]);
+          if (pairs.has(key) || !capability.native.mechanism.includes(event.mechanism)) {
+            issues.push({
+              path: ["native", "events", index],
+              issue: "Each native Hook event must use a declared mechanism exactly once.",
+            });
+          }
+          pairs.add(key);
+        }
         const nativeToolNames = new Set(capability.native.tools.map((tool) => tool.nativeName));
         if (nativeToolNames.size !== capability.native.tools.length) {
           issues.push({

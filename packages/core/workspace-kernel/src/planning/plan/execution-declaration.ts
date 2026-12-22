@@ -64,10 +64,16 @@ export const describeHookBindings = (
       scope,
       platform: platform(),
     });
-    if (selection.status !== "selected" && selection.status !== "conditional") continue;
+    if (!selection.canWrite) continue;
+    for (const { id, behavior, event } of selection.bindings) {
+      details.push(
+        `${agent} ${selection.implementation.id}/${id} requires ${behavior.event} (${behavior.effects.join(", ") || "observe"}), ${behavior.coverage} coverage, ${behavior.onFailure} on failure. Native authority: ${event.effects.join(", ") || "observe"}. ${event.limitations.join(" ")}`,
+      );
+    }
+    details.push(...selection.conditions);
     for (const binding of selection.implementation.bindings) {
       details.push(
-        `${agent}: ${binding.event}, ${binding.handler.runtime} ${binding.handler.entrypoint}`,
+        `${agent}: ${binding.event}${binding.matcher === undefined ? "" : " matching " + binding.matcher}, ${binding.handler.runtime} ${binding.handler.entrypoint}`,
       );
       references.push(...secretReferences(binding.handler));
     }

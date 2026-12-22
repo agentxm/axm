@@ -1,3 +1,13 @@
+import {
+  reviewedHooks,
+  regex,
+  nativeEvent,
+  beforeTool,
+  afterTool,
+  sessionStart,
+  promptSubmit,
+  stop,
+} from "../hook-events.js";
 import type { Agent } from "../../schema.js";
 export const droidAgent = {
   id: "droid",
@@ -131,15 +141,10 @@ export const droidAgent = {
       native: {
         availability: { via: "native" },
         vendorStatus: { state: "active" },
-        notes:
-          "Factory prefers .factory/hooks.json and ~/.factory/hooks.json with an unwrapped event map. The hooks key in settings files is a fallback; older .factory/hooks/hooks.json is a migration source.",
         docs: [],
-        sources: [
-          "https://docs.factory.ai/cli/configuration/hooks-guide",
-          "https://docs.factory.ai/harness/hooks",
-        ],
         scopes: ["user", "project"],
-        mechanism: ["command-stdin"],
+        notes:
+          "Droid uses direct event maps in hooks.json and grouped entries in settings. Organization policy can limit which handlers execute.",
         locations: [
           {
             id: "user",
@@ -232,105 +237,80 @@ export const droidAgent = {
             attribution: "agent",
           },
         ],
-        events: [
-          {
-            nativeName: "PreToolUse",
-            canonical: "tool.pre",
-            matcher: { kind: "regex", example: "Execute|Create|Edit|ApplyPatch", notes: null },
-            decision: [{ kind: "observe" }, { kind: "block", outcomes: ["deny"] }],
-            sources: ["https://docs.factory.ai/cli/configuration/hooks-guide"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "PostToolUse",
-            canonical: "tool.post",
-            matcher: { kind: "regex", example: "Execute|Create|Edit|ApplyPatch", notes: null },
-            decision: [{ kind: "observe" }],
-            sources: ["https://docs.factory.ai/cli/configuration/hooks-guide"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "UserPromptSubmit",
-            canonical: "prompt.submit",
-            matcher: { kind: "none-imperative", example: null, notes: null },
-            decision: [{ kind: "observe" }],
-            sources: ["https://docs.factory.ai/cli/configuration/hooks-guide"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "Stop",
-            canonical: "turn.end",
-            matcher: { kind: "none-imperative", example: null, notes: null },
-            decision: [{ kind: "observe" }],
-            sources: ["https://docs.factory.ai/cli/configuration/hooks-guide"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "SubagentStop",
-            canonical: "subagent.stop",
-            matcher: { kind: "none-imperative", example: null, notes: null },
-            decision: [{ kind: "observe" }],
-            sources: ["https://docs.factory.ai/cli/configuration/hooks-guide"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "PreCompact",
-            canonical: "compaction.pre",
-            matcher: { kind: "none-imperative", example: null, notes: null },
-            decision: [{ kind: "observe" }],
-            sources: ["https://docs.factory.ai/cli/configuration/hooks-guide"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "SessionStart",
-            canonical: "session.start",
-            matcher: { kind: "none-imperative", example: null, notes: null },
-            decision: [{ kind: "observe" }],
-            sources: ["https://docs.factory.ai/cli/configuration/hooks-guide"],
-            lastVerified: "2026-08-05",
-          },
-        ],
-        tools: [
-          {
-            nativeName: "Execute",
-            canonical: "shell.exec",
-            sources: ["https://docs.factory.ai/cli/configuration/hooks-guide"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "Create",
-            canonical: "file.write",
-            sources: ["https://docs.factory.ai/cli/configuration/hooks-guide"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "Edit",
-            canonical: "file.edit",
-            sources: ["https://docs.factory.ai/cli/configuration/hooks-guide"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "ApplyPatch",
-            canonical: "file.edit",
-            sources: ["https://docs.factory.ai/cli/configuration/hooks-guide"],
-            lastVerified: "2026-08-05",
-          },
-        ],
-
         entryDialect: null,
-
-        review: {
-          reviewedAt: "2026-10-01",
+        ...reviewedHooks({
+          reviewedAt: "2026-12-21",
+          protocol: "droid",
           sources: ["https://docs.factory.ai/harness/hooks"],
+          mechanism: ["command-stdin"],
           conditions: [
-            "Canonical hooks.json uses an unwrapped event map; settings.json wraps entries in hooks.",
+            "Default failure handling. Script tool nested-call rules apply from CLI 1.26.0.",
           ],
-          limitations: [
-            "No vendor runtime or AXM writer execution was performed.",
-            "Existing event mappings are not an exhaustive review of every hook event.",
+          limitations: ["The native onFailure option changes failure handling."],
+          tools: {
+            Execute: "shell",
+            Create: "file.modify",
+            Edit: "file.modify",
+            ApplyPatch: "file.modify",
+          },
+          events: [
+            beforeTool("PreToolUse", {
+              coverage: "partial",
+              matcher: regex("Execute"),
+              effects: [
+                "deny-call",
+                "ask-approval",
+                "grant-approval",
+                "rewrite-input",
+                "stop-agent",
+              ],
+              output:
+                "permissionDecision and updatedInput control dispatch. continue false ends the turn.",
+              failure: {
+                timeout: "proceed",
+                launchError: "proceed",
+                abnormalTermination: "proceed",
+              },
+              limitations: [
+                "Calls rejected during validation or by an earlier permission rule do not arrive. PreToolUse additionalContext does not reach the model.",
+              ],
+            }),
+            afterTool("PostToolUse", {
+              matcher: regex("Execute"),
+              effects: ["add-context", "stop-agent"],
+              output:
+                "Additional context or a blocking reason provides feedback after execution. continue false stops the turn.",
+            }),
+            promptSubmit({
+              coverage: "partial",
+              participants: "root",
+              effects: ["deny-request", "add-context"],
+              output:
+                "decision block or continue false returns the prompt to the user. Rewrite attempts block submission.",
+            }),
+            sessionStart("Session creation, resume or compaction", {
+              effects: ["add-context"],
+              output: "Plain stdout or additionalContext supplies model context.",
+            }),
+            nativeEvent("SessionEnd", "Session ends"),
+            stop({
+              participants: "root",
+              effects: ["request-continuation"],
+              output: "decision block and a reason ask the agent to continue.",
+              limitations: ["No fixed continuation limit."],
+            }),
+            nativeEvent("SubagentStop", "Subagent attempts to finish", {
+              participants: "subagent",
+              effects: ["request-continuation"],
+              output: "A block requests another subagent attempt.",
+            }),
+            nativeEvent("Notification", "Approval, elicitation or idle notification"),
+            nativeEvent("PreCompact", "Before compaction", {
+              matcher: regex("manual|auto"),
+              limitations: ["Manual compaction can be blocked. Automatic compaction cannot."],
+            }),
           ],
-          claimScope: "Canonical hooks.json files and settings-file fallback",
-        },
+        }),
       },
       axm: {
         status: "unsupported",

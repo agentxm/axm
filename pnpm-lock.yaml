@@ -478,6 +478,9 @@ importers:
       '@agentxm/extension-model':
         specifier: workspace:^
         version: link:../extension-model
+      jsonc-parser:
+        specifier: 'catalog:'
+        version: 3.3.1
       smol-toml:
         specifier: 'catalog:'
         version: 1.9.1

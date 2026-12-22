@@ -47,6 +47,7 @@ const manifest = {
   name: "audit",
   version: "1.0.0",
   configuration: { token: { type: "string", secret: true } },
+  bindings: { stop: { event: "native", effects: [], coverage: "matched", onFailure: "host" } },
   implementations: [
     {
       id: "claude",

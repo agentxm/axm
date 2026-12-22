@@ -61,7 +61,7 @@ describe("Native Hook import", () => {
         const resolution = yield* Effect.gen(function* () {
           const candidate = yield* ImportNativeExtension.prepare({
             type: "hook",
-            source: nodePath.join(created.root, "native"),
+            source: "native",
             target: "@acme/hooks/audit",
             protocol: "claude-code",
             resources: ["data/config.txt"],

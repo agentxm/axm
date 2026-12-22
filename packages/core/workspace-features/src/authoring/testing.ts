@@ -99,6 +99,9 @@ export const minimalPackageFiles = (
       return {
         [manifestFile]: manifestText({
           ...common,
+          bindings: {
+            audit: { event: "native", effects: [], coverage: "matched", onFailure: "host" },
+          },
           implementations: ["claude-code", "codex"].map((protocol) => ({
             id: protocol,
             protocol,

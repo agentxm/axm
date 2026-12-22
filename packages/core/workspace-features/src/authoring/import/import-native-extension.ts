@@ -795,7 +795,10 @@ const prepareImportNativeExtension: (
           workspaceRoot: location.baseDir,
         })
       : request.type === "hook"
-        ? yield* hookConversion(request, target)
+        ? yield* hookConversion(
+            { ...request, source: path.resolve(location.baseDir, request.source) },
+            target,
+          )
         : yield* nativeConversion({
             request,
             target,

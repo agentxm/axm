@@ -494,12 +494,32 @@ const localInspectionGroups = (result: LocalInspectionDocument, detailed: boolea
               { header: "Runtime", value: (row) => row.runtime },
               { header: "Entrypoint", value: (row) => row.entrypoint },
               {
-                header: "Required outcomes",
-                value: (row) => row.requiredOutcomes.join(", ") || ABSENT,
+                header: "Requirement",
+                value: (row) =>
+                  [
+                    row.behavior.event,
+                    ...row.behavior.effects,
+                    row.behavior.coverage,
+                    row.behavior.onFailure,
+                  ].join(", "),
               },
               {
-                header: "Required operations",
-                value: (row) => row.requiredOperations.join(", ") || ABSENT,
+                header: "Native authority",
+                value: (row) => row.native.effects.join(", ") || ABSENT,
+              },
+              {
+                header: "Delivery",
+                value: (row) =>
+                  [row.native.participants, row.native.frequency, ...row.native.limitations].join(
+                    ", ",
+                  ),
+              },
+              {
+                header: "Failure policy",
+                value: (row) =>
+                  Object.entries(row.native.failure)
+                    .map(([k, v]) => k + " " + v)
+                    .join(", "),
               },
             ]),
             ...fieldsDoc(hook.configuration, [

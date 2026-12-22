@@ -1,3 +1,5 @@
+import { reviewedHooks } from "../hook-events.js";
+import { devinHookLocations, devinHookFacts } from "../devin-hooks.js";
 import type { Agent } from "../../schema.js";
 
 export const windsurfAgent = {
@@ -204,278 +206,33 @@ export const windsurfAgent = {
         vendorStatus: {
           state: "active",
         },
-        notes:
-          "Devin Desktop/Cascade hooks are direct per-event command arrays in hooks.json. AXM's generic hook writer emits grouped command-stdin hooks and cannot serialize this shape yet.",
         docs: [],
-        sources: ["https://docs.devin.ai/desktop/cascade/hooks"],
         scopes: ["user", "project"],
-        mechanism: ["command-stdin"],
-        locations: [
-          {
-            id: "user",
-            scope: "user",
-            root: "home",
-            path: ".codeium/windsurf/hooks.json",
-            shape: "file",
-            role: "primary",
-            status: "canonical",
-            applicability: {
-              kind: "always",
-            },
-            provenance: {
-              kind: "capability-sources",
-            },
-            format: "json",
-            gitignored: false,
-          },
-          {
-            id: "project",
-            scope: "project",
-            root: "project",
-            path: ".windsurf/hooks.json",
-            shape: "file",
-            role: "primary",
-            status: "canonical",
-            applicability: {
-              kind: "always",
-            },
-            provenance: {
-              kind: "capability-sources",
-            },
-            format: "json",
-            gitignored: false,
-          },
-        ],
-        events: [
-          {
-            nativeName: "pre_read_code",
-            canonical: "tool.pre",
-            matcher: {
-              kind: "none-imperative",
-              example: null,
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-              {
-                kind: "block",
-                outcomes: ["allow", "deny"],
-              },
-            ],
-            sources: ["https://docs.devin.ai/desktop/cascade/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "post_read_code",
-            canonical: "tool.post",
-            matcher: {
-              kind: "none-imperative",
-              example: null,
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-            ],
-            sources: ["https://docs.devin.ai/desktop/cascade/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "pre_write_code",
-            canonical: "tool.pre",
-            matcher: {
-              kind: "none-imperative",
-              example: null,
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-              {
-                kind: "block",
-                outcomes: ["allow", "deny"],
-              },
-            ],
-            sources: ["https://docs.devin.ai/desktop/cascade/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "post_write_code",
-            canonical: "tool.post",
-            matcher: {
-              kind: "none-imperative",
-              example: null,
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-            ],
-            sources: ["https://docs.devin.ai/desktop/cascade/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "pre_run_command",
-            canonical: "tool.pre",
-            matcher: {
-              kind: "none-imperative",
-              example: null,
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-              {
-                kind: "block",
-                outcomes: ["allow", "deny"],
-              },
-            ],
-            sources: ["https://docs.devin.ai/desktop/cascade/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "post_run_command",
-            canonical: "tool.post",
-            matcher: {
-              kind: "none-imperative",
-              example: null,
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-            ],
-            sources: ["https://docs.devin.ai/desktop/cascade/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "pre_mcp_tool_use",
-            canonical: "tool.pre",
-            matcher: {
-              kind: "none-imperative",
-              example: null,
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-              {
-                kind: "block",
-                outcomes: ["allow", "deny"],
-              },
-            ],
-            sources: ["https://docs.devin.ai/desktop/cascade/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "post_mcp_tool_use",
-            canonical: "tool.post",
-            matcher: {
-              kind: "none-imperative",
-              example: null,
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-            ],
-            sources: ["https://docs.devin.ai/desktop/cascade/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "pre_user_prompt",
-            canonical: "prompt.submit",
-            matcher: {
-              kind: "none-imperative",
-              example: null,
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-              {
-                kind: "block",
-                outcomes: ["allow", "deny"],
-              },
-            ],
-            sources: ["https://docs.devin.ai/desktop/cascade/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "post_cascade_response",
-            canonical: "turn.end",
-            matcher: {
-              kind: "none-imperative",
-              example: null,
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-            ],
-            sources: ["https://docs.devin.ai/desktop/cascade/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "post_cascade_response_with_transcript",
-            canonical: "turn.end",
-            matcher: {
-              kind: "none-imperative",
-              example: null,
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-            ],
-            sources: ["https://docs.devin.ai/desktop/cascade/hooks"],
-            lastVerified: "2026-08-05",
-          },
-        ],
-        tools: [
-          {
-            nativeName: "read_code",
-            canonical: "file.read",
-            sources: ["https://docs.devin.ai/desktop/cascade/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "write_code",
-            canonical: "file.write",
-            sources: ["https://docs.devin.ai/desktop/cascade/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "run_command",
-            canonical: "shell.exec",
-            sources: ["https://docs.devin.ai/desktop/cascade/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "mcp_tool_use",
-            canonical: "mcp.call",
-            sources: ["https://docs.devin.ai/desktop/cascade/hooks"],
-            lastVerified: "2026-08-05",
-          },
-        ],
+        notes:
+          "Devin Local in Devin Desktop uses the Devin lifecycle protocol. The previous Cascade file layout does not establish registration support for this host.",
+        locations: devinHookLocations,
         entryDialect: null,
+        ...reviewedHooks({
+          reviewedAt: "2026-12-21",
+          protocol: "devin",
+          sources: [
+            "https://docs.devin.ai/desktop/devin-local/customizations",
+            "https://docs.devin.ai/desktop/cascade/hooks",
+            "https://docs.devin.ai/cli/extensibility/hooks/overview",
+            "https://docs.devin.ai/cli/extensibility/hooks/lifecycle-hooks",
+          ],
+          mechanism: ["command-stdin", "prompt"],
+          conditions: ["Devin Local in a trusted workspace."],
+          limitations: [
+            "Restricted Mode neither loads nor runs hooks. Legacy Cascade readers do not describe the current protocol.",
+          ],
+          ...devinHookFacts,
+        }),
       },
       axm: {
         status: "unsupported",
         writer: null,
-        reason: "AXM has not implemented a Devin Desktop/Cascade hooks writer.",
+        reason: "AXM does not write hooks for Devin Desktop.",
       },
     },
   },

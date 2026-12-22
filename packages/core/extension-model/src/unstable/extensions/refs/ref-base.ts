@@ -38,7 +38,7 @@ const DistributionPathSchema = Schema.String.pipe(
   ),
 );
 export const DistributionDescriptorSchema = Schema.Struct({
-  format: Schema.Literals(["agent-plugins", "claude", "codex", "cursor"]),
+  format: Schema.Literals(["claude", "codex", "cursor"]),
   packageRoot: DistributionPathSchema,
   componentPath: DistributionPathSchema,
   manifestPath: Schema.optionalKey(DistributionPathSchema),

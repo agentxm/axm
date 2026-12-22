@@ -25,7 +25,7 @@ import {
 
 /** How a structured source is shown in a refusal; never its key. */
 const formatMcpSourceIdentity = (identity: McpSourceIdentity): string => {
-  const pkg = `${identity.owner ?? ""}/mcps/${identity.name}`;
+  const pkg = `${identity.owner}/mcps/${identity.name}`;
   switch (identity.kind) {
     case "registry":
       return `${pkg} from ${identity.endpoint.href}`;

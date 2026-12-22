@@ -6,33 +6,9 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import { DISCOVERY_MAX_DEPTH } from "@agentxm/extension-model/unstable/discovery-walk";
 import type { DistributionDescriptor } from "@agentxm/extension-model/unstable/extensions/refs/ref-base";
-import {
-  AGENT_PLUGINS_MANIFEST_SCHEMA,
-  AGENT_PLUGINS_SCHEMA_BASE,
-} from "../agent-adapters/index.js";
 import type { PluginMarketplaceSelection } from "./plugin-marketplace.js";
 import { SourceNotResolvable } from "./errors.js";
 import { isLexicallyWithin, isRelativeWithin } from "@agentxm/host-primitives";
-
-// Agent Plugins 1.0 core fields are typed; descriptive strings are opaque.
-// Unknown top-level fields remain payload, with no activation semantics.
-const AgentPluginAuthor = Schema.Struct({
-  name: Schema.optionalKey(Schema.String),
-  email: Schema.optionalKey(Schema.String),
-  url: Schema.optionalKey(Schema.String),
-});
-const AgentPluginManifest = Schema.Struct({
-  name: Schema.String.check(
-    Schema.isPattern(/^(?!.*(?:--|\.\.))[a-z0-9](?:[a-z0-9.-]{0,62}[a-z0-9])?$/u),
-  ),
-  version: Schema.optionalKey(Schema.String),
-  description: Schema.optionalKey(Schema.String),
-  author: Schema.optionalKey(AgentPluginAuthor),
-  homepage: Schema.optionalKey(Schema.String),
-  repository: Schema.optionalKey(Schema.String),
-  license: Schema.optionalKey(Schema.String),
-  keywords: Schema.optionalKey(Schema.Array(Schema.String)),
-});
 
 const PluginHints = Schema.Struct({
   skills: Schema.optionalKey(Schema.Union([Schema.String, Schema.Array(Schema.String)])),
@@ -41,7 +17,6 @@ const formats: ReadonlyArray<{
   readonly format: DistributionDescriptor["format"];
   readonly manifestPath: string;
 }> = [
-  { format: "agent-plugins", manifestPath: "plugin.json" },
   { format: "codex", manifestPath: ".codex-plugin/plugin.json" },
   { format: "claude", manifestPath: ".claude-plugin/plugin.json" },
   { format: "cursor", manifestPath: ".cursor-plugin/plugin.json" },
@@ -73,8 +48,7 @@ export const resolvePluginRoot = (
     );
   });
 
-/** How a skills root is walked: Codex descends, Agent Plugins skips a root SKILL.md. */
-type SkillsWalk = "codex" | "agent-plugins" | "skill-root";
+type SkillsWalk = "codex" | "skill-root";
 
 /**
  * What one completed distribution read of a directory observed: each plugin
@@ -163,12 +137,7 @@ export const observePluginDistribution = (
         return resolved;
       });
     for (const format of formats) {
-      if (
-        selection !== undefined &&
-        format.format !== "agent-plugins" &&
-        format.format !== selection.format
-      )
-        continue;
+      if (selection !== undefined && format.format !== selection.format) continue;
       const manifestPath = path.join(directory, format.manifestPath);
       const prior =
         observed === undefined ? Option.none() : HashMap.get(observed.manifests, manifestPath);
@@ -176,7 +145,7 @@ export const observePluginDistribution = (
         ? Option.isSome(prior.value)
         : yield* fs.exists(manifestPath).pipe(Effect.catch(() => Effect.succeed(false)));
       if (!exists) manifests = HashMap.set(manifests, manifestPath, Option.none());
-      if (!exists && (selection === undefined || format.format !== selection.format)) continue;
+      if (!exists && selection === undefined) continue;
       if (!exists && format.format === "codex")
         return yield* new SourceNotResolvable({
           category: "validation",
@@ -203,30 +172,6 @@ export const observePluginDistribution = (
       const document = yield* Schema.decodeUnknownEffect(
         Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)),
       )(raw).pipe(Effect.option);
-      if (format.format === "agent-plugins") {
-        const schema = Option.isSome(document) ? document.value["$schema"] : undefined;
-        if (typeof schema !== "string" || !schema.startsWith(AGENT_PLUGINS_SCHEMA_BASE)) continue;
-        if (schema !== AGENT_PLUGINS_MANIFEST_SCHEMA)
-          return yield* new SourceNotResolvable({
-            category: "validation",
-            detail: `Unsupported Agent Plugins schema: ${schema}`,
-          });
-      }
-      if (format.format === "agent-plugins" && Option.isSome(document)) {
-        const invalidManifest = (cause: unknown) =>
-          new SourceNotResolvable({
-            category: "validation",
-            detail: `Invalid Agent Plugins manifest: ${manifestPath}`,
-            cause,
-          });
-        yield* Schema.decodeUnknownEffect(AgentPluginManifest)(document.value).pipe(
-          Effect.mapError(invalidManifest),
-        );
-        if (document.value["author"] !== undefined)
-          yield* Schema.decodeUnknownEffect(AgentPluginAuthor)(document.value["author"], {
-            onExcessProperty: "error",
-          }).pipe(Effect.mapError(invalidManifest));
-      }
       const decodeHints = (value: unknown) =>
         Schema.decodeUnknownEffect(PluginHints)(value).pipe(
           Effect.mapError(
@@ -258,10 +203,9 @@ export const observePluginDistribution = (
             detail: `Claude marketplace entry conflicts with plugin manifest under strict: false: ${directory}`,
           });
       }
-      const decoded =
-        format.format === "agent-plugins"
-          ? { skills: undefined }
-          : yield* decodeHints(format.format === "cursor" ? { ...entry, ...manifest } : manifest);
+      const decoded = yield* decodeHints(
+        format.format === "cursor" ? { ...entry, ...manifest } : manifest,
+      );
       const entryHints =
         format.format === "claude" && entry !== undefined
           ? yield* decodeHints(entry)
@@ -271,21 +215,16 @@ export const observePluginDistribution = (
       // Claude declarations add to defaults. Cursor explicit paths replace
       // defaults. Root-scoped Claude marketplace selections suppress defaults.
       const roots =
-        format.format === "agent-plugins"
-          ? ["skills"]
-          : (format.format === "cursor" && decoded.skills !== undefined) ||
-              (format.format === "codex" && paths(decoded.skills).length > 0)
-            ? paths(decoded.skills)
-            : format.format === "claude" &&
-                selection?.atMarketplaceRoot === true &&
-                entryHints.skills !== undefined
-              ? [...paths(decoded.skills), ...paths(entryHints.skills)]
-              : ["skills", ...paths(decoded.skills), ...paths(entryHints.skills)];
+        (format.format === "cursor" && decoded.skills !== undefined) ||
+        (format.format === "codex" && paths(decoded.skills).length > 0)
+          ? paths(decoded.skills)
+          : format.format === "claude" &&
+              selection?.atMarketplaceRoot === true &&
+              entryHints.skills !== undefined
+            ? [...paths(decoded.skills), ...paths(entryHints.skills)]
+            : ["skills", ...paths(decoded.skills), ...paths(entryHints.skills)];
       const skills = new Set<string>();
-      const walk: SkillsWalk =
-        format.format === "codex" || format.format === "agent-plugins"
-          ? format.format
-          : "skill-root";
+      const walk: SkillsWalk = format.format === "codex" ? "codex" : "skill-root";
       // The skills one root contributes, from its exists probe onward.
       const rootSkills = (selected: string) =>
         Effect.gen(function* () {
@@ -343,10 +282,9 @@ export const observePluginDistribution = (
           }
           yield* assertContained(selected);
           if (
-            walk !== "agent-plugins" &&
-            (yield* fs
+            yield* fs
               .exists(path.join(selected, "SKILL.md"))
-              .pipe(Effect.catch(() => Effect.succeed(false))))
+              .pipe(Effect.catch(() => Effect.succeed(false)))
           ) {
             yield* assertContained(path.join(selected, "SKILL.md"));
             contributed.push(selected);

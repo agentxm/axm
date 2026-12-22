@@ -2010,20 +2010,6 @@ People and agents can find, install, update, and remove reusable extensions acro
 - Additional evidence: process via [`apps/cli-e2e/src/workspace-mcp-observations.e2e.test.ts`](../apps/cli-e2e/src/workspace-mcp-observations.e2e.test.ts) — Independent readback compares desired connections with native projections. The installed CLI resolves two local names from one source, exposes both distribution choices and rejects a changed or unsupported input.
 - Source: [`packages/core/workspace-features/src/lifecycle/install/mcp-connections/local-connection-names-share-source-resolution.spec.ts`](../packages/core/workspace-features/src/lifecycle/install/mcp-connections/local-connection-names-share-source-resolution.spec.ts)
 
-##### Selected plugin MCP connections retain unchanged package authority
-
-- Requirement: `cli/mcps/install/selected-plugin-connections-retain-package-authority`
-- Owner: `workspace-features`
-- Statement: AXM shall install explicitly selected portable plugin MCP connections under independent local names, retain unchanged package bytes and inactive components, preserve native connection selection independently from the local alias, and record the actual upstream source without inventing a publisher or package version. Restore and reinstall shall retain accepted package content; updating one selected connection shall reproject other selected connections sharing that package. Removing one connection shall retain the shared package until its last connection is removed.
-- Class: functional
-- Role: experience
-- Product goals: `extension-adoption`, `workspace-intent-fidelity`, `trustworthy-distribution`
-- Boundary: platform; selection: per-change
-- Boundary rationale: Production acquisition, state capture and settlement share a native temporary workspace and file Registry; accepted resolutions and realized output bytes are observed on disk.
-- Methods: example
-- Derived from: `docs/architecture/extensions/source-compatible-distribution.md`
-- Source: [`packages/core/workspace-features/src/lifecycle/install/mcp-connections/selected-plugin-connections-retain-package-authority.spec.ts`](../packages/core/workspace-features/src/lifecycle/install/mcp-connections/selected-plugin-connections-retain-package-authority.spec.ts)
-
 ##### Direct MCP installation warns about deprecation
 
 - Requirement: `cli/mcps/install/warns-when-deprecated`
@@ -6628,6 +6614,19 @@ Configured extensions realize correctly and completely for every configured codi
 - Limitation: Controlled catalog claims establish reporting semantics, not current vendor behavior or actual vendor execution. Retires when: Attach separately attributable source and vendor runtime evidence to the claims being published.
 - Source: [`packages/core/extension-model/src/unstable/agent-capabilities/reference.spec.ts`](../packages/core/extension-model/src/unstable/agent-capabilities/reference.spec.ts)
 
+##### Native Hook capability claims belong to a single event and invocation mechanism
+
+- Requirement: `agents/catalog/qualifies-native-hook-events`
+- Owner: `extension-model`
+- Statement: AXM shall preserve the native protocol, event, delivery boundary, payload, effects, failure behavior and evidence for each invocation mechanism without inferring shared behavior from spelling, another registration or an unrelated capability.
+- Class: functional
+- Role: interface
+- Product goals: `agent-interoperability`, `actionable-diagnostics`
+- Boundary: memory; selection: per-change
+- Methods: contract, decision-table
+- Limitation: Catalog examples establish how reviewed claims are reported and selected. They do not run a vendor host. Retires when: Supply separate attributable exercises of the host version and profile for any runtime guarantee.
+- Source: [`packages/core/extension-model/src/unstable/agent-capabilities/native-hook-events.spec.ts`](../packages/core/extension-model/src/unstable/agent-capabilities/native-hook-events.spec.ts)
+
 ##### Subagent render inspection compiles one runtime without writing state
 
 - Requirement: `cli/subagents/show/renders-selected-runtime-without-mutation`
@@ -6646,7 +6645,7 @@ Configured extensions realize correctly and completely for every configured codi
 
 - Requirement: `extensions/hooks/declare-unambiguous-native-implementations`
 - Owner: `extension-model`
-- Statement: A Hook extension shall identify native implementations and bindings uniquely, preserve exact native events and combined decision requirements, reference only declared configuration and safe package files, and select an implementation only when target constraints identify it unambiguously while reporting unknown host facts as conditions.
+- Statement: A Hook extension shall identify native implementations and bindings uniquely, preserve exact native events and shared behavior, coverage and failure requirements, reference only declared configuration and safe package files, and select an implementation only when target constraints identify it unambiguously while reporting unknown host facts as conditions.
 - Class: functional
 - Role: interface
 - Product goals: `agent-interoperability`, `trustworthy-distribution`
@@ -6965,19 +6964,6 @@ People and agents can find, install, update, and remove reusable extensions acro
 - Derived from: `extension-installability/source-family-policy-is-total`, `extension-discovery/all-manifest-kinds-from-git-and-path`
 - Source: [`packages/core/workspace-features/src/lifecycle/install/pack-and-mcp-install-use-shared-source-resolution.spec.ts`](../packages/core/workspace-features/src/lifecycle/install/pack-and-mcp-install-use-shared-source-resolution.spec.ts)
 
-##### Selected plugin MCP connections preserve declared transport and literal configuration
-
-- Requirement: `mcps/activation/plugin-mcps-preserve-selected-transport`
-- Owner: `workspace-kernel`
-- Statement: AXM shall read a selected MCP connection from its unchanged plugin package, preserve its explicitly declared remote transport and literal portable headers in native projection, and report unsupported activation without changing unrelated components. Plugin configuration paths shall remain within the retained package. Portable remote endpoints shall meet the Agent Plugins 1.0 URL and header constraints.
-- Class: functional
-- Role: interface
-- Product goals: `extension-adoption`, `workspace-intent-fidelity`, `trustworthy-distribution`
-- Boundary: platform; selection: per-change
-- Boundary rationale: Real plugin files and physical paths establish package containment; native target plans expose transport and header semantics.
-- Methods: example, decision-table
-- Source: [`packages/core/workspace-kernel/src/agent-adapters/mcps/plugin-mcps-preserve-selected-transport.spec.ts`](../packages/core/workspace-kernel/src/agent-adapters/mcps/plugin-mcps-preserve-selected-transport.spec.ts)
-
 ##### Git and path Packs inherit members from one source view
 
 - Requirement: `packs/source-inherited-members-share-one-source-view`
@@ -7022,7 +7008,7 @@ People and agents can find, install, update, and remove reusable extensions acro
 
 - Requirement: `skills/acquisition/plugin-skills-respect-package-layout`
 - Owner: `workspace-kernel`
-- Statement: When discovering skills from a supported plugin manifest, AXM shall retain the package root and selected component paths, discover Agent Plugins 1.0 skills only from immediate children of skills, augment Claude's default skill directory with declared paths, apply Cursor's replacement paths and Codex's recursive explicit-root discovery separately from Claude's defaults, validate Agent Plugins core manifest fields by their declared JSON types and name constraints without imposing semantic-version or URL formats on descriptive metadata, and refuse declared skill paths that escape the package.
+- Statement: AXM shall retain the package root and selected component paths for supported vendor plugins, augment Claude's default skill directory with declared paths, apply Cursor's replacement paths and Codex's recursive explicit-root discovery separately from Claude's defaults, and refuse declared skill paths that escape the package. A generic plugin.json, hooks.json or foreign MCP configuration shall neither establish a package boundary nor activate executable content. Explicit selection of an invalid MCP manifest shall fail.
 - Class: functional
 - Role: interface
 - Product goals: `extension-adoption`, `trustworthy-distribution`

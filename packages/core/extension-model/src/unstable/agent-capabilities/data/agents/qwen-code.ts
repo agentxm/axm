@@ -1,3 +1,14 @@
+import {
+  reviewedHooks,
+  regex,
+  nativeEvent,
+  beforeTool,
+  afterTool,
+  sessionStart,
+  promptSubmit,
+  permissionRequest,
+  stop,
+} from "../hook-events.js";
 import type { Agent } from "../../schema.js";
 export const qwenCodeAgent = {
   id: "qwen-code",
@@ -187,12 +198,10 @@ export const qwenCodeAgent = {
       native: {
         availability: { via: "native" },
         vendorStatus: { state: "active" },
-        notes:
-          "Qwen Code hooks run command hooks from settings files and use JSON on stdin/stdout. Native Qwen Code also exposes HTTP hooks and additional events such as SessionEnd, PostToolUseFailure, SubagentStart, PostCompact, Notification, and PermissionRequest; this catalog maps the subset covered by AXM's canonical hook event registry.",
         docs: [],
-        sources: ["https://qwenlm.github.io/qwen-code-docs/en/users/features/hooks/"],
         scopes: ["user", "project"],
-        mechanism: ["command-stdin"],
+        notes:
+          "Qwen Code executes named commands, HTTP and prompt handlers. The SDK also accepts functions.",
         locations: [
           {
             id: "user",
@@ -231,114 +240,117 @@ export const qwenCodeAgent = {
             gitignored: false,
           },
         ],
-        events: [
-          {
-            nativeName: "SessionStart",
-            canonical: "session.start",
-            matcher: { kind: "regex", example: "startup|resume|clear", notes: null },
-            decision: [{ kind: "observe" }, { kind: "modify", operations: ["inject-context"] }],
-            sources: ["https://qwenlm.github.io/qwen-code-docs/en/users/features/hooks/"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "UserPromptSubmit",
-            canonical: "prompt.submit",
-            matcher: { kind: "none-imperative", example: null, notes: null },
-            decision: [
-              { kind: "observe" },
-              { kind: "block", outcomes: ["allow", "deny"] },
-              { kind: "modify", operations: ["inject-context"] },
-            ],
-            sources: ["https://qwenlm.github.io/qwen-code-docs/en/users/features/hooks/"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "PreToolUse",
-            canonical: "tool.pre",
-            matcher: { kind: "regex", example: "WriteFile|Edit|Bash", notes: null },
-            decision: [
-              { kind: "observe" },
-              { kind: "block", outcomes: ["allow", "deny", "ask"] },
-              { kind: "modify", operations: ["modify-input"] },
-            ],
-            sources: ["https://qwenlm.github.io/qwen-code-docs/en/users/features/hooks/"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "PostToolUse",
-            canonical: "tool.post",
-            matcher: { kind: "regex", example: "WriteFile|Edit|Bash", notes: null },
-            decision: [
-              { kind: "observe" },
-              { kind: "block", outcomes: ["allow", "deny"] },
-              { kind: "modify", operations: ["inject-context"] },
-            ],
-            sources: ["https://qwenlm.github.io/qwen-code-docs/en/users/features/hooks/"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "Stop",
-            canonical: "turn.end",
-            matcher: { kind: "none-imperative", example: null, notes: null },
-            decision: [{ kind: "observe" }, { kind: "block", outcomes: ["allow", "deny"] }],
-            sources: ["https://qwenlm.github.io/qwen-code-docs/en/users/features/hooks/"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "SubagentStop",
-            canonical: "subagent.stop",
-            matcher: {
-              kind: "regex",
-              example: "Bash|Explorer",
-              notes: "Matcher targets the subagent type.",
-            },
-            decision: [{ kind: "observe" }, { kind: "block", outcomes: ["allow", "deny"] }],
-            sources: ["https://qwenlm.github.io/qwen-code-docs/en/users/features/hooks/"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "PreCompact",
-            canonical: "compaction.pre",
-            matcher: { kind: "regex", example: "manual|auto", notes: null },
-            decision: [{ kind: "observe" }, { kind: "modify", operations: ["inject-context"] }],
-            sources: ["https://qwenlm.github.io/qwen-code-docs/en/users/features/hooks/"],
-            lastVerified: "2026-08-05",
-          },
-        ],
-        tools: [
-          {
-            nativeName: "ReadFile",
-            canonical: "file.read",
-            sources: ["https://qwenlm.github.io/qwen-code-docs/en/developers/tools/file-system/"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "WriteFile",
-            canonical: "file.write",
-            sources: ["https://qwenlm.github.io/qwen-code-docs/en/developers/tools/file-system/"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "Edit",
-            canonical: "file.edit",
-            sources: ["https://qwenlm.github.io/qwen-code-docs/en/developers/tools/file-system/"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "Bash",
-            canonical: "shell.exec",
-            sources: ["https://qwenlm.github.io/qwen-code-docs/en/developers/tools/shell/"],
-            lastVerified: "2026-08-05",
-          },
-        ],
-
         entryDialect: {
           serializer: "command-stdin",
           matcherKind: "regex",
           matcherSerialization: "bare",
-          timeoutSerialization: "milliseconds",
+          timeoutSerialization: "seconds",
+          maxTimeoutMs: 999000,
           commandNameSerialization: "manifest",
         },
+        ...reviewedHooks({
+          reviewedAt: "2026-12-21",
+          protocol: "qwen-code",
+          sources: [
+            "https://qwenlm.github.io/qwen-code-docs/en/users/features/hooks/",
+            "https://github.com/QwenLM/qwen-code/blob/2f9fa27f5b9351a2566166211b2e773dcc3c6642/packages/core/src/hooks/hook-timeout.ts",
+            "https://github.com/QwenLM/qwen-code/blob/2f9fa27f5b9351a2566166211b2e773dcc3c6642/packages/core/src/hooks/hookAggregator.ts",
+            "https://github.com/QwenLM/qwen-code/blob/2f9fa27f5b9351a2566166211b2e773dcc3c6642/packages/core/src/hooks/hookRunner.ts",
+            "https://github.com/QwenLM/qwen-code/blob/2f9fa27f5b9351a2566166211b2e773dcc3c6642/packages/core/src/hooks/types.ts",
+          ],
+          mechanism: ["command-stdin", "http", "prompt", "raw"],
+          conditions: ["Synchronous commands with default failure handling."],
+          limitations: [
+            "Timeout values of 1000 or higher are interpreted as legacy milliseconds. SDK functions have a separate protocol.",
+          ],
+          tools: {
+            run_shell_command: "shell",
+            read_file: "file.read",
+            write_file: "file.modify",
+            edit: "file.modify",
+            web_fetch: "web.fetch",
+            web_search: "web.search",
+          },
+          events: [
+            beforeTool("PreToolUse", {
+              matcher: regex("run_shell_command"),
+              input: ["tool_name", "tool_input", "tool_use_id"],
+              effects: [
+                "deny-call",
+                "grant-approval",
+                "ask-approval",
+                "rewrite-input",
+                "add-context",
+              ],
+              output:
+                "permissionDecision requests a disposition. updatedInput replaces the arguments. additionalContext accompanies the result.",
+              precedence:
+                "Deny wins over ask, then allow. Sequential handlers receive prior replacements.",
+              failure: { timeout: "proceed", abnormalTermination: "proceed" },
+              limitations: [
+                "Managed tool runtimes and fixed-policy orchestrator calls reject replacements. Ask depends on the UI.",
+              ],
+            }),
+            afterTool("PostToolUse", {
+              matcher: regex("run_shell_command"),
+              coverage: "partial",
+              input: ["tool_name", "tool_input", "tool_use_id", "tool_response"],
+              effects: ["add-context", "replace-result"],
+              output:
+                "updatedToolOutput replaces model-visible content. additionalContext supplies feedback.",
+              limitations: [
+                "Successful calls only. Display data can differ from the model result.",
+              ],
+            }),
+            nativeEvent("PostToolUseFailure", "Tool call failed", {
+              matcher: regex("run_shell_command"),
+              input: ["tool_name", "error"],
+              effects: ["add-context"],
+              output: "additionalContext accompanies failure feedback.",
+            }),
+            nativeEvent("PostToolBatch", "Tool batch completes"),
+            permissionRequest({
+              matcher: regex("run_shell_command"),
+              effects: ["grant-approval", "deny-approval", "rewrite-input"],
+              output:
+                "decision.behavior requests a disposition and updatedInput replaces arguments.",
+              precedence: "Deny overrides allow.",
+            }),
+            nativeEvent("PermissionDenied", "After automatic permission denial"),
+            promptSubmit({
+              effects: ["add-context", "deny-request"],
+              output:
+                "decision block or deny rejects a prompt. additionalContext becomes a separate tagged message part.",
+              limitations: [
+                "Includes cross-session requests. submitted_prompt availability varies with the client.",
+              ],
+            }),
+            nativeEvent("UserPromptExpansion", "After expansion and before forwarding a prompt"),
+            sessionStart("Startup, resume, clear, compact or branch", {
+              matcher: regex("startup"),
+              effects: ["add-context"],
+              output: "Plain stdout or additionalContext supplies session context.",
+            }),
+            nativeEvent("SessionEnd", "Session ends"),
+            nativeEvent("SessionDelete", "Session deleted"),
+            stop({
+              effects: ["request-continuation"],
+              output: "Blocking with feedback asks Qwen to keep working.",
+              precedence: "stopReason takes precedence over reason.",
+            }),
+            nativeEvent("StopFailure", "Turn fails"),
+            nativeEvent("SubagentStart", "Subagent starts", { participants: "subagent" }),
+            nativeEvent("SubagentStop", "Subagent stops", { participants: "subagent" }),
+            nativeEvent("Notification", "Notification emitted"),
+            nativeEvent("MessageDisplay", "Message displayed"),
+            nativeEvent("PreCompact", "Before compaction", { matcher: regex("manual|auto") }),
+            nativeEvent("PostCompact", "After compaction", { matcher: regex("manual|auto") }),
+            nativeEvent("TodoCreated", "Item created"),
+            nativeEvent("TodoCompleted", "Item completed"),
+            nativeEvent("InstructionsLoaded", "Instructions loaded"),
+            nativeEvent("FileChanged", "Watched file changed"),
+          ],
+        }),
       },
       axm: {
         status: "supported",

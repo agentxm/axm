@@ -448,8 +448,13 @@ const acceptedOriginMatches = (
       })
     );
   const acceptedIdentity =
-    desired.type === "mcp-server" && !isHttpLockEntry(accepted)
-      ? McpSourceKey.fromLockEntry(accepted)
+    desired.type === "mcp-server" &&
+    accepted.identity.owner !== undefined &&
+    !isHttpLockEntry(accepted)
+      ? McpSourceKey.fromLockEntry({
+          source: accepted.source,
+          identity: { owner: accepted.identity.owner, name: accepted.identity.name },
+        })
       : printSourceParams(lockEntryToSourceParams(accepted));
   return (
     Option.exists(desiredMcpSourceKey(desired.identity), (key) => key === acceptedIdentity) ||
@@ -688,30 +693,6 @@ const observeCanonicalContent = ({
         return uncaptured({ type: desired.type, name: desired.name, status, path: root });
     } else if (!(yield* fs.exists(root).pipe(Effect.orElseSucceed(() => false)))) {
       return uncaptured({ type: desired.type, name: desired.name, status: "missing", path: root });
-    }
-
-    if (
-      desired.type === "mcp-server" &&
-      accepted !== undefined &&
-      accepted.identity.owner === undefined &&
-      accepted.source.type !== "registry" &&
-      accepted.source.distribution?.format === "agent-plugins"
-    ) {
-      if (!(yield* fs.exists(path.join(root, "mcp.json")).pipe(Effect.orElseSucceed(() => false))))
-        return uncaptured({
-          type: desired.type,
-          name: desired.name,
-          status: "incomplete",
-          path: root,
-        });
-      if (!(yield* treeMatchesAccepted(root, accepted)))
-        return uncaptured({
-          type: desired.type,
-          name: desired.name,
-          status: "materialization-mismatch",
-          path: root,
-        });
-      return uncaptured({ type: desired.type, name: desired.name, status: "usable", path: root });
     }
 
     if (

@@ -1,4 +1,3 @@
-import { printSourceParams } from "@agentxm/extension-model/unstable/sources/printer";
 /**
  * Installing an MCP connection from a resolved source.
  *
@@ -57,8 +56,6 @@ import {
   McpValueSchema,
   type McpBinding,
   type McpValue,
-  validatePluginMcpServerTargets,
-  readPluginMcpDefinition,
 } from "@agentxm/workspace-kernel/agent-adapters";
 import {
   ExtensionNameSchema,
@@ -613,45 +610,6 @@ export const planMcpServerInstall: (
         ref.refType === "registry"
           ? (yield* (yield* SourceHostProviders).fetch(ref)).directory
           : fromFileLocation(ref.location);
-      const nativeComponent =
-        ref.refType === "local" || ref.refType === "git-hosted" ? ref.nativeComponent : undefined;
-      if (nativeComponent !== undefined) {
-        if (
-          intent.distributionId !== undefined ||
-          (intent.bindingRequests?.length ?? 0) > 0 ||
-          intent.nativeOauth === true
-        )
-          return yield* installRefused({
-            category: "validation",
-            detail:
-              "Plugin MCP connections retain their upstream declaration; Registry distribution, binding and authentication overrides are unsupported",
-          });
-        const definition = yield* readPluginMcpDefinition(manifestPath, nativeComponent);
-        const entry = entries[intent.localName];
-        yield* validatePluginMcpServerTargets({
-          nativeDirectoryInputs: location.nativeDirectoryInputs,
-
-          workspaceRoot: location.baseDir,
-          definition,
-          source: printSourceParams(ref.source),
-          ...(entry?.distribution === undefined ? {} : { distribution: entry?.distribution }),
-          ...(entry?.bindings === undefined ? {} : { bindings: entry?.bindings }),
-          ...(entry?.auth === undefined ? {} : { auth: entry?.auth }),
-          agentIds: yield* settings.configuredAgents,
-          scope: location.scope,
-          serverName: intent.localName,
-          enabled: entries[intent.localName]?.enabled ?? true,
-        }).pipe(
-          Effect.mapError((cause) =>
-            installRefused({
-              category: "conflict",
-              detail: kernelFailureToStepFailure(cause).detail,
-              cause,
-            }),
-          ),
-        );
-        return {};
-      }
       const manifest = yield* decodeMcpServerManifestAt(
         path.join(manifestPath, manifestFilenameForType("mcp-server")),
       ).pipe(

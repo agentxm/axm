@@ -41,6 +41,9 @@ describe("Hook extension configuration preview", () => {
             name: "audit",
             version: "1.0.0",
             configuration: { label: { type: "string", required: true } },
+            bindings: {
+              audit: { event: "native", effects: [], coverage: "matched", onFailure: "host" },
+            },
             implementations: [
               {
                 id: "claude",

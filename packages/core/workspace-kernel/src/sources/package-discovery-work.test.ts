@@ -1,8 +1,3 @@
-/**
- * Discovery containment against physical paths: a portable plugin's MCP
- * configuration may not resolve outside its plugin, while a source reached
- * through a directory alias is still discovered at its lexical paths.
- */
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -28,21 +23,6 @@ const discover = (root: string, filter: ExtensionPackageFilter) =>
     Effect.provide(Layer.mergeAll(NodeFileSystem.layer, NodePath.layer)),
   );
 
-const writeAgentPlugin = (root: string) => {
-  write(path.join(root, "plugin.json"), {
-    $schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
-    name: "reviews",
-  });
-  write(
-    path.join(root, "skills", "review", "SKILL.md"),
-    "---\nname: review\ndescription: Review changes\n---\n",
-  );
-  write(path.join(root, "mcp.json"), {
-    $schema: "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
-    mcpServers: { alpha: {} },
-  });
-};
-
 describe("discovery containment", () => {
   let tempDir: string;
 
@@ -54,21 +34,27 @@ describe("discovery containment", () => {
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
-  it.effect("refuses an MCP configuration that resolves outside its plugin", () =>
+  it.effect("refuses to follow a linked MCP manifest outside its package", () =>
     Effect.gen(function* () {
-      const plugin = path.join(tempDir, "plugin");
+      const root = path.join(tempDir, "source");
       const outside = path.join(tempDir, "outside.json");
-      writeAgentPlugin(plugin);
-      fs.renameSync(path.join(plugin, "mcp.json"), outside);
-      fs.symlinkSync(outside, path.join(plugin, "mcp.json"));
-
-      const discovered = yield* discover(plugin, { ...everything, type: "mcp-server" });
-
-      expect(discovered._tag).toBe("Failure");
-      if (discovered._tag === "Failure") {
-        expect(discovered.failure._tag).toBe("SourceNotResolvable");
-        expect(discovered.failure.detail).toBe("Plugin MCP configuration escapes its package");
-      }
+      write(outside, {
+        type: "mcp-server",
+        owner: "@acme",
+        name: "context",
+        version: "1.0.0",
+        server: { name: "example.test/context", description: "Context", version: "1.0.0" },
+      });
+      fs.mkdirSync(root);
+      fs.symlinkSync(outside, path.join(root, "mcp.json"));
+      const result = yield* discover(root, { ...everything, type: "mcp-server" });
+      expect(result).toMatchObject({
+        _tag: "Failure",
+        failure: {
+          category: "validation",
+          detail: expect.stringContaining("regular AXM MCP manifest"),
+        },
+      });
     }),
   );
 

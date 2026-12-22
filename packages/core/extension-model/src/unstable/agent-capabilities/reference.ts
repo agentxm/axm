@@ -7,12 +7,14 @@ import {
   AxmSupportSchema,
   AxmVerificationSchema,
   CatalogReviewSchema,
+  HookEventMappingSchema,
   HookMechanismFamilySchema,
   ScopeSchema,
   VendorStatusSchema,
   type Agent,
   type AgentExtensionCapability,
 } from "./schema.js";
+import { ConfigurableAgentIdSchema } from "./identity.js";
 import { DocLinkSchema, UrlSchema } from "../extension-types/schema.js";
 import { agentCapabilityStatus, axmIntegrationStatus, isCapabilitySupported } from "./derive.js";
 
@@ -52,6 +54,12 @@ export const AgentCatalogCapabilitySchema = Schema.Struct({
     review: Schema.NullOr(CatalogReviewSchema),
     scopes: Schema.Array(ScopeSchema),
     mechanisms: Schema.Array(HookMechanismFamilySchema),
+    hooks: Schema.optionalKey(
+      Schema.Struct({
+        protocol: ConfigurableAgentIdSchema,
+        events: Schema.NonEmptyArray(HookEventMappingSchema),
+      }),
+    ),
   }),
   axm: Schema.Struct({
     status: Schema.Union([AxmSupportSchema, Schema.Literal("writer")]),
@@ -205,6 +213,9 @@ export const makeAgentCatalogCapability = (
     review: capability.native.review ?? null,
     scopes: "scopes" in capability.native ? capability.native.scopes : [],
     mechanisms: "mechanism" in capability.native ? capability.native.mechanism : [],
+    ...("events" in capability.native
+      ? { hooks: { protocol: capability.native.protocol, events: capability.native.events } }
+      : {}),
   },
   axm: {
     status: axmIntegrationStatus(capability),

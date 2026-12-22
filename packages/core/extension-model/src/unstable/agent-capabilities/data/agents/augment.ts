@@ -1,3 +1,4 @@
+import { reviewedHooks, regex, nativeEvent, beforeTool, afterTool } from "../hook-events.js";
 import type { Agent } from "../../schema.js";
 export const augmentAgent = {
   id: "augment",
@@ -270,12 +271,9 @@ export const augmentAgent = {
       native: {
         availability: { via: "native" },
         vendorStatus: { state: "active" },
-        notes:
-          "Auggie hooks run command hooks from settings files and use JSON on stdin/stdout. Native Auggie also exposes SessionEnd and Notification, plus metadata options not represented in AXM's portable hook manifest.",
         docs: [],
-        sources: ["https://docs.augmentcode.com/cli/hooks"],
         scopes: ["user", "project"],
-        mechanism: ["command-stdin"],
+        notes: "Auggie project settings are CLI-only. The CLI and IDEs also read user settings.",
         locations: [
           {
             id: "user",
@@ -332,73 +330,6 @@ export const augmentAgent = {
             gitignored: true,
           },
         ],
-        events: [
-          {
-            nativeName: "SessionStart",
-            canonical: "session.start",
-            matcher: { kind: "none-imperative", example: null, notes: null },
-            decision: [{ kind: "observe" }, { kind: "modify", operations: ["inject-context"] }],
-            sources: ["https://docs.augmentcode.com/cli/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "PreToolUse",
-            canonical: "tool.pre",
-            matcher: { kind: "regex", example: "terminal|write", notes: null },
-            decision: [{ kind: "observe" }, { kind: "block", outcomes: ["allow", "deny"] }],
-            sources: ["https://docs.augmentcode.com/cli/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "PostToolUse",
-            canonical: "tool.post",
-            matcher: { kind: "regex", example: "terminal|write", notes: null },
-            decision: [{ kind: "observe" }, { kind: "modify", operations: ["inject-context"] }],
-            sources: ["https://docs.augmentcode.com/cli/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "Stop",
-            canonical: "turn.end",
-            matcher: { kind: "none-imperative", example: null, notes: null },
-            decision: [{ kind: "observe" }, { kind: "block", outcomes: ["allow", "deny"] }],
-            sources: ["https://docs.augmentcode.com/cli/hooks"],
-            lastVerified: "2026-08-05",
-          },
-        ],
-        tools: [
-          {
-            nativeName: "read",
-            canonical: "file.read",
-            sources: ["https://docs.augmentcode.com/cli/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "write",
-            canonical: "file.write",
-            sources: ["https://docs.augmentcode.com/cli/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "edit",
-            canonical: "file.edit",
-            sources: ["https://docs.augmentcode.com/cli/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "terminal",
-            canonical: "shell.exec",
-            sources: ["https://docs.augmentcode.com/cli/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "web-fetch",
-            canonical: "web.fetch",
-            sources: ["https://docs.augmentcode.com/cli/hooks"],
-            lastVerified: "2026-08-05",
-          },
-        ],
-
         entryDialect: {
           serializer: "command-stdin",
           matcherKind: "regex",
@@ -406,6 +337,60 @@ export const augmentAgent = {
           timeoutSerialization: "milliseconds",
           commandNameSerialization: "omit",
         },
+        ...reviewedHooks({
+          reviewedAt: "2026-12-21",
+          protocol: "augment",
+          sources: ["https://docs.augmentcode.com/cli/hooks"],
+          mechanism: ["command-stdin"],
+          conditions: ["Auggie 1.x tool names."],
+          limitations: ["Only tool events cover subagent activity."],
+          tools: {
+            bash: "shell",
+            read: "file.read",
+            write: "file.modify",
+            edit: "file.modify",
+            "web-fetch": "web.fetch",
+            "web-search": "web.search",
+          },
+          events: [
+            beforeTool("PreToolUse", {
+              matcher: regex("bash|edit", "Tool names match without regard to case."),
+              participants: "both",
+              effects: ["deny-call"],
+              output:
+                "Exit 2 or permissionDecision deny blocks execution. Allow and ask are unsupported.",
+              failure: { timeout: "proceed", abnormalTermination: "proceed" },
+            }),
+            afterTool("PostToolUse", {
+              matcher: regex("bash|edit", "Tool names match without regard to case."),
+              participants: "both",
+              input: ["tool_name", "tool_input", "tool_output"],
+              effects: ["add-context"],
+              output: "additionalContext or a block reason supplies feedback after the action.",
+            }),
+            nativeEvent("PromptSubmit", "After submission and before work begins", {
+              canonical: "UserPromptSubmit",
+              participants: "root",
+              coverage: "partial",
+              input: ["user_prompt"],
+              limitations: ["Background observer only."],
+            }),
+            nativeEvent("SessionStart", "New session starts in the background", {
+              participants: "root",
+              limitations: ["The agent does not wait or receive hook output."],
+            }),
+            nativeEvent("SessionEnd", "Session ends", { participants: "root" }),
+            nativeEvent("Stop", "Agent stops responding", {
+              participants: "root",
+              input: ["agent_stop_cause"],
+              limitations: ["Includes interrupts and errors."],
+            }),
+            nativeEvent("Notification", "Notification emitted", {
+              participants: "root",
+              input: ["notification_type", "notification_message"],
+            }),
+          ],
+        }),
       },
       axm: {
         status: "supported",

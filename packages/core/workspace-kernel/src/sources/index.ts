@@ -74,7 +74,6 @@ export {
   findLocalOrGitExtensionPackagesFromSource,
   type ResolvedExtensionPackage,
 } from "./package-sources.js";
-export { pluginMcpPackageName } from "./providers/convention-discovery.js";
 
 // Locator utilities
 

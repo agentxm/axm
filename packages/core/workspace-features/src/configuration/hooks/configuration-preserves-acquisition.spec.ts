@@ -37,12 +37,13 @@ export const specification = defineSpecification({
   openQuestions: [],
 });
 
-const manifest = JSON.stringify({
+const sourceManifest = {
   owner: "@acme",
   type: "hook",
   name: "audit",
   version: "1.0.0",
   configuration: { label: { type: "string", default: "original" } },
+  bindings: { audit: { event: "native", effects: [], coverage: "matched", onFailure: "host" } },
   implementations: [
     {
       id: "claude",
@@ -61,7 +62,8 @@ const manifest = JSON.stringify({
       ],
     },
   ],
-});
+};
+const manifest = JSON.stringify(sourceManifest);
 
 const configure = (
   label: string,
@@ -90,7 +92,17 @@ describe("Configuring installed hook extensions", () => {
             hooks: { PostToolUse: [{ hooks: [{ type: "command", command: "echo foreign" }] }] },
           }),
         );
-        world.registry.writeHook("audit", [{ version: "1.0.0", files: { "hook.json": manifest } }]);
+        const audit =
+          route === "direct"
+            ? { ...sourceManifest, configuration: { label: { type: "string", required: true } } }
+            : sourceManifest;
+        world.registry.writeHook(
+          "audit",
+          ["1.0.0", "1.0.1"].map((version) => ({
+            version,
+            files: { "hook.json": JSON.stringify({ ...audit, version }) },
+          })),
+        );
         for (const name of ["first", "second"])
           world.registry.writePack(name, [
             {
@@ -104,14 +116,17 @@ describe("Configuring installed hook extensions", () => {
               for (const source of route === "direct"
                 ? ["@acme/hooks/audit"]
                 : ["@acme/packs/first", "@acme/packs/second"]) {
-                const installed = yield* applyInstallAcceptingExecutionChanges(
-                  installRequest({
+                const installed = yield* applyInstallAcceptingExecutionChanges({
+                  ...installRequest({
                     type: route === "direct" ? "hook" : "pack",
                     subject: { kind: "source", source: `${source}@1.0.0` },
                   }),
-                );
+                  ...(route === "direct" ? { configuration: { label: "supplied" } } : {}),
+                });
                 expect(deriveOperationOutcome(installed)).toBe("applied");
               }
+              if (route === "direct")
+                expect(world.workspace.readFile(".claude/settings.json")).toContain("supplied");
               const lock = world.workspace.readFile("axm.lock");
               const content = world.workspace.readFile(
                 `${fileRegistryPackagePath(world.registry, "hooks", "audit")}/hook.json`,
@@ -153,6 +168,17 @@ describe("Configuring installed hook extensions", () => {
               }
               yield* configure("replacement");
               expect(world.workspace.readFile(".claude/settings.json")).toBe(native);
+              if (route === "direct") {
+                const next = yield* applyInstallAcceptingExecutionChanges(
+                  installRequest({
+                    type: "hook",
+                    subject: { kind: "source", source: "@acme/hooks/audit@1.0.1" },
+                  }),
+                );
+                expect(deriveOperationOutcome(next)).toBe("applied");
+                expect(world.workspace.readFile(".claude/settings.json")).toContain("replacement");
+                expect(world.workspace.readFile("axm.json")).toContain("replacement");
+              }
             }),
           )
           .pipe(Effect.provide(NodeServices.layer));

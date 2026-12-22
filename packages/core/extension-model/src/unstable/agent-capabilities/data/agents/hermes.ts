@@ -1,3 +1,4 @@
+import { reviewedHooks, nativeEvent, beforeTool, afterTool } from "../hook-events.js";
 import type { Agent } from "../../schema.js";
 export const hermesAgent = {
   id: "hermes",
@@ -153,14 +154,10 @@ export const hermesAgent = {
       native: {
         availability: { via: "native" },
         vendorStatus: { state: "active" },
-        notes:
-          "Hermes has profile config.yaml shell hooks, Python plugin hooks, outbound webhooks and Gateway-only HOOK.yaml plus handler.py directories. Gateway hooks do not run in the CLI or Desktop; modeled event mappings cover only part of this surface.",
         docs: [],
-        sources: [
-          "https://hermes-agent.nousresearch.com/docs/user-guide/features/hooks",
-          "https://hermes-agent.nousresearch.com/docs/user-guide/features/hooks/",
-        ],
         scopes: ["user"],
+        notes:
+          "Shell hooks read JSON on standard input after profile consent. Python plugins, outbound webhooks and Gateway hooks have separate execution contracts.",
         locations: [
           {
             id: "user",
@@ -197,144 +194,49 @@ export const hermesAgent = {
             gitignored: false,
           },
         ],
-
         entryDialect: null,
-        review: {
-          reviewedAt: "2026-10-01",
-          sources: ["https://hermes-agent.nousresearch.com/docs/user-guide/features/hooks/"],
-          conditions: [],
-          limitations: [
-            "No vendor runtime or AXM writer execution was performed.",
-            "The existing event mappings and allowlist mechanics were not exhaustively revalidated.",
+        ...reviewedHooks({
+          reviewedAt: "2026-12-21",
+          protocol: "hermes",
+          sources: [
+            "https://hermes-agent.nousresearch.com/docs/user-guide/features/hooks/",
+            "https://github.com/NousResearch/hermes-agent/blob/8d1d4914d528f3bc6a1d1c4411755fa60ce5288d/agent/shell_hooks/registry.py",
+            "https://github.com/NousResearch/hermes-agent/blob/8d1d4914d528f3bc6a1d1c4411755fa60ce5288d/agent/shell_hooks/runner.py",
           ],
-          claimScope: "Hook system availability and surface boundaries",
-        },
-
-        mechanism: ["command-stdin"],
-        events: [
-          {
-            nativeName: "pre_tool_call",
-            canonical: "tool.pre",
-            matcher: {
-              kind: "regex",
-              example: "terminal|read_file|write_file",
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
+          mechanism: ["command-stdin", "raw", "http"],
+          conditions: [
+            "Shell hooks in the active profile. Each event and command pair requires consent.",
+          ],
+          limitations: ["Gateway directories do not establish CLI event support."],
+          tools: { terminal: "shell" },
+          events: [
+            beforeTool("pre_tool_call", {
+              effects: ["deny-call"],
+              output: "action block or exit 2 interrupts the tool call.",
+              failure: {
+                timeout: "proceed",
+                launchError: "proceed",
+                invalidOutput: "proceed",
+                skipped: "proceed",
               },
-              {
-                kind: "block",
-                outcomes: ["deny"],
-              },
-            ],
-            sources: ["https://hermes-agent.nousresearch.com/docs/user-guide/features/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "post_tool_call",
-            canonical: "tool.post",
-            matcher: {
-              kind: "regex",
-              example: "terminal|read_file|write_file",
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-            ],
-            sources: ["https://hermes-agent.nousresearch.com/docs/user-guide/features/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "pre_llm_call",
-            canonical: "prompt.submit",
-            matcher: {
-              kind: "none-imperative",
-              example: null,
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-              {
-                kind: "modify",
-                operations: ["inject-context"],
-              },
-            ],
-            sources: ["https://hermes-agent.nousresearch.com/docs/user-guide/features/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "post_llm_call",
-            canonical: "turn.end",
-            matcher: {
-              kind: "none-imperative",
-              example: null,
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-            ],
-            sources: ["https://hermes-agent.nousresearch.com/docs/user-guide/features/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "on_session_start",
-            canonical: "session.start",
-            matcher: {
-              kind: "none-imperative",
-              example: null,
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-            ],
-            sources: ["https://hermes-agent.nousresearch.com/docs/user-guide/features/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "subagent_stop",
-            canonical: "subagent.stop",
-            matcher: {
-              kind: "none-imperative",
-              example: null,
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "observe",
-              },
-            ],
-            sources: ["https://hermes-agent.nousresearch.com/docs/user-guide/features/hooks"],
-            lastVerified: "2026-08-05",
-          },
-          {
-            nativeName: "transform_llm_output",
-            canonical: "turn.end",
-            matcher: {
-              kind: "none-imperative",
-              example: null,
-              notes: null,
-            },
-            decision: [
-              {
-                kind: "modify",
-                operations: ["modify-output"],
-              },
-            ],
-            sources: ["https://hermes-agent.nousresearch.com/docs/user-guide/features/hooks"],
-            lastVerified: "2026-08-05",
-          },
-        ],
-        tools: [],
+              limitations: [
+                "An unapproved command can be skipped. fail_closed changes errors on blocking events.",
+              ],
+            }),
+            afterTool("post_tool_call", { input: ["tool_name", "tool_input"] }),
+            nativeEvent("pre_llm_call", "Before a model call", {
+              frequency: "Per model request",
+              effects: ["add-context"],
+              output: "Supply context to the model before the request.",
+            }),
+            nativeEvent("post_llm_call", "After a model response", {
+              frequency: "Per model response",
+            }),
+            nativeEvent("on_session_start", "When a profile session begins"),
+            nativeEvent("subagent_stop", "When a subagent stops", { participants: "subagent" }),
+            nativeEvent("transform_llm_output", "Before delivering model output"),
+          ],
+        }),
       },
       axm: {
         status: "unsupported",

@@ -29,21 +29,21 @@ export type McpSourceIdentity =
   | {
       readonly kind: "git";
       readonly url: URL;
-      readonly owner: string | undefined;
+      readonly owner: string;
       readonly name: string;
     }
   | {
       readonly kind: "http";
       readonly url: URL;
       readonly path: string;
-      readonly owner: string | undefined;
+      readonly owner: string;
       readonly name: string;
     }
   | {
       readonly kind: "path";
       /** The workspace-relative source path, as the accepted row records it. */
       readonly path: string;
-      readonly owner: string | undefined;
+      readonly owner: string;
       readonly name: string;
     }
   | {
@@ -68,8 +68,7 @@ const brandKey = Schema.decodeUnknownSync(McpSourceKeySchema);
 const withoutTrailingSlash = (href: string): string =>
   href.endsWith("/") ? href.slice(0, -1) : href;
 
-const packagePart = (owner: string | undefined, name: string): string =>
-  `${owner ?? ""}/mcps/${name}`;
+const packagePart = (owner: string, name: string): string => `${owner}/mcps/${name}`;
 
 const encode = (identity: McpSourceIdentity): McpSourceKey => {
   switch (identity.kind) {
@@ -101,7 +100,7 @@ interface McpSourceRow {
     | { readonly type: "git"; readonly url: URL }
     | { readonly type: "http"; readonly url: URL; readonly path: string }
     | { readonly type: "path"; readonly path: string };
-  readonly identity: { readonly owner?: string | undefined; readonly name: string };
+  readonly identity: { readonly owner: string; readonly name: string };
 }
 
 /** The source identity an accepted MCP row records. */
@@ -111,7 +110,7 @@ const identityOfLockEntry = (entry: McpSourceRow): McpSourceIdentity => {
       return {
         kind: "registry",
         endpoint: entry.source.url,
-        owner: entry.identity.owner ?? "",
+        owner: entry.identity.owner,
         name: entry.identity.name,
       };
     case "git":

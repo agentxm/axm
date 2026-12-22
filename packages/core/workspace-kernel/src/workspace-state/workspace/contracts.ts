@@ -1,5 +1,4 @@
 import type { McpDistribution, McpBinding, McpAuth } from "../../agent-adapters/index.js";
-import type { NativeMcpComponent } from "@agentxm/extension-model/unstable/extensions/refs/mcp-server";
 /** Shared workspace-state operation types and failure unions. */
 
 import type * as Effect from "effect/Effect";
@@ -200,7 +199,6 @@ export interface SetSubagentArgs {
  * Arguments for `setMcpServer` -- bundles the MCP server name with the lock entry.
  */
 export interface SetMcpServerArgs {
-  readonly nativeComponent?: NativeMcpComponent;
   readonly name: string;
   /** Canonical source-resolution key. Unlike name, this is not connection-scoped. */
   readonly resolutionKey: McpSourceKey;

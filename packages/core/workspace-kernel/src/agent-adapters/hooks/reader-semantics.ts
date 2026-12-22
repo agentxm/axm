@@ -87,7 +87,9 @@ export const interpretNativeHookChanges = (args: {
         return Option.none();
       meanings.push({
         event: args.event.nativeName,
-        protocol: args.dialect.serializer,
+        // Each target already checked its own behavioral requirements. A shared
+        // file must encode the same commands, matchers and deadlines for both.
+        serializer: args.dialect.serializer,
         matcher: normalizedMatcher,
         matcherKind: matcher === undefined ? null : args.event.matcher.kind,
         toolNames:

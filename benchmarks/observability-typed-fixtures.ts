@@ -53,6 +53,9 @@ const writeVersions = (
               name,
               version,
               configuration: { label: { type: "string", default: "original" } },
+              bindings: {
+                audit: { event: "native", effects: [], coverage: "matched", onFailure: "host" },
+              },
               implementations: [
                 {
                   id: "native",

@@ -60,6 +60,9 @@ describe("Native Hook export", () => {
         version: "1.0.0",
         assets: ["data/shared.txt"],
         ...(configuration === undefined ? {} : { configuration }),
+        bindings: {
+          audit: { event: "native", effects: [], coverage: "matched", onFailure: "host" },
+        },
         implementations: [
           {
             id: "claude",
@@ -194,6 +197,7 @@ describe("Native Hook export", () => {
           name: decodeExtensionNameSync("copy"),
         },
       }).pipe(Effect.provide(authoringWorkspaceLayer(created)));
+      expect(imported.manifest.reviewRequired).toBe(true);
       expect(imported.manifest.implementations[0]?.bindings[0]?.handler).toMatchObject({
         runtime: "bash",
         entrypoint: "src/audit.sh",
@@ -242,6 +246,20 @@ describe("Native Hook export", () => {
         Effect.provide(authoringWorkspaceLayer(created)),
       );
       expect(nodeFs.readlinkSync(nodePath.join(created.root, "native-export"))).toBe("missing");
+    }),
+  );
+
+  it.effect("refuses a script name the native interpreter would interpret as an option", () =>
+    Effect.gen(function* () {
+      const created = workspace({ entrypoint: "-audit.sh" });
+      created.write("hooks/audit/-audit.sh", "#!/bin/bash\n");
+      const failure = yield* ExportHook.prepare(request).pipe(
+        Effect.flip,
+        Effect.scoped,
+        Effect.provide(authoringWorkspaceLayer(created)),
+      );
+      expect(failure).toMatchObject({ detail: expect.stringContaining("interpreter") });
+      expect(created.exists("native-export")).toBe(false);
     }),
   );
 

@@ -583,6 +583,9 @@ const authoredExtensionFiles = (
     case "hook":
       return {
         [authoredManifestPath(type, name)]: manifest({
+          bindings: {
+            audit: { event: "native", effects: [], coverage: "matched", onFailure: "host" },
+          },
           implementations: ["claude-code", "codex"].map((protocol) => ({
             id: protocol,
             protocol,

@@ -1,3 +1,4 @@
+import { reviewedHooks, regex, nativeEvent, beforeTool, afterTool } from "./hook-events.js";
 /** The App and CLI share customization files, independently of how each is detected. */
 import type { Agent, NativeReadLocation } from "../schema.js";
 
@@ -5,7 +6,7 @@ const discovery = "https://antigravity.google/docs/customization-discovery/";
 const skills = "https://antigravity.google/docs/skills/";
 const rules = "https://antigravity.google/docs/rules/";
 const mcp = "https://antigravity.google/docs/mcp/";
-const hooks = "https://antigravity.google/docs/hooks/";
+
 const agents = "https://antigravity.google/docs/subagents/";
 const permissions = "https://antigravity.google/docs/permissions/";
 
@@ -59,7 +60,7 @@ export const antigravityProfile = (surface: "App" | "CLI") => ({
     ],
     [
       "Standalone IDE behavior is outside this profile.",
-      "AXM reads selected Agent Plugins 1.0 skills and remote MCP definitions. It does not implement Antigravity overlays, plugin distribution or Agent Plugins 1.1 execution.",
+      "AXM does not implement Antigravity overlays or plugin distribution.",
     ],
   ),
   lifecycleQualifications: [],
@@ -253,61 +254,64 @@ export const antigravityInstructions = {
   },
 } as const satisfies Agent["instructions"];
 
-const event = { sources: [hooks], lastVerified: "2026-12-15" } as const;
-const noMatcher = { kind: "none-imperative", example: null, notes: null } as const;
-const toolMatcher = { kind: "regex", example: "run_command", notes: null } as const;
-
 export const antigravityHooks = {
   native: {
     ...native,
-    notes:
-      "Named hook groups also support PreInvocation and PostInvocation per model call. Neither maps to a single prompt or turn. Stop may continue the loop.",
-    sources: [hooks],
-    review: review(
-      "Native command hooks and shared readers.",
-      [hooks],
-      [
-        "Only events with corresponding AXM lifecycle points are mapped. Continuation and per-model-call decisions have no portable mapping.",
-      ],
-    ),
-    mechanism: ["command-stdin"],
+    notes: "The App and CLI share named command groups with camelCase input and output.",
     locations: sharedConfigs("hooks.json"),
-    events: [
-      {
-        ...event,
-        nativeName: "SessionStart",
-        canonical: "session.start",
-        matcher: noMatcher,
-        decision: [{ kind: "observe" }, { kind: "modify", operations: ["inject-context"] }],
-      },
-      {
-        ...event,
-        nativeName: "PreToolUse",
-        canonical: "tool.pre",
-        matcher: toolMatcher,
-        decision: [
-          { kind: "observe" },
-          { kind: "block", outcomes: ["allow", "deny", "ask"] },
-          { kind: "modify", operations: ["modify-input"] },
-        ],
-      },
-      {
-        ...event,
-        nativeName: "PostToolUse",
-        canonical: "tool.post",
-        matcher: toolMatcher,
-        decision: [{ kind: "observe" }, { kind: "modify", operations: ["modify-output"] }],
-      },
-      {
-        ...event,
-        nativeName: "Stop",
-        canonical: "turn.end",
-        matcher: noMatcher,
-        decision: [{ kind: "observe" }],
-      },
-    ],
-    tools: [{ ...event, nativeName: "run_command", canonical: "shell.exec" }],
     entryDialect: null,
+    ...reviewedHooks({
+      reviewedAt: "2026-12-21",
+      protocol: "antigravity",
+      sources: ["https://antigravity.google/docs/hooks/"],
+      mechanism: ["command-stdin"],
+      conditions: ["User and workspace hooks. Windows commands run under cmd.exe."],
+      limitations: ["Invocation events may occur repeatedly in one turn."],
+      tools: { run_command: "shell" },
+      events: [
+        nativeEvent("SessionStart", "Before the first model invocation in a new session", {
+          frequency: "Once per new conversation",
+          effects: ["add-context"],
+          output: "Inject initial context steps.",
+        }),
+        beforeTool("PreToolUse", {
+          matcher: regex("run_command"),
+          input: ["toolCall.id", "toolCall.name", "toolCall.args", "stepIdx"],
+          effects: ["deny-call", "ask-approval", "rewrite-input"],
+          output:
+            "Exit zero with decision deny to prevent dispatch. overwrite merges arguments. Ask respects saved grants.",
+          failure: {
+            timeout: "proceed",
+            launchError: "proceed",
+            abnormalTermination: "proceed",
+            invalidOutput: "proceed",
+          },
+          limitations: ["Exit 2 is an execution failure, not a denial."],
+        }),
+        afterTool("PostToolUse", {
+          matcher: regex("run_command"),
+          input: ["toolCall.id", "toolCall.name", "toolCall.args", "result", "error", "stepIdx"],
+          effects: ["replace-result"],
+          output: "overwriteResult replaces text before delivery.",
+          precedence: "Later hooks see earlier replacements.",
+        }),
+        nativeEvent("PreInvocation", "Before each model request", {
+          frequency: "Per invocation",
+          effects: ["add-context", "stop-agent"],
+          output: "injectSteps supplies steps. terminationBehavior can terminate the turn.",
+        }),
+        nativeEvent("PostInvocation", "After a model invocation", {
+          frequency: "Per invocation",
+          effects: ["add-context", "stop-agent"],
+          output: "injectSteps and terminationBehavior control subsequent work.",
+        }),
+        nativeEvent("Stop", "Agent attempts to stop", {
+          input: ["fullyIdle", "continuationActive"],
+          effects: ["request-continuation"],
+          output: "decision continue and a reason re-enter the loop with system feedback.",
+        }),
+      ],
+    }),
   },
   axm: {
     status: "unsupported",

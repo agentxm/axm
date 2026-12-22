@@ -52,6 +52,7 @@
   },
   "dependencies": {
     "@agentxm/extension-model": "workspace:^",
+    "jsonc-parser": "catalog:",
     "smol-toml": "catalog:",
     "yaml": "catalog:"
   },

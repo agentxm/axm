@@ -139,57 +139,6 @@ describe("install source selection", () => {
       }),
   );
 
-  it.effect("selects native MCP declarations by their upstream name or exact package path", () =>
-    Effect.gen(function* () {
-      const local = {
-        ...localRef("managed-package"),
-        type: "mcp-server",
-        server: { name: Schema.decodeUnknownSync(ExtensionNameSchema)("managed-connection") },
-        nativeComponent: {
-          format: "agent-plugins",
-          configPath: "mcp.json",
-          name: "upstream-context",
-        },
-      } as const satisfies McpServerExtensionRef;
-      const described = {
-        ...local,
-        distribution: {
-          format: "agent-plugins",
-          packageRoot: "plugins/one",
-          componentPath: ".",
-          manifestPath: "plugin.json",
-        },
-      } as const satisfies McpServerExtensionRef;
-      const git = {
-        ...local,
-        refType: "git-hosted",
-        source: {
-          type: "git",
-          url: new URL("https://example.com/plugins.git"),
-          ref: Option.none(),
-          subPath: Option.none(),
-        },
-        gitCommitSha: "0".repeat(40),
-        gitTreeSha: "1".repeat(40),
-        sourcePath: "plugins/two",
-      } as const satisfies McpServerExtensionRef;
-      const refs: ReadonlyArray<McpServerExtensionRef> = [described, git, local];
-      for (const [selector, expected] of [
-        ["upstream-context", refs],
-        ["plugins/one#upstream-context", [described]],
-        ["plugins/two#upstream-context", [git]],
-        [".#upstream-context", [local]],
-      ] as const) {
-        const selected = yield* selectInstallRefs(refs, {
-          type: "mcp-server",
-          source,
-          selectors: [selector],
-          ...unattended,
-        }).pipe(neverPrompts("An exact plugin component must not prompt"));
-        expect(selected).toEqual(expected);
-      }
-    }),
-  );
   it.effect("has nothing to decide for a source that offers nothing of the type", () =>
     Effect.gen(function* () {
       const selected = yield* selectInstallRefs([], {

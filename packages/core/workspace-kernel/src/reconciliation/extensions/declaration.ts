@@ -120,15 +120,16 @@ export const declareMaterialization = <TRef extends ExtensionRef>(args: {
           })),
         ),
       );
-    yield* writer.setEntry(ref.type, name, (current, settings) =>
-      sourceFor(current?.source, settings).pipe(
+    yield* writer.setEntry(ref.type, name, (current, settings) => {
+      const configuration =
+        args.hookConfiguration ??
+        (current && "configuration" in current ? current.configuration : undefined);
+      return sourceFor(current?.source, settings).pipe(
         Effect.map((source) => ({
           source,
           enabled: current?.enabled ?? true,
           ...(current?.distribute === undefined ? {} : { distribute: current.distribute }),
-          ...(ref.type === "hook" && args.hookConfiguration !== undefined
-            ? { configuration: args.hookConfiguration }
-            : {}),
+          ...(ref.type === "hook" && configuration !== undefined ? { configuration } : {}),
           ...(current && "instructionEntry" in current && current.instructionEntry !== undefined
             ? { instructionEntry: current.instructionEntry }
             : {}),
@@ -136,8 +137,8 @@ export const declareMaterialization = <TRef extends ExtensionRef>(args: {
             ? { origin: current.origin }
             : {}),
         })),
-      ),
-    );
+      );
+    });
   });
 
 export const recordMaterialization = <TRef extends ExtensionRef>(args: {

@@ -133,7 +133,7 @@
                       "path": { "$ref": "#/definitions/SourceSubPath" },
                       "format": {
                         "type": "string",
-                        "enum": ["native", "agent-plugins", "claude", "codex", "cursor"]
+                        "enum": ["native", "claude", "codex", "cursor"]
                       }
                     },
                     "required": ["git", "path", "format"],
@@ -193,7 +193,7 @@
                       "path": { "$ref": "#/definitions/SourceSubPath" },
                       "format": {
                         "type": "string",
-                        "enum": ["native", "agent-plugins", "claude", "codex", "cursor"]
+                        "enum": ["native", "claude", "codex", "cursor"]
                       }
                     },
                     "required": ["git", "path", "format"],
@@ -256,7 +256,7 @@
                       "portable": { "type": "boolean" },
                       "format": {
                         "type": "string",
-                        "enum": ["native", "agent-plugins", "claude", "codex", "cursor"]
+                        "enum": ["native", "claude", "codex", "cursor"]
                       }
                     },
                     "required": ["http", "kind", "path", "portable", "format"],
@@ -361,7 +361,7 @@
                       "path": { "type": "string", "minLength": 1 },
                       "format": {
                         "type": "string",
-                        "enum": ["native", "agent-plugins", "claude", "codex", "cursor"]
+                        "enum": ["native", "claude", "codex", "cursor"]
                       }
                     },
                     "required": ["path", "format"],
@@ -430,10 +430,7 @@
               "component": {
                 "type": "object",
                 "properties": {
-                  "format": {
-                    "type": "string",
-                    "enum": ["agent-plugins", "claude", "codex", "cursor"]
-                  },
+                  "format": { "type": "string", "enum": ["claude", "codex", "cursor"] },
                   "root": { "type": "string" },
                   "path": { "type": "string" },
                   "manifest": { "type": "string" },
@@ -459,27 +456,7 @@
             "properties": {
               "package": { "type": "string", "minLength": 1 },
               "name": { "type": "string", "minLength": 1 },
-              "spec": { "type": "string", "minLength": 1 },
-              "component": {
-                "type": "object",
-                "properties": {
-                  "format": {
-                    "type": "string",
-                    "enum": ["agent-plugins", "claude", "codex", "cursor"]
-                  },
-                  "root": { "type": "string" },
-                  "path": { "type": "string" },
-                  "manifest": { "type": "string" },
-                  "marketplace": {
-                    "type": "object",
-                    "properties": { "path": { "type": "string" }, "name": { "type": "string" } },
-                    "required": ["path", "name"],
-                    "additionalProperties": false
-                  }
-                },
-                "required": ["format", "root", "path"],
-                "additionalProperties": false
-              }
+              "spec": { "type": "string", "minLength": 1 }
             },
             "required": ["package", "name"],
             "additionalProperties": false
@@ -504,10 +481,7 @@
               "component": {
                 "type": "object",
                 "properties": {
-                  "format": {
-                    "type": "string",
-                    "enum": ["agent-plugins", "claude", "codex", "cursor"]
-                  },
+                  "format": { "type": "string", "enum": ["claude", "codex", "cursor"] },
                   "root": { "type": "string" },
                   "path": { "type": "string" },
                   "manifest": { "type": "string" },
@@ -545,10 +519,7 @@
               "component": {
                 "type": "object",
                 "properties": {
-                  "format": {
-                    "type": "string",
-                    "enum": ["agent-plugins", "claude", "codex", "cursor"]
-                  },
+                  "format": { "type": "string", "enum": ["claude", "codex", "cursor"] },
                   "root": { "type": "string" },
                   "path": { "type": "string" },
                   "manifest": { "type": "string" },
@@ -586,10 +557,7 @@
               "component": {
                 "type": "object",
                 "properties": {
-                  "format": {
-                    "type": "string",
-                    "enum": ["agent-plugins", "claude", "codex", "cursor"]
-                  },
+                  "format": { "type": "string", "enum": ["claude", "codex", "cursor"] },
                   "root": { "type": "string" },
                   "path": { "type": "string" },
                   "manifest": { "type": "string" },
@@ -627,10 +595,7 @@
               "component": {
                 "type": "object",
                 "properties": {
-                  "format": {
-                    "type": "string",
-                    "enum": ["agent-plugins", "claude", "codex", "cursor"]
-                  },
+                  "format": { "type": "string", "enum": ["claude", "codex", "cursor"] },
                   "root": { "type": "string" },
                   "path": { "type": "string" },
                   "manifest": { "type": "string" },
@@ -668,10 +633,7 @@
               "component": {
                 "type": "object",
                 "properties": {
-                  "format": {
-                    "type": "string",
-                    "enum": ["agent-plugins", "claude", "codex", "cursor"]
-                  },
+                  "format": { "type": "string", "enum": ["claude", "codex", "cursor"] },
                   "root": { "type": "string" },
                   "path": { "type": "string" },
                   "manifest": { "type": "string" },

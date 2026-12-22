@@ -86,6 +86,7 @@ export const acquireExternalSource = (
           origin,
         };
       }
+      case "package":
       case "http":
       case "registry":
       case "workspace":
@@ -115,6 +116,7 @@ export const findExtensionsFromSource = (
       case "local":
       case "git":
         return yield* findLocalOrGitExtensionsFromSource(source, filter);
+      case "package":
       case "http":
       case "registry": {
         const providers = yield* SourceHostProviders;

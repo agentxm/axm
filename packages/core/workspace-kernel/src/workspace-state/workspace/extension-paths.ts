@@ -1,3 +1,4 @@
+import type { BoundPackageSource } from "@agentxm/extension-model/unstable/sources/types";
 import { OFFICIAL_AXM_SKILL } from "@agentxm/extension-model/unstable/official-axm-skill";
 import { decodeRegistryEndpointSync } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
 import type { DistributionDescriptor } from "@agentxm/extension-model/unstable/extensions/refs/ref-base";
@@ -36,6 +37,13 @@ import {
 import type { WorkspaceLayout } from "./layout.js";
 
 export type ExtensionPathSource =
+  | {
+      readonly refType: "package";
+      readonly source: BoundPackageSource;
+      readonly distribution?: DistributionDescriptor;
+      readonly owner?: Handle;
+      readonly portable: boolean;
+    }
   | {
       readonly refType: "http";
       readonly owner?: Handle;
@@ -109,6 +117,8 @@ const retainedPackageLocation = (
           source.sourcePath ??
           Option.getOrElse(source.source.subPath, () => "."),
       };
+    case "package":
+      return source.source;
     case "http":
       return {
         type: "http",

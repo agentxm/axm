@@ -288,6 +288,7 @@ const sourceText = ({ source, name }: ListItem, verbose: boolean): string => {
         return source.locator;
       return repository;
     }
+    case "package":
     case "http":
     case "path":
       return source.locator;

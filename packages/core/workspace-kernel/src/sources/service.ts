@@ -103,6 +103,7 @@ export const buildCloneUrlFromSource = (source: Source): Option.Option<string> =
   switch (source.type) {
     case "git":
       return Option.some(source.url.href);
+    case "package":
     case "http":
     case "registry":
     case "local":
@@ -129,6 +130,7 @@ export const getOriginFromSource = (source: Source): string => {
       return source.url.href;
     case "registry":
       return source.location.href;
+    case "package":
     case "workspace":
       return printSourceParams(source);
   }

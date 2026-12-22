@@ -25,7 +25,7 @@ import {
 interface FamilyFixture {
   readonly family: ExtensionSourceFamily;
   readonly root: string;
-  readonly kind: "file-registry" | "bare-git" | "path" | "workspace" | "http";
+  readonly kind: "file-registry" | "bare-git" | "path" | "workspace" | "http" | "package";
   readonly locked: boolean;
   readonly hasType: (type: ExtensionType) => boolean;
 }
@@ -88,7 +88,16 @@ const makeFamilyFixtures = (): Record<ExtensionSourceFamily, FamilyFixture> => {
   const http = makeDirectory("axm-conformance-http-");
   writeFixtureCatalog(http);
 
+  const dependency = makeDirectory("axm-conformance-package-");
+  writeFixtureCatalog(dependency, "node_modules/widget");
   return {
+    package: {
+      family: "package",
+      root: dependency,
+      kind: "package",
+      locked: true,
+      hasType: (type) => fs.existsSync(fixtureEntry(dependency, type, "node_modules/widget")),
+    },
     http: {
       family: "http",
       root: http,

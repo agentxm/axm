@@ -1,3 +1,5 @@
+import type { BoundPackageSource } from "../../sources/types.js";
+import type { PackageRefDetails } from "./ref-base.js";
 import type { HttpSource } from "../../sources/types.js";
 import type { HttpRefDetails } from "./ref-base.js";
 /**
@@ -24,8 +26,16 @@ import type {
 
 type HookExtensionRefBase<TRefType, TSource> = ExtensionRefBase<
   "hook",
-  Extract<TRefType, "git-hosted" | "registry" | "local" | "workspace" | "http">,
-  Extract<TSource, GitBasedSource | RegistrySource | LocalSource | WorkspaceSource | HttpSource>
+  Extract<TRefType, "git-hosted" | "registry" | "local" | "workspace" | "http" | "package">,
+  Extract<
+    TSource,
+    | GitBasedSource
+    | RegistrySource
+    | LocalSource
+    | WorkspaceSource
+    | HttpSource
+    | BoundPackageSource
+  >
 > & {
   readonly hook: {
     readonly name: ExtensionName;
@@ -49,6 +59,13 @@ export type WorkspaceHookRef = HookExtensionRefBase<"workspace", WorkspaceSource
 
 /** @experimental */
 export type HttpHookRef = HookExtensionRefBase<"http", HttpSource> & HttpRefDetails;
+export type PackageHookRef = HookExtensionRefBase<"package", BoundPackageSource> &
+  PackageRefDetails;
 
 export type HookExtensionRef =
-  HttpHookRef | GitHostedHookRef | RegistryHookRef | LocalHookRef | WorkspaceHookRef;
+  | PackageHookRef
+  | HttpHookRef
+  | GitHostedHookRef
+  | RegistryHookRef
+  | LocalHookRef
+  | WorkspaceHookRef;

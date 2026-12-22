@@ -40,6 +40,7 @@ const rootUninstallRegistryOnlyHowToFix = (source: string): string => {
     case "name-input":
     case "glob-input":
       return `Root uninstall only accepts registry FQNs. Use the matching per-type command instead: \`axm skills uninstall ${source}\`, \`axm subagents uninstall ${source}\`, \`axm packs uninstall ${source}\`, or \`axm mcps uninstall ${source}\`.`;
+    case "package-input":
     case "file-path-pattern":
     case "url-input":
     case "git-scp-address":

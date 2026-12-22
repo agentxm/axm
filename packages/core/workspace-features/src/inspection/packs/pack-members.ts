@@ -34,6 +34,7 @@ const PackMemberSourceIdentitySchema = Schema.Struct({
     "registry",
     "git",
     "http",
+    "package",
     "path",
     "bundled",
     "inline",
@@ -86,6 +87,7 @@ const memberSourceIdentity = (
         locator: null,
       };
     case "git":
+    case "package":
     case "http":
     case "path":
       return {

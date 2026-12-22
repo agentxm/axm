@@ -3,7 +3,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as nodePath from "node:path";
 import { pathToFileURL } from "node:url";
-import * as NodeServices from "@effect/platform-node/NodeServices";
+import { npmPackageHost } from "../testing/test-helpers.js";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -96,7 +96,7 @@ const discoverFrom = (recommendations: ReadonlyArray<Recommendation>) => {
       retained: clones.filter((call) => fs.existsSync(call.path)).length,
     };
   }).pipe(
-    Effect.provide(NodeServices.layer),
+    Effect.provide(npmPackageHost),
     Effect.ensuring(
       Effect.sync(() => {
         project.cleanup();
@@ -119,8 +119,8 @@ describe("Discover Git clone sharing", () => {
       expect(outcome).toEqual({
         resolved: [
           ["@acme/skills/alpha", true],
-          ["@acme/skills/delta", true],
           ["@acme/skills/delta", false],
+          ["@acme/skills/delta", true],
           ["@acme/skills/gamma", true],
           ["@acme/skills/gamma", false],
         ],

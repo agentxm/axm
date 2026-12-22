@@ -1906,6 +1906,39 @@
     "StepArtifact": {
       "type": "object",
       "properties": {
+        "embedded": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "purl": { "type": "string" },
+                  "key": { "type": "string" },
+                  "path": { "type": "string" },
+                  "retained": { "type": "string" },
+                  "entries": {
+                    "anyOf": [
+                      { "type": "number" },
+                      { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
+                    ]
+                  },
+                  "bytes": {
+                    "anyOf": [
+                      { "type": "number" },
+                      { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
+                    ]
+                  },
+                  "previous": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+                  "content": { "type": "string", "enum": ["changed", "unchanged", "new"] }
+                },
+                "required": ["purl", "key", "path", "retained", "entries", "bytes", "content"],
+                "additionalProperties": false
+              }
+            },
+            { "type": "null" }
+          ]
+        },
         "executionChanges": {
           "anyOf": [
             {
@@ -2125,7 +2158,10 @@
                 "before": {
                   "type": "object",
                   "properties": {
-                    "family": { "type": "string", "enum": ["registry", "git", "path", "http"] },
+                    "family": {
+                      "type": "string",
+                      "enum": ["registry", "git", "path", "http", "package"]
+                    },
                     "locator": { "type": "string" },
                     "resolution": { "type": "string" },
                     "treeIntegrity": { "type": "string" }
@@ -2136,7 +2172,10 @@
                 "after": {
                   "type": "object",
                   "properties": {
-                    "family": { "type": "string", "enum": ["registry", "git", "path", "http"] },
+                    "family": {
+                      "type": "string",
+                      "enum": ["registry", "git", "path", "http", "package"]
+                    },
                     "locator": { "type": "string" },
                     "resolution": { "type": "string" },
                     "treeIntegrity": { "type": "string" }
@@ -2203,7 +2242,14 @@
                                 "properties": {
                                   "family": {
                                     "type": "string",
-                                    "enum": ["registry", "git", "path", "http", "workspace"]
+                                    "enum": [
+                                      "registry",
+                                      "git",
+                                      "path",
+                                      "http",
+                                      "package",
+                                      "workspace"
+                                    ]
                                   },
                                   "locator": { "type": "string" },
                                   "resolution": { "type": "string" }
@@ -2221,7 +2267,14 @@
                                 "properties": {
                                   "family": {
                                     "type": "string",
-                                    "enum": ["registry", "git", "path", "http", "workspace"]
+                                    "enum": [
+                                      "registry",
+                                      "git",
+                                      "path",
+                                      "http",
+                                      "package",
+                                      "workspace"
+                                    ]
                                   },
                                   "locator": { "type": "string" },
                                   "resolution": { "type": "string" }
@@ -2683,7 +2736,16 @@
               "properties": {
                 "source": {
                   "type": "string",
-                  "enum": ["bundled", "inline", "registry", "workspace", "git", "http", "path"]
+                  "enum": [
+                    "bundled",
+                    "inline",
+                    "registry",
+                    "workspace",
+                    "git",
+                    "http",
+                    "package",
+                    "path"
+                  ]
                 },
                 "enabled": { "type": "boolean" },
                 "constraint": { "anyOf": [{ "type": "string" }, { "type": "null" }] }
@@ -2703,11 +2765,11 @@
               "configuredName": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
               "source": {
                 "type": "string",
-                "enum": ["registry", "workspace", "git", "http", "path"]
+                "enum": ["registry", "workspace", "git", "http", "package", "path"]
               },
               "memberSource": {
                 "type": "string",
-                "enum": ["registry", "workspace", "git", "http", "path", "unresolved"]
+                "enum": ["registry", "workspace", "git", "http", "package", "path", "unresolved"]
               },
               "constraint": { "type": "string" },
               "enabled": { "type": "boolean" }
@@ -3495,9 +3557,9 @@
     },
     "SourceType": {
       "type": "string",
-      "enum": ["git", "http", "registry", "local", "inline", "workspace"],
+      "enum": ["package", "git", "http", "registry", "local", "inline", "workspace"],
       "title": "Source Type",
-      "description": "Source type discriminator: git, registry, local, inline, or workspace."
+      "description": "Source type discriminator: package, git, registry, local, inline, or workspace."
     },
     "PublishAction": {
       "type": "string",
@@ -5792,12 +5854,31 @@
             "type": "object",
             "properties": {
               "package": { "type": "string" },
+              "keys": { "type": "array", "items": { "type": "string" } },
               "extensions": {
                 "type": "array",
                 "items": {
                   "type": "object",
                   "properties": {
                     "ref": { "type": "string" },
+                    "nativeName": { "type": "string" },
+                    "reason": { "type": "string" },
+                    "conflicts": { "type": "array", "items": { "type": "string" } },
+                    "declarationIndexes": {
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          { "type": "number" },
+                          { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
+                        ]
+                      }
+                    },
+                    "previews": {
+                      "type": "array",
+                      "items": { "type": "array", "items": { "type": "string" } }
+                    },
+                    "recommended": { "type": "boolean" },
+                    "embedded": { "anyOf": [{ "type": "boolean" }, { "type": "null" }] },
                     "source": {
                       "anyOf": [
                         {
@@ -5828,12 +5909,29 @@
                           },
                           "required": ["type", "path"],
                           "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": { "type": "string", "enum": ["package"] },
+                            "path": {
+                              "anyOf": [
+                                { "type": "string", "enum": ["."] },
+                                {
+                                  "type": "string",
+                                  "pattern": "^(?!\\.{1,2}(?:\\/|$))(?!.*\\/\\.{1,2}(?:\\/|$))(?!.*[.](?:\\/|$))[\\p{L}\\p{N}@_+.~-]+(?:\\/[\\p{L}\\p{N}@_+.~-]+)*(?![\\s\\S])"
+                                }
+                              ]
+                            }
+                          },
+                          "required": ["type", "path"],
+                          "additionalProperties": false
                         }
                       ]
                     },
                     "resolved": { "type": "boolean" },
                     "owner": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
-                    "type": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+                    "type": { "$ref": "#/$defs/ExtensionType" },
                     "name": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
                     "resolution": {
                       "anyOf": [
@@ -5869,23 +5967,30 @@
                         { "type": "null" }
                       ]
                     },
-                    "attestedBy": { "type": "array", "items": { "type": "string" } },
-                    "official": { "type": "boolean" },
+                    "attestedBy": {
+                      "type": "array",
+                      "items": { "type": "string", "enum": ["extension", "package"] }
+                    },
+                    "official": { "anyOf": [{ "type": "boolean" }, { "type": "null" }] },
                     "packageVersionInRange": { "type": "boolean" }
                   },
                   "required": [
-                    "ref",
+                    "conflicts",
+                    "declarationIndexes",
+                    "previews",
+                    "recommended",
+                    "embedded",
                     "source",
                     "resolved",
+                    "type",
                     "attestedBy",
-                    "official",
-                    "packageVersionInRange"
+                    "official"
                   ],
                   "additionalProperties": false
                 }
               }
             },
-            "required": ["package", "extensions"],
+            "required": ["package", "keys", "extensions"],
             "additionalProperties": false
           }
         },
@@ -5901,9 +6006,53 @@
             { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
           ]
         },
+        "candidateCount": {
+          "anyOf": [
+            { "type": "number" },
+            { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
+          ]
+        },
+        "coverage": {
+          "type": "object",
+          "properties": {
+            "local": { "type": "string", "enum": ["complete", "incomplete"] },
+            "community": { "type": "string", "enum": ["not-requested", "complete", "incomplete"] }
+          },
+          "required": ["local", "community"],
+          "additionalProperties": false
+        },
+        "diagnostics": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "ecosystem": { "type": "string" },
+              "keys": { "type": "array", "items": { "type": "string" } },
+              "path": { "type": "string" },
+              "index": {
+                "anyOf": [
+                  { "type": "number" },
+                  { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
+                ]
+              },
+              "reason": { "type": "string" },
+              "recovery": { "type": "string" }
+            },
+            "required": ["ecosystem", "keys", "reason", "recovery"],
+            "additionalProperties": false
+          }
+        },
         "registryAvailable": { "type": "boolean" }
       },
-      "required": ["items", "count", "totalDetected", "registryAvailable"],
+      "required": [
+        "items",
+        "count",
+        "totalDetected",
+        "candidateCount",
+        "coverage",
+        "diagnostics",
+        "registryAvailable"
+      ],
       "additionalProperties": false
     },
     "payload.extension-inventory": {
@@ -6174,7 +6323,7 @@
                       {
                         "type": "object",
                         "properties": {
-                          "kind": { "type": "string", "enum": ["git", "http", "path"] },
+                          "kind": { "type": "string", "enum": ["git", "http", "package", "path"] },
                           "locator": { "type": "string" }
                         },
                         "required": ["kind", "locator"],
@@ -6383,7 +6532,7 @@
                       {
                         "type": "object",
                         "properties": {
-                          "kind": { "type": "string", "enum": ["git", "http", "path"] },
+                          "kind": { "type": "string", "enum": ["git", "http", "package", "path"] },
                           "locator": { "type": "string" }
                         },
                         "required": ["kind", "locator"],
@@ -6693,6 +6842,7 @@
                           "registry",
                           "git",
                           "http",
+                          "package",
                           "path",
                           "bundled",
                           "inline",
@@ -6702,7 +6852,8 @@
                       },
                       "locator": { "type": "string" },
                       "sourceName": { "type": "string" },
-                      "endpoint": { "type": "string" }
+                      "endpoint": { "type": "string" },
+                      "softwarePurl": { "type": "string" }
                     },
                     "required": ["authority"],
                     "additionalProperties": false
@@ -6830,6 +6981,7 @@
                           "registry",
                           "git",
                           "http",
+                          "package",
                           "path",
                           "bundled",
                           "inline",
@@ -6839,7 +6991,8 @@
                       },
                       "locator": { "type": "string" },
                       "sourceName": { "type": "string" },
-                      "endpoint": { "type": "string" }
+                      "endpoint": { "type": "string" },
+                      "softwarePurl": { "type": "string" }
                     },
                     "required": ["authority"],
                     "additionalProperties": false
@@ -7386,6 +7539,7 @@
                                     "registry",
                                     "git",
                                     "http",
+                                    "package",
                                     "path",
                                     "bundled",
                                     "inline"
@@ -7515,6 +7669,7 @@
                           "registry",
                           "git",
                           "http",
+                          "package",
                           "path",
                           "bundled",
                           "inline",
@@ -7524,7 +7679,8 @@
                       },
                       "locator": { "type": "string" },
                       "sourceName": { "type": "string" },
-                      "endpoint": { "type": "string" }
+                      "endpoint": { "type": "string" },
+                      "softwarePurl": { "type": "string" }
                     },
                     "required": ["authority"],
                     "additionalProperties": false
@@ -7649,6 +7805,7 @@
                               "registry",
                               "git",
                               "http",
+                              "package",
                               "path",
                               "bundled",
                               "inline",
@@ -7658,7 +7815,8 @@
                           },
                           "locator": { "type": "string" },
                           "sourceName": { "type": "string" },
-                          "endpoint": { "type": "string" }
+                          "endpoint": { "type": "string" },
+                          "softwarePurl": { "type": "string" }
                         },
                         "required": ["authority"],
                         "additionalProperties": false
@@ -7786,6 +7944,7 @@
                               "registry",
                               "git",
                               "http",
+                              "package",
                               "path",
                               "bundled",
                               "inline",
@@ -7795,7 +7954,8 @@
                           },
                           "locator": { "type": "string" },
                           "sourceName": { "type": "string" },
-                          "endpoint": { "type": "string" }
+                          "endpoint": { "type": "string" },
+                          "softwarePurl": { "type": "string" }
                         },
                         "required": ["authority"],
                         "additionalProperties": false
@@ -8370,6 +8530,7 @@
                                         "registry",
                                         "git",
                                         "http",
+                                        "package",
                                         "path",
                                         "bundled",
                                         "inline"
@@ -8503,6 +8664,7 @@
                               "registry",
                               "git",
                               "http",
+                              "package",
                               "path",
                               "bundled",
                               "inline",
@@ -8512,7 +8674,8 @@
                           },
                           "locator": { "type": "string" },
                           "sourceName": { "type": "string" },
-                          "endpoint": { "type": "string" }
+                          "endpoint": { "type": "string" },
+                          "softwarePurl": { "type": "string" }
                         },
                         "required": ["authority"],
                         "additionalProperties": false
@@ -8843,6 +9006,7 @@
                               "registry",
                               "git",
                               "http",
+                              "package",
                               "path",
                               "bundled",
                               "inline",
@@ -8852,7 +9016,8 @@
                           },
                           "locator": { "type": "string" },
                           "sourceName": { "type": "string" },
-                          "endpoint": { "type": "string" }
+                          "endpoint": { "type": "string" },
+                          "softwarePurl": { "type": "string" }
                         },
                         "required": ["authority"],
                         "additionalProperties": false
@@ -8980,6 +9145,7 @@
                               "registry",
                               "git",
                               "http",
+                              "package",
                               "path",
                               "bundled",
                               "inline",
@@ -8989,7 +9155,8 @@
                           },
                           "locator": { "type": "string" },
                           "sourceName": { "type": "string" },
-                          "endpoint": { "type": "string" }
+                          "endpoint": { "type": "string" },
+                          "softwarePurl": { "type": "string" }
                         },
                         "required": ["authority"],
                         "additionalProperties": false
@@ -9564,6 +9731,7 @@
                                         "registry",
                                         "git",
                                         "http",
+                                        "package",
                                         "path",
                                         "bundled",
                                         "inline"
@@ -9697,6 +9865,7 @@
                               "registry",
                               "git",
                               "http",
+                              "package",
                               "path",
                               "bundled",
                               "inline",
@@ -9706,7 +9875,8 @@
                           },
                           "locator": { "type": "string" },
                           "sourceName": { "type": "string" },
-                          "endpoint": { "type": "string" }
+                          "endpoint": { "type": "string" },
+                          "softwarePurl": { "type": "string" }
                         },
                         "required": ["authority"],
                         "additionalProperties": false
@@ -11687,7 +11857,7 @@
                       {
                         "type": "object",
                         "properties": {
-                          "kind": { "type": "string", "enum": ["git", "http", "path"] },
+                          "kind": { "type": "string", "enum": ["git", "http", "package", "path"] },
                           "locator": { "type": "string" }
                         },
                         "required": ["kind", "locator"],
@@ -12046,7 +12216,7 @@
                       {
                         "type": "object",
                         "properties": {
-                          "kind": { "type": "string", "enum": ["git", "http", "path"] },
+                          "kind": { "type": "string", "enum": ["git", "http", "package", "path"] },
                           "locator": { "type": "string" }
                         },
                         "required": ["kind", "locator"],

@@ -42,13 +42,15 @@ const destination = (value: unknown): string => {
 
 /** The source an execution declaration comes from, without credentials. */
 export const describeExecutionSource = (ref: ExtensionRef): string =>
-  ref.refType === "registry"
-    ? `${ref.source.location.href} ${ref.owner}/${ref.name}@${ref.version}`
-    : ref.refType === "git-hosted"
-      ? `Git ${destination(ref.source.url.href)}@${ref.gitCommitSha}`
-      : ref.refType === "http"
-        ? `HTTPS ${destination(ref.source.url.href)}`
-        : "local external package";
+  ref.refType === "package"
+    ? ref.snapshot.purl + " " + ref.source.path
+    : ref.refType === "registry"
+      ? `${ref.source.location.href} ${ref.owner}/${ref.name}@${ref.version}`
+      : ref.refType === "git-hosted"
+        ? `Git ${destination(ref.source.url.href)}@${ref.gitCommitSha}`
+        : ref.refType === "http"
+          ? `HTTPS ${destination(ref.source.url.href)}`
+          : "local external package";
 
 /** Binding lines and handler input requests of the implementations `targets` select. */
 export const describeHookBindings = (

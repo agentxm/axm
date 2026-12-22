@@ -12,7 +12,11 @@ import {
   NativeRootCaptureTiming,
   ReadableFileVersionsLive,
 } from "@agentxm/workspace-kernel/locations/live";
-import { ArtifactHttpClient } from "@agentxm/workspace-kernel/sources";
+import {
+  ArtifactHttpClient,
+  PackageContentAdapters,
+  npmPackageContent,
+} from "@agentxm/workspace-kernel/sources";
 import {
   WorkspaceTransactionScopesLive,
   WorkspaceFileWriteLocksLive,
@@ -277,6 +281,7 @@ const versionedNodeServices = Layer.provideMerge(
 );
 
 export const PlatformLayer = Layer.mergeAll(
+  Layer.succeed(PackageContentAdapters, [npmPackageContent]),
   versionedNodeServices,
   NativeEntryRemovalLive,
   AxmHttpClientLayer,

@@ -3,7 +3,7 @@ import { describe, expect, it } from "@effect/vitest";
 
 import { packageMetadataEcosystems } from "@agentxm/workspace-features/sharing";
 import { captureHelpDoc } from "../../test-support/command-tree-test-helpers.js";
-import { probeFlag } from "../../test-support/parser-probe.js";
+import { probeFlag, parseInvocation } from "../../test-support/parser-probe.js";
 import { toJsonHelpDoc } from "../../cli-runtime/index.js";
 
 describe("Share selection grammar", () => {
@@ -22,6 +22,10 @@ describe("Share selection grammar", () => {
   it.effect("discover takes its directory only through the global selector", () =>
     Effect.gen(function* () {
       const help = toJsonHelpDoc(yield* captureHelpDoc(["discover"]));
+      expect(help.flags.find((flag) => flag.name === "community")?.description).toContain(
+        "real name and version",
+      );
+      yield* parseInvocation(["discover", "--community", "widgets", "--community", "npm:tools"]);
       expect(help.args ?? []).toEqual([]);
     }),
   );

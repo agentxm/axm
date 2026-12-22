@@ -1,3 +1,4 @@
+import type { BoundPackageSource } from "@agentxm/extension-model/unstable/sources/types";
 /**
  * Reconstruct extension refs from lockfile entries.
  *
@@ -61,6 +62,10 @@ export type LockEntryToRefError =
 
 export type LockEntry = LockEntryByType[InstallableExtensionType];
 
+export const isPackageLockEntry = <E extends LockEntry>(
+  entry: E,
+): entry is Extract<E, { readonly source: { readonly type: "package" } }> =>
+  entry.source.type === "package";
 export const isHttpLockEntry = <E extends LockEntry>(
   entry: E,
 ): entry is Extract<E, { readonly source: { readonly type: "http" } }> =>
@@ -162,10 +167,11 @@ function lockEntrySource(
 ): LocalSource;
 function lockEntrySource(
   entry: LockEntry,
-): RegistrySource | GitBasedSource | LocalSource | HttpSource;
+): RegistrySource | GitBasedSource | LocalSource | HttpSource | BoundPackageSource;
 function lockEntrySource(
   entry: LockEntry,
-): RegistrySource | GitBasedSource | LocalSource | HttpSource {
+): RegistrySource | GitBasedSource | LocalSource | HttpSource | BoundPackageSource {
+  if (isPackageLockEntry(entry)) return entry.source;
   if (isRegistryLockEntry(entry))
     return {
       type: "registry",
@@ -204,6 +210,8 @@ export const extensionPathSourceFromLockEntry = (
       source: lockEntrySource(entry),
     };
   }
+  if (isPackageLockEntry(entry))
+    return { refType: "package", source: entry.source, portable: entry.source.portable };
   if (isHttpLockEntry(entry))
     return {
       refType: "http",
@@ -315,6 +323,28 @@ const acceptedGitFields = (
   gitCommitSha: entry.resolved.commit,
 });
 
+const acceptedPackageFields = (
+  deps: LockEntryToRefDeps,
+  entry: Extract<LockEntry, { readonly source: { readonly type: "package" } }>,
+  type: InstallableExtensionType,
+  name: ExtensionName,
+) => ({
+  refType: "package" as const,
+  name: entry.identity.name,
+  source: entry.source,
+  sourcePath: entry.source.path,
+  portable: entry.source.portable,
+  snapshot: entry.resolved,
+  observedTree: entry.treeIntegrity,
+  location: fileHref(
+    deps.path.join(
+      fromFileLocation(lockEntryLocation(deps, entry, type, name)),
+      entry.source.distribution?.componentPath ?? ".",
+    ),
+  ),
+  ...(entry.source.distribution === undefined ? {} : { distribution: entry.source.distribution }),
+});
+
 const acceptedHttpFields = (
   deps: LockEntryToRefDeps,
   entry: Extract<LockEntry, { readonly source: { readonly type: "http" } }>,
@@ -345,6 +375,13 @@ const skillLockEntryToRef = (
     decodeLockEntryName(name),
     (extensionName): Effect.Effect<SkillExtensionRef, LockEntryToRefError> => {
       const skill = { name: extensionName, description: Option.none(), metadata: Option.none() };
+      if (isPackageLockEntry(entry))
+        return Effect.succeed({
+          ...acceptedPackageFields(deps, entry, "skill", extensionName),
+          type: "skill",
+          skill,
+          ...(entry.identity.owner === undefined ? {} : { owner: entry.identity.owner }),
+        });
       if (isHttpLockEntry(entry))
         return Effect.succeed({
           ...acceptedHttpFields(deps, entry, "skill", extensionName),
@@ -387,6 +424,13 @@ const mcpServerLockEntryToRef = (
     decodeLockEntryName(name),
     (extensionName): Effect.Effect<McpServerExtensionRef, LockEntryToRefError> => {
       const server = { name: extensionName };
+      if (isPackageLockEntry(entry))
+        return Effect.succeed({
+          ...acceptedPackageFields(deps, entry, "mcp-server", extensionName),
+          type: "mcp-server",
+          owner: entry.identity.owner,
+          server,
+        });
       if (isHttpLockEntry(entry))
         return Effect.succeed({
           ...acceptedHttpFields(deps, entry, "mcp-server", extensionName),
@@ -427,6 +471,13 @@ const subagentLockEntryToRef = (
     decodeLockEntryName(name),
     (extensionName): Effect.Effect<SubagentExtensionRef, LockEntryToRefError> => {
       const subagent = { name: extensionName, description: Option.none() };
+      if (isPackageLockEntry(entry))
+        return Effect.succeed({
+          ...acceptedPackageFields(deps, entry, "subagent", extensionName),
+          type: "subagent",
+          owner: entry.identity.owner,
+          subagent,
+        });
       if (isHttpLockEntry(entry))
         return Effect.succeed({
           ...acceptedHttpFields(deps, entry, "subagent", extensionName),
@@ -467,6 +518,13 @@ const ruleLockEntryToRef = (
     decodeLockEntryName(name),
     (extensionName): Effect.Effect<RuleExtensionRef, LockEntryToRefError> => {
       const rule = { name: extensionName };
+      if (isPackageLockEntry(entry))
+        return Effect.succeed({
+          ...acceptedPackageFields(deps, entry, "rule", extensionName),
+          type: "rule",
+          owner: entry.identity.owner,
+          rule,
+        });
       if (isHttpLockEntry(entry))
         return Effect.succeed({
           ...acceptedHttpFields(deps, entry, "rule", extensionName),
@@ -507,6 +565,13 @@ const hookLockEntryToRef = (
     decodeLockEntryName(name),
     (extensionName): Effect.Effect<HookExtensionRef, LockEntryToRefError> => {
       const hook = { name: extensionName };
+      if (isPackageLockEntry(entry))
+        return Effect.succeed({
+          ...acceptedPackageFields(deps, entry, "hook", extensionName),
+          type: "hook",
+          owner: entry.identity.owner,
+          hook,
+        });
       if (isHttpLockEntry(entry))
         return Effect.succeed({
           ...acceptedHttpFields(deps, entry, "hook", extensionName),
@@ -547,6 +612,13 @@ const knowledgeLockEntryToRef = (
     decodeLockEntryName(name),
     (extensionName): Effect.Effect<KnowledgeExtensionRef, LockEntryToRefError> => {
       const knowledge = { name: extensionName };
+      if (isPackageLockEntry(entry))
+        return Effect.succeed({
+          ...acceptedPackageFields(deps, entry, "knowledge", extensionName),
+          type: "knowledge",
+          owner: entry.identity.owner,
+          knowledge,
+        });
       if (isHttpLockEntry(entry))
         return Effect.succeed({
           ...acceptedHttpFields(deps, entry, "knowledge", extensionName),
@@ -587,6 +659,15 @@ const packLockEntryToRef = (
     decodeLockEntryName(name),
     (extensionName): Effect.Effect<PackRef, LockEntryToRefError> => {
       const pack = { name: extensionName, dependencies: entry.dependencies };
+      if (isPackageLockEntry(entry))
+        return Effect.succeed({
+          ...acceptedPackageFields(deps, entry, "pack", extensionName),
+          type: "pack",
+          owner: entry.identity.owner,
+          pack,
+          version: entry.manifestVersion,
+          sourceMembers: [],
+        });
       if (isHttpLockEntry(entry))
         return Effect.succeed({
           ...acceptedHttpFields(deps, entry, "pack", extensionName),

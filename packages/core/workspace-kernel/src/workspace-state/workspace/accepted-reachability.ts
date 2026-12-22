@@ -42,6 +42,7 @@ export const acceptedRowKey = (
     case "inline":
       return Option.none();
     case "registry":
+    case "package":
     case "http":
     case "git":
     case "path":

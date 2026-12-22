@@ -1,3 +1,4 @@
+import type { BoundPackageSource } from "@agentxm/extension-model/unstable/sources/types";
 /** Portable, reversible spelling of source coordinates, independent of snapshots. */
 import * as Data from "effect/Data";
 import * as Result from "effect/Result";
@@ -36,6 +37,7 @@ export const encodeSourceSegment = (
     return invalid("Source coordinate contains an invalid Unicode sequence");
   const reserved =
     reservedWindowsName.test(segment) ||
+    segment === "_package" ||
     segment === "_local" ||
     /^(?:\.axm|axm\.json)$/iu.test(segment);
   const operationalSuffix = /\.axm-(?:staging|backup)$/iu.exec(segment);
@@ -211,6 +213,7 @@ export const localSourceCoordinates = (
  * or local package is its complete package root.
  */
 export type RetainedPackageLocation =
+  | BoundPackageSource
   | {
       readonly type: "registry";
       readonly url: { readonly href: string };
@@ -258,6 +261,19 @@ const localPackageId = (
 export const retainedPackageId = (
   location: RetainedPackageLocation,
 ): Result.Result<string, SourceAddressInvalid> => {
+  if (location.type === "package")
+    return Result.map(
+      encodeSourcePath([
+        location.ecosystem,
+        String(location.key.split("/").length),
+        ...location.key.split("/"),
+        String(location.identity.split("/").length),
+        ...location.identity.split("/"),
+        String(boundarySegments(location.path).length),
+        ...boundarySegments(location.path),
+      ]),
+      (address) => "_package/" + address,
+    );
   if (location.type === "path") return localPackageId(localSourceCoordinates(location.path));
   const url = location.type === "registry" ? new URL(location.url.href) : location.url;
   if (location.type !== "http" && url.protocol === "file:")

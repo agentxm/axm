@@ -43,8 +43,8 @@ import {
   type PackageUrlParts,
 } from "@agentxm/extension-model/unstable/packaging/package-url";
 import {
-  AgentExtensionRecommendationSchema,
-  type AgentExtensionRecommendation,
+  RegistryDiscoveryRecommendationSchema,
+  type RegistryDiscoveryRecommendation,
 } from "@agentxm/extension-model/unstable/recommendations/agent-extensions";
 
 import { makeRegistryClientFactory } from "./index.js";
@@ -65,9 +65,9 @@ export const packageUrl = (value: string): PackageUrlParts =>
   Schema.decodeUnknownSync(PackageUrlSchema)(value);
 
 export const agentExtensionRecommendation = (
-  value: typeof AgentExtensionRecommendationSchema.Encoded,
-): AgentExtensionRecommendation =>
-  Schema.decodeUnknownSync(AgentExtensionRecommendationSchema)(value);
+  value: typeof RegistryDiscoveryRecommendationSchema.Encoded,
+): RegistryDiscoveryRecommendation =>
+  Schema.decodeUnknownSync(RegistryDiscoveryRecommendationSchema)(value);
 
 export const dependencyConstraints = (
   value: Readonly<Record<string, string>>,

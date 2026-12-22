@@ -20,8 +20,9 @@ import {
 } from "@agentxm/extension-model/unstable/packaging/package-url";
 import {
   AGENTXM_REGISTRY_URL,
-  type AgentExtensionRecommendation,
-  type AgentExtensionSource,
+  RegistryDiscoveryRecommendationSchema,
+  type RegistryDiscoveryRecommendation,
+  type RegistryDiscoverySource,
 } from "@agentxm/extension-model/unstable/recommendations/agent-extensions";
 
 /**
@@ -31,6 +32,7 @@ import {
 export const registryExtensionTypes: ReadonlyArray<ExtensionType> =
   extensionTypesInstallableFrom("registry");
 
+const isWireRecommendation = Schema.is(RegistryDiscoveryRecommendationSchema);
 const encodePackageUrl = Schema.encodeSync(PackageUrlSchema);
 
 /** Encode a package's identity for discovery, leaving its version to the request's own field. */
@@ -49,9 +51,10 @@ export const discoveryPackageUrl = (parts: PackageUrlParts): string =>
  * declaration whose reference does not parse returns undefined.
  */
 export const declaredExtensionDiscoveryRef = <Source>(
-  value: AgentExtensionRecommendation,
-  toSource: (source: AgentExtensionSource) => Source,
+  value: RegistryDiscoveryRecommendation,
+  toSource: (source: RegistryDiscoverySource) => Source,
 ) => {
+  if (!isWireRecommendation(value)) return undefined;
   const parts = parseExtensionFqnParts(value.ref);
   if (parts === undefined) {
     return undefined;

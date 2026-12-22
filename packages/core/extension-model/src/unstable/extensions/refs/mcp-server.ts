@@ -1,3 +1,5 @@
+import type { BoundPackageSource } from "../../sources/types.js";
+import type { PackageRefDetails } from "./ref-base.js";
 import type { HttpSource } from "../../sources/types.js";
 import type { HttpRefDetails } from "./ref-base.js";
 /**
@@ -39,8 +41,11 @@ export type WorkspaceMcpServerRef = McpServerExtensionRefBase<"workspace", Works
 
 /** @experimental */
 export type HttpMcpServerRef = McpServerExtensionRefBase<"http", HttpSource> & HttpRefDetails;
+export type PackageMcpServerRef = McpServerExtensionRefBase<"package", BoundPackageSource> &
+  PackageRefDetails;
 
 export type McpServerExtensionRef =
+  | PackageMcpServerRef
   | HttpMcpServerRef
   | GitHostedMcpServerRef
   | RegistryMcpServerRef

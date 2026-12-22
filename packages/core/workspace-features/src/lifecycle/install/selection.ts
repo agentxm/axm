@@ -68,7 +68,8 @@ const extensionRefDescription = (ref: ExtensionRef): Option.Option<string> => {
 const skillSourcePath = (ref: ExtensionRef) => {
   if (ref.type !== "skill") return undefined;
   if (ref.refType === "local") return ref.sourceRelativePath;
-  if (ref.refType === "git-hosted" || ref.refType === "http") return ref.sourcePath;
+  if (ref.refType === "package" || ref.refType === "git-hosted" || ref.refType === "http")
+    return ref.sourcePath;
   return undefined;
 };
 
@@ -169,6 +170,7 @@ export const selectInstallRefs = <Ref extends ExtensionRef>(
         recover: `Name one with ${selectorFlag(request.type)} to install this source's copy`,
       });
     }
+    if (offered.length === 1 && offered[0]?.refType === "package") return offered;
     if (request.all) return offered;
     if (request.nonInteractive) {
       return yield* installRefused({

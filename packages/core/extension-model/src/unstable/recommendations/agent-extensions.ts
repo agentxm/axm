@@ -7,7 +7,11 @@
 import * as Schema from "effect/Schema";
 
 import { ExtensionFqnSchema } from "../extensions/common.js";
-import { SourceRefSchema, SourceSubPathSchema } from "../sources/types.js";
+import {
+  PackageResourcePathSchema,
+  SourceRefSchema,
+  SourceSubPathSchema,
+} from "../sources/types.js";
 import { VersionRangeSchema } from "../version-constraints/version-constraints.js";
 
 /** The Registry used by portable recommendations that omit an explicit source. */
@@ -42,14 +46,27 @@ export const AgentExtensionPathSourceSchema = Schema.Struct({
   description: "A self-describing filesystem locator for a recommended extension.",
 });
 
-export const AgentExtensionSourceSchema = Schema.Union([
+const AgentExtensionPackageSourceSchema = Schema.Struct({
+  type: Schema.Literal("package"),
+  path: PackageResourcePathSchema,
+}).annotate({
+  title: "Embedded extension directory",
+  description: "An exact directory within the declaring dependency. Use . for the entire package.",
+});
+
+const registrySources = [
   AgentExtensionGitSourceSchema,
   AgentExtensionRegistrySourceSchema,
   AgentExtensionPathSourceSchema,
+] as const;
+
+export const AgentExtensionSourceSchema = Schema.Union([
+  ...registrySources,
+  AgentExtensionPackageSourceSchema,
 ]).annotate({
   identifier: "AgentExtensionSource",
   title: "Agent extension recommendation source",
-  description: "A self-describing Git, Registry, or filesystem locator.",
+  description: "A Git, Registry, project-relative or package-relative locator.",
 });
 
 export type AgentExtensionSource = Schema.Schema.Type<typeof AgentExtensionSourceSchema>;
@@ -72,10 +89,26 @@ const PathAgentExtensionRecommendationSchema = Schema.Struct({
   versionRange: Schema.optionalKey(Schema.Never),
 });
 
-export const AgentExtensionRecommendationSchema = Schema.Union([
+const PackageAgentExtensionRecommendationSchema = Schema.Struct({
+  ref: ExtensionFqnSchema,
+  source: AgentExtensionPackageSourceSchema,
+  versionRange: Schema.optionalKey(Schema.Never),
+});
+
+const registryRecommendations = [
   RegistryAgentExtensionRecommendationSchema,
   GitAgentExtensionRecommendationSchema,
   PathAgentExtensionRecommendationSchema,
+] as const;
+
+/** The narrower set understood by both Registry transports. */
+export const RegistryDiscoveryRecommendationSchema = Schema.Union(registryRecommendations);
+export type RegistryDiscoveryRecommendation = typeof RegistryDiscoveryRecommendationSchema.Type;
+export type RegistryDiscoverySource = NonNullable<RegistryDiscoveryRecommendation["source"]>;
+
+export const AgentExtensionRecommendationSchema = Schema.Union([
+  ...registryRecommendations,
+  PackageAgentExtensionRecommendationSchema,
 ]).annotate({
   identifier: "AgentExtensionRecommendation",
   title: "Agent extension recommendation",
@@ -93,8 +126,7 @@ export const AgentExtensionsMetadataSchema = Schema.Struct({
 }).annotate({
   identifier: "AgentExtensionsMetadata",
   title: "Agent Extensions Metadata",
-  description:
-    "Version 1 of the portable package metadata contract for recommended agent extensions.",
+  description: "Portable package metadata for recommended agent extensions.",
 });
 
 export type AgentExtensionsMetadata = Schema.Schema.Type<typeof AgentExtensionsMetadataSchema>;

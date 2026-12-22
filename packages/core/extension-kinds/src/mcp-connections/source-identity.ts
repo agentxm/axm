@@ -27,6 +27,8 @@ import {
 const formatMcpSourceIdentity = (identity: McpSourceIdentity): string => {
   const pkg = `${identity.owner}/mcps/${identity.name}`;
   switch (identity.kind) {
+    case "package":
+      return pkg + " from " + identity.locator;
     case "registry":
       return `${pkg} from ${identity.endpoint.href}`;
     case "http":
@@ -86,6 +88,13 @@ export const requestedMcpSourceIdentity = (
           name: ref.name,
         };
       }
+      case "package":
+        return {
+          kind: "package",
+          locator: printSourceParams(ref.source),
+          owner: ref.owner,
+          name: ref.name,
+        };
       case "http":
         return {
           kind: "http",

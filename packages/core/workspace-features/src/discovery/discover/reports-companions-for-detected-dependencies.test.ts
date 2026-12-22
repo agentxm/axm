@@ -1,4 +1,4 @@
-import * as NodeServices from "@effect/platform-node/NodeServices";
+import { npmPackageHost } from "../../testing/test-helpers.js";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as nodePath from "node:path";
@@ -73,7 +73,7 @@ describe("Dependency-backed companion discovery", () => {
                 ref: companion.ref,
                 extension: { resolution: { type: "registry", version: "1.2.3" } },
                 attestedBy: ["package", "extension"],
-                official: true,
+                official: false,
               },
             ],
           },
@@ -99,7 +99,7 @@ describe("Dependency-backed companion discovery", () => {
         },
       });
       expect(snapshotTree(project.root)).toEqual(before);
-    }).pipe(Effect.provide(NodeServices.layer), Effect.ensuring(Effect.sync(project.cleanup)));
+    }).pipe(Effect.provide(npmPackageHost), Effect.ensuring(Effect.sync(project.cleanup)));
   });
 
   it.effect("reports an empty project without making a Registry request", () => {
@@ -108,9 +108,15 @@ describe("Dependency-backed companion discovery", () => {
     return Effect.gen(function* () {
       const client = yield* registry.client;
       const result = yield* discover(project.root, registryFactoryForClient(client));
-      expect(result).toEqual({ packages: [], totalDetected: 0, registryAvailable: true });
+      expect(result).toEqual({
+        packages: [],
+        totalDetected: 0,
+        registryAvailable: true,
+        diagnostics: [],
+        coverage: { local: "complete", community: "not-requested" },
+      });
       expect(registry.requests).toEqual([]);
-    }).pipe(Effect.provide(NodeServices.layer), Effect.ensuring(Effect.sync(project.cleanup)));
+    }).pipe(Effect.provide(npmPackageHost), Effect.ensuring(Effect.sync(project.cleanup)));
   });
 
   it.effect("an explicit project directory selects its package and leaves both untouched", () => {
@@ -135,7 +141,7 @@ describe("Dependency-backed companion discovery", () => {
         name: "vite-review",
         resolution: { type: "registry", version: "1.0.0" },
       },
-      attestedBy: ["extension"],
+      attestedBy: ["package"],
       official: false,
       packageVersionInRange: true,
     };
@@ -166,7 +172,7 @@ describe("Dependency-backed companion discovery", () => {
         packages: [
           {
             detectedPackage: { name: "vite", version: "5.0.0" },
-            extensions: [{ ref: viteCompanion.ref }],
+            extensions: [{ ref: viteCompanion.ref, resolved: true, official: false }],
           },
         ],
       });
@@ -189,7 +195,7 @@ describe("Dependency-backed companion discovery", () => {
         },
       });
       expect(snapshotTree(project.root)).toEqual(before);
-    }).pipe(Effect.provide(NodeServices.layer), Effect.ensuring(Effect.sync(project.cleanup)));
+    }).pipe(Effect.provide(npmPackageHost), Effect.ensuring(Effect.sync(project.cleanup)));
   });
   it.effect("uses installed versions and alias locations in a hoisted project", () => {
     const project = makeDiscoveryProject();
@@ -234,22 +240,31 @@ describe("Dependency-backed companion discovery", () => {
       );
       expect(result.totalDetected).toBe(4);
       expect(result.packages).toMatchObject([
-        { detectedPackage: { name: "react", version: "18.3.1" }, extensions: [{ official: true }] },
         {
+          keys: ["legacy"],
           detectedPackage: { name: "react", version: "17.0.2" },
           extensions: [{ official: false }],
         },
-        { detectedPackage: { name: "react", version: "18.3.1" }, extensions: [{ official: true }] },
+        {
+          keys: ["mirror"],
+          detectedPackage: { name: "react", version: "18.3.1" },
+          extensions: [{ official: false }],
+        },
+        {
+          keys: ["modern"],
+          detectedPackage: { name: "react", version: "18.3.1" },
+          extensions: [{ official: false }],
+        },
       ]);
       expect(registry.requests).toHaveLength(1);
       expect(registry.requests[0]?.body).toMatchObject({
         packages: [
-          { purl: "pkg:npm/react", version: "18.3.1" },
           { purl: "pkg:npm/react", version: "17.0.2" },
+          { purl: "pkg:npm/react", version: "18.3.1" },
         ],
       });
       expect(snapshotTree(project.root)).toEqual(before);
-    }).pipe(Effect.provide(NodeServices.layer), Effect.ensuring(Effect.sync(project.cleanup)));
+    }).pipe(Effect.provide(npmPackageHost), Effect.ensuring(Effect.sync(project.cleanup)));
   });
 
   it.effect(
@@ -282,14 +297,14 @@ describe("Dependency-backed companion discovery", () => {
         const client = yield* registry.client;
         const result = yield* discover(project.root, registryFactoryForClient(client));
         expect(result.packages.map((pkg) => pkg.detectedPackage)).toEqual([
-          { type: "npm", namespace: "@acme", name: "workspace", version: "2.1.0" },
           { type: "npm", namespace: "@acme", name: "file", version: "2.1.0" },
           { type: "npm", namespace: "@acme", name: "link", version: "2.1.0" },
+          { type: "npm", namespace: "@acme", name: "workspace", version: "2.1.0" },
         ]);
         expect(result.packages.every((pkg) => pkg.extensions[0]?.ref === companion.ref)).toBe(true);
         expect(registry.requests).toHaveLength(1);
         expect(snapshotTree(project.root)).toEqual(before);
-      }).pipe(Effect.provide(NodeServices.layer), Effect.ensuring(Effect.sync(project.cleanup)));
+      }).pipe(Effect.provide(npmPackageHost), Effect.ensuring(Effect.sync(project.cleanup)));
     },
   );
 });

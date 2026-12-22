@@ -19,6 +19,7 @@ const SourceSchema = Schema.Struct({
     "registry",
     "git",
     "http",
+    "package",
     "path",
     "bundled",
     "inline",
@@ -28,6 +29,7 @@ const SourceSchema = Schema.Struct({
   locator: Schema.optionalKey(Schema.String),
   sourceName: Schema.optionalKey(Schema.String),
   endpoint: Schema.optionalKey(Schema.String),
+  softwarePurl: Schema.optionalKey(Schema.String),
 });
 const InspectionIdentitySchema = Schema.Struct({
   type: Schema.optionalKey(InstallableExtensionTypeSchema),

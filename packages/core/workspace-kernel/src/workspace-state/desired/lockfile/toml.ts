@@ -148,6 +148,7 @@ export const emitToolTables = (tool: ToolTables | undefined): ReadonlyArray<stri
 const sourceOrder = (source: unknown): ReadonlyArray<string> => {
   if (!isTable(source)) throw new Error("Expected a package source table");
   if ("registry" in source) return ["registry"];
+  if ("package" in source) return ["package", "key", "identity", "path", "portable", "format"];
   if ("git" in source) return ["git", "path", "format"];
   if ("http" in source) return ["http", "kind", "entry", "path", "portable", "format"];
   return ["path", "format"];
@@ -190,6 +191,7 @@ const PACKAGE_ORDER = [
   "publisher",
   "commit",
   "git-tree",
+  "purl",
   "artifact",
   "tree",
   "manifest-version",

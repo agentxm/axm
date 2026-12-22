@@ -42,7 +42,7 @@ import type {
 } from "@agentxm/extension-model/unstable/extensions/common";
 import type { DiscoverPackagesResponse } from "./discovery-response.js";
 import type { PackageUrlParts } from "@agentxm/extension-model/unstable/packaging/package-url";
-import type { AgentExtensionRecommendation } from "@agentxm/extension-model/unstable/recommendations/agent-extensions";
+import type { RegistryDiscoveryRecommendation } from "@agentxm/extension-model/unstable/recommendations/agent-extensions";
 import type { Version, VersionRange } from "@agentxm/extension-model/unstable/version-constraints";
 import type {
   PreviewPublicationSetRequest,
@@ -340,7 +340,7 @@ export interface ExtensionExistsResponse {
 interface DiscoverPackageInput {
   readonly purl: PackageUrlParts;
   readonly version: string;
-  readonly declaredExtensions: ReadonlyArray<AgentExtensionRecommendation>;
+  readonly declaredExtensions: ReadonlyArray<RegistryDiscoveryRecommendation>;
 }
 
 export interface DiscoverPackagesArgs {

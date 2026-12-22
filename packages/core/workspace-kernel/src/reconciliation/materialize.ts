@@ -938,26 +938,35 @@ export const collectMaterializeSteps = (
               unassessed.push({ type: node.type, name: node.name, reason });
               return yield* syncRefused({ category: "validation", detail: reason });
             }
+            if (node.identity.authority === "package")
+              return yield* syncRefused({
+                category: "conflict",
+                detail:
+                  "Missing accepted package binding for " +
+                  node.name +
+                  ". Preview and install it explicitly.",
+              });
             return yield* resolveDesiredNodeRef(node, observation, releaseAgeEvaluation);
           });
           let ref = resolved.ref;
           if (
             forceCanonical &&
             accepted !== undefined &&
-            (ref.refType === "git-hosted" || ref.refType === "http")
+            (ref.refType === "package" || ref.refType === "git-hosted" || ref.refType === "http")
           ) {
             const acceptedGitRef = ref;
             const files = yield* providers.fetch(acceptedGitRef).pipe(
               Effect.mapError((cause) =>
                 syncRefused({
                   category: "conflict",
-                  detail: `Cannot restore ${node.type} ${node.name} from its accepted ${acceptedGitRef.refType === "http" ? "HTTP artifacts" : `Git commit ${acceptedGitRef.gitCommitSha}`}`,
+                  detail: `Cannot restore ${node.type} ${node.name} from its accepted ${acceptedGitRef.refType === "package" ? acceptedGitRef.snapshot.purl + " " + acceptedGitRef.source.key + "//" + acceptedGitRef.source.path + ". Restore the matching dependency or explicitly update" : acceptedGitRef.refType === "http" ? "HTTP artifacts" : `Git commit ${acceptedGitRef.gitCommitSha}`}`,
                   cause,
                 }),
               ),
             );
             ref = {
               ...acceptedGitRef,
+              ...(acceptedGitRef.refType === "package" ? { reopened: true as const } : {}),
               location: toFileLocation(files.directory),
             } satisfies ExtensionRef;
           }

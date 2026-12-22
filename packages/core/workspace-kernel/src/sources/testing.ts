@@ -14,6 +14,16 @@
  * @packageDocumentation
  */
 
+import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
+import { PackageTypeSchema } from "@agentxm/extension-model/unstable/packaging/package-type";
+import {
+  boundedPackageContent,
+  packageFailure,
+  type PackageContentAdapter,
+  type PackageResources,
+} from "./package-content.js";
+
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -159,3 +169,90 @@ export const SourceHostProvidersTest = (
     origin: (source) => source.type,
     ...overrides,
   });
+
+/** An adapter over owned byte records. There are no host paths or filesystem operations here. */
+export const memoryPackageAdapter = (input: {
+  readonly type: "npm" | "generic";
+  readonly key: string;
+  readonly name: string;
+  readonly version: string;
+  readonly files: Readonly<Record<string, string | Uint8Array>>;
+  readonly agentExtensions?: unknown;
+  readonly metadataOnly?: boolean;
+  readonly resources?: (base: PackageResources) => PackageResources;
+}) => {
+  const stats = { opened: 0, closed: 0, reads: Array<string>(), listings: Array<string>() };
+  const type = Schema.decodeUnknownSync(PackageTypeSchema)(input.type);
+  const files = new Map(
+    Object.entries(input.files).map(([name, value]) => [
+      name,
+      typeof value === "string" ? new TextEncoder().encode(value) : value,
+    ]),
+  );
+  const directories = new Map<string, Set<string>>([[".", new Set()]]);
+  for (const key of files.keys()) {
+    let parent = ".";
+    const segments = key.split("/");
+    for (const [index, segment] of segments.entries()) {
+      const entries = directories.get(parent) ?? new Set<string>();
+      entries.add(segment);
+      directories.set(parent, entries);
+      if (index < segments.length - 1) parent = parent === "." ? segment : `${parent}/${segment}`;
+    }
+  }
+  const open = Effect.acquireRelease(
+    Effect.sync(() => {
+      stats.opened++;
+      const base: PackageResources = {
+        inspect: (path) =>
+          Effect.sync(() => {
+            const record = files.get(path);
+            if (record) return { kind: "file" as const, mode: 0o644, size: record.byteLength };
+            if (directories.has(path)) return { kind: "directory" as const };
+            return undefined;
+          }),
+        list: (path) => {
+          stats.listings.push(path);
+          return Stream.fromIterable([...(directories.get(path) ?? [])].sort().reverse());
+        },
+        read: (path) => {
+          stats.reads.push(path);
+          const bytes = files.get(path);
+          return bytes === undefined
+            ? Stream.fail(packageFailure(path, "missing", "Missing resource"))
+            : Stream.succeed(bytes);
+        },
+      };
+      return boundedPackageContent(input.resources?.(base) ?? base);
+    }),
+    () =>
+      Effect.sync(() => {
+        stats.closed++;
+      }),
+  );
+  const adapter: PackageContentAdapter = {
+    type,
+    acceptsKey: (key) => key === input.key,
+    detect: (_project, key) =>
+      Effect.sync(() =>
+        key !== undefined && key !== input.key
+          ? []
+          : [
+              {
+                type,
+                source: "memory",
+                declaration: { name: input.key, specifier: input.version },
+                purl: { type, name: input.name, version: input.version },
+                resolution: {
+                  state: "resolved" as const,
+                  metadata: { agentExtensions: input.agentExtensions },
+                  fallbackName: input.name,
+                  instance: input.key,
+                  ...(input.metadataOnly ? {} : { open }),
+                },
+              },
+            ],
+      ),
+  };
+  return { adapter, stats };
+};

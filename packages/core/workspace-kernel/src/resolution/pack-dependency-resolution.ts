@@ -368,9 +368,11 @@ const resolveDependencyRefWithReleaseAge = <E = never, R = never>(
 
     const inheritedSource = yield* sourceForDependency(pack, parsed.owner, sourceOverride);
     const source =
-      inheritedSource.type === "git" && pack.refType === "git-hosted"
-        ? { ...inheritedSource, ref: Option.some(pack.gitCommitSha) }
-        : inheritedSource;
+      inheritedSource.type === "package"
+        ? { ...inheritedSource, path: toExtensionTypePlural(expectedType) + "/" + parsed.name }
+        : inheritedSource.type === "git" && pack.refType === "git-hosted"
+          ? { ...inheritedSource, ref: Option.some(pack.gitCommitSha) }
+          : inheritedSource;
     if (source.type !== "registry") {
       const matches = yield* Effect.scoped(
         sources.find(
@@ -398,6 +400,16 @@ const resolveDependencyRefWithReleaseAge = <E = never, R = never>(
           detail: `Unable to resolve pack dependency ${fqn}@${constraint}`,
         });
       }
+      if (
+        selected.refType === "package" &&
+        (pack.refType !== "package" ||
+          selected.snapshot.purl !== pack.snapshot.purl ||
+          selected.componentVersion === undefined ||
+          !versionSatisfiesRequest(selected.componentVersion, constraint))
+      )
+        return yield* new PackDependencyInvalid({
+          detail: "Embedded member " + fqn + " must match the Pack release and " + constraint,
+        });
       // Discovery pins the accepted source view, while the recorded locator
       // remains the declared selector used by inherited authority checks.
       const matchingRef =
@@ -473,6 +485,8 @@ const toResolvedMap = (
                 sourceIdentity: `workspace:${ref.owner}/${toExtensionTypePlural(ref.type)}/${ref.name}`,
                 contentIdentity: ref.sourceHash,
               };
+            case "package":
+              return { source: "package" as const, purl: ref.snapshot.purl, path: ref.source.path };
             case "http":
               return { source: "http" as const, snapshot: ref.snapshot };
             case "git-hosted":

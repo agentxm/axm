@@ -147,8 +147,9 @@ axm install @profile/skills/<name>               # install a known registry FQN
 axm skills install owner/repo                    # install from a GitHub source
 ```
 
-`axm discover` is read-only and a good starting point when you do not already
-know what to install.
+You can run `axm discover` before setup. Review embedded Skills, publisher
+recommendations and Registry evidence with `axm help package-extensions`.
+Preview your choice before installing it.
 
 ## Where to go next
 

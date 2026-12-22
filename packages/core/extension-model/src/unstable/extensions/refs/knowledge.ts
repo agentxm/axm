@@ -1,3 +1,5 @@
+import type { BoundPackageSource } from "../../sources/types.js";
+import type { PackageRefDetails } from "./ref-base.js";
 import type { HttpSource } from "../../sources/types.js";
 import type { HttpRefDetails } from "./ref-base.js";
 import type { ExtensionName } from "../common.js";
@@ -17,8 +19,16 @@ import type {
 
 type KnowledgeExtensionRefBase<TRefType, TSource> = ExtensionRefBase<
   "knowledge",
-  Extract<TRefType, "git-hosted" | "registry" | "local" | "workspace" | "http">,
-  Extract<TSource, GitBasedSource | RegistrySource | LocalSource | WorkspaceSource | HttpSource>
+  Extract<TRefType, "git-hosted" | "registry" | "local" | "workspace" | "http" | "package">,
+  Extract<
+    TSource,
+    | GitBasedSource
+    | RegistrySource
+    | LocalSource
+    | WorkspaceSource
+    | HttpSource
+    | BoundPackageSource
+  >
 > & {
   readonly knowledge: {
     readonly name: ExtensionName;
@@ -35,8 +45,11 @@ export type LocalKnowledgeRef = KnowledgeExtensionRefBase<"local", LocalSource> 
 export type WorkspaceKnowledgeRef = KnowledgeExtensionRefBase<"workspace", WorkspaceSource> &
   WorkspaceRefDetails;
 export type HttpKnowledgeRef = KnowledgeExtensionRefBase<"http", HttpSource> & HttpRefDetails;
+export type PackageKnowledgeRef = KnowledgeExtensionRefBase<"package", BoundPackageSource> &
+  PackageRefDetails;
 
 export type KnowledgeExtensionRef =
+  | PackageKnowledgeRef
   | HttpKnowledgeRef
   | GitHostedKnowledgeRef
   | RegistryKnowledgeRef

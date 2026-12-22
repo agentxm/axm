@@ -1,3 +1,5 @@
+import type { BoundPackageSource } from "../../sources/types.js";
+import type { PackageRefDetails } from "./ref-base.js";
 import type { HttpSource } from "../../sources/types.js";
 import type { HttpRefDetails } from "./ref-base.js";
 /**
@@ -39,8 +41,11 @@ export type WorkspaceSubagentRef = SubagentExtensionRefBase<"workspace", Workspa
 
 /** @experimental */
 export type HttpSubagentRef = SubagentExtensionRefBase<"http", HttpSource> & HttpRefDetails;
+export type PackageSubagentRef = SubagentExtensionRefBase<"package", BoundPackageSource> &
+  PackageRefDetails;
 
 export type SubagentExtensionRef =
+  | PackageSubagentRef
   | HttpSubagentRef
   | GitHostedSubagentRef
   | RegistrySubagentRef

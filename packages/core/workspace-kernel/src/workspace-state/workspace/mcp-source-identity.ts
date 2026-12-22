@@ -1,3 +1,5 @@
+import { printSourceParams } from "@agentxm/extension-model/unstable/sources/printer";
+import type { BoundPackageSource } from "@agentxm/extension-model/unstable/sources/types";
 /**
  * The one codec for MCP source identities and the keys their accepted
  * resolutions are recorded under.
@@ -20,6 +22,12 @@ import {
 
 /** Where one MCP source is acquired from, and the extension it names there. */
 export type McpSourceIdentity =
+  | {
+      readonly kind: "package";
+      readonly locator: string;
+      readonly owner: string;
+      readonly name: string;
+    }
   | {
       readonly kind: "registry";
       readonly endpoint: RegistryEndpoint;
@@ -72,6 +80,13 @@ const packagePart = (owner: string, name: string): string => `${owner}/mcps/${na
 
 const encode = (identity: McpSourceIdentity): McpSourceKey => {
   switch (identity.kind) {
+    case "package":
+      return brandKey(
+        "package:" +
+          encodeURIComponent(identity.locator) +
+          ":" +
+          packagePart(identity.owner, identity.name),
+      );
     case "registry":
       return brandKey(
         `registry:${encodeURIComponent(withoutTrailingSlash(identity.endpoint.href))}:${packagePart(identity.owner, identity.name)}`,
@@ -96,6 +111,7 @@ const encode = (identity: McpSourceIdentity): McpSourceKey => {
 /** The source and package an accepted MCP row records. */
 interface McpSourceRow {
   readonly source:
+    | BoundPackageSource
     | { readonly type: "registry"; readonly url: RegistryEndpoint }
     | { readonly type: "git"; readonly url: URL }
     | { readonly type: "http"; readonly url: URL; readonly path: string }
@@ -106,6 +122,8 @@ interface McpSourceRow {
 /** The source identity an accepted MCP row records. */
 const identityOfLockEntry = (entry: McpSourceRow): McpSourceIdentity => {
   switch (entry.source.type) {
+    case "package":
+      return { kind: "package", locator: printSourceParams(entry.source), ...entry.identity };
     case "registry":
       return {
         kind: "registry",
@@ -150,6 +168,7 @@ const sameIdentity = (left: McpSourceIdentity, right: McpSourceIdentity): boolea
       );
     case "workspace":
       return right.kind === "workspace" && left.owner === right.owner && left.name === right.name;
+    case "package":
     case "git":
     case "http":
     case "path":

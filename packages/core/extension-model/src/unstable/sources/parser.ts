@@ -19,6 +19,7 @@ import {
   type ForgeCoordinate,
   type ForgePrefix,
 } from "./forge-grammar.js";
+import { parsePackageSource, type PackageSource } from "./types.js";
 import type { GitSource, HttpSource, LocalSource } from "./types.js";
 import { httpSourceKind } from "./http-artifact.js";
 import type { VersionRange } from "../version-constraints/version-constraints.js";
@@ -91,6 +92,7 @@ type WorkspacePatternInput = {
 
 /** Discriminated union of all input patterns recognized by the parser. */
 export type InputPattern =
+  | { readonly pattern: "package-input"; readonly source: PackageSource }
   | NameInput
   | RegistryPatternInput
   | UrlInput
@@ -170,6 +172,12 @@ export const parseInputPattern = (input: string): Option.Option<InputParseResult
     );
   }
 
+  if (input.startsWith("package:")) {
+    const source = parsePackageSource(input);
+    return source === undefined
+      ? Option.none()
+      : Option.some(wrap({ pattern: "package-input", source }));
+  }
   // 4. Shorthand prefix (github:..., gitlab:..., etc.) — must check before URL
   const colonIndex = input.indexOf(":");
   const prefix = input.slice(0, colonIndex);
@@ -233,7 +241,12 @@ export type ExternalLocatorPattern = Extract<
   InputPattern,
   {
     readonly pattern:
-      "shorthand-input" | "slash-pattern" | "git-scp-address" | "url-input" | "file-path-pattern";
+      | "shorthand-input"
+      | "slash-pattern"
+      | "git-scp-address"
+      | "url-input"
+      | "file-path-pattern"
+      | "package-input";
   }
 >;
 
@@ -315,8 +328,10 @@ const urlSource = (url: URL): Result.Result<GitSource | HttpSource, string> => {
  */
 export const parseExternalLocator = (
   pattern: ExternalLocatorPattern,
-): Result.Result<GitSource | HttpSource | LocalSource, string> => {
+): Result.Result<GitSource | HttpSource | LocalSource | PackageSource, string> => {
   switch (pattern.pattern) {
+    case "package-input":
+      return Result.succeed(pattern.source);
     case "shorthand-input": {
       const parsed = parseForgeCoordinate(pattern.prefix, pattern.remainingInput);
       return Result.isSuccess(parsed)

@@ -81,7 +81,7 @@ export const acceptedConfiguredResolution = (args: {
       if (name !== undefined) ref = { ...ref, source: { ...ref.source, name } };
     }
     if (Option.isNone(usable)) {
-      if (ref.refType === "git-hosted" || ref.refType === "http") {
+      if (ref.refType === "package" || ref.refType === "git-hosted" || ref.refType === "http") {
         const files = yield* (yield* SourceHostProviders)
           .fetch(ref)
           .pipe(
@@ -89,7 +89,11 @@ export const acceptedConfiguredResolution = (args: {
               refusal("its recorded source content is unavailable", cause),
             ),
           );
-        ref = { ...ref, location: toFileLocation(files.directory) };
+        ref = {
+          ...ref,
+          location: toFileLocation(files.directory),
+          ...(ref.refType === "package" ? { reopened: true as const } : {}),
+        };
       } else if (ref.refType === "local") {
         const integrity = yield* acquiredDirectoryForRef(ref, fromFileLocation(ref.location)).pipe(
           Effect.flatMap((directory) => computeMaterializedTreeIntegrity(directory)),

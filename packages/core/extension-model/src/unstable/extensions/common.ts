@@ -191,7 +191,14 @@ export type StandardGoverns = "package-body" | "runtime-protocol" | "host-file";
 export type WorkspaceCapabilityKey = "instructions";
 
 /** Authority families an extension may be installed from. */
-export const extensionSourceFamilies = ["git", "registry", "path", "workspace", "http"] as const;
+export const extensionSourceFamilies = [
+  "git",
+  "registry",
+  "path",
+  "workspace",
+  "http",
+  "package",
+] as const;
 
 export type ExtensionSourceFamily = (typeof extensionSourceFamilies)[number];
 
@@ -252,7 +259,14 @@ export const EXTENSION_TYPE_TABLE = {
     placement: "per-agent",
     governs: "package-body",
     installInputs: false,
-    installableFrom: { git: true, registry: true, path: true, workspace: true, http: true },
+    installableFrom: {
+      git: true,
+      registry: true,
+      path: true,
+      workspace: true,
+      http: true,
+      package: true,
+    },
     workspaceCapability: null,
   },
   "mcp-server": {
@@ -270,7 +284,14 @@ export const EXTENSION_TYPE_TABLE = {
     placement: "per-agent",
     governs: "runtime-protocol",
     installInputs: true,
-    installableFrom: { git: true, registry: true, path: true, workspace: true, http: true },
+    installableFrom: {
+      git: true,
+      registry: true,
+      path: true,
+      workspace: true,
+      http: true,
+      package: true,
+    },
     workspaceCapability: null,
   },
   subagent: {
@@ -288,7 +309,14 @@ export const EXTENSION_TYPE_TABLE = {
     placement: "per-agent",
     governs: null,
     installInputs: false,
-    installableFrom: { git: true, registry: true, path: true, workspace: true, http: true },
+    installableFrom: {
+      git: true,
+      registry: true,
+      path: true,
+      workspace: true,
+      http: true,
+      package: true,
+    },
     workspaceCapability: null,
   },
   rule: {
@@ -306,7 +334,14 @@ export const EXTENSION_TYPE_TABLE = {
     placement: "workspace",
     governs: "host-file",
     installInputs: false,
-    installableFrom: { git: true, registry: true, path: true, workspace: true, http: true },
+    installableFrom: {
+      git: true,
+      registry: true,
+      path: true,
+      workspace: true,
+      http: true,
+      package: true,
+    },
     workspaceCapability: "instructions",
   },
   hook: {
@@ -324,7 +359,14 @@ export const EXTENSION_TYPE_TABLE = {
     placement: "per-agent",
     governs: null,
     installInputs: false,
-    installableFrom: { git: true, registry: true, path: true, workspace: true, http: true },
+    installableFrom: {
+      git: true,
+      registry: true,
+      path: true,
+      workspace: true,
+      http: true,
+      package: true,
+    },
     workspaceCapability: null,
   },
   knowledge: {
@@ -342,7 +384,14 @@ export const EXTENSION_TYPE_TABLE = {
     placement: "workspace",
     governs: "package-body",
     installInputs: false,
-    installableFrom: { git: true, registry: true, path: true, workspace: true, http: true },
+    installableFrom: {
+      git: true,
+      registry: true,
+      path: true,
+      workspace: true,
+      http: true,
+      package: true,
+    },
     workspaceCapability: null,
   },
   pack: {
@@ -360,7 +409,14 @@ export const EXTENSION_TYPE_TABLE = {
     placement: "container",
     governs: null,
     installInputs: false,
-    installableFrom: { git: true, registry: true, path: true, workspace: true, http: true },
+    installableFrom: {
+      git: true,
+      registry: true,
+      path: true,
+      workspace: true,
+      http: true,
+      package: true,
+    },
     workspaceCapability: null,
   },
 } as const satisfies { readonly [key: string]: ExtensionTypeRow };

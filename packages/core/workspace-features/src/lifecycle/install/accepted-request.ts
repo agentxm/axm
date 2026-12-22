@@ -31,6 +31,14 @@ const sameSource = (left: Source, right: Source): boolean => {
       return right.type === "git" && gitDeclarationContains(right, left);
     case "local":
       return right.type === "local" && left.path === right.path;
+    case "package":
+      return (
+        right.type === "package" &&
+        left.ecosystem === right.ecosystem &&
+        left.key === right.key &&
+        left.path === right.path &&
+        (right.identity === undefined || right.identity === left.identity)
+      );
     case "http":
       return (
         right.type === "http" &&

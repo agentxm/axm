@@ -66,6 +66,7 @@ export {
 export {
   discoverExtensions,
   inspectExtensionDirectory,
+  portableSkillName,
   type ExtensionFilter,
 } from "./extension-discovery.js";
 export {
@@ -105,3 +106,14 @@ export { parseWellKnownIndex, WELL_KNOWN_SCHEMA } from "./well-known-index.js";
 export type { AcquiredSourceFiles } from "./service.js";
 
 export { RegistryContentAccess } from "./providers/registry/content-access.js";
+
+export { PackageContentAdapters } from "./stage-package-content.js";
+export { npmPackageContent } from "./npm-package-content.js";
+export {
+  PackageContentError,
+  type PackageContent,
+  type PackageContentAdapter,
+  type PackageObservation,
+} from "./package-content.js";
+
+export { fetchPackage } from "./providers/package.js";

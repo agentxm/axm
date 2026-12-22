@@ -1,4 +1,4 @@
-import { detectIn, withPackagingContext } from "./test-support/context.js";
+import { withPackagingContext } from "./test-support/context.js";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -6,7 +6,13 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import { PackageUrlPartsSchema } from "@agentxm/extension-model/unstable/packaging/package-url";
-import { npmDetector, npmReader } from "./npm.js";
+import { npmPackageContent, type PackageObservation } from "@agentxm/workspace-kernel/sources";
+import { readAgentExtensions } from "./reader-io.js";
+
+const recommendations = (pkg: PackageObservation) => {
+  if (pkg.resolution.state !== "resolved") throw new Error("Expected an installed package");
+  return readAgentExtensions(pkg.resolution.metadata, pkg.declaration.name);
+};
 
 const makePurl = Schema.decodeUnknownSync(PackageUrlPartsSchema);
 
@@ -17,10 +23,10 @@ const detectInTempDir = (packageJson: string) =>
     const path = yield* Path.Path;
     const tmpDir = yield* fs.makeTempDirectoryScoped();
     yield* fs.writeFileString(path.join(tmpDir, "package.json"), packageJson);
-    return yield* detectIn(npmDetector, tmpDir);
+    return yield* npmPackageContent.detect(tmpDir);
   }).pipe(Effect.scoped);
 
-describe("npmDetector", () => {
+describe("npmPackageContent.detect", () => {
   it.effect("collects from dependencies, devDependencies, and peerDependencies", () =>
     withPackagingContext(
       Effect.gen(function* () {
@@ -69,13 +75,13 @@ const readInTempDir = (
       JSON.stringify({ version: "1.0.0", ...object }),
     );
 
-    const [detected] = yield* detectIn(npmDetector, tmpDir);
+    const [detected] = yield* npmPackageContent.detect(tmpDir);
     if (detected === undefined) throw new Error("Expected the declared dependency");
     expect(detected.resolution?.state).toBe("resolved");
-    return yield* npmReader.read(detected);
+    return yield* recommendations(detected);
   }).pipe(Effect.scoped);
 
-describe("npmReader", () => {
+describe("npm recommendations", () => {
   it.effect("keeps valid siblings when one recommendation is malformed", () =>
     withPackagingContext(
       Effect.gen(function* () {
@@ -135,7 +141,7 @@ describe("npmReader", () => {
             agentExtensions: [{ ref: "@acme/skills/react-review" }],
           }),
         );
-        const [observed] = yield* detectIn(npmDetector, root);
+        const [observed] = yield* npmPackageContent.detect(root);
         if (observed === undefined) throw new Error("Expected an observed dependency");
         // A rewrite after resolution is not observed within the same discovery.
         yield* fs.writeFileString(
@@ -146,7 +152,7 @@ describe("npmReader", () => {
             agentExtensions: [{ ref: "@acme/skills/unrelated" }],
           }),
         );
-        const result = yield* npmReader.read(observed);
+        const result = yield* recommendations(observed);
         expect(Option.map(result, (refs) => refs.map((entry) => entry.ref))).toEqual(
           Option.some(["@acme/skills/react-review"]),
         );

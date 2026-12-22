@@ -62,6 +62,15 @@ const contentKeyFor = (ref: ExtensionRef, transport: () => string): string => {
   switch (ref.refType) {
     case "registry":
       return registryRefContentKey(ref);
+    case "package":
+      return JSON.stringify([
+        "package",
+        ref.source.ecosystem,
+        ref.source.key,
+        ref.source.path,
+        ref.snapshot.purl,
+        ref.observedTree,
+      ]);
     case "http":
       return JSON.stringify([
         "http",

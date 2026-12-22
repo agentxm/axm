@@ -1,3 +1,4 @@
+import { toExtensionTypePlural } from "@agentxm/extension-model/unstable/extensions";
 /** Shared acquisition, trust, projection-readiness, and retained-package settlement. */
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -12,6 +13,9 @@ import {
 import {
   installRefused,
   type Plan,
+  type PlanRiskCondition,
+  type JobStepArtifact,
+  withStepArtifact,
   type PlannedPackageSource,
   type AcceptedContentObservation,
   type PlannedJobStep,
@@ -19,6 +23,8 @@ import {
 import { instructionReadinessDetail } from "@agentxm/workspace-kernel/projection";
 import { instructionReadiness } from "./instruction-readiness.js";
 import {
+  acquiredRootDisplayPath,
+  acquiredExtensionDisplayPath,
   acceptedLockedPackage,
   verifyPackageRemoval,
   selectsRetainedPackage,
@@ -42,6 +48,7 @@ import { withSourceSwitches } from "./source-switch.js";
 const restoresAcceptedRow = (identity: { readonly authority: string }) =>
   identity.authority === "registry" ||
   identity.authority === "git" ||
+  identity.authority === "package" ||
   identity.authority === "http" ||
   identity.authority === "path";
 
@@ -118,13 +125,18 @@ const needsAcquisition = (
   });
 
 /** Install and update settle external acquisitions through the same planner path. */
-export const prepareAcquisitionPlan = <R>(input: Plan<R>, reinstall: boolean) =>
+export const prepareAcquisitionPlan = <R>(
+  input: Plan<R>,
+  reinstall: boolean,
+  operation: "install" | "update" = "update",
+) =>
   Effect.gen(function* () {
     const conversion = yield* StepFailureConversion;
     const path = yield* Path.Path;
     // Every acceptance a plan proposes is classified against the accepted
     // resolution here, so the root, per-type, locator, and configured routes
     // share one publisher-trust rule instead of restating it five times.
+    const review: Array<PlanRiskCondition> = [];
     const plan = {
       ...input,
       jobs: yield* Effect.forEach(input.jobs, (job) =>
@@ -148,6 +160,7 @@ export const prepareAcquisitionPlan = <R>(input: Plan<R>, reinstall: boolean) =>
               // Check replacement authority before offering the write. A damaged
               // root blocks only this unit, leaving independent updates eligible.
               const canonicalPaths: Array<string> = [];
+              const embedded: Array<NonNullable<JobStepArtifact["embedded"]>[number]> = [];
               for (const source of packageSources) {
                 const { ref, target: name } = source;
                 const unreadable = (cause: unknown) =>
@@ -159,6 +172,71 @@ export const prepareAcquisitionPlan = <R>(input: Plan<R>, reinstall: boolean) =>
                 const prior = yield* acceptedLockedPackage({ type: ref.type, name }).pipe(
                   Effect.mapError(unreadable),
                 );
+                if (ref.refType === "package" && ref.payload !== undefined) {
+                  const before = Option.isSome(prior) ? prior.value.entry : undefined;
+                  const previous =
+                    before !== undefined && "purl" in before.resolved
+                      ? before.resolved.purl
+                      : undefined;
+                  if (
+                    before?.source.type === "package" &&
+                    before.source.ecosystem === ref.source.ecosystem &&
+                    before.source.key === ref.source.key &&
+                    before.source.path === ref.source.path &&
+                    before.source.identity === ref.source.identity
+                  ) {
+                    if (before.identity.owner !== ref.owner || before.identity.name !== ref.name)
+                      return yield* installRefused({
+                        category: "conflict",
+                        detail:
+                          "The extension identity changed at " +
+                          ref.source.path +
+                          ". Select a different source or uninstall the accepted component first.",
+                      });
+                    if (operation === "install" && previous !== ref.snapshot.purl)
+                      return yield* installRefused({
+                        category: "conflict",
+                        detail:
+                          "Already accepted " +
+                          previous +
+                          ". Use an explicit update to review " +
+                          ref.snapshot.purl +
+                          ".",
+                      });
+                  }
+                  const content =
+                    before === undefined
+                      ? "new"
+                      : before.treeIntegrity === ref.observedTree
+                        ? "unchanged"
+                        : "changed";
+                  const retained = acquiredExtensionDisplayPath(
+                    acquiredRootDisplayPath("project"),
+                    ref,
+                    toExtensionTypePlural(ref.type),
+                    ref.name,
+                  );
+                  embedded.push({
+                    key: ref.source.key,
+                    path: ref.source.path,
+                    purl: ref.snapshot.purl,
+                    retained,
+                    ...ref.payload,
+                    content,
+                    ...(previous === undefined ? {} : { previous }),
+                  });
+                  if (previous === ref.snapshot.purl && content === "changed")
+                    review.push({
+                      level: "confirmable",
+                      consent: "interactive-only",
+                      id: "package-content-changed",
+                      detail:
+                        previous +
+                        " has different content at " +
+                        ref.source.path +
+                        " under the same release. Review the changed dependency before accepting the replacement.",
+                    });
+                }
                 if (Option.isNone(prior)) continue;
                 canonicalPaths.push(prior.value.path);
                 if (!source.acquire) continue;
@@ -203,7 +281,16 @@ export const prepareAcquisitionPlan = <R>(input: Plan<R>, reinstall: boolean) =>
                 }
               }
               return {
-                ...step,
+                ...(embedded.length > 0
+                  ? withStepArtifact(step, {
+                      ...(step.artifact ?? {
+                        path: step.label,
+                        scope: "project" as const,
+                        change: "created" as const,
+                      }),
+                      embedded,
+                    })
+                  : step),
                 packageSources,
                 materialPaths: [...(step.materialPaths ?? []), ...canonicalPaths],
               };
@@ -213,7 +300,11 @@ export const prepareAcquisitionPlan = <R>(input: Plan<R>, reinstall: boolean) =>
         }),
       ),
     };
-    const trusted = yield* withPublisherTrust(plan);
+    const trusted = yield* withPublisherTrust(
+      review.length === 0
+        ? plan
+        : { ...plan, riskConditions: [...(plan.riskConditions ?? []), ...review] },
+    );
     const sourceAware = yield* withSourceSwitches(trusted);
     // Standalone components have their own unit IDs. An unkeyed Pack
     // closure prepares its members together. A held selector writes nothing.

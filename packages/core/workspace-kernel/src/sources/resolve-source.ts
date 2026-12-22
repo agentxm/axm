@@ -174,6 +174,7 @@ export const resolveSource = (
       case "git-scp-address":
       case "shorthand-input":
       case "slash-pattern":
+      case "package-input":
       case "file-path-pattern":
         return yield* resolveExternalLocator(pattern);
       case "name-input":

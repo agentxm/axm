@@ -3,6 +3,7 @@ import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Stream from "effect/Stream";
 import * as Path from "effect/Path";
 import { expect } from "vitest";
 import { listProjectEntries } from "../detect.js";
@@ -21,7 +22,11 @@ export const withPackagingContext = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   Effect.suspend(() => {
     const memory = makeMemoryFileSystem();
     const platform = Layer.mergeAll(
-      Layer.succeed(FileSystem.FileSystem, memory.fileSystem),
+      Layer.succeed(FileSystem.FileSystem, {
+        ...memory.fileSystem,
+        // The in-memory port has no file descriptors. Metadata reads consume a single byte chunk.
+        stream: (path) => Stream.fromEffect(memory.fileSystem.readFile(path)),
+      }),
       Path.layer,
       ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} })),
     );

@@ -1,3 +1,5 @@
+import { PackageUrlSchema } from "../packaging/package-url.js";
+import { PackageTypeSchema } from "../packaging/package-type.js";
 /**
  * Core types for source parsing and identification.
  *
@@ -5,7 +7,7 @@
  * @packageDocumentation
  */
 
-import type * as Option from "effect/Option";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import type { ExtensionName, ExtensionType } from "../extensions/common.js";
 import type { Handle } from "../extensions/handle.js";
@@ -28,6 +30,7 @@ import type { RegistryEndpoint } from "../extensions/registry-endpoint.js";
  * @experimental
  */
 export const SourceTypeSchema = Schema.Literals([
+  "package",
   "git",
   "http",
   "registry",
@@ -37,7 +40,7 @@ export const SourceTypeSchema = Schema.Literals([
 ]).annotate({
   identifier: "SourceType",
   title: "Source Type",
-  description: "Source type discriminator: git, registry, local, inline, or workspace.",
+  description: "Source type discriminator: package, git, registry, local, inline, or workspace.",
 });
 
 /**
@@ -63,6 +66,7 @@ export type SourceType = Schema.Schema.Type<typeof SourceTypeSchema>;
  * @experimental This API is unstable and may change without notice.
  */
 export const RefTypeSchema = Schema.Literals([
+  "package",
   "git-hosted",
   "http",
   "registry",
@@ -168,6 +172,7 @@ export interface HttpSourceHost {
 }
 
 export type SourceHost =
+  | { readonly type: "package" }
   | HttpSourceHost
   | GitSourceHost
   | RegistrySourceHost
@@ -227,6 +232,7 @@ export interface HttpSourceParams {
 export type HttpSource = HttpSourceHost & HttpSourceParams;
 
 export type SourceParams =
+  | PackageSource
   | HttpSourceParams
   | GitSourceParams
   | RegistrySourceParams
@@ -249,7 +255,8 @@ export type LocalSource = LocalSourceHost & LocalSourceParams;
 /** @experimental */
 export type WorkspaceSource = WorkspaceSourceHost & WorkspaceSourceParams;
 /** @experimental */
-export type Source = HttpSource | GitSource | RegistrySource | LocalSource | WorkspaceSource;
+export type Source =
+  PackageSource | HttpSource | GitSource | RegistrySource | LocalSource | WorkspaceSource;
 
 // -----------------------------------------------------------------------------
 // Convenience Unions
@@ -263,3 +270,52 @@ export type ConfiguredSourceHost = RegistrySourceHost;
 
 /** Sources that are self-describing (no settings config needed). @experimental */
 export type SelfDescribingSourceHost = GitSourceHost | LocalSourceHost | HttpSourceHost;
+
+/** Logical paths are never URL-decoded, glob-expanded or resolved as host paths. */
+export const PackageKeySchema = Schema.String.check(
+  Schema.isPattern(
+    /^(?!\.{1,2}(?:\/|$))(?!.*\/\.{1,2}(?:\/|$))(?!.*[.](?:\/|$))[\p{L}\p{N}@_+.~-]+(?:\/[\p{L}\p{N}@_+.~-]+)*(?![\s\S])/u,
+  ),
+);
+export const PackageResourcePathSchema = Schema.Union([Schema.Literal("."), PackageKeySchema]);
+export const isPackageKey = Schema.is(PackageKeySchema);
+export const isPackageResourcePath = Schema.is(PackageResourcePathSchema);
+
+export interface PackageSource {
+  readonly type: "package";
+  readonly ecosystem: string;
+  readonly key: string;
+  readonly path: string;
+  /** Unversioned canonical PURL bound when intent is accepted. */
+  readonly identity?: string;
+}
+export type BoundPackageSource = PackageSource & {
+  readonly identity: string;
+  readonly ecosystem: typeof PackageTypeSchema.Type;
+};
+export const canonicalPackageUrl = Schema.encodeSync(PackageUrlSchema);
+export const softwareIdentity = (value: string) => {
+  const result = Schema.decodeUnknownOption(PackageUrlSchema)(value);
+  if (Option.isNone(result) || canonicalPackageUrl(result.value) !== value) return undefined;
+  const { version, ...base } = result.value;
+  return { identity: canonicalPackageUrl(base), version, ecosystem: base.type };
+};
+
+export const parsePackageSource = (input: string): PackageSource | undefined => {
+  const match = /^package:([^/]+)\/(.+?)\/\/(\S+)(?: (pkg:\S+))?(?![\s\S])/u.exec(input);
+  if (!match) return undefined;
+  const [, ecosystem, key, path, identity] = match;
+  if (
+    !Schema.is(PackageTypeSchema)(ecosystem) ||
+    !isPackageKey(key) ||
+    !isPackageResourcePath(path)
+  )
+    return undefined;
+  if (
+    identity !== undefined &&
+    (softwareIdentity(identity)?.identity !== identity ||
+      softwareIdentity(identity)?.ecosystem !== ecosystem)
+  )
+    return undefined;
+  return { type: "package", ecosystem, key, path, ...(identity === undefined ? {} : { identity }) };
+};

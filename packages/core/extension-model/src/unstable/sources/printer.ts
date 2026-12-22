@@ -31,6 +31,16 @@ const printLocalSource = (source: LocalSourceParams): string => {
  */
 export const printSourceParams = (source: SourceParams): string => {
   switch (source.type) {
+    case "package":
+      return (
+        "package:" +
+        source.ecosystem +
+        "/" +
+        source.key +
+        "//" +
+        source.path +
+        (source.identity === undefined ? "" : " " + source.identity)
+      );
     case "http": {
       const url = new URL(source.url.href);
       if (source.entry !== undefined)

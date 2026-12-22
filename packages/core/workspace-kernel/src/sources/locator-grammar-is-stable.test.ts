@@ -11,6 +11,7 @@ import { fc as FastCheck } from "@fast-check/vitest";
 import { describe, expect, it } from "@effect/vitest";
 import { RegistryTransportTest } from "@agentxm/registry-client/testing";
 
+import { printSourceParams } from "@agentxm/extension-model/unstable/sources/printer";
 import type { Source } from "@agentxm/extension-model/unstable/sources/types";
 
 import { resolveSource } from "./resolve-source.js";
@@ -30,13 +31,14 @@ const OfflineHttp = Layer.succeed(
 );
 
 const TestLayer = Layer.mergeAll(
-  WorkspaceCatalogTest({ sources: [registry] }),
+  WorkspaceCatalogTest({ sources: [registry, { ...registry, name: "package" }] }),
   Layer.provideMerge(RegistryTransportTest(OfflineHttp), NodeServices.layer),
 );
 
 const resolve = (input: string) => resolveSource(input).pipe(Effect.provide(TestLayer));
 
 type Projection =
+  | { readonly family: "package"; readonly key: string; readonly path: string }
   | {
       readonly family: "git";
       readonly url: string;
@@ -50,6 +52,8 @@ type Projection =
 
 const project = (source: Source): Projection => {
   switch (source.type) {
+    case "package":
+      return { family: "package", key: source.key, path: source.path };
     case "http":
       return { family: "http", url: source.url.href };
     case "git":
@@ -77,6 +81,21 @@ const cases: ReadonlyArray<{
   readonly input: string;
   readonly expected: Projection;
 }> = [
+  {
+    label: "Registry named package",
+    input: "package:@acme/skills/review",
+    expected: { family: "registry", url: registry.location.href, owner: "@acme" },
+  },
+  {
+    label: "scoped package root",
+    input: "package:npm/@acme/widget//.",
+    expected: { family: "package", key: "@acme/widget", path: "." },
+  },
+  {
+    label: "ecosystem-defined dependency key",
+    input: "package:generic/team/widgets/alias//skills/review",
+    expected: { family: "package", key: "team/widgets/alias", path: "skills/review" },
+  },
   {
     label: "bare owner and repository accept a double-slash subpath",
     input: "acme/widget//skills/review",
@@ -217,6 +236,43 @@ describe("source locator decision table", () => {
   it.effect.each(cases)("$label", ({ input, expected }) =>
     Effect.gen(function* () {
       expect(project(yield* resolve(input))).toEqual(expected);
+    }),
+  );
+
+  it.effect("round trips roots, scoped keys, aliases and accepted package identities", () =>
+    Effect.gen(function* () {
+      for (const input of [
+        "package:npm/demo//.",
+        "package:npm/@team/demo//skills/test",
+        "package:npm/widgets//manual/review pkg:npm/widget-kit",
+        "package:generic/org/tools/demo//. pkg:generic/demo",
+      ]) {
+        const source = yield* resolve(input);
+        if (source.type !== "package") throw new Error("Expected package source");
+        expect(printSourceParams(source)).toEqual(input);
+      }
+    }),
+  );
+  it.effect("never falls back to a different source for malformed package locators", () =>
+    Effect.gen(function* () {
+      for (const suffix of [
+        "",
+        "/abs",
+        "../a",
+        "a//b",
+        "a/./b",
+        "C:/drive",
+        "\\\\host\\unc",
+        "a/..",
+        "a%2fb",
+        "a\\b",
+        "a?token=x",
+        "a#ref",
+        "a pkg:npm/other@2.0.0",
+      ]) {
+        const failed = yield* resolve("package:npm/tools//" + suffix).pipe(Effect.result);
+        expect(failed._tag, suffix).toBe("Failure");
+      }
     }),
   );
 

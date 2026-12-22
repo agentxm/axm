@@ -1,4 +1,4 @@
-import * as NodeServices from "@effect/platform-node/NodeServices";
+import { npmPackageHost } from "../../testing/test-helpers.js";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as nodePath from "node:path";
@@ -56,7 +56,7 @@ describe("Local-only discovery", () => {
                 resolved: false,
                 extension: undefined,
                 attestedBy: ["package"],
-                official: false,
+                official: null,
               },
             ],
           },
@@ -64,7 +64,7 @@ describe("Local-only discovery", () => {
       });
       expect(locations).toEqual(["https://registry.agentxm.ai"]);
       expect(registry.requests.length).toBeGreaterThan(0);
-    }).pipe(Effect.provide(NodeServices.layer), Effect.ensuring(Effect.sync(project.cleanup)));
+    }).pipe(Effect.provide(npmPackageHost), Effect.ensuring(Effect.sync(project.cleanup)));
   });
 
   it.effect("resolves Git and workspace-relative path recommendations without a Registry", () => {
@@ -151,7 +151,7 @@ describe("Local-only discovery", () => {
       expect(registry.requests).toEqual([]);
       expect(snapshotTree(project.root)).toEqual(before);
     }).pipe(
-      Effect.provide(NodeServices.layer),
+      Effect.provide(npmPackageHost),
       Effect.ensuring(
         Effect.sync(() => {
           project.cleanup();

@@ -1,3 +1,4 @@
+import { printSourceParams as printOrigin } from "@agentxm/extension-model/unstable/sources/printer";
 import { OFFICIAL_AXM_SKILL } from "@agentxm/extension-model/unstable/official-axm-skill";
 import {
   workspaceExtensionManifestCapture,
@@ -309,7 +310,7 @@ export type RequestedCanonicalRef =
       readonly snapshot: HttpArtifactSnapshot;
     }
   | {
-      readonly refType: "git-hosted" | "local";
+      readonly refType: "git-hosted" | "local" | "package";
       readonly owner?: string | undefined;
       readonly name: string;
     };
@@ -402,6 +403,11 @@ const acceptedOriginMatches = (
       return false;
     return inheritedAuthorities.every((authority) => {
       switch (authority.authority) {
+        case "package":
+          return (
+            accepted.source.type === "package" &&
+            printOrigin({ ...accepted.source, path: "." }) === authority.locator
+          );
         case "http":
           return accepted.source.type === "http" && accepted.source.url.href === authority.url.href;
         case "workspace":

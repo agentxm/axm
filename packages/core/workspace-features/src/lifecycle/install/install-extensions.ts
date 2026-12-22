@@ -708,7 +708,14 @@ const settleLocatorInstall = (source: string, request: InstallExtensionsRequest)
     const explicitlySelectedTypes = installableExtensionTypes.filter(
       (type) => installSelectorsFor(request.selectors, type).length > 0,
     );
-    if (request.nonInteractive && !request.all && explicitlySelectedTypes.length === 0) {
+    const exactPackage =
+      Option.getOrUndefined(parseInputPattern(source))?.pattern.pattern === "package-input";
+    if (
+      !exactPackage &&
+      request.nonInteractive &&
+      !request.all &&
+      explicitlySelectedTypes.length === 0
+    ) {
       return yield* installRefused({
         category: "usage",
         detail: "A per-type selector or --all is required when no prompt can open",
@@ -740,8 +747,17 @@ const settleLocatorInstall = (source: string, request: InstallExtensionsRequest)
       const opened = attempts.flatMap((attempt) => (Option.isSome(attempt) ? [attempt.value] : []));
       // A type the request or the locator already named keeps its own answer.
       const left = opened.filter((choice) => choice.selection.selectors.length === 0);
-      const takes =
-        left.length === 0
+      if (
+        exactPackage &&
+        left.flatMap((choice): ReadonlyArray<ExtensionRef> => choice.discovered).length > 1
+      )
+        return yield* installRefused({
+          category: "conflict",
+          detail: "Choose one extension kind with a typed install command.",
+        });
+      const takes = exactPackage
+        ? () => true
+        : left.length === 0
           ? () => false
           : yield* selectAcrossSourceTypes(
               left.flatMap((choice): ReadonlyArray<ExtensionRef> => choice.discovered),
@@ -996,7 +1012,7 @@ const settleInstallPlan: <Execution>(
   seal: SealInstallPlan<Execution>,
 ) {
   const planned = yield* planSelection(request, selection);
-  const grouped = yield* prepareAcquisitionPlan(planned.plan, false);
+  const grouped = yield* prepareAcquisitionPlan(planned.plan, false, "install");
   const skillCandidates =
     request.subject.kind === "bundled" ? [] : yield* collectSkillAcquisitions(grouped, true);
   const execution = yield* seal(grouped);

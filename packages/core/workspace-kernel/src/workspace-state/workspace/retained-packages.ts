@@ -29,6 +29,15 @@ const retainedPackageKey = (source: RetainedPackageSource): string => {
         source.extensionType,
         source.name,
       ]);
+    case "package":
+      return JSON.stringify([
+        source.type,
+        source.ecosystem,
+        source.key,
+        source.identity,
+        source.path,
+        source.format,
+      ]);
     case "git":
       return JSON.stringify([source.type, source.url.href, source.path, source.format]);
     case "path":
@@ -58,6 +67,7 @@ const retainedPackageSourceForRef = (
       name: ref.name,
     };
   const format = ref.distribution?.format ?? "native";
+  if (ref.refType === "package") return { ...ref.source, portable: ref.portable, format };
   if (ref.refType === "git-hosted")
     return {
       type: "git",
@@ -101,7 +111,7 @@ export const retainedPackageBindings = (lockfile: Lockfile) =>
 /** Whether an accepted immutable snapshot matches the retained binding. */
 export const retainedBindingMatchesRef = (
   entry: ReturnType<typeof retainedPackageBindings>[number]["entry"],
-  ref: Extract<ExtensionRef, { readonly refType: "http" | "git-hosted" }>,
+  ref: Extract<ExtensionRef, { readonly refType: "http" | "git-hosted" | "package" }>,
 ): boolean =>
   ref.refType === "git-hosted"
     ? "commit" in entry.resolved &&
@@ -163,7 +173,9 @@ const portableAddress = (address: string): Result.Result<string, SourceAddressIn
   const segments: string[] = [];
   for (const [index, segment] of address.split("/").entries()) {
     const decoded =
-      index === 0 && segment === "_local" ? Result.succeed(segment) : decodeSourceSegment(segment);
+      index === 0 && (segment === "_local" || segment === "_package")
+        ? Result.succeed(segment)
+        : decodeSourceSegment(segment);
     if (Result.isFailure(decoded)) return decoded;
     segments.push(decoded.success.normalize("NFC").toUpperCase().toLowerCase());
   }

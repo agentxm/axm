@@ -49,6 +49,7 @@ const sourceForRef = (ref: SkillExtensionRef): string => {
       return `${ref.owner}/skills/${ref.name}@${ref.version}`;
     case "workspace":
       return `workspace:${ref.owner}/skills/${ref.name}`;
+    case "package":
     case "http":
     case "git-hosted":
     case "local":

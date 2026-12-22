@@ -1,6 +1,81 @@
 # Packages and extensions
 
-AXM links extensions and packages in two directions. Extension authors declare **companion packages**; package authors declare **recommended extensions**; when both sides agree, the extension is **official** for that package.
+Run `axm discover` in a consumer project, even before AXM setup. Discovery
+does not activate anything. A Skill inside a dependency might be intended
+only for the library's maintainers.
+
+- **Embedded** means AXM found the content in this installed dependency.
+- **Recommended** means the package declares this extension and source.
+- **Official** means the AgentXM Registry confirmed a reciprocal relationship
+  covering the installed release for its own Registry copy.
+
+## Ship guidance with a library
+
+Include a Skill at `SKILL.md`, `skills/<name>/SKILL.md`,
+`dist/skills/<name>/SKILL.md` or `.agents/skills/<name>/SKILL.md`. AXM checks
+these locations in direct npm-format dependencies, including those installed
+by pnpm. It does not search transitive dependencies or nested examples.
+
+To recommend one of these Skills, or point to an exact directory elsewhere,
+include an entry in the library's published `package.json`.
+
+```json
+{
+  "name": "widget-kit",
+  "version": "3.2.0",
+  "agentExtensions": [
+    {
+      "ref": "@acme/skills/review",
+      "source": { "type": "package", "path": "skills/review" }
+    }
+  ]
+}
+```
+
+Inspect the packed artifact to confirm the files shipped. For a bare Skill,
+`review` must match the effective native name. The owner is a publisher claim
+and establishes no Registry authority. A manifest-backed directory must match
+the complete reference and include its native content. Only an explicit
+recommendation selects a non-Skill kind during discovery.
+
+`package` resolves from the declaring dependency. Use only `type` and `path` in
+this source. Use a literal relative directory with forward slashes. A root
+selection of `.` retains the entire allowed package and may be refused if it
+includes nested installations or workspace metadata. A dedicated directory is
+usually preferable. Other package formats can carry the declaration even when
+AXM cannot open the resources. In that case the recommendation stays unresolved.
+
+## Review and accept one choice
+
+Run these commands in the consumer project after installing the library.
+
+```sh
+axm discover
+axm discover --json
+axm skills install package:npm/widget-kit//skills/review --preview
+axm skills install package:npm/widget-kit//skills/review --agent codex
+axm skills show review
+```
+
+The key before `//` is the dependency name in the consumer manifest. If the
+project installs the library as `widgets`, use
+`package:npm/widgets//skills/review`. An accepted choice lives under AXM
+control. Ordinary sync keeps its accepted snapshot through library changes
+and removal. Restoring a missing snapshot requires matching software identity,
+release and content. Review the changes with `axm skills update review --preview`
+before explicitly updating.
+
+## Community lookup
+
+`axm discover --community widgets` asks the AgentXM Registry for extensions
+that declare support for the installed library. The Registry receives the
+actual software identity and observed version and may record that identity.
+Repeat the flag for more dependencies. Qualify an ambiguous key as
+`--community npm:widgets`. Check whether each declaration covers this release.
+
+Without that flag, only existing Git and Registry recommendations can trigger
+remote lookups. The embedded scan sends no additional inventory. Package-local
+recommendations never become Registry claims.
 
 ## Companion packages
 
@@ -18,7 +93,7 @@ Use `packages.versionRange` only for a real compatibility constraint. Its VERS s
 
 ## Recommended extensions
 
-Package authors use the portable `agentExtensions` contract v1. Every recommendation has a qualified `ref` and may carry a self-describing `source` locator:
+Package authors use the portable `agentExtensions` contract. Every recommendation has a qualified `ref` and may carry a self-describing `source` locator:
 
 ```jsonc
 {
@@ -48,9 +123,9 @@ A sourceless entry always means the fixed AgentXM Registry at `https://registry.
 }
 ```
 
-Git sources accept `url` plus optional `path` and `revision`. Path sources use `{ "type": "path", "path": "..." }`. `versionRange` is valid only for a sourceless or explicit Registry entry; Git and path entries select their revision through the locator.
+Git sources accept `url` plus optional `path` and `revision`. Path sources use `{ "type": "path", "path": "..." }` and resolve from the consumer project. `versionRange` is valid only for a sourceless or explicit Registry entry; Git and path entries select their revision through the locator.
 
-A malformed recommendation is diagnosed and ignored without hiding valid siblings. The former tool-specific metadata shape is not accepted.
+A malformed recommendation is diagnosed and ignored without hiding valid siblings.
 
 Default to identity-only for Registry recommendations. Add a semver `versionRange` only when the package genuinely pairs with a bounded extension release line. Avoid exact pins and `"*"`; an omitted range stays current without needless package republishing.
 
@@ -62,7 +137,10 @@ A recommendation can target any extension type: skill, MCP extension, subagent, 
 
 ## Official extensions
 
-Both declarations are unilateral: any extension author may name a package as a companion, and any package author may recommend an extension. **Official** is the derived signal that both sides agree.
+A reciprocal match outside the declared range is ineligible. When the
+canonical Registry cannot be reached, Official is unknown. A private Registry
+and an embedded copy cannot inherit Official from the AgentXM Registry, even
+if their qualified names match.
 
 ## Ecosystem placements
 

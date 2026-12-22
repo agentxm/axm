@@ -1,0 +1,95 @@
+{
+  "discovery": {
+    "items": [
+      {
+        "package": "pkg:npm/widget-kit@3.2.0",
+        "keys": [
+          "widgets"
+        ],
+        "extensions": [
+          {
+            "nativeName": "private",
+            "conflicts": [],
+            "declarationIndexes": [],
+            "previews": [
+              [
+                "axm",
+                "skills",
+                "install",
+                "package:npm/widgets//skills/private",
+                "--preview"
+              ]
+            ],
+            "recommended": false,
+            "embedded": true,
+            "source": {
+              "type": "package",
+              "path": "skills/private"
+            },
+            "resolved": true,
+            "type": "skill",
+            "attestedBy": [],
+            "official": false
+          },
+          {
+            "ref": "@acme/skills/review",
+            "nativeName": "review",
+            "conflicts": [],
+            "declarationIndexes": [
+              0
+            ],
+            "previews": [
+              [
+                "axm",
+                "skills",
+                "install",
+                "package:npm/widgets//skills/review",
+                "--preview"
+              ]
+            ],
+            "recommended": true,
+            "embedded": true,
+            "source": {
+              "type": "package",
+              "path": "skills/review"
+            },
+            "resolved": true,
+            "type": "skill",
+            "attestedBy": [
+              "package"
+            ],
+            "official": false
+          }
+        ]
+      }
+    ],
+    "count": 1,
+    "totalDetected": 1,
+    "candidateCount": 2,
+    "coverage": {
+      "local": "complete",
+      "community": "not-requested"
+    },
+    "diagnostics": [],
+    "registryAvailable": true
+  },
+  "retained": {
+    "agent_extensions": "directory",
+    "agent_extensions/_package": "directory",
+    "agent_extensions/_package/npm": "directory",
+    "agent_extensions/_package/npm/1": "directory",
+    "agent_extensions/_package/npm/1/widgets": "directory",
+    "agent_extensions/_package/npm/1/widgets/2": "directory",
+    "agent_extensions/_package/npm/1/widgets/2/pkg~3anpm": "directory",
+    "agent_extensions/_package/npm/1/widgets/2/pkg~3anpm/widget-kit": "directory",
+    "agent_extensions/_package/npm/1/widgets/2/pkg~3anpm/widget-kit/2": "directory",
+    "agent_extensions/_package/npm/1/widgets/2/pkg~3anpm/widget-kit/2/skills": "directory",
+    "agent_extensions/_package/npm/1/widgets/2/pkg~3anpm/widget-kit/2/skills/review": "directory",
+    "agent_extensions/_package/npm/1/widgets/2/pkg~3anpm/widget-kit/2/skills/review/assets": "directory",
+    "agent_extensions/_package/npm/1/widgets/2/pkg~3anpm/widget-kit/2/skills/review/assets/info.txt": "file:U2VsZWN0ZWQgZGF0YQ==",
+    "agent_extensions/_package/npm/1/widgets/2/pkg~3anpm/widget-kit/2/skills/review/example": "directory",
+    "agent_extensions/_package/npm/1/widgets/2/pkg~3anpm/widget-kit/2/skills/review/example/extra": "directory",
+    "agent_extensions/_package/npm/1/widgets/2/pkg~3anpm/widget-kit/2/skills/review/example/extra/SKILL.md": "file:IyBOZXN0ZWQgZXhhbXBsZQ==",
+    "agent_extensions/_package/npm/1/widgets/2/pkg~3anpm/widget-kit/2/skills/review/SKILL.md": "file:LS0tCm5hbWU6IHJldmlldwpkZXNjcmlwdGlvbjogUmV2aWV3IHdpZGdldCBjb2RlLgotLS0KIyBSZXZpZXcK"
+  }
+}

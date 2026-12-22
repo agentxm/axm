@@ -29,6 +29,7 @@ Each external resolution row records enough immutable identity to distinguish
 the accepted content from another result at the same mutable source:
 
 - a Registry version, extension-archive integrity, and publisher binding;
+- a software Package URL with its observed release and selected tree integrity,
 - a Git commit and tree identity; or
 - a path content identity.
 
@@ -84,6 +85,19 @@ by schemas and behavior tests. The architectural requirement is that the row
 identify one accepted external result and support verification or exact
 rematerialization where the source can still reproduce it.
 
+### Embedded content
+
+The dependency key is the route to reopen a direct dependency. Its unversioned
+Package URL guards against an alias silently changing identity. The logical
+directory selects the retained boundary, which may contain several components.
+AXM keeps the software release separate from a component manifest's version.
+Only the latter can satisfy a Pack's component constraint.
+
+A verified retained tree survives a software upgrade or removal. Reproduction
+requires a fresh read matching the accepted Package URL and tree. This rule
+also applies when the provider has no permanent filesystem location. Sync
+cannot infer acceptance from installed software if the lock is missing.
+
 ### Accepted-resolution inventory
 
 `axm lock export --format cyclonedx` exports one strictly decoded lock snapshot
@@ -98,7 +112,9 @@ Package URLs: the namespace contains the owner and extension kind, the name
 identifies the package, the version is exact, and `repository_url` distinguishes
 Registry authorities. Archive SHA-512 SRI becomes standard hexadecimal SHA-512;
 Git object IDs and AXM tree integrity retain their own named properties.
-Publisher bindings remain Registry assertions.
+Publisher bindings remain Registry assertions. The `axm:software-purl`
+property identifies the software supplying embedded content. It confers no
+Registry standing on a component.
 
 Recorded Pack declarations contribute dependency edges only when their source
 authority and selected bindings identify one accepted package unambiguously.

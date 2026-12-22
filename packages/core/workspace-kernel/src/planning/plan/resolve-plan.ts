@@ -77,7 +77,11 @@ import { verifyAgentOutputStatuses } from "./agent-output-statuses.js";
 import { isExecutionCandidateFresh, type ExecutionCandidate } from "./execution-candidate.js";
 import { enterPhase, withPhaseSpan } from "./operation-phase.js";
 import type { prepareExecutionCandidate } from "./prepare-candidate.js";
-import { isSourceResolutionFailure, SourceNotResolvable } from "../../sources/index.js";
+import {
+  fetchPackage,
+  isSourceResolutionFailure,
+  SourceNotResolvable,
+} from "../../sources/index.js";
 import { resolutionFailureToStepFailure } from "../resolution-step-failure.js";
 
 import {
@@ -372,10 +376,11 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
               if (denial !== undefined) return { ref, key, failure: denial };
               const childScope = yield* Scope.fork(acquisitionScope);
               const attempted = yield* Effect.gen(function* () {
-                // HTTP and Registry own the lifetime of shared trees. Reserve
+                // HTTP, package and Registry adapters budget their staged trees. Reserve
                 // per transition only for directories this transition retains.
                 const reservation =
                   ref.refType !== "http" &&
+                  ref.refType !== "package" &&
                   ref.refType !== "registry" &&
                   Option.isSome(scratchBudget)
                     ? yield* scratchBudget.value.reserve(MAX_ACQUIRED_TREE_BYTES)
@@ -580,6 +585,15 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
           Effect.gen(function* () {
             if (!(yield* isExecutionCandidateFresh(candidate, { sharedPaths, unshared }))) {
               return yield* new StaleExecutionCandidate({ candidate: candidatePlan.name });
+            }
+            for (const ref of runnableSteps.flatMap(acquisitionRefsForStep)) {
+              if (ref.refType !== "package" || (ref.payload === undefined && !ref.reopened))
+                continue;
+              const current = yield* Effect.scoped(fetchPackage(location.baseDir, ref)).pipe(
+                Effect.result,
+              );
+              if (Result.isFailure(current))
+                return yield* new StaleExecutionCandidate({ candidate: candidatePlan.name });
             }
             if (additionalFreshness !== undefined && !(yield* additionalFreshness(candidate))) {
               return yield* new StaleExecutionCandidate({ candidate: candidatePlan.name });

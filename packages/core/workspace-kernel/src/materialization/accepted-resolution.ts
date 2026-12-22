@@ -84,6 +84,13 @@ const lockEntry = (
   workspace: ResolutionWorkspace,
 ): SkillLockEntry => {
   switch (ref.refType) {
+    case "package":
+      return {
+        source: { ...ref.source, portable: ref.portable },
+        identity: { name: ref.name, ...(ref.owner === undefined ? {} : { owner: ref.owner }) },
+        resolved: ref.snapshot,
+        treeIntegrity,
+      };
     case "http":
       return {
         source: {

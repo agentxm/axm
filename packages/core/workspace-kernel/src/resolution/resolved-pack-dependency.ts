@@ -10,6 +10,7 @@ import type { SourceHash } from "@agentxm/extension-model/unstable/sources/sourc
 import type { Version } from "@agentxm/extension-model/unstable/version-constraints";
 
 type ResolvedPackDependency =
+  | { readonly source: "package"; readonly purl: string; readonly path: string }
   | { readonly source: "http"; readonly snapshot: HttpArtifactSnapshot }
   | {
       readonly source: "registry";

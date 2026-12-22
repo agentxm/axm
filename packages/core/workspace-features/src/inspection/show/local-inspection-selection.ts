@@ -79,6 +79,7 @@ export const inspectionSource = (
 });
 export const acceptedInspectionSource = (accepted: LockEntry): InspectionIdentity["source"] => ({
   authority: accepted.source.type,
+  ...("purl" in accepted.resolved ? { softwarePurl: accepted.resolved.purl } : {}),
   locator: printSourceParams(lockEntryToSourceParams(accepted)),
   ...(accepted.source.type === "registry" ? { endpoint: accepted.source.url.href } : {}),
 });
@@ -103,7 +104,12 @@ export const inspectionIdentity = (args: {
     ...(fqn === undefined ? {} : { fqn }),
     source:
       args.node !== undefined
-        ? inspectionSource(args.node.identity, args.node.source)
+        ? {
+            ...inspectionSource(args.node.identity, args.node.source),
+            ...(args.accepted && "purl" in args.accepted.resolved
+              ? { softwarePurl: args.accepted.resolved.purl }
+              : {}),
+          }
         : args.accepted !== undefined
           ? acceptedInspectionSource(args.accepted)
           : {

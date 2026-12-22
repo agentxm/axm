@@ -10,7 +10,7 @@ import { galleryModule, galleryWidths } from "./fixture.js";
 
 const companion = (
   owner: string,
-  type: string,
+  type: "skill" | "subagent",
   name: string,
   version: string,
   trust: {
@@ -20,6 +20,14 @@ const companion = (
 ) => ({
   ref: `${owner}/${type}s/${name}`,
   source: { type: "registry", url: new URL("https://registry.agentxm.ai") } as const,
+  type,
+  embedded: false,
+  recommended: trust.attestedBy.includes("package"),
+  previews: [
+    ["axm", type + "s", "install", `agentxm:${owner}/${type}s/${name}@${version}`, "--preview"],
+  ],
+  conflicts: [],
+  declarationIndexes: [],
   resolved: true,
   extension: Schema.decodeUnknownSync(DiscoveryResolvedExtensionSchema)({
     owner,
@@ -36,6 +44,12 @@ const locatorCompanion = (name: string, sourceInput: unknown) => {
   return {
     ref: `@acme/skills/${name}`,
     source,
+    type: "skill",
+    embedded: false,
+    recommended: true,
+    previews: [],
+    conflicts: [],
+    declarationIndexes: [],
     resolved: true,
     extension: Schema.decodeUnknownSync(DiscoveryResolvedExtensionSchema)({
       owner: "@acme",
@@ -50,10 +64,19 @@ const locatorCompanion = (name: string, sourceInput: unknown) => {
 };
 
 const found = {
-  document: { items: [], count: 2, totalDetected: 14, registryAvailable: true },
+  document: {
+    items: [],
+    count: 2,
+    candidateCount: 5,
+    diagnostics: [],
+    coverage: { local: "complete", community: "complete" },
+    totalDetected: 14,
+    registryAvailable: true,
+  },
   registryAvailable: true,
   packages: [
     {
+      keys: ["vitest"],
       detectedPackage: Schema.decodeUnknownSync(PackageUrlSchema)("pkg:npm/vitest@3.2.4"),
       extensions: [
         companion("@acme", "skill", "code-review", "1.4.0", {
@@ -73,6 +96,7 @@ const found = {
       ],
     },
     {
+      keys: ["eslint"],
       detectedPackage: Schema.decodeUnknownSync(PackageUrlSchema)("pkg:npm/eslint@9.30.0"),
       extensions: [
         companion("@sam", "skill", "review-notes", "0.2.1", {
@@ -89,7 +113,15 @@ const found = {
 } satisfies DiscoverExtensionsResult;
 
 const none = {
-  document: { items: [], count: 0, totalDetected: 14, registryAvailable: true },
+  document: {
+    items: [],
+    count: 0,
+    candidateCount: 0,
+    diagnostics: [],
+    coverage: { local: "complete", community: "not-requested" },
+    totalDetected: 14,
+    registryAvailable: true,
+  },
   registryAvailable: true,
   packages: [],
 } satisfies DiscoverExtensionsResult;

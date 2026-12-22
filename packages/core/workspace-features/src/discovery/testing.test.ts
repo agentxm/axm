@@ -5,7 +5,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as FileSystem from "effect/FileSystem";
 import * as PlatformError from "effect/PlatformError";
-import * as NodeServices from "@effect/platform-node/NodeServices";
+import { npmPackageHost } from "../testing/test-helpers.js";
 
 import { DiscoverExtensions } from "./discover-extensions.js";
 import { DiscoveryRegistryTest, makeDiscoveryProject } from "./testing.js";
@@ -20,7 +20,7 @@ describe("./testing.js", () => {
       const failure = PlatformError.systemError({
         _tag: "PermissionDenied",
         module: "FileSystem",
-        method: "exists",
+        method: "lstat",
         pathOrDescriptor: "node_modules/react/package.json",
       });
       return Effect.gen(function* () {
@@ -28,15 +28,17 @@ describe("./testing.js", () => {
         const result = yield* DiscoverExtensions.query({ projectDir: project.root }).pipe(
           Effect.provideService(FileSystem.FileSystem, {
             ...fs,
-            exists: (path) =>
-              path.includes("node_modules") ? Effect.fail(failure) : fs.exists(path),
+            lstat: (path) =>
+              path.includes("node_modules") ? Effect.fail(failure) : fs.lstat(path),
           }),
-          Effect.flip,
         );
-        expect(result).toMatchObject({ _tag: "DependencyDiscoveryFailed", cause: failure });
+        expect(result.document).toMatchObject({
+          coverage: { local: "incomplete" },
+          diagnostics: [{ keys: ["react"], reason: "Could not resolve installed npm package" }],
+        });
         expect(registry.requests).toEqual([]);
       }).pipe(
-        Effect.provide(registry.layer.pipe(Layer.provideMerge(NodeServices.layer))),
+        Effect.provide(registry.layer.pipe(Layer.provideMerge(npmPackageHost))),
         Effect.ensuring(Effect.sync(project.cleanup)),
       );
     },
@@ -90,7 +92,7 @@ describe("./testing.js", () => {
         "@acme/skills/review",
       ]);
     }).pipe(
-      Effect.provide(registry.layer.pipe(Layer.provideMerge(NodeServices.layer))),
+      Effect.provide(registry.layer.pipe(Layer.provideMerge(npmPackageHost))),
       Effect.ensuring(Effect.sync(project.cleanup)),
     );
   });

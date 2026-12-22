@@ -1,0 +1,39 @@
+[
+  {
+    "method": "POST",
+    "path": "/v1/discovery",
+    "authorization": false,
+    "body": {
+      "client": {
+        "axmVersion": "0.0.0"
+      },
+      "packages": [
+        {
+          "purl": "pkg:npm/extra",
+          "version": "1.2.0",
+          "declaredExtensions": []
+        },
+        {
+          "purl": "pkg:npm/widget",
+          "version": "3.2.0",
+          "declaredExtensions": [
+            {
+              "ref": "@acme/skills/review",
+              "source": {
+                "type": "registry",
+                "url": "https://registry.agentxm.ai/"
+              }
+            },
+            {
+              "ref": "@acme/skills/older",
+              "source": {
+                "type": "registry",
+                "url": "https://registry.agentxm.ai/"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

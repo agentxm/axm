@@ -96,6 +96,7 @@ const officialAuthority = (
       return identity.fqn === OFFICIAL_AXM_SKILL.fqn
         ? Option.some(identity.authority)
         : Option.none();
+    case "package":
     case "http":
     case "git":
     case "path":

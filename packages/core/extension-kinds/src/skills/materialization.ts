@@ -73,7 +73,7 @@ import {
  * so the canonical tree is either the same directory or a copy of it.
  */
 const materializeFromDisk = (
-  ref: Extract<SkillExtensionRef, { refType: "git-hosted" | "local" | "http" }>,
+  ref: Extract<SkillExtensionRef, { refType: "git-hosted" | "local" | "http" | "package" }>,
   sanitizedName: string,
   baseDir: string,
   layout: WorkspaceLayout,
@@ -255,6 +255,7 @@ export const materializeSkillCanonicalReadingSkillMd = (args: {
   readonly reuse?: CanonicalReuseContext;
 }) => {
   switch (args.ref.refType) {
+    case "package":
     case "http":
     case "git-hosted":
     case "local":

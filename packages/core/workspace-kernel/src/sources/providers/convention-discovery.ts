@@ -121,7 +121,7 @@ const sourceRefDetails = (
     }
   });
 
-const refForCandidate = (
+export const refForCandidate = (
   source: ExternalSource,
   basePath: string,
   candidate: DiscoveredExtension,

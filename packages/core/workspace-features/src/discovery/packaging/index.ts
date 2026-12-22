@@ -1,5 +1,4 @@
 // Tier 1
-import { npmDetector, npmReader } from "./npm.js";
 import { golangDetector, golangReader } from "./golang.js";
 import { pypiDetector, pypiReader } from "./pypi.js";
 
@@ -21,13 +20,12 @@ import { condaDetector, condaReader } from "./conda.js";
 import type { PackageDetector, PackageReader } from "./types.js";
 
 /**
- * All registered package detectors.
+ * Metadata-only package detectors.
  *
  * @experimental This API is unstable and may change without notice.
  */
 export const packageDetectors: ReadonlyArray<PackageDetector> = [
   // Tier 1
-  npmDetector,
   golangDetector,
   pypiDetector,
   // Tier 2
@@ -46,13 +44,12 @@ export const packageDetectors: ReadonlyArray<PackageDetector> = [
 ];
 
 /**
- * All registered package readers.
+ * Metadata-only package readers.
  *
  * @experimental This API is unstable and may change without notice.
  */
 export const packageReaders: ReadonlyArray<PackageReader> = [
   // Tier 1
-  npmReader,
   golangReader,
   pypiReader,
   // Tier 2

@@ -183,7 +183,7 @@ export const inspectExtensionDirectory = (
     return yield* inspectManifestExtensionEntries(directory, entries, defaultOwner, selectedType);
   });
 
-const sourceName = (value: string): ExtensionName => {
+export const portableSkillName = (value: string): ExtensionName => {
   const normalized = value.toLowerCase().replace(/[^a-z0-9-]+/gu, "-");
   let start = 0;
   while (normalized[start] === "-") start += 1;
@@ -195,7 +195,7 @@ const sourceName = (value: string): ExtensionName => {
   );
 };
 
-const readPortableSkill = (
+export const readPortableSkill = (
   directory: string,
   sourcePath: string,
   rootName: string,
@@ -217,7 +217,7 @@ const readPortableSkill = (
     const content = yield* fs.readFileString(path.join(directory, "SKILL.md")).pipe(Effect.option);
     if (Option.isNone(content)) return Option.none<DiscoveredPortableSkill>();
     const parsed = yield* readSkillMetadata(content.value);
-    const name = sourceName(
+    const name = portableSkillName(
       sourcePath === "." ? skillDirectoryName(parsed.name, rootName) : path.basename(directory),
     );
     const metadata = Predicate.isObject(parsed.metadata)

@@ -49,7 +49,7 @@ import {
 } from "@agentxm/extension-model/unstable/extensions/common";
 import {
   AGENTXM_REGISTRY_URL,
-  type AgentExtensionSource,
+  type RegistryDiscoverySource,
 } from "@agentxm/extension-model/unstable/recommendations/agent-extensions";
 import { isNotFound, writeFileAtomic } from "@agentxm/host-primitives";
 import { withLocalPublicationLock } from "./local-publication-lock.js";
@@ -349,7 +349,7 @@ const processNameDir = Effect.fnUntraced(function* (
 const indexToExtensionResult = (
   index: ExtensionIndex,
   release: VersionEntry,
-  source: AgentExtensionSource,
+  source: RegistryDiscoverySource,
   attestedBy: ReadonlyArray<"package" | "extension">,
   official: boolean,
 ): DiscoveryExtensionResult => {
@@ -401,7 +401,7 @@ const indexToExtensionResult = (
 
 const unresolvedExtensionResult = (
   ref: string,
-  source: AgentExtensionSource,
+  source: RegistryDiscoverySource,
 ): DiscoveryExtensionResult => {
   switch (source.type) {
     case "registry":

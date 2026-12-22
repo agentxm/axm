@@ -1,3 +1,5 @@
+import type { BoundPackageSource } from "../../sources/types.js";
+import type { PackageRefDetails } from "./ref-base.js";
 /**
  * Skill extension ref types.
  *
@@ -53,6 +55,13 @@ export type WorkspaceSkillRef = SkillExtensionRefBase<"workspace", WorkspaceSour
 /** @experimental */
 export type HttpSkillRef = SkillExtensionRefBase<"http", HttpSource> &
   Omit<HttpRefDetails, "owner"> & { readonly owner?: Handle };
+export type PackageSkillRef = SkillExtensionRefBase<"package", BoundPackageSource> &
+  Omit<PackageRefDetails, "owner"> & { readonly owner?: Handle };
 
 export type SkillExtensionRef =
-  HttpSkillRef | GitHostedSkillRef | RegistrySkillRef | LocalSkillRef | WorkspaceSkillRef;
+  | PackageSkillRef
+  | HttpSkillRef
+  | GitHostedSkillRef
+  | RegistrySkillRef
+  | LocalSkillRef
+  | WorkspaceSkillRef;

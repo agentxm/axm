@@ -18,6 +18,7 @@ import { expandGlobs } from "@agentxm/extension-model/unstable/extensions/name-p
 import { parseInputPattern } from "@agentxm/extension-model/unstable/sources/parser";
 import { gitRepositoryKey } from "@agentxm/extension-model/unstable/sources/forge-grammar";
 import type {
+  PackageSource,
   GitSource,
   HttpSource,
   LocalSource,
@@ -60,7 +61,7 @@ type ConfiguredUpdateSelection =
   /** The selector matched nothing, and this says which selector and why. */
   | { readonly _tag: "NoMatch"; readonly message: string };
 
-type ExternalSource = GitSource | HttpSource | LocalSource;
+type ExternalSource = PackageSource | GitSource | HttpSource | LocalSource;
 
 /** Omitted fields select every declared view of the specified repository or archive. */
 const matchesExternal = (
@@ -77,6 +78,13 @@ const matchesExternal = (
         (Option.isNone(requested.subPath) ||
           Option.contains(declared.subPath, requested.subPath.value));
     }
+    case "package":
+      return (declared) =>
+        declared.type === "package" &&
+        requested.ecosystem === declared.ecosystem &&
+        requested.key === declared.key &&
+        requested.path === declared.path &&
+        (requested.identity === undefined || requested.identity === declared.identity);
     case "http":
       return (declared) =>
         declared.type === "http" &&

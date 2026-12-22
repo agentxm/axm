@@ -214,3 +214,18 @@ export type PackRefBase<TRefType extends RefType, TSource extends Source> = Exte
     readonly dependencies: PackMemberConstraintMap;
   };
 };
+
+/** Exact software release and verified payload. Runtime staging is scoped. */
+export interface PackageRefDetails {
+  readonly owner: Handle;
+  readonly name: ExtensionName;
+  readonly location: string;
+  readonly sourcePath: string;
+  readonly distribution?: DistributionDescriptor;
+  readonly portable: boolean;
+  readonly snapshot: { readonly purl: string };
+  readonly componentVersion?: Version;
+  readonly reopened?: true;
+  readonly observedTree?: string;
+  readonly payload?: { readonly bytes: number; readonly entries: number };
+}

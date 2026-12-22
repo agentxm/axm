@@ -68,6 +68,14 @@ const memberSourceMatches = (pack: Package, member: Package, registry?: string) 
   const right = member.source;
   if (registry !== undefined) return "registry" in right && right.registry === registry;
   if ("registry" in left) return "registry" in right && left.registry === right.registry;
+  if ("package" in left)
+    return (
+      "package" in right &&
+      left.key === right.key &&
+      "purl" in pack &&
+      "purl" in member &&
+      pack.purl === member.purl
+    );
   if ("git" in left) {
     return (
       "git" in right &&
@@ -82,6 +90,7 @@ const memberSourceMatches = (pack: Package, member: Package, registry?: string) 
     !("http" in left) &&
     "path" in right &&
     !("git" in right) &&
+    !("package" in right) &&
     !("http" in right) &&
     "source-root" in pack &&
     pack["source-root"] !== undefined &&
@@ -168,7 +177,14 @@ export const exportAcceptedResolutions = Effect.fnUntraced(function* (lockfile: 
         if (first === undefined) throw new Error("Retained package has no selected component.");
         const component = new Models.Component(Enums.ComponentType.Library, first.binding.name, {
           bomRef: `axm:sha256:${createHash("sha256").update(safePackageIdentity(pkg)).digest("hex")}`,
-          version: "version" in pkg ? pkg.version : "commit" in pkg ? pkg.commit : pkg.tree,
+          version:
+            "purl" in pkg
+              ? (PackageURL.fromString(pkg.purl).version ?? undefined)
+              : "version" in pkg
+                ? pkg.version
+                : "commit" in pkg
+                  ? pkg.commit
+                  : pkg.tree,
         });
         component.properties.add(property("tree-integrity", pkg.tree));
         for (const { kind, binding } of selected) {
@@ -226,6 +242,7 @@ export const exportAcceptedResolutions = Effect.fnUntraced(function* (lockfile: 
               { repository_url: source.registry },
             ).toString();
         }
+        if ("purl" in pkg) component.properties.add(property("software-purl", pkg.purl));
         if ("git-tree" in pkg) component.properties.add(property("git-tree", pkg["git-tree"]));
         if ("artifact" in pkg) {
           component.properties.add(property("http-snapshot", JSON.stringify(pkg.artifact)));

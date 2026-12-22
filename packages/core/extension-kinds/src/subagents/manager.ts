@@ -388,10 +388,10 @@ export const SubagentManagerLive = Layer.effect(
           (yield* readFs.exists(path.join(canonical, manifestFilenameForType("subagent"))))
         )
           return yield* readPackage(canonical);
-        if (ref.refType === "registry" || ref.refType === "http")
+        if (ref.refType === "registry" || ref.refType === "package" || ref.refType === "http")
           return yield* Effect.gen(function* () {
             const directory =
-              ref.refType === "http"
+              ref.refType === "package" || ref.refType === "http"
                 ? (yield* sources.acquireForTransition(ref)).directory
                 : (yield* sources.fetch(ref)).directory;
             return yield* readPackage(directory);

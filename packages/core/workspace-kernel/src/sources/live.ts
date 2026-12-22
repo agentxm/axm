@@ -54,6 +54,7 @@ import {
   findHttpSource,
 } from "./providers/http.js";
 import { createGitSourceHostProvider, withBoundGitCheckouts } from "./providers/git.js";
+import { findPackage, fetchPackage } from "./providers/package.js";
 import { createLocalSourceHostProvider } from "./providers/local.js";
 import {
   buildCloneUrlFromSource,
@@ -218,6 +219,8 @@ export const SourceHostProvidersLive: Layer.Layer<
           }),
         );
       switch (source.type) {
+        case "package":
+          return findPackage(catalog.workspaceRoot, source, options).pipe(Effect.provide(depLayer));
         case "http": {
           const snapshot = accepted?.refType === "http" ? accepted.snapshot : undefined;
           if (
@@ -291,6 +294,8 @@ export const SourceHostProvidersLive: Layer.Layer<
     ): Effect.Effect<AcquiredSourceFiles, SourceResolutionFailure, Scope.Scope> => {
       const source = ref.source;
       switch (source.type) {
+        case "package":
+          return fetchPackage(catalog.workspaceRoot, ref).pipe(Effect.provide(depLayer));
         case "http":
           return httpProvider.fetch(source, ref).pipe(Effect.provide(depLayer));
         case "local":
@@ -343,7 +348,7 @@ export const SourceHostProvidersLive: Layer.Layer<
       acquireForTransition: Effect.fnUntraced(function* (ref: ExtensionRef) {
         yield* validatePlacement(ref);
         const retained =
-          ref.refType !== "http" && ref.refType !== "git-hosted"
+          ref.refType !== "http" && ref.refType !== "git-hosted" && ref.refType !== "package"
             ? undefined
             : yield* Effect.gen(function* () {
                 const workspace = yield* Effect.serviceOption(WorkspaceLocation);
@@ -429,7 +434,7 @@ export const SourceHostProvidersLive: Layer.Layer<
           );
           return directory;
         });
-        const directory = yield* ref.refType === "http"
+        const directory = yield* ref.refType === "http" || ref.refType === "package"
           ? acquireArchiveDirectory(copy).pipe(Effect.provide(depLayer))
           : copy;
         return files.componentPath === undefined

@@ -178,14 +178,14 @@ const StepArtifactReferenceSchema = Schema.Struct({
 });
 
 const SourceSwitchEndpointSchema = Schema.Struct({
-  family: Schema.Literals(["registry", "git", "path", "http"] as const),
+  family: Schema.Literals(["registry", "git", "path", "http", "package"] as const),
   locator: Schema.String,
   resolution: Schema.String,
   treeIntegrity: Schema.String,
 });
 
 const PackMemberSourceSwitchEndpointSchema = Schema.Struct({
-  family: Schema.Literals(["registry", "git", "path", "http", "workspace"] as const),
+  family: Schema.Literals(["registry", "git", "path", "http", "package", "workspace"] as const),
   locator: Schema.String,
   resolution: Schema.String,
 });
@@ -229,6 +229,20 @@ const updateScope =
   "For updates, unchanged refers only to the selected resolution and intent. It does not certify installed content or agent outputs.";
 
 const StepArtifactCoreSchema = Schema.Struct({
+  embedded: Schema.optional(
+    Schema.Array(
+      Schema.Struct({
+        purl: Schema.String,
+        key: Schema.String,
+        path: Schema.String,
+        retained: Schema.String,
+        entries: Schema.Number,
+        bytes: Schema.Number,
+        previous: Schema.optional(Schema.String),
+        content: Schema.Literals(["changed", "unchanged", "new"]),
+      }),
+    ),
+  ),
   executionChanges: Schema.optional(Schema.Array(ExecutionChangeSchema)),
   nativeLocationRefs: Schema.optional(Schema.Array(NativeLocationReferenceSchema)),
   path: Schema.optional(Schema.String),
@@ -446,6 +460,7 @@ const TargetedUpdateContextSchema = Schema.Struct({
         "workspace",
         "git",
         "http",
+        "package",
         "path",
       ] as const),
       enabled: Schema.Boolean,
@@ -456,12 +471,13 @@ const TargetedUpdateContextSchema = Schema.Struct({
     Schema.Struct({
       fqn: Schema.String,
       configuredName: Schema.optional(Schema.String),
-      source: Schema.Literals(["registry", "workspace", "git", "http", "path"] as const),
+      source: Schema.Literals(["registry", "workspace", "git", "http", "package", "path"] as const),
       memberSource: Schema.Literals([
         "registry",
         "workspace",
         "git",
         "http",
+        "package",
         "path",
         "unresolved",
       ] as const),

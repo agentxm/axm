@@ -203,6 +203,7 @@ generated_by: dotspec
 - [Discovery without a type filter covers every Registry extension type](<requirements/registry-client-unfiltered-discovery-covers-every-registry-type.requirement.spec-report.md>) *(Requirements)*
 - [Disk exhaustion during staging preserves the prior canonical package](<requirements/workspace-disk-exhaustion-preserves-canonical.requirement.spec-report.md>) *(Requirements)*
 - [Distributed Hook extensions preserve all runtime resources](<requirements/extensions-hooks-distribution-preserves-runtime-resources.requirement.spec-report.md>) *(Requirements)*
+- [Embedded selections retain their accepted content independently of installed software](<requirements/extensions-acquisition-embedded-selections-retain-accepted-content.requirement.spec-report.md>) *(Requirements)*
 - [Enable preview describes the activation without changing any state](<requirements/cli-enable-preview-is-pure.requirement.spec-report.md>) *(Requirements)*
 - [Enabled telemetry uses random installation identity](<requirements/system-security-telemetry-uses-anonymous-installation-identity.requirement.spec-report.md>) *(Requirements)*
 - [Enabling instruction-file management records the explicit choice and reconciles aliases together](<requirements/cli-instructions-enable-records-choice-and-reconciles-aliases.requirement.spec-report.md>) *(Requirements)*

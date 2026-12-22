@@ -184,6 +184,16 @@ export const PackWithdrawalSchema = Schema.Array(
 );
 
 export interface JobStepArtifact {
+  readonly embedded?: ReadonlyArray<{
+    readonly purl: string;
+    readonly key: string;
+    readonly path: string;
+    readonly retained: string;
+    readonly entries: number;
+    readonly bytes: number;
+    readonly previous?: string;
+    readonly content: "changed" | "unchanged" | "new";
+  }>;
   /** Informational execution withdrawals; these do not require execution-change consent. */
   readonly executionChanges?: ReadonlyArray<ExecutionChange>;
   /** Proposed or settled children of a reconciliation closure, keyed by planned unit. */
@@ -280,7 +290,7 @@ export interface RegistryLifecycleEvidence {
   readonly deprecation?: DeprecationView;
 }
 
-export type SourceSwitchFamily = "registry" | "git" | "path" | "http";
+export type SourceSwitchFamily = "registry" | "git" | "path" | "http" | "package";
 
 export interface SourceSwitchEndpoint {
   readonly family: SourceSwitchFamily;

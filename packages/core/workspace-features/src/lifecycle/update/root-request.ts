@@ -51,6 +51,7 @@ const rootUpdateRegistryOnlyHowToFix = (source: string): string => {
   }
 
   switch (parsed.value.pattern.pattern) {
+    case "package-input":
     case "file-path-pattern":
     case "url-input":
     case "git-scp-address":

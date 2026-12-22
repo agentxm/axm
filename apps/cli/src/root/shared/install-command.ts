@@ -1,3 +1,6 @@
+import { ExecutionDirectory } from "../../execution-directory.js";
+import { parsePackageSource } from "@agentxm/extension-model/unstable/sources/types";
+import { makeAppError } from "../../app-error/index.js";
 import { OFFICIAL_AXM_SKILL } from "@agentxm/extension-model/unstable/official-axm-skill";
 import { writeNote, Output, conditionDoc, headlineDoc, list, count } from "../../screen/index.js";
 /**
@@ -166,7 +169,7 @@ const complete = <R, E, PrepareR>(
           ? "mixed"
           : source === "git-hosted"
             ? "git"
-            : source === undefined || source === "http"
+            : source === undefined || source === "package" || source === "http"
               ? "unknown"
               : source;
     const context = { subjectType, sourceKind };
@@ -237,6 +240,19 @@ const complete = <R, E, PrepareR>(
  */
 const body = <R>(args: InstallCommandArgs<R>) =>
   Effect.gen(function* () {
+    if (args.request.subject.kind === "source" && parsePackageSource(args.request.subject.source)) {
+      const workspace = yield* WorkspaceLocation;
+      const directory = yield* Effect.serviceOption(ExecutionDirectory);
+      if (
+        workspace.scope !== "project" ||
+        (Option.isSome(directory) && directory.value.path !== workspace.baseDir)
+      )
+        return yield* makeAppError({
+          code: "usage",
+          detail: "Select package content at the declaring project root.",
+          recover: "Use -C to select the project that declares this direct dependency.",
+        });
+    }
     const firstInstall = args.firstInstall;
     if (firstInstall === undefined) {
       yield* complete(args, InstallExtensions.prepare(args.request));

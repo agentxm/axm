@@ -14,6 +14,7 @@ import {
   type AgentExtensionRecommendation,
 } from "@agentxm/extension-model/unstable/recommendations/agent-extensions";
 import { PackageUrlSchema } from "@agentxm/extension-model/unstable/packaging/package-url";
+import { MAX_ACQUIRED_TREE_ENTRIES } from "@agentxm/workspace-kernel/acquisition";
 import { envWithDefault, osHomeDirectory } from "@agentxm/host-primitives";
 import type { PackageType } from "@agentxm/extension-model/unstable/packaging/package-type";
 import type { PackageReader } from "./types.js";
@@ -22,18 +23,32 @@ export const decodePurl = Schema.decodeUnknownSync(PackageUrlSchema);
 
 const AgentExtensionsEnvelopeSchema = Schema.Struct({
   $schema: Schema.optionalKey(Schema.String),
-  agentExtensions: Schema.Array(Schema.Unknown),
+  agentExtensions: Schema.Array(Schema.Unknown).check(
+    Schema.isMaxLength(MAX_ACQUIRED_TREE_ENTRIES),
+  ),
 });
 
 const decodeEnvelope = Schema.decodeUnknownResult(AgentExtensionsEnvelopeSchema);
-const decodeRecommendation = Schema.decodeUnknownResult(AgentExtensionRecommendationSchema);
+const containsSensitiveLocator = (entry: AgentExtensionRecommendation) => {
+  const source = entry.source;
+  if (!source || source.type === "package" || source.type === "path") return false;
+  return (
+    source.url.password.length > 0 ||
+    (source.url.username.length > 0 && source.url.protocol !== "ssh:") ||
+    source.url.search.length > 0 ||
+    source.url.hash.length > 0
+  );
+};
+const decodeRecommendation = Schema.decodeUnknownResult(AgentExtensionRecommendationSchema, {
+  onExcessProperty: "error",
+});
 
 /**
  * Decode the portable metadata envelope and each recommendation independently.
  * A malformed envelope is rejected; malformed entries are diagnosed and omitted
  * so valid siblings remain usable.
  */
-const decodeAgentExtensions = Effect.fn("packaging.decodeAgentExtensions")(function* (
+export const decodeAgentExtensions = Effect.fn("packaging.decodeAgentExtensions")(function* (
   input: unknown,
 ) {
   const envelope = decodeEnvelope(input);
@@ -41,10 +56,12 @@ const decodeAgentExtensions = Effect.fn("packaging.decodeAgentExtensions")(funct
 
   const agentExtensions: Array<AgentExtensionRecommendation> = [];
   const invalidIndexes: Array<number> = [];
+  const indexes: Array<number> = [];
   for (const [index, entry] of envelope.success.agentExtensions.entries()) {
     const decoded = decodeRecommendation(entry);
-    if (Result.isSuccess(decoded)) {
+    if (Result.isSuccess(decoded) && !containsSensitiveLocator(decoded.success)) {
       agentExtensions.push(decoded.success);
+      indexes.push(index);
     } else {
       invalidIndexes.push(index);
     }
@@ -59,6 +76,8 @@ const decodeAgentExtensions = Effect.fn("packaging.decodeAgentExtensions")(funct
   return Result.succeed({
     ...(envelope.success.$schema === undefined ? {} : { $schema: envelope.success.$schema }),
     agentExtensions,
+    indexes,
+    invalidIndexes,
   });
 });
 

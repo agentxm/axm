@@ -90,6 +90,34 @@
           },
           "required": ["ref", "source"],
           "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "ref": { "$ref": "#/definitions/ExtensionFqn" },
+            "source": {
+              "type": "object",
+              "properties": {
+                "type": { "type": "string", "enum": ["package"] },
+                "path": {
+                  "anyOf": [
+                    { "type": "string", "enum": ["."] },
+                    {
+                      "type": "string",
+                      "pattern": "^(?!\\.{1,2}(?:\\/|$))(?!.*\\/\\.{1,2}(?:\\/|$))(?!.*[.](?:\\/|$))[\\p{L}\\p{N}@_+.~-]+(?:\\/[\\p{L}\\p{N}@_+.~-]+)*(?![\\s\\S])"
+                    }
+                  ]
+                }
+              },
+              "required": ["type", "path"],
+              "additionalProperties": false,
+              "title": "Embedded extension directory",
+              "description": "An exact directory within the declaring dependency. Use . for the entire package."
+            },
+            "versionRange": { "not": {} }
+          },
+          "required": ["ref", "source"],
+          "additionalProperties": false
         }
       ],
       "title": "Agent extension recommendation",
@@ -107,7 +135,7 @@
       "required": ["agentExtensions"],
       "additionalProperties": false,
       "title": "Agent Extensions Metadata",
-      "description": "Version 1 of the portable package metadata contract for recommended agent extensions."
+      "description": "Portable package metadata for recommended agent extensions."
     }
   }
 }

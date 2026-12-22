@@ -5,6 +5,7 @@ import { describe } from "@effect/vitest";
 import { fc as FastCheck, it as fastCheckIt } from "@fast-check/vitest";
 import * as Effect from "effect/Effect";
 
+import { npmPackageContent } from "@agentxm/workspace-kernel/sources";
 import { packageDetectors } from "./index.js";
 
 const manifestNames = [
@@ -43,6 +44,7 @@ describe("package detectors", () => {
           for (const manifest of manifestNames) {
             yield* fs.writeFileString(path.join(dir, manifest), content);
           }
+          yield* Effect.result(npmPackageContent.detect(dir));
           yield* Effect.forEach(packageDetectors, (detector) => detectIn(detector, dir), {
             concurrency: 8,
             discard: true,

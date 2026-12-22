@@ -149,6 +149,7 @@ const canonicalIdentity = (identity: DesiredNodeIdentity) => {
         endpoint: identity.registry.endpoint?.href ?? UNRESOLVED,
       };
     case "git":
+    case "package":
     case "http":
     case "path":
       return { authority: identity.authority, locator: identity.locator, fqn: identity.fqn };
@@ -163,6 +164,8 @@ const canonicalIdentity = (identity: DesiredNodeIdentity) => {
 /** The fields one source authority is compared by. */
 const canonicalSourceAuthority = (authority: DesiredSourceAuthority) => {
   switch (authority.authority) {
+    case "package":
+      return authority;
     case "http":
       return { authority: authority.authority, url: authority.url.href };
     case "workspace":

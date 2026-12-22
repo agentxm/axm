@@ -1,382 +1,197 @@
-/**
- * Discover pipeline: detect direct packages, read package-native extension
- * declarations, submit them to the registry, and render attestation results.
- *
- * @experimental This API is unstable and may change without notice.
- * @packageDocumentation
- */
-
-import {
-  parseRegistryEndpoint,
-  sameRegistryEndpoint,
-  type RegistryEndpoint,
-} from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
+/** Read a single project. Only explicit Registry and Git recommendations or Community requests may leave it. */
 import * as Effect from "effect/Effect";
-import * as HashMap from "effect/HashMap";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Result from "effect/Result";
-import * as Schema from "effect/Schema";
-
 import {
   parseExtensionFqnParts,
   toExtensionTypePlural,
 } from "@agentxm/extension-model/unstable/extensions/common";
-import type {
-  DiscoveryExtensionResult,
-  DiscoveryResolvedExtension,
-  RegistryClientFactoryService,
-} from "@agentxm/registry-client";
-import { detectPackages } from "./packaging/detect.js";
-import { packageDetectors, packageReaders } from "./packaging/index.js";
-import {
-  type PackageUrlParts,
-  PackageUrlSchema,
-} from "@agentxm/extension-model/unstable/packaging/package-url";
-import { readLocalRecommendations } from "./packaging/read.js";
-import {
-  AGENTXM_REGISTRY_URL,
-  AgentExtensionRecommendationSchema,
-  type AgentExtensionRecommendation,
-  type AgentExtensionSource,
-} from "@agentxm/extension-model/unstable/recommendations/agent-extensions";
-import type { GitSource, LocalSource } from "@agentxm/extension-model/unstable/sources/types";
+import { printSourceParams } from "@agentxm/extension-model/unstable/sources/printer";
+import type { RegistryClientFactoryService } from "@agentxm/registry-client";
 import {
   findLocalOrGitExtensionsFromSource,
   withSharedGitDiscoveryCheckouts,
 } from "@agentxm/workspace-kernel/sources";
+import { queryRegistries } from "./community.js";
+import {
+  compare,
+  type DeclaredRecommendation,
+  type Diagnostic,
+  type DiscoverPackageResult,
+  type DiscoverResultEntry,
+} from "./discovery-model.js";
+import { discoverEmbedded } from "./embedded.js";
+import { observeDependencies } from "./observe-dependencies.js";
 
-export interface DiscoverResultEntry {
-  readonly ref: string;
-  readonly source: AgentExtensionSource;
-  readonly resolved: boolean;
-  readonly extension: DiscoveryExtensionResult["extension"];
-  readonly attestedBy: ReadonlyArray<"package" | "extension">;
-  readonly official: boolean;
-  readonly packageVersionInRange: boolean;
-}
-
-export interface DiscoverPackageResult {
-  readonly detectedPackage: PackageUrlParts;
-  readonly extensions: ReadonlyArray<DiscoverResultEntry>;
-}
-
-export interface DiscoverResult {
-  readonly packages: ReadonlyArray<DiscoverPackageResult>;
-  readonly totalDetected: number;
-  readonly registryAvailable: boolean;
-}
-
-const encodePurl = Schema.encodeSync(PackageUrlSchema);
-const sameRecommendation = Schema.toEquivalence(AgentExtensionRecommendationSchema);
-
-const packageIdentity = (parts: PackageUrlParts): PackageUrlParts => ({
-  type: parts.type,
-  name: parts.name,
-  ...(parts.namespace === undefined ? {} : { namespace: parts.namespace }),
-  ...(parts.qualifiers === undefined ? {} : { qualifiers: parts.qualifiers }),
-  ...(parts.subpath === undefined ? {} : { subpath: parts.subpath }),
-});
-
-const extensionDeclarationToRef = (value: AgentExtensionRecommendation): string | undefined => {
-  const parts = parseExtensionFqnParts(value.ref);
-  if (parts === undefined) {
-    return undefined;
-  }
-  return `${parts.owner}/${toExtensionTypePlural(parts.type)}/${parts.name}`;
-};
-
-interface DeclaredRecommendation {
-  readonly declaration: AgentExtensionRecommendation;
-  readonly ref: string;
-  readonly source: AgentExtensionSource;
-}
-
-interface DeclaredPackage {
-  readonly detectedPackage: PackageUrlParts;
-  readonly identity: PackageUrlParts;
-  readonly identityPurl: string;
-  readonly version: string;
-  readonly recommendations: ReadonlyArray<DeclaredRecommendation>;
-}
-
-const normalizedSource = (declaration: AgentExtensionRecommendation): AgentExtensionSource =>
-  declaration.source ?? { type: "registry", url: new URL(AGENTXM_REGISTRY_URL) };
-
-const unresolvedEntry = (recommendation: DeclaredRecommendation): DiscoverResultEntry => ({
-  ref: recommendation.ref,
-  source: recommendation.source,
-  resolved: false,
-  extension: undefined,
-  attestedBy: ["package"],
-  official: false,
-  packageVersionInRange: true,
-});
-
-const resolvedLocalEntry = (input: {
-  readonly recommendation: DeclaredRecommendation;
-  readonly source: Exclude<AgentExtensionSource, { readonly type: "registry" }>;
-  readonly identity: {
-    readonly owner: DiscoveryResolvedExtension["owner"];
-    readonly type: DiscoveryResolvedExtension["type"];
-    readonly name: DiscoveryResolvedExtension["name"];
-  };
-}): DiscoverResultEntry => {
-  const common = {
-    ref: input.recommendation.ref,
-    resolved: true,
-    attestedBy: ["package"],
-    official: false,
-    packageVersionInRange: true,
-  } satisfies Omit<DiscoverResultEntry, "source" | "extension">;
-  switch (input.source.type) {
-    case "git":
-      return {
-        ...common,
-        source: input.source,
-        extension: { ...input.identity, resolution: input.source },
-      };
-    case "path":
-      return {
-        ...common,
-        source: input.source,
-        extension: { ...input.identity, resolution: input.source },
-      };
-  }
-};
-
-const toResolutionSource = (
-  source: Exclude<AgentExtensionSource, { readonly type: "registry" }>,
+const otherRecommendation = Effect.fn("discover.localOrGit")(function* (
   projectDir: string,
-  path: Path.Path,
-): GitSource | LocalSource => {
-  switch (source.type) {
-    case "git":
-      return {
-        type: "git",
-        url: source.url,
-        ref: Option.fromUndefinedOr(source.revision),
-        subPath: Option.fromUndefinedOr(source.path),
-      };
-    case "path":
-      return { type: "local", path: path.resolve(projectDir, source.path) };
-  }
+  claim: DeclaredRecommendation,
+) {
+  const { source, type, ref } = claim;
+  const parts = parseExtensionFqnParts(ref);
+  if (!parts || source.type === "package" || source.type === "registry") return undefined;
+  const path = yield* Path.Path;
+  const common = {
+    source,
+    type,
+    ref,
+    attestedBy: ["package"] as const,
+    official: false,
+    embedded: false,
+    recommended: true,
+    declarationIndexes: claim.indexes,
+    conflicts: [],
+  };
+  const unresolved = (reason: string): DiscoverResultEntry => ({
+    ...common,
+    reason,
+    resolved: false,
+    previews: [],
+  });
+  const target =
+    source.type === "path"
+      ? { type: "local" as const, path: path.resolve(projectDir, source.path) }
+      : {
+          type: "git" as const,
+          url: source.url,
+          ref: Option.fromUndefinedOr(source.revision),
+          subPath: Option.fromUndefinedOr(source.path),
+        };
+  if (
+    target.type === "git" &&
+    (target.url.password ||
+      target.url.search ||
+      target.url.hash ||
+      !["file:", "https:", "ssh:"].includes(target.url.protocol))
+  )
+    return unresolved("invalid-locator");
+  const result = yield* Effect.result(
+    findLocalOrGitExtensionsFromSource(target, {
+      names: [parts.name],
+      owner: Option.some(parts.owner),
+      type: parts.type,
+    }),
+  );
+  if (Result.isFailure(result)) return unresolved("source-unavailable");
+  const [candidate] = result.success;
+  if (result.success.length !== 1 || !candidate)
+    return unresolved(result.success.length ? "ambiguous" : "not-found");
+  const { owner, name } = candidate.identity;
+  if (name !== parts.name || owner !== parts.owner) return unresolved("identity-mismatch");
+  const identity = { owner, name, type };
+  const extension =
+    source.type === "git"
+      ? { ...identity, resolution: source }
+      : { ...identity, resolution: source };
+  const locator = printSourceParams(
+    source.type === "path" ? { type: "local", path: source.path } : target,
+  );
+  return {
+    ...common,
+    resolved: true,
+    extension,
+    previews: [
+      ["axm", toExtensionTypePlural(type), "install", locator, `--${type}`, name, "--preview"],
+    ],
+  } satisfies DiscoverResultEntry;
+});
+
+const orderKey = (entry: DiscoverResultEntry) => {
+  const source = entry.source;
+  const address =
+    source.type === "package" || source.type === "path"
+      ? source.path
+      : source.type === "git"
+        ? [source.url.href, source.path ?? "", source.revision ?? ""].join("\0")
+        : source.url.href;
+  return [source.type, address, entry.type, entry.ref ?? ""].join("\0");
 };
 
-export const discover = (projectDir: string, registryFactory: RegistryClientFactoryService) =>
+const withConflicts = (packages: DiscoverPackageResult[]) => {
+  const names = new Map<string, number>();
+  const key = (entry: DiscoverResultEntry) =>
+    entry.nativeName === undefined
+      ? undefined
+      : `${entry.type}/${entry.nativeName.normalize("NFC").toLowerCase()}`;
+  for (const pkg of packages)
+    for (const row of pkg.extensions) {
+      const name = key(row);
+      if (name !== undefined) names.set(name, (names.get(name) ?? 0) + 1);
+    }
+  return packages.map((pkg) => {
+    const byRef = new Map<string, number>();
+    for (const row of pkg.extensions)
+      if (row.source.type === "package" && row.ref !== undefined)
+        byRef.set(row.ref, (byRef.get(row.ref) ?? 0) + 1);
+    return {
+      ...pkg,
+      extensions: pkg.extensions.map((entry) => {
+        const name = key(entry);
+        const conflicts = [...entry.conflicts];
+        if (name !== undefined && (names.get(name) ?? 0) > 1)
+          conflicts.push("duplicate-native-name");
+        if (
+          entry.source.type === "package" &&
+          entry.ref !== undefined &&
+          (byRef.get(entry.ref) ?? 0) > 1
+        )
+          conflicts.push("multiple-directories");
+        return { ...entry, conflicts };
+      }),
+    };
+  });
+};
+
+export const discover = (
+  projectDir: string,
+  registryFactory: RegistryClientFactoryService,
+  selectors: readonly string[] = [],
+) =>
   Effect.scoped(
     Effect.gen(function* () {
-      const path = yield* Path.Path;
-      const detected = yield* detectPackages(projectDir, packageDetectors).pipe(
-        Effect.withSpan("discover.detect"),
+      const diagnostics: Diagnostic[] = [];
+      const detected = yield* observeDependencies(projectDir, diagnostics);
+      const registry = yield* queryRegistries(
+        detected.packages,
+        selectors,
+        registryFactory,
+        diagnostics,
       );
-
-      if (detected.length === 0) {
-        return {
-          packages: [],
-          totalDetected: 0,
-          registryAvailable: true,
-        } satisfies DiscoverResult;
-      }
-
-      const localExtensions = yield* readLocalRecommendations(detected, packageReaders).pipe(
-        Effect.withSpan("discover.readLocal"),
-      );
-
-      const declaredPackages = detected.flatMap((pkg): ReadonlyArray<DeclaredPackage> => {
-        if (pkg.purl.version === undefined) {
-          return [];
-        }
-
-        const declarations = Option.match(HashMap.get(localExtensions, pkg), {
-          onNone: (): ReadonlyArray<AgentExtensionRecommendation> => [],
-          onSome: (value) => value,
-        });
-        const recommendations = declarations.flatMap((declaration) => {
-          const ref = extensionDeclarationToRef(declaration);
-          return ref === undefined
-            ? []
-            : [{ declaration, ref, source: normalizedSource(declaration) }];
-        });
-
-        if (recommendations.length === 0) {
-          return [];
-        }
-
-        const identity = packageIdentity(pkg.purl);
-        return [
-          {
-            detectedPackage: pkg.purl,
-            identity,
-            identityPurl: encodePurl(identity),
-            version: pkg.purl.version,
-            recommendations,
-          },
+      const packages: DiscoverPackageResult[] = [];
+      for (const pkg of detected.packages) {
+        const extensions: DiscoverResultEntry[] = [
+          ...(yield* discoverEmbedded(pkg, diagnostics)),
+          ...(registry.results.get(pkg) ?? []),
         ];
-      });
-
-      // A recommendation names its Registry by URL; only a location that is a
-      // Registry endpoint is asked, and each Registry once.
-      const recommendationEndpoint = (
-        entry: DeclaredRecommendation,
-      ): Option.Option<RegistryEndpoint> => {
-        if (entry.source.type !== "registry") return Option.none();
-        const endpoint = parseRegistryEndpoint(entry.source.url.href);
-        return Result.isSuccess(endpoint) ? Option.some(endpoint.success) : Option.none();
-      };
-      const registryEndpoints = declaredPackages
-        .flatMap((pkg) =>
-          pkg.recommendations.flatMap((entry) => Option.toArray(recommendationEndpoint(entry))),
-        )
-        .filter(
-          (endpoint, index, all) =>
-            all.findIndex((other) => sameRegistryEndpoint(other, endpoint)) === index,
-        );
-
-      const registryQueries = yield* Effect.forEach(
-        registryEndpoints,
-        (endpoint) =>
-          Effect.gen(function* () {
-            const client = yield* registryFactory.forEndpoint(endpoint);
-            const packagesByIdentity = new Map<
-              string,
-              {
-                purl: PackageUrlParts;
-                version: string;
-                declaredExtensions: AgentExtensionRecommendation[];
-              }
-            >();
-            for (const pkg of declaredPackages) {
-              const declaredExtensions = pkg.recommendations
-                .filter((entry) =>
-                  Option.exists(recommendationEndpoint(entry), (declared) =>
-                    sameRegistryEndpoint(declared, endpoint),
-                  ),
-                )
-                .map((entry) => entry.declaration);
-              if (declaredExtensions.length === 0) continue;
-              const key = JSON.stringify([pkg.identityPurl, pkg.version]);
-              const existing = packagesByIdentity.get(key);
-              if (existing === undefined) {
-                packagesByIdentity.set(key, {
-                  purl: pkg.identity,
-                  version: pkg.version,
-                  declaredExtensions,
-                });
-              } else {
-                for (const declaration of declaredExtensions) {
-                  if (
-                    !existing.declaredExtensions.some((entry) =>
-                      sameRecommendation(entry, declaration),
-                    )
-                  ) {
-                    existing.declaredExtensions.push(declaration);
-                  }
-                }
-              }
-            }
-            const result = yield* Effect.result(
-              client.discoverPackages({ packages: [...packagesByIdentity.values()] }),
-            );
-            if (Result.isFailure(result)) {
-              yield* Effect.logWarning(
-                "Registry source is unreachable; recommendations remain unresolved",
-              ).pipe(Effect.annotateLogs({ registry: endpoint.href }));
-            }
-            return { endpoint, result };
-          }).pipe(Effect.withSpan("discover.queryRegistry")),
-        { concurrency: 4 },
-      );
-
-      const resolveRegistryRecommendation = (
-        pkg: DeclaredPackage,
-        recommendation: DeclaredRecommendation,
-      ): DiscoverResultEntry => {
-        if (recommendation.source.type !== "registry") {
-          return unresolvedEntry(recommendation);
+        for (const claim of pkg.recommendations) {
+          const entry = yield* otherRecommendation(projectDir, claim);
+          if (entry !== undefined) extensions.push(entry);
         }
-        const declared = recommendationEndpoint(recommendation);
-        const query = registryQueries.find((candidate) =>
-          Option.exists(declared, (endpoint) => sameRegistryEndpoint(candidate.endpoint, endpoint)),
-        );
-        if (query === undefined || Result.isFailure(query.result)) {
-          return unresolvedEntry(recommendation);
-        }
-        const packageResult = query.result.success.results.find(
-          (candidate) => candidate.purl === pkg.identityPurl && candidate.version === pkg.version,
-        );
-        const extension = packageResult?.extensions.find(
-          (candidate) => candidate.ref === recommendation.ref,
-        );
-        return extension === undefined
-          ? unresolvedEntry(recommendation)
-          : {
-              ref: extension.ref,
-              source: recommendation.source,
-              resolved: extension.resolved,
-              extension: extension.extension,
-              attestedBy: extension.attestedBy,
-              official: extension.official,
-              packageVersionInRange: extension.packageVersionInRange,
-            };
-      };
-
-      // Recommendations from one Git URL and revision walk one checkout, each with its own filter.
-      const packages = yield* Effect.forEach(declaredPackages, (pkg) =>
-        Effect.gen(function* () {
-          const extensions = yield* Effect.forEach(
-            pkg.recommendations,
-            (recommendation) => {
-              if (recommendation.source.type === "registry") {
-                return Effect.succeed(resolveRegistryRecommendation(pkg, recommendation));
-              }
-              const source = recommendation.source;
-              const parts = parseExtensionFqnParts(recommendation.ref);
-              if (parts === undefined) {
-                return Effect.succeed(unresolvedEntry(recommendation));
-              }
-              const resolutionSource = toResolutionSource(source, projectDir, path);
-              return Effect.result(
-                findLocalOrGitExtensionsFromSource(resolutionSource, {
-                  names: [parts.name],
-                  owner: Option.some(parts.owner),
-                  type: parts.type,
-                }),
-              ).pipe(
-                Effect.map((resolution) => {
-                  if (Result.isFailure(resolution)) {
-                    return unresolvedEntry(recommendation);
-                  }
-                  const candidate = resolution.success[0];
-                  return candidate === undefined
-                    ? unresolvedEntry(recommendation)
-                    : resolvedLocalEntry({
-                        recommendation,
-                        source,
-                        identity: {
-                          owner: candidate.identity.owner,
-                          type: candidate.identity.type,
-                          name: candidate.identity.name,
-                        },
-                      });
-                }),
-              );
-            },
-            { concurrency: 1 },
-          );
-          return {
-            detectedPackage: pkg.detectedPackage,
-            extensions,
-          } satisfies DiscoverPackageResult;
-        }),
-      );
-
-      const registryAvailable = registryQueries.every((query) => Result.isSuccess(query.result));
-
+        extensions.sort((a, b) => compare(orderKey(a), orderKey(b)));
+        if (extensions.length > 0)
+          packages.push({ detectedPackage: pkg.purl, keys: pkg.keys, extensions });
+      }
       return {
-        packages,
-        totalDetected: detected.length,
-        registryAvailable,
-      } satisfies DiscoverResult;
+        packages: withConflicts(packages),
+        totalDetected: detected.totalDetected,
+        registryAvailable: registry.registryAvailable,
+        diagnostics,
+        coverage: {
+          local: diagnostics.some(
+            (d) =>
+              ![
+                "registry-unavailable",
+                "unconfirmed-response",
+                "conflicting-registry-claims",
+              ].includes(d.reason),
+          )
+            ? ("incomplete" as const)
+            : ("complete" as const),
+          community: registry.community,
+        },
+      };
     }).pipe(withSharedGitDiscoveryCheckouts),
   ).pipe(Effect.annotateLogs({ command: "discover", projectDir }), Effect.withSpan("discover"));
+
+export type DiscoverResult = Effect.Success<ReturnType<typeof discover>>;

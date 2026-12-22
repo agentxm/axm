@@ -28,6 +28,7 @@ import {
 } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 import {
   isGitLockEntry,
+  isPackageLockEntry,
   isHttpLockEntry,
   isPathLockEntry,
   isRegistryLockEntry,
@@ -38,7 +39,7 @@ import { canonicalSourceLocator } from "./source-locator.js";
 
 /** Who is authoritative for the extension a desired node names. */
 export type DesiredAuthority =
-  "workspace" | "registry" | "git" | "http" | "path" | "bundled" | "inline";
+  "workspace" | "registry" | "package" | "git" | "http" | "path" | "bundled" | "inline";
 
 /** The configured Registry a registry-authoritative node binds to. */
 interface DesiredRegistryBinding {
@@ -72,7 +73,7 @@ export type DesiredNodeIdentity =
     }
   | {
       /** Acquired from a git repository or a local path the declaration spells. */
-      readonly authority: "git" | "http" | "path";
+      readonly authority: "package" | "git" | "http" | "path";
       readonly locator: string;
       /** The name accepted state gives the extension, once it has been resolved. */
       readonly fqn?: string;
@@ -97,6 +98,7 @@ export interface DesiredPackIdentity {
  * members and documents the canonical spelling of each variant.
  */
 export type DesiredSourceAuthority =
+  | { readonly authority: "package"; readonly locator: string }
   | { readonly authority: "http"; readonly url: URL }
   | { readonly authority: "workspace"; readonly fqn: string }
   | { readonly authority: "registry"; readonly endpoint: RegistryEndpoint }
@@ -129,6 +131,7 @@ export const desiredExtensionKey = (identity: DesiredNodeIdentity): string => {
     case "registry":
       return identity.fqn;
     case "http":
+    case "package":
     case "git":
     case "path":
       return identity.fqn ?? identity.locator;
@@ -150,6 +153,7 @@ export const formatDesiredIdentity = (identity: DesiredNodeIdentity): string => 
     case "registry":
       return identity.fqn;
     case "http":
+    case "package":
     case "git":
     case "path":
       return identity.locator;
@@ -182,6 +186,7 @@ export const sameSourceIdentity = (
         sameRegistryEndpoint(left.registry.endpoint, right.registry.endpoint) &&
         left.fqn === right.fqn
       );
+    case "package":
     case "git":
     case "http":
     case "path":
@@ -198,6 +203,8 @@ export const sameSourceIdentity = (
 /** Terminal text for one source authority. */
 export const formatDesiredSourceAuthority = (authority: DesiredSourceAuthority): string => {
   switch (authority.authority) {
+    case "package":
+      return authority.locator;
     case "http":
       return `http:${authority.url.href}`;
     case "workspace":
@@ -220,6 +227,8 @@ export const sameSourceAuthority = (
   right: DesiredSourceAuthority,
 ): boolean => {
   switch (left.authority) {
+    case "package":
+      return right.authority === "package" && left.locator === right.locator;
     case "http":
       return right.authority === "http" && left.url.href === right.url.href;
     case "workspace":
@@ -240,6 +249,12 @@ export const sameSourceAuthority = (
 
 const sameLockSource = (left: LockEntry["source"], right: LockEntry["source"]): boolean => {
   switch (left.type) {
+    case "package":
+      return (
+        right.type === "package" &&
+        printSourceParams(left) === printSourceParams(right) &&
+        left.portable === right.portable
+      );
     case "registry":
       return right.type === "registry" && sameRegistryEndpoint(left.url, right.url);
     case "git":
@@ -295,6 +310,8 @@ const sameResolved = (left: LockEntry, right: LockEntry): boolean => {
   if (isPathLockEntry(left)) {
     return isPathLockEntry(right) && left.resolved.tree === right.resolved.tree;
   }
+  if (isPackageLockEntry(left))
+    return isPackageLockEntry(right) && left.resolved.purl === right.resolved.purl;
   return isHttpLockEntry(left) && isHttpLockEntry(right)
     ? sameHttpSnapshot(left.resolved, right.resolved)
     : false;
@@ -317,15 +334,18 @@ export const sameAcceptedResolution = (left: LockEntry, right: LockEntry): boole
  * locator declares: a local path, or otherwise a git repository, which is
  * every remaining spelling the source grammar resolves.
  */
-export const locatorAuthority = (locator: string): "git" | "http" | "path" =>
+export const locatorAuthority = (locator: string): "package" | "git" | "http" | "path" =>
   Option.match(parseInputPattern(locator), {
     onNone: () => "git",
     onSome: (parsed) =>
-      parsed.pattern.pattern === "file-path-pattern"
-        ? "path"
-        : parsed.pattern.pattern === "url-input" && httpSourceKind(parsed.pattern.url) !== undefined
-          ? "http"
-          : "git",
+      parsed.pattern.pattern === "package-input"
+        ? "package"
+        : parsed.pattern.pattern === "file-path-pattern"
+          ? "path"
+          : parsed.pattern.pattern === "url-input" &&
+              httpSourceKind(parsed.pattern.url) !== undefined
+            ? "http"
+            : "git",
   });
 
 /**
@@ -347,6 +367,12 @@ export const desiredIdentityOfRef = (ref: ExtensionRef): DesiredNodeIdentity => 
       return { authority: "path", locator: printSourceParams(ref.source), fqn };
     case "http":
       return { authority: "http", locator: printSourceParams(ref.source), fqn };
+    case "package":
+      return {
+        authority: "package",
+        locator: printSourceParams(ref.source),
+        ...(ref.owner === undefined ? {} : { fqn }),
+      };
     case "git-hosted":
       return { authority: "git", locator: printSourceParams(ref.source), fqn };
   }
@@ -388,6 +414,7 @@ export const desiredMcpSource = (
         kind: "workspace" as const,
         ...extension,
       }));
+    case "package":
     case "git":
     case "path":
     case "http":

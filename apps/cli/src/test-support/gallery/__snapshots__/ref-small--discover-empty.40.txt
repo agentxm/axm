@@ -1,2 +1,3 @@
-No companion extensions for the 14
-packages this project depends on
+0 candidates for 0 of 14 detected
+packages. Local inspection complete.
+Community not requested

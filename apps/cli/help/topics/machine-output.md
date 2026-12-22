@@ -72,6 +72,22 @@ also permits diagnostic causes and stacks. Neither changes domain-result
 completeness. `--quiet` suppresses routine progress while retaining the result
 and actionable failures.
 
+## Dependency discovery
+
+For `axm discover --json`, `totalDetected` counts dependency observations after
+grouping equivalent locations. `count` counts packages with candidates.
+`candidateCount` includes unresolved recommendations. Always check
+`coverage.local`, `coverage.community`, `diagnostics` and `registryAvailable`
+before interpreting zero matches. Community coverage can be `not-requested`.
+
+Read each candidate's `source`, `embedded`, `recommended`, `official` and
+`attestedBy` independently. A null value means unconfirmed evidence. A bare
+Skill can have `nativeName` without a `ref`. `packageVersionInRange` appears
+only with extension-side evidence. `resolved` records identification. Check the
+`reason` and `conflicts` and use a supplied `previews` argument vector to
+inspect one choice. The preview checks acquisition and destination policy.
+See `axm schema discover` and `axm help package-extensions`.
+
 ## Offline output discovery
 
 Ordinary command help includes its output class, modes and effects, result

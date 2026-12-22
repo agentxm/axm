@@ -589,6 +589,7 @@ export const evaluateDesiredState = (inputs: DesiredEvaluationInputs): DesiredSt
       unresolved.authority === "sourced" &&
       (unresolved.identity.authority === "path" ||
         unresolved.identity.authority === "git" ||
+        unresolved.identity.authority === "package" ||
         unresolved.identity.authority === "http")
     ) {
       const accepted = lockEntries[unresolved.type].entries(inputs.acceptedResolutions)[
@@ -614,6 +615,7 @@ export const evaluateDesiredState = (inputs: DesiredEvaluationInputs): DesiredSt
       unresolved.authority === "sourced" &&
       (unresolved.identity.authority === "path" ||
         unresolved.identity.authority === "git" ||
+        unresolved.identity.authority === "package" ||
         unresolved.identity.authority === "http")
     ) {
       const identity = unresolved.identity;

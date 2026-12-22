@@ -46,6 +46,7 @@ const nodeRef = ({ identity }: DesiredExtensionNode): string => {
     case "inline":
       return identity.name;
     case "git":
+    case "package":
     case "http":
     case "path":
       return identity.fqn ?? identity.locator;

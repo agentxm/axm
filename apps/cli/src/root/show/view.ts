@@ -217,7 +217,8 @@ export const localInspectionDoc = (result: LocalInspectionDocument, detailed = f
 type Subject = LocalInspectionDocument["items"][number];
 
 const sourceValue = (item: Subject): Text => {
-  const { locator, endpoint } = item.identity.source;
+  const { locator, endpoint, softwarePurl } = item.identity.source;
+  if (softwarePurl !== undefined) return [locator ?? "", " (", softwarePurl, ")"].join("");
   const source = locator ?? endpoint;
   if (source === undefined) return item.identity.source.authority;
   return /^https?:\/\//u.test(source) ? [urlSpan(source)] : source;

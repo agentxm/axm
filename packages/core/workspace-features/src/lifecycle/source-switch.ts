@@ -58,6 +58,8 @@ const REGISTRY_GUARANTEES = [
 
 const sourceFamily = (ref: ExtensionRef): SourceSwitchFamily => {
   switch (ref.refType) {
+    case "package":
+      return "package";
     case "http":
       return "http";
     case "registry":
@@ -85,6 +87,8 @@ const publicUrl = (value: URL): string => {
 
 const sourceLocator = (ref: ExtensionRef, path: Path.Path, baseDir: string): string => {
   switch (ref.refType) {
+    case "package":
+      return printSourceParams(ref.source);
     case "http":
       return printSourceParams({
         ...ref.source,
@@ -106,6 +110,8 @@ const sourceLocator = (ref: ExtensionRef, path: Path.Path, baseDir: string): str
 
 const sourceResolution = (ref: ExtensionRef, treeIntegrity: string): string => {
   switch (ref.refType) {
+    case "package":
+      return ref.snapshot.purl + " tree " + treeIntegrity;
     case "http":
       return ref.snapshot.format === "files"
         ? `files ${ref.snapshot.files.map((file) => `${file.path} ${file.digest}`).join("; ")}`
@@ -122,7 +128,7 @@ const sourceResolution = (ref: ExtensionRef, treeIntegrity: string): string => {
 };
 
 const sourceIdentity = (ref: ExtensionRef): string =>
-  `${ref.owner ?? "@portable"}/${toExtensionTypePlural(ref.type)}/${ref.name}`;
+  `${ref.owner ?? "unqualified"}/${toExtensionTypePlural(ref.type)}/${ref.name}`;
 
 const packMemberEndpoint = (
   ref: ExtensionRef,
@@ -130,6 +136,12 @@ const packMemberEndpoint = (
   baseDir: string,
 ): PackMemberSourceSwitchEndpoint => {
   switch (ref.refType) {
+    case "package":
+      return {
+        family: "package",
+        locator: sourceLocator(ref, path, baseDir),
+        resolution: sourceResolution(ref, ref.observedTree ?? ""),
+      };
     case "http":
       return {
         family: "http",

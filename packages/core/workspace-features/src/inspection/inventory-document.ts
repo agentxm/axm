@@ -47,7 +47,10 @@ const ExtensionListSourceSchema = Schema.Union([
     locator: Schema.String,
     identity: Schema.String,
   }),
-  Schema.Struct({ kind: Schema.Literals(["git", "http", "path"]), locator: Schema.String }),
+  Schema.Struct({
+    kind: Schema.Literals(["git", "http", "package", "path"]),
+    locator: Schema.String,
+  }),
   Schema.Struct({
     kind: Schema.Literals(["workspace", "bundled"]),
     locator: Schema.optionalKey(Schema.String),
@@ -250,6 +253,7 @@ const sourceFor = (
       case "registry":
         return { kind: "registry", locator: node.source ?? identity.fqn, identity: identity.fqn };
       case "git":
+      case "package":
       case "http":
       case "path":
         return { kind: identity.authority, locator: node.source ?? identity.locator };

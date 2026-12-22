@@ -10,6 +10,19 @@ AXM separates three state families:
 - **Observed** — canonical extensions, managed agent artifacts and instruction
   regions, and native config say what actually exists.
 
+When you accept an embedded extension, AXM retains its directory in the
+project. Check in both `axm.json` and `axm.lock`. On another checkout, install
+the software dependencies with your own tooling before running `axm sync`.
+A missing retained copy requires the exact accepted software identity, release
+and tree. Restore a missing lock from source control. An installed software
+upgrade alone leaves the accepted content unchanged.
+
+Use `axm skills update review --preview` to compare releases and bytes, then
+omit `--preview` to accept a reviewed change. Changing the software identity
+requires explicit source replacement. A Pack selecting a sibling component
+uses its declared kind and name under the package root, for example
+`skills/review`. The component manifest must satisfy the Pack's constraint.
+
 Settings declare roots and activation. Authored Pack manifests and acquired
 Packs' accepted dependency declarations determine their members. A lock row
 never declares a root by itself. Canonical extensions and agent-native outputs

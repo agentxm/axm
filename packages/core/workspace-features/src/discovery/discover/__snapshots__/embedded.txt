@@ -1,0 +1,123 @@
+{
+  "document": {
+    "items": [
+      {
+        "package": "pkg:npm/widget@3.2.0",
+        "keys": [
+          "widgets"
+        ],
+        "extensions": [
+          {
+            "type": "skill",
+            "nativeName": "maintenance",
+            "recommended": false,
+            "embedded": true,
+            "previews": [
+              [
+                "axm",
+                "skills",
+                "install",
+                "package:npm/widgets//skills/maintenance",
+                "--preview"
+              ]
+            ],
+            "declarationIndexes": [],
+            "conflicts": [],
+            "source": {
+              "type": "package",
+              "path": "skills/maintenance"
+            },
+            "resolved": true,
+            "attestedBy": [],
+            "official": false
+          },
+          {
+            "ref": "@acme/skills/review",
+            "type": "skill",
+            "nativeName": "review",
+            "recommended": true,
+            "embedded": true,
+            "previews": [
+              [
+                "axm",
+                "skills",
+                "install",
+                "package:npm/widgets//skills/review",
+                "--preview"
+              ]
+            ],
+            "declarationIndexes": [
+              1
+            ],
+            "conflicts": [
+              "duplicate-native-name",
+              "multiple-directories"
+            ],
+            "source": {
+              "type": "package",
+              "path": "skills/review"
+            },
+            "resolved": true,
+            "attestedBy": [
+              "package"
+            ],
+            "official": false
+          },
+          {
+            "ref": "@acme/skills/review",
+            "type": "skill",
+            "nativeName": "review",
+            "recommended": true,
+            "embedded": true,
+            "previews": [
+              [
+                "axm",
+                "skills",
+                "install",
+                "package:npm/widgets//special/embedded",
+                "--preview"
+              ]
+            ],
+            "declarationIndexes": [
+              0
+            ],
+            "conflicts": [
+              "duplicate-native-name",
+              "multiple-directories"
+            ],
+            "source": {
+              "type": "package",
+              "path": "special/embedded"
+            },
+            "resolved": true,
+            "attestedBy": [
+              "package"
+            ],
+            "official": false
+          }
+        ]
+      }
+    ],
+    "count": 1,
+    "candidateCount": 3,
+    "diagnostics": [],
+    "coverage": {
+      "local": "complete",
+      "community": "not-requested"
+    },
+    "totalDetected": 1,
+    "registryAvailable": true
+  },
+  "resources": {
+    "opened": 1,
+    "closed": 1,
+    "reads": [
+      "skills/maintenance/SKILL.md",
+      "skills/review/SKILL.md",
+      "special/embedded/SKILL.md"
+    ],
+    "listings": [
+      "skills"
+    ]
+  }
+}

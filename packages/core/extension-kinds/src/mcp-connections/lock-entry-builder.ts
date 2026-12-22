@@ -13,6 +13,13 @@ export const buildExternalMcpServerLockEntry = (args: {
   readonly localPath: Option.Option<string>;
 }): McpServerLockEntry => {
   const { ref } = args;
+  if (ref.refType === "package")
+    return {
+      source: { ...ref.source, path: ref.sourcePath, portable: false },
+      identity: { name: ref.name, owner: ref.owner },
+      resolved: ref.snapshot,
+      treeIntegrity: args.treeIntegrity,
+    };
   if (ref.refType === "http")
     return {
       source: { ...ref.source, path: ref.sourcePath, portable: false },

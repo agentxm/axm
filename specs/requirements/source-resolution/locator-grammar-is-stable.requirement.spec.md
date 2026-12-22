@@ -14,6 +14,8 @@ verification:
 
 Hosted Git shorthand and browser URLs shall expand to one self-describing Git locator; HTTPS, SSH, Git, and SCP clone addresses shall require no host configuration; registry aliases alone shall remain configured sources.
 
+A `package:<type>/<dependency-key>//<directory>` locator shall identify one logical directory through the adapter registered for the Package URL type. The explicit directory `.` selects its root. A malformed selection shall fail without fallback. A Registry called `package` may still qualify a Registry extension such as `package:@acme/skills/review`.
+
 ## Applies to
 
 **Targets:** [Workspace Kernel](../../../packages/core/workspace-kernel/specs/workspace-kernel.component.spec.md)

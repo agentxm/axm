@@ -716,6 +716,27 @@ const rowChildren = (
       }),
       ...change.details.map((detail) => textFormat.paragraph({ tone: "dim", text: detail })),
     ]),
+    ...(unit.artifact?.embedded ?? []).flatMap((item) => [
+      textFormat.paragraph({
+        text:
+          (item.previous === undefined ? "" : item.previous + " → ") +
+          item.purl +
+          " via " +
+          item.key +
+          ", content " +
+          item.content,
+      }),
+      textFormat.paragraph({
+        text:
+          (item.path === "." ? "Whole package" : item.path) +
+          " (" +
+          item.entries +
+          " entries, " +
+          item.bytes +
+          " bytes) → " +
+          item.retained,
+      }),
+    ]),
     ...sourceSwitchChildren(unit.artifact),
     ...membershipChildren(unit.artifact),
     ...(unit.artifact?.retainedByPacks === undefined

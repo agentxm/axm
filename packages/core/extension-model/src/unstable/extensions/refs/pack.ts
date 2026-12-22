@@ -1,3 +1,5 @@
+import type { BoundPackageSource } from "../../sources/types.js";
+import type { PackageRefDetails } from "./ref-base.js";
 import type { HttpSource } from "../../sources/types.js";
 import type { HttpRefDetails } from "./ref-base.js";
 /**
@@ -93,6 +95,14 @@ export type WorkspacePackRef = PackRefBase<"workspace", WorkspaceSource> & Works
 export type HttpPackRef = PackRefBase<"http", HttpSource> &
   HttpRefDetails &
   SourceInheritedPackMembers;
+export type PackagePackRef = PackRefBase<"package", BoundPackageSource> &
+  PackageRefDetails &
+  SourceInheritedPackMembers;
 
 export type PackRef =
-  HttpPackRef | RegistryPackRef | GitHostedPackRef | LocalPackRef | WorkspacePackRef;
+  | PackagePackRef
+  | HttpPackRef
+  | RegistryPackRef
+  | GitHostedPackRef
+  | LocalPackRef
+  | WorkspacePackRef;

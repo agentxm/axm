@@ -1,4 +1,11 @@
 import {
+  PackageKeySchema,
+  PackageResourcePathSchema,
+  softwareIdentity,
+  type BoundPackageSource,
+} from "@agentxm/extension-model/unstable/sources/types";
+import { PackageTypeSchema } from "@agentxm/extension-model/unstable/packaging/package-type";
+import {
   ArtifactUrlSchema,
   HttpArtifactSnapshotSchema,
 } from "@agentxm/extension-model/unstable/sources/http-artifact";
@@ -131,6 +138,19 @@ const PathAcceptedResolutionSchema = Schema.Struct({
  *
  * Used to produce lock-entry schemas with feature-specific shared fields.
  */
+const embeddedCoordinates = {
+  key: PackageKeySchema,
+  path: PackageResourcePathSchema,
+  identity: Schema.NonEmptyString,
+  portable: Schema.Boolean,
+};
+const PackageSourceLocatorSchema = Schema.Struct({
+  type: Schema.Literal("package"),
+  ecosystem: PackageTypeSchema,
+  ...embeddedCoordinates,
+  distribution: Schema.optional(DistributionDescriptorSchema),
+});
+const PackageResolutionSchema = Schema.Struct({ purl: Schema.NonEmptyString });
 const HttpSourceLocatorSchema = Schema.Struct({
   type: Schema.Literal("http"),
   url: ArtifactUrlSchema,
@@ -146,6 +166,13 @@ const makeSourceLockUnion = <TOwner extends Schema.Top, F extends Schema.Struct.
   extraFields: F,
 ) =>
   Schema.Union([
+    Schema.Struct({
+      source: PackageSourceLocatorSchema,
+      identity: makeExtensionIdentitySchema(owner),
+      resolved: PackageResolutionSchema,
+      treeIntegrity: TreeIntegritySchema,
+      ...extraFields,
+    }),
     Schema.Struct({
       source: HttpSourceLocatorSchema,
       identity: makeExtensionIdentitySchema(owner),
@@ -389,7 +416,10 @@ const consistentPackDeclaration = <
     readonly manifestContentIdentity: string;
     readonly dependencies: Schema.Schema.Type<typeof PackMemberConstraintMapSchema>;
     readonly resolved:
-      { readonly version: string } | { readonly tree: string } | { readonly format: string };
+      | { readonly version: string }
+      | { readonly tree: string }
+      | { readonly format: string }
+      | { readonly purl: string };
   },
 >(
   entry: T,
@@ -429,6 +459,13 @@ const consistentPackDeclaration = <
  * source authority is derived from it.
  */
 const PackLockEntryFields = Schema.Union([
+  Schema.Struct({
+    source: PackageSourceLocatorSchema,
+    identity: makeExtensionIdentitySchema(HandleSchema),
+    resolved: PackageResolutionSchema,
+    treeIntegrity: TreeIntegritySchema,
+    ...packLockFields,
+  }),
   Schema.Struct({
     source: HttpSourceLocatorSchema,
     identity: makeExtensionIdentitySchema(HandleSchema),
@@ -700,6 +737,17 @@ const StoredPackageSchema = Schema.Union([
   StoredRegistryPackageSchema,
   StoredGitPackageSchema,
   StoredHttpPackageSchema,
+  Schema.Struct({
+    id: Schema.NonEmptyString,
+    source: Schema.Struct({
+      package: PackageTypeSchema,
+      ...embeddedCoordinates,
+      format: Schema.Literal("native"),
+    }),
+    purl: Schema.NonEmptyString,
+    tree: TreeIntegritySchema,
+    ...storedPackDeclarationFields,
+  }),
   StoredPathPackageSchema,
 ]);
 type StoredPackage = typeof StoredPackageSchema.Type;
@@ -788,6 +836,7 @@ type AnyLockEntry =
 
 /** Where one retained package comes from, as the bindings it serves agree on it. */
 export type RetainedPackageSource =
+  | (BoundPackageSource & { readonly portable: boolean; readonly format: SourceFormat })
   | {
       readonly type: "registry";
       readonly url: RegistryEndpoint;
@@ -832,6 +881,7 @@ export const packageSourceForEntry = (
     };
   const source = entry.source;
   const format = source.distribution?.format ?? "native";
+  if (source.type === "package") return { ...source, format };
   if (source.type === "git")
     return {
       type: "git",
@@ -887,6 +937,15 @@ const storedSourceOf = (source: RetainedPackageSource) => {
   switch (source.type) {
     case "registry":
       return { registry: source.url };
+    case "package":
+      return {
+        package: source.ecosystem,
+        key: source.key,
+        identity: source.identity,
+        path: source.path,
+        portable: source.portable,
+        format: source.format,
+      };
     case "git":
       return { git: source.url, path: source.path, format: source.format };
     case "path":
@@ -912,6 +971,7 @@ const storedSnapshotOf = (entry: AnyLockEntry): Record<string, unknown> | undefi
       archive: resolved.integrity,
       publisher: resolved.publisherBindingId,
     };
+  if ("purl" in resolved) return { purl: resolved.purl };
   if ("commit" in resolved) return { commit: resolved.commit, "git-tree": resolved.tree };
   if ("format" in resolved) return { artifact: resolved };
   // A path package's accepted snapshot is its tree integrity, stored once.
@@ -1047,6 +1107,8 @@ const recordIdOf = (
 ): Result.Result<string, SourceAddressInvalid> | undefined => {
   const source = record.source;
   if ("registry" in source) return undefined;
+  if ("package" in source)
+    return retainedPackageId({ ...source, type: "package", ecosystem: source.package });
   if ("git" in source)
     return retainedPackageId({ type: "git", url: source.git, path: source.path });
   if ("http" in source)
@@ -1128,8 +1190,31 @@ const expandBinding = (
     const selectedPath =
       "registry" in source ? "." : joinPackageComponent(source.path, component?.path ?? ".");
     const withDistribution = distribution === undefined ? {} : { distribution };
+    const software = "purl" in record ? softwareIdentity(record.purl) : undefined;
+    const embedded =
+      "package" in source
+        ? {
+            type: "package" as const,
+            ecosystem: source.package,
+            key: source.key,
+            path: source.path,
+            identity: source.identity,
+            portable: source.portable,
+          }
+        : undefined;
+    if (
+      embedded !== undefined &&
+      (!software?.version ||
+        software.ecosystem !== embedded.ecosystem ||
+        software.identity !== embedded.identity ||
+        embedded.portable !== (identity.owner === undefined))
+    )
+      return yield* Effect.fail(
+        invalidStoredLock("Package release or binding disagrees with its source"),
+      );
     const reconstructed =
-      "registry" in source
+      embedded ??
+      ("registry" in source
         ? { type: "registry", url: source.registry }
         : "git" in source
           ? {
@@ -1149,19 +1234,21 @@ const expandBinding = (
                 portable: source.portable,
                 ...withDistribution,
               }
-            : { type: "path", path: selectedPath, ...withDistribution };
+            : { type: "path", path: selectedPath, ...withDistribution });
     const resolved =
-      "version" in record
-        ? {
-            version: record.version,
-            integrity: record.archive,
-            publisherBindingId: record.publisher,
-          }
-        : "commit" in record
-          ? { commit: record.commit, tree: record["git-tree"] }
-          : "artifact" in record
-            ? record.artifact
-            : { tree: record.tree };
+      "purl" in record
+        ? { purl: record.purl }
+        : "version" in record
+          ? {
+              version: record.version,
+              integrity: record.archive,
+              publisherBindingId: record.publisher,
+            }
+          : "commit" in record
+            ? { commit: record.commit, tree: record["git-tree"] }
+            : "artifact" in record
+              ? record.artifact
+              : { tree: record.tree };
     const pack =
       table.view !== "packs"
         ? {}
@@ -1204,13 +1291,14 @@ const expandBinding = (
     if (identity.owner === undefined)
       return yield* Effect.fail(invalidStoredLock("An MCP extension requires an owner"));
     const row =
-      "registry" in source
+      embedded ??
+      ("registry" in source
         ? { type: "registry" as const, url: source.registry }
         : "git" in source
           ? { type: "git" as const, url: source.git }
           : "http" in source
             ? { type: "http" as const, url: source.http, path: selectedPath }
-            : { type: "path" as const, path: selectedPath };
+            : { type: "path" as const, path: selectedPath });
     return {
       entry,
       mcpKey: McpSourceKey.fromLockEntry({

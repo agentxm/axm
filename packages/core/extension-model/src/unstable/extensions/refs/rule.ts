@@ -1,3 +1,5 @@
+import type { BoundPackageSource } from "../../sources/types.js";
+import type { PackageRefDetails } from "./ref-base.js";
 import type { HttpSource } from "../../sources/types.js";
 import type { HttpRefDetails } from "./ref-base.js";
 /**
@@ -24,8 +26,16 @@ import type { ExtensionName } from "../common.js";
 
 type RuleExtensionRefBase<TRefType, TSource> = ExtensionRefBase<
   "rule",
-  Extract<TRefType, "git-hosted" | "registry" | "local" | "workspace" | "http">,
-  Extract<TSource, GitBasedSource | RegistrySource | LocalSource | WorkspaceSource | HttpSource>
+  Extract<TRefType, "git-hosted" | "registry" | "local" | "workspace" | "http" | "package">,
+  Extract<
+    TSource,
+    | GitBasedSource
+    | RegistrySource
+    | LocalSource
+    | WorkspaceSource
+    | HttpSource
+    | BoundPackageSource
+  >
 > & {
   readonly rule: {
     readonly name: ExtensionName;
@@ -47,6 +57,13 @@ export type WorkspaceRuleRef = RuleExtensionRefBase<"workspace", WorkspaceSource
 
 /** @experimental */
 export type HttpRuleRef = RuleExtensionRefBase<"http", HttpSource> & HttpRefDetails;
+export type PackageRuleRef = RuleExtensionRefBase<"package", BoundPackageSource> &
+  PackageRefDetails;
 
 export type RuleExtensionRef =
-  HttpRuleRef | GitHostedRuleRef | RegistryRuleRef | LocalRuleRef | WorkspaceRuleRef;
+  | PackageRuleRef
+  | HttpRuleRef
+  | GitHostedRuleRef
+  | RegistryRuleRef
+  | LocalRuleRef
+  | WorkspaceRuleRef;

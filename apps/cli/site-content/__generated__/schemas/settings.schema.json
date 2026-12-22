@@ -172,11 +172,12 @@
             "source": {
               "type": "string",
               "minLength": 1,
-              "description": "FQN with optional version constraint, source-scheme ref like github:owner/repo, or local path.",
+              "description": "FQN with optional version constraint, Git or HTTP locator, local path, or exact package directory bound to an unversioned software Package URL.",
               "examples": [
                 "@acme/skills/code-review@^1.0.0",
                 "github:acme/agent-extensions",
-                "./extensions/code-review"
+                "./extensions/code-review",
+                "package:npm/widgets//components/code-review pkg:npm/widget-kit"
               ]
             },
             "enabled": {
@@ -202,6 +203,7 @@
       "description": "A skill entry: a source string, an object with source plus optional flags and bundled origin, or a source-less object configuring a Pack-supplied skill.",
       "examples": [
         "@acme/skills/code-review@^1.0.0",
+        "package:npm/widgets//skills/review pkg:npm/widget-kit",
         { "source": "github:acme/agent-extensions", "enabled": false },
         { "enabled": false }
       ]
@@ -237,11 +239,12 @@
             "source": {
               "type": "string",
               "minLength": 1,
-              "description": "FQN with optional version constraint, source-scheme ref like github:owner/repo, or local path.",
+              "description": "FQN with optional version constraint, Git or HTTP locator, local path, or exact package directory bound to an unversioned software Package URL.",
               "examples": [
                 "@acme/rules/code-review@^1.0.0",
                 "github:acme/agent-extensions",
-                "./extensions/code-review"
+                "./extensions/code-review",
+                "package:npm/widgets//components/code-review pkg:npm/widget-kit"
               ]
             },
             "enabled": {
@@ -297,11 +300,12 @@
             "source": {
               "type": "string",
               "minLength": 1,
-              "description": "FQN with optional version constraint, source-scheme ref like github:owner/repo, or local path.",
+              "description": "FQN with optional version constraint, Git or HTTP locator, local path, or exact package directory bound to an unversioned software Package URL.",
               "examples": [
                 "@acme/hooks/code-review@^1.0.0",
                 "github:acme/agent-extensions",
-                "./extensions/code-review"
+                "./extensions/code-review",
+                "package:npm/widgets//components/code-review pkg:npm/widget-kit"
               ]
             },
             "enabled": {
@@ -385,11 +389,12 @@
             "source": {
               "type": "string",
               "minLength": 1,
-              "description": "FQN with optional version constraint, source-scheme ref like github:owner/repo, or local path.",
+              "description": "FQN with optional version constraint, Git or HTTP locator, local path, or exact package directory bound to an unversioned software Package URL.",
               "examples": [
                 "@acme/knowledge/code-review@^1.0.0",
                 "github:acme/agent-extensions",
-                "./extensions/code-review"
+                "./extensions/code-review",
+                "package:npm/widgets//components/code-review pkg:npm/widget-kit"
               ]
             },
             "enabled": {
@@ -456,11 +461,12 @@
             "source": {
               "type": "string",
               "minLength": 1,
-              "description": "FQN with optional version constraint, source-scheme ref like github:owner/repo, or local path.",
+              "description": "FQN with optional version constraint, Git or HTTP locator, local path, or exact package directory bound to an unversioned software Package URL.",
               "examples": [
                 "@acme/subagents/code-review@^1.0.0",
                 "github:acme/agent-extensions",
-                "./extensions/code-review"
+                "./extensions/code-review",
+                "package:npm/widgets//components/code-review pkg:npm/widget-kit"
               ]
             },
             "enabled": {
@@ -516,11 +522,12 @@
             "source": {
               "type": "string",
               "minLength": 1,
-              "description": "FQN with optional version constraint, source-scheme ref like github:owner/repo, or local path.",
+              "description": "FQN with optional version constraint, Git or HTTP locator, local path, or exact package directory bound to an unversioned software Package URL.",
               "examples": [
                 "@acme/packs/code-review@^1.0.0",
                 "github:acme/agent-extensions",
-                "./extensions/code-review"
+                "./extensions/code-review",
+                "package:npm/widgets//components/code-review pkg:npm/widget-kit"
               ]
             },
             "enabled": {
@@ -853,11 +860,12 @@
             "source": {
               "type": "string",
               "minLength": 1,
-              "description": "FQN with optional version constraint, source-scheme ref like github:owner/repo, or local path.",
+              "description": "FQN with optional version constraint, Git or HTTP locator, local path, or exact package directory bound to an unversioned software Package URL.",
               "examples": [
                 "@acme/mcps/code-review@^1.0.0",
                 "github:acme/agent-extensions",
-                "./extensions/code-review"
+                "./extensions/code-review",
+                "package:npm/widgets//components/code-review pkg:npm/widget-kit"
               ]
             },
             "connection": { "anyOf": [{ "not": {} }, { "type": "null" }] },

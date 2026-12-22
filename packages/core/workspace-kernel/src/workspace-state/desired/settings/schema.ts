@@ -168,6 +168,7 @@ const sourceGrammarIssue = (label: string, fqnType: string, source: string) => {
     case "git-scp-address":
     case "shorthand-input":
     case "slash-pattern":
+    case "package-input":
     case "file-path-pattern":
       return undefined;
   }
@@ -178,11 +179,12 @@ const entrySourceFieldSchema = (label: string, fqnType: string) =>
     Schema.annotateKey({ messageMissingKey: `${label} source is required` }),
     Schema.annotate({
       description:
-        "FQN with optional version constraint, source-scheme ref like github:owner/repo, or local path.",
+        "FQN with optional version constraint, Git or HTTP locator, local path, or exact package directory bound to an unversioned software Package URL.",
       examples: [
         `@acme/${fqnType}/code-review@^1.0.0`,
         "github:acme/agent-extensions",
         "./extensions/code-review",
+        "package:npm/widgets//components/code-review pkg:npm/widget-kit",
       ],
     }),
   );
@@ -547,6 +549,7 @@ export const SkillEntrySchema = Schema.Union([Schema.String, SkillEntryObjectSch
       "A skill entry: a source string, an object with source plus optional flags and bundled origin, or a source-less object configuring a Pack-supplied skill.",
     examples: [
       "@acme/skills/code-review@^1.0.0",
+      "package:npm/widgets//skills/review pkg:npm/widget-kit",
       { source: "github:acme/agent-extensions", enabled: false },
       { enabled: false },
     ],

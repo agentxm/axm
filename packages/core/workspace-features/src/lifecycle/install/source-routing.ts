@@ -52,6 +52,7 @@ export const resolveInstallSource = Effect.fnUntraced(function* (
     case "shorthand-input":
     case "slash-pattern":
     case "url-input":
+    case "package-input":
     case "file-path-pattern":
       return yield* resolveExternalLocator(pattern);
     case "name-input":

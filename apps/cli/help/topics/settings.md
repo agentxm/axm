@@ -27,6 +27,18 @@ key is unrecognized and strict linting reports it. Use `AXM_TELEMETRY` or
 
 Run `axm help settings-schema` to print the raw JSON Schema.
 
+## Direct dependency sources
+
+From the project root, preview `axm skills install package:npm/widgets//skills/review --preview`.
+After acceptance the Skill entry in `axm.json` records both the key and the
+software identity. For an alias named `widgets` that resolves to `widget-kit`,
+the entry is `"review": "package:npm/widgets//skills/review pkg:npm/widget-kit"`.
+The space separates the locator from the unversioned Package URL. Keep the
+binding when sharing settings. The exact release belongs in `axm.lock`.
+
+The publisher uses only the directory in its package declaration. See
+`axm help package-extensions` for the published files and metadata.
+
 ## Anatomy
 
 `owner` is the default handle AXM uses when creating or resolving workspace-owned extensions.

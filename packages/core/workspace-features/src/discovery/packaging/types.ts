@@ -27,15 +27,6 @@ export interface DetectedPackage {
   readonly source: string;
   /** Dependency intent, distinct from the identity and version observed on disk. */
   readonly declaration?: { readonly name: string; readonly specifier: string };
-  /** Adapters that resolve local packages carry their exact metadata location to readers. */
-  readonly resolution?:
-    | {
-        readonly state: "resolved";
-        readonly metadataPath: string;
-        /** The installed metadata members readers decode, as resolution read them; deep-frozen. */
-        readonly metadata: Readonly<Record<string, unknown>>;
-      }
-    | { readonly state: "unavailable" };
 }
 
 /**

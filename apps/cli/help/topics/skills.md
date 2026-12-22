@@ -12,12 +12,13 @@ such as `@acme/skills/review` lives at
 
 ## Install existing distributions
 
-Install from an existing Git repository, local directory, HTTPS `SKILL.md`,
+Install from a direct npm dependency, Git repository, local directory, HTTPS `SKILL.md`,
 ZIP/tar artifact, or supported well-known discovery index. Select a skill by
 its name or exact source-relative path. Unknown frontmatter remains unchanged;
 external acquisition does not require an AXM manifest or authoring conformance.
 
 ```sh
+axm skills install package:npm/widget-kit//skills/review --preview
 axm install ./upstream --skill skills/review --agent claude-code
 axm skills install https://example.com/review/SKILL.md --agent claude-code
 ```
@@ -178,6 +179,8 @@ AXM records accepted immutable resolution for externally sourced skills:
 
 - **`archive`** — the SRI sha512 of the published archive. AXM verifies it against the downloaded bytes before extracting, every time it fetches. This is the supply-chain guarantee: a tampered or corrupted download fails the install.
 - **Git identity** — source URL, optional selected path and revision, plus immutable commit and tree identities.
+- **Embedded identity** — the dependency route, observed software release and
+  selected directory. See `axm help package-extensions`.
 - **Local-source identity** — workspace-relative locator and immutable tree identity for an accepted local source.
 - **HTTPS artifact identity** — exact downloaded SHA-256 digests, separate from
   the materialized tree. Reinstall and restoration use those accepted artifacts;

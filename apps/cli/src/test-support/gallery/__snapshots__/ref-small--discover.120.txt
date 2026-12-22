@@ -1,14 +1,29 @@
-5 companion extensions for 2 of 14 detected packages
+5 candidates for 2 of 14 detected packages. Local inspection complete. Community complete.
 
-     Extension                   For package     Trust                Type
-     @acme/skills/code-review    vitest@3.2.4    attested, official   skill
-     @acme/subagents/reviewer    vitest@3.2.4    attested             subagent
-     @acme/skills/git-review     vitest@3.2.4    package only         skill
-     @sam/skills/review-notes    eslint@9.30.0   extension only       skill
-     @acme/skills/local-review   eslint@9.30.0   package only         skill
+     Extension                   For package           Source                             Evidence
+     @acme/skills/code-review    vitest@3.2.4 (npm /   https://registry.agentxm.ai/       Recommended, Official,
+                                 vitest)               1.4.0                              Extension declares support,
+                                                                                          Resolved
 
-     Resolution, Source · Show with --verbose
+     @acme/subagents/reviewer    vitest@3.2.4 (npm /   https://registry.agentxm.ai/       Recommended, Extension
+                                 vitest)               0.9.0                              declares support, Resolved
+
+     @acme/skills/git-review     vitest@3.2.4 (npm /   https://github.com/acme/           Recommended, Resolved
+                                 vitest)               review-tools.git#v2.1.0 /
+                                                       skills/git-review
+
+     @sam/skills/review-notes    eslint@9.30.0 (npm    https://registry.agentxm.ai/       Extension declares support,
+                                 / eslint)             0.2.1                              Resolved
+
+     @acme/skills/local-review   eslint@9.30.0 (npm    project /                          Recommended, Resolved
+                                 / eslint)             extensions/local-review
 
 Next
-     axm view --registry https://registry.agentxm.ai/ @acme/skills/code-review
-       Inspect this recommendation
+     axm skills install --preview agentxm:@acme/skills/code-review@1.4.0
+       Preview @acme/skills/code-review
+
+     axm subagents install --preview agentxm:@acme/subagents/reviewer@0.9.0
+       Preview @acme/subagents/reviewer
+
+     axm skills install --preview agentxm:@sam/skills/review-notes@0.2.1
+       Preview @sam/skills/review-notes

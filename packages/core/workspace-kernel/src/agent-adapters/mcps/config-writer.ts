@@ -74,7 +74,7 @@ interface RemoveAgentMcpConfigArgs {
   readonly dryRun?: boolean;
 }
 
-/** One native MCP declaration discovered for conversion into a package. */
+/** One native MCP declaration discovered for conversion into an extension. */
 export interface AgentMcpConfigEntryRef {
   readonly filePath: string;
   readonly serversPath: McpServersPath;

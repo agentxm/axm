@@ -36,7 +36,7 @@ export const acquiredRootDisplayPath = (scope: WorkspaceScope): string =>
 export const acquiredDisplayPath = (scope: WorkspaceScope, relativePath: string): string =>
   `${acquiredRootDisplayPath(scope)}/${relativePath.replace(/^\/+/, "")}`;
 
-/** Where a workspace-authored package of this type and name sits. */
+/** Where a workspace-authored extension of this type and name sits. */
 export const authoredDisplayPath = (
   path: Path.Path,
   location: { readonly baseDir: string; readonly scope: WorkspaceScope },

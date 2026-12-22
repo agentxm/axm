@@ -116,7 +116,7 @@ describe("A person's inventory states each row", () => {
     expect(narrow).not.toContain("📦");
   });
 
-  it("keeps disabled inline connections outside package counts and direct installs", () => {
+  it("keeps disabled inline connections outside extension counts and direct installs", () => {
     const text = paintText(
       listDoc({
         filter: "all",

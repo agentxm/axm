@@ -162,7 +162,7 @@ See [subagents](https://axm.sh/docs/subagents).
 
 ### MCP extension
 
-A package that supplies an [MCP connection](#mcp-connection) definition.
+An extension that supplies an [MCP connection](#mcp-connection) definition.
 Several connections can use one extension with different names, inputs, or
 activation settings. See [MCP connections](https://axm.sh/docs/mcp-servers).
 

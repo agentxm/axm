@@ -18,7 +18,7 @@ import * as Option from "effect/Option";
 import { decodeAbsolutePathSync } from "@agentxm/extension-model/unstable/path-types";
 
 import { WorkspaceStateTest } from "@agentxm/workspace-kernel/workspace-state/testing";
-import { discoverExtensionPackages } from "@agentxm/workspace-kernel/sources";
+import { discoverExtensions } from "@agentxm/workspace-kernel/sources";
 import { packageMetadataEcosystems, ShareFailed, ShareWorkspace } from "./index.js";
 
 const git = (root: string, args: ReadonlyArray<string>): void => {
@@ -90,7 +90,7 @@ describe("Share workspace", () => {
         Layer.provideMerge(WorkspaceFileWriteLocksLive, NativePlatformTest),
       );
       const result = yield* ShareWorkspace.query().pipe(Effect.provide(layer));
-      const discovered = yield* discoverExtensionPackages(root, {
+      const discovered = yield* discoverExtensions(root, {
         names: [],
         owner: Option.none(),
         type: "*",

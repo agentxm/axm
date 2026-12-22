@@ -50,7 +50,7 @@ describe("Complete remote archive acquisition", () => {
           "/isolated-user",
         );
         const failure = yield* client
-          .getExtensionPackage({
+          .getExtensionArchive({
             owner: handle("@acme"),
             type: "skill",
             name: extensionName("example"),

@@ -14,7 +14,7 @@ import {
   LockfileReader,
   observeDesiredUsableCanonical,
   acceptedRowKey,
-  desiredPackageKey,
+  desiredExtensionKey,
   isSourcedDesiredExtension,
   desiredMcpSourceKey,
   McpSourceKey,
@@ -142,7 +142,7 @@ export const inspectPackMembers = Effect.fn("Inspection.packMembers")(function* 
         };
         const node = graph.nodes.find(
           (candidate) =>
-            desiredPackageKey(candidate.identity) === fqn &&
+            desiredExtensionKey(candidate.identity) === fqn &&
             candidate.origins.some(
               (origin) => origin.type === "pack" && origin.pack.fqn === packFqn,
             ),

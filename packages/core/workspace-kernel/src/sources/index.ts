@@ -2,7 +2,7 @@
  * AXM workspace source adapters.
  *
  * Provides source host providers, source resolution, identifier resolution,
- * package discovery, multi-source pattern resolution, and git acquisition.
+ * extension discovery, multi-source pattern resolution, and git acquisition.
  * The environment-backed `SourceHostProvidersLive` layer ships separately
  * through the `./live` export.
  *
@@ -64,16 +64,16 @@ export {
   type IdentifierResourceType,
 } from "./resolve-identifier.js";
 export {
-  discoverExtensionPackages,
-  inspectExtensionPackage,
-  type ExtensionPackageFilter,
-} from "./package-discovery.js";
+  discoverExtensions,
+  inspectExtensionDirectory,
+  type ExtensionFilter,
+} from "./extension-discovery.js";
 export {
   acquireExternalSource,
-  findExtensionPackagesFromSource,
-  findLocalOrGitExtensionPackagesFromSource,
-  type ResolvedExtensionPackage,
-} from "./package-sources.js";
+  findExtensionsFromSource,
+  findLocalOrGitExtensionsFromSource,
+  type ResolvedExtension,
+} from "./extension-sources.js";
 
 // Locator utilities
 

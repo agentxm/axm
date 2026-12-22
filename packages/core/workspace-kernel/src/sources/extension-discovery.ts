@@ -40,7 +40,7 @@ import {
   manifestFilenameForType,
 } from "@agentxm/extension-model/unstable/extensions/common";
 
-export interface ExtensionPackageFilter {
+export interface ExtensionFilter {
   readonly names: ReadonlyArray<string>;
   readonly owner: Option.Option<Handle>;
   readonly type: ExtensionType | "*";
@@ -52,7 +52,7 @@ export interface ExtensionPackageFilter {
  */
 export type SourceStanding = "offered" | "held";
 
-export interface DiscoveredManifestExtensionPackage {
+export interface DiscoveredManifestExtension {
   readonly kind: "manifest";
   readonly standing: SourceStanding;
   readonly directory: string;
@@ -60,7 +60,7 @@ export interface DiscoveredManifestExtensionPackage {
   readonly manifest: ExtensionManifest;
 }
 
-interface DiscoveredPortableSkillPackage {
+interface DiscoveredPortableSkill {
   readonly kind: "portable-skill";
   readonly standing: SourceStanding;
   readonly directory: string;
@@ -70,12 +70,11 @@ interface DiscoveredPortableSkillPackage {
   readonly skill: SkillExtensionRef["skill"];
 }
 
-export type DiscoveredExtensionPackage =
-  DiscoveredManifestExtensionPackage | DiscoveredPortableSkillPackage;
+export type DiscoveredExtension = DiscoveredManifestExtension | DiscoveredPortableSkill;
 
-export const isManifestExtensionPackage = (
-  candidate: DiscoveredExtensionPackage,
-): candidate is DiscoveredManifestExtensionPackage => candidate.kind === "manifest";
+export const isManifestExtension = (
+  candidate: DiscoveredExtension,
+): candidate is DiscoveredManifestExtension => candidate.kind === "manifest";
 
 const matchesFilter = (
   identity: {
@@ -83,7 +82,7 @@ const matchesFilter = (
     readonly type: ExtensionType;
     readonly name: ExtensionName;
   },
-  filter: ExtensionPackageFilter,
+  filter: ExtensionFilter,
   sourcePath: string,
 ): boolean =>
   (filter.type === "*" || filter.type === identity.type) &&
@@ -93,8 +92,8 @@ const matchesFilter = (
   (Option.isNone(filter.owner) || filter.owner.value === identity.owner);
 
 const matchesPortableSkillFilter = (
-  candidate: DiscoveredPortableSkillPackage,
-  filter: ExtensionPackageFilter,
+  candidate: DiscoveredPortableSkill,
+  filter: ExtensionFilter,
 ): boolean =>
   (filter.type === "*" || filter.type === "skill") &&
   (filter.names.length === 0 ||
@@ -106,14 +105,14 @@ const matchesPortableSkillFilter = (
     )) &&
   Option.isNone(filter.owner);
 
-/** Inspect a manifest package from the entries its directory was listed with. */
-const inspectManifestPackageEntries = (
+/** Inspect a manifest extension from the entries its directory was listed with. */
+const inspectManifestExtensionEntries = (
   directory: string,
   entries: ReadonlyArray<string>,
   defaultOwner: Option.Option<Handle>,
   selectedType: ExtensionType | undefined,
 ): Effect.Effect<
-  DiscoveredManifestExtensionPackage,
+  DiscoveredManifestExtension,
   SourceNotResolvable,
   FileSystem.FileSystem | Path.Path
 > =>
@@ -160,12 +159,12 @@ const inspectManifestPackageEntries = (
  * Read one package manifest from a directory, honoring an optional requested type and default
  * owner. Resolution failures remain typed.
  */
-export const inspectExtensionPackage = (
+export const inspectExtensionDirectory = (
   directory: string,
   defaultOwner: Option.Option<Handle> = Option.none(),
   selectedType?: ExtensionType,
 ): Effect.Effect<
-  DiscoveredManifestExtensionPackage,
+  DiscoveredManifestExtension,
   SourceNotResolvable,
   FileSystem.FileSystem | Path.Path
 > =>
@@ -181,7 +180,7 @@ export const inspectExtensionPackage = (
           }),
       ),
     );
-    return yield* inspectManifestPackageEntries(directory, entries, defaultOwner, selectedType);
+    return yield* inspectManifestExtensionEntries(directory, entries, defaultOwner, selectedType);
   });
 
 const sourceName = (value: string): ExtensionName => {
@@ -202,7 +201,7 @@ const readPortableSkill = (
   rootName: string,
   distribution?: DistributionDescriptor,
 ): Effect.Effect<
-  Option.Option<DiscoveredPortableSkillPackage>,
+  Option.Option<DiscoveredPortableSkill>,
   never,
   FileSystem.FileSystem | Path.Path
 > =>
@@ -214,9 +213,9 @@ const readPortableSkill = (
       (yield* fs
         .exists(path.join(path.dirname(directory), manifestFilenameForType("skill")))
         .pipe(Effect.catch(() => Effect.succeed(false))));
-    if (isAxmPackageContent) return Option.none<DiscoveredPortableSkillPackage>();
+    if (isAxmPackageContent) return Option.none<DiscoveredPortableSkill>();
     const content = yield* fs.readFileString(path.join(directory, "SKILL.md")).pipe(Effect.option);
-    if (Option.isNone(content)) return Option.none<DiscoveredPortableSkillPackage>();
+    if (Option.isNone(content)) return Option.none<DiscoveredPortableSkill>();
     const parsed = yield* readSkillMetadata(content.value);
     const name = sourceName(
       sourcePath === "." ? skillDirectoryName(parsed.name, rootName) : path.basename(directory),
@@ -242,7 +241,7 @@ const readPortableSkill = (
     });
   });
 
-const distinctPortableNames = <Candidate extends DiscoveredExtensionPackage>(
+const distinctPortableNames = <Candidate extends DiscoveredExtension>(
   candidates: ReadonlyArray<Candidate>,
   taken: ReadonlySet<string> = new Set(),
 ): ReadonlyArray<Candidate> => {
@@ -264,18 +263,18 @@ const distinctPortableNames = <Candidate extends DiscoveredExtensionPackage>(
   });
 };
 
-/** The key a workspace entry's distribution intent names a discovered package by. */
-const distributionKey = (candidate: DiscoveredExtensionPackage): string =>
+/** The key a workspace entry's distribution intent names a discovered extension by. */
+const distributionKey = (candidate: DiscoveredExtension): string =>
   candidate.kind === "manifest"
     ? `${candidate.identity.type}:${candidate.identity.name}`
     : `skill:${candidate.name}`;
 
-const identityKey = (candidate: DiscoveredExtensionPackage): string =>
+const identityKey = (candidate: DiscoveredExtension): string =>
   candidate.kind === "manifest"
     ? `${candidate.identity.owner}:${candidate.identity.type}:${candidate.identity.name}`
     : `portable:skill:${candidate.sourcePath}`;
 
-const rejectAmbiguousDuplicates = (candidates: ReadonlyArray<DiscoveredExtensionPackage>) =>
+const rejectAmbiguousDuplicates = (candidates: ReadonlyArray<DiscoveredExtension>) =>
   Effect.gen(function* () {
     const seen = new Set<string>();
     for (const candidate of candidates) {
@@ -292,12 +291,12 @@ const rejectAmbiguousDuplicates = (candidates: ReadonlyArray<DiscoveredExtension
   });
 
 /**
- * Discover matching packages under a source root or fail with SourceNotResolvable when selection
+ * Discover matching extensions under a source root or fail with SourceNotResolvable when selection
  * cannot be verified.
  */
-export const discoverExtensionPackages = (
+export const discoverExtensions = (
   root: string,
-  filter: ExtensionPackageFilter,
+  filter: ExtensionFilter,
   options: {
     readonly rootName?: string;
     /**
@@ -309,7 +308,7 @@ export const discoverExtensionPackages = (
     readonly acquiredTree?: AcquiredTreeObservation;
   } = {},
 ): Effect.Effect<
-  ReadonlyArray<DiscoveredExtensionPackage>,
+  ReadonlyArray<DiscoveredExtension>,
   SourceNotResolvable,
   FileSystem.FileSystem | Path.Path
 > =>
@@ -360,8 +359,8 @@ export const discoverExtensionPackages = (
     const workspace = yield* readSourceWorkspace(resolvedRoot);
 
     /**
-     * What one directory is, on its own evidence: the packages it declares
-     * when it is a marketplace, a plugin, a manifest package, or a skill, and
+     * What one directory is, on its own evidence: the extensions it declares
+     * when it is a marketplace, a plugin, a manifest extension, or a skill, and
      * nothing when it is only a folder that may contain them.
      */
     const look = (
@@ -369,7 +368,7 @@ export const discoverExtensionPackages = (
     ): Effect.Effect<
       {
         readonly entries: ReadonlyArray<string>;
-        readonly packages: Option.Option<ReadonlyArray<DiscoveredExtensionPackage>>;
+        readonly extensions: Option.Option<ReadonlyArray<DiscoveredExtension>>;
       },
       SourceNotResolvable
     > =>
@@ -462,22 +461,22 @@ export const discoverExtensionPackages = (
               Effect.provideService(Path.Path, path),
             ),
           );
-          return { entries, packages: Option.some(members.flat()) };
+          return { entries, extensions: Option.some(members.flat()) };
         }
         if (Option.isSome(plugin)) {
           return {
             entries,
-            packages: Option.some(yield* components(directory, plugin.value)),
+            extensions: Option.some(yield* components(directory, plugin.value)),
           };
         }
 
         const manifests = entries.filter(
           (entry) => extensionTypeForManifestFilename(entry) !== undefined,
         );
-        const candidates: DiscoveredManifestExtensionPackage[] = [];
+        const candidates: DiscoveredManifestExtension[] = [];
         for (const manifest of manifests.sort()) {
           const type = extensionTypeForManifestFilename(manifest);
-          const inspect = inspectManifestPackageEntries(
+          const inspect = inspectManifestExtensionEntries(
             directory,
             entries,
             workspace.owner,
@@ -508,7 +507,7 @@ export const discoverExtensionPackages = (
           }
           candidates.push(yield* inspect);
         }
-        if (candidates.length > 0) return { entries, packages: Option.some(candidates) };
+        if (candidates.length > 0) return { entries, extensions: Option.some(candidates) };
 
         const portable = entries.includes("SKILL.md")
           ? yield* readPortableSkill(
@@ -519,10 +518,10 @@ export const discoverExtensionPackages = (
               Effect.provideService(FileSystem.FileSystem, fs),
               Effect.provideService(Path.Path, path),
             )
-          : Option.none<DiscoveredPortableSkillPackage>();
+          : Option.none<DiscoveredPortableSkill>();
         return {
           entries,
-          packages: Option.map(portable, (skill) => [skill]),
+          extensions: Option.map(portable, (skill) => [skill]),
         };
       });
 
@@ -549,16 +548,16 @@ export const discoverExtensionPackages = (
     const walkable = (entries: ReadonlyArray<string>): ReadonlyArray<string> =>
       entries.filter((entry) => !DISCOVERY_SKIPPED_DIRECTORIES.has(entry));
 
-    /** Every package at or beneath a directory, stopping below whatever is one. */
+    /** Every extension at or beneath a directory, stopping below whatever is one. */
     const scan = (
       directory: string,
       depth: number,
       maxDepth: number,
-    ): Effect.Effect<ReadonlyArray<DiscoveredExtensionPackage>, SourceNotResolvable> =>
+    ): Effect.Effect<ReadonlyArray<DiscoveredExtension>, SourceNotResolvable> =>
       Effect.gen(function* () {
         if (depth > maxDepth) return [];
-        const { entries, packages } = yield* look(directory);
-        if (Option.isSome(packages)) return packages.value;
+        const { entries, extensions } = yield* look(directory);
+        if (Option.isSome(extensions)) return extensions.value;
         if (depth === maxDepth) return [];
         const children = yield* Effect.forEach(
           yield* folders(directory, walkable(entries)),
@@ -568,10 +567,10 @@ export const discoverExtensionPackages = (
         return children.flat();
       });
 
-    /** The packages directly inside one root a workspace authors a type in. */
+    /** The extensions directly inside one root a workspace authors a type in. */
     const authoredIn = (
       directory: string,
-    ): Effect.Effect<ReadonlyArray<DiscoveredExtensionPackage>, SourceNotResolvable> =>
+    ): Effect.Effect<ReadonlyArray<DiscoveredExtension>, SourceNotResolvable> =>
       Effect.gen(function* () {
         const [authoredRoot] = yield* folders(path.dirname(directory), [path.basename(directory)]);
         if (authoredRoot === undefined) return [];
@@ -579,16 +578,18 @@ export const discoverExtensionPackages = (
         const children = yield* Effect.forEach(
           yield* folders(authoredRoot, entries),
           (child) =>
-            look(child).pipe(Effect.map(({ packages }) => Option.getOrElse(packages, () => []))),
+            look(child).pipe(
+              Effect.map(({ extensions }) => Option.getOrElse(extensions, () => [])),
+            ),
           { concurrency: 16 },
         );
         return children.flat();
       });
 
     const top = yield* look(resolvedRoot);
-    const own = yield* Option.match(top.packages, {
+    const own = yield* Option.match(top.extensions, {
       // The root is itself a package, so its layout is the publisher's own.
-      onSome: (packages) => Effect.succeed({ authored: packages, acquired: [] }),
+      onSome: (extensions) => Effect.succeed({ authored: extensions, acquired: [] }),
       onNone: () =>
         Effect.gen(function* () {
           const [heldRoot] = yield* folders(resolvedRoot, [path.basename(workspace.heldRoot)]);

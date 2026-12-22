@@ -41,7 +41,7 @@ import {
   observeDesiredCanonical,
   AgentOutputStatusProvider,
   WorkspaceLocation,
-  desiredPackageKey,
+  desiredExtensionKey,
   desiredIdentityFqn,
   formatDesiredIdentity,
   isRequiredByAnotherOrigin,
@@ -150,7 +150,7 @@ export const validateResolvedPackUninstallTargets = (
         });
       }
 
-      const decoded = parseExtensionFqnParts(desiredPackageKey(current.identity));
+      const decoded = parseExtensionFqnParts(desiredExtensionKey(current.identity));
       if (decoded === undefined || decoded.type !== "pack") {
         return yield* identityValidationError(formatDesiredIdentity(current.identity));
       }
@@ -223,7 +223,7 @@ const observePackRetirements = (
       });
       if (observation.status === "usable" || observation.path === undefined) continue;
       retirements.push({
-        pack: desiredPackageKey(node.identity),
+        pack: desiredExtensionKey(node.identity),
         manifestPath: path.join(observation.path, manifestFilenameForType("pack")),
         reason:
           observation.status === "missing" || observation.status === "incomplete"
@@ -308,7 +308,7 @@ export const finalizePackUninstallIntent: (
         (candidate) => candidate.type === "pack" && candidate.name === name,
       );
       for (const node of candidates) {
-        const identity = parseExtensionFqnParts(desiredPackageKey(node.identity));
+        const identity = parseExtensionFqnParts(desiredExtensionKey(node.identity));
         if (identity === undefined || identity.type !== "pack") {
           return yield* identityValidationError(formatDesiredIdentity(node.identity));
         }
@@ -367,7 +367,7 @@ export const planPackUninstall: (
     );
     const graphReadiness = planPackUninstallGraphReadiness(
       observedGraph,
-      intent.packsToUninstall.map((pack) => desiredPackageKey(pack.desiredIdentity)),
+      intent.packsToUninstall.map((pack) => desiredExtensionKey(pack.desiredIdentity)),
       location.scope,
     );
     if (graphReadiness.readiness === "blocked") {
@@ -435,7 +435,7 @@ export const planPackUninstall: (
     // still identifies the members whose remaining reachability is evaluated.
     const retirementByPackName = new Map<string, PackRetirement>(
       intent.packsToUninstall.flatMap((pack) => {
-        const retirement = retirementByIdentity.get(desiredPackageKey(pack.desiredIdentity));
+        const retirement = retirementByIdentity.get(desiredExtensionKey(pack.desiredIdentity));
         return retirement === undefined ? [] : [[pack.name, retirement] as const];
       }),
     );
@@ -450,7 +450,7 @@ export const planPackUninstall: (
     // Preserve each relationship alongside the physical targets it produces.
     const removals = new Map(
       intent.packsToUninstall.map((pack) => {
-        const fqn = desiredPackageKey(pack.desiredIdentity);
+        const fqn = desiredExtensionKey(pack.desiredIdentity);
         const removedMembers: string[] = [];
         const retainedMembers: string[] = [];
         return [
@@ -689,7 +689,7 @@ export const planPackUninstall: (
         yield* validateResolvedPackUninstallTargets(currentGraph, intent.packsToUninstall);
         const currentReadiness = planPackUninstallGraphReadiness(
           currentGraph,
-          intent.packsToUninstall.map((pack) => desiredPackageKey(pack.desiredIdentity)),
+          intent.packsToUninstall.map((pack) => desiredExtensionKey(pack.desiredIdentity)),
           location.scope,
         );
         yield* validatePackRetirementFacts({

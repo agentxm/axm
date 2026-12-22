@@ -193,7 +193,7 @@ const parseNativeHookDocument = Effect.fn("Hook.parseNativeDocument")(function* 
       bindings: unresolvedBehavior(bindings),
       implementations: [{ id: protocol, protocol, bindings }],
     },
-    "Native Hook definitions cannot form a valid package.",
+    "Native Hook definitions cannot form a valid Hook extension.",
   ).pipe(Effect.map((manifest) => manifest.implementations[0]));
 });
 

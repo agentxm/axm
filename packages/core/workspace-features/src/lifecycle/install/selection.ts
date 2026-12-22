@@ -101,8 +101,8 @@ const selectorFlag = (type: InstallableExtensionType): string =>
   type === "mcp-server" ? "--mcp-server" : `--${type}`;
 
 /**
- * A locator that already identifies one package restricts the population
- * before selectors apply. Several patterns can still name that package once.
+ * A locator that already identifies one extension restricts the population
+ * before selectors apply. Several patterns can still name that extension once.
  */
 export const selectInstallNames = (
   type: InstallableExtensionType,

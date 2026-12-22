@@ -6,11 +6,11 @@ verification:
     source: ../../../../packages/core/extension-content/src/content/skill-directory-name.test.ts
 ---
 
-# Skill content names its native directory independently of package identity
+# Skill content names its native directory independently of extension identity
 
 ## Statement
 
-AXM shall use a skill's declared name unchanged as its native directory name when it is a safe portable path component, otherwise use the selected source or package identity as a stable safe fallback, without rewriting skill content or deriving the name from an envelope's src directory.
+AXM shall use a skill's declared name unchanged as its native directory name when it is a safe portable path component, otherwise use the selected source or extension identity as a stable safe fallback, without rewriting skill content or deriving the name from an envelope's src directory.
 
 ## Applies to
 

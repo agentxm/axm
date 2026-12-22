@@ -98,7 +98,7 @@ const RegistrySourceHostConfigSchema = Schema.Struct({
 }).annotate({
   identifier: "RegistrySourceHostConfig",
   title: "Registry Source Host",
-  description: "A package registry source host.",
+  description: "An extension registry source host.",
 });
 
 /**
@@ -109,7 +109,7 @@ const RegistrySourceHostConfigSchema = Schema.Struct({
 const SourceHostConfigSchema = RegistrySourceHostConfigSchema.annotate({
   identifier: "SourceHostConfig",
   title: "Source Host Config",
-  description: "A named package registry source. Git clone URLs need no configuration.",
+  description: "A named extension registry source. Git clone URLs need no configuration.",
 });
 
 /**

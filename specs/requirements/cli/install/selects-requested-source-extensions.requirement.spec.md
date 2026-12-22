@@ -18,7 +18,7 @@ For an installable source, a request that names one or more of its extensions sh
 
 **Targets:** [Workspace Features](../../../../packages/core/workspace-features/specs/workspace-features.component.spec.md)
 
-Discovery decides which of a source's packages it offers and which it holds from other publishers, under extension-discovery/workspace-sources-offer-their-authored-roots; selection takes that standing as given.
+Discovery decides which extensions a source offers and which packages it holds from other publishers, under extension-discovery/workspace-sources-offer-their-authored-roots; selection takes that standing as given.
 
 ## Supports
 
@@ -46,7 +46,7 @@ Platform checks using decision-table, example (per-change).
 
 Production acquisition, state capture and settlement share a native temporary workspace and file Registry; accepted resolutions and realized output bytes are observed on disk.
 
-The public grammar creates packages on disk, selects exact candidates in two-package directories, and preserves authored bytes when imported, forked, or refused.
+The public grammar creates extensions on disk, selects exact candidates in two-extension directories, and preserves authored bytes when imported, forked, or refused.
 
 The source populations include a file Registry and local native trees with unique and same-name skills, two uniquely named subagents, and one mixed local source holding a Pack, its member, a rule, and an acquired skill. These examples do not establish discovery or selection through remote Git or HTTP Registry providers, native ownership conflicts, invalid sibling packages, or an actual interactive terminal session, and the remaining installable types are covered by the shared policy's ordinary tests rather than by an example here. To close this gap, add distinct source-provider and interaction evidence when those selection conditions are allocated; keep unresolved selector policies explicit until decided.
 

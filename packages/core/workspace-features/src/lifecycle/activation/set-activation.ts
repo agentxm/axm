@@ -116,7 +116,7 @@ import {
   unresolvedPackRoutes,
   unresolvedPackRoutesText,
   acceptedCanonicalObservationOfKeptRoot,
-  desiredPackageKey,
+  desiredExtensionKey,
   desiredStateProblemsText,
   acceptedPackageConflict,
   capturedManifestFor,
@@ -764,7 +764,7 @@ const settlePack = <R>(
         recover: "Change the direct declaration or the Pack that requires a version outside it",
       });
     }
-    const identity = desiredPackageKey(packNode.identity);
+    const identity = desiredExtensionKey(packNode.identity);
     const contributesTo = (node: DesiredExtensionNode): boolean =>
       node.origins.some((origin) => origin.type === "pack" && origin.pack.fqn === identity);
     // The graph decides which members the change moves: enabling moves every

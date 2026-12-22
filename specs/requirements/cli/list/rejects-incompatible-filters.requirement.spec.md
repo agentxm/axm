@@ -40,4 +40,4 @@ Established as `cli/list/rejects-incompatible-filters`.
 
 Memory checks using example (per-change).
 
-The built CLI publishes and installs fixture packages in a file Registry, then observes combined lifecycle and agent filters, separate JSON metadata, an invalid combination, workspace purity, and ordinary listing after the Registry is removed.
+The built CLI publishes and installs fixture extensions in a file Registry, then observes combined lifecycle and agent filters, separate JSON metadata, an invalid combination, workspace purity, and ordinary listing after the Registry is removed.

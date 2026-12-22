@@ -56,7 +56,7 @@ import {
 import { HookDefinitionInvalid } from "../../errors.js";
 import { captureAgentOutputAuthority } from "@agentxm/workspace-kernel/projection";
 
-/** Hooks packages the request selected. */
+/** Hook extensions the request selected. */
 export interface HookInstallIntent {
   readonly configuration?: HookConfigurationValues;
   readonly refs: ReadonlyArray<ResolvedInstallRef<HookExtensionRef>>;

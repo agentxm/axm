@@ -128,7 +128,7 @@ export const acquiredPackageRelativePath = (
 ): Result.Result<string, SourceAddressInvalid> =>
   retainedPackageId(retainedPackageLocation(source, type, name));
 
-/** Render a portable display path for an acquired extension package. */
+/** Render a portable display path for an acquired extension. */
 export const acquiredExtensionDisplayPath = (
   root: string,
   source: Exclude<ExtensionPathSource, { readonly refType: "workspace" }>,

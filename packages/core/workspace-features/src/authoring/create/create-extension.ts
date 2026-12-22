@@ -347,7 +347,7 @@ const route = (
 export const createExtensionPlanName = (type: CreatableExtensionType): string =>
   `New ${route(type).subject}`;
 
-/** The canonical directory an authored package of this type occupies. */
+/** The canonical directory an authored extension of this type occupies. */
 const canonicalLocation = (
   path: Path.Path,
   layout: WorkspaceLayout,
@@ -450,7 +450,7 @@ const prepareCreateExtension: (
     return yield* new ScaffoldNameInvalid({ subject, name, maxLength: EXTENSION_NAME_MAX_LENGTH });
   }
 
-  // Authored packages live in a project workspace; the user scope holds
+  // Authored extensions live in a project workspace; the user scope holds
   // acquired content only.
   if (layout.scope !== "project") {
     return yield* new AuthoringScopeUnsupported({ subject, scope: layout.scope });

@@ -274,7 +274,7 @@ describe("Configuring installed hook extensions", () => {
       .pipe(Effect.provide(NodeServices.layer));
   });
 
-  it.effect("refuses an undeclared package with the same name", () => {
+  it.effect("refuses an undeclared extension with the same name", () => {
     const world = makeConfigurationFixture({
       settings: { owner: "@acme", agents: [] },
       files: { "hooks/audit/hook.json": manifest, "hooks/audit/src/hook.sh": "exit 0\n" },

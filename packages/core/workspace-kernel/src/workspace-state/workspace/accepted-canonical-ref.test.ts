@@ -143,7 +143,7 @@ describe("accepted canonical source transitions", () => {
   );
 });
 
-/** A project owned by `@acme` holding one authored package of `type`, and its services. */
+/** A project owned by `@acme` holding one authored extension of `type`, and its services. */
 const authoredProject = (type: "skill" | "rule", name: string) =>
   Effect.gen(function* () {
     const root = nodeFs.mkdtempSync(nodePath.join(nodeOs.tmpdir(), "axm-accepted-authored-"));
@@ -182,8 +182,8 @@ const nodePlatform = Layer.mergeAll(WorkspaceFileWriteLocksLive, NativeEntryRemo
   Layer.provideMerge(NodeServices.layer),
 );
 
-describe("usable accepted canonical of an authored package", () => {
-  it.effect("resolves the ref the package resolves to on its own", () =>
+describe("usable accepted canonical of an authored extension", () => {
+  it.effect("resolves the ref the extension resolves to on its own", () =>
     Effect.gen(function* () {
       const { args, state } = yield* authoredProject("skill", "review");
 

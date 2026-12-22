@@ -21,4 +21,4 @@ inspect each affected surface. For a settled operation, verify the promised no-o
 **Example.** Remove one of two installed Packs that share a Skill. Verify the removed Pack's
 exclusive members follow its removal semantics, the other Pack's Skill remains installed
 and usable, and the reported changes agree. This catches an implementation that calculates
-the right package count while leaving the wrong link on disk.
+the right extension count while leaving the wrong link on disk.

@@ -37,7 +37,7 @@ import {
   type OperationRefused,
 } from "@agentxm/workspace-kernel/operations";
 
-/** One hooks-package removal. */
+/** One Hook removal. */
 export interface HookUninstallIntent {
   readonly targets: ReadonlyArray<HookExtensionTarget>;
 }
@@ -89,7 +89,7 @@ export const parseHookUninstallRequest: (
     );
   });
 
-/** The closures a settled hooks-package removal becomes. */
+/** The closures a settled Hook removal becomes. */
 export const planHookUninstall: (
   intent: HookUninstallIntent,
 ) => Effect.Effect<

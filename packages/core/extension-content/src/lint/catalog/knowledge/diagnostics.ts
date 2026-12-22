@@ -36,7 +36,7 @@ const makeDiagnosticRule = (
   const ruleId = `knowledge/${definition.code}`;
   return {
     id: ruleId,
-    description: `Knowledge packages satisfy the ${definition.code} diagnostic invariant, ${ruleSetClause(definition.code)}.`,
+    description: `Knowledge bundles satisfy the ${definition.code} diagnostic invariant, ${ruleSetClause(definition.code)}.`,
     kind: "advisory",
     severity: definition.severity,
     check: (context) => {

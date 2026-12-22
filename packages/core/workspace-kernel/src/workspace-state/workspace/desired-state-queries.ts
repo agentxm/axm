@@ -24,7 +24,7 @@ import type {
 const desiredStateHash = makeSelectedSourceHash("axm.hash.desired-state");
 
 /**
- * All local subjects of a qualified package. A caller selecting one local
+ * All local subjects of a qualified extension. A caller selecting one local
  * declaration must reject ambiguity. A source-wide operation can instead
  * select all aliases with a common authority.
  */

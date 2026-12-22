@@ -91,14 +91,14 @@ it.effect.each(["corrupt", "bad-refetch"])(
         name: extensionName("recover"),
         exact: { version: exactVersion("1.0.0"), integrity, publisherBindingId: "publisher" },
       };
-      expect(Result.isFailure(yield* Effect.result(client.getExtensionPackage(selection)))).toBe(
+      expect(Result.isFailure(yield* Effect.result(client.getExtensionArchive(selection)))).toBe(
         true,
       );
       expect(requests).toEqual(["POST /v1/resolutions"]);
       // Refusal precedes cache access; it neither consumes nor repairs bytes.
       expect(yield* fs.exists(damagedPath)).toBe(true);
       allowed = true;
-      const result = yield* Effect.result(client.getExtensionPackage(selection));
+      const result = yield* Effect.result(client.getExtensionArchive(selection));
       if (scenario === "bad-refetch") {
         expect(result).toMatchObject({ _tag: "Failure", failure: { category: "validation" } });
         expect(Option.isNone(yield* cache.read(integrity))).toBe(true);

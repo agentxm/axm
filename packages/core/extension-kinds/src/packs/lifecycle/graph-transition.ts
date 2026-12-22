@@ -16,7 +16,7 @@ import {
   desiredStateProblemsText,
   type DesiredExtensionNode,
   type DesiredStateProblem,
-  desiredPackageKey,
+  desiredExtensionKey,
 } from "@agentxm/workspace-kernel/workspace-state";
 
 import { installRefused, type OperationRefused } from "@agentxm/workspace-kernel/operations";
@@ -108,7 +108,7 @@ export const validatePackGraphPostcondition = (args: {
       );
       if (
         node === undefined ||
-        desiredPackageKey(node.identity) !== expected.identity ||
+        desiredExtensionKey(node.identity) !== expected.identity ||
         (expected.enabled !== undefined && node.enabled !== expected.enabled)
       ) {
         const expectedPredicate = [
@@ -120,7 +120,7 @@ export const validatePackGraphPostcondition = (args: {
         const observedPredicate =
           node === undefined
             ? "absent"
-            : `identity ${desiredPackageKey(node.identity)}, activation ${node.enabled ? "enabled" : "disabled"}`;
+            : `identity ${desiredExtensionKey(node.identity)}, activation ${node.enabled ? "enabled" : "disabled"}`;
         return yield* installRefused({
           category: "internal",
           detail: `Pack graph closure ${expected.identity} failed its desired-state predicate: expected ${expectedPredicate}; observed ${observedPredicate}`,

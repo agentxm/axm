@@ -211,7 +211,7 @@ export const expectResolved = (
 // Package fixtures
 // -----------------------------------------------------------------------------
 
-/** A workspace-authored rule package under its authored directory, with `body` as its guidance. */
+/** A workspace-authored rule under its authored directory, with `body` as its guidance. */
 export const writeAuthoredRule = (root: string, name: string, body: string): void => {
   writeMinimalPackage(nodePath.join(root, DEFAULT_AUTHORED_DIRECTORIES.rule, name), "rule", {
     name,

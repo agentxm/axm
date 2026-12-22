@@ -18,10 +18,10 @@ export const SubagentSourcePathSchema = Schema.String.check(
   description: "Package-relative regular file path; traversal and host paths are forbidden.",
 });
 
-/** Native names are file stems and need not equal the package identity. */
+/** Native names are file stems and need not equal the extension identity. */
 export const SubagentNativeNameSchema = Schema.String.check(
   Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9_-]*$/u),
-).annotate({ description: "Native agent name, independent of the AXM package name." });
+).annotate({ description: "Native agent name, independent of the AXM extension name." });
 
 const safeConfigurationKey = Schema.String.check(
   Schema.isPattern(
@@ -128,7 +128,7 @@ export const SubagentManifestSchema = Schema.Struct({
     identifier: "SubagentManifest",
     title: "Subagent Manifest",
     description:
-      "One subagent package with portable instructions, explicit per-agent customization, or complete native implementations.",
+      "One subagent extension with portable instructions, explicit per-agent customization, or complete native implementations.",
   });
 
 /**

@@ -257,7 +257,7 @@ export const ViewExtension = {
     const document = toDocument(index.value, index.value.visibility ?? "public");
     const latest = index.value.versions[0];
     if (index.value.type === "hook" && latest !== undefined && Option.isNone(request.field)) {
-      const { archive } = yield* client.getExtensionPackage({
+      const { archive } = yield* client.getExtensionArchive({
         owner: index.value.owner,
         type: "hook",
         name: index.value.name,

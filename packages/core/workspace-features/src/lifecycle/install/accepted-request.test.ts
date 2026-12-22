@@ -1,5 +1,5 @@
 /**
- * A repeat install naming several packages from one source restores each
+ * A repeat install naming several extensions from one source restores each
  * accepted package whose canonical tree is missing. Packages accepted from one
  * digest-pinned HTTP artifact share its retrieval within one request, yet each
  * still checks its own accepted digest.

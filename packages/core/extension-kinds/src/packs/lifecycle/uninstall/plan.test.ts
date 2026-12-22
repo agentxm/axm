@@ -15,7 +15,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 
 import {
-  desiredPackageKey,
+  desiredExtensionKey,
   UNCONSTRAINED_DESIRED_NODE,
   type DesiredExtensionNode,
   type DesiredNodeIdentity,
@@ -36,10 +36,10 @@ const packNode = (identity: DesiredNodeIdentity): DesiredExtensionNode => ({
   type: "pack",
   name: "toolkit",
   identity,
-  source: desiredPackageKey(identity),
+  source: desiredExtensionKey(identity),
   enabled: true,
   constraint: UNCONSTRAINED_DESIRED_NODE,
-  origins: [{ type: "settings", source: desiredPackageKey(identity), enabled: true }],
+  origins: [{ type: "settings", source: desiredExtensionKey(identity), enabled: true }],
 });
 
 describe("pack uninstall target precondition", () => {

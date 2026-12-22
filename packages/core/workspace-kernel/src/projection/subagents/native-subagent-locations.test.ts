@@ -184,7 +184,7 @@ describe("Native Subagent location contracts", () => {
   );
 
   it.effect(
-    "preserves complete native bytes and native names independently of the package name",
+    "preserves complete native bytes and native names independently of the extension name",
     () =>
       Effect.gen(function* () {
         const native =

@@ -48,7 +48,7 @@ import type { PublishableType } from "./publishable-types.js";
 import type { PublishRequest } from "./publish/model.js";
 import { manifestFilenameForType } from "@agentxm/extension-model/unstable/extensions/common";
 
-/** The owner handle every authored fixture package declares. */
+/** The owner handle every authored fixture extension declares. */
 const FIXTURE_OWNER = "@acme";
 
 export interface PublishTarget {
@@ -201,14 +201,14 @@ const contentFiles = (
 };
 
 /**
- * Writes one workspace-authored package of `type` under its authored
+ * Writes one workspace-authored extension of `type` under its authored
  * directory, laid out exactly as its `new` command leaves it: the manifest at
  * the package root and, for every type whose content is a document rather than
  * the manifest itself, the body under `src/`. Returns the package directory.
  *
  * Pair it with a settings entry — `{ [SETTINGS_ENTRY_KEYS[type]]: { [name]:
  * "workspace" } }`, the key table coming from the kernel's workspace state —
- * so the workspace declares authorship of the package and publish selection
+ * so the workspace declares authorship of the extension and publish selection
  * can reach it.
  */
 export const writeAuthoredExtension = (

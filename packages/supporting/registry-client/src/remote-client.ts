@@ -84,8 +84,8 @@ import type {
   ExactExtensionVersion,
   GetExactExtensionVersionArgs,
   GetExtensionIndexArgs,
-  GetExtensionPackageArgs,
-  GetExtensionPackageResponse,
+  GetExtensionArchiveArgs,
+  GetExtensionArchiveResponse,
   GetExtensionVisibilityArgs,
   GetExtensionsByOwnerArgs,
   GetExtensionsByOwnerResponse,
@@ -341,7 +341,7 @@ const contentLength = (response: HttpClientResponse.HttpClientResponse): number 
 const downloadArchive = Effect.fnUntraced(function* (
   http: HttpClient.HttpClient.With<HttpClientError.HttpClientError, Scope.Scope>,
   path: string,
-  onProgress: GetExtensionPackageArgs["onProgress"],
+  onProgress: GetExtensionArchiveArgs["onProgress"],
 ): Effect.fn.Return<
   Uint8Array,
   HttpClientError.HttpClientError | RegistryOperationFailed,
@@ -872,7 +872,7 @@ export const createRemoteRegistryClient = (
   };
 
   // ---------------------------------------------------------------------------
-  // getExtensionPackage
+  // getExtensionArchive
   // ---------------------------------------------------------------------------
   const validateExtensionAccessBatch: RegistryClient["validateExtensionAccessBatch"] =
     Effect.fnUntraced(function* (args) {
@@ -924,20 +924,20 @@ export const createRemoteRegistryClient = (
       return results;
     });
 
-  const getExtensionPackage = Effect.fnUntraced(function* (
-    args: GetExtensionPackageArgs,
-  ): Effect.fn.Return<GetExtensionPackageResponse, RegistryClientFailure> {
+  const getExtensionArchive = Effect.fnUntraced(function* (
+    args: GetExtensionArchiveArgs,
+  ): Effect.fn.Return<GetExtensionArchiveResponse, RegistryClientFailure> {
     const selected = yield* Effect.gen(function* () {
       if (args.exact !== undefined) return args.exact;
       const indexResult = yield* executeRemoteRequest(
         client.ExtensionsGet(args.owner, toExtensionTypePlural(args.type), args.name, undefined),
         {
-          operation: "get package index",
+          operation: "get extension index",
           purpose: "index",
           method: "GET",
           path: `/v1/extensions/${args.owner}/${toExtensionTypePlural(args.type)}/${args.name}`,
           replaySafety: safe,
-          mapError: mapPackageFetchError,
+          mapError: mapIndexFetchError,
         },
       );
 
@@ -945,7 +945,7 @@ export const createRemoteRegistryClient = (
         return yield* new RegistryRequestFailed({
           reason: "response-decode",
           category: "internal",
-          detail: "Remote Registry returned a package index without a body",
+          detail: "Remote Registry returned an extension index without a body",
         });
       }
 
@@ -956,7 +956,7 @@ export const createRemoteRegistryClient = (
       if (Option.isNone(entry)) {
         return yield* new RegistryOperationFailed({
           category: "not_found",
-          detail: "Requested package version is not available in remote index",
+          detail: "Requested extension version is not available in remote index",
         });
       }
       return {
@@ -983,7 +983,7 @@ export const createRemoteRegistryClient = (
     const fetchArchive = executeRemoteRequest(
       downloadArchive(archiveHttpClient, archivePath, args.onProgress),
       {
-        operation: "download package archive",
+        operation: "download extension archive",
         purpose: "download",
         method: "GET",
         path: archivePath,
@@ -1027,7 +1027,7 @@ export const createRemoteRegistryClient = (
     return {
       ...delivery,
       ...(warnings.length === 0 ? {} : { warnings }),
-    } satisfies GetExtensionPackageResponse;
+    } satisfies GetExtensionArchiveResponse;
   });
 
   const withAccessibleContent = makeAccessibleContent(
@@ -1037,43 +1037,43 @@ export const createRemoteRegistryClient = (
   );
 
   /**
-   * Map errors from the index fetch step of getExtensionPackage.
+   * Map errors from the index fetch step of getExtensionArchive.
    */
-  const mapPackageFetchError = (e: unknown, nowMillis?: number): RegistryClientFailure => {
+  const mapIndexFetchError = (e: unknown, nowMillis?: number): RegistryClientFailure => {
     const mapped = mapFailure(
       e,
       {
-        networkDetail: "Failed to connect to remote registry package endpoint",
-        incompatibleDetail: "Remote package index response does not match expected schema",
-        fallbackDetail: "Remote package index request failed",
+        networkDetail: "Failed to connect to remote registry extension endpoint",
+        incompatibleDetail: "Remote extension index response does not match expected schema",
+        fallbackDetail: "Remote extension index request failed",
       },
       nowMillis,
     );
     return mapped.metadata?.response?.status === 404
       ? withRegistrySemantics(mapped, {
           category: "not_found",
-          detail: "Remote package index was not found",
+          detail: "Remote extension index was not found",
         })
       : mapped;
   };
 
   /**
-   * Map errors from the archive download step of getExtensionPackage.
+   * Map errors from the archive download step of getExtensionArchive.
    */
   const mapArchiveFetchError = (e: unknown, nowMillis?: number): RegistryClientFailure => {
     const mapped = mapFailure(
       e,
       {
-        networkDetail: "Failed to connect to remote registry package archive endpoint",
-        incompatibleDetail: "Failed to read remote package archive response",
-        fallbackDetail: "Remote package archive request failed",
+        networkDetail: "Failed to connect to remote registry extension archive endpoint",
+        incompatibleDetail: "Failed to read remote extension archive response",
+        fallbackDetail: "Remote extension archive request failed",
       },
       nowMillis,
     );
     return mapped.metadata?.response?.status === 404
       ? withRegistrySemantics(mapped, {
           category: "not_found",
-          detail: "Remote package archive was not found",
+          detail: "Remote extension archive was not found",
         })
       : mapped;
   };
@@ -1475,7 +1475,7 @@ export const createRemoteRegistryClient = (
     getExactExtensionVersion,
     getExtensionsByScope,
     ownerExists,
-    getExtensionPackage,
+    getExtensionArchive,
     publishExtension,
     previewExtensionPublishes,
     getExtensionVisibility,

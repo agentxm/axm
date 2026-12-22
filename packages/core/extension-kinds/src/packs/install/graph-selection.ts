@@ -36,7 +36,7 @@ import {
   SettingsReader,
   WorkspaceLocation,
   desiredIdentityOfRef,
-  desiredPackageKey,
+  desiredExtensionKey,
   effectiveDesiredConstraint,
   formatDesiredSourceAuthority,
   observeDesiredUsableCanonical,
@@ -653,7 +653,7 @@ const selectWithinAuthority = Effect.fnUntraced(function* (
         authority: {
           source: "desired-state-graph",
           identity:
-            member === undefined ? mismatch.dependencyTarget : desiredPackageKey(member.identity),
+            member === undefined ? mismatch.dependencyTarget : desiredExtensionKey(member.identity),
           locator: member?.source ?? mismatch.dependencyTarget,
           constraints:
             effective === undefined || Result.isFailure(effective)

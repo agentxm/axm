@@ -27,7 +27,7 @@ afterAll(() => {
 
 /**
  * A workspace whose only mutation carries a confirmable risk: replacing an
- * authored package with a local source. It is the one plan that opens the
+ * authored extension with a local source. It is the one plan that opens the
  * review gate, and nothing in it needs a registry.
  */
 const gateWorkspace = () => {

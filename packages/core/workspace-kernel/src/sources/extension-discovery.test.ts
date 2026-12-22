@@ -7,18 +7,18 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
 import { decodeHandleSync } from "@agentxm/extension-model/unstable/extensions";
-import { discoverExtensionPackages } from "./package-discovery.js";
+import { discoverExtensions } from "./extension-discovery.js";
 
 const writeManifest = (dir: string, fileName: string, manifest: unknown) => {
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, fileName), `${JSON.stringify(manifest, null, 2)}\n`);
 };
 
-describe("discoverExtensionPackages", () => {
+describe("discoverExtensions", () => {
   let tempDir: string;
 
   beforeEach(() => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "axm-package-discovery-"));
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "axm-extension-discovery-"));
   });
 
   afterEach(() => {
@@ -40,7 +40,7 @@ describe("discoverExtensionPackages", () => {
         version: "1.0.0",
       });
 
-      const discovered = yield* discoverExtensionPackages(tempDir, {
+      const discovered = yield* discoverExtensions(tempDir, {
         names: ["review"],
         owner: Option.some(decodeHandleSync("@acme")),
         type: "skill",
@@ -67,7 +67,7 @@ describe("discoverExtensionPackages", () => {
         version: "1.0.0",
       });
 
-      const discovered = yield* discoverExtensionPackages(tempDir, {
+      const discovered = yield* discoverExtensions(tempDir, {
         names: [],
         owner: Option.none(),
         type: "*",
@@ -94,7 +94,7 @@ describe("discoverExtensionPackages", () => {
       }
 
       const error = yield* Effect.flip(
-        discoverExtensionPackages(tempDir, {
+        discoverExtensions(tempDir, {
           names: [],
           owner: Option.none(),
           type: "*",

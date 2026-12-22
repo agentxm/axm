@@ -9,7 +9,7 @@ source: "../../specs/requirements/cli/subagents/new/scaffolds-for-every-configur
 
 ## Statement
 
-When a subagent is created, AXM shall create its manifest, portable instructions, and enabled settings entry together, shall render it for every configured agent that can represent it, and shall report the same package and declaration targets in preview and apply. If configured agents exist and none can materialize the package, creation shall refuse before changing workspace state.
+When a subagent is created, AXM shall create its manifest, portable instructions, and enabled settings entry together, shall render it for every configured agent that can represent it, and shall report the same package and declaration targets in preview and apply. If configured agents exist and none can materialize the subagent, creation shall refuse before changing workspace state.
 
 ## Applies to
 

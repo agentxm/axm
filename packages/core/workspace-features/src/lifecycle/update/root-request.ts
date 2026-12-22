@@ -4,7 +4,7 @@
  * Root update names one extension by its Registry identity and nothing else.
  * A path, URL, or Git source names a package whose identity the workspace
  * cannot compare against what it already accepted, and a Library is a curated
- * collection rather than an installed package, so both are refused here with
+ * collection rather than an installed extension, so both are refused here with
  * the per-type route that does accept them. The refusal carries its own
  * how-to-fix sentence: what a person should type instead depends on what they
  * typed, and only this grammar knows that.

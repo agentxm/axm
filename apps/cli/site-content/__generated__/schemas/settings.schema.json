@@ -161,7 +161,7 @@
       "required": ["name", "type", "location"],
       "additionalProperties": false,
       "title": "Source Host Config",
-      "description": "A named package registry source. Git clone URLs need no configuration."
+      "description": "A named extension registry source. Git clone URLs need no configuration."
     },
     "SkillEntry": {
       "anyOf": [

@@ -2,7 +2,7 @@
  * Changing the version an authored manifest declares.
  *
  * A version is one field of one manifest the workspace authors, so this use
- * case decides three things: that the named package really is authored here,
+ * case decides three things: that the named extension really is authored here,
  * what the next version is, and that nothing else in the manifest moves. The
  * write runs inside the workspace transaction like every other authoring
  * change, so an interrupted or failed bump restores the manifest rather than
@@ -100,7 +100,7 @@ export type AuthoredVersionChange =
   | { readonly _tag: "Exact"; readonly version: string };
 
 interface ChangeAuthoredVersionRequest {
-  /** Owner-qualified identity of the authored package, as the person typed it. */
+  /** Owner-qualified identity of the authored extension, as the person typed it. */
   readonly fqn: string;
   readonly change: AuthoredVersionChange;
 }
@@ -300,8 +300,8 @@ const prepareChangeAuthoredVersion: (
   const fqn = formatFqn(parsed);
   const subject = extensionTypeSentenceLabels[parsed.type];
 
-  // Only a package this workspace declares as its own may have its manifest
-  // version changed; an acquired package's version is the publisher's.
+  // Only an extension this workspace declares as its own may have its manifest
+  // version changed; an acquired extension's version is the publisher's.
   const declaration = authoredDeclaration({ settings, settingsWriter }, parsed.type, parsed.name);
   const configuredSource = yield* declaration.read.pipe(Effect.map((current) => current.source));
   if (Option.isNone(configuredSource) || !isWorkspaceSourceLocator(configuredSource.value)) {
@@ -321,7 +321,7 @@ const prepareChangeAuthoredVersion: (
   const createCommand = `axm ${extensionTypeToPlural[parsed.type]} new`;
   const readCurrentManifest = readManifest({ absolutePath, manifestPath, createCommand });
 
-  // Whether the authored manifest is this workspace's package is the canonical
+  // Whether the authored manifest is this workspace's extension is the canonical
   // observation's judgment, made once for every command that asks. The
   // manifest text it read is the text the version is settled from.
   const capture = yield* acceptedCanonicalObservationCapturing({
@@ -333,7 +333,7 @@ const prepareChangeAuthoredVersion: (
     // observation's own failure.
     yield* readCurrentManifest;
     return yield* new VersionTargetInvalid({
-      detail: `Unable to observe the authored package for ${fqn}`,
+      detail: `Unable to observe the authored extension for ${fqn}`,
     });
   }
   const { observed } = capture.success;

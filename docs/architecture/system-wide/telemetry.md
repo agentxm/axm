@@ -206,7 +206,7 @@ The telemetry adapter permits production Registry skills only with current
 public metadata, and GitHub skills only after a fixed-origin unauthenticated
 public-visibility check. Unknown and unsupported sources are omitted. Git identity
 uses the canonical repository URL and actual repository-relative skill directory;
-Registry identity uses the endpoint, immutable publisher binding, type, and package
+Registry identity uses the endpoint, immutable publisher binding, type, and extension
 name. Revision is separate from identity. Transport credentials, local paths,
 aliases, and authored content never enter these coordinates. Visibility probes and
 caller detection share the reporter's single shutdown budget.

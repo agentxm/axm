@@ -13,7 +13,7 @@ import * as Schema from "effect/Schema";
 
 /**
  * No owner is configured for the selected workspace and none was named, so
- * the package has no authorship to carry. `candidates` are the owners the
+ * the extension has no authorship to carry. `candidates` are the owners the
  * person could plausibly have meant, most local first; it may be empty.
  */
 export class AuthoringOwnerRequired extends Schema.TaggedError<AuthoringOwnerRequired>()(
@@ -41,7 +41,7 @@ export class AuthoringOwnerMismatch extends Schema.TaggedError<AuthoringOwnerMis
   },
 ) {}
 
-/** The requested name is not a name an authored package can carry. */
+/** The requested name is not a name an authored extension can carry. */
 export class ScaffoldNameInvalid extends Schema.TaggedError<ScaffoldNameInvalid>()(
   "ScaffoldNameInvalid",
   {
@@ -54,7 +54,7 @@ export class ScaffoldNameInvalid extends Schema.TaggedError<ScaffoldNameInvalid>
 
 /**
  * Authoring was requested in a workspace scope that does not hold authored
- * packages. Only the project workspace does.
+ * extensions. Only the project workspace does.
  */
 export class AuthoringScopeUnsupported extends Schema.TaggedError<AuthoringScopeUnsupported>()(
   "AuthoringScopeUnsupported",

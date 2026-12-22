@@ -232,7 +232,7 @@ const resultColumns: ReadonlyArray<LedgerColumn> = [
 
 /**
  * One row per file the workspace now occupies; a file an agent reads names
- * that agent. A versioned package, such as the bundled skill, is named by its
+ * that agent. A versioned extension, such as the bundled skill, is named by its
  * identity and version rather than its long path, so the name column stays
  * within the record's key lane.
  */

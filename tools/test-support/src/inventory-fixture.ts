@@ -1,10 +1,10 @@
-/** The fixed thirty-package workspace used by inventory latency and paired output measurements. */
+/** The fixed thirty-extension workspace used by inventory latency and paired output measurements. */
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 
 /**
- * Write a thirty-package inventory workspace into a disposable directory. Requires FileSystem
+ * Write a thirty-extension inventory workspace into a disposable directory. Requires FileSystem
  * and Path. Existing fixture files are replaced and filesystem failures propagate.
  *
  * @example

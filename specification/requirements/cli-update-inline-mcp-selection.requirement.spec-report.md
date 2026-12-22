@@ -1,11 +1,11 @@
 ---
 generated_by: dotspec
 type: requirement-spec-report
-source: "../../specs/requirements/cli/update/inline-mcp-selection.requirement.spec.md#inline-mcp-connections-stay-outside-package-updates"
+source: "../../specs/requirements/cli/update/inline-mcp-selection.requirement.spec.md#inline-mcp-connections-stay-outside-extension-updates"
 ---
 [AXM](<../axm.system.spec-report.md>) › [Requirements](<../axm.system.spec-report.md#requirements>)
 
-# Inline MCP connections stay outside package updates
+# Inline MCP connections stay outside extension updates
 
 ## Statement
 
@@ -45,4 +45,4 @@ The root and typed handlers run over temporary native workspaces with captured h
 
 ---
 
-[View source](<../../specs/requirements/cli/update/inline-mcp-selection.requirement.spec.md#inline-mcp-connections-stay-outside-package-updates>)
+[View source](<../../specs/requirements/cli/update/inline-mcp-selection.requirement.spec.md#inline-mcp-connections-stay-outside-extension-updates>)

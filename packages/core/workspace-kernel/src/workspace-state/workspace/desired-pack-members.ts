@@ -13,7 +13,7 @@
 import { decodeExtensionNameSync } from "@agentxm/extension-model/unstable/extensions/common";
 import type { InstallableExtensionType } from "@agentxm/extension-model/unstable/extensions/installable-types";
 import type { DesiredExtensionNode, DesiredStateGraph } from "./desired-state-graph.js";
-import { desiredPackageKey } from "./desired-identity.js";
+import { desiredExtensionKey } from "./desired-identity.js";
 import type { PackMemberBinding } from "../observed/extensions/projection.js";
 import type { PackMembershipRef, Scope } from "../observed/types.js";
 
@@ -26,7 +26,7 @@ const supplyingPack = (
   if (origin === undefined || origin.type !== "pack") return undefined;
   const pack = graph.nodes.find(
     (candidate) =>
-      candidate.type === "pack" && desiredPackageKey(candidate.identity) === origin.pack.fqn,
+      candidate.type === "pack" && desiredExtensionKey(candidate.identity) === origin.pack.fqn,
   );
   return pack === undefined
     ? undefined

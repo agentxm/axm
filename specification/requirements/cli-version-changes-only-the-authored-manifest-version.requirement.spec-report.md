@@ -9,7 +9,7 @@ source: "../../specs/requirements/cli/version/changes-only-the-authored-manifest
 
 ## Statement
 
-When a person requests a supported version change for a workspace-authored extension, AXM shall update only that package manifest version to the requested semantic version, preserve other manifest fields and files, and leave bytes unchanged when the requested version is already current.
+When a person requests a supported version change for a workspace-authored extension, AXM shall update only that extension's manifest version to the requested semantic version, preserve other manifest fields and files, and leave bytes unchanged when the requested version is already current.
 
 ## Applies to
 

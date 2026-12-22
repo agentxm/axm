@@ -48,7 +48,7 @@ interface ReadManifestOptions {
   readonly receiveBytes?: (bytes: Uint8Array) => void;
 }
 
-/** The manifest a package of `T` declares. */
+/** The manifest an extension of `T` declares. */
 type ManifestOfType<T extends ExtensionType> = Extract<ExtensionManifest, { readonly type: T }>;
 
 interface ReadManifestResult<T extends ExtensionType> {

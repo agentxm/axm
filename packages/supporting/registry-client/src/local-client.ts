@@ -25,7 +25,7 @@ import { VerifiedArchive } from "./verified-archive.js";
 import type {
   AccessibleContent,
   RegistryClient,
-  GetExtensionPackageArgs,
+  GetExtensionArchiveArgs,
   GetExtensionsByOwnerArgs,
   GetExtensionIndexArgs,
   GetExactExtensionVersionArgs,
@@ -114,9 +114,7 @@ const registryPublishRejected = (args: {
   new RegistryOperationFailed({
     category: "validation",
     detail: args.message,
-    suggestions: args.suggestions ?? [
-      { description: "Check the extension package and try again." },
-    ],
+    suggestions: args.suggestions ?? [{ description: "Check the extension and try again." }],
     ...(args.cause === undefined ? {} : { cause: args.cause }),
   });
 
@@ -624,7 +622,7 @@ export const createLocalRegistryClient = (
     };
   });
 
-  const client: Omit<RegistryClient, "withAccessibleContent" | "getExtensionPackage"> = {
+  const client: Omit<RegistryClient, "withAccessibleContent" | "getExtensionArchive"> = {
     previewExtensionPublishes: Effect.fnUntraced(function* (args: PreviewExtensionPublishesArgs) {
       const publication = yield* Effect.try({
         try: () => preparePublicationSet(args.candidates),
@@ -1199,7 +1197,7 @@ export const createLocalRegistryClient = (
     ...client,
     withAccessibleContent: (items, use) =>
       openContent(items, use).pipe(Effect.withSpan("LocalRegistry.withAccessibleContent")),
-    getExtensionPackage: Effect.fnUntraced(function* (args: GetExtensionPackageArgs) {
+    getExtensionArchive: Effect.fnUntraced(function* (args: GetExtensionArchiveArgs) {
       if (args.exact !== undefined) return yield* readSingle(args);
       const index = yield* client.getExtensionIndex(args);
       if (Option.isNone(index))

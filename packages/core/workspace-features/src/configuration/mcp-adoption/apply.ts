@@ -2,7 +2,7 @@ import { inspectDesiredMcpServer } from "@agentxm/workspace-kernel/projection";
 /**
  * Inline MCP adoption policy: discover import sources from configured agents'
  * native MCP configs, preserve imported native meaning without ownership stamps,
- * remove entries converted into managed packages, and apply an inline import
+ * remove entries converted into managed extensions, and apply an inline import
  * as one validated workspace transaction. Prompting, planning, and rendering
  * stay with the application.
  *

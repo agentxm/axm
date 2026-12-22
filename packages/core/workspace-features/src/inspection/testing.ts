@@ -520,12 +520,12 @@ export const AUTHORING_TYPES = [
 
 export type AuthoringType = (typeof AUTHORING_TYPES)[number];
 
-/** Workspace-relative manifest path of an authored package of this type. */
+/** Workspace-relative manifest path of an authored extension of this type. */
 export const authoredManifestPath = (type: AuthoringType, name: string): string =>
   `${DEFAULT_AUTHORED_DIRECTORIES[type]}/${name}/${manifestFilenameForType(type)}`;
 
 /**
- * One workspace-authored extension package, laid out exactly as its `new`
+ * One workspace-authored extension, laid out exactly as its `new`
  * command leaves it: the manifest at the package root, and — for every type
  * whose content is a document rather than the manifest itself — the body under
  * `src/`. The read model discovers an authored package by that layout, so a

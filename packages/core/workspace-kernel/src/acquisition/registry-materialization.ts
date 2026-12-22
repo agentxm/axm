@@ -20,7 +20,7 @@ import {
   RegistryClientFactory,
   VerifiedArchive,
   withBufferedArchiveBudget,
-  type GetExtensionPackageArgs,
+  type GetExtensionArchiveArgs,
   type RegistryClientFailure,
 } from "@agentxm/registry-client";
 import type {
@@ -186,7 +186,7 @@ export const materializeRegistryPackageWithTreeIntegrity = Effect.fnUntraced(fun
       // tens of events per archive, attributed to the unit that is running and
       // to the attempt the request policy is on.
       const reportProgress = yield* makeThrottledUnitProgress({ unit: "bytes" });
-      const packageArgs: GetExtensionPackageArgs = Option.match(args.integrity, {
+      const archiveArgs: GetExtensionArchiveArgs = Option.match(args.integrity, {
         onNone: () => ({
           owner: args.owner,
           type: args.type,
@@ -209,7 +209,7 @@ export const materializeRegistryPackageWithTreeIntegrity = Effect.fnUntraced(fun
           onProgress: (progress) => reportProgress(progress.done, progress.total, progress.attempt),
         }),
       });
-      const { archive, verified, warnings } = yield* client.getExtensionPackage(packageArgs);
+      const { archive, verified, warnings } = yield* client.getExtensionArchive(archiveArgs);
       const distinctWarnings = [
         ...new Set([...(args.lifecycleWarnings ?? []), ...(warnings ?? [])]),
       ];

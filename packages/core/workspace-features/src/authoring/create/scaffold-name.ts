@@ -1,5 +1,5 @@
 /**
- * The owner vocabulary every authored package is created under.
+ * The owner vocabulary every authored extension is created under.
  *
  * Names follow the canonical extension name grammar, which `CreateExtension`
  * checks against `ExtensionNameSchema`; owners normalize to the canonical

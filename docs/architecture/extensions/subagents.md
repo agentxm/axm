@@ -14,7 +14,7 @@ subagent surface of each configured agent.
 
 ## Responsibilities
 
-AXM preserves one package identity with an optional portable instruction core
+AXM preserves one extension identity with an optional portable instruction core
 and explicit runtime implementations. Selection is deterministic: a declared
 customized or native implementation takes precedence for its runtime; otherwise
 a compatible adapter can render the core. Unsupported targets are reported
@@ -30,7 +30,7 @@ copying resource trees into native agent directories.
 
 ## State and realization
 
-The package manifest owns package identity and explicit implementation
+The extension manifest owns extension identity and explicit implementation
 selection. A core owns shared instructions and may declare a distinct native
 role name. A customized implementation applies only its declared native
 configuration and instruction change. A complete native implementation owns its
@@ -58,8 +58,8 @@ loader takes the prompt from that body. Selected resource contents participate
 in generation. A staged preview reads candidate resources while binding paths
 to their eventual retained location. Unsupported reference semantics remain
 explicit rather than rewriting arbitrary strings that resemble paths.
-Invalid bound resources refuse package projection before writing or retiring
-native files, even when another configured runtime can render the package.
+Invalid bound resources refuse the extension's projection before writing or retiring
+native files, even when another configured runtime can render the extension.
 
 ## Ownership and coexistence
 
@@ -69,7 +69,7 @@ syntax alone does not establish a supported writer: placement, a declared
 native path, and safe withdrawal must all be available.
 
 A projected profile carries no banner or other AXM text. AXM may rewrite a
-profile only at the planned native path of a declared package; an existing
+profile only at the planned native path of a declared extension; an existing
 file there that AXM never recorded is recorded when identical and otherwise
 blocks unless `--replace-unrecorded` is given. AXM removes a profile only while
 its bytes match what it last wrote or would write, unless `--discard-modified`
@@ -82,7 +82,7 @@ consumer; incompatible claims fail before mutation.
 ## Invariants
 
 - An invalid explicit implementation fails validation rather than selecting the core.
-- Native identity is independent of package identity.
+- Native identity is independent of extension identity.
 - No universal native model, tool, permission, or security defaults are inferred.
 - Import preserves native source bytes and fills only an empty authored runtime slot.
 - Unowned native profiles are preserved; collisions block the affected mutation.

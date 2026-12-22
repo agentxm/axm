@@ -39,4 +39,4 @@ Platform checks using example (per-change).
 
 Production lifecycle and settlement services read and mutate a native temporary workspace; persisted desired state, package content and projections are observed on disk.
 
-The public grammar creates packages on disk, selects exact candidates in two-package directories, and preserves authored bytes when imported, forked, or refused.
+The public grammar creates extensions on disk, selects exact candidates in two-extension directories, and preserves authored bytes when imported, forked, or refused.

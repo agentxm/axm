@@ -15,7 +15,7 @@ export class DesiredStateIncomplete extends Data.TaggedError("DesiredStateIncomp
   readonly problems: string;
 }> {}
 
-/** User workspaces cannot contribute workspace-authored packages. */
+/** User workspaces cannot contribute workspace-authored extensions. */
 export class AuthoredContributorUnsupported extends Data.TaggedError(
   "AuthoredContributorUnsupported",
 )<{

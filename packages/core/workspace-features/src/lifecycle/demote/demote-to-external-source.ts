@@ -1,9 +1,9 @@
 /**
- * Returning a workspace-authored package to an external source.
+ * Returning a workspace-authored extension to an external source.
  *
  * Demotion is the one transition that deliberately gives up workspace source
- * authority: the authored package stops being the thing the workspace edits
- * and becomes a package the workspace acquires again from a Registry, Git, or
+ * authority: the authored extension stops being the thing the workspace edits
+ * and becomes an extension the workspace acquires again from a Registry, Git, or
  * local source. Because that replaces content a person wrote, it is a
  * confirmable risk rather than an ordinary install, the replacement is refused
  * unless the target really is workspace-sourced and the replacement source
@@ -88,11 +88,11 @@ import { packMemberConflicts, readProposedGraph } from "@agentxm/extension-kinds
 // Request and candidate
 // -----------------------------------------------------------------------------
 
-/** What a person named: the authored package, and the source that replaces it. */
+/** What a person named: the authored extension, and the source that replaces it. */
 export interface DemoteRequest {
-  /** Owner-qualified identity of the workspace-authored package. */
+  /** Owner-qualified identity of the workspace-authored extension. */
   readonly fqn: string;
-  /** The Registry, Git, or local source the package is acquired from next. */
+  /** The Registry, Git, or local source the extension is acquired from next. */
   readonly source: string;
 }
 
@@ -110,7 +110,7 @@ type DemoteRequirements = InstallStepRequirements;
 interface DemoteCandidate {
   readonly type: ExtensionType;
   readonly name: string;
-  /** Owner-qualified identity of the package being demoted. */
+  /** Owner-qualified identity of the extension being demoted. */
   readonly fqn: string;
   /** Workspace-relative authored directory the apply removes. */
   readonly authoredPath: string;
@@ -388,7 +388,7 @@ const previewOrApplyDemote = (candidate: DemoteCandidate, execution: PlanExecuti
   resolveExecutionCandidate(candidate.execution, execution);
 
 /**
- * Prepare replacement of a project-authored package by a registry, Git or local source.
+ * Prepare replacement of a project-authored extension by a registry, Git or local source.
  * Incompatible constraints and non-workspace sources are refused. Review the replacement
  * risk before applying the candidate.
  */

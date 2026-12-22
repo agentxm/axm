@@ -53,7 +53,7 @@ private package names remain visible in this locally produced document.
 ## Review external execution changes
 
 When AXM makes new or changed external Hooks or package-backed MCP connections
-available, review the candidate's package identity, affected agents, execution or remote
+available, review the candidate's extension identity, affected agents, execution or remote
 destination, and symbolic input references. Interactive apply asks for
 acceptance; unattended apply requires `--accept-execution-changes`. Generic
 `--yes` and warning acceptance do not grant it. The flag applies to this
@@ -245,8 +245,8 @@ Registry snapshots pin `version`, `archive` integrity, and `publisher` binding.
 Git snapshots pin `commit` and `git-tree`. Local snapshots pin a tree at
 project-relative or absolute source coordinates. HTTP snapshots preserve the
 logical source and the accepted `artifact` manifest for exact replay. Direct
-HTTPS ZIP, tar, and gzip tar archives support manifest-backed packages of every
-extension kind, including Knowledge and Packs. Select a package by name or
+HTTPS ZIP, tar, and gzip tar archives support manifest-backed extensions of every
+kind, including Knowledge and Packs. Select an extension by name or
 source-relative path, for example `axm knowledge install
 https://example.com/extensions.zip --knowledge handbook`. An archive URL can also
 select `#extension=knowledge%2Fhandbook`; the existing `#skill=` selector remains

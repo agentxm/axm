@@ -98,7 +98,7 @@ const makeFetchArchive = (files: Readonly<Record<string, string>>): Uint8Array =
 
 /** A RegistryClient whose only working operation is the supplied package read. */
 const packageClient = (
-  getExtensionPackage: RegistryClient["getExtensionPackage"],
+  getExtensionArchive: RegistryClient["getExtensionArchive"],
 ): RegistryClient => ({
   selectMany: () => Effect.die("Unexpected batch selection"),
   getExtensionsByScope: () => Effect.succeed({ extensions: [], indexes: [], total: 0 }),
@@ -108,7 +108,7 @@ const packageClient = (
   withAccessibleContent: () => Effect.die("Unexpected content callback"),
   validateExtensionAccessBatch: () =>
     Effect.die("Unexpected exact-access validation in source-provider test"),
-  getExtensionPackage,
+  getExtensionArchive,
   publishExtension: () => Effect.die("Unexpected publish in source-provider test"),
   previewExtensionPublishes: (args) =>
     Effect.succeed({

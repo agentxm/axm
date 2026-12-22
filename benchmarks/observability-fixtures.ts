@@ -17,7 +17,7 @@ import {
   type LifecycleRegistry,
   type RequestRecord,
 } from "./lifecycle-registry.js";
-import { startLifecycleGitSource, writeSkillPackage } from "./lifecycle-sources.js";
+import { startLifecycleGitSource, writeSkillExtension } from "./lifecycle-sources.js";
 import { prepareTypedObservabilityFixtures } from "./observability-typed-fixtures.js";
 import { prepareAuthObservabilityFixtures } from "./observability-auth-fixtures.js";
 import { prepareMaintenanceObservabilityFixtures } from "./observability-maintenance-fixtures.js";
@@ -1396,7 +1396,7 @@ export const prepareObservabilityFixtures = Effect.fnUntraced(function* (
   }
 
   const pathFixture = copyTemplate(local, path.join(root, "path"));
-  writeSkillPackage(pathFixture.workspace, "bench-path", "Accepted path guidance.");
+  writeSkillExtension(pathFixture.workspace, "bench-path", "Accepted path guidance.");
   settings(pathFixture, {
     owner: "@acme",
     agents: ["claude-code"],
@@ -1450,8 +1450,8 @@ export const prepareObservabilityFixtures = Effect.fnUntraced(function* (
       },
     });
 
-  // The source is a package collection, so unrelated workspace declarations must
-  // not hide its distributable packages from repository discovery.
+  // The source is an extension collection, so unrelated workspace declarations must
+  // not hide its distributable extensions from repository discovery.
   const shared = emptyTemplate(path.join(root, "git-share"));
   for (const args of [
     ["init", "--quiet", "--initial-branch=main"],

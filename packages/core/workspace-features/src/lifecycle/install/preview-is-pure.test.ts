@@ -33,7 +33,7 @@ import {
 interface PreviewRow {
   readonly label: string;
   readonly type: InstallableExtensionType;
-  /** Publishes the package and returns the source the request names. */
+  /** Publishes the extension and returns the source the request names. */
   readonly source: (args: {
     readonly workspace: LifecycleFixture;
     readonly registry: FileRegistry;

@@ -52,7 +52,7 @@ it.live.each(routes)("dispatches each independent policy through $route", ({ rou
         (fixture) => Effect.sync(fixture.cleanup),
       );
       const registry = makeFileRegistry({ root: path.join(home.root, "registry") });
-      const version = [{ version: "1.0.0", body: "Public package fixture." }];
+      const version = [{ version: "1.0.0", body: "Public extension fixture." }];
       registry.writeSkill("example", version);
       registry.writeSubagent("example", version);
       registry.writeRule("example", version);

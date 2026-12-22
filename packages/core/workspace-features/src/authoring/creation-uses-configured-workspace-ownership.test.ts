@@ -93,7 +93,7 @@ describe("Workspace author ownership", () => {
         expect(
           JSON.parse(created.read(`${type.plural}/review/${type.manifest}`) ?? "null"),
         ).toMatchObject({ owner: "@acme", name: "review", type: type.type });
-        // The created package is reachable from settings, so the scope must
+        // The created extension is reachable from settings, so the scope must
         // name the owner it was created under.
         expect(created.settings()).toMatchObject({ owner: "@acme" });
       }),
@@ -139,7 +139,7 @@ describe("Workspace author ownership", () => {
       }),
     );
 
-  // Converting a native MCP server creates an authored package, so it obeys the
+  // Converting a native MCP server creates an authored extension, so it obeys the
   // same ownership rule as any other creation.
   for (const owner of ["matching", "different", "missing"] as const)
     it.effect(

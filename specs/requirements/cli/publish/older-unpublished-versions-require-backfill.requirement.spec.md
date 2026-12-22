@@ -37,4 +37,4 @@ Established as `cli/publish/older-unpublished-versions-require-backfill`.
 
 Platform checks using example (per-change).
 
-Production publishing reads authored packages from a native temporary workspace and prepares actual archive bytes; controlled Registry ports isolate remote behavior.
+Production publishing reads authored extensions from a native temporary workspace and prepares actual archive bytes; controlled Registry ports isolate remote behavior.

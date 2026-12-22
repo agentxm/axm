@@ -17,10 +17,10 @@ import type { GitBasedSource, LocalSource } from "@agentxm/extension-model/unsta
 import { coalesceSuccessful } from "../shared-acquisitions.js";
 import { readCheckoutRevision } from "../git/operations.js";
 import {
-  discoverExtensionPackages,
-  type DiscoveredExtensionPackage,
+  discoverExtensions,
+  type DiscoveredExtension,
   type SourceStanding,
-} from "../package-discovery.js";
+} from "../extension-discovery.js";
 import type { SourceError } from "../errors.js";
 import type { AcquiredTreeObservation } from "../../acquisition/index.js";
 
@@ -124,7 +124,7 @@ const sourceRefDetails = (
 const refForCandidate = (
   source: ExternalSource,
   basePath: string,
-  candidate: DiscoveredExtensionPackage,
+  candidate: DiscoveredExtension,
   metadata: CheckoutMetadata,
 ) =>
   Effect.gen(function* () {
@@ -298,7 +298,7 @@ export const discoverConventionRefs = (
 ): Effect.Effect<ReadonlyArray<ExtensionRef>, SourceError, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function* () {
     const root = yield* searchRootFor(source, basePath);
-    const candidates = yield* discoverExtensionPackages(
+    const candidates = yield* discoverExtensions(
       root,
       options.type === "pack" || options.type === "*"
         ? {

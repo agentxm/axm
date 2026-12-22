@@ -192,7 +192,7 @@ const validateExistingAuthoredRoot = (
   });
 
 /**
- * Where a project keeps the packages it authors, one root per extension type.
+ * Where a project keeps the extensions it authors, one root per extension type.
  * Each configured directory is a normalized path inside the project, and no
  * root may overlap another, the install root, runtime state, or an agent's
  * projection root. This reads no files, so it holds for a project AXM is only

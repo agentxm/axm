@@ -536,7 +536,7 @@ are prepared at each sample's actual workspace path before measurement.
 
 Known failures are explicit additional scenarios with a declared exit code and
 an independent semantic/state verifier; an arbitrary nonzero exit always
-fails collection. Acquired adoption includes successful disabled-package
+fails collection. Acquired adoption includes successful disabled-extension
 movement and the existing enabled-native ownership refusal, with retained
 content and partial-restoration checks: settings/lock are restored, acquired
 content remains moved into authorship, and original recovery snapshots are

@@ -46,7 +46,7 @@ it("keeps syntax and field errors relative until the caller supplies the display
 });
 
 layer(NodeServices.layer, { excludeTestServices: true })("Manifest rule catalogs", (it) => {
-  it.effect("checks the selected package's manifest before checking its fields", () =>
+  it.effect("checks the selected extension's manifest before checking its fields", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;

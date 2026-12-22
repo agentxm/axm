@@ -20,7 +20,7 @@ describe("Human result spacing", () => {
         callout({
           tone: "info",
           title: "1 extension not updated",
-          children: [paragraph({ text: "No package to update" })],
+          children: [paragraph({ text: "No extension to update" })],
         }),
       ]);
       yield* writeResult(out, []);
@@ -37,7 +37,7 @@ describe("Human result spacing", () => {
         "no changes made",
         "",
         expect.stringContaining("1 extension not updated"),
-        "No package to update",
+        "No extension to update",
         "",
         expect.stringContaining("Release age exception"),
         "Normally eligible tomorrow",

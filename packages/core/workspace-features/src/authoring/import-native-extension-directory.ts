@@ -130,7 +130,7 @@ export const importNativeExtensionDirectory = (
     yield* Schema.decodeUnknownEffect(manifestSchemaForType(args.target.type))(manifest).pipe(
       Effect.mapError(
         (cause) =>
-          new NativeImportInvalid({ detail: "Imported package manifest is invalid", cause }),
+          new NativeImportInvalid({ detail: "Imported extension manifest is invalid", cause }),
       ),
     );
     yield* fs
@@ -138,5 +138,5 @@ export const importNativeExtensionDirectory = (
         path.join(args.targetDir, manifestFilenameForType(args.target.type)),
         `${JSON.stringify(manifest, null, 2)}\n`,
       )
-      .pipe(Effect.mapError(mapWriteError("Imported package manifest could not be written")));
+      .pipe(Effect.mapError(mapWriteError("Imported extension manifest could not be written")));
   });

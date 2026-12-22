@@ -158,7 +158,7 @@ describe("Update selects configured declarations within a bound identity", () =>
   }
 
   it.effect(
-    "uses the declaration's endpoint for a root FQN even when the default offers a newer same-named package",
+    "uses the declaration's endpoint for a root FQN even when the default offers a newer same-named extension",
     () => {
       const registry = makeFileRegistry();
       const other = makeFileRegistry();

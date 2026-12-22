@@ -450,7 +450,7 @@ export const extensionTypePluralLabels: Readonly<Record<ExtensionTypePlural, str
   EffectRecord.map(tableByPlural, (row) => row.pluralLabel);
 
 /**
- * The manifest file name a package of `type` declares at its root.
+ * The manifest file name an extension of `type` declares at its package root.
  *
  * @example
  * ```ts

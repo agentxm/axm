@@ -114,7 +114,7 @@ configured agent proves that a file exists or that an agent can use it.
 
 Each MCP connection has its own inventory record, even when several
 connections share an extension. A direct inline connection contributes to
-inventory and configuration checks, never to package totals. Its observed
+inventory and configuration checks, never to extension totals. Its observed
 presence describes a native entry. Only inspection can establish whether
 that entry matches the workspace declaration.
 

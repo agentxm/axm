@@ -137,7 +137,7 @@ generated_by: dotspec
 - [Cache verification removes corrupt archives and preserves valid content](<requirements/cli-cache-verify-removes-only-corrupt-archives.requirement.spec-report.md>) *(Requirements)*
 - [Cached archives retain current Registry content authorization](<requirements/registry-client-cached-archives-require-current-authorization.requirement.spec-report.md>) *(Requirements)*
 - [Callers can select a recommended or alternative remedy in one reply](<requirements/extension-engineering-remedy-selection.requirement.spec-report.md>) *(Requirements)*
-- [Callers can select the intended scope of an ambiguous package name](<requirements/extension-engineering-target-choice.requirement.spec-report.md>) *(Requirements)*
+- [Callers can select the intended scope of an ambiguous extension name](<requirements/extension-engineering-target-choice.requirement.spec-report.md>) *(Requirements)*
 - [Candidate evaluations own their input evidence](<requirements/workspace-workspace-state-candidate-inputs-are-owned.requirement.spec-report.md>) *(Requirements)*
 - [Capabilities identify a captured corpus and refuse unavailable sources](<requirements/cli-knowledge-concepts-capabilities-reports-current-corpus-identity.requirement.spec-report.md>) *(Requirements)*
 - [Changelog entries are read in time proportional to the file](<requirements/changelog-entries-parse-cost-follows-input-size.requirement.spec-report.md>) *(Requirements)*
@@ -293,7 +293,7 @@ generated_by: dotspec
 - [Initialization preview describes the workspace it would create without creating it](<requirements/cli-setup-preview-is-pure.requirement.spec-report.md>) *(Requirements)*
 - [Initialization treats coding-agent membership as a set](<requirements/cli-setup-agent-membership-is-a-set.requirement.spec-report.md>) *(Requirements)*
 - [Inline MCP connection add preview describes the entry without changing any state](<requirements/cli-mcps-add-preview-is-pure.requirement.spec-report.md>) *(Requirements)*
-- [Inline MCP connections stay outside package updates](<requirements/cli-update-inline-mcp-selection.requirement.spec-report.md>) *(Requirements)*
+- [Inline MCP connections stay outside extension updates](<requirements/cli-update-inline-mcp-selection.requirement.spec-report.md>) *(Requirements)*
 - [Inline MCP entries stay authoritative exactly as authored](<requirements/cli-mcps-inline-entries-are-authoritative-as-authored.requirement.spec-report.md>) *(Requirements)*
 - [Inline MCP header inputs split on their first equals sign](<requirements/cli-mcps-header-values-use-equals.requirement.spec-report.md>) *(Requirements)*
 - [Install leaves unrelated configuration and unowned content untouched](<requirements/cli-install-preserves-unrelated-and-unowned-state.requirement.spec-report.md>) *(Requirements)*
@@ -523,7 +523,7 @@ generated_by: dotspec
 - [Publish preview reports the admitted publication set without distributing anything](<requirements/cli-publish-preview-is-pure.requirement.spec-report.md>) *(Requirements)*
 - [Publish reports the Git reason when source state cannot be assessed](<requirements/cli-publish-reports-git-reason-when-source-assessment-fails.requirement.spec-report.md>) *(Requirements)*
 - [Publish requires explicit acceptance when archive content differs from Git HEAD](<requirements/cli-publish-requires-explicit-acceptance-for-non-head-source.requirement.spec-report.md>) *(Requirements)*
-- [Publish warns when the package changelog does not cover the version](<requirements/cli-publish-warns-when-the-changelog-misses-the-version.requirement.spec-report.md>) *(Requirements)*
+- [Publish warns when the extension's changelog does not cover the version](<requirements/cli-publish-warns-when-the-changelog-misses-the-version.requirement.spec-report.md>) *(Requirements)*
 - [Published Hook inspection reports exact version facts and prospective native outcomes](<requirements/cli-view-reports-published-native-hook-facts.requirement.spec-report.md>) *(Requirements)*
 - [Publishing is a write the publisher makes as themselves](<requirements/cli-publish-requires-a-signed-in-person.requirement.spec-report.md>) *(Requirements)*
 - [Publishing preserves established extension visibility](<requirements/cli-publish-preserves-established-visibility.requirement.spec-report.md>) *(Requirements)*
@@ -607,7 +607,7 @@ generated_by: dotspec
 - [Sign-out removes only the selected Registry session](<requirements/cli-logout-erases-selected-registry-credentials.requirement.spec-report.md>) *(Requirements)*
 - [Signing in again picks up a sign-in that is still pending](<requirements/cli-login-resumes-pending-sign-in-when-no-flow-is-named.requirement.spec-report.md>) *(Requirements)*
 - [Skill conformance is explicit regardless of authorship](<requirements/skills-lint-acquired-content-has-management-checks.requirement.spec-report.md>) *(Requirements)*
-- [Skill content names its native directory independently of package identity](<requirements/skills-identity-content-names-native-directories.requirement.spec-report.md>) *(Requirements)*
+- [Skill content names its native directory independently of extension identity](<requirements/skills-identity-content-names-native-directories.requirement.spec-report.md>) *(Requirements)*
 - [Skill creation preview describes the scaffold without creating any state](<requirements/cli-skills-new-preview-is-pure.requirement.spec-report.md>) *(Requirements)*
 - [Skill import preview describes the conversion without changing any state](<requirements/cli-skills-import-preview-is-pure.requirement.spec-report.md>) *(Requirements)*
 - [Skill install telemetry identifies only currently public sources](<requirements/system-security-skill-install-telemetry-public-identity.requirement.spec-report.md>) *(Requirements)*

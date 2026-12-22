@@ -3,7 +3,7 @@ import {
   VerifiedArchive,
   RegistryOperationFailed,
   type RegistryClient,
-  type GetExtensionPackageArgs,
+  type GetExtensionArchiveArgs,
 } from "@agentxm/registry-client";
 import { NetworkDisabled } from "@agentxm/host-primitives";
 import {
@@ -72,13 +72,13 @@ const packages = makePreparationResource((scope) => ({
 export const registryPackageDirectory = Effect.fnUntraced(function* (
   client: RegistryClient,
   ref: Extract<ExtensionRef, { refType: "registry" }>,
-  args: GetExtensionPackageArgs,
+  args: GetExtensionArchiveArgs,
   accepted?: ReadonlyArray<AcceptedContentObservation>,
 ) {
   const admitted = yield* Effect.serviceOption(RegistryContentAccess);
   const read = Effect.gen(function* () {
     const { archive, verified, warnings } = yield* Option.isNone(admitted)
-      ? client.getExtensionPackage(args)
+      ? client.getExtensionArchive(args)
       : args.exact === undefined
         ? Effect.fail(
             new SourceNotResolvable({
@@ -139,7 +139,7 @@ export const registryPackageDirectory = Effect.fnUntraced(function* (
       if (results.length !== 1 || !results[0])
         return yield* new RegistryOperationFailed({
           category: "internal",
-          detail: "Registry did not return the requested package admission.",
+          detail: "Registry did not return the requested extension admission.",
         });
       if (Result.isFailure(results[0])) return yield* results[0].failure;
     }

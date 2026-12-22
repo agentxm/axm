@@ -1,6 +1,6 @@
 import type { ExtensionType } from "@agentxm/extension-model/unstable/extensions/common";
 import {
-  desiredPackageKey,
+  desiredExtensionKey,
   formatDesiredIdentity,
   type CanonicalObservationStatus,
   type DesiredNodeIdentity,
@@ -107,7 +107,7 @@ export const evaluateSourceAuthority = (input: SourceAuthorityInput): SourceAuth
     );
   }
 
-  const configuredIdentity = desiredPackageKey(configured.identity);
+  const configuredIdentity = desiredExtensionKey(configured.identity);
   if (configuredIdentity !== input.target.identity) {
     return blocked(
       input,

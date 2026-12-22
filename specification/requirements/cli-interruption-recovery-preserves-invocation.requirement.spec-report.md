@@ -32,7 +32,7 @@ Established as `cli/interruption-recovery-preserves-invocation`.
 
 Memory checks using example (per-change).
 
-The production lifecycle and plan-invocation helpers run under interruption with a recorded journal and screen; the journal models already-started work, not actual package installation.
+The production lifecycle and plan-invocation helpers run under interruption with a recorded journal and screen; the journal models already-started work, not actual extension installation.
 
 ## Verification
 

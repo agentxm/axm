@@ -8,17 +8,17 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
-import { discoverExtensionPackages, type ExtensionPackageFilter } from "./package-discovery.js";
+import { discoverExtensions, type ExtensionFilter } from "./extension-discovery.js";
 
 const write = (file: string, content: unknown) => {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, typeof content === "string" ? content : JSON.stringify(content));
 };
 
-const everything: ExtensionPackageFilter = { names: [], owner: Option.none(), type: "*" };
+const everything: ExtensionFilter = { names: [], owner: Option.none(), type: "*" };
 
-const discover = (root: string, filter: ExtensionPackageFilter) =>
-  discoverExtensionPackages(root, filter).pipe(
+const discover = (root: string, filter: ExtensionFilter) =>
+  discoverExtensions(root, filter).pipe(
     Effect.result,
     Effect.provide(Layer.mergeAll(NodeFileSystem.layer, NodePath.layer)),
   );

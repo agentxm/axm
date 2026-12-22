@@ -179,7 +179,7 @@ const candidatesFromNodes = Effect.fnUntraced(function* (
     }
   }
 
-  // A package can be installed under multiple local names (MCP connections).
+  // An extension can be installed under multiple local names (MCP connections).
   // The graph already merges shared owners of each logical node. Merging
   // distinct nodes by FQN here would silently choose the first local name.
   return candidates.filter((candidate) => matchesInput(input, candidate));

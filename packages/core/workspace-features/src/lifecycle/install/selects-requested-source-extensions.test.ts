@@ -55,7 +55,7 @@ const writeMultiSkillSource = (workspaceRoot: string): string => {
   return sourceRoot;
 };
 
-/** A local source root holding two uniquely named subagent packages. */
+/** A local source root holding two uniquely named subagents. */
 const writeMultiSubagentSource = (workspaceRoot: string): string => {
   const sourceRoot = nodePath.join(workspaceRoot, "subagent-source");
   for (const name of sourceSubagents) writeLocalSubagentPackage(sourceRoot, { name });

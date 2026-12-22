@@ -73,7 +73,7 @@ export interface GetExtensionsByOwnerArgs {
 }
 
 // -----------------------------------------------------------------------------
-// Get Extension Package Args
+// Get Extension Archive Args
 // -----------------------------------------------------------------------------
 
 /**
@@ -97,7 +97,7 @@ interface ArchiveDownloadProgress {
   readonly attempt?: { readonly n: number; readonly of: number } | undefined;
 }
 
-interface GetExtensionPackageBaseArgs {
+interface GetExtensionArchiveBaseArgs {
   readonly owner: Handle;
   readonly type: ExtensionType;
   readonly name: ExtensionName;
@@ -119,7 +119,7 @@ interface ExactRegistryPackage {
   readonly lifecycleWarnings?: ReadonlyArray<string>;
 }
 
-export type GetExtensionPackageArgs = GetExtensionPackageBaseArgs &
+export type GetExtensionArchiveArgs = GetExtensionArchiveBaseArgs &
   (
     | { readonly version: Option.Option<Version | VersionRange>; readonly exact?: never }
     | { readonly exact: ExactRegistryPackage; readonly version?: never }
@@ -127,7 +127,7 @@ export type GetExtensionPackageArgs = GetExtensionPackageBaseArgs &
 
 /** Revalidate an exact accepted package without downloading remote content. */
 export type ValidateExtensionAccessArgs = Pick<
-  GetExtensionPackageBaseArgs,
+  GetExtensionArchiveBaseArgs,
   "owner" | "type" | "name" | "usagePurpose"
 > & {
   readonly exact: ExactRegistryPackage;
@@ -137,8 +137,8 @@ export type ValidateExtensionAccessArgs = Pick<
 export interface AccessibleContent {
   readonly results: ReadonlyArray<Result.Result<void, RegistryClientFailure>>;
   readonly read: (
-    args: ValidateExtensionAccessArgs & Pick<GetExtensionPackageBaseArgs, "onProgress">,
-  ) => Effect.Effect<GetExtensionPackageResponse, RegistryClientFailure>;
+    args: ValidateExtensionAccessArgs & Pick<GetExtensionArchiveBaseArgs, "onProgress">,
+  ) => Effect.Effect<GetExtensionArchiveResponse, RegistryClientFailure>;
 }
 
 // -----------------------------------------------------------------------------
@@ -255,13 +255,13 @@ export interface GetExtensionsByOwnerResponse {
 }
 
 // -----------------------------------------------------------------------------
-// Get Extension Package Response
+// Get Extension Archive Response
 // -----------------------------------------------------------------------------
 
 /**
  * Response from fetching a specific extension version archive.
  */
-export interface GetExtensionPackageResponse {
+export interface GetExtensionArchiveResponse {
   readonly archive: Uint8Array;
   /**
    * Present only when the client hashed exactly this `archive` instance against
@@ -421,9 +421,9 @@ export interface RegistryClient {
   readonly getExactExtensionVersion: (
     args: GetExactExtensionVersionArgs,
   ) => Effect.Effect<Option.Option<ExactExtensionVersion>, RegistryClientFailure>;
-  readonly getExtensionPackage: (
-    args: GetExtensionPackageArgs,
-  ) => Effect.Effect<GetExtensionPackageResponse, RegistryClientFailure>;
+  readonly getExtensionArchive: (
+    args: GetExtensionArchiveArgs,
+  ) => Effect.Effect<GetExtensionArchiveResponse, RegistryClientFailure>;
   readonly publishExtension: (
     args: PublishExtensionArgs,
   ) => Effect.Effect<PublishExtensionResponse, RegistryClientFailure>;

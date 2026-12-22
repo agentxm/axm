@@ -36,7 +36,7 @@ Established as `install/pack-and-mcp-use-shared-source-resolution`.
 
 Process checks using example, invariant (per-change).
 
-The examples execute real local package discovery, planning, materialization, settings writes, lock writes, postconditions, and repeated MCP source admission through the public install use case.
+The examples execute real local extension discovery, planning, materialization, settings writes, lock writes, postconditions, and repeated MCP source admission through the public install use case.
 
 ## Verification
 

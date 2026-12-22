@@ -143,7 +143,7 @@ describe("toPlanResult", () => {
       class: "approval-required",
       subject: "install",
       phase: "confirmation",
-      detail: "Approve the selected package",
+      detail: "Approve the selected extension",
       escape: protectedAction,
     } as const;
     const result = toPlanResult(
@@ -175,7 +175,7 @@ describe("toPlanResult", () => {
       class: "approval-required",
       subject: "install",
       phase: "confirmation",
-      detail: "Review the selected package",
+      detail: "Review the selected extension",
       escape,
     } as const;
     const result = toPlanResult(

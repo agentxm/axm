@@ -86,7 +86,7 @@ export interface AgentOutputObservation {
   readonly nativeAddress?: OwnershipUnitAddress;
   /** Physical entry resolution, preserving dangling links and observation failures. */
   readonly nativeEntry?: Result.Result<NativeEntryAddress, NativeLocationError>;
-  /** Owning or uniquely expected package identity when its native name differs. */
+  /** Owning or uniquely expected extension identity when its native name differs. */
   readonly extensionName?: string;
   readonly claimantAgentIds: ReadonlyArray<string>;
   readonly ownership: "owned" | "declared" | "unowned";
@@ -225,7 +225,7 @@ const containerIsDesired = (
 ): boolean => claimantAgentIds.some((agentId) => desiredAgentIds.has(agentId));
 
 /**
- * A valid authored package — declared or not — is authored source, never an
+ * A valid authored extension — declared or not — is authored source, never an
  * agent output eligible for retirement or an unowned footprint.
  */
 const isAuthoredSkill = (

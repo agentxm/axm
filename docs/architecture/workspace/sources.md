@@ -52,13 +52,13 @@ accepted resolution remains stable until durable intent requires a different
 result or `update` expresses intent to advance it.
 
 A release-age exception establishes eligibility. Preparation matches that
-decision to the exact package and release selected by each final closure
+decision to the exact extension and release selected by each final closure
 and checks whether the workspace already accepts it. A new selection can
 be proposed during review. Only a surviving commit that admits it warrants
 an admission warning. Reinstalling the same release, repairing a projection
 or adding a second owner keeps the evaluation available for inspection.
 
-Every accepted external result records locator, declared package identity,
+Every accepted external result records locator, declared extension identity,
 family-specific immutable resolution, and family-independent tree integrity.
 The lock record holds the locator, resolution, and tree once per retained
 package; each binding to it holds the declared identity and, for Git, the
@@ -70,7 +70,7 @@ revision selector the source asked for:
 - path resolution binds a tree identity independent of later path contents.
 
 The local installation name remains the settings key and does not become part
-of the source locator or accepted package identity.
+of the source locator or accepted extension identity.
 
 ## Input and acquisition
 

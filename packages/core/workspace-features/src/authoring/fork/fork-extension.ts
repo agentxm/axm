@@ -64,11 +64,11 @@ import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/
 import {
   SourceHostProviders,
   WorkspaceCatalog,
-  findExtensionPackagesFromSource,
-  inspectExtensionPackage,
+  findExtensionsFromSource,
+  inspectExtensionDirectory,
   resolveSource,
-  type ExtensionPackageFilter,
-  type ResolvedExtensionPackage,
+  type ExtensionFilter,
+  type ResolvedExtension,
   type SourceResolutionFailure,
 } from "@agentxm/workspace-kernel/sources";
 import {
@@ -127,7 +127,7 @@ import { INITIAL_EXTENSION_VERSION } from "../initial-version.js";
 // -----------------------------------------------------------------------------
 
 interface ForkExtensionRequest {
-  /** Registry, workspace, local, or Git AXM package source, as typed. */
+  /** Registry, workspace, local, or Git AXM extension source, as typed. */
   readonly source: string;
   /** Owner-qualified identity the fork will carry. */
   readonly target: string;
@@ -229,7 +229,7 @@ type PrepareForkExtensionRequirements =
 // Source selection
 // -----------------------------------------------------------------------------
 
-const exactFilter = (fqn: ExtensionFqnParts): ExtensionPackageFilter => ({
+const exactFilter = (fqn: ExtensionFqnParts): ExtensionFilter => ({
   names: [fqn.name],
   owner: Option.some(fqn.owner),
   type: fqn.type,
@@ -247,7 +247,7 @@ const exactFilter = (fqn: ExtensionFqnParts): ExtensionPackageFilter => ({
 const filterForSource = (
   source: string,
   from: Option.Option<string>,
-): Effect.Effect<ExtensionPackageFilter, FqnInvalidError> => {
+): Effect.Effect<ExtensionFilter, FqnInvalidError> => {
   if (Option.isSome(from)) {
     return Effect.fromResult(parseFqn(from.value)).pipe(Effect.map(exactFilter));
   }
@@ -263,8 +263,8 @@ const filterForSource = (
 };
 
 const selectSourceExtension = (
-  candidates: ReadonlyArray<ResolvedExtensionPackage>,
-): Effect.Effect<ResolvedExtensionPackage, OperationRefused> => {
+  candidates: ReadonlyArray<ResolvedExtension>,
+): Effect.Effect<ResolvedExtension, OperationRefused> => {
   const candidate = candidates[0];
   if (candidate === undefined) {
     return Effect.fail(
@@ -339,7 +339,7 @@ const prepareForkExtension: (
       source.type === "workspace"
         ? [
             {
-              ...(yield* inspectExtensionPackage(
+              ...(yield* inspectExtensionDirectory(
                 path.join(layout.authoredRoot(source.extensionType), source.name),
                 Option.none(),
                 source.extensionType,
@@ -353,7 +353,7 @@ const prepareForkExtension: (
                 ? false
                 : Option.isNone(filter.owner) || filter.owner.value === candidate.identity.owner,
           )
-        : yield* findExtensionPackagesFromSource(source, filter);
+        : yield* findExtensionsFromSource(source, filter);
     const selected = yield* selectSourceExtension(candidates);
 
     const name = target.name;

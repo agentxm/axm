@@ -8,7 +8,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 
-import { discoverExtensionPackages } from "./package-discovery.js";
+import { discoverExtensions } from "./extension-discovery.js";
 
 describe("Broad source discovery and explicit roots", () => {
   const roots: Array<string> = [];
@@ -48,11 +48,11 @@ describe("Broad source discovery and explicit roots", () => {
           Effect.sync(() => visit(target)).pipe(Effect.andThen(fileSystem.readLink(target))),
       } satisfies typeof fileSystem;
 
-      const broad = yield* discoverExtensionPackages(root, filter).pipe(
+      const broad = yield* discoverExtensions(root, filter).pipe(
         Effect.provideService(FileSystem.FileSystem, observed),
       );
       expect(cacheVisits).toBe(0);
-      const explicit = yield* discoverExtensionPackages(packageRoot, filter).pipe(
+      const explicit = yield* discoverExtensions(packageRoot, filter).pipe(
         Effect.provideService(FileSystem.FileSystem, observed),
       );
 

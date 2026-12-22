@@ -14,7 +14,7 @@ import {
 import type { InstallableExtensionType } from "@agentxm/extension-model/unstable/extensions/installable-types";
 import { workspaceQuery, WorkspaceLocation } from "@agentxm/workspace-kernel/workspace-state";
 import {
-  discoverExtensionPackages,
+  discoverExtensions,
   getExactTag,
   getRemoteUrl,
   listRemoteRefs,
@@ -256,7 +256,7 @@ export const ShareWorkspace = {
           );
 
           // A workspace shares what it authors, not the copies it holds from other publishers.
-          const discovered = (yield* discoverExtensionPackages(location.baseDir, {
+          const discovered = (yield* discoverExtensions(location.baseDir, {
             names: [],
             owner: Option.none(),
             type: "*",

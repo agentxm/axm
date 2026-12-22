@@ -14,7 +14,7 @@ import {
 } from "@agentxm/workspace-kernel/materialization";
 
 /**
- * A subagent package, source, or binding did not validate. `detail` carries
+ * A subagent extension, its source, or one of its bindings did not validate. `detail` carries
  * the site's fact sentence verbatim.
  */
 export class SubagentDefinitionInvalid

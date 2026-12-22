@@ -80,7 +80,7 @@ export interface DesiredMemberPreference {
 interface DesiredExtensionNodeCommon {
   readonly type: ExtensionType;
   readonly name: string;
-  /** Who is authoritative for the package this node names, and its name there. */
+  /** Who is authoritative for the extension this node names, and its name there. */
   readonly identity: DesiredNodeIdentity;
   readonly enabled: boolean;
   readonly origins: ReadonlyArray<DesiredExtensionOrigin>;

@@ -17,12 +17,12 @@ import { prepareExecutionCandidate, resolveExecutionCandidate } from "../index.j
 const replacesWorkspaceAuthority = (onRun: () => void): Plan => ({
   _tag: "Plan",
   name: "Demote @acme/skills/review",
-  description: Option.some("Replace the workspace-authored package with @acme/skills/review"),
+  description: Option.some("Replace the workspace-authored extension with @acme/skills/review"),
   riskConditions: [
     {
       level: "confirmable",
       id: "replace-workspace-authority",
-      detail: "The workspace-authored package is replaced by the selected source",
+      detail: "The workspace-authored extension is replaced by the selected source",
     },
   ],
   jobs: [

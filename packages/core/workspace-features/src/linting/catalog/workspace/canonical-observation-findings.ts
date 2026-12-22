@@ -13,7 +13,7 @@ import {
   type CanonicalObservation,
   type DesiredExtensionNode,
   type DesiredStateGraph,
-  desiredPackageKey,
+  desiredExtensionKey,
 } from "@agentxm/workspace-kernel/workspace-state";
 import type { WorkspaceRuleContext } from "../../workspace-context.js";
 
@@ -43,7 +43,7 @@ const reportedByGraph = (
           problem.name === desired.name
         );
       case "pack-resolution-unavailable":
-        return desired.type === "pack" && problem.pack === desiredPackageKey(desired.identity);
+        return desired.type === "pack" && problem.pack === desiredExtensionKey(desired.identity);
       default:
         return false;
     }

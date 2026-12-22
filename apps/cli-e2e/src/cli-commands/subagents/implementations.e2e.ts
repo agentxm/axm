@@ -91,7 +91,7 @@ it.effect(
     }),
 );
 
-it.effect("acquires a complete native-only package from a path", () =>
+it.effect("acquires a complete native-only subagent from a path", () =>
   Effect.gen(function* () {
     const fixture = makeDirectoryFixture();
     try {

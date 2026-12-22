@@ -314,7 +314,7 @@ export function verifyOutcome(
     if (enabled !== !(operation === "disable" && fqn === subject))
       throw new Error(id + " wrong activation in settings for " + fqn);
   }
-  // Pack-only members, direct packages, and untouched neighbors must all retain
+  // Pack-only members, direct extensions, and untouched neighbors must all retain
   // their own expected outputs after each operation, including a complete restore.
   equals(after.partialProjections, [], id + " incomplete or stale native projections");
   const expectedActive = expectedIds.filter(

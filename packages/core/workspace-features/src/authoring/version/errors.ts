@@ -12,7 +12,7 @@
 import * as Schema from "effect/Schema";
 
 /**
- * The named package is not one this workspace authors: either nothing
+ * The named extension is not one this workspace authors: either nothing
  * declares the name, or its declaration names a source outside workspace
  * authorship. Only an authored manifest has a version this workspace may set.
  */
@@ -28,7 +28,7 @@ export class VersionTargetNotAuthored extends Schema.TaggedError<VersionTargetNo
   },
 ) {}
 
-/** The authored manifest at the canonical location describes a different package. */
+/** The authored manifest at the canonical location describes a different extension. */
 export class VersionTargetIdentityMismatch extends Schema.TaggedError<VersionTargetIdentityMismatch>()(
   "VersionTargetIdentityMismatch",
   {
@@ -56,7 +56,7 @@ export class AuthoredManifestUnavailable extends Schema.TaggedError<AuthoredMani
     /** Path of the manifest, relative to the workspace root. */
     manifestPath: Schema.String,
     reason: Schema.Literals(["missing", "unreadable", "unparsable", "invalid"]),
-    /** The command that would create the package, when it is missing. */
+    /** The command that would create the extension, when it is missing. */
     createCommand: Schema.optional(Schema.String),
     cause: Schema.optional(Schema.Unknown),
   },

@@ -101,7 +101,7 @@ describe("A scheduled registry retry", () => {
         {
           ...check,
           purpose: "download",
-          operation: "download package archive",
+          operation: "download extension archive",
           delayMillis: 230,
           nextAttempt: 3,
         },

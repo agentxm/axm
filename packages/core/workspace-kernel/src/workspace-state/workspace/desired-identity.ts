@@ -1,6 +1,6 @@
 /**
  * The typed identity of a desired node: who is authoritative for the
- * package a node names, and the name it carries under that authority. The
+ * extension a node names, and the name it carries under that authority. The
  * desired-state graph is its only producer; every consumer reads the fields
  * instead of re-parsing a prefixed string.
  *
@@ -36,7 +36,7 @@ import {
 import { McpSourceKey, type McpSourceIdentity } from "./mcp-source-identity.js";
 import { canonicalSourceLocator } from "./source-locator.js";
 
-/** Who is authoritative for the package a desired node names. */
+/** Who is authoritative for the extension a desired node names. */
 export type DesiredAuthority =
   "workspace" | "registry" | "git" | "http" | "path" | "bundled" | "inline";
 
@@ -74,7 +74,7 @@ export type DesiredNodeIdentity =
       /** Acquired from a git repository or a local path the declaration spells. */
       readonly authority: "git" | "http" | "path";
       readonly locator: string;
-      /** The name accepted state gives the package, once it has been resolved. */
+      /** The name accepted state gives the extension, once it has been resolved. */
       readonly fqn?: string;
       /** The accepted MCP source an MCP declaration resolved to, when exactly one row matches. */
       readonly acceptedSource?: McpSourceIdentity;
@@ -119,10 +119,10 @@ export const desiredIdentityFqn = (identity: DesiredNodeIdentity): Option.Option
 
 /**
  * The name the identity compares under: its FQN, its locator, or its inline
- * name. Two nodes name the same package when these agree, whatever authority
+ * name. Two nodes name the same extension when these agree, whatever authority
  * each holds it under.
  */
-export const desiredPackageKey = (identity: DesiredNodeIdentity): string => {
+export const desiredExtensionKey = (identity: DesiredNodeIdentity): string => {
   switch (identity.authority) {
     case "workspace":
     case "bundled":
@@ -137,9 +137,9 @@ export const desiredPackageKey = (identity: DesiredNodeIdentity): string => {
   }
 };
 
-/** Whether two identities name one package, regardless of authority. */
-export const sameDesiredPackage = (left: DesiredNodeIdentity, right: DesiredNodeIdentity) =>
-  desiredPackageKey(left) === desiredPackageKey(right);
+/** Whether two identities name one extension, regardless of authority. */
+export const sameDesiredExtension = (left: DesiredNodeIdentity, right: DesiredNodeIdentity) =>
+  desiredExtensionKey(left) === desiredExtensionKey(right);
 
 /** Terminal text for one identity: its authority and the name it carries. */
 export const formatDesiredIdentity = (identity: DesiredNodeIdentity): string => {
@@ -159,7 +159,7 @@ export const formatDesiredIdentity = (identity: DesiredNodeIdentity): string => 
 };
 
 /**
- * Whether two identities hold one package from one source: the same
+ * Whether two identities hold one extension from one source: the same
  * authority and FQN, and the same canonical Registry endpoint or canonical
  * locator spelling. A
  * Registry identity with no bound endpoint equals nothing, because which
@@ -352,8 +352,8 @@ export const desiredIdentityOfRef = (ref: ExtensionRef): DesiredNodeIdentity => 
   }
 };
 
-/** The MCP package an FQN names, when it names one. */
-const mcpPackage = (
+/** The MCP extension an FQN names, when it names one. */
+const mcpExtension = (
   fqn: string | undefined,
 ): Option.Option<{ readonly owner: string; readonly name: string }> => {
   const parsed = fqn === undefined ? undefined : parseExtensionFqnParts(fqn);
@@ -364,7 +364,7 @@ const mcpPackage = (
 
 /**
  * The source identity a desired MCP node is bound to: its Registry endpoint
- * and package, its workspace package, or the accepted row a git or path
+ * and extension, its workspace extension, or the accepted row a git or path
  * declaration resolved to. A Registry node with no bound endpoint, and a git
  * or path node not yet accepted, have none; nothing is recovered from display
  * text.
@@ -377,16 +377,16 @@ export const desiredMcpSource = (
       const endpoint = identity.registry.endpoint;
       return endpoint === undefined
         ? Option.none()
-        : Option.map(mcpPackage(identity.fqn), (pkg) => ({
+        : Option.map(mcpExtension(identity.fqn), (extension) => ({
             kind: "registry" as const,
             endpoint,
-            ...pkg,
+            ...extension,
           }));
     }
     case "workspace":
-      return Option.map(mcpPackage(identity.fqn), (pkg) => ({
+      return Option.map(mcpExtension(identity.fqn), (extension) => ({
         kind: "workspace" as const,
-        ...pkg,
+        ...extension,
       }));
     case "git":
     case "path":

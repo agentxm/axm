@@ -3,7 +3,7 @@
  * specifications.
  *
  * A publish is the one operation whose effect leaves the workspace, so the
- * world it runs in is real: a throwaway project with authored packages on
+ * world it runs in is real: a throwaway project with authored extensions on
  * disk, the production workspace-state services over it, and a `file://`
  * Registry whose every upload lands as an observable file. The transport is
  * offline unless an example supplies one, so a publish that passes here is
@@ -370,7 +370,7 @@ export const makePublishWorld = (options: PublishWorldOptions = {}) => {
     setLintRule: (ruleId: string, severity: LintRuleSeverity): void => {
       writeSettings({ ...readSettings(), lint: { rules: { [ruleId]: severity } } });
     },
-    /** Writes one workspace-authored package as its `new` command leaves it. */
+    /** Writes one workspace-authored extension as its `new` command leaves it. */
     write: (
       type: Parameters<typeof writeAuthoredExtension>[1],
       fixture: AuthoredExtensionFixture,

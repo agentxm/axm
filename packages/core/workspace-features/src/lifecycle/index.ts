@@ -54,7 +54,7 @@ export { type WorkspaceUpdatableType } from "./update/configured.js";
 // Unpack: promoting a Pack's members to direct declarations.
 export { PromoteAuthoredPack } from "./unpack/promote-authored-pack.js";
 
-// Demote: returning a workspace-authored package to an external source.
+// Demote: returning a workspace-authored extension to an external source.
 export { DemoteToExternalSource } from "./demote/demote-to-external-source.js";
 
 export { HandoffSkills, type HandoffRequest } from "./handoff.js";

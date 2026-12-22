@@ -3,13 +3,13 @@ import { describe, expect, it } from "@effect/vitest";
 import { extractSkillMetadata, skillDirectoryName } from "../index.js";
 
 describe("Skill directory identity", () => {
-  it.each(["con", "lpt9"])("makes reserved package fallback %s portable", (name) => {
+  it.each(["con", "lpt9"])("makes reserved extension name fallback %s portable", (name) => {
     expect(skillDirectoryName(undefined, name)).toBe(`skill-${name}`);
     expect(skillDirectoryName(name, name)).toBe(`skill-${name}`);
   });
 
   it.each(["Review", "café-review", "review.v2"])(
-    "preserves the usable declaration %s despite a different package name",
+    "preserves the usable declaration %s despite a different extension name",
     (name) => {
       const content = `---\nname: ${name}\nvendor: { enabled: true }\n---\n# Instructions\n`;
       expect(skillDirectoryName(extractSkillMetadata(content).name, "review-package")).toBe(name);
@@ -35,7 +35,7 @@ describe("Skill directory identity", () => {
   );
 
   it.each(["# Plain instructions\n", "---\nname: [unfinished\n---\n"])(
-    "uses package identity for missing descriptive metadata",
+    "uses extension identity for missing descriptive metadata",
     (content) =>
       expect(skillDirectoryName(extractSkillMetadata(content).name, "review-package")).toBe(
         "review-package",

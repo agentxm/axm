@@ -255,7 +255,7 @@ const localAssessment = (
   if (node?.authority === "inline")
     return {
       state: "not-applicable",
-      reason: `Set up directly in ${SETTINGS_FILENAME}, so there is no package to update.`,
+      reason: `Set up directly in ${SETTINGS_FILENAME}, so there is no extension to update.`,
     };
   if (item.installed === null)
     return {

@@ -9,7 +9,7 @@ source: "../../specs/requirements/cli/subagents/show/renders-selected-runtime-wi
 
 ## Statement
 
-When subagents show selects --render for a catalog runtime, AXM shall compile the package's selected implementation for that runtime and scope, even if the runtime is not configured, reporting its mode, native identity, source dependencies, output paths and complete output content. Unsupported placement or implementation shall be reported explicitly. Render inspection shall not change package content, configuration, lock state, receipts or native files.
+When subagents show selects --render for a catalog runtime, AXM shall compile the subagent's selected implementation for that runtime and scope, even if the runtime is not configured, reporting its mode, native identity, source dependencies, output paths and complete output content. Unsupported placement or implementation shall be reported explicitly. Render inspection shall not change package content, configuration, lock state, receipts or native files.
 
 ## Applies to
 

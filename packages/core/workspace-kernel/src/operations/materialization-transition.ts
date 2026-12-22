@@ -5,7 +5,8 @@ import { ExtensionTypeSchema } from "@agentxm/extension-model/unstable/extension
 const MaterializationEndpointSchema = Schema.Struct({
   source: Schema.Struct({ kind: Schema.String, identity: Schema.String, locator: Schema.String }),
   version: Schema.NullOr(Schema.String).annotate({
-    description: "Known package version, or null when this source has no observed package version.",
+    description:
+      "Known extension version, or null when this source has no observed extension version.",
   }),
 });
 

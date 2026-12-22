@@ -116,7 +116,7 @@ const source = "/fixture/source";
 const unattended = { all: false, nonInteractive: true } as const;
 
 describe("install source selection", () => {
-  it.effect("deduplicates selectors in request order when the locator names no package", () =>
+  it.effect("deduplicates selectors in request order when the locator names no extension", () =>
     Effect.gen(function* () {
       const names = yield* selectInstallNames("skill", undefined, ["review", "draft-*", "review"]);
       expect(names).toEqual(["review", "draft-*"]);
@@ -124,7 +124,7 @@ describe("install source selection", () => {
   );
 
   it.effect(
-    "selectors can confirm a named package once or exclude it, without adding siblings",
+    "selectors can confirm a named extension once or exclude it, without adding siblings",
     () =>
       Effect.gen(function* () {
         const select = (selectors: ReadonlyArray<string>) =>

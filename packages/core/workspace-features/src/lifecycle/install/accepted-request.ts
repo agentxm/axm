@@ -12,7 +12,7 @@ import type { Source } from "@agentxm/extension-model/unstable/sources/types";
 import { sameRegistryEndpoint } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
 import type { VersionRange } from "@agentxm/extension-model/unstable/version-constraints";
 import { acceptedConfiguredResolution } from "@agentxm/workspace-kernel/resolution";
-import { DesiredStateReader, desiredPackageKey } from "@agentxm/workspace-kernel/workspace-state";
+import { DesiredStateReader, desiredExtensionKey } from "@agentxm/workspace-kernel/workspace-state";
 import {
   resolveSource,
   withSharedAcceptedSourceAcquisitions,
@@ -62,9 +62,9 @@ export const acceptedInstallRequestRefs = (args: {
         (node) => node.type === args.type && node.name === (args.localName ?? name),
       );
       if (desired?.source === undefined || desired.identity.authority === "workspace") return [];
-      // A local MCP connection name is not the selected package identity.
-      // Reusing the alias for another package is changed install intent.
-      if (parseExtensionFqnParts(desiredPackageKey(desired.identity))?.name !== name) return [];
+      // A local MCP connection name is not the selected extension identity.
+      // Reusing the alias for another extension is changed install intent.
+      if (parseExtensionFqnParts(desiredExtensionKey(desired.identity))?.name !== name) return [];
       const range = parseRegistrySourceRef(desired.source)?.versionRange;
       if (range !== Option.getOrUndefined(args.versionRange)) return [];
       const source = yield* resolveSource(desired.source, { expectedType: args.type });

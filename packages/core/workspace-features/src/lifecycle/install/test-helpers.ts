@@ -199,7 +199,7 @@ export const serveGitPackages = (name: string, write: (source: string) => void) 
     );
   });
 
-/** The same seven package kinds are acquired through Git and HTTP archives. */
+/** The same seven extension types are acquired through Git and HTTP archives. */
 export const nativePackages = (layout: "shared" | "separate") => {
   const nameFor = (type: string) => (layout === "shared" ? "shared" : `native-${type}`);
   const write = (source: string) => {

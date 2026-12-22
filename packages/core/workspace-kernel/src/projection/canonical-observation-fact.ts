@@ -8,7 +8,7 @@
  */
 
 import {
-  desiredPackageKey,
+  desiredExtensionKey,
   type CanonicalObservation,
   type DesiredExtensionNode,
 } from "../workspace-state/index.js";
@@ -22,7 +22,7 @@ export const canonicalObservationFactText = (
   desired: DesiredExtensionNode,
   observation: CanonicalObservation,
 ): string => {
-  const subject = `${desired.type} '${desiredPackageKey(desired.identity)}'`;
+  const subject = `${desired.type} '${desiredExtensionKey(desired.identity)}'`;
   switch (observation.status) {
     case "constraint-mismatch":
       return extensionConstraintFactText(
@@ -35,7 +35,7 @@ export const canonicalObservationFactText = (
     case "missing":
       return `${subject} is missing`;
     case "wrong-origin":
-      return `${subject} does not match the configured package or source`;
+      return `${subject} does not match the configured extension or source`;
     case "corrupt":
       return `${subject} is unreadable or invalid`;
     case "incomplete":

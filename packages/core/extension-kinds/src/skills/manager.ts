@@ -232,9 +232,9 @@ export const SkillManagerLive = Layer.effect(
           });
         }),
       );
-      // A new version can rename the skill while retaining package identity.
+      // A new version can rename the skill while retaining extension identity.
       // Retire only native entries whose direct source or copy receipt proves
-      // ownership by this package, including its previously accepted source.
+      // ownership by this extension, including its previously accepted source.
       const sourcePaths = [...new Set([...previousCanonicalSkillSrcPaths, skillSrcPath])];
       const unchangedPlacements = changes.every((change) => change === "unchanged");
       const inventory = yield* observeSkillAgentOutputs({

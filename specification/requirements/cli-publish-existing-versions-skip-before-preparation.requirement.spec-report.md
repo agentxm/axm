@@ -39,7 +39,7 @@ Established as `cli/publish/existing-versions-skip-before-preparation`.
 
 Platform checks using decision-table, example (per-change).
 
-Production publishing reads authored packages from a native temporary workspace and prepares actual archive bytes; controlled Registry ports isolate remote behavior.
+Production publishing reads authored extensions from a native temporary workspace and prepares actual archive bytes; controlled Registry ports isolate remote behavior.
 
 Every example publishes into a file Registry, whose index is edited directly to stand for a yanked version or an archive built with an older encoding; a remote Registry's own version records are not exercised here. To close this gap, a remote Registry fixture can report yanked versions and recorded integrity, and the rows run against it as well.
 

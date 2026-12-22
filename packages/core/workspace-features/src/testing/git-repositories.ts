@@ -111,7 +111,7 @@ export interface GitSkillRepository {
   readonly cleanup: () => void;
 }
 
-/** Serve a repository holding one skill package under `vendor/<name>`. */
+/** Serve a repository holding one skill under `vendor/<name>`. */
 export const makeGitSkillRepository = (options: {
   readonly name: string;
   readonly description?: string;

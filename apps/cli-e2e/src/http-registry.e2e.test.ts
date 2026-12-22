@@ -495,7 +495,7 @@ describe("HTTP registry transport", () => {
     }
   });
 
-  it("materializes an HTTP install exactly like the same package installed from file://", async () => {
+  it("materializes an HTTP install exactly like the same extension installed from file://", async () => {
     const registry = await startHttpRegistry();
     const fileRegistry = createTempDir("axm-registry-");
     const httpWorkspace = createTempDir();

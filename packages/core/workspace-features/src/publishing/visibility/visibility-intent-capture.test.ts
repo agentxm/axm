@@ -3,7 +3,7 @@
  *
  * The decode of `publish.visibility` stays lenient, so a manifest the strict
  * schema rejects still declares its intent rather than falling back to the
- * workspace default, and a package of another origin still declares none.
+ * workspace default, and an extension of another origin still declares none.
  */
 
 import * as fs from "node:fs";

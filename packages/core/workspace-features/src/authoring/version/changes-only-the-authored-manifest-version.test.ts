@@ -13,7 +13,7 @@ import {
 import { authoringTypeFor, writeAuthoringPackage } from "../test-support/authoring-packages.js";
 import { ChangeAuthoredVersion, type AuthoredVersionChange } from "./change-authored-version.js";
 
-describe("Editing authored package versions", () => {
+describe("Editing authored extension versions", () => {
   const cleanups: Array<() => void> = [];
   afterEach(() => {
     for (const cleanup of cleanups.splice(0)) cleanup();

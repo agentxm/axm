@@ -35,7 +35,7 @@ const makePlan = (args: {
           {
             level: "confirmable" as const,
             id: "replace-workspace-authority",
-            detail: "The workspace-authored package is replaced by the selected source",
+            detail: "The workspace-authored extension is replaced by the selected source",
           },
         ],
       }

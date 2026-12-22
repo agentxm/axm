@@ -40,7 +40,7 @@ const relativeToRoot = (root: string, file: string): string => {
 
 const basename = (path: string): string => path.slice(path.lastIndexOf("/") + 1);
 
-/** The name a person uses to refer to a contributing package. */
+/** The name a person uses to refer to a contributor. */
 const nodeRef = ({ identity }: DesiredExtensionNode): string => {
   switch (identity.authority) {
     case "inline":
@@ -54,7 +54,7 @@ const nodeRef = ({ identity }: DesiredExtensionNode): string => {
   }
 };
 
-/** How a person changes one contributing package so the change survives. */
+/** How a person changes one contributor so the change survives. */
 const changeSource = (
   root: string,
   sources: ProjectionSources,

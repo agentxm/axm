@@ -173,7 +173,7 @@ export const PackMembershipDeltaSchema = Schema.Struct({
 });
 export type PackMembershipDelta = typeof PackMembershipDeltaSchema.Type;
 
-/** The desired packages affected by a single, possibly multi-pack withdrawal. */
+/** The desired extensions affected by a single, possibly multi-pack withdrawal. */
 export const PackWithdrawalSchema = Schema.Array(
   Schema.Struct({
     pack: Schema.String,

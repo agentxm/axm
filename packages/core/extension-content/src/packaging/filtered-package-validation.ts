@@ -41,7 +41,7 @@ const requireEntry = (
     ? Effect.fail(
         new FilteredPackageError({
           code: "required_file_missing",
-          detail: `Filtered ${path} is required by this package type.`,
+          detail: `Filtered ${path} is required by this extension type.`,
           path,
         }),
       )

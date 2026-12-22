@@ -5,7 +5,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 
-import { discoverExtensionPackages } from "./index.js";
+import { discoverExtensions } from "./index.js";
 
 const filter = { names: [], owner: Option.none(), type: "skill" } as const;
 const write = (root: string, relative: string, content: string) =>
@@ -28,11 +28,11 @@ describe("Plugin skill layouts", () => {
       yield* write(root, "skills/review/SKILL.md", "# Review");
       for (const content of ['{"mcpServers":{"foreign":{"command":"untrusted"}}}', "{"]) {
         yield* write(root, "mcp.json", content);
-        const found = yield* discoverExtensionPackages(root, { ...filter, type: "*" });
+        const found = yield* discoverExtensions(root, { ...filter, type: "*" });
         expect(found).toHaveLength(1);
         expect(found[0]).toMatchObject({ kind: "portable-skill", sourcePath: "skills/review" });
         expect(found[0]).not.toHaveProperty("distribution");
-        const error = yield* discoverExtensionPackages(root, {
+        const error = yield* discoverExtensions(root, {
           ...filter,
           type: "mcp-server",
         }).pipe(Effect.flip);
@@ -50,7 +50,7 @@ describe("Plugin skill layouts", () => {
       yield* write(root, ".claude-plugin/plugin.json", '{"name":"reviews","skills":["./extra"]}');
       yield* write(root, "skills/default/SKILL.md", "# Default\n");
       yield* write(root, "extra/SKILL.md", "# Additional\n");
-      const found = yield* discoverExtensionPackages(root, filter);
+      const found = yield* discoverExtensions(root, filter);
       expect(
         found.map((item) => (item.kind === "portable-skill" ? item.sourcePath : "manifest")),
       ).toEqual(["extra", "skills/default"]);
@@ -81,7 +81,7 @@ describe("Plugin skill layouts", () => {
       );
       yield* write(root, "skills/default/SKILL.md", "# Default\n");
       yield* write(root, "extra/SKILL.md", "# Selected\n");
-      const found = yield* discoverExtensionPackages(root, filter);
+      const found = yield* discoverExtensions(root, filter);
       expect(
         found.map((item) => (item.kind === "portable-skill" ? item.sourcePath : "manifest")),
       ).toEqual(["extra"]);
@@ -104,7 +104,7 @@ describe("Plugin skill layouts", () => {
       yield* write(root, "skills/default/SKILL.md", "# Default\n");
       yield* write(root, "extra/group/review/SKILL.md", "# Selected\n");
       yield* write(root, "extra/group/review/examples/nested/SKILL.md", "# Payload only\n");
-      const found = yield* discoverExtensionPackages(root, filter);
+      const found = yield* discoverExtensions(root, filter);
       expect(
         found.map((item) => (item.kind === "portable-skill" ? item.sourcePath : "manifest")),
       ).toEqual(["extra/group/review"]);
@@ -122,7 +122,7 @@ describe("Plugin skill layouts", () => {
         JSON.stringify({ name: "reviews", skills: [] }),
       );
       yield* write(root, "skills/default/SKILL.md", "# Default\n");
-      const found = yield* discoverExtensionPackages(root, filter);
+      const found = yield* discoverExtensions(root, filter);
       expect(
         found.map((item) => (item.kind === "portable-skill" ? item.sourcePath : "manifest")),
       ).toEqual(["skills/default"]);
@@ -145,7 +145,7 @@ describe("Plugin skill layouts", () => {
         }),
       );
       if (kind === "symlink") yield* fs.symlink("../outside", path.join(plugin, "linked"));
-      const failure = yield* discoverExtensionPackages(plugin, filter).pipe(Effect.flip);
+      const failure = yield* discoverExtensions(plugin, filter).pipe(Effect.flip);
       expect(failure.category).toBe("validation");
       expect(failure.detail).toContain("escapes");
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),

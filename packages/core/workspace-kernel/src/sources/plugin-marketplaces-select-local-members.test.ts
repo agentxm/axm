@@ -5,7 +5,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 
-import { discoverExtensionPackages } from "./index.js";
+import { discoverExtensions } from "./index.js";
 
 const filter = { names: [], owner: Option.none(), type: "skill" } as const;
 const write = (root: string, relative: string, value: string | Readonly<Record<string, unknown>>) =>
@@ -16,7 +16,7 @@ const write = (root: string, relative: string, value: string | Readonly<Record<s
     yield* fs.makeDirectory(path.dirname(target), { recursive: true });
     yield* fs.writeFileString(target, typeof value === "string" ? value : JSON.stringify(value));
   });
-const paths = (found: Effect.Success<ReturnType<typeof discoverExtensionPackages>>) =>
+const paths = (found: Effect.Success<ReturnType<typeof discoverExtensions>>) =>
   found.map((entry) => (entry.kind === "portable-skill" ? entry.sourcePath : "manifest"));
 const fixture = Effect.gen(function* () {
   return yield* (yield* FileSystem.FileSystem).makeTempDirectoryScoped({
@@ -33,7 +33,7 @@ describe("Local plugin marketplaces", () => {
       });
       yield* write(root, "skills/review/SKILL.md", "# Review\n");
       yield* write(root, "skills/other/SKILL.md", "# Inactive\n");
-      const found = yield* discoverExtensionPackages(root, filter);
+      const found = yield* discoverExtensions(root, filter);
       expect(paths(found)).toEqual(["skills/review"]);
       expect(found[0]).toMatchObject({
         distribution: {
@@ -57,7 +57,7 @@ describe("Local plugin marketplaces", () => {
       });
       for (const directory of ["skills/default", "entry", "manifest"])
         yield* write(root, `plugin/${directory}/SKILL.md`, "# Skill\n");
-      const found = yield* discoverExtensionPackages(root, filter);
+      const found = yield* discoverExtensions(root, filter);
       expect(paths(found)).toEqual(["plugin/entry", "plugin/manifest", "plugin/skills/default"]);
       for (const item of found)
         expect(item).toMatchObject({
@@ -74,7 +74,7 @@ describe("Local plugin marketplaces", () => {
       });
       yield* write(root, "plugin/.claude-plugin/plugin.json", { name: "reviewers" });
       yield* write(root, "plugin/entry/SKILL.md", "# Skill\n");
-      const failure = yield* discoverExtensionPackages(root, filter).pipe(Effect.flip);
+      const failure = yield* discoverExtensions(root, filter).pipe(Effect.flip);
       expect(failure.detail).toContain("conflicts");
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
@@ -97,7 +97,7 @@ describe("Local plugin marketplaces", () => {
       });
       yield* write(root, "plugins/reviews/skills/review/SKILL.md", "# Skill\n");
       yield* write(root, "unlisted/skills/other/SKILL.md", "# Unlisted\n");
-      const found = yield* discoverExtensionPackages(root, filter);
+      const found = yield* discoverExtensions(root, filter);
       expect(paths(found)).toEqual(["plugins/reviews/skills/review"]);
       expect(found[0]).toMatchObject({
         distribution: {
@@ -123,9 +123,7 @@ describe("Local plugin marketplaces", () => {
       });
       for (const directory of ["skills/default", "entry", "manifest"])
         yield* write(root, `packages/reviews/${directory}/SKILL.md`, "# Skill\n");
-      expect(paths(yield* discoverExtensionPackages(root, filter))).toEqual([
-        "packages/reviews/manifest",
-      ]);
+      expect(paths(yield* discoverExtensions(root, filter))).toEqual(["packages/reviews/manifest"]);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
@@ -137,7 +135,7 @@ describe("Local plugin marketplaces", () => {
       });
       for (const directory of ["skills/default", "entry"])
         yield* write(root, `reviews/${directory}/SKILL.md`, "# Skill\n");
-      expect(paths(yield* discoverExtensionPackages(root, filter))).toEqual(["reviews/entry"]);
+      expect(paths(yield* discoverExtensions(root, filter))).toEqual(["reviews/entry"]);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
@@ -151,7 +149,7 @@ describe("Local plugin marketplaces", () => {
         plugins: [{ name: "outside", source: kind === "lexical" ? "../outside" : "./linked" }],
       });
       if (kind === "symlink") yield* fs.symlink("../outside", path.join(root, "catalog/linked"));
-      const failure = yield* discoverExtensionPackages(path.join(root, "catalog"), filter).pipe(
+      const failure = yield* discoverExtensions(path.join(root, "catalog"), filter).pipe(
         Effect.flip,
       );
       expect(failure.detail).toContain("escapes");
@@ -164,8 +162,8 @@ describe("Local plugin marketplaces", () => {
       yield* write(root, ".claude-plugin/marketplace.json", {
         plugins: [{ name: "remote", source: { source: "github", repo: "vendor/plugin" } }],
       });
-      expect(yield* discoverExtensionPackages(root, filter)).toEqual([]);
-      const failure = yield* discoverExtensionPackages(root, { ...filter, names: ["remote"] }).pipe(
+      expect(yield* discoverExtensions(root, filter)).toEqual([]);
+      const failure = yield* discoverExtensions(root, { ...filter, names: ["remote"] }).pipe(
         Effect.flip,
       );
       expect(failure.detail).toContain("install its Git or HTTPS source directly");
@@ -183,7 +181,7 @@ describe("Bounded marketplace declarations", () => {
       Effect.gen(function* () {
         const root = yield* fixture;
         yield* write(root, manifest, { plugins: [{ name: "reviews", source }] });
-        const result = yield* discoverExtensionPackages(root, filter).pipe(Effect.result);
+        const result = yield* discoverExtensions(root, filter).pipe(Effect.result);
         expect(result).toMatchObject({
           _tag: "Failure",
           failure: {
@@ -208,7 +206,7 @@ describe("Bounded marketplace declarations", () => {
             ? Effect.die("oversized marketplace must not be loaded")
             : fs.readFileString(file, encoding),
       } satisfies FileSystem.FileSystem;
-      const result = yield* discoverExtensionPackages(root, filter).pipe(
+      const result = yield* discoverExtensions(root, filter).pipe(
         Effect.provideService(FileSystem.FileSystem, guarded),
         Effect.result,
       );

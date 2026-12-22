@@ -54,7 +54,7 @@ import {
   type WorkspaceLocationService,
   usableAcceptedCanonical,
   type DesiredExtensionNode,
-  desiredPackageKey,
+  desiredExtensionKey,
   formatDesiredIdentity,
   type DesiredNodeIdentity,
   prepareWorkspaceRead,
@@ -222,7 +222,7 @@ const packDisplayPath = (
     ? path.join(path.relative(location.baseDir, layout.authoredRoot("pack")), node.name)
     : path.join(
         path.relative(location.baseDir, layout.acquiredRoot),
-        desiredPackageKey(node.identity),
+        desiredExtensionKey(node.identity),
       );
 
 // -----------------------------------------------------------------------------
@@ -284,7 +284,7 @@ const settleUnpack = Effect.fn("PromoteAuthoredPack.prepare")(function* (
       return yield* installRefused({
         category: "not_found",
         detail: `Accepted ${node.type} identity for "${node.name}" is unavailable`,
-        suggestions: [reconcileSuggestion(desiredPackageKey(packNode.identity))],
+        suggestions: [reconcileSuggestion(desiredExtensionKey(packNode.identity))],
       });
     }
     return canonical.value.ref;
@@ -295,7 +295,7 @@ const settleUnpack = Effect.fn("PromoteAuthoredPack.prepare")(function* (
     return yield* installRefused({
       category: "not_found",
       detail: `Accepted pack identity for "${request.name}" is invalid`,
-      suggestions: [reconcileSuggestion(desiredPackageKey(packNode.identity))],
+      suggestions: [reconcileSuggestion(desiredExtensionKey(packNode.identity))],
     });
   }
 
@@ -304,7 +304,7 @@ const settleUnpack = Effect.fn("PromoteAuthoredPack.prepare")(function* (
       node.type !== "pack" &&
       node.origins.some(
         (origin) =>
-          origin.type === "pack" && origin.pack.fqn === desiredPackageKey(packNode.identity),
+          origin.type === "pack" && origin.pack.fqn === desiredExtensionKey(packNode.identity),
       ),
   );
   const promotions = yield* Effect.forEach(
@@ -315,7 +315,7 @@ const settleUnpack = Effect.fn("PromoteAuthoredPack.prepare")(function* (
         return yield* installRefused({
           category: "not_found",
           detail: `Accepted ${node.type} identity for "${node.name}" is invalid`,
-          suggestions: [reconcileSuggestion(desiredPackageKey(packNode.identity))],
+          suggestions: [reconcileSuggestion(desiredExtensionKey(packNode.identity))],
         });
       }
       return { node, alreadyDirect: node.origins.some((origin) => origin.type === "settings") };

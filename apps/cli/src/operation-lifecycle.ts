@@ -117,7 +117,7 @@ const registryWork: Partial<Record<RegistryRetryWait["purpose"], string>> = {
   metadata: "Registry metadata",
   listing: "Registry listing",
   eligibility: "Registry access",
-  download: "Registry package",
+  download: "Registry archive",
   discovery: "Registry discovery",
 };
 

@@ -89,7 +89,7 @@ import {
   type ExtensionInventory,
   desiredMcpSourceKey,
   McpSourceKey,
-  desiredPackageKey,
+  desiredExtensionKey,
 } from "../workspace-state/index.js";
 import {
   acceptedResolutionIncompatibleRecovery,
@@ -179,12 +179,12 @@ export const selectedDesiredNodes = (
     if (parsed.type === "pack") {
       return graph.nodes.filter(
         (node) =>
-          (node.type === "pack" && desiredPackageKey(node.identity) === target) ||
+          (node.type === "pack" && desiredExtensionKey(node.identity) === target) ||
           node.origins.some((origin) => origin.type === "pack" && origin.pack.fqn === target),
       );
     }
     return graph.nodes.filter(
-      (node) => node.type === parsed.type && desiredPackageKey(node.identity) === target,
+      (node) => node.type === parsed.type && desiredExtensionKey(node.identity) === target,
     );
   }
   if (selection.types.length > 0) {
@@ -244,7 +244,7 @@ export const recoverableExternalPackName = (
   if (subject.kind !== "pack") return undefined;
   const node = graph.nodes.find(
     (candidate) =>
-      candidate.type === "pack" && desiredPackageKey(candidate.identity) === subject.pack,
+      candidate.type === "pack" && desiredExtensionKey(candidate.identity) === subject.pack,
   );
   if (node === undefined || node.identity.authority === "workspace") return undefined;
   return node.name;
@@ -756,7 +756,7 @@ export const collectMaterializeSteps = (
     const recoveringPacks = new Set(
       desiredState.nodes
         .filter((node) => node.type === "pack" && args.packRecovery?.packNames.has(node.name))
-        .map((node) => desiredPackageKey(node.identity)),
+        .map((node) => desiredExtensionKey(node.identity)),
     );
     const selectable = selectedDesiredNodes(desiredState, selection)
       .filter(isSourcedDesiredExtension)
@@ -873,7 +873,7 @@ export const collectMaterializeSteps = (
             const acceptedOwner = accepted?.identity.owner;
             const fqn =
               accepted === undefined || acceptedOwner === undefined
-                ? desiredPackageKey(node.identity)
+                ? desiredExtensionKey(node.identity)
                 : `${acceptedOwner}/${toExtensionTypePlural(node.type)}/${accepted.identity.name}`;
             return yield* syncRefused({
               category: "conflict",
@@ -1035,7 +1035,7 @@ export const collectMaterializeSteps = (
                 : {
                     source: {
                       kind: accepted.source.type,
-                      identity: desiredPackageKey(node.identity),
+                      identity: desiredExtensionKey(node.identity),
                       locator: printSourceParams(lockEntryToSourceParams(accepted)),
                     },
                     version: previousVersion,
@@ -1043,7 +1043,7 @@ export const collectMaterializeSteps = (
             proposed: {
               source: {
                 kind: ref.source.type,
-                identity: desiredPackageKey(node.identity),
+                identity: desiredExtensionKey(node.identity),
                 locator:
                   ref.source.type === "registry"
                     ? ref.source.location.href

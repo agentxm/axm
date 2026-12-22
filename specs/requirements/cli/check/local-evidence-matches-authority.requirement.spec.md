@@ -10,7 +10,7 @@ verification:
 
 ## Statement
 
-Local checks shall recognize readable portable SKILL.md content without requiring an AXM manifest, join shared-output contributors to their unambiguous desired package identities across workspace and acquired authorities, and exclude unrelated directories that have no package manifest. A configured package whose content is missing shall remain incomplete. Catalog advisories about shared reader roots shall not reduce otherwise complete observation coverage.
+Local checks shall recognize readable portable SKILL.md content without requiring an AXM manifest, join shared-output contributors to their unambiguous desired extension identities across workspace and acquired authorities, and exclude unrelated directories that have no package manifest. A configured extension whose content is missing shall remain incomplete. Catalog advisories about shared reader roots shall not reduce otherwise complete observation coverage.
 
 ## Applies to
 

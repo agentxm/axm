@@ -25,7 +25,7 @@ import {
   type CanonicalConstraintMismatchObservation,
   formatConstraintContributors,
   type DesiredExtensionNode,
-  desiredPackageKey,
+  desiredExtensionKey,
 } from "../workspace-state/index.js";
 
 const EXTENSION_CONSTRAINT_INVARIANT_PREDICATE =
@@ -178,7 +178,7 @@ export const makeExtensionConstraintInvariantFact = (
   subject: {
     type: desired.type,
     name: desired.name,
-    identity: desiredPackageKey(desired.identity),
+    identity: desiredExtensionKey(desired.identity),
     ...(observation.path === undefined ? {} : { path: observation.path }),
   },
   authority: {

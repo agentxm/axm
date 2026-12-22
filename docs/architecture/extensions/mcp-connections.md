@@ -23,13 +23,13 @@ A connection backed by an acquired package has three related identities.
 
 - its **local connection name**, used as the `mcpServers` settings key and the
   agent-native server key;
-- its **source identity**, formed from source authority and published package
+- its **source identity**, formed from source authority and published extension
   identity; and
 - its **accepted resolution**, such as an exact Registry version and archive
   integrity.
 
 The local name is chosen with `axm mcps install <source> --as <name>`. Omitting
-`--as` uses the published package name. Local names use the ordinary extension
+`--as` uses the published extension name. Local names use the ordinary extension
 name grammar and are unique within the selected workspace scope.
 
 `mcps add` defines an inline connection. `mcps adopt` records selected

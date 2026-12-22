@@ -189,7 +189,7 @@ export const resolveConfiguredUpdateSelection = Effect.fnUntraced(function* (
   const requestedNames = new Set(selector.nameFilters.map((input) => input.trim()));
   const inline = new Set<string>();
   for (const node of graph.nodes) {
-    // Local connection names take precedence over package identifiers. Only
+    // Local connection names take precedence over extension identifiers. Only
     // literal selections need editing guidance, even if currently disabled.
     if (node.type === type && node.authority === "inline") {
       if (source === undefined && requestedNames.has(node.name)) inline.add(node.name);

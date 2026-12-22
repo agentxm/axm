@@ -48,7 +48,7 @@ import {
   type ExtensionTarget,
   type ExtensionTargetFor,
   desiredIdentityOfRef,
-  desiredPackageKey,
+  desiredExtensionKey,
   desiredReachability,
   acceptedCanonicalOwnership,
   prepareWorkspaceRead,
@@ -421,7 +421,7 @@ export interface AuthoredExtensionOperationArgs<
   readonly transactionTargets?: ReadonlyArray<string>;
   /** Whether the new authored extension should remain materialized after creation. */
   readonly enabled?: boolean;
-  /** Type-specific projection path for authored packages with specialized installers. */
+  /** Type-specific projection path for authored extensions with specialized installers. */
   readonly materializeInstall?: (
     ref: TRef,
     options: { readonly nativeInsertionEligible: boolean },
@@ -430,7 +430,7 @@ export interface AuthoredExtensionOperationArgs<
   readonly settleInactive?: Effect.Effect<Option.Option<TMaterialization>, CallerStepFailure<F>, R>;
   /**
    * Skip the global materializability preflight when replacing an explicitly
-   * selected native/configured source with a new workspace-authored package.
+   * selected native/configured source with a new workspace-authored extension.
    */
   readonly allowConfiguredSourceTransition?: boolean;
 }
@@ -483,7 +483,9 @@ const runInstallOperation = Effect.fnUntraced(
           target: {
             ...target,
             identity:
-              configured === undefined ? toStepKey(target) : desiredPackageKey(configured.identity),
+              configured === undefined
+                ? toStepKey(target)
+                : desiredExtensionKey(configured.identity),
           },
           relationship: { kind: "root" },
           requested: desiredIdentityOfRef(args.ref),

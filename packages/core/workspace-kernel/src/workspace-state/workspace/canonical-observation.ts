@@ -42,7 +42,11 @@ import type { DesiredConstraintContributor, DesiredExtensionNode } from "./desir
 import type { WorkspaceLayout } from "./layout.js";
 import { bundledSkillCanonicalRoot, computeExtensionPathsForLayout } from "./extension-paths.js";
 import { McpSourceKey } from "./mcp-source-identity.js";
-import { desiredPackageKey, sameSourceIdentity, desiredMcpSourceKey } from "./desired-identity.js";
+import {
+  desiredExtensionKey,
+  sameSourceIdentity,
+  desiredMcpSourceKey,
+} from "./desired-identity.js";
 import { freezeWorkspaceValue } from "../desired/freeze-value.js";
 import { isPathSafe } from "@agentxm/extension-model/unstable/path-types";
 import {
@@ -240,7 +244,7 @@ const constraintMismatchObservation = (args: {
   ...(args.canonicalPath === undefined ? {} : { path: args.canonicalPath }),
   authority: {
     source: "desired-state-graph",
-    identity: desiredPackageKey(args.desired.identity),
+    identity: desiredExtensionKey(args.desired.identity),
     locator: args.desired.source,
     constraints: desiredConstraintContributors(args.desired).map((contributor) => ({
       ...contributor,
@@ -393,7 +397,7 @@ const acceptedOriginMatches = (
     const acceptedFqn = `${accepted.identity.owner}/${toExtensionTypePlural(desired.type)}/${accepted.identity.name}`;
     if (
       accepted.identity.owner === undefined ||
-      acceptedFqn !== desiredPackageKey(desired.identity)
+      acceptedFqn !== desiredExtensionKey(desired.identity)
     )
       return false;
     return inheritedAuthorities.every((authority) => {
@@ -458,7 +462,7 @@ const acceptedOriginMatches = (
       : printSourceParams(lockEntryToSourceParams(accepted));
   return (
     Option.exists(desiredMcpSourceKey(desired.identity), (key) => key === acceptedIdentity) ||
-    acceptedIdentity === desiredPackageKey(desired.identity) ||
+    acceptedIdentity === desiredExtensionKey(desired.identity) ||
     acceptedIdentity === desired.source ||
     lockEntryMatchesSourceLocator(accepted, desired.source)
   );

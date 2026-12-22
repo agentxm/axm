@@ -97,14 +97,14 @@ constraints is a choice to make, not a step to repeat: the report points at the
 declarations that disagree rather than implying that rerunning the sweep or
 running sync would settle them.
 
-Inline MCP connections have no package to update or reinstall. Workspace
+Inline MCP connections have no extension to update or reinstall. Workspace
 and typed sweeps, globs and source filters exclude them before planning.
 They contribute no operation units, progress or counts in preview or apply.
 
 When a caller explicitly names an inline connection with `mcps update`,
 AXM explains that the definition lives in `axm.json` and directs the caller
 to edit it and run [sync](sync.md). That selection succeeds without a source
-lookup or mutation, including with `--reinstall`. Package selections in the
+lookup or mutation, including with `--reinstall`. Extension selections in the
 same request retain their own outcomes.
 
 ## Reinstall

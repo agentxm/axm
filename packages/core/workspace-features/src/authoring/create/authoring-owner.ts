@@ -1,5 +1,5 @@
 /**
- * The owner every authored package is created under.
+ * The owner every authored extension is created under.
  *
  * The selected workspace scope is the only silent source. An explicitly
  * requested owner must match a configured one, and establishes ownership when
@@ -41,7 +41,7 @@ export interface AuthoringTarget {
 }
 
 export interface AuthoringOwner {
-  /** The owner the new package and its workspace declaration carry. */
+  /** The owner the new extension and its workspace declaration carry. */
   readonly owner: Handle;
   /**
    * Record `owner` in the selected scope's settings, or `Effect.void` when
@@ -106,7 +106,7 @@ export const resolveAuthoringOwner = (
   });
 
 /**
- * Require an already-authored package's identity to agree with the selected
+ * Require an already-authored extension's identity to agree with the selected
  * workspace. Fork, adopt, and native import carry an owner in the identity
  * they were given, so they confirm rather than resolve.
  */

@@ -37,7 +37,7 @@ the decisions that matter for this use case.
 1. Choose an [invocation policy](../patterns/invocation-policy.md). For this reviewer,
    a named shortcut and an ordinary request can both lead to the same read-only review.
 2. Put recognizable [trigger cues](../patterns/trigger-cues.md) in the description.
-   Here the requested consumer check and the package artifact identify the job.
+   Here the requested consumer check and the skill archive identify the job.
 3. Try a [neighboring intent](../patterns/neighboring-intent.md). A request to
    repair the link changes the deliverable and the authority required.
 4. Check each extension the skill names. [Name a neighbor](../patterns/neighboring-intent.md#naming-a-neighbor)

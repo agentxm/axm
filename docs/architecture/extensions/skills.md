@@ -16,7 +16,7 @@ contained relative links remain the author's content. The
 explains this choice. The [specification catalog](../../../specification/specifications.md)
 links the executable obligations and their verification.
 
-## Content and package identity
+## Content and extension identity
 
 An upstream skill can be installed directly from its existing directory:
 
@@ -42,7 +42,7 @@ review-package/
 has no nested `src/skills/<name>`, component selector, or payload-layout setting.
 Publishing an existing directory creates the envelope in the archive without
 restructuring the source checkout. Import copies the complete directory into
-`src/`. Fork changes package metadata while preserving the skill payload.
+`src/`. Fork changes extension metadata while preserving the skill payload.
 
 `skill.json.name` identifies the extension. `SKILL.md` frontmatter `name`
 identifies the skill and supplies its native directory name. For example,
@@ -51,7 +51,7 @@ extension `@alice/skills/review-package` can install as
 `nativeName` manifest field and no requirement that the two identities match.
 
 When the declaration is absent or unusable as a portable path component, AXM
-uses its safe selected source or package name, prefixing Windows device names
+uses its safe selected source or extension name, prefixing Windows device names
 with `skill-`. It never derives that fallback
 from the envelope's physical `src` directory or rewrites the declaration.
 The fallback is stable for the same selection across archive wrapping and
@@ -106,7 +106,7 @@ that a host activates a preserved field.
 Workspace-authored content is editable canonical content. Acquired content is
 AXM-managed; native skill directories are managed outputs, whether linked or copied.
 One native directory is the ownership unit. A required name occupied by content
-AXM cannot prove it owns is a collision, including when two different packages
+AXM cannot prove it owns is a collision, including when two different extensions
 declare the same skill name. Matching names or bytes alone do not establish
-ownership. Disable, removal, and reconciliation use package identity to select
+ownership. Disable, removal, and reconciliation use extension identity to select
 the operation and derived skill identity to locate the native content.

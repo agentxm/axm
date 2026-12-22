@@ -15,7 +15,7 @@ import {
 export const MCP_SERVER_REGISTRY_SERVER_SCHEMA_URL =
   "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json";
 
-/** Editable server identity used by new packages until the author supplies a namespace. */
+/** Editable server identity used by new extensions until the author supplies a namespace. */
 export const MCP_SERVER_EXAMPLE_NAMESPACE = "io.github.example";
 
 const HttpUrlSchema = Schema.NonEmptyString.pipe(

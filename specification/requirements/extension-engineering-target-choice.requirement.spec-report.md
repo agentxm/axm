@@ -1,15 +1,15 @@
 ---
 generated_by: dotspec
 type: requirement-spec-report
-source: "../../specs/requirements/extension-engineering/target-choice.requirement.spec.md#callers-can-select-the-intended-scope-of-an-ambiguous-package-name"
+source: "../../specs/requirements/extension-engineering/target-choice.requirement.spec.md#callers-can-select-the-intended-scope-of-an-ambiguous-extension-name"
 ---
 [AXM](<../axm.system.spec-report.md>) › [Requirements](<../axm.system.spec-report.md#requirements>)
 
-# Callers can select the intended scope of an ambiguous package name
+# Callers can select the intended scope of an ambiguous extension name
 
 ## Statement
 
-When a package name remains ambiguous, Agent Extension Engineering and AXM shall offer the qualified matches through a native picker or labeled text replies, put a context-supported recommendation first when one exists, offer the whole displayed set when the operation permits it, and resume the requested operation only after selection.
+When an extension name remains ambiguous, Agent Extension Engineering and AXM shall offer the qualified matches through a native picker or labeled text replies, put a context-supported recommendation first when one exists, offer the whole displayed set when the operation permits it, and resume the requested operation only after selection.
 
 ## Applies to
 
@@ -39,4 +39,4 @@ The shared example exposes the text choices and their identities. Host trials se
 
 ---
 
-[View source](<../../specs/requirements/extension-engineering/target-choice.requirement.spec.md#callers-can-select-the-intended-scope-of-an-ambiguous-package-name>)
+[View source](<../../specs/requirements/extension-engineering/target-choice.requirement.spec.md#callers-can-select-the-intended-scope-of-an-ambiguous-extension-name>)

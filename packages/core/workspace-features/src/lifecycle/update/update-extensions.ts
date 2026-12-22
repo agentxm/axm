@@ -874,7 +874,7 @@ const prepareConfigured = Effect.fnUntraced(function* (request: ConfiguredUpdate
   const inlineNotice =
     inline === undefined
       ? undefined
-      : `${inline.map((name) => `mcps/${name}`).join(", ")} ${inline.length === 1 ? "is" : "are"} configured directly in ${SETTINGS_FILENAME}. There is no package to ${request.reinstall ? "reinstall" : "update"}.`;
+      : `${inline.map((name) => `mcps/${name}`).join(", ")} ${inline.length === 1 ? "is" : "are"} configured directly in ${SETTINGS_FILENAME}. There is no extension to ${request.reinstall ? "reinstall" : "update"}.`;
   const nothingToAdvance = (message: string) =>
     ({
       outcome: "nothing-configured",

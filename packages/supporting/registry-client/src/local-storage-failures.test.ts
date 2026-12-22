@@ -105,7 +105,7 @@ const lookups: ReadonlyArray<{
   {
     name: "archive lookup",
     run: (client) =>
-      client.getExtensionPackage({ ...target, version: Option.some(exactVersion("1.0.0")) }),
+      client.getExtensionArchive({ ...target, version: Option.some(exactVersion("1.0.0")) }),
   },
   { name: "owner catalog", run: (client) => client.getExtensionsByScope(search) },
   { name: "package discovery", run: (client) => client.discoverPackages({ packages: [] }) },

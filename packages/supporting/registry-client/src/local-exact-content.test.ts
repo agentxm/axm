@@ -147,10 +147,10 @@ describe("file Registry single-item content reads", () => {
         for (const selection of [exact, byRange]) {
           yield* host.writeFile(file, bytes);
           opens.length = 0;
-          expect((yield* client.getExtensionPackage(selection)).archive).toEqual(bytes);
+          expect((yield* client.getExtensionArchive(selection)).archive).toEqual(bytes);
           expect(opens).toEqual([file]);
           yield* host.writeFile(file, new Uint8Array([4]));
-          expect(yield* client.getExtensionPackage(selection).pipe(Effect.flip)).toMatchObject({
+          expect(yield* client.getExtensionArchive(selection).pipe(Effect.flip)).toMatchObject({
             category: "conflict",
           });
           expect(opens).toEqual([file, file]);
@@ -164,7 +164,7 @@ describe("file Registry single-item content reads", () => {
       const path = yield* Path.Path;
       const { client, dir } = yield* fixture;
       const archivePath = path.join(dir, "1.0.0.zip");
-      const read = (args: typeof exact) => client.getExtensionPackage(args).pipe(Effect.flip);
+      const read = (args: typeof exact) => client.getExtensionArchive(args).pipe(Effect.flip);
 
       expect(
         yield* read({ ...exact, exact: { ...exact.exact, publisherBindingId: "other" } }),

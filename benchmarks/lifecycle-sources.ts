@@ -13,7 +13,7 @@ import * as path from "node:path";
 
 const owner = "@acme";
 
-export const writeSkillPackage = (root: string, name: string, body: string): string => {
+export const writeSkillExtension = (root: string, name: string, body: string): string => {
   const packageRoot = path.join(root, "vendor", name);
   fs.mkdirSync(path.join(packageRoot, "src"), { recursive: true });
   fs.writeFileSync(
@@ -42,7 +42,7 @@ export const startLifecycleGitSource = Effect.fnUntraced(function* (root: string
   yield* files.makeDirectory(source);
   yield* files.makeDirectory(home);
   yield* Effect.try({
-    try: () => writeSkillPackage(source, "bench-git", "Accepted Git guidance."),
+    try: () => writeSkillExtension(source, "bench-git", "Accepted Git guidance."),
     catch: (cause) => fixtureFailure(String(cause)),
   });
   yield* git(["init", "--quiet", "--initial-branch=main"]);

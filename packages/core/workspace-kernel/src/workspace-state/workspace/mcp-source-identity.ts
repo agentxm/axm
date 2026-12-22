@@ -18,7 +18,7 @@ import {
   type RegistryEndpoint,
 } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
 
-/** Where one MCP source is acquired from, and the package it names there. */
+/** Where one MCP source is acquired from, and the extension it names there. */
 export type McpSourceIdentity =
   | {
       readonly kind: "registry";
@@ -138,7 +138,7 @@ const identityOfLockEntry = (entry: McpSourceRow): McpSourceIdentity => {
   }
 };
 
-/** Whether two MCP source identities name one source and package. */
+/** Whether two MCP source identities name one source and extension. */
 const sameIdentity = (left: McpSourceIdentity, right: McpSourceIdentity): boolean => {
   switch (left.kind) {
     case "registry":

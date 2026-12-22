@@ -153,7 +153,7 @@ export const configuredEntryResolutionRefused =
 // Resolved refs and release policy
 // -----------------------------------------------------------------------------
 
-/** One discovered package and the constraint the request placed on it. */
+/** One discovered extension and the constraint the request placed on it. */
 export interface ResolvedInstallRef<TRef> {
   readonly ref: TRef;
   readonly versionRange: Option.Option<VersionRange>;

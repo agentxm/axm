@@ -2,7 +2,7 @@
  * What a source says about itself when it is an AXM workspace.
  *
  * A source root that carries workspace settings has declared where it keeps
- * the packages it authors and which of them it does not distribute. Discovery
+ * the extensions it authors and which of them it does not distribute. Discovery
  * takes that declaration instead of inferring authorship from wherever a
  * manifest happens to sit. The settings are another project's and may be
  * written by another AXM version, so only the facts discovery needs are read.
@@ -61,7 +61,7 @@ const SourceSettingsSchema = Schema.Struct({
 
 type SourceSettingsDocument = typeof SourceSettingsSchema.Type;
 
-/** One root a workspace source keeps the packages of one type it authors in. */
+/** One root a workspace source keeps the extensions of one type it authors in. */
 interface SourceAuthoredRoot {
   readonly type: ExtensionType;
   readonly directory: string;
@@ -72,7 +72,7 @@ export interface SourceWorkspace {
   readonly owner: Option.Option<Handle>;
   /** `type:name` of every workspace entry the source declines to distribute. */
   readonly distributionOptOuts: ReadonlySet<string>;
-  /** Where the source authors packages; none when the root is not a workspace. */
+  /** Where the source authors extensions; none when the root is not a workspace. */
   readonly authoredRoots: Option.Option<ReadonlyArray<SourceAuthoredRoot>>;
   /** Where a source keeps the packages it acquired from other publishers. */
   readonly heldRoot: string;

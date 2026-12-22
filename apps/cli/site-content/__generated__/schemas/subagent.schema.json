@@ -432,7 +432,7 @@
                     {
                       "type": "string",
                       "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
-                      "description": "Native agent name, independent of the AXM package name."
+                      "description": "Native agent name, independent of the AXM extension name."
                     },
                     { "type": "null" }
                   ]
@@ -546,7 +546,7 @@
             }
           ],
           "title": "Subagent Manifest",
-          "description": "One subagent package with portable instructions, explicit per-agent customization, or complete native implementations."
+          "description": "One subagent extension with portable instructions, explicit per-agent customization, or complete native implementations."
         }
       ]
     }

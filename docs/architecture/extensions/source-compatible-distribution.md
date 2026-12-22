@@ -151,7 +151,7 @@ A generic `plugin.json` cannot expand a standalone skill's package boundary.
 Resources must fit within the selected skill or a supported vendor layout.
 Root `hooks.json` files and foreign `mcp.json` configurations confer no
 authority to register handlers or servers. A broad source walk recognizes an
-MCP package only after validating its AXM extension manifest. An explicit
+MCP extension only after validating its AXM extension manifest. An explicit
 MCP selection surfaces validation errors.
 
 Unsupported lock formats stop resolution before mutation. Existing native

@@ -14,7 +14,7 @@ import {
 } from "@agentxm/workspace-kernel/materialization";
 
 /**
- * A rule package's source, manifest, or body did not validate. `detail`
+ * A rule's source, manifest, or body did not validate. `detail`
  * carries the site's fact sentence verbatim.
  */
 export class RuleDefinitionInvalid

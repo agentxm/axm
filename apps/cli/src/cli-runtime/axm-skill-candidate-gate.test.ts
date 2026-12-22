@@ -109,7 +109,7 @@ const createMockClient = (overrides?: Partial<RegistryClient>): RegistryClient =
   ownerExists: () => Effect.succeed({ exists: false }),
   getExtensionIndex: () => Effect.succeed(Option.none()),
   getExactExtensionVersion: () => Effect.succeed(Option.none()),
-  getExtensionPackage: () => Effect.die("Unexpected package read in built-in skill candidate test"),
+  getExtensionArchive: () => Effect.die("Unexpected archive read in built-in skill candidate test"),
   publishExtension: (args) =>
     Effect.succeed({
       published: true,
@@ -162,7 +162,7 @@ describe("official AXM skill gate through registry resolution", () => {
               ],
             }),
           ),
-        getExtensionPackage: (args) =>
+        getExtensionArchive: (args) =>
           Effect.succeed({ archive: args.exact?.version === "2.0.0" ? newer : older }),
       }),
     );

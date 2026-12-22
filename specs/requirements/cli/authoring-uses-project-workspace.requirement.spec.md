@@ -43,4 +43,4 @@ Memory checks using contract, example (per-change).
 
 The registered command tree is where an authoring route declares its project-workspace boundary and declines a scope selector, and it is reachable in process; the built-CLI refusals and the authored content they leave behind are bound evidence at apps/cli-e2e/src/authoring-uses-project-workspace.e2e.test.ts.
 
-Only a real invocation shows a scope selector refused before the command runs and the authored package landing in the selected project directory while a populated user workspace is left untouched.
+Only a real invocation shows a scope selector refused before the command runs and the authored extension landing in the selected project directory while a populated user workspace is left untouched.

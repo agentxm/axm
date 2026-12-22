@@ -271,7 +271,7 @@ directory under an existing project-workspace parent without symbolic aliases.
 Existing destinations and staging paths are protected. Add `--preview` to
 validate and list files without writing them.
 
-Export copies the selected entrypoints and declared assets and records package
+Export copies the selected entrypoints and declared assets and records extension
 identity, version, protocol, and implementation in `hook-bundle.json`. Import
 reads that file's resource list automatically. Exported commands require the
 bundle root as their working directory; exporting does not register or run them.

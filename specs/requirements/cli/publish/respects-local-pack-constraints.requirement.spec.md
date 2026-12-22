@@ -36,6 +36,6 @@ Established as `cli/publish/respects-local-pack-constraints`.
 
 Platform checks using example, decision-table (per-change).
 
-Production publishing reads authored packages from a native temporary workspace and prepares actual archive bytes; controlled Registry ports isolate remote behavior.
+Production publishing reads authored extensions from a native temporary workspace and prepares actual archive bytes; controlled Registry ports isolate remote behavior.
 
 A member constrained by an acquired pack, whose authority is the Registry rather than this workspace, is not exercised; the statement was narrowed to the authored-pack repair the examples establish. To close this gap, a row selects a member constrained by an acquired pack, states the repair that refusal offers, and the statement is widened back to every pack authority.

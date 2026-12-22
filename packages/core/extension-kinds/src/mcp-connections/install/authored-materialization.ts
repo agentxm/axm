@@ -25,7 +25,7 @@ import { installMcpServer } from "./install-operation.js";
  * Realize the authored package's canonical content and native projections
  * without touching workspace state: the authored closure commits desired state
  * itself. Native observations are returned without acquired content integrity,
- * because the package remains workspace authored.
+ * because the extension remains workspace authored.
  */
 export const materializeAuthoredMcpServer = (args: {
   readonly ref: McpServerExtensionRef;

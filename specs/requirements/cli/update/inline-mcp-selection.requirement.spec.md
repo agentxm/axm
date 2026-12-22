@@ -6,7 +6,7 @@ verification:
     source: ../../../../apps/cli/src/root/update/inline-mcp-selection.test.ts
 ---
 
-# Inline MCP connections stay outside package updates
+# Inline MCP connections stay outside extension updates
 
 ## Statement
 

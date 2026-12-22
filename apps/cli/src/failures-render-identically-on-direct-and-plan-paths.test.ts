@@ -477,7 +477,7 @@ const representatives: Representatives = {
   RuleDefinitionInvalid: [new RuleDefinitionInvalid({ detail: "Failed to read rule.json" })],
   HookDefinitionInvalid: [new HookDefinitionInvalid({ detail: "Hook entrypoint missing" })],
   SubagentNativeConflict: [
-    new SubagentNativeConflict({ detail: "Native destination is owned by another package" }),
+    new SubagentNativeConflict({ detail: "Native destination is owned by another extension" }),
   ],
   SubagentDefinitionInvalid: [
     new SubagentDefinitionInvalid({ detail: "Workspace subagent source is missing" }),
@@ -803,7 +803,7 @@ const representatives: Representatives = {
     }),
     publishRefused({
       category: "validation",
-      detail: "The package is not authored by this workspace.",
+      detail: "The extension is not authored by this workspace.",
       suggestions: [{ description: "Adopt it first.", cmd: "axm adopt @owner/skills/demo" }],
     }),
   ],

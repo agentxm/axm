@@ -65,7 +65,7 @@ export const validateHooksShape = (
   return Effect.void;
 };
 
-/** A configured package selects command registrations invoking its canonical scripts. */
+/** A configured Hook selects command registrations invoking its canonical scripts. */
 export interface HookNativeDeclaration {
   readonly name: string;
   readonly ref: string;
@@ -308,7 +308,7 @@ interface HookSettingsUpdate extends HookSettingsInput {
 }
 
 /**
- * Replace registrations for the declared packages, preserving unrelated hooks.
+ * Replace registrations for the declared Hooks, preserving unrelated hooks.
  * The default format is JSONC. Invalid settings, ambiguous ownership, or conflicting
  * commands fail with HookConfigInvalid. This operation performs no writes.
  *

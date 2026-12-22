@@ -52,7 +52,7 @@ describe("Extension reference selection", () => {
     }
   });
 
-  it("excludes same-named packages of another type when resolving Pack members", () => {
+  it("excludes same-named extensions of another type when resolving Pack members", () => {
     const members = references.filter((ref) => ref.type !== "pack");
     expect(
       sourceInheritedMembersNamed({ sourceMembers: members }, { owner, name, type: "skill" }),

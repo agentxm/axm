@@ -301,7 +301,7 @@ export const readSubagentPackage = <E, R>(args: {
         (cause) =>
           new SubagentContentError({
             reason: "manifest-invalid",
-            detail: "Invalid subagent package manifest.",
+            detail: "Invalid subagent manifest.",
             cause,
           }),
       ),

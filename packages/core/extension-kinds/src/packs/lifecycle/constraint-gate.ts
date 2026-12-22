@@ -8,7 +8,7 @@ import {
   type DesiredStateProblem,
   type DesiredExtensionOrigin,
   type DesiredStateGraph,
-  desiredPackageKey,
+  desiredExtensionKey,
 } from "@agentxm/workspace-kernel/workspace-state";
 import type { ExtensionConstraintInvariantFact } from "@agentxm/workspace-kernel/projection";
 import {
@@ -50,7 +50,7 @@ const selectedPackIdentities = (
   const selected = new Set(prospectivePacks.map((pack) => `${pack.owner}/packs/${pack.pack.name}`));
   for (const node of graph.nodes) {
     if (node.type === "pack" && (selectedNames === undefined || selectedNames.has(node.name))) {
-      selected.add(desiredPackageKey(node.identity));
+      selected.add(desiredExtensionKey(node.identity));
     }
   }
   return selected;

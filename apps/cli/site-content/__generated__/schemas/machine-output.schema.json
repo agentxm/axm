@@ -1137,7 +1137,7 @@
                 },
                 "version": {
                   "anyOf": [{ "type": "string" }, { "type": "null" }],
-                  "description": "Known package version, or null when this source has no observed package version."
+                  "description": "Known extension version, or null when this source has no observed extension version."
                 }
               },
               "required": ["source", "version"],
@@ -1162,7 +1162,7 @@
             },
             "version": {
               "anyOf": [{ "type": "string" }, { "type": "null" }],
-              "description": "Known package version, or null when this source has no observed package version."
+              "description": "Known extension version, or null when this source has no observed extension version."
             }
           },
           "required": ["source", "version"],

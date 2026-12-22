@@ -55,7 +55,7 @@ const registryOperation = (operation: string | undefined): string => {
       return "publish.upload";
     case "preview extension publishes":
       return "publish.preflight";
-    case "download package archive":
+    case "download extension archive":
       return "registry.download";
     case "get extension index":
       return "registry.index";
@@ -63,8 +63,6 @@ const registryOperation = (operation: string | undefined): string => {
       return "registry.version";
     case "read resolution metadata":
       return "registry.resolution-metadata";
-    case "get package index":
-      return "registry.package-index";
     case "check extension":
       return "registry.verification";
     case "update extension visibility":

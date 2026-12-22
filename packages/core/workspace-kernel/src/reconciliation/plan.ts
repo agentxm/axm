@@ -125,7 +125,7 @@ import {
 } from "../locations/index.js";
 import {
   desiredMcpSourceKey,
-  desiredPackageKey,
+  desiredExtensionKey,
   isSourcedDesiredExtension,
 } from "../workspace-state/index.js";
 
@@ -1277,7 +1277,7 @@ export const makeSyncPlan = <R>({
             keys.add(`mcp-source:${sourceKey}`);
         }
         if (node.type === "pack") {
-          const identity = desiredPackageKey(node.identity);
+          const identity = desiredExtensionKey(node.identity);
           keys.add(`pack:${identity}`);
           if (
             graph.nodes.some(

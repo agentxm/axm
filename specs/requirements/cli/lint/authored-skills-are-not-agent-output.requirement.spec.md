@@ -12,7 +12,7 @@ verification:
 
 ## Statement
 
-When a skill package has a valid manifest matching its path identity at its authored package path, lint shall exclude that package from unowned agent output findings whether or not it is declared and regardless of activation or configured agents, while continuing to report unowned native content and invalid package lookalikes.
+When a skill has a valid manifest matching its path identity at its authored package path, lint shall exclude that skill from unowned agent output findings whether or not it is declared and regardless of activation or configured agents, while continuing to report unowned native content and invalid package lookalikes.
 
 ## Applies to
 

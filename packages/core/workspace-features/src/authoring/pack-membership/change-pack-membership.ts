@@ -56,7 +56,7 @@ import {
   directRowsByName,
   resolveWorkspaceExtensionRef,
   usableAcceptedCanonical,
-  desiredPackageKey,
+  desiredExtensionKey,
 } from "@agentxm/workspace-kernel/workspace-state";
 import type { WorkspaceTransactionScope } from "@agentxm/workspace-kernel/settlement";
 
@@ -170,7 +170,7 @@ const memberCandidates = Effect.fnUntraced(function* () {
     ) {
       continue;
     }
-    const parsed = parseExtensionFqnParts(desiredPackageKey(node.identity));
+    const parsed = parseExtensionFqnParts(desiredExtensionKey(node.identity));
     if (parsed === undefined || parsed.type !== node.type) continue;
     const packageName = decodeExtensionNameSync(parsed.name);
     candidates.push({

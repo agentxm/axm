@@ -45,7 +45,7 @@ import {
 import type { DesiredEvaluationInputs } from "./desired-evaluation-inputs.js";
 import {
   formatDesiredIdentity,
-  sameDesiredPackage,
+  sameDesiredExtension,
   sameSourceIdentity,
   type DesiredNodeIdentity,
   type DesiredPackIdentity,
@@ -133,15 +133,15 @@ const candidateAcquisition = (candidate: Candidate): CandidateAcquisition => {
 };
 
 /**
- * Whether two candidates name one package the graph can merge into one node.
- * Merge candidacy is by package name; the same FQN acquired from two
- * different Registries is two packages, never one, and is a collision. An
- * unbound Registry identity shares a package only with workspace-authored
+ * Whether two candidates name one extension the graph can merge into one node.
+ * Merge candidacy is by extension name; the same FQN acquired from two
+ * different Registries is two extensions, never one, and is a collision. An
+ * unbound Registry identity names the same extension only as workspace-authored
  * content, because which Registry it names is not known.
  */
-const sharesPackage = (left: Candidate, right: Candidate): boolean => {
+const namesSameExtension = (left: Candidate, right: Candidate): boolean => {
   if (left.authority === "inline" || right.authority === "inline") return false;
-  if (!sameDesiredPackage(left.identity, right.identity)) return false;
+  if (!sameDesiredExtension(left.identity, right.identity)) return false;
   const leftAcquisition = candidateAcquisition(left);
   const rightAcquisition = candidateAcquisition(right);
   if (leftAcquisition.kind === "workspace" || rightAcquisition.kind === "workspace") return true;
@@ -652,7 +652,7 @@ export const evaluateDesiredState = (inputs: DesiredEvaluationInputs): DesiredSt
     // Every contender stays in evidence: the collision names them all, and
     // the graph represents the direct declaration or the first Pack route.
     const contenders = ordered.filter(
-      (candidate) => candidate !== representative && !sharesPackage(representative, candidate),
+      (candidate) => candidate !== representative && !namesSameExtension(representative, candidate),
     );
     if (contenders.length > 0) {
       problems.push({
@@ -674,7 +674,7 @@ export const evaluateDesiredState = (inputs: DesiredEvaluationInputs): DesiredSt
       continue;
     }
     const members = ordered.filter(
-      (candidate) => candidate === representative || sharesPackage(representative, candidate),
+      (candidate) => candidate === representative || namesSameExtension(representative, candidate),
     );
     const origins = members.map((candidate) => candidate.origin);
     nodes.set(key, {

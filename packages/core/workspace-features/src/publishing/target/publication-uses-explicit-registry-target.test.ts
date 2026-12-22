@@ -26,7 +26,7 @@ const publicationType = { type: "skill", route: "skills" } as const satisfies {
 
 /**
  * Two configured file Registries — one named `selected`, one named
- * `distractor` — over a workspace authoring three packages of one type. The
+ * `distractor` — over a workspace authoring three extensions of one type. The
  * distractor is configured first, so a publication that ignored the requested
  * target would land there.
  */

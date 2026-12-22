@@ -10,7 +10,7 @@ verification:
 
 ## Statement
 
-When a source root carries AXM workspace settings and is not itself a package, discovery shall offer exactly the packages directly inside the root's authored type directories, each the configured directory or else the default, shall not offer a package anywhere else beneath that root, and shall refuse the source when its settings place an authored directory where a workspace cannot keep one; for any source root that is not itself a package, discovery shall report the packages beneath the root's install root as held rather than offered, at whatever depth they sit, and shall keep a package the source also authors as the source's own; a directory named as the source root shall be classified by its own contents, and a root without workspace settings shall keep ordinary repository discovery.
+When a source root carries AXM workspace settings and is not itself a package, discovery shall offer exactly the extensions directly inside the root's authored type directories, each the configured directory or else the default, shall not offer an extension anywhere else beneath that root, and shall refuse the source when its settings place an authored directory where a workspace cannot keep one; for any source root that is not itself a package, discovery shall report the packages beneath the root's install root as held rather than offered, at whatever depth they sit, and shall keep an extension the source also authors as the source's own; a directory named as the source root shall be classified by its own contents, and a root without workspace settings shall keep ordinary repository discovery.
 
 ## Applies to
 
@@ -41,6 +41,6 @@ Production source discovery reads authored packages from native temporary worksp
 
 ## Open questions
 
-Should a workspace source offer a package that sits in an authored root but that its settings do not declare, as it does today, or only its declared entries?
+Should a workspace source offer an extension that sits in an authored root but that its settings do not declare, as it does today, or only its declared entries?
 
 Should a workspace beneath the source root, with settings of its own, contribute what it authors to the enclosing source's offer?

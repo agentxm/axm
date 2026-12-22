@@ -144,7 +144,7 @@ const prepareAddInlineMcpServer = (
     ) {
       return yield* configurationRefused({
         category: "usage",
-        detail: `mcps add only configures inline MCP connections. Use axm mcps install ${request.name} for package or source locators.`,
+        detail: `mcps add only configures inline MCP connections. Use axm mcps install ${request.name} for extension or source locators.`,
         suggestions: [
           {
             description: "Install the MCP extension",

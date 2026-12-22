@@ -35,7 +35,7 @@ const previewUnits = Schema.decodeUnknownSync(
 );
 
 it.each(variants)(
-  "establishes the author and selects exact or all $route packages through root and typed commands",
+  "establishes the author and selects exact or all $route extensions through root and typed commands",
   async ({ route, type, file }) => {
     const fixture = makeDirectoryFixture();
     try {
@@ -139,7 +139,7 @@ it.each(variants)(
   120_000,
 );
 
-it("forks only the selected package from an ambiguous directory and enables its projection", async () => {
+it("forks only the selected extension from an ambiguous directory and enables its projection", async () => {
   const fixture = makeDirectoryFixture();
   try {
     writeWorkspaceState(fixture.invoking, { owner: "@acme", agents: ["claude-code"] });

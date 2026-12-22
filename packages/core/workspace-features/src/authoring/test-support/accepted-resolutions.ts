@@ -50,7 +50,7 @@ export const SPEC_REGISTRY_SOURCE = {
 
 export interface AcceptedRegistryResolution {
   readonly type: ExtensionType;
-  /** The owner the package was published under, as typed. */
+  /** The owner the extension was published under, as typed. */
   readonly owner: string;
   readonly name: string;
   readonly version: string;

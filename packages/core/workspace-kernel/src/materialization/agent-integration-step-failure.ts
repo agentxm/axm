@@ -76,7 +76,7 @@ const agentIntegrationFailureToStepFailure = (error: AgentIntegrationFailure): S
         suggestions: [
           {
             description:
-              "Use an MCP package whose transport and symbolic inputs are supported by every configured reader of the shared target.",
+              "Use an MCP extension whose transport and symbolic inputs are supported by every configured reader of the shared target.",
           },
         ],
         cause: error,

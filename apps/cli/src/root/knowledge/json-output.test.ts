@@ -11,7 +11,7 @@ import { makeWorkspaceHandlerTestContext } from "../../test-support/test-helpers
 import { handleKnowledgeLint } from "./lint.js";
 
 /**
- * Author a Knowledge package that `axm knowledge lint --path` can inspect.
+ * Author a knowledge bundle that `axm knowledge lint --path` can inspect.
  * A scalar `tags` value produces an `invalid-tags` diagnostic at error severity.
  */
 const writeInvalidAuthoredBundle = (packageRoot: string): void => {

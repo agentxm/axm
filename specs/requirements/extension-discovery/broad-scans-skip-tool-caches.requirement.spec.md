@@ -10,7 +10,7 @@ verification:
 
 ## Statement
 
-When discovering extension packages from a source, AXM shall omit .nx cache trees from broad convention scans and shall still discover a package when its directory is explicitly selected as the source root.
+When discovering extensions from a source, AXM shall omit .nx cache trees from broad convention scans and shall still discover an extension when its directory is explicitly selected as the source root.
 
 ## Applies to
 

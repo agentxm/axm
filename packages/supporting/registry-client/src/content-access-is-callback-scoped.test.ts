@@ -115,7 +115,7 @@ describe("callback-owned content admission", () => {
           });
         }),
       );
-      expect((yield* client.getExtensionPackage(args("first"))).archive).toEqual(bytes);
+      expect((yield* client.getExtensionArchive(args("first"))).archive).toEqual(bytes);
       expect(batches).toEqual([1, 1]);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
@@ -198,9 +198,9 @@ describe("callback-owned content admission", () => {
     () =>
       Effect.gen(function* () {
         const { client, authority, batches } = yield* fixture;
-        expect((yield* client.getExtensionPackage(args("first"))).archive).toEqual(bytes);
+        expect((yield* client.getExtensionArchive(args("first"))).archive).toEqual(bytes);
         authority.allowed = false;
-        const denied = yield* Effect.result(client.getExtensionPackage(args("first")));
+        const denied = yield* Effect.result(client.getExtensionArchive(args("first")));
         expect(Result.isFailure(denied)).toBe(true);
         expect(batches).toEqual([1, 1]);
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),

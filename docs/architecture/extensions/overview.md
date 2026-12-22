@@ -51,14 +51,14 @@ outputs. Packs supply dependencies. Enabling or disabling a pack activates or
 suspends that route to its members. Members included through another route
 remain in the workspace. [MCP connections](mcp-connections.md) can also come
 directly from workspace settings. These inline connections share the native
-output rules of package-backed connections and have no extension package,
+output rules of package-backed connections and have no extension,
 version or lock row.
 Type-specific commands may add authoring, inspection, or discovery
 capabilities, but do not redefine lifecycle policy.
 
 ## Authorship and manifest meaning
 
-An extension manifest describes portable package identity and canonical
+An extension manifest describes the extension's portable identity and canonical
 meaning. It does not record whether a workspace wants the extension active,
 which coding agents are configured, or where managed outputs currently exist.
 Those are workspace choices.

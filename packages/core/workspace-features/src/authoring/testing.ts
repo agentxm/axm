@@ -1,7 +1,7 @@
 /**
  * @agentxm/workspace-features/authoring deterministic test fixtures.
  *
- * The minimal valid package of each type, in the shape the scaffolds here
+ * The minimal valid extension of each type, in the shape the scaffolds here
  * define: the manifest and entry document `new` writes, reduced to what
  * validation requires.
  *
@@ -22,7 +22,7 @@ import { RULE_BODY_FILENAME } from "@agentxm/extension-model/unstable/rules/mani
 import { hookEntrypointFilename } from "./create/scaffolds/hook.js";
 import { manifestText } from "./create/scaffolds/scaffold.js";
 
-/** What a minimal package is called and how it identifies itself. */
+/** What a minimal extension is called and how it identifies itself. */
 export interface MinimalPackageOptions {
   readonly name: string;
   /** Defaults to `@acme`. */
@@ -52,10 +52,10 @@ const typeNoun: Record<ExtensionType, string> = {
 };
 
 /**
- * The manifest and source files of a minimal valid package of `type`, keyed
+ * The manifest and source files of a minimal valid extension of `type`, keyed
  * by package-relative path, with no workspace layout around them.
  *
- * A package has the shape the type's scaffold gives it, the same manifest file
+ * An extension has the shape the type's scaffold gives it, the same manifest file
  * and entry document that `new` writes, reduced to what validation requires.
  * Where the package sits, and any file an example adds beside it, belong to
  * the caller.

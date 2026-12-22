@@ -39,7 +39,7 @@ Established as `cli/new-extensions-start-at-one-initial-version`.
 
 Platform checks using example, decision-table (per-change).
 
-The initial version is the value the authoring feature writes into the new package's manifest, so a real project directory shows it for every extension type a person can create.
+The initial version is the value the authoring feature writes into the new extension's manifest, so a real project directory shows it for every extension type a person can create.
 
 ## Verification
 

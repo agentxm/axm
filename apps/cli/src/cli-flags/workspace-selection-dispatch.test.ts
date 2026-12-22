@@ -73,7 +73,7 @@ it.live.each(rows)("binds selected workspace and subjects through $route", ({ ro
         (fixture) => Effect.sync(fixture.cleanup),
       );
       const registry = makeFileRegistry({ root: path.join(home.root, "registry") });
-      const versions = [{ version: "1.0.0", body: "Public package fixture" }];
+      const versions = [{ version: "1.0.0", body: "Public extension fixture" }];
       registry.writeSkill("example", versions);
       registry.writeSubagent("example", versions);
       registry.writeRule("example", versions);

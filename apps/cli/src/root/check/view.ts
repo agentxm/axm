@@ -55,7 +55,7 @@ const compatibilityIssues = (result: LocalCheckDocument): ReadonlyArray<string> 
     ...(entry.observation?.status === "constraint-mismatch"
       ? [`${entry.type}:${entry.name} doesn't match the required version range`]
       : entry.observation?.status === "wrong-origin"
-        ? [`${entry.type}:${entry.name} doesn't match the configured package or source`]
+        ? [`${entry.type}:${entry.name} doesn't match the configured extension or source`]
         : []),
   ]),
   ...(result.checks.includes("compatibility")

@@ -14,11 +14,11 @@ import {
  *
  * Three routes share one decision: a native skill directory or file, a native
  * subagent document, and a native MCP connection declared in an agent's own
- * config all become a workspace-authored package with the requested package
+ * config all become a workspace-authored extension with the requested extension
  * identity. Subagents keep their native runtime identity inside an explicit
  * implementation slot. The
  * native source is never modified — except for an MCP connection, whose native
- * declaration is retired only after the managed package validates, because
+ * declaration is retired only after the managed extension validates, because
  * leaving both would give one connection two owners.
  *
  * `prepare` settles the identity, the destination, and the activation, and
@@ -452,7 +452,7 @@ interface SettledConversion {
         publicationPath: string,
       ) => Effect.Effect<void, AuthoringStepFailure, FileSystem.FileSystem | Path.Path>)
     | undefined;
-  /** Retire the native declaration the managed package replaced. */
+  /** Retire the native declaration the managed extension replaced. */
   readonly retireNative: Effect.Effect<
     ReadonlyArray<NativeLocationOutcome>,
     AuthoringStepFailure,
@@ -511,7 +511,7 @@ const nativeConversion = Effect.fnUntraced(function* (args: {
           Effect.mapError((cause) =>
             authoringRefused({
               category: "validation",
-              detail: "Converted package manifest is invalid",
+              detail: "Converted extension manifest is invalid",
               cause,
             }),
           ),
@@ -562,7 +562,7 @@ const nativeConversion = Effect.fnUntraced(function* (args: {
 
 /**
  * Convert one discovered native MCP connection into a manifest, and retire
- * every native declaration of it once the managed package validates.
+ * every native declaration of it once the managed extension validates.
  */
 const mcpConversion = Effect.fnUntraced(function* (args: {
   readonly request: ImportNativeMcpServerRequest;

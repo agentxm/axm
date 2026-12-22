@@ -84,7 +84,7 @@ export const resolvePublishSelection = (
       if (!mandatory.included)
         return yield* publishRefused({
           category: "validation",
-          detail: `publish.exclude pattern "${mandatory.decidingRule?.pattern ?? "unknown"}" removes "${requiredManifest}"; the package cannot be published without it.`,
+          detail: `publish.exclude pattern "${mandatory.decidingRule?.pattern ?? "unknown"}" removes "${requiredManifest}"; the extension cannot be published without it.`,
         });
     }
     return {

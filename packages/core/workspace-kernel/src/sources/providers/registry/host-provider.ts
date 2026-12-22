@@ -35,7 +35,7 @@ import {
   withBufferedArchiveBudget,
   type RegistryClient,
   type RegistryExtensionManifest,
-  type GetExtensionPackageArgs,
+  type GetExtensionArchiveArgs,
   type GetExtensionsByOwnerArgs,
 } from "@agentxm/registry-client";
 import type {
@@ -175,7 +175,7 @@ const probeAxmSkillCompatibility = Effect.fnUntraced(function* (
       detail: "Registry returned an invalid official AXM skill candidate",
     });
   }
-  const { archive, verified } = yield* client.getExtensionPackage({
+  const { archive, verified } = yield* client.getExtensionArchive({
     owner: index.owner,
     type: index.type,
     name: index.name,
@@ -577,7 +577,7 @@ export const fetchRegistryExtension = Effect.fnUntraced(function* (
   const { owner, version, integrity: expectedIntegrity, name, type } = ref;
   const reportProgress = yield* makeThrottledUnitProgress({ unit: "bytes" });
 
-  const packageArgs: GetExtensionPackageArgs = Option.match(expectedIntegrity, {
+  const packageArgs: GetExtensionArchiveArgs = Option.match(expectedIntegrity, {
     onNone: () => ({
       owner,
       type,

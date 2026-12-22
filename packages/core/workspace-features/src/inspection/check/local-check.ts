@@ -69,7 +69,7 @@ export const captureLocalCheck = <LE, LR, CE, CR>(
           const aggregate = aggregateOwnershipUnits.find(
             ({ unitId }) => unitId === fact.subject.unitId,
           );
-          // Aggregate owners can identify a contributor by its package FQN.
+          // Aggregate owners can identify a contributor by its extension FQN.
           // Resolve that identity through the graph, never by stripping an
           // authority prefix. Ambiguous identities cannot establish coverage.
           const contributors = fact.authority.contributors.map((identity) =>

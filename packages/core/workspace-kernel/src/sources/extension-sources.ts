@@ -13,14 +13,14 @@ import type {
 } from "@agentxm/extension-model/unstable/sources/types";
 import { SourceHostProviders } from "./service.js";
 import {
-  discoverExtensionPackages,
-  inspectExtensionPackage,
-  isManifestExtensionPackage,
-  type DiscoveredManifestExtensionPackage,
-  type ExtensionPackageFilter,
-} from "./package-discovery.js";
+  discoverExtensions,
+  inspectExtensionDirectory,
+  isManifestExtension,
+  type DiscoveredManifestExtension,
+  type ExtensionFilter,
+} from "./extension-discovery.js";
 
-export interface ResolvedExtensionPackage extends DiscoveredManifestExtensionPackage {
+export interface ResolvedExtension extends DiscoveredManifestExtension {
   readonly origin: string;
 }
 
@@ -29,12 +29,12 @@ export interface AcquiredExternalSource {
   readonly origin: string;
 }
 
-/** Discover manifest packages from a self-describing local or Git source. */
-export const findLocalOrGitExtensionPackagesFromSource = (
+/** Discover manifest-backed extensions from a self-describing local or Git source. */
+export const findLocalOrGitExtensionsFromSource = (
   source: GitSource | LocalSource,
-  filter: ExtensionPackageFilter,
+  filter: ExtensionFilter,
 ): Effect.Effect<
-  ReadonlyArray<ResolvedExtensionPackage>,
+  ReadonlyArray<ResolvedExtension>,
   SourceResolutionFailure,
   FileSystem.FileSystem | Path.Path | Scope.Scope
 > =>
@@ -54,10 +54,8 @@ export const findLocalOrGitExtensionPackagesFromSource = (
         onSome: (subPath) => path.join(cloneRoot, subPath),
       });
     }
-    const packages = yield* discoverExtensionPackages(discoveryRoot, filter);
-    return packages
-      .filter(isManifestExtensionPackage)
-      .map((candidate) => ({ ...candidate, origin }));
+    const extensions = yield* discoverExtensions(discoveryRoot, filter);
+    return extensions.filter(isManifestExtension).map((candidate) => ({ ...candidate, origin }));
   });
 
 /** Acquire a stable local view of a local or Git source for the current scope. */
@@ -99,16 +97,16 @@ export const acquireExternalSource = (
   });
 
 /**
- * Discover only manifest-backed AXM packages from a resolved source.
+ * Discover only manifest-backed AXM extensions from a resolved source.
  *
  * Native convention discovery intentionally remains separate so callers can
- * never mistake unmanaged content for a forkable AXM package.
+ * never mistake unmanaged content for a forkable AXM extension.
  */
-export const findExtensionPackagesFromSource = (
+export const findExtensionsFromSource = (
   source: Source,
-  filter: ExtensionPackageFilter,
+  filter: ExtensionFilter,
 ): Effect.Effect<
-  ReadonlyArray<ResolvedExtensionPackage>,
+  ReadonlyArray<ResolvedExtension>,
   SourceResolutionFailure,
   FileSystem.FileSystem | Path.Path | SourceHostProviders | Scope.Scope
 > =>
@@ -116,7 +114,7 @@ export const findExtensionPackagesFromSource = (
     switch (source.type) {
       case "local":
       case "git":
-        return yield* findLocalOrGitExtensionPackagesFromSource(source, filter);
+        return yield* findLocalOrGitExtensionsFromSource(source, filter);
       case "http":
       case "registry": {
         const providers = yield* SourceHostProviders;
@@ -132,7 +130,7 @@ export const findExtensionPackagesFromSource = (
           (ref) =>
             Effect.gen(function* () {
               const files = yield* providers.fetch(ref);
-              const candidate = yield* inspectExtensionPackage(
+              const candidate = yield* inspectExtensionDirectory(
                 files.directory,
                 Option.none(),
                 ref.type,

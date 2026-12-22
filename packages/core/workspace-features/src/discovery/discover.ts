@@ -42,7 +42,7 @@ import {
 } from "@agentxm/extension-model/unstable/recommendations/agent-extensions";
 import type { GitSource, LocalSource } from "@agentxm/extension-model/unstable/sources/types";
 import {
-  findLocalOrGitExtensionPackagesFromSource,
+  findLocalOrGitExtensionsFromSource,
   withSharedGitDiscoveryCheckouts,
 } from "@agentxm/workspace-kernel/sources";
 
@@ -337,7 +337,7 @@ export const discover = (projectDir: string, registryFactory: RegistryClientFact
               }
               const resolutionSource = toResolutionSource(source, projectDir, path);
               return Effect.result(
-                findLocalOrGitExtensionPackagesFromSource(resolutionSource, {
+                findLocalOrGitExtensionsFromSource(resolutionSource, {
                   names: [parts.name],
                   owner: Option.some(parts.owner),
                   type: parts.type,

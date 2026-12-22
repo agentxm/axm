@@ -332,7 +332,7 @@ export const makeMemoryWorld = (options: MemoryWorldOptions = {}) => {
     ownerExists: unexpected("ownerExists"),
     getExtensionIndex: unexpected("getExtensionIndex"),
     getExactExtensionVersion: unexpected("getExactExtensionVersion"),
-    getExtensionPackage: unexpected("getExtensionPackage"),
+    getExtensionArchive: unexpected("getExtensionArchive"),
     publishExtension: unexpected("publishExtension"),
     previewExtensionPublishes: unexpected("previewExtensionPublishes"),
     getExtensionVisibility: unexpected("getExtensionVisibility"),

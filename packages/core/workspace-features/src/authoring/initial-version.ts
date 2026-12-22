@@ -1,7 +1,7 @@
 /**
- * The version every newly authored package starts at.
+ * The version every newly authored extension starts at.
  *
- * Creating, forking, and importing all begin a package's own release history,
+ * Creating, forking, and importing all begin an extension's own release history,
  * so they share one starting point regardless of extension type.
  *
  * @experimental This API is unstable and may change without notice.

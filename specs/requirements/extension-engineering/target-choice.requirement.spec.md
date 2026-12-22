@@ -6,11 +6,11 @@ verification:
     source: ../../../scripts/extension-target-choice.test.ts
 ---
 
-# Callers can select the intended scope of an ambiguous package name
+# Callers can select the intended scope of an ambiguous extension name
 
 ## Statement
 
-When a package name remains ambiguous, Agent Extension Engineering and AXM shall offer the qualified matches through a native picker or labeled text replies, put a context-supported recommendation first when one exists, offer the whole displayed set when the operation permits it, and resume the requested operation only after selection.
+When an extension name remains ambiguous, Agent Extension Engineering and AXM shall offer the qualified matches through a native picker or labeled text replies, put a context-supported recommendation first when one exists, offer the whole displayed set when the operation permits it, and resume the requested operation only after selection.
 
 ## Applies to
 

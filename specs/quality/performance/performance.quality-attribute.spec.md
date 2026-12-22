@@ -53,7 +53,7 @@ when both designs meet the elapsed-time target.
 - Use 50 resolved extensions across Skills, MCP extensions, Subagents, Rules, Hooks,
   Knowledge, and Packs. Configure one agent and include two overlapping Packs with
   exclusive members and a shared Skill. Repeat the single-change cases at 25 extensions.
-  Keep the target package, its payload, and the requested change identical at both widths.
+  Keep the target extension, its payload, and the requested change identical at both widths.
   [Mixed-workspace fixture](../../../benchmarks/mixed-workspace-fixture.ts)
 - For direct loopback, set `AXM_BENCH_ARCHIVE_DELAY_MS=0`. For moderate Registry latency,
   keep that delay at zero and route all Registry traffic through the `typical` proxy

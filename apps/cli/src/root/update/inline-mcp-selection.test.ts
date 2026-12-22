@@ -11,7 +11,7 @@ import { handleWorkspaceUpdate } from "./workspace-update-handler.js";
 
 const decode = Schema.decodeUnknownEffect(Schema.fromJsonString(PlanWireDocumentSchema));
 
-describe("Inline MCP connections stay outside package updates", () => {
+describe("Inline MCP connections stay outside extension updates", () => {
   const cleanups: Array<() => void> = [];
   afterEach(() => {
     for (const cleanup of cleanups.splice(0)) cleanup();
@@ -72,7 +72,7 @@ describe("Inline MCP connections stay outside package updates", () => {
           const text = output.replace(/\s+/gu, " ");
           if (name === "local" || name === "disabled") {
             expect(text).toContain(`mcps/${name} is configured directly in axm.json`);
-            expect(text).toContain(`no package to ${reinstall ? "reinstall" : "update"}`);
+            expect(text).toContain(`no extension to ${reinstall ? "reinstall" : "update"}`);
             expect(text).toContain("Edit axm.json and run axm sync");
           } else {
             expect(text).not.toMatch(/mcps\/local|mcps\/disabled|not updated|not reinstalled/u);

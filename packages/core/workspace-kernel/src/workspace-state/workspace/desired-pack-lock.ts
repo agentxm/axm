@@ -2,7 +2,7 @@ import * as Option from "effect/Option";
 import { parseExtensionFqnParts } from "@agentxm/extension-model/unstable/extensions";
 import type { PackLockEntry } from "../desired/lockfile/schema.js";
 import { observeAcceptedResolution } from "./canonical-observation.js";
-import { desiredPackageKey } from "./desired-identity.js";
+import { desiredExtensionKey } from "./desired-identity.js";
 import type { DesiredExtensionNode, DesiredStateProblem } from "./desired-state-graph.js";
 
 /** Whether an external Pack's accepted declaration may route members. */
@@ -17,7 +17,7 @@ export const authorizeExternalPackRoutes = (args: {
   readonly declarationLocation: string;
 }): ExternalPackRouteAuthorization => {
   const { node, accepted } = args;
-  const packFqn = desiredPackageKey(node.identity);
+  const packFqn = desiredExtensionKey(node.identity);
   const identity = parseExtensionFqnParts(packFqn);
   // A missing, foreign-origin, or constraint-violating accepted resolution
   // cannot authorize the manifest.

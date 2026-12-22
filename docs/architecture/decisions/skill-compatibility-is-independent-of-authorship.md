@@ -25,7 +25,7 @@ questions. Adopt the [Skills design principles](../extensions/skills.md) as the
 canonical explanation of preservation, operation-specific validation,
 diagnostics, and publication. Use one unchanged content directory at every
 agent destination, with no per-agent skill renderer. Derive native identity
-from the existing frontmatter name; the AXM manifest identifies the package.
+from the existing frontmatter name; the AXM manifest identifies the extension.
 
 ## Consequences
 

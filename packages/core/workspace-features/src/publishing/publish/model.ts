@@ -324,8 +324,8 @@ const identityFromManagedPackage = Effect.fn("Publish.identityFromManagedPackage
 
   const desiredIdentity = accepted.value.desired.identity;
   const authored = desiredIdentity.authority === "workspace";
-  // A declared authored package whose manifest names another owner, type,
-  // or name is not this workspace's package: nothing publishes it as such.
+  // A declared authored extension whose manifest names another owner, type,
+  // or name is not this workspace's extension: nothing publishes it as such.
   if (authored && accepted.value.observation.status === "wrong-origin") return undefined;
   const authoredIdentity =
     desiredIdentity.authority === "workspace"
@@ -793,7 +793,7 @@ const changelogSelectionStep = (origin: ArchivePlan["excluded"][number]["ruleOri
 };
 
 /**
- * The reminder an authored package gets when its root CHANGELOG.md will not
+ * The reminder an authored extension gets when its root CHANGELOG.md will not
  * describe the version it publishes: the planned archive leaves the file out,
  * or its file has no entry for the version. A package without the file on
  * disk gets none, and the warning never blocks a publish. A missing entry's
@@ -1176,7 +1176,7 @@ export const prepareCandidateForAssessment = Effect.fn("axm.publish.prepareCandi
 });
 
 /**
- * Per-type publish selection: a bare name means "this type's package with
+ * Per-type publish selection: a bare name means "this type's extension with
  * that name", and a fully qualified selector must name the same type the
  * command group addresses.
  */
@@ -1202,7 +1202,7 @@ const normalizeTypeSelector = (
 /**
  * Qualify selectors and exclusions for one publication type. A malformed
  * FQN or a reference to a different type refuses the entire selection.
- * No selectors means every authored package of that type.
+ * No selectors means every authored extension of that type.
  *
  * @example
  * ```ts

@@ -108,10 +108,10 @@ describe("Authorization for cached archives", () => {
               : { version: Option.none() }),
             ...(usagePurpose === undefined ? {} : { usagePurpose }),
           };
-          expect((yield* client.getExtensionPackage(args)).archive).toEqual(archive);
-          expect((yield* client.getExtensionPackage(args)).archive).toEqual(archive);
+          expect((yield* client.getExtensionArchive(args)).archive).toEqual(archive);
+          expect((yield* client.getExtensionArchive(args)).archive).toEqual(archive);
           revoked = true;
-          const failure = yield* client.getExtensionPackage(args).pipe(Effect.flip);
+          const failure = yield* client.getExtensionArchive(args).pipe(Effect.flip);
           expect(failure.category).toBe(deniedStatus === 403 ? "forbidden" : "not_found");
           expect(failure.metadata?.response?.status).toBe(deniedStatus);
           expect(failure.metadata?.response?.requestId).toBe(
@@ -167,8 +167,8 @@ describe("Authorization for cached archives", () => {
           name: extensionName("example"),
           exact: { version: exactVersion("1.0.0"), integrity, publisherBindingId: "hbnd_test" },
         };
-        yield* client.getExtensionPackage(args);
-        const result = yield* client.getExtensionPackage(args).pipe(Effect.result);
+        yield* client.getExtensionArchive(args);
+        const result = yield* client.getExtensionArchive(args).pipe(Effect.result);
         expect(result._tag).toBe("Failure");
         expect(archiveGets).toBe(1);
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
@@ -214,9 +214,9 @@ describe("Authorization for cached archives", () => {
             exact: { version: exactVersion("1.0.0"), integrity, publisherBindingId: "hbnd_test" },
             ...(usagePurpose === undefined ? {} : { usagePurpose }),
           };
-          const first = yield* client.getExtensionPackage(args);
+          const first = yield* client.getExtensionArchive(args);
           expect(first.archive).toEqual(archive);
-          const failure = yield* client.getExtensionPackage(args).pipe(Effect.flip);
+          const failure = yield* client.getExtensionArchive(args).pipe(Effect.flip);
           expect(failure.category).toBe("not_found");
           expect(requests).toHaveLength(3);
         }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),

@@ -151,7 +151,7 @@ describe("skill projection withdrawal", () => {
   );
 });
 
-/** Give the authored skill a new native name while it keeps its package identity. */
+/** Give the authored skill a new native name while it keeps its extension identity. */
 const renameAuthoredSkill = (source: string, nativeName: string) =>
   nodeFs.writeFileSync(
     nodePath.join(source, "SKILL.md"),

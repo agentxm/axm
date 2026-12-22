@@ -27,7 +27,7 @@ describe("Native skill identity through reconciliation", () => {
   });
 
   it.effect(
-    "renames and disables outputs by their owning package",
+    "renames and disables outputs by their owning extension",
     () => {
       const workspace = makeSyncFixture({ settings, files });
       cleanups.push(workspace.cleanup);
@@ -70,7 +70,7 @@ describe("Native skill identity through reconciliation", () => {
     }).pipe(Effect.provide(NodeServices.layer));
   });
 
-  it.effect("protects different packages that declare the same skill name", () => {
+  it.effect("protects different extensions that declare the same skill name", () => {
     const workspace = makeSyncFixture({
       settings: { ...settings, skills: { ...settings.skills, other: "workspace" } },
       files: {

@@ -8,7 +8,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
 import { SourceNotResolvable } from "./errors.js";
-import { discoverExtensionPackages, type DiscoveredExtensionPackage } from "./package-discovery.js";
+import { discoverExtensions, type DiscoveredExtension } from "./extension-discovery.js";
 
 const filter = { names: [], owner: Option.none(), type: "*" } as const;
 
@@ -48,11 +48,11 @@ const writeSettings = (root: string, settings: Readonly<Record<string, unknown>>
 };
 
 const discover = (root: string) =>
-  discoverExtensionPackages(root, filter).pipe(Effect.provide(NodeServices.layer));
+  discoverExtensions(root, filter).pipe(Effect.provide(NodeServices.layer));
 
 const named = (
   root: string,
-  candidates: ReadonlyArray<DiscoveredExtensionPackage>,
+  candidates: ReadonlyArray<DiscoveredExtension>,
 ): ReadonlyArray<string> =>
   candidates
     .map(
@@ -73,7 +73,7 @@ describe("What a workspace source offers", () => {
     for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true });
   });
 
-  it.effect("offers the packages in its default authored roots and nothing beside them", () =>
+  it.effect("offers the extensions in its default authored roots and nothing beside them", () =>
     Effect.gen(function* () {
       const root = makeRoot();
       writeSettings(root, {});
@@ -110,7 +110,7 @@ describe("What a workspace source offers", () => {
     }),
   );
 
-  it.effect("offers a package whatever its folder is called, including a tool-cache name", () =>
+  it.effect("offers an extension whatever its folder is called, including a tool-cache name", () =>
     Effect.gen(function* () {
       const root = makeRoot();
       writeSettings(root, {});
@@ -146,7 +146,7 @@ describe("What a workspace source offers", () => {
     }),
   );
 
-  it.effect("keeps a package it authors as its own when it also holds a copy", () =>
+  it.effect("keeps an extension it authors as its own when it also holds a copy", () =>
     Effect.gen(function* () {
       const root = makeRoot();
       writeSettings(root, {});

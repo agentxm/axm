@@ -10,7 +10,7 @@ verification:
 
 ## Statement
 
-After an applied update moves an installed package of any kind from a known version to a newer one whose package root has a CHANGELOG.md, AXM shall report on that row the file's workspace path and the versions after the previous version, up to and including the new one, that have entries there, in the file's order, an empty list when none does, and never text taken from the file; a preview and a row without a previous version or a root CHANGELOG.md shall report no changelog.
+After an applied update moves an installed extension of any kind from a known version to a newer one whose package root has a CHANGELOG.md, AXM shall report on that row the file's workspace path and the versions after the previous version, up to and including the new one, that have entries there, in the file's order, an empty list when none does, and never text taken from the file; a preview and a row without a previous version or a root CHANGELOG.md shall report no changelog.
 
 ## Applies to
 

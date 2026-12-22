@@ -406,7 +406,7 @@ describe("validateExtensionAccessBatch", () => {
   );
 });
 
-describe("getExtensionPackage verification evidence", () => {
+describe("getExtensionArchive verification evidence", () => {
   const archiveData = new Uint8Array([0x50, 0x4b, 0x03, 0x04]);
   const exactArgs = {
     ...makeIndexArgs(),
@@ -458,9 +458,9 @@ describe("getExtensionPackage verification evidence", () => {
           }).pipe(Effect.andThen(cache.load(selectionKey, integrity, fetch))),
       };
       const client = createRemoteRegistryClient(BASE_URL, wire.httpClient, observedCache);
-      const first = yield* client.getExtensionPackage(exactArgs).pipe(Effect.forkChild);
+      const first = yield* client.getExtensionArchive(exactArgs).pipe(Effect.forkChild);
       yield* Deferred.await(archiveStarted);
-      const second = yield* client.getExtensionPackage(exactArgs).pipe(Effect.forkChild);
+      const second = yield* client.getExtensionArchive(exactArgs).pipe(Effect.forkChild);
       yield* Deferred.await(secondLoad);
       yield* Effect.yieldNow;
       yield* Deferred.succeed(release, undefined);
@@ -479,7 +479,7 @@ describe("getExtensionPackage verification evidence", () => {
   );
 });
 
-describe("getExtensionPackage", () => {
+describe("getExtensionArchive", () => {
   it.effect("rejects corrupt downloaded bytes when no archive cache is configured", () =>
     Effect.gen(function* () {
       const httpClient = makeArchiveHttpClient((request) =>
@@ -488,7 +488,7 @@ describe("getExtensionPackage", () => {
           : new Response(JSON.stringify(extensionIndexResponse), { status: 200 }),
       );
       const client = createRemoteRegistryClient(BASE_URL, httpClient);
-      const failure = yield* runFailure(client.getExtensionPackage(makePackageArgs()));
+      const failure = yield* runFailure(client.getExtensionArchive(makePackageArgs()));
       expect(failure).toMatchObject({ _tag: "RegistryOperationFailed", category: "validation" });
     }),
   );
@@ -505,7 +505,7 @@ describe("getExtensionPackage", () => {
       });
       const client = createRemoteRegistryClient(BASE_URL, httpClient);
       const failure = yield* client
-        .getExtensionPackage({
+        .getExtensionArchive({
           ...makeIndexArgs(),
           exact: {
             version: exactVersion("1.0.0"),
@@ -528,7 +528,7 @@ describe("getExtensionPackage", () => {
       const client = createRemoteRegistryClient(BASE_URL, httpClient);
 
       const error = yield* runFailure(
-        client.getExtensionPackage(makePackageArgs("test-skill", "99.99.99")),
+        client.getExtensionArchive(makePackageArgs("test-skill", "99.99.99")),
       );
 
       expect(error.category).toBe("not_found");

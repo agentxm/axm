@@ -27,7 +27,7 @@ import {
  * A pack install is a graph transition, not a package copy: the pack's own
  * package, every member its manifest resolves to, and every member the
  * previous graph owned and this one drops all change together. Workspace
- * source authority decides whether a locally-authored package may stand in
+ * source authority decides whether a locally-authored extension may stand in
  * for a declared member, the minimum-release-age policy decides whether a
  * held-back release preserves the current graph or blocks, and the transition
  * is refused if the authority it was planned against changed underneath it.

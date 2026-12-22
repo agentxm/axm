@@ -12,7 +12,7 @@ import * as Option from "effect/Option";
 
 import type { Source } from "@agentxm/extension-model/unstable/sources/types";
 
-import { findExtensionPackagesFromSource } from "./package-sources.js";
+import { findExtensionsFromSource } from "./extension-sources.js";
 import {
   SourceHostProviders,
   getOriginFromSource,
@@ -34,7 +34,7 @@ const writeManifest = (root: string, directory: string, fileName: string, manife
   fs.writeFileSync(path.join(packageDirectory, fileName), `${JSON.stringify(manifest, null, 2)}\n`);
 };
 
-/** Where a workspace keeps each of the fixture's packages when it authors them. */
+/** Where a workspace keeps each of the fixture's extensions when it authors them. */
 const AUTHORED_PLACES: Readonly<Record<string, string>> = {
   skill: "skills/review",
   mcp: "mcps/browser",
@@ -145,7 +145,7 @@ describe("Git and path manifest discovery", () => {
       const discovered = yield* Effect.forEach(
         sources,
         (source) =>
-          findExtensionPackagesFromSource(source, {
+          findExtensionsFromSource(source, {
             names: [],
             owner: Option.none(),
             type: "*",
@@ -158,8 +158,10 @@ describe("Git and path manifest discovery", () => {
       );
 
       const expected = ["hook", "knowledge", "mcp-server", "pack", "rule", "skill", "subagent"];
-      for (const packages of discovered) {
-        expect(packages.map((candidate) => candidate.identity.type).sort()).toStrictEqual(expected);
+      for (const extensions of discovered) {
+        expect(extensions.map((candidate) => candidate.identity.type).sort()).toStrictEqual(
+          expected,
+        );
       }
     }),
   );
@@ -189,7 +191,7 @@ describe("Git and path manifest discovery", () => {
       const discovered = yield* Effect.forEach(
         sources,
         (source) =>
-          findExtensionPackagesFromSource(source, {
+          findExtensionsFromSource(source, {
             names: [],
             owner: Option.none(),
             type: "*",
@@ -201,9 +203,9 @@ describe("Git and path manifest discovery", () => {
         { concurrency: 1 },
       );
 
-      for (const packages of discovered) {
-        expect(packages.map((candidate) => candidate.identity.name)).not.toContain("review");
-        expect(packages).toHaveLength(6);
+      for (const extensions of discovered) {
+        expect(extensions.map((candidate) => candidate.identity.name)).not.toContain("review");
+        expect(extensions).toHaveLength(6);
       }
     }),
   );
@@ -221,7 +223,7 @@ describe("Git and path manifest discovery", () => {
         vi.stubEnv(key, "true");
       }
 
-      const packages = yield* findExtensionPackagesFromSource(
+      const extensions = yield* findExtensionsFromSource(
         { type: "git", url: pathToFileURL(root), ref: Option.none(), subPath: Option.none() },
         { names: [], owner: Option.none(), type: "*" },
       ).pipe(
@@ -230,7 +232,7 @@ describe("Git and path manifest discovery", () => {
         Effect.scoped,
       );
 
-      expect(packages.map((candidate) => candidate.identity.type).sort()).toStrictEqual([
+      expect(extensions.map((candidate) => candidate.identity.type).sort()).toStrictEqual([
         "hook",
         "knowledge",
         "mcp-server",

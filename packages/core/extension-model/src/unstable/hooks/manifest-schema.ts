@@ -361,7 +361,7 @@ export const HookManifestSchema = HookManifestStruct.check(
   identifier: "HookManifest",
   title: "Hook Manifest",
   description:
-    "A package of explicit native Hook implementations, shared assets, typed consumer configuration, and optional native protocol fixtures. AXM installs native settings; it does not translate payloads or execute hook bodies during lifecycle operations.",
+    "A Hook extension with explicit native Hook implementations, shared assets, typed consumer configuration, and optional native protocol fixtures. AXM installs native settings; it does not translate payloads or execute hook bodies during lifecycle operations.",
 });
 export type HookManifest = Schema.Schema.Type<typeof HookManifestSchema>;
 

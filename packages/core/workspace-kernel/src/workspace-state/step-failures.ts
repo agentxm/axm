@@ -453,7 +453,7 @@ const workspaceStateFailureToStepFailure = (error: WorkspaceStateFailure): StepF
     case "InlineExtensionSourceMissing":
       return makeStepFailure({
         category: "validation",
-        detail: `Inline MCP connection "${error.name}" has no package source to resolve.`,
+        detail: `Inline MCP connection "${error.name}" has no extension source to resolve.`,
       });
     case "SupersededCanonicalRemovalFailed":
       return makeStepFailure({

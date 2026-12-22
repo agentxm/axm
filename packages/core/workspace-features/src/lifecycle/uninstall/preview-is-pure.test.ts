@@ -31,7 +31,7 @@ import { toExtensionTypePlural } from "@agentxm/extension-model/unstable/extensi
 interface UninstallRow {
   readonly label: string;
   readonly type: InstallableExtensionType;
-  /** Publishes the package and returns the source an install would name. */
+  /** Publishes the extension and returns the source an install would name. */
   readonly source: (args: {
     readonly workspace: LifecycleFixture;
     readonly registry: FileRegistry;

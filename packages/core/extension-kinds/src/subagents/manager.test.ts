@@ -3,7 +3,7 @@
  *
  * Tests cover native-file ownership on install, observation, and removal:
  * refusing unrecorded files, aliased readers and roots, retained resource
- * binding, and withdrawal of renamed or unloadable packages.
+ * binding, and withdrawal of renamed or unloadable subagents.
  */
 
 import {
@@ -754,7 +754,7 @@ describe("SubagentManager", () => {
       };
     };
 
-    it.effect("treats nothing as orphaned when a declared package cannot be loaded", () => {
+    it.effect("treats nothing as orphaned when a declared subagent cannot be loaded", () => {
       const { instructions, layer } = renamedNativeFixture();
       nodeFs.rmSync(instructions);
       return Effect.gen(function* () {

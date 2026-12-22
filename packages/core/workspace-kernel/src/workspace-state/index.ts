@@ -258,7 +258,7 @@ export {
   desiredIdentityOfRef,
   desiredMcpSource,
   desiredMcpSourceKey,
-  desiredPackageKey,
+  desiredExtensionKey,
   formatDesiredIdentity,
   formatDesiredSourceAuthority,
   sameAcceptedResolution,

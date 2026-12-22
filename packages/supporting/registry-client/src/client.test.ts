@@ -159,7 +159,7 @@ const createTestZip = (fileName: string, content: string): Uint8Array => {
 const makeRegistryDir = (): string => mkdtempSync(nodePath.join(tmpdir(), "test-registry-"));
 
 layer(NodeServices.layer, { excludeTestServices: true })((it) => {
-  describe("LocalRegistryClient.getExtensionPackage", () => {
+  describe("LocalRegistryClient.getExtensionArchive", () => {
     it.effect("refuses an exact archive without current index evidence", () => {
       const registryRoot = makeRegistryDir();
       const skillDir = nodePath.join(registryRoot, "extensions", "@test", "skills", "my-skill");
@@ -172,7 +172,7 @@ layer(NodeServices.layer, { excludeTestServices: true })((it) => {
 
         const client = yield* makeLocalClient(registryRoot);
         const result = yield* client
-          .getExtensionPackage({
+          .getExtensionArchive({
             ...makeIndexArgs("my-skill"),
             exact: {
               version: exactVersion("1.0.0"),
@@ -221,7 +221,7 @@ layer(NodeServices.layer, { excludeTestServices: true })((it) => {
         yield* fs.writeFile(nodePath.join(skillDir, "0.2.0.zip"), archiveV020);
 
         const client = yield* makeLocalClient(registryRoot);
-        const { archive: bytes } = yield* client.getExtensionPackage(
+        const { archive: bytes } = yield* client.getExtensionArchive(
           makePackageArgs("my-skill", "^0.1.0"),
         );
 

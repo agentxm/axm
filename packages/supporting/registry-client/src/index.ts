@@ -17,7 +17,7 @@ export type {
   RegistryExtensionManifest,
   GetExtensionsByOwnerArgs,
   GetExtensionsByOwnerResponse,
-  GetExtensionPackageArgs,
+  GetExtensionArchiveArgs,
   ValidateExtensionAccessArgs,
   PublishExtensionArgs,
   PublishExtensionResponse,

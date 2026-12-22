@@ -15,7 +15,7 @@ const configureOwner = (workspacePath: string): void => {
 };
 
 describe("fork and native import", () => {
-  it("imports without replacing native content, then forks the managed package", async () => {
+  it("imports without replacing native content, then forks the managed extension", async () => {
     const temp = createTempDir();
     try {
       const setup = await runCli(
@@ -132,7 +132,7 @@ describe("fork and native import", () => {
   });
 
   it.each(["mcps", "subagents"] as const)(
-    "publishes the native output only when %s import explicitly enables the authored package",
+    "publishes the native output only when %s import explicitly enables the authored extension",
     async (kind) => {
       for (const enabled of [false, true]) {
         const fixture = createTempDir();

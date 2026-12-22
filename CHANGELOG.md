@@ -1,3 +1,21 @@
+## 0.58.0 (2026-12-22)
+
+### 🚀 Features
+
+- Flags, rule ids, and fields that name an extension now say so. `axm fork --package` is now `--source-extension`, and `axm publish --package-version` is now `--extension-version`. The lint rule `workspace/authored-package-declared` is now `workspace/authored-extension-declared`; update any `axm.json` lint configuration that names it. The hook fixture receipt and machine-output field `package` is now `extension`; run `axm hooks test` again to refresh existing receipts. `axm help publish` now says each Registry holding a renamed extension is handled on its own. ([6dd871978](https://github.com/agentxm/axm/commit/6dd871978))
+
+### 🩹 Fixes
+
+- Fork failures are tagged `ForkExtensionInvalid`, `ForkExtensionConflict`, and `ForkExtensionFailed` in machine-output cause chains, replacing the `ForkPackage*` tags. ([1de250bf2](https://github.com/agentxm/axm/commit/1de250bf2))
+
+### ⚠️ Breaking Changes
+
+- Hook authors must declare shared behavior for each binding and provide a complete native implementation for every supported target. Review native effects and failure handling before enabling a replacement. See `axm help hooks`. AXM no longer reads the Agent Plugins distribution format. Select standalone skills directly and configure MCP connections explicitly. Existing native registrations can continue running until withdrawn. Disable managed Hooks with the previous CLI before replacing old manifests. ([52b00a9a5](https://github.com/agentxm/axm/commit/52b00a9a5))
+
+### ❤️ Thank You
+
+- Craig Smitham
+
 ## 0.57.3 (2026-12-21)
 
 ### 🩹 Fixes

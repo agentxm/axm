@@ -1,6 +1,6 @@
 {
   "name": "@agentxm/axm-darwin-x64",
-  "version": "0.59.0",
+  "version": "0.60.0",
   "description": "AXM executable for darwin x64. Install axm.sh to use the CLI.",
   "license": "FSL-1.1-MIT",
   "homepage": "https://axm.sh",

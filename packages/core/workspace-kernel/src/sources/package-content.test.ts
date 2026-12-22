@@ -8,6 +8,7 @@ import * as Stream from "effect/Stream";
 import * as Result from "effect/Result";
 import { withoutNativeIo } from "@agentxm/test-support";
 import { MAX_ACQUIRED_TREE_BYTES, MAX_ACQUIRED_TREE_ENTRIES } from "../acquisition/index.js";
+import { CanonicalNativePath } from "../locations/index.js";
 import { memoryPackageAdapter } from "./testing.js";
 import { PackageContentAdapters, stagePackageContent } from "./stage-package-content.js";
 import { packageFailure, type PackageResources } from "./package-content.js";
@@ -216,6 +217,45 @@ describe("Scoped package reads", () => {
 });
 
 describe("Direct npm package resources", () => {
+  it.effect.each([true, false])(
+    "rejects folded entry and directory aliases with native spelling available (%s)",
+    (native) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const project = yield* fs.makeTempDirectoryScoped();
+        const root = path.join(project, "node_modules/tools");
+        yield* fs.makeDirectory(path.join(root, "skills"), { recursive: true });
+        yield* fs.writeFileString(
+          path.join(project, "package.json"),
+          JSON.stringify({ dependencies: { tools: "*" } }),
+        );
+        yield* fs.writeFileString(
+          path.join(root, "package.json"),
+          JSON.stringify({ name: "tools", version: "1.0.0" }),
+        );
+        yield* fs.writeFileString(path.join(root, "skills/skill.md"), "# Review");
+        const actual = (file: string) =>
+          file.replace("SKILL.md", "skill.md").replace("Skills", "skills");
+        const folded = { ...fs, lstat: (file: string) => fs.lstat(actual(file)) };
+        const canonical = Object.assign((file: string) => Effect.succeed(actual(file)), {
+          fileSystem: folded,
+        });
+        yield* Effect.gen(function* () {
+          const [observed] = yield* npmPackageContent.detect(project);
+          if (observed?.resolution.state !== "resolved" || !observed.resolution.open)
+            throw new Error("Expected installed package");
+          const content = yield* observed.resolution.open;
+          for (const name of ["Skills", "skills/SKILL.md"])
+            expect((yield* Effect.flip(content.inspect(name))).reason).toBe("unsafe");
+          expect(yield* content.readText("skills/skill.md")).toBe("# Review");
+        }).pipe(
+          Effect.provideService(FileSystem.FileSystem, folded),
+          Effect.provideService(CanonicalNativePath, native ? canonical : undefined),
+        );
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
   it.effect(
     "respects shadowing, aliases, linked instances, precedence and exact installed identities",
     () =>
@@ -307,7 +347,7 @@ describe("Direct npm package resources", () => {
         yield* fs.symlink("skills", path.join(root, "linked"));
         yield* fs.writeFileString(path.join(skill, "asset"), "# Review");
         yield* fs.chmod(path.join(skill, "asset"), 0o755);
-        yield* fs.symlink("asset", path.join(skill, "SKILL.md"));
+        yield* fs.symlink("." + path.sep + "asset", path.join(skill, "SKILL.md"));
         const stage = (relative: string) =>
           stagePackageContent(project, "npm", "widget-kit", relative).pipe(
             Effect.provideService(PackageContentAdapters, [npmPackageContent]),
@@ -319,9 +359,9 @@ describe("Direct npm package resources", () => {
         yield* fs.rename(path.join(skill, "SKILL.md"), path.join(skill, "alias"));
         yield* fs.writeFileString(path.join(skill, "SKILL.md"), "# Review");
         const captured = yield* stage("skills/review");
-        expect(captured).toMatchObject({ entries: 3, bytes: 21, fallbackName: "review" });
+        expect(captured).toMatchObject({ entries: 3, bytes: 23, fallbackName: "review" });
         expect((yield* fs.stat(path.join(captured.directory, "asset"))).mode & 0o777).toBe(0o755);
-        expect(yield* fs.readLink(path.join(captured.directory, "alias"))).toBe("asset");
+        expect(yield* fs.readLink(path.join(captured.directory, "alias"))).toBe("./asset");
         expect(yield* fs.readFileString(path.join(captured.directory, "alias"))).toBe("# Review");
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );

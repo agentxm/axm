@@ -9,6 +9,7 @@ import { valid } from "semver";
 import { PackageTypeSchema } from "@agentxm/extension-model/unstable/packaging/package-type";
 import { isPackageKey } from "@agentxm/extension-model/unstable/sources/types";
 import { MAX_ACQUIRED_TREE_ENTRIES } from "../acquisition/index.js";
+import { CanonicalNativePath } from "../locations/index.js";
 import { freezeWorkspaceValue } from "../workspace-state/index.js";
 import {
   boundedPackageContent,
@@ -80,9 +81,52 @@ const listMembers = (directory: string, relative: string) =>
     () => unreadable(relative),
   );
 
+// A successful lstat on a folding volume does not establish the spelling a
+// subsequent capture will retain. Reuse names listed in this open view only.
+const exactEntries = (fs: FileSystem.FileSystem, path: Path.Path) => {
+  const known = new Set<string>();
+  let remaining = MAX_ACQUIRED_TREE_ENTRIES;
+  const check = Effect.fnUntraced(function* (absolute: string, relative: string) {
+    if (known.has(absolute)) return;
+    const canonical = yield* CanonicalNativePath;
+    const actual =
+      canonical?.fileSystem === fs
+        ? yield* canonical(absolute).pipe(Effect.mapError(() => unreadable(relative)))
+        : undefined;
+    const name = path.basename(absolute);
+    if (actual !== undefined) {
+      if (path.basename(actual) === name) known.add(absolute);
+    } else {
+      const parent = path.dirname(absolute);
+      yield* listMembers(parent, relative).pipe(
+        Stream.runForEachWhile((member) => {
+          if (--remaining < 0)
+            return Effect.fail(
+              packageFailure(relative, "limit", "Package spelling check exceeded the entry limit"),
+            );
+          known.add(path.join(parent, member));
+          return Effect.succeed(member !== name);
+        }),
+      );
+    }
+    if (!known.has(absolute))
+      return yield* packageFailure(
+        relative,
+        "unsafe",
+        "Use the exact spelling of the package entry",
+      );
+  });
+  return { check, known };
+};
+
 /** Only the resolved installation root can be redirected. Every logical ancestor below it
  * must be an ordinary directory. Neither inspection nor reads follow payload links. */
-const filesAt = (fs: FileSystem.FileSystem, path: Path.Path, root: string): PackageResources => ({
+const filesAt = (
+  fs: FileSystem.FileSystem,
+  path: Path.Path,
+  root: string,
+  entries?: ReturnType<typeof exactEntries>,
+): PackageResources => ({
   inspect: (relative) =>
     Effect.gen(function* () {
       let absolute = root;
@@ -99,17 +143,21 @@ const filesAt = (fs: FileSystem.FileSystem, path: Path.Path, root: string): Pack
           Effect.mapError(() => unreadable(relative)),
         );
         if (!info) return undefined;
+        if (entries && (info.type === "Directory" || info.type === "File"))
+          yield* entries.check(absolute, relative);
         if (info.type === "Directory") continue;
         if (index === segments.length - 1) {
           if (info.type === "File")
             return { kind: "file" as const, mode: info.mode & 0o777, size: Number(info.size) };
-          if (info.type === "SymbolicLink")
+          if (info.type === "SymbolicLink") {
+            const target = yield* fs
+              .readLink(absolute)
+              .pipe(Effect.mapError(() => unreadable(relative)));
             return {
               kind: "link" as const,
-              target: yield* fs
-                .readLink(absolute)
-                .pipe(Effect.mapError(() => unreadable(relative))),
+              target: target.replaceAll(path.sep, "/"),
             };
+          }
         }
         return yield* packageFailure(
           relative,
@@ -119,7 +167,15 @@ const filesAt = (fs: FileSystem.FileSystem, path: Path.Path, root: string): Pack
       }
       return { kind: "directory" as const };
     }),
-  list: (relative) => listMembers(path.join(root, relative), relative),
+  list: (relative) => {
+    const directory = path.join(root, relative);
+    const members = listMembers(directory, relative);
+    return entries
+      ? members.pipe(
+          Stream.tap((name) => Effect.sync(() => entries.known.add(path.join(directory, name)))),
+        )
+      : members;
+  },
   read: (relative) =>
     fs
       .stream(path.join(root, relative), { chunkSize: 64 * 1024 })
@@ -255,7 +311,9 @@ const detect: PackageContentAdapter["detect"] = Effect.fn("packages.npm.detect")
           metadata: captured.success,
           instance: root,
           fallbackName: packageName(record.name).name,
-          open: Effect.sync(() => boundedPackageContent(resources)),
+          open: Effect.sync(() =>
+            boundedPackageContent(filesAt(fs, path, root, exactEntries(fs, path))),
+          ),
         },
       };
       observed.set(root, installed);

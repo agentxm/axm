@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "cliVersion": "0.59.0",
+  "cliVersion": "0.60.0",
   "command": {
     "name": "axm",
     "aliases": [],

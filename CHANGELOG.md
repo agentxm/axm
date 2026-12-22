@@ -1,3 +1,15 @@
+## 0.60.0 (2026-12-22)
+
+### ⚠️ Breaking Changes
+
+- Discover Skills shipped by direct npm dependencies with `axm discover`. Publishers can recommend exact directories with a package source. Preview and install a choice to retain its contents independently of future dependency changes. Use `--community <key>` to look up support for one installed dependency. ([234736570](https://github.com/agentxm/axm/commit/234736570))
+
+  Automation using `axm discover --json` should consume the updated discovery schema. Read candidate evidence and coverage separately, allow bare Skills without a qualified reference, and use the emitted preview arguments. See `axm help package-extensions` for examples.
+
+### ❤️ Thank You
+
+- Craig Smitham
+
 ## 0.59.0 (2026-12-22)
 
 ### 🩹 Fixes

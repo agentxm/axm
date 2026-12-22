@@ -8,6 +8,7 @@ import {
   HandleSchema,
   PackMemberConstraintMapSchema,
 } from "@agentxm/extension-model/unstable/extensions";
+import { PackageTypeSchema } from "@agentxm/extension-model/unstable/packaging/package-type";
 import { VersionSchema } from "@agentxm/extension-model/unstable/version-constraints";
 import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 import type { McpServerExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/mcp-server";
@@ -148,6 +149,35 @@ describe("install source selection", () => {
         ...unattended,
       }).pipe(neverPrompts("An empty source must not prompt"));
       expect(selected).toEqual([]);
+    }),
+  );
+
+  it.effect("an exact embedded directory selects its sole Rule without a prompt", () =>
+    Effect.gen(function* () {
+      const base = localRef("safe-shell");
+      const embedded = {
+        ...base,
+        type: "rule",
+        rule: { name: base.name },
+        refType: "package",
+        source: {
+          type: "package",
+          ecosystem: Schema.decodeUnknownSync(PackageTypeSchema)("npm"),
+          key: "widgets",
+          path: "manual",
+          identity: "pkg:npm/widget-kit",
+        },
+        sourcePath: "manual",
+        portable: false,
+        snapshot: { purl: "pkg:npm/widget-kit@3.2.0" },
+      } satisfies RuleExtensionRef;
+      const selected = yield* selectInstallRefs([embedded], {
+        type: "rule",
+        source: "package:npm/widgets//manual",
+        selectors: [],
+        ...unattended,
+      }).pipe(neverPrompts("An exact embedded selection must not prompt"));
+      expect(selected).toEqual([embedded]);
     }),
   );
 

@@ -9,7 +9,7 @@ source: "../../specs/requirements/cli/update/inline-mcp-selection.requirement.sp
 
 ## Statement
 
-Update and reinstall, in preview and apply, shall exclude inline MCP connections from package units, counts and progress, explain how to edit and sync connections explicitly named without a source filter in both human and machine results, and succeed without changes when only inline connections are selected.
+Update and reinstall, in preview and apply, shall exclude inline MCP connections from the extensions they update, count and report in progress, explain how to edit and sync connections explicitly named without a source filter in both human and machine results, and succeed without changes when only inline connections are selected.
 
 ## Applies to
 

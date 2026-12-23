@@ -10,7 +10,7 @@ verification:
 
 ## Statement
 
-A selected local check shall include declared pack members and contributors connected through shared semantic output or package units, preserve their inclusion reasons, retain incomplete membership evidence, and exclude unrelated subjects.
+A selected local check shall include declared pack members and contributors connected through shared semantic output or a shared extension, preserve their inclusion reasons, retain incomplete membership evidence, and exclude unrelated subjects.
 
 ## Applies to
 

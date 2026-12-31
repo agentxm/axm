@@ -216,6 +216,7 @@ export {
   effectiveDesiredConstraint,
   UNCONSTRAINED_DESIRED_NODE,
   isRequiredByAnotherOrigin,
+  originsOutsidePacks,
   isSourcedDesiredExtension,
   type DesiredExtensionNode,
   type DesiredExtensionOrigin,

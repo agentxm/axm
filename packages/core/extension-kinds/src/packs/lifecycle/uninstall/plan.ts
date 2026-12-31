@@ -44,7 +44,7 @@ import {
   desiredExtensionKey,
   desiredIdentityFqn,
   formatDesiredIdentity,
-  isRequiredByAnotherOrigin,
+  originsOutsidePacks,
   sameSourceIdentity,
   type DesiredAuthority,
   type DesiredNodeIdentity,
@@ -465,6 +465,7 @@ export const planPackUninstall: (
       }),
     );
     const removingPackIdentities = new Set(removals.keys());
+    const retainedMemberOrigins: Record<string, string[]> = {};
     for (const node of graph.nodes) {
       if (node.type === "pack") continue;
       const owners = new Set(
@@ -474,11 +475,17 @@ export const planPackUninstall: (
         }),
       );
       if (owners.size === 0) continue;
-      const retained = isRequiredByAnotherOrigin(node, removingPackIdentities);
+      const remaining = originsOutsidePacks(node, removingPackIdentities);
+      const retained = remaining.length > 0;
       const member = Option.getOrElse(
         desiredIdentityFqn(node.identity),
         () => `${extensionTypeToPlural[node.type]}/${node.name}`,
       );
+      if (retained) {
+        retainedMemberOrigins[member] = remaining.map((origin) =>
+          origin.type === "pack" ? origin.pack.fqn : "axm.json",
+        );
+      }
       for (const owner of owners) {
         (retained ? owner.retainedMembers : owner.removedMembers).push(member);
       }
@@ -650,6 +657,7 @@ export const planPackUninstall: (
         fileCount: orderedTargets.length,
         targets: artifactTargets,
         packWithdrawal: [...removals.values()],
+        retainedMemberOrigins,
         references: artifacts.flatMap((artifact) => artifact.references ?? []),
         managedRegions: artifacts.flatMap((artifact) => artifact.managedRegions ?? []),
       },

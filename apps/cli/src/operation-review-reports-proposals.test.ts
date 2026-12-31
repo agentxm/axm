@@ -41,6 +41,53 @@ const excluded: UnitResult<never> = {
 };
 
 describe("Review of a prepared update", () => {
+  it.each(["normal", "quiet", "verbose"] as const)(
+    "keeps approval risks separate from %s diagnostics",
+    (verbosity) => {
+      const location = {
+        scope: "project",
+        address: { kind: "entry", path: "/project/.agents/skills/authored" },
+        aliases: [],
+        configuredConsumers: ["codex"],
+        potentialReaders: ["codex", "cursor"],
+        policyReasons: [],
+        ownership: "owned",
+        state: "updated",
+        availability: [
+          { agentId: "cursor", state: "unverified", reason: "Catalog reader only" },
+          { agentId: "codex", state: "unavailable", reason: "Missing native output" },
+        ],
+      } as const;
+      const candidate = review({
+        ...steady,
+        proposal: "updated",
+        artifact: {
+          scope: "project",
+          change: "updated",
+          path: "skills/authored",
+          nativeLocations: [location],
+        },
+      });
+      const text = paint(
+        planDoc(
+          {
+            ...candidate,
+            mode: "apply",
+            riskConditions: [
+              { level: "confirmable", id: "replace", detail: "Confirm replacement" },
+            ],
+          },
+          { verbosity },
+        ),
+      );
+      expect(text).toContain("Confirm replacement");
+      expect(text).toContain("1 warning");
+      expect(text).toContain("Missing native output");
+      expect(text).toContain(location.address.path);
+      expect(text.includes("Catalog reader only")).toBe(verbosity === "verbose");
+    },
+  );
+
   it("names reacquisition only when the classified update requested it", () => {
     const unit: UnitResult<never> = {
       ...steady,

@@ -105,6 +105,11 @@ it.skipIf(!ptyIsSupported)(
     });
     expect(result.exitCode, result.transcript).toBe(0);
     expect(result.transcript).toContain(`Remove ${source}`);
+    const review = result.transcript.split("Ready to migrate").at(-1)?.split("Apply changes?")[0];
+    expect(review).toContain(source);
+    expect(review).not.toMatch(
+      /1 warning|native runtime path selection|planned location|Confirm the selected replacements/u,
+    );
     expect(workspace.settings()).not.toContain(source);
     expect(workspace.settings()).not.toContain(replacement);
   },
@@ -126,5 +131,7 @@ it.skipIf(!ptyIsSupported)("declines a standalone review by default", async () =
   expect(result.actions[2]?.matched, result.transcript).toBe(true);
   expect(result.transcript).toContain("Enter review");
   expect(result.transcript).toContain(replacement);
+  expect(result.transcript).toContain("Cancelled");
+  expect(result.transcript).not.toContain("Native result requires observation");
   expect(workspace.settings()).toBe(before);
 });

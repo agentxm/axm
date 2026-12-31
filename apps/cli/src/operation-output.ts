@@ -638,6 +638,7 @@ const artifactForJson = (
     managedRegions,
     references,
     nativeLocations,
+    retainedMemberOrigins: _retainedMemberOrigins,
     members,
     ...base
   } = artifact;

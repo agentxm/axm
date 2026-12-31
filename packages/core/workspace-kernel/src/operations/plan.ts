@@ -221,6 +221,8 @@ export interface JobStepArtifact {
   readonly managedRegions?: ReadonlyArray<JobStepManagedRegion>;
   readonly packMembership?: PackMembershipDelta;
   readonly packWithdrawal?: typeof PackWithdrawalSchema.Type;
+  /** Remaining origins for each retained member in the human withdrawal ledger. */
+  readonly retainedMemberOrigins?: Readonly<Record<string, ReadonlyArray<string>>>;
   /** Remaining pack routes after the requested direct declaration is withdrawn. */
   readonly retainedByPacks?: ReadonlyArray<string>;
   /** Registry lifecycle evidence captured when the candidate was resolved. */

@@ -224,6 +224,28 @@ const LOCATION_POLICIES: Readonly<Record<string, string>> = {
   "workspace-shared-skills": "Includes the shared skills location that AXM keeps by policy.",
 };
 
+// A migration settles atomically, but the reader decides about the individual
+// installs and withdrawals. Keep failures on the unit that actually failed.
+const ledgerUnits = (
+  presentation: OperationPresentation,
+  unit: UnitResult<unknown>,
+): ReadonlyArray<UnitResult<unknown>> => {
+  const members = unit.artifact?.members;
+  if (
+    presentation.verb.imperative !== "migrate" ||
+    !members?.length ||
+    (unit.state !== "ready" && unit.state !== "committed")
+  )
+    return [unit];
+  return members.map(({ id, label, changed, artifact }) => ({
+    id,
+    label,
+    artifact,
+    proposal: changed ? artifact.change : "unchanged",
+    state: unit.state === "ready" || changed ? unit.state : "unchanged",
+  }));
+};
+
 const explainsRetention = (unit: { readonly artifact?: JobStepArtifact }) =>
   unit.artifact?.retainedByPacks !== undefined ||
   unit.artifact?.packWithdrawal?.some((pack) => pack.retainedMembers.length > 0) === true;
@@ -427,6 +449,7 @@ const packClaim = (
   const verb =
     phase === "settled" ? presentation.verb.past : `${prefix} ${presentation.verb.imperative}`;
   const unit = units.length === 1 ? units[0] : undefined;
+  if (presentation.verb.imperative === "migrate") return undefined;
   const editsPacks = units.some(
     (each) =>
       each.artifact?.packMembership !== undefined || each.artifact?.packWithdrawal !== undefined,
@@ -485,6 +508,29 @@ const withdrawalRows = (
   const remove = settled ? "removed" : "remove";
   const packs = artifact.packWithdrawal ?? [];
   const owners = new Map<string, string>();
+  const keptRows = (names: ReadonlyArray<string>): ReadonlyArray<LedgerRow> => {
+    const origins = names.map((name) => list(artifact.retainedMemberOrigins?.[name] ?? []));
+    const common = names.length > 1 && new Set(origins).size === 1 ? origins[0] : undefined;
+    return names.map((name, index) => {
+      const origin = origins[index];
+      const reason = common ? "" : origin ? "Required by " + origin : "Still required";
+      return {
+        depth: 1,
+        mark: "unchanged",
+        cells: [extensionName(name, "auto"), "", settled ? "kept" : "keep", reason],
+        ...(common && index === names.length - 1
+          ? {
+              children: [
+                textFormat.paragraph({
+                  tone: "dim",
+                  text: `All ${String(names.length)} kept members are required by ${common}.`,
+                }),
+              ],
+            }
+          : {}),
+      };
+    });
+  };
   return packs.flatMap((pack, index): ReadonlyArray<LedgerRow> => [
     {
       mark: "remove",
@@ -511,11 +557,7 @@ const withdrawalRows = (
       owners.set(name, pack.pack);
       return { depth: 1, mark: "remove", cells: [extensionName(name, "auto"), "", remove, ""] };
     }),
-    ...pack.retainedMembers.map((name): LedgerRow => ({
-      depth: 1,
-      mark: "unchanged",
-      cells: [extensionName(name, "auto"), "", settled ? "kept" : "keep", "Still required"],
-    })),
+    ...keptRows(pack.retainedMembers),
   ]);
 };
 
@@ -1893,6 +1935,15 @@ export const operationDoc = (
                   operationResult.interruption.disposition,
                 )
               : outcomeHeadline(presentation, outcome, counts);
+  // Declining ends the review before any write. There is no native result to inspect.
+  if (operationResult.declined && !detailed && presentation.verb.imperative === "migrate") {
+    return verdictDoc({
+      ledger: false,
+      tone: headlineTone(outcome),
+      verdict: verdict.claim,
+      aside: verdictFacts(verdict, []),
+    });
+  }
   const compact =
     !detailed && ["update", "install", "reinstall"].includes(presentation.verb.imperative);
   const exceptions = (unit: UnitResult<unknown>) =>
@@ -1989,6 +2040,7 @@ export const operationDoc = (
           Number(owesReason(settlementOf(b, operationResult.mode))) -
           Number(owesReason(settlementOf(a, operationResult.mode))),
       )
+      .flatMap((unit) => ledgerUnits(presentation, unit))
       .flatMap((unit) =>
         resultRows(
           unit,
@@ -2121,7 +2173,9 @@ export const operationDoc = (
         detailed,
         operationResult.mode === "preview",
         destinations,
-        operationResult.units.every(explainsRetention),
+        operationResult.units
+          .flatMap((unit) => ledgerUnits(presentation, unit))
+          .every(explainsRetention),
       ),
       ...manualActions.map((text) => textFormat.paragraph({ text })),
     ],
@@ -2289,27 +2343,30 @@ export const planDoc = (
       risk.level === "confirmable" ||
       (risk.level === "override-required" && risk.policy === "accept-execution-changes"),
   );
-  const detailed = (mode === "apply" && gated) || ledgerViewPolicy(options.verbosity).detailed;
-  if (mode === "apply" && !detailed) return [];
+  const { detailed } = ledgerViewPolicy(options.verbosity);
+  const listAll = detailed || (mode === "apply" && gated);
+  if (mode === "apply" && !listAll) return [];
   const presentation = reviewPresentation(presentationOf(review), options.invocation);
   const summary = summarizeProposals(units);
   const states = countUnitStates(units);
   const errors = states.blocked + states.failed;
   // The terminal result explains a fully blocked preview. Keep any
   // independent risks that the blocked rows do not already describe.
+  // The migration selection opens the question and carries no additional warning.
   const conditions = risks.filter(
     (risk) =>
-      risk.level !== "blocked" ||
-      !units.some(
-        (unit) =>
-          (unit.state === "blocked" || unit.state === "failed") && unit.message === risk.detail,
-      ),
+      (risk.level !== "confirmable" || risk.id !== "migration-selection") &&
+      (risk.level !== "blocked" ||
+        !units.some(
+          (unit) =>
+            (unit.state === "blocked" || unit.state === "failed") && unit.message === risk.detail,
+        )),
   );
   if (mode === "preview" && errors === units.length && risks.length > 0 && conditions.length === 0)
     return [];
   const members = changedMemberCount(units, "proposed");
   const warnings = states.warnings + conditions.length;
-  const listed = detailed
+  const listed = listAll
     ? units
     : units.filter(
         (unit) =>
@@ -2319,7 +2376,7 @@ export const planDoc = (
             unit.artifact?.retainedByPacks !== undefined ||
             (unit.warnings?.length ?? 0) > 0),
       );
-  const folded = detailed ? [] : units.filter(inapplicable);
+  const folded = listAll ? [] : units.filter(inapplicable);
   const changeCounts = (["created", "updated", "removed"] as const).flatMap((change) => {
     const n = summary[change];
     return n === 0
@@ -2353,9 +2410,10 @@ export const planDoc = (
     !detailed && presentation.verb.imperative === "install" ? sharedSkillPaths(listed) : [];
   const owners = new Map<string, string>();
   const { marked } = releaseAgeRows(review);
+  const rows = listed.flatMap((unit) => ledgerUnits(presentation, unit));
   const ledger = foldedLedger(
     ledgerColumns(presentation, "Plan"),
-    listed.flatMap((unit) => planRows(unit, presentation, detailed, destinations, owners, marked)),
+    rows.flatMap((unit) => planRows(unit, presentation, detailed, destinations, owners, marked)),
     unlisted === 0
       ? []
       : [
@@ -2367,6 +2425,10 @@ export const planDoc = (
           },
         ],
   );
+  const withdrawalsOnly =
+    presentation.verb.imperative === "migrate" &&
+    rows.length > 0 &&
+    rows.every((row) => row.state === "ready" && row.artifact?.packWithdrawal !== undefined);
   const claim =
     errors > 0 && summary.changing === 0
       ? `${capitalized(presentation.verb.imperative)} ${unitState(states.failed > 0 ? "failed" : "blocked")}`
@@ -2384,7 +2446,7 @@ export const planDoc = (
         ? []
         : titleDoc(operationTitle(presentation, mode), where),
     body: [
-      ...(listed.length === 0 && warnings === 0
+      ...((listed.length === 0 && warnings === 0) || withdrawalsOnly
         ? []
         : Option.match(review.description, {
             onNone: (): Lines => [],
@@ -2400,7 +2462,7 @@ export const planDoc = (
         detailed,
         true,
         [],
-        units.every(explainsRetention),
+        rows.length > 0 && rows.every(explainsRetention),
       ),
     ],
     conditions: [

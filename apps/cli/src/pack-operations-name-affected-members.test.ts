@@ -143,6 +143,53 @@ describe("Pack operations", () => {
     expect(receipt).toContain("Installed 1 and updated 2 extensions");
   });
 
+  it("shows a migration's withdrawal once and names the remaining pack once", () => {
+    const retainedMembers = ["@acme/skills/review", "@acme/skills/triage"];
+    const artifact: JobStepArtifact = {
+      path: "deprecated extensions",
+      scope: "project",
+      change: "updated",
+      members: [
+        {
+          id: "1 pack",
+          label: "1 pack",
+          changed: true,
+          artifact: {
+            path: "axm.lock",
+            scope: "project",
+            change: "removed",
+            packWithdrawal: [
+              {
+                pack: "@acme/packs/legacy",
+                registrationOnly: false,
+                removedMembers: ["@acme/skills/old"],
+                retainedMembers,
+              },
+            ],
+            retainedMemberOrigins: Object.fromEntries(
+              retainedMembers.map((name) => [name, ["@acme/packs/team"]]),
+            ),
+          },
+        },
+      ],
+    };
+    const { preview, receipt } = output(
+      operationPresentation({
+        imperative: "migrate",
+        past: "Migrated",
+        gerund: "Migrating",
+      }),
+      artifact,
+    );
+    for (const text of [preview, receipt]) {
+      expect(text).toMatch(/@acme\/packs\/legacy\s+remove/u);
+      expect(text).toMatch(/@acme\/skills\/old\s+remove/u);
+      for (const member of retainedMembers) expect(text).toContain(member);
+      expect(text.match(/@acme\/packs\/team/gu)).toHaveLength(1);
+      expect(text).not.toContain("deprecated extensions");
+    }
+  });
+
   it("counts overlapping closures once and distinguishes members that stay", () => {
     const { preview, receipt } = output(operationPresentation(uninstall, "pack"), {
       path: "axm.lock",

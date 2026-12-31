@@ -17,7 +17,6 @@ import {
   prepareWorkspaceRead,
 } from "@agentxm/workspace-kernel/workspace-state";
 import {
-  operationPresentation,
   type PlanExecution,
   type Plan,
   type OperationWarning,
@@ -224,11 +223,10 @@ const preparePlan = Effect.fn("MigrateDeprecated.preparePlan")(function* (
       _tag: "Plan",
       name: `Migrate ${options.label}`,
       description: Option.some(options.summary),
-      presentation: operationPresentation({
-        imperative: "migrate",
-        past: "Migrated",
-        gerund: "Migrating",
-      }),
+      presentation: {
+        verb: { imperative: "migrate", past: "Migrated", gerund: "Migrating" },
+        subject: { singular: "extension", plural: "extensions", batchSize: changes.length },
+      },
       jobs: [{ concurrency: 1, steps: [closure] }],
       riskConditions: risks,
     };

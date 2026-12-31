@@ -11,6 +11,8 @@ source: "../../specs/requirements/cli/operation-review-reports-proposals.require
 
 Human review before approval and in preview shall count only proposed material changes to eligible units, identify unknown, skipped, inapplicable and blocked work distinctly, and limit claims about unchanged resolutions to the evidence available. Preview and successful application shall identify each changed extension in the same order with its action, known version transition and applicable destination.
 
+Approval shall preserve every proposed unit, actionable risk and unavailable destination even in quiet output. A confirmation alone shall not enable verbose diagnostics about potential readers or routine agent output.
+
 ## Applies to
 
 **Targets:** [AXM CLI](<../components/axm-cli/axm-cli.component.spec-report.md>)

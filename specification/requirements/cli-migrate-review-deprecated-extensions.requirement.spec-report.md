@@ -9,7 +9,11 @@ source: "../../specs/requirements/cli/migrate/review-deprecated-extensions.requi
 
 ## Statement
 
-Interactive migration shall offer one editable review of replacements, removals and retained installations with visible review and cancellation keys on narrow terminals followed by confirmation, also offered after a successful interactive extension update with deprecation warnings, while unattended updates keep deprecated installations and workspace migration requires explicit --all to apply the recommendations or --preview to inspect them.
+Interactive migration shall go directly to a default-negative confirmation for a single recommended removal. When more choices are available, it shall offer one editable review of replacements, removals and retained installations with applicable keyboard controls visible on narrow terminals, followed by confirmation. Pack-managed members shall identify their owners without offering independent changes.
+
+After a successful interactive extension update, AXM shall offer actionable migrations directly and preserve completed updates if the migration is declined, cancelled or unsuccessful. AXM shall combine deprecation and archive notices for the same extension, keep archived-only status informational and retain publisher detail in verbose output. An explicit Keep or a negative answer to a single post-update removal shall suppress repeat prompts locally for the same user, workspace and unchanged guidance and choices. Cancellation shall not save a decision. Explicit migration remains available.
+
+Unattended updates shall keep deprecated installations. Unattended workspace migration requires explicit --all to apply the recommendations or --preview to inspect them.
 
 Confirmation shall identify the selected changes without counting the selection itself as a warning. For a pack withdrawal, review and successful completion shall name the removed and retained members and identify their remaining sources, grouping a common retention reason once.
 

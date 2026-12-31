@@ -1,3 +1,4 @@
+import { lifecycleDoc, type LifecycleNotice } from "./root/migrate/notices.js";
 import * as textFormat from "./screen/paint-text.js";
 import {
   writeNote,
@@ -67,9 +68,6 @@ import {
   PlanInteractionFailed,
   renderCommandInvocation,
   credentialFreeLocatorRecoveryValue,
-  publicRecoveryValue,
-  recoveryPositional,
-  recoverySwitch,
   countUnitStates,
   changedMemberCount,
   changedMembers,
@@ -87,7 +85,6 @@ import {
   type JobStepArtifactReference,
   type MaterializationTransition,
   type OperationPresentation,
-  type OperationWarning,
   type OperationResult,
   type UnitResult,
   type UnitState,
@@ -237,13 +234,20 @@ const ledgerUnits = (
     (unit.state !== "ready" && unit.state !== "committed")
   )
     return [unit];
-  return members.map(({ id, label, changed, artifact }) => ({
-    id,
-    label,
-    artifact,
-    proposal: changed ? artifact.change : "unchanged",
-    state: unit.state === "ready" || changed ? unit.state : "unchanged",
-  }));
+  return members.map(({ id, label, changed, artifact }) => {
+    const change = !changed
+      ? "unchanged"
+      : presentation.removalIds?.includes(id)
+        ? "removed"
+        : artifact.change;
+    return {
+      id,
+      label,
+      artifact: artifact.change === change ? artifact : { ...artifact, change },
+      proposal: change,
+      state: unit.state === "ready" || changed ? unit.state : "unchanged",
+    };
+  });
 };
 
 const explainsRetention = (unit: { readonly artifact?: JobStepArtifact }) =>
@@ -1276,7 +1280,7 @@ const planRows = (
   const reason =
     unit.state === "blocked" || unit.state === "failed"
       ? producerReason(unit)
-      : unit.warnings?.length
+      : unit.warnings?.some((item) => typeof item === "string" || "deprecation" in item)
         ? "See warning below"
         : undefined;
   const row = withChildren(
@@ -1296,7 +1300,7 @@ const planRows = (
               !detailed &&
                 changing &&
                 reason === undefined &&
-                presentation.verb.imperative === "update"
+                ["update", "migrate"].includes(presentation.verb.imperative)
               ? "size"
               : !detailed && changing && artifact !== undefined && reason === undefined
                 ? (path) =>
@@ -1409,14 +1413,15 @@ const headlineTone = (outcome: ReturnType<typeof deriveOperationOutcome>): Tone 
 const groupedWarnings = (
   units: ReadonlyArray<UnitResult<unknown>>,
   workspace: WorkspaceScoping | undefined,
-  quiet = false,
+  verbosity: VerbosityLevel,
+  deferLifecycle = false,
 ): ReadonlyArray<FormatLine> => {
-  const deprecated = new Map<string, Exclude<OperationWarning, string>>();
+  const notices: LifecycleNotice[] = [];
   const groups = new Map<string, Array<string>>();
   for (const unit of units) {
     for (const warning of unit.warnings ?? []) {
       if (typeof warning !== "string") {
-        deprecated.set(warning.extensionRef, warning);
+        if (!deferLifecycle) notices.push(warning);
         continue;
       }
       const labels = groups.get(warning) ?? [];
@@ -1424,56 +1429,7 @@ const groupedWarnings = (
       groups.set(warning, labels);
     }
   }
-  const warnings: Array<FormatLine> = [];
-  if (deprecated.size > 0) {
-    warnings.push(
-      conditionDoc({
-        tone: "warn",
-        title: count(deprecated.size, "deprecated extension"),
-        children: [
-          textFormat.entries(
-            [...deprecated.values()].map(({ extensionRef, deprecation }): Lines => {
-              const replacement = deprecation.replacement;
-              const available = replacement?.status === "available";
-              const migrate =
-                deprecation.reason === "obsolete" ||
-                (deprecation.reason === "superseded" && available);
-              const target = available
-                ? `use ${replacement.fqn}`
-                : replacement === undefined
-                  ? deprecation.reason
-                  : `replacement ${replacement.fqn ?? ""} unavailable`.replace("  ", " ");
-              const action = renderCommandInvocation(
-                commandForScope(
-                  {
-                    command: [migrate ? "migrate" : "view"],
-                    arguments: [
-                      recoverySwitch("--preview", migrate),
-                      recoveryPositional(publicRecoveryValue(extensionRef)),
-                    ],
-                  },
-                  workspace?.scope ?? "project",
-                  workspace?.routes ?? NO_SCOPED_ROUTES,
-                  workspace?.directory,
-                ),
-              );
-              if (action === undefined)
-                return [textFormat.paragraph({ text: `${extensionRef}, ${target}` })];
-              if (quiet)
-                return [textFormat.summary({ parts: factParts([target, invocation(action)]) })];
-              return [
-                textFormat.paragraph({ text: `${extensionRef}, ${target}` }),
-                ...(deprecation.message === undefined
-                  ? []
-                  : [textFormat.paragraph({ text: deprecation.message })]),
-                textFormat.paragraph({ text: invocation(action) }),
-              ];
-            }),
-          ),
-        ],
-      }),
-    );
-  }
+  const warnings = [...lifecycleDoc(notices, workspace, verbosity)];
   for (const [warning, labels] of groups) {
     warnings.push(conditionDoc({ tone: "warn", title: warning, body: [labels.join(", ")] }));
   }
@@ -1843,6 +1799,7 @@ export const previewApplies = (operationResult: OperationResult<unknown>): boole
   !(operationResult.riskConditions ?? []).some((risk) => risk.level === "blocked");
 
 export interface OperationDocOptions {
+  readonly deferLifecycle?: boolean;
   readonly invocation?: CommandInvocation;
   readonly verbosity: VerbosityLevel;
   readonly message?: string;
@@ -1945,7 +1902,8 @@ export const operationDoc = (
     });
   }
   const compact =
-    !detailed && ["update", "install", "reinstall"].includes(presentation.verb.imperative);
+    !detailed &&
+    ["update", "install", "reinstall", "migrate"].includes(presentation.verb.imperative);
   const exceptions = (unit: UnitResult<unknown>) =>
     (unit.agentOutputStatuses ?? unit.artifact?.agentOutputStatuses ?? []).filter(
       ({ outcome }) => outcome === "failed" || outcome === "blocked" || outcome === "unsupported",
@@ -2185,7 +2143,8 @@ export const operationDoc = (
           (unit) => !owesReason(settlementOf(unit, operationResult.mode)),
         ),
         options.workspace,
-        quiet,
+        options.verbosity,
+        options.deferLifecycle,
       ),
       ...untouchedPaths(operationResult.units, operationResult.mode, options.home),
       ...callouts,
@@ -2365,7 +2324,13 @@ export const planDoc = (
   if (mode === "preview" && errors === units.length && risks.length > 0 && conditions.length === 0)
     return [];
   const members = changedMemberCount(units, "proposed");
-  const warnings = states.warnings + conditions.length;
+  const warnings = units.reduce(
+    (total, unit) =>
+      total +
+      (unit.warnings?.filter((item) => typeof item === "string" || "deprecation" in item).length ??
+        0),
+    conditions.length,
+  );
   const listed = listAll
     ? units
     : units.filter(
@@ -2395,7 +2360,10 @@ export const planDoc = (
         ? "preview only"
         : NO_CHANGES_MADE
       : undefined,
-    ...(mode === "preview" && where.scope !== undefined ? [scopePhrase(where.scope)] : []),
+    ...((mode === "preview" || presentation.verb.imperative === "migrate") &&
+    where.scope !== undefined
+      ? [scopePhrase(where.scope)]
+      : []),
     ...(mode === "preview" && where.agents !== undefined ? [`for ${list(where.agents)}`] : []),
     ...(changeCounts.length > 1 ? changeCounts : []),
     summary.unchanged === 0 || unlisted > 0
@@ -2442,7 +2410,7 @@ export const planDoc = (
   return operationResultDoc({
     verdictFirst: true,
     title:
-      ledger.length === 0 || mode === "preview"
+      ledger.length === 0 || mode === "preview" || presentation.verb.imperative === "migrate"
         ? []
         : titleDoc(operationTitle(presentation, mode), where),
     body: [
@@ -2466,7 +2434,7 @@ export const planDoc = (
       ),
     ],
     conditions: [
-      ...groupedWarnings(units, options.workspace),
+      ...groupedWarnings(units, options.workspace, options.verbosity),
       ...conditions.map((risk) => conditionDoc({ tone: "warn", title: risk.detail })),
     ],
     verdict: [

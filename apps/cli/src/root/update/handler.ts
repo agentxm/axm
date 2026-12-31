@@ -1,3 +1,4 @@
+import { emitUpdateResult } from "../migrate/review.js";
 import {
   publicRecoveryValue,
   type FailureSuggestedAction,
@@ -24,7 +25,7 @@ import {
 } from "@agentxm/workspace-kernel/resolution";
 import { toExtensionTypePlural } from "@agentxm/extension-model/unstable/extensions";
 
-import { emitNoOpOutcome, emitOperationResult, retryCanHelp } from "../../operation-output.js";
+import { emitNoOpOutcome, retryCanHelp } from "../../operation-output.js";
 import { toAppError } from "../../app-error/conversions.js";
 import {
   makeConfirmationRecovery,
@@ -210,7 +211,7 @@ const reportTargeted = (
     yield* recordSkillInstalls(installedSkills);
     const context = candidate.targetedContext;
     const reported = withRecovery(operationResult, context, requestedSource);
-    yield* emitOperationResult(reported, {
+    return yield* emitUpdateResult(reported, {
       context: { subjectType: candidate.subjectType, sourceKind: "registry" },
       recovery,
       // A targeted update names one extension, so the invocation that
@@ -223,7 +224,6 @@ const reportTargeted = (
       },
       ...(context === undefined ? {} : { targetedUpdate: contextForResolution(context, reported) }),
     });
-    return reported;
   });
 
 export const handleUpdate = (args: RootUpdateHandlerArgs) =>

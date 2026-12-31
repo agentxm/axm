@@ -285,7 +285,9 @@ interface JobStepArtifactSource {
 
 /** A migration has an identity and a safe next step even inside a Pack. */
 export type OperationWarning =
-  string | { readonly extensionRef: string; readonly deprecation: DeprecationView };
+  | string
+  | { readonly extensionRef: string; readonly deprecation: DeprecationView }
+  | { readonly extensionRef: string; readonly archival: ArchivalView };
 
 export interface RegistryLifecycleEvidence {
   readonly archival?: ArchivalView;
@@ -537,6 +539,8 @@ export interface Job<Requirements = never, Output = never> {
  * verb and subject inference from plan names.
  */
 export interface OperationPresentation {
+  /** Child units that withdraw an installation, even when they update a shared file. */
+  readonly removalIds?: ReadonlyArray<string>;
   readonly verb: {
     /** e.g. "update" */
     readonly imperative: string;

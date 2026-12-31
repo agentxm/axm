@@ -613,16 +613,24 @@ guidance. Either lifecycle flag can also be used alone; neither combines with
 separately. These checks may need network access; skipped or unavailable checks
 do not establish currency or lifecycle status.
 
-After an interactive update reports deprecated extensions, AXM offers to
-review them together. Declining keeps your completed updates. Start a review
-separately with `axm migrate`. Use Up and Down to select an extension, Left
-and Right to choose Replace, Remove or Keep, Enter to review the combined
-plan and Esc to cancel. Confirm to apply the selected changes together.
+After an interactive update, AXM shows a single recommended removal for
+confirmation or lets you choose actions before confirming a combined plan.
+Use Up and Down to select an extension, Left and Right to choose Replace,
+Remove or Keep, Enter to review the plan and Esc to cancel. Cancelling
+preserves completed updates and leaves the decision open.
+
+Choosing Keep or answering No to a single removal after an update saves
+that choice in your local cache for this workspace. AXM asks again when
+guidance or available actions change. Run `axm migrate` to reconsider at
+any time. Archived status alone requires no action. Use `--verbose` for
+publisher notes and detailed locations.
 
 `axm migrate --preview` shows the recommended changes without writing.
 `axm migrate --all` applies those recommendations in the selected scope.
 AXM replaces enabled superseded extensions with available successors and
-removes obsolete ones. It keeps disabled superseded extensions, unavailable
+removes obsolete ones. If the successor is already installed independently,
+enabled and usable from the same Registry, AXM leaves it in place and
+removes only the superseded extension. It keeps disabled superseded extensions, unavailable
 replacements, and unmaintained or other deprecations for manual review.
 Change Pack-owned members through their owning Pack. Inspect publisher
 guidance with `axm view <fqn> --json`. Replacement installs use the original

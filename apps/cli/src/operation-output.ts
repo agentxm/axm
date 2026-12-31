@@ -1021,6 +1021,7 @@ export type OperationSuggestions =
   | ((context: OperationRecoveryContext) => ReadonlyArray<FailureSuggestedAction>);
 
 export interface EmitOperationResultOptions {
+  readonly deferLifecycle?: boolean;
   readonly context?: OperationContext;
   /**
    * The invocation that produced this result, as a recovery line replays
@@ -1260,6 +1261,7 @@ export const emitOperationResult = (
       PlanPayloadSchema,
       () => {
         return operationDoc(operationResult, {
+          deferLifecycle: options?.deferLifecycle === true,
           ...(options?.recovery ? { invocation: options.recovery } : {}),
           verbosity: verbosity.level,
           ...(suggestions === undefined ? {} : { suggestions }),

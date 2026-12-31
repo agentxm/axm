@@ -12,6 +12,10 @@ import {
 } from "@agentxm/workspace-kernel/reconciliation";
 import {
   DesiredStateReader,
+  observeDesiredUsableCanonical,
+  desiredIdentityFqn,
+  originsOutsidePacks,
+  type DesiredExtensionNode,
   WorkspaceLocation,
   acceptedResolutionRef,
   prepareWorkspaceRead,
@@ -22,6 +26,7 @@ import {
   type OperationWarning,
   type PlanRiskCondition,
   installRefused,
+  unitIdOf,
 } from "@agentxm/workspace-kernel/operations";
 import {
   prepareExecutionCandidate,
@@ -35,18 +40,58 @@ import {
 import { withReleaseAge } from "./release-age.js";
 import { resolveRootUninstallIntent } from "./uninstall/root-intent.js";
 
-type Notice = Exclude<OperationWarning, string>;
+type Archive = Extract<OperationWarning, { readonly archival: unknown }>;
+type Notice = Extract<OperationWarning, { readonly deprecation: unknown }>;
 type MigrationAction = "replace" | "remove" | "keep";
 export interface MigrationRow {
   readonly source: string;
   readonly reason: Notice["deprecation"]["reason"];
+  readonly guidance: Notice["deprecation"];
+  readonly installedReplacement: boolean;
+  readonly registry: string | undefined;
+  readonly archival: Archive["archival"] | undefined;
+  readonly members: ReadonlyArray<{
+    readonly name: string;
+    readonly archival: Archive["archival"] | undefined;
+    readonly retainedBy: ReadonlyArray<string>;
+  }>;
   readonly replacement?: string;
   readonly restriction?: string;
   readonly actions: ReadonlyArray<MigrationAction>;
   readonly recommended: MigrationAction;
 }
 
-const review = Effect.fn("MigrateDeprecated.review")(function* (notices: ReadonlyArray<Notice>) {
+// Only an independent, enabled installation from the same Registry survives
+// withdrawal. A Pack member on its own is not a substitute for a direct install.
+const installedSuccessor = Effect.fn("MigrateDeprecated.installedSuccessor")(function* (
+  source: DesiredExtensionNode | undefined,
+  target: DesiredExtensionNode | undefined,
+) {
+  if (
+    source === target ||
+    source?.identity.authority !== "registry" ||
+    source.identity.registry.endpoint === undefined ||
+    target?.identity.authority !== "registry" ||
+    target.identity.registry.endpoint === undefined ||
+    !sameRegistryEndpoint(source.identity.registry.endpoint, target.identity.registry.endpoint) ||
+    !target.enabled ||
+    !target.origins.some((origin) => origin.type === "settings")
+  )
+    return undefined;
+  const { usable } = yield* observeDesiredUsableCanonical(target);
+  if (
+    Option.isNone(usable) ||
+    usable.value.ref.refType !== "registry" ||
+    !target.identity.fqn.startsWith(usable.value.ref.owner + "/") ||
+    !sameRegistryEndpoint(source.identity.registry.endpoint, usable.value.ref.source.location)
+  )
+    return undefined;
+  return { name: target.identity.fqn, path: usable.value.observation.path };
+});
+
+const review = Effect.fn("MigrateDeprecated.review")(function* (
+  notices: ReadonlyArray<Notice | Archive>,
+) {
   const graph = yield* DesiredStateReader.graph;
   const byFqn = new Map(
     graph.nodes.flatMap((node) =>
@@ -54,7 +99,14 @@ const review = Effect.fn("MigrateDeprecated.review")(function* (notices: Readonl
     ),
   );
   const unique = new Map(
-    notices.map(({ extensionRef, deprecation }) => [extensionRef, deprecation]),
+    notices.flatMap((notice) =>
+      "deprecation" in notice ? [[notice.extensionRef, notice.deprecation] as const] : [],
+    ),
+  );
+  const archives = new Map(
+    notices.flatMap((notice) =>
+      "archival" in notice ? [[notice.extensionRef, notice.archival] as const] : [],
+    ),
   );
   const rows: MigrationRow[] = [];
   for (const [source, deprecation] of unique) {
@@ -64,6 +116,34 @@ const review = Effect.fn("MigrateDeprecated.review")(function* (notices: Readonl
     const reason = deprecation.reason;
     const replacement = successor(deprecation);
     const managed = packs.length > 0 || node === undefined;
+    const installedReplacement =
+      !managed &&
+      node?.enabled === true &&
+      replacement !== undefined &&
+      (yield* installedSuccessor(node, byFqn.get(replacement))) !== undefined;
+    const members =
+      node?.type !== "pack"
+        ? []
+        : graph.nodes
+            .flatMap((member) => {
+              if (
+                !member.origins.some(
+                  (origin) => origin.type === "pack" && origin.pack.fqn === source,
+                )
+              )
+                return [];
+              const name = Option.getOrElse(desiredIdentityFqn(member.identity), () => member.name);
+              return [
+                {
+                  name,
+                  archival: archives.get(name),
+                  retainedBy: originsOutsidePacks(member, [source])
+                    .map((origin) => (origin.type === "settings" ? "axm.json" : origin.pack.fqn))
+                    .sort(),
+                },
+              ];
+            })
+            .sort((a, b) => a.name.localeCompare(b.name));
     const restriction =
       packs.length > 0
         ? `Managed by ${packs.join(", ")}`
@@ -74,14 +154,24 @@ const review = Effect.fn("MigrateDeprecated.review")(function* (notices: Readonl
             : reason === "superseded" && !replacement
               ? "Replacement unavailable"
               : undefined;
-    const replace = replacement !== undefined && restriction === undefined;
+    const replace = replacement !== undefined && restriction === undefined && !installedReplacement;
     rows.push({
       source,
       reason,
+      guidance: deprecation,
+      archival: archives.get(source),
+      registry:
+        node?.identity.authority === "registry" ? node.identity.registry.endpoint?.href : undefined,
+      installedReplacement,
+      members,
       ...(replacement === undefined ? {} : { replacement }),
       ...(restriction === undefined ? {} : { restriction }),
       actions: managed ? ["keep"] : replace ? ["replace", "remove", "keep"] : ["remove", "keep"],
-      recommended: replace ? "replace" : !managed && reason === "obsolete" ? "remove" : "keep",
+      recommended: replace
+        ? "replace"
+        : !managed && (reason === "obsolete" || installedReplacement)
+          ? "remove"
+          : "keep",
     });
   }
   return rows;
@@ -140,7 +230,18 @@ const inspect = Effect.fn("MigrateDeprecated.inspect")(function* (fqn: string) {
   }
   const deprecation = index.value.deprecation;
   const sourceName = node.identity.registry.sourceName;
-  return { deprecation, sourceName, enabled: node.enabled };
+  const replacement = successor(deprecation);
+  const existing =
+    node.enabled && replacement !== undefined
+      ? yield* installedSuccessor(
+          node,
+          (yield* DesiredStateReader.graph).nodes.find(
+            (entry) =>
+              entry.identity.authority === "registry" && entry.identity.fqn === replacement,
+          ),
+        )
+      : undefined;
+  return { deprecation, sourceName, enabled: node.enabled, existing };
 });
 
 const successor = (deprecation: Notice["deprecation"]) =>
@@ -152,6 +253,7 @@ type Change = {
   readonly source: string;
   readonly sourceName: string | undefined;
   readonly replacement?: string;
+  readonly existing?: { readonly name: string; readonly path: string } | undefined;
 };
 
 const preparePlan = Effect.fn("MigrateDeprecated.preparePlan")(function* (
@@ -162,7 +264,13 @@ const preparePlan = Effect.fn("MigrateDeprecated.preparePlan")(function* (
   const localKey = (fqn: string) => fqn.slice(fqn.indexOf("/"));
   const removalsByKey = new Set(changes.map((change) => localKey(change.source)));
   const targets = new Map<string, string>();
-  for (const { sourceName, replacement } of changes) {
+  for (const { sourceName, replacement, existing } of changes) {
+    if (existing && removalsByKey.has(localKey(existing.name))) {
+      return yield* installRefused({
+        category: "conflict",
+        detail: `This migration also removes the installed successor ${existing.name}. Review the selections separately.`,
+      });
+    }
     if (replacement === undefined) continue;
     const locator = sourceName === undefined ? replacement : `${sourceName}:${replacement}`;
     const key = localKey(replacement);
@@ -194,9 +302,12 @@ const preparePlan = Effect.fn("MigrateDeprecated.preparePlan")(function* (
   const children = [...installs, ...removals].map((candidate) => candidate.execution);
   const location = yield* WorkspaceLocation;
   const conversion = yield* StepFailureConversion;
+  const withdrawalSteps = removals.flatMap((child) =>
+    child.execution.plan.jobs.flatMap((job) => job.steps),
+  );
   const steps = [
     ...installs.flatMap((child) => child.execution.plan.jobs.flatMap((job) => job.steps)),
-    ...removals.flatMap((child) => child.execution.plan.jobs.flatMap((job) => job.steps)),
+    ...withdrawalSteps,
   ];
   const closure = yield* buildReconciliationClosure<
     never,
@@ -224,11 +335,13 @@ const preparePlan = Effect.fn("MigrateDeprecated.preparePlan")(function* (
       name: `Migrate ${options.label}`,
       description: Option.some(options.summary),
       presentation: {
+        removalIds: withdrawalSteps.map(unitIdOf),
         verb: { imperative: "migrate", past: "Migrated", gerund: "Migrating" },
         subject: { singular: "extension", plural: "extensions", batchSize: changes.length },
       },
       jobs: [{ concurrency: 1, steps: [closure] }],
       riskConditions: risks,
+      materialPaths: changes.flatMap(({ existing }) => (existing ? [existing.path] : [])),
     };
   const combined = installs.reduce(
     (result, child) => withReleaseAge(result, child.execution.plan.releaseAge),
@@ -241,7 +354,7 @@ const preparePlan = Effect.fn("MigrateDeprecated.preparePlan")(function* (
 });
 
 const prepareDeprecatedMigration = Effect.fn("MigrateDeprecated.prepare")(function* (fqn: string) {
-  const { deprecation, sourceName } = yield* inspect(fqn);
+  const { deprecation, sourceName, existing } = yield* inspect(fqn);
   if (deprecation.reason === "unmaintained" || deprecation.reason === "other") {
     return yield* installRefused({
       category: "validation",
@@ -255,17 +368,23 @@ const prepareDeprecatedMigration = Effect.fn("MigrateDeprecated.prepare")(functi
       detail: `${fqn} cannot be migrated because its replacement is unavailable or concealed`,
     });
   }
-  const change = { source: fqn, sourceName, ...(replacement === undefined ? {} : { replacement }) };
+  const change = {
+    source: fqn,
+    sourceName,
+    ...(replacement === undefined || existing ? {} : { replacement }),
+  };
   return {
     ...change,
     reason: deprecation.reason,
-    execution: yield* preparePlan([change], {
+    execution: yield* preparePlan([{ ...change, existing }], {
       label: fqn,
       interactive: false,
       summary:
         replacement === undefined
           ? `Remove obsolete ${fqn}`
-          : `Install ${replacement} and remove ${fqn}. Source-specific configuration is not copied.`,
+          : existing
+            ? `Remove ${fqn}. ${replacement} is already installed.`
+            : `Install ${replacement} and remove ${fqn}. Source-specific configuration is not copied.`,
     }),
   };
 }, prepareWorkspaceRead("observations"));
@@ -289,13 +408,18 @@ const prepareBatch = Effect.fn("MigrateDeprecated.prepareBatch")(function* (
       continue;
     }
     const { source } = row;
-    const { deprecation, sourceName, enabled } = yield* inspect(source);
+    const { deprecation, sourceName, enabled, existing } = yield* inspect(source);
+    const installedReplacement = existing !== undefined;
     const replacement = successor(deprecation);
     if (
-      deprecation.reason !== row.reason ||
+      JSON.stringify(deprecation) !== JSON.stringify(row.guidance) ||
+      installedReplacement !== row.installedReplacement ||
       replacement !== row.replacement ||
       (action === "replace" && (!enabled || !replacement)) ||
-      (choices === undefined && action === "remove" && deprecation.reason !== "obsolete")
+      (choices === undefined &&
+        action === "remove" &&
+        deprecation.reason !== "obsolete" &&
+        !installedReplacement)
     ) {
       return yield* installRefused({
         category: "conflict",
@@ -306,20 +430,29 @@ const prepareBatch = Effect.fn("MigrateDeprecated.prepareBatch")(function* (
       descriptions.push(`Replace ${source} with ${replacement}`);
       changes.push({ source, replacement, sourceName });
     } else {
-      descriptions.push(`Remove ${source}`);
-      changes.push({ source, sourceName });
+      descriptions.push(
+        installedReplacement
+          ? `Remove ${source}. ${replacement} is already installed`
+          : `Remove ${source}`,
+      );
+      changes.push({ source, sourceName, existing });
     }
   }
   const replacements = changes.filter((change) => change.replacement !== undefined).length;
   const counts = [
-    `${String(replacements)} to replace`,
-    `${String(changes.length - replacements)} to remove`,
-    `${String(rows.length - changes.length)} to keep`,
-  ];
+    [replacements, "replace"],
+    [changes.length - replacements, "remove"],
+    [rows.length - changes.length, "keep"],
+  ] as const;
   const summary =
     rows.length === 0
       ? "No deprecated extensions found"
-      : `${counts.join(", ")}. ${descriptions.join(". ")}`;
+      : rows.length === 1
+        ? descriptions.join("")
+        : `${counts
+            .filter(([n]) => n > 0)
+            .map(([n, action]) => `${String(n)} to ${action}`)
+            .join(", ")}. ${descriptions.join(". ")}`;
   if (changes.length === 0) return { summary };
   return {
     summary,

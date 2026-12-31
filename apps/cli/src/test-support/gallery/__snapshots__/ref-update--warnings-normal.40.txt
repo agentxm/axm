@@ -14,8 +14,6 @@ Updated 4 extensions
  ▲   4 deprecated extensions
      @acme/skills/audit, use
      @acme/skills/review
-     Review checks existing files
-     without modifying them.
      axm migrate --preview @acme/skills/audit
 
      @acme/packs/dev, use

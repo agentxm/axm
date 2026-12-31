@@ -1,5 +1,6 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
+import * as Schema from "effect/Schema";
 import { afterEach, expect, it } from "vitest";
 import { createTempDir } from "@agentxm/e2e-utils";
 
@@ -17,7 +18,7 @@ afterEach(() => {
 const source = "@test/skills/old-review";
 const replacement = "@test/skills/new-review";
 
-const fixture = async () => {
+const fixture = async (obsolete = false) => {
   const registry = createTempDir();
   const workspace = createTempDir();
   const home = createTempDir();
@@ -38,19 +39,31 @@ const fixture = async () => {
     "old-review",
     "index.json",
   );
-  const index = fs.readFileSync(indexPath, "utf8");
-  fs.writeFileSync(
-    indexPath,
-    index.replace(
-      '"deprecation":null',
-      `"deprecation":${JSON.stringify({
-        deprecatedAt: "2026-09-25T00:00:00.000Z",
-        reason: "superseded",
-        replacement: { status: "available", fqn: replacement },
-      })}`,
-    ),
+  const index = Schema.decodeUnknownSync(Schema.Record(Schema.String, Schema.Unknown))(
+    JSON.parse(fs.readFileSync(indexPath, "utf8")),
   );
+  const publishGuidance = (message: string) => {
+    const at = "2026-09-25T00:00:00.000Z";
+    fs.writeFileSync(
+      indexPath,
+      JSON.stringify({
+        ...index,
+        archival: obsolete ? { archivedAt: at, message: "Publication closed." } : null,
+        deprecation: {
+          deprecatedAt: at,
+          ...(obsolete
+            ? { reason: "obsolete", message }
+            : {
+                reason: "superseded",
+                replacement: { status: "available", fqn: replacement },
+              }),
+        },
+      }),
+    );
+  };
+  publishGuidance("Retired by the publisher.");
   return {
+    publishGuidance,
     cwd,
     home: home.path,
     columns: 100,
@@ -93,20 +106,23 @@ it.skipIf(!ptyIsSupported)(
     const result = await runCliUnderPty(["update"], {
       ...workspace,
       actions: [
-        { awaiting: "Review deprecated extensions?" },
-        { send: "y" },
         { awaiting: "Enter review" },
         { send: Keys.right.sequence },
         { awaiting: "remove " },
         { send: Keys.enter.sequence },
-        { awaiting: "Apply changes?" },
+        { awaiting: "Remove this extension?" },
         { send: "y" },
       ],
     });
     expect(result.exitCode, result.transcript).toBe(0);
     expect(result.transcript).toContain(`Remove ${source}`);
-    const review = result.transcript.split("Ready to migrate").at(-1)?.split("Apply changes?")[0];
+    expect(result.transcript).not.toMatch(/Review deprecated extensions\?| Move/u);
+    const review = result.transcript
+      .split("Ready to migrate")
+      .at(-1)
+      ?.split("Remove this extension?")[0];
     expect(review).toContain(source);
+    expect(review).toMatch(/skills\/old-review\s+remove/u);
     expect(review).not.toMatch(
       /1 warning|native runtime path selection|planned location|Confirm the selected replacements/u,
     );
@@ -135,3 +151,66 @@ it.skipIf(!ptyIsSupported)("declines a standalone review by default", async () =
   expect(result.transcript).not.toContain("Native result requires observation");
   expect(workspace.settings()).toBe(before);
 });
+
+it.skipIf(!ptyIsSupported)(
+  "remembers a declined removal until guidance changes, without hiding explicit review",
+  async () => {
+    const workspace = await fixture(true);
+    const question = "Remove this extension?";
+    const decline = await runCliUnderPty(["update"], {
+      ...workspace,
+      actions: [{ awaiting: question }, { send: Keys.enter.sequence }],
+    });
+    expect(decline.exitCode, decline.transcript).toBe(0);
+    expect(decline.transcript).toContain(source + ", obsolete, archived");
+    expect(decline.transcript).not.toMatch(
+      /Enter review|Publication closed|Retired by the publisher|1 archived extension/u,
+    );
+    expect(decline.transcript).toContain("Update complete. Kept 1 deprecated extension");
+    expect(workspace.settings()).toContain(source);
+    const repeat = await runCliUnderPty(["update"], { ...workspace, actions: [] });
+    expect(repeat.transcript).toContain("previously reviewed deprecation");
+    expect(repeat.transcript).not.toContain(question);
+    const explicit = await runCliUnderPty(["migrate"], {
+      ...workspace,
+      actions: [{ awaiting: question }, { send: "n" }],
+    });
+    expect(explicit.transcript).toContain(question);
+    workspace.publishGuidance("New guidance.");
+    const changed = await runCliUnderPty(["update", "--verbose"], {
+      ...workspace,
+      actions: [{ awaiting: question }, { send: "y" }],
+    });
+    expect(changed.exitCode, changed.transcript).toBe(0);
+    expect(changed.transcript).toContain("New guidance.");
+    expect(changed.transcript).toContain("Publication closed.");
+    expect(workspace.settings()).not.toContain(source);
+  },
+);
+
+it.skipIf(!ptyIsSupported)(
+  "keeps a cancelled choice open and remembers an explicit Keep",
+  async () => {
+    const workspace = await fixture();
+    const cancel = await runCliUnderPty(["update"], {
+      ...workspace,
+      actions: [{ awaiting: "Esc cancel" }, { send: Keys.escape.sequence }],
+    });
+    expect(cancel.transcript).toContain("Update complete. Migration cancelled.");
+    const keep = await runCliUnderPty(["update"], {
+      ...workspace,
+      actions: [
+        { awaiting: "Enter review" },
+        { send: Keys.left.sequence },
+        { awaiting: "keep " },
+        { send: Keys.enter.sequence },
+      ],
+    });
+    expect(keep.transcript).toContain("Update complete. Kept 1 deprecated extension.");
+    const repeat = await runCliUnderPty(["update"], { ...workspace, actions: [] });
+    expect(repeat.transcript).toContain("previously reviewed deprecation");
+    expect(repeat.transcript).not.toContain("Enter review");
+    expect(workspace.settings()).toContain(source);
+    expect(workspace.settings()).not.toContain(replacement);
+  },
+);

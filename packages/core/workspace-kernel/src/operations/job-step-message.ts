@@ -5,6 +5,7 @@
  */
 
 import type { DeprecationView } from "@agentxm/extension-model/unstable/extensions/deprecation";
+import { archivalWarningText } from "@agentxm/registry-client";
 import type { OperationWarning } from "./plan.js";
 
 /** Append warnings in their original order, leaving the message unchanged when there are none. */
@@ -48,4 +49,6 @@ export const formatDeprecationWarning = (
 export const warningText = (warning: OperationWarning): string =>
   typeof warning === "string"
     ? warning
-    : formatDeprecationWarning(warning.extensionRef, warning.deprecation);
+    : "archival" in warning
+      ? archivalWarningText(warning.extensionRef, warning.archival)
+      : formatDeprecationWarning(warning.extensionRef, warning.deprecation);

@@ -23,6 +23,15 @@ import type {
 // Lifecycle warnings
 // -----------------------------------------------------------------------------
 
+/** Preserve the Registry archive notice on string-only transport surfaces. */
+export const archivalWarningText = (
+  extensionRef: string,
+  archival: NonNullable<ExtensionIndex["archival"]>,
+) =>
+  archival.message === undefined
+    ? `${extensionRef} is archived; historical releases remain available`
+    : `${extensionRef} is archived: ${archival.message}`;
+
 /**
  * Report archival and release withdrawal for an index and one of its versions. Active
  * releases have no warnings.
@@ -34,11 +43,7 @@ export const extensionLifecycleWarnings = (
   const warnings: string[] = [];
   const extensionRef = `${index.owner}/${toExtensionTypePlural(index.type)}/${index.name}`;
   if (index.archival !== null) {
-    warnings.push(
-      index.archival.message === undefined
-        ? `${extensionRef} is archived; historical releases remain available`
-        : `${extensionRef} is archived: ${index.archival.message}`,
-    );
+    warnings.push(archivalWarningText(extensionRef, index.archival));
   }
   if (version.yankedAt !== undefined) {
     const context = [version.yankCategory, version.yankMessage].filter(

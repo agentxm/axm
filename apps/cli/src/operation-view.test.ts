@@ -158,6 +158,30 @@ describe("a preview with unchanged units", () => {
     expect(text).toMatch(/retiring\s+1\.0\.0\s+unchanged/u);
   });
 
+  it("combines retirement notices while keeping release withdrawals prominent", () => {
+    const extensionRef = "@acme/packs/old";
+    const at = DateTime.makeUnsafe("2026-09-18T12:00:00Z");
+    const warnings: OperationWarning[] = [
+      {
+        extensionRef,
+        deprecation: { reason: "obsolete", deprecatedAt: at, message: "Use the new pack." },
+      },
+      { extensionRef, archival: { archivedAt: at, message: "Publication closed." } },
+      { extensionRef: "@acme/skills/legacy", archival: { archivedAt: at } },
+      "Version 1.0.0 was yanked",
+    ];
+    const plan = { ...review, units: [{ ...unit("old", "unchanged"), warnings }] };
+    const text = paint(planDoc(plan, { verbosity: "normal" }));
+    expect(text).toContain(extensionRef + ", obsolete, archived");
+    expect(text).toContain("1 archived extension");
+    expect(text).toContain("@acme/skills/legacy");
+    expect(text).toContain("Version 1.0.0 was yanked");
+    expect(text).not.toMatch(/Use the new pack|Publication closed/u);
+    const verbose = paint(planDoc(plan, { verbosity: "verbose" }));
+    expect(verbose).toContain("Use the new pack.");
+    expect(verbose).toContain("Publication closed.");
+  });
+
   it("keeps each migration command intact in a narrow preview", () => {
     const units = ["packs", "skills", "knowledge"].map((kind) =>
       unit(kind, "unchanged", {

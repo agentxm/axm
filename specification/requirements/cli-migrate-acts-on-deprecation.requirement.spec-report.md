@@ -11,6 +11,8 @@ source: "../../specs/requirements/cli/migrate/acts-on-deprecation.requirement.sp
 
 Migration shall plan selected Registry replacements and removals together, automatically replace only enabled superseded sources with available same-type or cross-type successors and remove obsolete sources, leave manual choices and Pack-owned members unchanged in automatic batches, and refuse those targets individually.
 
+When the available successor already has an independent, enabled, usable installation from the same Registry, migration shall preserve that installation and recommend removing only the superseded source. The same batch shall not remove a successor it relies on.
+
 ## Applies to
 
 **Targets:** [Workspace Features](<../components/workspace-features/workspace-features.component.spec-report.md>)

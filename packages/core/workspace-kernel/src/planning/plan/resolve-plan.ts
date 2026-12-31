@@ -530,7 +530,10 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
           withPhaseSpan("confirmation", effect),
         );
       if (confirmation !== "approved") {
-        return notExecuted({ declined: true });
+        return {
+          ...notExecuted({ declined: true }),
+          confirmationDismissed: confirmation === "cancelled",
+        };
       }
     }
   }

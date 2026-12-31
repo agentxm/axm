@@ -33,8 +33,10 @@ export const actionList = <A extends string>(title: string, rows: ReadonlyArray<
       const hints = paintText(
         [
           keyHints([
-            `${theme.arrowUp}${theme.arrowDown} Move`,
-            ascii ? "<> Change" : "←→ Change",
+            ...(rows.length > 1 ? [`${theme.arrowUp}${theme.arrowDown} Move`] : []),
+            ...((rows[state.cursor]?.actions.length ?? 0) > 1
+              ? [ascii ? "<> Change" : "←→ Change"]
+              : []),
             "Enter review",
             "Esc cancel",
           ]),
@@ -59,13 +61,23 @@ export const actionList = <A extends string>(title: string, rows: ReadonlyArray<
         Math.min(rows.length - limit, state.cursor - Math.floor(limit / 2)),
       );
       const lines = [
-        ...(available < 2 ? [] : [`${title} (${String(state.cursor + 1)}/${String(rows.length)})`]),
+        ...(available < 2
+          ? []
+          : [
+              rows.length === 1
+                ? title
+                : `${title} (${String(state.cursor + 1)}/${String(rows.length)})`,
+            ]),
         ...rows.slice(start, start + limit).flatMap((row, offset) => {
           const index = start + offset;
           if (index === state.cursor && expand)
             return subject.map((part, i) => (i === 0 ? accent : spaces(inset)) + part);
           const prefix = index === state.cursor ? accent : `  ${action(index, row)} `;
-          return [`${prefix}${row.title}  ${row.detail}`];
+          return [
+            index === state.cursor && available >= 3
+              ? `${prefix}${row.title}`
+              : `${prefix}${row.title}  ${row.detail}`,
+          ];
         }),
         ...(available < 3 ? [] : [selected.detail]),
       ];

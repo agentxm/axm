@@ -248,6 +248,8 @@ export interface OperationResult<Output = never> {
   readonly units: ReadonlyArray<UnitResult<Output>>;
   /** The user declined a required confirmation before any mutation. */
   readonly declined?: boolean;
+  /** Escape or interrupted input does not express a preference to keep an extension. */
+  readonly confirmationDismissed?: boolean;
   /** Operation-level typed blocking; nothing was attempted. */
   readonly blocking?: OperationBlock;
   /** Operation-level failure cause, carrying the cause class for the exit. */

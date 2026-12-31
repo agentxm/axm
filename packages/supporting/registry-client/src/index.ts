@@ -76,7 +76,7 @@ export { retainedRegistryResponseBody } from "./response-body.js";
 export { getString, isRegistryClientError, isTransientRegistryError } from "./error-mapping.js";
 
 // Utilities
-export { extensionLifecycleWarnings } from "./utils.js";
+export { archivalWarningText, extensionLifecycleWarnings } from "./utils.js";
 export { registryManifestForVersion, registryManifestFromIndex } from "./registry-manifest.js";
 
 export {

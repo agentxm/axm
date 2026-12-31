@@ -81,7 +81,30 @@ export const ResolvePlanInteractionLive = Layer.effect(
           });
           if (admissions.length > 0) yield* writeNote(screen, admissions);
           yield* writeGap(screen);
-          const approved = yield* ask(screen, applyChangesPrompt(subject), guard);
+          const members =
+            plan.presentation?.verb.imperative === "migrate" && steps.length === 1
+              ? steps[0]?.artifact?.members
+              : undefined;
+          const removal =
+            members?.length === 1 &&
+            members[0] &&
+            plan.presentation?.removalIds?.includes(members[0].id)
+              ? members[0].artifact
+              : undefined;
+          const pack = removal?.packWithdrawal?.[0];
+          const prompt =
+            removal === undefined
+              ? applyChangesPrompt(subject)
+              : Prompt.Confirm({
+                  message:
+                    pack === undefined
+                      ? "Remove this extension?"
+                      : pack.removedMembers.length === 0
+                        ? "Remove this pack and keep all members?"
+                        : "Remove this pack and its exclusive members?",
+                  initial: false,
+                });
+          const approved = yield* ask(screen, prompt, guard);
           yield* writeGap(screen);
           return approved ? ("approved" as const) : ("declined" as const);
         }).pipe(

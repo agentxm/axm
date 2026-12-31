@@ -1,3 +1,4 @@
+import { emitUpdateResult } from "../migrate/review.js";
 import {
   type FailureSuggestedAction,
   operationPresentation,
@@ -28,7 +29,6 @@ import { ReleaseAgePosture } from "@agentxm/workspace-kernel/resolution";
 
 import {
   emitNoOpOutcome,
-  emitOperationResult,
   retryCanHelp,
   type OperationRecoveryContext,
 } from "../../operation-output.js";
@@ -200,7 +200,7 @@ const handleWorkspaceUpdateBody = Effect.fn("Update.handleConfigured")(function*
   const constraintRefused = operationResult.units.some(
     (unit) => unit.blocking?.reference === PACK_CONSTRAINT_CONFLICT_BLOCKER_ID,
   );
-  yield* emitOperationResult(operationResult, {
+  return yield* emitUpdateResult(operationResult, {
     context: { subjectType: candidate.subjectType, sourceKind: "workspace" },
     recovery,
     ...(note === undefined ? {} : { note }),
@@ -210,5 +210,4 @@ const handleWorkspaceUpdateBody = Effect.fn("Update.handleConfigured")(function*
       constraintRefused,
     }),
   });
-  return operationResult;
 });

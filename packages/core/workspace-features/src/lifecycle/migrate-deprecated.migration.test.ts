@@ -104,6 +104,48 @@ describe("Migrate deprecated extension", () => {
     },
   );
 
+  it.effect("preserves an installed successor and refuses to withdraw it in the same batch", () => {
+    const created = world();
+    created.registry.writeSkill("new", [{ version: "1.0.0", body: "Installed" }]);
+    return created.workspace
+      .provide(
+        Effect.gen(function* () {
+          yield* installSource(created);
+          yield* applyInstall(
+            installRequest({
+              type: "skill",
+              subject: { kind: "source", source: NEXT_SKILL },
+            }),
+          );
+          const notice = deprecate(created, {
+            reason: "superseded",
+            replacement: { status: "available", fqn: NEXT_SKILL },
+          });
+          const retired = deprecate(created, { reason: "obsolete", message: "Retired" }, "new");
+          const rows = yield* MigrateDeprecated.review([notice, retired]);
+          expect(rows[0]).toMatchObject({
+            installedReplacement: true,
+            recommended: "remove",
+            actions: ["remove", "keep"],
+          });
+          const conflict = yield* Effect.flip(MigrateDeprecated.prepareBatch(rows, undefined));
+          expect(conflict).toBeInstanceOf(OperationRefused);
+          const batch = yield* MigrateDeprecated.prepareBatch(rows.slice(0, 1), undefined);
+          expect(batch.summary).toContain("already installed");
+          if (!batch.execution) throw new Error(batch.summary);
+          const applied = yield* MigrateDeprecated.previewOrApply(
+            { execution: batch.execution },
+            preapprovedPlanExecution,
+          );
+          expect(deriveOperationOutcome(applied)).toBe("applied");
+          const settings = JSON.stringify(readSettings(created.workspace));
+          expect(settings).toContain(NEXT_SKILL);
+          expect(settings).not.toContain(SOURCE);
+        }),
+      )
+      .pipe(Effect.provide(NodeServices.layer));
+  });
+
   it.effect("previews a batch and applies only the recommended changes together", () => {
     const created = world();
     for (const name of ["new", "retired", "manual", "also-old"]) {

@@ -14,6 +14,7 @@ import { axmBooleanEnabled } from "@agentxm/host-primitives";
  * @experimental This API is unstable and may change without notice.
  */
 
+import type { Handle } from "@agentxm/extension-model/unstable/extensions/handle";
 import * as Cache from "effect/Cache";
 import * as Context from "effect/Context";
 import * as Data from "effect/Data";
@@ -202,69 +203,74 @@ const requestIdToken = (httpClient: HttpClient.HttpClient, key: ExchangeKey) =>
  * one. Each token an exchange yields is also held by origin, so the transport
  * can present it without ever starting an exchange itself.
  */
-export const WorkloadCredentialsLive = Layer.effect(
-  WorkloadCredentials,
-  Effect.gen(function* () {
-    const httpClient = yield* RegistryHttpClient;
-    const exchange = yield* TokenExchange;
-    const cache = yield* Cache.makeWith(
-      (key: ExchangeKey) =>
-        Effect.gen(function* () {
-          yield* credentialCacheLookupStarted;
-          const idToken = yield* requestIdToken(httpClient, key);
-          const grant = yield* exchange.exchangeWorkloadToken(idToken, key.endpoint);
-          return new WorkloadTokenSource({
-            token: grant.access_token,
-            expires_at: grant.expires_at,
-            endpoint: key.endpoint,
-          });
-        }),
-      { capacity: Number.POSITIVE_INFINITY, timeToLive: () => Duration.infinity },
-    );
+export const WorkloadCredentialsLive = (projectOwner: Effect.Effect<Handle | undefined>) =>
+  Layer.effect(
+    WorkloadCredentials,
+    Effect.gen(function* () {
+      const httpClient = yield* RegistryHttpClient;
+      const exchange = yield* TokenExchange;
+      const cache = yield* Cache.makeWith(
+        (key: ExchangeKey) =>
+          Effect.gen(function* () {
+            yield* credentialCacheLookupStarted;
+            const owner = yield* projectOwner;
+            if (owner === undefined) {
+              return yield* workloadTokenUnavailable("missing_owner", key.endpoint.href);
+            }
+            const idToken = yield* requestIdToken(httpClient, key);
+            const grant = yield* exchange.exchangeWorkloadToken(idToken, key.endpoint, owner);
+            return new WorkloadTokenSource({
+              token: grant.access_token,
+              expires_at: grant.expires_at,
+              endpoint: key.endpoint,
+            });
+          }),
+        { capacity: Number.POSITIVE_INFINITY, timeToLive: () => Duration.infinity },
+      );
 
-    const holdings = yield* Ref.make<ReadonlyMap<CredentialKey, WorkloadTokenSource>>(new Map());
+      const holdings = yield* Ref.make<ReadonlyMap<CredentialKey, WorkloadTokenSource>>(new Map());
 
-    const lookup = (key: ExchangeKey) =>
-      observeCredentialCache("workload", cache, key).pipe(
-        Effect.onInterrupt(() => Cache.invalidate(cache, key)),
-        Effect.tap((token) =>
-          Ref.update(
-            holdings,
-            (current) => new Map([...current, [credentialKey(key.endpoint), token]]),
+      const lookup = (key: ExchangeKey) =>
+        observeCredentialCache("workload", cache, key).pipe(
+          Effect.onInterrupt(() => Cache.invalidate(cache, key)),
+          Effect.tap((token) =>
+            Ref.update(
+              holdings,
+              (current) => new Map([...current, [credentialKey(key.endpoint), token]]),
+            ),
           ),
-        ),
-      );
+        );
 
-    const tokenFor: WorkloadCredentialsService["tokenFor"] = Effect.fn(
-      "WorkloadCredentials.tokenFor",
-    )(function* (identity, endpoint) {
-      const key = new ExchangeKey({
-        endpoint,
-        requestUrl: identity.requestUrl,
-        requestToken: identity.requestToken,
+      const tokenFor: WorkloadCredentialsService["tokenFor"] = Effect.fn(
+        "WorkloadCredentials.tokenFor",
+      )(function* (identity, endpoint) {
+        const key = new ExchangeKey({
+          endpoint,
+          requestUrl: identity.requestUrl,
+          requestToken: identity.requestToken,
+        });
+        const held = yield* lookup(key);
+        const now = yield* DateTime.now;
+        if (
+          DateTime.isGreaterThan(
+            held.expires_at,
+            DateTime.addDuration(now, WORKLOAD_TOKEN_EXPIRY_SKEW),
+          )
+        ) {
+          return held;
+        }
+        yield* Cache.invalidate(cache, key);
+        return yield* lookup(key);
       });
-      const held = yield* lookup(key);
-      const now = yield* DateTime.now;
-      if (
-        DateTime.isGreaterThan(
-          held.expires_at,
-          DateTime.addDuration(now, WORKLOAD_TOKEN_EXPIRY_SKEW),
-        )
-      ) {
-        return held;
-      }
-      yield* Cache.invalidate(cache, key);
-      return yield* lookup(key);
-    });
 
-    const held: WorkloadCredentialsService["held"] = (endpoint) =>
-      Effect.map(Ref.get(holdings), (current) =>
-        Option.fromUndefinedOr(current.get(credentialKey(endpoint))),
-      );
+      const held: WorkloadCredentialsService["held"] = (endpoint) =>
+        Effect.map(Ref.get(holdings), (current) =>
+          Option.fromUndefinedOr(current.get(credentialKey(endpoint))),
+        );
 
-    return { tokenFor, held } satisfies WorkloadCredentialsService;
-  }),
-);
+      return { tokenFor, held } satisfies WorkloadCredentialsService;
+    }),
+  );
 
 /**
  * A workload credential source with no CI identity behind it: every exchange

@@ -74,7 +74,9 @@ eligible workload identity. CI ignores stored sessions.
 ## Publishing from GitHub Actions
 
 A GitHub Actions job granted `permissions: id-token: write` can authenticate
-without a stored secret. GitHub gives such a job `ACTIONS_ID_TOKEN_REQUEST_URL`
+without a stored secret. Set `owner` in the project's `axm.json` to the handle
+that registered the trusted publisher. AXM uses that handle to identify the
+account during token exchange. GitHub gives such a job `ACTIONS_ID_TOKEN_REQUEST_URL`
 and `ACTIONS_ID_TOKEN_REQUEST_TOKEN`. When both are set, no explicit token is
 supplied, and trusted publishing is enabled, AXM requests an ID token
 whose audience is the default Registry's origin, refusing a redirect of that

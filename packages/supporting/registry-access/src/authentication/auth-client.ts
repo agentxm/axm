@@ -249,6 +249,7 @@ export interface TokenExchangeService {
   readonly exchangeWorkloadToken: (
     subjectToken: string,
     endpoint: HttpRegistryEndpoint,
+    owner: Handle,
   ) => Effect.Effect<WorkloadTokenGrant, WorkloadTokenUnavailable>;
   readonly refreshToken: (
     refreshTokenValue: string,
@@ -638,8 +639,10 @@ export const AuthClientLive = Layer.effect(
         );
 
         return {
-          userHandle: normalizeHandle(decoded.user.handle),
-          email: decoded.user.email,
+          userHandle: normalizeHandle(
+            "user" in decoded ? decoded.user.handle : decoded.principal.owner.handle,
+          ),
+          email: "user" in decoded ? decoded.user.email : null,
           tokenType: decoded.token.type,
           authority: decoded.token.authority,
           permissions: readTokenPermissions(decoded.token.permissions),
@@ -864,7 +867,7 @@ export const TokenExchangeLive = Layer.effect(
      */
     const exchangeWorkloadToken: TokenExchangeService["exchangeWorkloadToken"] = Effect.fn(
       "TokenExchange.exchangeWorkloadToken",
-    )(function* (subjectToken, endpoint) {
+    )(function* (subjectToken, endpoint, owner) {
       // The Registry binds a workload token to its origin as audience.
       const registryOrigin = endpoint.href;
       const issued = yield* makePlainAuthClient(httpClient, endpoint)
@@ -874,6 +877,7 @@ export const TokenExchangeLive = Layer.effect(
             subject_token: subjectToken,
             subject_token_type: JWT_TOKEN_TYPE,
             audience: registryOrigin,
+            resource: `${registryOrigin}/${owner}`,
             requested_token_type: ACCESS_TOKEN_TYPE,
           },
         })

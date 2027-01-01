@@ -1,3 +1,4 @@
+import { decodeHandleSync } from "@agentxm/extension-model/unstable/extensions/handle";
 import { describe, expect, it } from "@effect/vitest";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
@@ -132,7 +133,10 @@ const makeWorld = (options: {
   const transportLayer = Layer.succeed(RegistryHttpClient, transport);
   const store = Layer.provide(CredentialStoreSessionLive, CredentialStoreTest());
   const exchange = Layer.provide(TokenExchangeLive, transportLayer);
-  const workload = Layer.provide(WorkloadCredentialsLive, Layer.merge(transportLayer, exchange));
+  const workload = Layer.provide(
+    WorkloadCredentialsLive(Effect.succeed(decodeHandleSync("@example"))),
+    Layer.merge(transportLayer, exchange),
+  );
   const authorization = Layer.provide(
     RegistryRequestAuthorizationLive,
     Layer.mergeAll(
@@ -202,6 +206,7 @@ describe("GitHub Actions identity", () => {
             subject_token: "fixture-id-token",
             subject_token_type: "urn:ietf:params:oauth:token-type:jwt",
             audience: registry,
+            resource: `${registry}/@example`,
             requested_token_type: "urn:ietf:params:oauth:token-type:access_token",
           },
         ]);

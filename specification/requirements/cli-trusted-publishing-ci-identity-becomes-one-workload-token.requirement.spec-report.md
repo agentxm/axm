@@ -11,6 +11,8 @@ source: "../../specs/requirements/cli/trusted-publishing/ci-identity-becomes-one
 
 When AXM runs in a GitHub Actions job that offers an ID token and no explicit token is supplied, AXM shall read anonymously until a command needs a credential for the default Registry; shall then request the ID token with that Registry's origin as its audience, refusing a redirect of that request, and exchange it at that Registry's token endpoint for a workload token with an RFC 8693 token-exchange grant; shall present the workload token only to the default Registry origin, for the rest of the invocation, and never exchange the identity for a Registry another selection names; shall exchange at most once per invocation; shall never renew a workload token the Registry rejects; and, when the identity cannot be exchanged, shall refuse as requiring authentication with guidance to grant the job the id-token permission and to register the workflow as a trusted publisher, keeping neither the job's request token nor its identity token in the refusal.
 
+The exchange shall send exactly one `resource` parameter, the default Registry origin followed by a slash and the project owner handle from `axm.json`. Without that owner, AXM shall refuse trusted publishing before requesting an ID token and identify the missing setting. Anonymous reads and explicitly supplied credentials remain independent of that setting.
+
 ## Applies to
 
 **Targets:** [Registry Access](<../components/registry-access/registry-access.component.spec-report.md>)

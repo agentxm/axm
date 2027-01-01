@@ -47,12 +47,16 @@ const setup = async (refuse = false) => {
   });
   const home = createTempDir();
   writeUserDefaultRegistry(home.path, registry.url);
+  const project = createTempDir();
+  await initRegistryWorkspace({ path: project.path, location: registry.url, owner: OWNER });
   return {
     idTokens,
     registry,
     home,
+    project,
     env: jobEnvironment(home.path, idTokens.environment),
     cleanup: async () => {
+      project.cleanup();
       home.cleanup();
       await registry.close();
       await idTokens.close();
@@ -64,7 +68,10 @@ describe("Trusted publishing from a GitHub Actions job", () => {
   it("names the trusted publisher after exactly one exchange", async () => {
     const world = await setup();
     try {
-      const result = await runCli(["whoami", "--json"], { env: world.env });
+      const result = await runCli(["whoami", "--json"], {
+        cwd: world.project.path,
+        env: world.env,
+      });
       expect(result.exitCode, result.stdout + result.stderr).toBe(0);
       expect(JSON.parse(result.stdout)).toMatchObject({
         ok: true,
@@ -90,6 +97,7 @@ describe("Trusted publishing from a GitHub Actions job", () => {
           subject_token: ID_TOKEN,
           subject_token_type: "urn:ietf:params:oauth:token-type:jwt",
           audience: world.registry.url,
+          resource: `${world.registry.url}/${OWNER}`,
           requested_token_type: "urn:ietf:params:oauth:token-type:access_token",
         },
       ]);
@@ -133,10 +141,26 @@ describe("Trusted publishing from a GitHub Actions job", () => {
     }
   });
 
+  it("requires a project owner before requesting an identity token", async () => {
+    const world = await setup();
+    try {
+      const result = await runCli(["whoami", "--json"], { cwd: world.home.path, env: world.env });
+      expect(result.exitCode).toBe(13);
+      expect(result.stdout).toContain("axm.json");
+      expect(world.idTokens.requests).toEqual([]);
+      expect(world.registry.tokenExchanges).toEqual([]);
+    } finally {
+      await world.cleanup();
+    }
+  });
+
   it("asks for a person when no trusted publisher accepts the job", async () => {
     const world = await setup(true);
     try {
-      const result = await runCli(["whoami", "--json"], { env: world.env });
+      const result = await runCli(["whoami", "--json"], {
+        cwd: world.project.path,
+        env: world.env,
+      });
       expect(result.exitCode, result.stdout + result.stderr).toBe(13);
       const document: unknown = JSON.parse(result.stdout);
       expect(document).toMatchObject({ ok: false, code: "auth_required" });

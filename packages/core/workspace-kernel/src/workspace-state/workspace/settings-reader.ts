@@ -84,7 +84,7 @@ export class SettingsReader extends Context.Service<SettingsReader, SettingsRead
   }
 }
 
-type RegistrySettings = Pick<Settings, "defaultRegistry" | "sources" | "agents">;
+type RegistrySettings = Pick<Settings, "defaultRegistry" | "sources" | "agents" | "owner">;
 interface SourceSelection {
   readonly project: RegistrySettings;
   readonly user: RegistrySettings;
@@ -92,6 +92,7 @@ interface SourceSelection {
 }
 
 const registrySettings = (settings: Settings): RegistrySettings => ({
+  ...(settings.owner === undefined ? {} : { owner: settings.owner }),
   ...(settings.agents === undefined ? {} : { agents: settings.agents }),
   ...(settings.defaultRegistry === undefined ? {} : { defaultRegistry: settings.defaultRegistry }),
   ...(settings.sources === undefined ? {} : { sources: settings.sources }),

@@ -158,6 +158,7 @@ export const startDeviceAuthServer = ({
         }
         if (request.method === "GET" && pathname === "/v1/auth/me") {
           sendJson(200, {
+            principal: { kind: "user" },
             user: {
               id: "user_01h455vb4pexka56gq5w2r7cpc",
               handle: "@alice",

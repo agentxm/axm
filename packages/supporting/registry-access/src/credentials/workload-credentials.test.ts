@@ -1,3 +1,4 @@
+import { decodeHandleSync } from "@agentxm/extension-model/unstable/extensions/handle";
 import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -48,7 +49,7 @@ const makeLayer = (expiresIn: (exchange: number) => { readonly seconds: number }
   return {
     counts,
     layer: Layer.provide(
-      WorkloadCredentialsLive,
+      WorkloadCredentialsLive(Effect.succeed(decodeHandleSync("@example"))),
       Layer.merge(Layer.succeed(RegistryHttpClient, transport), exchange),
     ),
   };

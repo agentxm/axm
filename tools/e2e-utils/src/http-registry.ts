@@ -498,6 +498,8 @@ export const startHttpRegistry = async (
           form.get("grant_type") === TOKEN_EXCHANGE_GRANT &&
           form.get("subject_token") === trustedPublishing.subjectToken &&
           form.get("subject_token_type") === "urn:ietf:params:oauth:token-type:jwt" &&
+          form.getAll("resource").length === 1 &&
+          form.get("resource") === `http://${request.headers.host ?? ""}/${TEST_OWNER}` &&
           form.get("audience") === `http://${request.headers.host ?? ""}`;
         if (!accepted) {
           // The refusal never says whether a trusted publisher exists.
@@ -526,7 +528,10 @@ export const startHttpRegistry = async (
         request.headers.authorization === `Bearer ${trustedPublishing.accessToken}`
       ) {
         sendJson(response, 200, {
-          user: { id: "user_01h455vb4pexka56gq5w2r7cpc", handle: TEST_OWNER, email: null },
+          principal: {
+            kind: "trusted_publisher",
+            owner: { kind: "organization", handle: TEST_OWNER },
+          },
           token: {
             id: "tok_01h455vb4pexka56gq5w2r7cpc",
             type: "oidc",
@@ -594,6 +599,7 @@ export const startHttpRegistry = async (
           return;
         }
         sendJson(response, 200, {
+          principal: { kind: "user" },
           user: { id: "user_01h455vb4pexka56gq5w2r7cpc", handle: TEST_OWNER, email: null },
           token: {
             id: "ses_01h455vb4pexka56gq5w2r7cpc",

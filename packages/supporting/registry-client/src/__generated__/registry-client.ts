@@ -251,7 +251,7 @@ export const TokenResponse = Schema.Struct({
   refresh_token: Schema.optionalKey(
     Schema.String.annotate({
       description:
-        "OAuth 2.0 refresh token for obtaining a new token pair. Present for a signed-in session; absent for a workload token, which is exchanged again instead.",
+        "OAuth 2.0 refresh token for obtaining a new token pair. Present for a signed-in session; absent for a trusted publishing token, which is exchanged again instead.",
     }),
   ),
   issued_token_type: Schema.optionalKey(
@@ -277,13 +277,13 @@ export const TokenResponse = Schema.Struct({
   scope: Schema.optionalKey(
     Schema.String.annotate({
       description:
-        "Space-delimited scopes the workload token carries. Absent for a signed-in session, which carries its holder's whole authority.",
+        "Space-delimited scopes the trusted publishing token carries. Absent for a signed-in session, which carries its holder's whole authority.",
     }),
   ),
 }).annotate({
   title: "Token Response",
   description:
-    "OAuth 2.0 token response: a session's access and refresh token pair, or a workload token exchanged for a CI identity token. Keys are protocol-defined snake_case (RFC 6749, RFC 8693) and exempt from the Registry's camelCase rule; `expires_at` is a Registry extension member kept in the message's casing.",
+    "OAuth 2.0 token response: a session's access and refresh token pair, or a trusted publishing token exchanged for a CI identity token. Keys are protocol-defined snake_case (RFC 6749, RFC 8693) and exempt from the Registry's camelCase rule; `expires_at` is a Registry extension member kept in the message's casing.",
   identifier: "TokenResponse",
 });
 
@@ -335,6 +335,7 @@ export type TokenOAuthErrorEncoded = {
     | "unauthorized_client"
     | "unsupported_grant_type"
     | "invalid_scope"
+    | "invalid_target"
     | "authorization_pending"
     | "slow_down"
     | "expired_token"
@@ -351,6 +352,7 @@ export const TokenOAuthErrorEncoded = Schema.Struct({
     "unauthorized_client",
     "unsupported_grant_type",
     "invalid_scope",
+    "invalid_target",
     "authorization_pending",
     "slow_down",
     "expired_token",
@@ -380,6 +382,15 @@ export const ServiceUnavailableErrorEncoded = Schema.Struct({
   status: Schema.optionalKey(Schema.Literal(503)),
   title: Schema.optionalKey(Schema.Literal("Service Unavailable")),
 }).annotate({ identifier: "ServiceUnavailableErrorEncoded" });
+
+export type AuthMeUserPrincipal = { readonly kind: "user" };
+
+export const AuthMeUserPrincipal = Schema.Struct({ kind: Schema.Literal("user") }).annotate({
+  title: "User Principal",
+  description:
+    "A person, whatever credential they presented, including a trusted publishing token from one of their own trusted publishers.",
+  identifier: "AuthMeUserPrincipal",
+});
 
 export type UserId = string;
 
@@ -462,7 +473,7 @@ export type TrustedPublisherId = string;
 export const TrustedPublisherId = Schema.String.annotate({
   title: "Trusted Publisher ID",
   description:
-    "Identifies a trusted publisher: a CI workflow identity a user allowed to exchange its OIDC token for a short-lived workload token.",
+    "Identifies a trusted publisher: a CI workflow identity a person or an Organization allowed to exchange its OIDC token for a short-lived trusted publishing token.",
   examples: ["tpub_01h455vb4pexka56gq5w2r7cpc"],
 }).check(
   Schema.isPattern(new globalThis.RegExp("^tpub_[0-7][0-9a-hjkmnp-tv-z]{25}$", "u")).annotate({
@@ -475,10 +486,14 @@ export type AuthMeTrustedPublisher = { readonly id: TrustedPublisherId; readonly
 
 export const AuthMeTrustedPublisher = Schema.Struct({
   id: TrustedPublisherId,
-  name: Schema.String.annotate({ description: "The trusted publisher's name." }),
+  name: Schema.String.annotate({
+    description:
+      "The trusted publisher's display name: its workflow file in its repository, with the environment when one is set.",
+    examples: ["release.yml in example/agent-skills (release)"],
+  }),
 }).annotate({
   title: "Trusted Publisher",
-  description: "The trusted publisher a workload token was exchanged through.",
+  description: "The trusted publisher a trusted publishing token was exchanged through.",
   identifier: "AuthMeTrustedPublisher",
 });
 
@@ -521,7 +536,7 @@ export const AuthMeToken = Schema.Struct({
   authority: Schema.Literals(["account", "limited"]).annotate({
     title: "Credential Authority",
     description:
-      "`account` when the credential is you signed in, bounded only by your permissions. `limited` when it is a credential you deliberately made narrower than yourself.",
+      "`account` when the credential is you signed in, bounded only by your permissions. `limited` when it is a credential you deliberately made narrower than yourself, or a trusted publishing token.",
   }),
   resourceRestrictions: Schema.optionalKey(ResourceRestrictions),
   expiresAt: Schema.Union([IsoDateTimeString, Schema.Null]),
@@ -531,7 +546,7 @@ export const AuthMeToken = Schema.Struct({
   }),
   trustedPublisher: Schema.Union([AuthMeTrustedPublisher, Schema.Null]).annotate({
     description:
-      "The trusted publisher this workload token acts through. Null for any other kind of credential.",
+      "The trusted publisher this trusted publishing token was exchanged through. Null for any other kind of credential.",
   }),
 }).annotate({
   title: "Token Info",
@@ -539,11 +554,77 @@ export const AuthMeToken = Schema.Struct({
   identifier: "AuthMeToken",
 });
 
-export type AuthMeResponse = { readonly user: AuthMeUser; readonly token: AuthMeToken };
+export type AuthMeUserResponse = {
+  readonly principal: AuthMeUserPrincipal;
+  readonly user: AuthMeUser;
+  readonly token: AuthMeToken;
+};
 
-export const AuthMeResponse = Schema.Struct({ user: AuthMeUser, token: AuthMeToken }).annotate({
-  title: "Auth Me Response",
+export const AuthMeUserResponse = Schema.Struct({
+  principal: AuthMeUserPrincipal,
+  user: AuthMeUser,
+  token: AuthMeToken,
+}).annotate({
+  title: "Auth Me User Response",
   description: "Your user profile and credential details.",
+  identifier: "AuthMeUserResponse",
+});
+
+export type AuthMeTrustedPublisherOwner = {
+  readonly handle: string;
+  readonly kind: "organization";
+};
+
+export const AuthMeTrustedPublisherOwner = Schema.Struct({
+  handle: Schema.String.annotate({
+    description: "The owning Organization's registry handle.",
+    examples: ["@example"],
+  }),
+  kind: Schema.Literal("organization"),
+}).annotate({
+  title: "Trusted Publisher Owner",
+  description: "The account the trusted publisher acts for.",
+  identifier: "AuthMeTrustedPublisherOwner",
+});
+
+export type AuthMeTrustedPublisherPrincipal = {
+  readonly kind: "trusted_publisher";
+  readonly owner: AuthMeTrustedPublisherOwner;
+};
+
+export const AuthMeTrustedPublisherPrincipal = Schema.Struct({
+  kind: Schema.Literal("trusted_publisher"),
+  owner: AuthMeTrustedPublisherOwner,
+}).annotate({
+  title: "Trusted Publisher Principal",
+  description:
+    "An Organization's trusted publisher, which acts for the Organization and has no user.",
+  identifier: "AuthMeTrustedPublisherPrincipal",
+});
+
+export type AuthMeTrustedPublisherResponse = {
+  readonly principal: AuthMeTrustedPublisherPrincipal;
+  readonly token: AuthMeToken;
+};
+
+export const AuthMeTrustedPublisherResponse = Schema.Struct({
+  principal: AuthMeTrustedPublisherPrincipal,
+  token: AuthMeToken,
+}).annotate({
+  title: "Auth Me Trusted Publisher Response",
+  description: "The Organization trusted publisher and trusted publishing token in use.",
+  identifier: "AuthMeTrustedPublisherResponse",
+});
+
+export type AuthMeResponse = AuthMeUserResponse | AuthMeTrustedPublisherResponse;
+
+export const AuthMeResponse = Schema.Union([
+  AuthMeUserResponse,
+  AuthMeTrustedPublisherResponse,
+]).annotate({
+  title: "Auth Me Response",
+  description:
+    "Who is authenticated and with which credential. `principal.kind` tells a person from an Organization's trusted publisher, which has no `user`.",
   identifier: "AuthMeResponse",
 });
 
@@ -1608,6 +1689,75 @@ export const PreconditionFailedErrorEncoded = Schema.Struct({
   status: Schema.optionalKey(Schema.Literal(412)),
   title: Schema.optionalKey(Schema.Literal("Precondition Failed")),
 }).annotate({ identifier: "PreconditionFailedErrorEncoded" });
+
+export type PublishedFrom = {
+  readonly provider: "github-actions";
+  readonly repository: string;
+  readonly repositoryId: string;
+  readonly workflow: string;
+  readonly ref: string;
+  readonly commit: string;
+  readonly runId: string;
+  readonly runAttempt: number;
+  readonly environment?: string;
+  readonly event: string;
+  readonly runner: "github-hosted" | "self-hosted";
+};
+
+export const PublishedFrom = Schema.Struct({
+  provider: Schema.Literal("github-actions"),
+  repository: Schema.String.annotate({
+    description: "The repository, as owner/name at the time of the run.",
+    examples: ["tidewater-labs/agent-skills"],
+  }),
+  repositoryId: Schema.String.annotate({
+    description: "GitHub's stable repository id, which survives a rename or transfer.",
+    examples: ["7731092"],
+  }),
+  workflow: Schema.String.annotate({
+    description: "The workflow file path in the repository.",
+    examples: [".github/workflows/release.yml"],
+  }),
+  ref: Schema.String.annotate({
+    description: "The Git ref the run was triggered on.",
+    examples: ["refs/heads/main"],
+  }),
+  commit: Schema.String.annotate({
+    description: "The full commit SHA the run built.",
+    examples: ["4f2c9a1d7e3b5a8c9d0e1f2a3b4c5d6e7f8a9b0c"],
+  }),
+  runId: Schema.String.annotate({ description: "The workflow run id.", examples: ["1287"] }),
+  runAttempt: Schema.Number.annotate({
+    description: "The attempt of the run, starting at 1.",
+    examples: [1],
+  })
+    .check(Schema.isInt().annotate({ expected: "an integer" }))
+    .check(
+      Schema.isGreaterThanOrEqualTo(-9007199254740991).annotate({
+        expected: "a value greater than or equal to -9007199254740991",
+      }),
+    )
+    .check(
+      Schema.isLessThanOrEqualTo(9007199254740991).annotate({
+        expected: "a value less than or equal to 9007199254740991",
+      }),
+    ),
+  environment: Schema.optionalKey(
+    Schema.String.annotate({
+      description: "The deployment environment the job ran in. Absent when it named none.",
+      examples: ["release"],
+    }),
+  ),
+  event: Schema.String.annotate({
+    description: "The event that triggered the run.",
+    examples: ["push"],
+  }),
+  runner: Schema.Literals(["github-hosted", "self-hosted"]),
+}).annotate({
+  title: "Published From",
+  description: "The verified CI run a version was published from.",
+  identifier: "PublishedFrom",
+});
 
 export type Sha256Hex = string;
 
@@ -2870,6 +3020,7 @@ export type PreviewPublicationSetResponse = {
         readonly participation: "publish" | "verified-existing";
         readonly descriptorDigest: Sha256Hex;
         readonly code: "publish/target-unavailable";
+        readonly reason?: "trusted-publisher-first-version" | "trusted-publisher-not-listed" | null;
         readonly visibility: VisibilityEvaluationUnavailable;
       }
   >;
@@ -2901,6 +3052,12 @@ export const PreviewPublicationSetResponse = Schema.Struct({
         participation: Schema.Literals(["publish", "verified-existing"]),
         descriptorDigest: Sha256Hex,
         code: Schema.Literal("publish/target-unavailable"),
+        reason: Schema.optionalKey(
+          Schema.Union([
+            Schema.Literals(["trusted-publisher-first-version", "trusted-publisher-not-listed"]),
+            Schema.Null,
+          ]),
+        ),
         visibility: VisibilityEvaluationUnavailable,
       }),
     ]),
@@ -3178,11 +3335,12 @@ export const FeedOrganizationActor = Schema.Struct({
   handle: Schema.Union([Schema.String, Schema.Null]),
   pictureUrl: Schema.Union([Schema.String, Schema.Null]),
   via: Schema.Struct({ name: Schema.String }).annotate({
-    description: "The automation that acted for the Organization.",
+    description:
+      "The trusted publisher that acted for the Organization, named by its display name.",
   }),
 }).annotate({
   title: "Feed Organization Actor",
-  description: "An Organization's automation acted, named by the workload.",
+  description: "An Organization's trusted publisher acted, named by its display name.",
   identifier: "FeedOrganizationActor",
 });
 
@@ -3192,7 +3350,8 @@ export const FeedFormerMemberActor = Schema.Struct({
   kind: Schema.Literal("former_member"),
 }).annotate({
   title: "Feed Former Member Actor",
-  description: "A person who is no longer identifiable: read it as 'A former member'.",
+  description:
+    "An actor who is no longer identifiable, an erased person or an Organization's deleted trusted publisher: read it as 'A former member'.",
   identifier: "FeedFormerMemberActor",
 });
 
@@ -3562,6 +3721,7 @@ export type AuthExchangeTokenRequestFormUrlEncoded = {
   readonly requested_token_type?: string | null;
   readonly scope?: string | null;
   readonly expires_in?: string | null;
+  readonly resource?: string | globalThis.ReadonlyArray<string> | null;
 } & { readonly [x: string]: Schema.Json };
 
 export const AuthExchangeTokenRequestFormUrlEncoded = Schema.StructWithRest(
@@ -3673,8 +3833,17 @@ export const AuthExchangeTokenRequestFormUrlEncoded = Schema.StructWithRest(
       Schema.Union([
         Schema.String.annotate({
           description:
-            "Token exchange: requested lifetime of the workload token in whole seconds. Defaults to 15 minutes; at most 1 hour.",
+            "Token exchange: requested lifetime of the trusted publishing token in whole seconds. Defaults to 15 minutes; at most 1 hour.",
           examples: ["900"],
+        }),
+        Schema.Null,
+      ]),
+    ),
+    resource: Schema.optionalKey(
+      Schema.Union([
+        Schema.Union([Schema.String, Schema.Array(Schema.String)]).annotate({
+          description:
+            "Token exchange (RFC 8693 resource indicator): {registry-origin}/@{owner}, the owner the run publishes for. Required, and sent once: a repeated resource is invalid_target.",
         }),
         Schema.Null,
       ]),
@@ -4215,6 +4384,7 @@ export type ExtensionsGetVersion200 = {
   readonly yankedAt?: IsoDateTimeString | null;
   readonly yankCategory?: string | null;
   readonly yankMessage?: string | null;
+  readonly publishedFrom?: PublishedFrom | null;
 };
 
 export const ExtensionsGetVersion200 = Schema.Struct({
@@ -4247,6 +4417,12 @@ export const ExtensionsGetVersion200 = Schema.Struct({
   yankedAt: Schema.optionalKey(Schema.Union([IsoDateTimeString, Schema.Null])),
   yankCategory: Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])),
   yankMessage: Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])),
+  publishedFrom: Schema.optionalKey(
+    Schema.Union([PublishedFrom, Schema.Null]).annotate({
+      description:
+        "Present for a version published from CI when its repository was public for that run.",
+    }),
+  ),
 });
 
 export type ExtensionsGetVersion400 = BadRequestProblemEncoded;
@@ -7012,7 +7188,7 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
   /**
    * Exchange OAuth grant for access token
    *
-   * Issues a signed-in session's token pair for an authorization code, device code, or refresh token. With the RFC 8693 token-exchange grant, exchanges a GitHub Actions ID token that a trusted publisher trusts for a short-lived workload token with no refresh token; every refusal of the subject token is the same `invalid_grant`.
+   * Issues a signed-in session's token pair for an authorization code, device code, or refresh token. With the RFC 8693 token-exchange grant, exchanges a GitHub Actions ID token that a trusted publisher of the owner named in `resource` trusts for a short-lived trusted publishing token with no refresh token. A missing `resource` is `invalid_request`, a malformed or repeated one `invalid_target`, and every refusal of the subject token, the owner or its trusted publishers is the same `invalid_grant`.
    */
   readonly AuthExchangeToken: {
     <Config extends OperationConfig | undefined = undefined>(options: {
@@ -7074,7 +7250,7 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
     >;
   };
   /**
-   * Return authenticated user info
+   * Return the authenticated principal and token
    */
   readonly AuthGetMe: {
     <Config extends OperationConfig | undefined = undefined>(options: {
@@ -8314,7 +8490,7 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
   /**
    * Get your Feed
    *
-   * Returns one page of your own Feed: Activity from what you follow and from people acting on your extensions and libraries, over the last 90 days, newest first, in day sections. An interactive session reads it; a token reads it only when it carries `feed:read`, and otherwise answers `403` `insufficient_scope`. A workload has no Feed (`403` `credential_not_admitted`). While the Feed is not available to your account it answers `404`. A token sees only what it can read: its extension scopes, allowlist and Organization withdrawals narrow the page exactly as they narrow extension reads, so private subjects it does not reach are absent. Libraries read through a token as they read anonymously, so a private library's Activity is shown only to an interactive session. Owner-written text is omitted unless `ownerText=true`; then each item may carry `ownerText`, marked `untrusted_owner_text` and fenced. Page with `cursor` and `at`. Unlike other list operations, a `cursor` or `at` that cannot be read starts from the first page rather than failing, because both are bound to you and your filters.
+   * Returns one page of your own Feed: Activity from what you follow and from people acting on your extensions and libraries, over the last 90 days, newest first, in day sections. An interactive session reads it; a token reads it only when it carries `feed:read`, and otherwise answers `403` `insufficient_scope`. An Organization's trusted publisher has no Feed (`403` `credential_not_admitted`). A credential with no personal account has no Feed (`404`). A token sees only what it can read: its extension scopes, allowlist and Organization withdrawals narrow the page exactly as they narrow extension reads, so private subjects it does not reach are absent. Libraries read through a token as they read anonymously, so a private library's Activity is shown only to an interactive session. Owner-written text is omitted unless `ownerText=true`; then each item may carry `ownerText`, marked `untrusted_owner_text` and fenced. Page with `cursor` and `at`. Unlike other list operations, a `cursor` or `at` that cannot be read starts from the first page rather than failing, because both are bound to you and your filters.
    */
   readonly FeedGet: {
     <Config extends OperationConfig | undefined = undefined>(options: {

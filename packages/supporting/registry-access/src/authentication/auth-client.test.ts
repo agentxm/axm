@@ -90,6 +90,7 @@ const makeOAuthError = (error: OAuthDeviceError) => ({
 
 /** Build a valid AuthGetMe200-compatible JSON response body. */
 const makeMeResponse = () => ({
+  principal: { kind: "user" },
   user: {
     id: "user_01h455vb4pexka56gq5w2r7cpc",
     handle: "@alice",
@@ -474,6 +475,26 @@ describe("AuthClient.getMe", () => {
       expect(capturedAuth).toBe("Bearer axm_ses_test");
       expect(result.userHandle).toBe("@alice");
     }).pipe(Effect.provide(layer));
+  });
+
+  it.effect("reports the publishing organization without inventing a user", () => {
+    const body = {
+      principal: { kind: "trusted_publisher", owner: { kind: "organization", handle: "@acme" } },
+      token: {
+        ...makeMeResponse().token,
+        type: "oidc",
+        authority: "limited",
+        approvedAt: null,
+        trustedPublisher: { id: "tpub_01h455vb4pexka56gq5w2r7cpc", name: "release" },
+      },
+    };
+    return Effect.gen(function* () {
+      const client = yield* AuthClient;
+      const result = yield* client.getMe(ENDPOINT);
+      expect(result.userHandle).toBe("@acme");
+      expect(result.email).toBeNull();
+      expect(result.trustedPublisher).toEqual({ name: "release" });
+    }).pipe(Effect.provide(makeTestLayer(() => Response.json(body))));
   });
 
   it.effect("decodes an ended token as a credential rejection", () => {

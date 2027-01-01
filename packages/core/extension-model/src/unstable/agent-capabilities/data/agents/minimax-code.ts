@@ -68,7 +68,7 @@ export const minimaxCodeAgent = {
           },
         ],
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: [
             "https://github.com/MiniMax-AI/minimax-code/blob/main/docs/tui-capabilities.md",
           ],
@@ -77,7 +77,8 @@ export const minimaxCodeAgent = {
             "No vendor runtime or AXM writer execution was performed.",
             "Full Agent Skills conformance and every discovery priority were not assessed.",
           ],
-          claimScope: "Workspace skill roots and directory symlink support",
+          claimScope:
+            "MiniMax Code supports directory symlinks for workspace .minimax/skills, .agents/skills and .claude/skills roots and individual skill directories.",
         },
       },
       axm: {
@@ -124,16 +125,17 @@ export const minimaxCodeAgent = {
           },
         ],
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: [
             "https://github.com/MiniMax-AI/minimax-code/blob/main/packages/local-runtime-v2/docs/project-mcp.md",
           ],
-          conditions: [],
+          conditions: ["Project configurations are subject to local approval."],
           limitations: [
             "No vendor runtime or AXM writer execution was performed.",
             "The user-profile configuration and writer dialect remain unmodeled.",
           ],
-          claimScope: "Project MCP path and transports",
+          claimScope:
+            "The MiniMax runtime reads .mcp.json from the main session workspace and supports stdio, HTTP, Streamable HTTP and SSE.",
         },
       },
       axm: {
@@ -150,14 +152,18 @@ export const minimaxCodeAgent = {
         notes:
           "The CLI runtime provides native subagent tools. A portable custom-subagent directory was not established.",
         docs: [],
-        sources: ["https://github.com/MiniMax-AI/minimax-code/blob/main/docs/tui-capabilities.md"],
+        sources: [
+          "https://github.com/MiniMax-AI/minimax-code/blob/main/docs/tui-capabilities.md",
+          "https://github.com/MiniMax-AI/minimax-code",
+        ],
 
         scopes: [],
         locations: [],
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: [
             "https://github.com/MiniMax-AI/minimax-code/blob/main/docs/tui-capabilities.md",
+            "https://github.com/MiniMax-AI/minimax-code",
           ],
           conditions: [],
           limitations: [
@@ -165,7 +171,7 @@ export const minimaxCodeAgent = {
             "No automatically discoverable custom-subagent directory or configuration scope was established.",
           ],
           claimScope:
-            "The CLI runtime provides native subagent tools. A portable custom-subagent directory was not established.",
+            "MiniMax Code delegates to built-in, custom or plugin-defined subagents. Read-only subagents such as Explore can call tools directly.",
         },
 
         modeling: "native-unmodeled",
@@ -191,7 +197,7 @@ export const minimaxCodeAgent = {
         entryDialect: null,
         locations: [],
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: ["https://github.com/MiniMax-AI/minimax-code/blob/main/docs/hooks.md"],
           conditions: [],
           limitations: [
@@ -199,7 +205,7 @@ export const minimaxCodeAgent = {
             "Event serialization and AXM writing remain unmodeled.",
           ],
           claimScope:
-            "MiniMax-format plugins register hook documents through their manifest hooks array; synchronous command hooks can return TUI systemMessage notices.",
+            "A MiniMax plugin manifest lists hook files in its hooks array. A synchronous command can emit a systemMessage notice without adding it to model context.",
         },
       },
       axm: { status: "unsupported", writer: null },
@@ -236,14 +242,15 @@ export const minimaxCodeAgent = {
       nestedDiscovery: false,
       importSyntax: null,
       review: {
-        reviewedAt: "2026-10-01",
+        reviewedAt: "2027-01-01",
         sources: ["https://github.com/MiniMax-AI/minimax-code"],
         conditions: [],
         limitations: [
           "No vendor runtime or AXM writer execution was performed.",
           "Nested instruction traversal and personal instruction locations were not established.",
         ],
-        claimScope: "mcode init creates or updates AGENTS.md project guidance.",
+        claimScope:
+          "The mcode init . command analyzes the project and generates guidance in AGENTS.md.",
       },
     },
     axm: { status: "unsupported", writer: null },
@@ -263,14 +270,15 @@ export const minimaxCodeAgent = {
       prerequisites: [],
       cliFlags: [],
       review: {
-        reviewedAt: "2026-10-01",
+        reviewedAt: "2027-01-01",
         sources: ["https://github.com/MiniMax-AI/minimax-code/blob/main/docs/tui-capabilities.md"],
         conditions: [],
         limitations: [
           "No vendor runtime or AXM writer execution was performed.",
           "No AXM permission writer was verified.",
         ],
-        claimScope: "The CLI exposes execution permission modes, local rules and sandboxing.",
+        claimScope:
+          "MiniMax Code retains local rules and confirmation fallback for automatic permissions and documents permission modes and sandboxing.",
       },
     },
     axm: { status: "unsupported", writer: null },

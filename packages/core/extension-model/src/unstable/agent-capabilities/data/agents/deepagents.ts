@@ -82,14 +82,15 @@ export const deepagentsAgent = {
         ],
 
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: ["https://docs.langchain.com/oss/deepagents/code/configuration"],
           conditions: ["DEEPAGENTS_HOME relocates the entire user profile."],
           limitations: [
             "No vendor runtime or AXM writer execution was performed.",
             "Detailed definition/frontmatter grammar was not revalidated.",
           ],
-          claimScope: "Current Deep Agents Code data directories and user/project precedence",
+          claimScope:
+            "Deep Agents Code resolves skill collisions without merging: project .agents/skills outranks .deepagents/skills, then ~/.agents/skills and ~/.deepagents/{agent}/skills.",
         },
       },
       axm: {
@@ -139,14 +140,15 @@ export const deepagentsAgent = {
         entryDialect: null,
 
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: ["https://docs.langchain.com/oss/deepagents/code/configuration"],
           conditions: [],
           limitations: [
             "No vendor runtime or AXM writer execution was performed.",
             "Existing project discovery, transport and entry dialect claims were not fully revalidated.",
           ],
-          claimScope: "Global MCP path and relocated profile boundary",
+          claimScope:
+            "Deep Agents Code reads global MCP definitions from .mcp.json in the user profile, normally ~/.deepagents and relocatable with DEEPAGENTS_HOME.",
         },
       },
       axm: {
@@ -196,14 +198,15 @@ export const deepagentsAgent = {
         ],
 
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: ["https://docs.langchain.com/oss/deepagents/code/configuration"],
           conditions: ["DEEPAGENTS_HOME relocates the entire user profile."],
           limitations: [
             "No vendor runtime or AXM writer execution was performed.",
             "Detailed definition/frontmatter grammar was not revalidated.",
           ],
-          claimScope: "Current Deep Agents Code data directories and user/project precedence",
+          claimScope:
+            "Deep Agents Code separates project .deepagents/agents from user ~/.deepagents/{agent}/agents for custom subagents.",
         },
       },
       axm: {
@@ -243,7 +246,7 @@ export const deepagentsAgent = {
           },
         ],
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: ["https://docs.langchain.com/oss/deepagents/code/configuration"],
           conditions: [],
           limitations: [
@@ -251,7 +254,7 @@ export const deepagentsAgent = {
             "Event serialization and AXM writing remain unmodeled.",
           ],
           claimScope:
-            "Deep Agents Code accepts lifecycle command hooks in the profile hooks.json file.",
+            "Deep Agents Code subscribes external commands to lifecycle events through hooks.json in its user profile.",
         },
       },
       axm: {
@@ -325,11 +328,12 @@ export const deepagentsAgent = {
       importSyntax: null,
 
       review: {
-        reviewedAt: "2026-10-01",
+        reviewedAt: "2027-01-01",
         sources: ["https://docs.langchain.com/oss/deepagents/code/configuration"],
         conditions: ["The selected agent determines the user AGENTS.md location."],
         limitations: ["No vendor runtime or AXM writer execution was performed."],
-        claimScope: "Agent-specific user instructions and project instruction sources",
+        claimScope:
+          "Deep Agents Code appends ~/.deepagents/{agent}/AGENTS.md to base guidance and loads both project AGENTS.md and .deepagents/AGENTS.md when present.",
       },
     },
     axm: {
@@ -352,7 +356,7 @@ export const deepagentsAgent = {
       prerequisites: [],
       cliFlags: [],
       review: {
-        reviewedAt: "2026-10-01",
+        reviewedAt: "2027-01-01",
         sources: ["https://docs.langchain.com/oss/deepagents/code/overview"],
         conditions: [],
         limitations: [
@@ -360,7 +364,7 @@ export const deepagentsAgent = {
           "No AXM permission writer was verified.",
         ],
         claimScope:
-          "Deep Agents Code provides human approval controls for sensitive tool operations.",
+          "Deep Agents Code supports human approval gates for sensitive tools including code execution.",
       },
     },
     axm: {

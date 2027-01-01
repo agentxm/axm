@@ -45,14 +45,15 @@ export const hermesAgent = {
         ],
 
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: ["https://hermes-agent.nousresearch.com/docs/user-guide/features/skills"],
           conditions: [],
           limitations: [
             "No vendor runtime or AXM writer execution was performed.",
             "Additional directory precedence and every frontmatter field were not revalidated.",
           ],
-          claimScope: "User skill library and additional configured sources",
+          claimScope:
+            "Hermes uses ~/.hermes/skills as its primary library and can scan additional directories configured in skills.external_dirs.",
         },
       },
       axm: {
@@ -132,7 +133,7 @@ export const hermesAgent = {
         scopes: [],
         locations: [],
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: ["https://hermes-agent.nousresearch.com/docs/user-guide/features/delegation/"],
           conditions: [],
           limitations: [
@@ -140,7 +141,7 @@ export const hermesAgent = {
             "No automatically discoverable custom-subagent directory or configuration scope was established.",
           ],
           claimScope:
-            "Native delegate_task workers have isolated contexts, parallel execution and configurable delegation models.",
+            "Hermes delegate_task launches children with isolated contexts and terminal sessions, supports parallel batches and respects delegation.model.",
         },
 
         modeling: "native-unmodeled",

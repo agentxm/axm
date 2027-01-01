@@ -21,7 +21,10 @@ export const zenflowAgent = {
         notes:
           "Skills are discovered from project and user .agents/skills and project .claude/skills. Legacy .zencoder/skills remains readable but is deprecated; the agent selects skills automatically.",
         docs: [],
-        sources: ["https://docs.zencoder.ai/features/skills"],
+        sources: [
+          "https://docs.zencoder.ai/features/skills",
+          "https://docs.zencoder.ai/llms-full.txt",
+        ],
         scopes: ["user", "project"],
         standardsCompliance: "full",
         convention: "universal",
@@ -85,11 +88,18 @@ export const zenflowAgent = {
         ],
 
         review: {
-          reviewedAt: "2026-10-01",
-          sources: ["https://docs.zencoder.ai/features/skills"],
+          reviewedAt: "2027-01-01",
+          sources: [
+            "https://docs.zencoder.ai/features/skills",
+            "https://docs.zencoder.ai/llms-full.txt",
+          ],
           conditions: [],
-          limitations: ["No vendor runtime or AXM writer execution was performed."],
-          claimScope: "Canonical shared skill roots and deprecated vendor directory",
+          limitations: [
+            "No vendor runtime or AXM writer execution was performed.",
+            "Reviewed the Skills section of the vendor documentation export; the individual page denied direct access.",
+          ],
+          claimScope:
+            "Zenflow shares Zencoder skill discovery: project and home .agents/skills, project .claude/skills and the deprecated but readable .zencoder/skills directory.",
         },
       },
       axm: { status: "supported", writer: null },
@@ -101,21 +111,29 @@ export const zenflowAgent = {
         notes:
           "Zenflow supports custom MCP integrations. The reviewed overview does not establish transport or filesystem configuration mechanics.",
         docs: [],
-        sources: ["https://docs.zencoder.ai/zenflow/integrations"],
+        sources: [
+          "https://docs.zencoder.ai/zenflow/integrations",
+          "https://docs.zencoder.ai/llms-full.txt",
+        ],
 
         scopes: [],
         modeling: "native-unmodeled",
         locations: [],
         entryDialect: null,
         review: {
-          reviewedAt: "2026-10-01",
-          sources: ["https://docs.zencoder.ai/zenflow/integrations"],
+          reviewedAt: "2027-01-01",
+          sources: [
+            "https://docs.zencoder.ai/zenflow/integrations",
+            "https://docs.zencoder.ai/llms-full.txt",
+          ],
           conditions: [],
           limitations: [
             "No vendor runtime or AXM writer execution was performed.",
             "Transport, scope and client configuration details remain unmodeled.",
+            "Reviewed Integrations Overview in the vendor documentation export.",
           ],
-          claimScope: "Native MCP availability",
+          claimScope:
+            "Zenflow supports custom MCP servers to connect agents to internal tools, databases and APIs.",
         },
       },
       axm: {
@@ -132,20 +150,27 @@ export const zenflowAgent = {
         notes:
           "ZenCLI can invoke subprocess subagents with distinct contexts, models, tools and runtimes. Presets and pipelines configure orchestration without a portable agent directory.",
         docs: [],
-        sources: ["https://docs.zencoder.ai/zenflow/subagents"],
+        sources: [
+          "https://docs.zencoder.ai/zenflow/subagents",
+          "https://docs.zencoder.ai/llms-full.txt",
+        ],
 
         scopes: [],
         locations: [],
         review: {
-          reviewedAt: "2026-10-01",
-          sources: ["https://docs.zencoder.ai/zenflow/subagents"],
+          reviewedAt: "2027-01-01",
+          sources: [
+            "https://docs.zencoder.ai/zenflow/subagents",
+            "https://docs.zencoder.ai/llms-full.txt",
+          ],
           conditions: [],
           limitations: [
             "No vendor runtime or AXM writer execution was performed.",
             "No automatically discoverable custom-subagent directory or configuration scope was established.",
+            "Reviewed SubAgents and Subagent Pipelines in the vendor documentation export.",
           ],
           claimScope:
-            "ZenCLI can invoke subprocess subagents with distinct contexts, models, tools and runtimes. Presets and pipelines configure orchestration without a portable agent directory.",
+            "ZenCLI can delegate to subprocesses with separate contexts, models, tools and CLIs, including through subagent pipelines.",
         },
 
         modeling: "native-unmodeled",
@@ -187,7 +212,10 @@ export const zenflowAgent = {
       notes:
         "Saved agent presets select the coding runtime, model and permission mode, including execution and tool access.",
       docs: [],
-      sources: ["https://docs.zencoder.ai/zenflow/orchestration/agent-presets"],
+      sources: [
+        "https://docs.zencoder.ai/zenflow/orchestration/agent-presets",
+        "https://docs.zencoder.ai/llms-full.txt",
+      ],
 
       scopes: ["user"],
       mechanism: ["ui-only"],
@@ -196,15 +224,19 @@ export const zenflowAgent = {
       prerequisites: [],
       cliFlags: [],
       review: {
-        reviewedAt: "2026-10-01",
-        sources: ["https://docs.zencoder.ai/zenflow/orchestration/agent-presets"],
+        reviewedAt: "2027-01-01",
+        sources: [
+          "https://docs.zencoder.ai/zenflow/orchestration/agent-presets",
+          "https://docs.zencoder.ai/llms-full.txt",
+        ],
         conditions: [],
         limitations: [
           "No vendor runtime or AXM writer execution was performed.",
           "No AXM permission writer was verified.",
+          "Reviewed Agent Presets in the vendor documentation export.",
         ],
         claimScope:
-          "Saved agent presets select the coding runtime, model and permission mode, including execution and tool access.",
+          "Zenflow saved presets combine a coding agent, model and permission mode. The mode controls execution and tool access.",
       },
     },
     axm: { status: "unsupported", writer: null },

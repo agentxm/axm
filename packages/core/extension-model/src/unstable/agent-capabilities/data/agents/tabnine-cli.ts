@@ -99,14 +99,14 @@ export const tabnineCliAgent = {
         ],
 
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: [
             "https://docs.tabnine.com/main/getting-started/tabnine-cli/features/agent-skills",
           ],
           conditions: [],
           limitations: ["No vendor runtime or AXM writer execution was performed."],
           claimScope:
-            "Native and universal roots in both scopes; workspace alias has highest priority",
+            "Tabnine CLI discovers .tabnine/agent/skills and .agents/skills in user and workspace scopes. The workspace .agents alias has highest priority.",
         },
       },
       axm: {

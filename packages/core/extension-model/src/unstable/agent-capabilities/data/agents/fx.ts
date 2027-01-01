@@ -75,11 +75,14 @@ export const fxAgent = {
         docs: [],
         sources: ["https://fx.sh/docs/capabilities/skills"],
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: ["https://fx.sh/docs/capabilities/skills"],
-          claimScope: "Skill discovery roots and standard SKILL.md format",
+          claimScope:
+            "fx installs personal skills under ~/.fx/skills and reads project skills from .fx/skills, each with a SKILL.md entry point.",
           conditions: [],
-          limitations: [],
+          limitations: [
+            "Documentation review only; no vendor runtime or AXM writer was exercised.",
+          ],
         },
         scopes: ["project", "user"],
         standardsCompliance: "full",
@@ -147,14 +150,14 @@ export const fxAgent = {
           "https://fx.sh/docs/capabilities/mcp/protocol",
         ],
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: [
             "https://fx.sh/docs/capabilities/mcp",
             "https://fx.sh/docs/capabilities/mcp/protocol",
           ],
-          claimScope: "Documented native capability; AXM grammar remains unverified",
+          claimScope: "The fx MCP client supports local stdio and remote Streamable HTTP servers.",
           conditions: [],
-          limitations: [],
+          limitations: ["Protocol support does not establish AXM configuration compatibility."],
         },
         scopes: ["project", "user"],
         modeling: "native-unmodeled",
@@ -217,11 +220,12 @@ export const fxAgent = {
       docs: [],
       sources: ["https://fx.sh/docs/configure-fx/project-instructions"],
       review: {
-        reviewedAt: "2026-10-01",
+        reviewedAt: "2027-01-01",
         sources: ["https://fx.sh/docs/configure-fx/project-instructions"],
-        claimScope: "Instruction discovery and precedence",
+        claimScope:
+          "fx reads personal ~/.fx/AGENTS.md and starting-directory guidance. Under home it also searches ancestors below home; size limits favor personal and nearby files.",
         conditions: ["Instruction context must be enabled in FX settings."],
-        limitations: [],
+        limitations: ["Documentation review only; no vendor runtime or AXM writer was exercised."],
       },
       scopes: ["project", "user"],
       standardsCompliance: "full",
@@ -288,10 +292,10 @@ export const fxAgent = {
       docs: [],
       sources: ["https://fx.sh/docs/configure-fx/permissions"],
       review: {
-        reviewedAt: "2026-10-01",
+        reviewedAt: "2027-01-01",
         sources: ["https://fx.sh/docs/configure-fx/permissions"],
         claimScope:
-          "Presence of native permission controls; grammar and unattended behavior not verified",
+          "fx provides permission modes, persistent and conversation rules, and session grants for sensitive operations.",
         conditions: [],
         limitations: ["No permission changes or vendor execution were performed."],
       },

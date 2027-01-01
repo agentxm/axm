@@ -69,11 +69,14 @@ export const mimoCodeAgent = {
         docs: [],
         sources: ["https://github.com/XiaomiMiMo/MiMo-Code"],
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: ["https://github.com/XiaomiMiMo/MiMo-Code"],
-          claimScope: "Skill discovery roots and standard SKILL.md format",
+          claimScope:
+            "MiMoCode reads named SKILL.md packages from project .mimocode/skills and personal configuration such as ~/.config/mimocode/skills.",
           conditions: [],
-          limitations: [],
+          limitations: [
+            "Documentation review only; no vendor runtime or AXM writer was exercised.",
+          ],
         },
         scopes: ["project", "user"],
         standardsCompliance: "full",
@@ -143,14 +146,15 @@ export const mimoCodeAgent = {
           "https://github.com/XiaomiMiMo/MiMo-Code",
         ],
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: [
             "https://github.com/XiaomiMiMo/MiMo-Code/blob/main/packages/cli/src/config/mcp.ts",
             "https://github.com/XiaomiMiMo/MiMo-Code",
           ],
-          claimScope: "Documented native capability; AXM grammar remains unverified",
+          claimScope:
+            "MiMoCode accepts MCP servers under mcp and distinguishes local/stdio from remote HTTP configuration.",
           conditions: [],
-          limitations: [],
+          limitations: ["No connection, authentication or AXM serialization was tested."],
         },
         scopes: ["project", "user"],
         modeling: "native-unmodeled",
@@ -178,13 +182,16 @@ export const mimoCodeAgent = {
           "https://github.com/XiaomiMiMo/MiMo-Code/blob/main/packages/cli/src/config/agent.ts",
         ],
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: [
             "https://github.com/XiaomiMiMo/MiMo-Code/blob/main/packages/cli/src/config/agent.ts",
           ],
-          claimScope: "Markdown custom-agent discovery and native frontmatter",
+          claimScope:
+            "MiMoCode scans agent and agents directories for Markdown definitions, parses frontmatter and accepts subagent mode.",
           conditions: [],
-          limitations: [],
+          limitations: [
+            "The parser review does not establish every configuration root or discovery priority.",
+          ],
         },
         scopes: ["project", "user"],
         locations: [
@@ -286,13 +293,13 @@ export const mimoCodeAgent = {
         "https://github.com/XiaomiMiMo/MiMo-Code/blob/main/packages/cli/src/config/agent.ts",
       ],
       review: {
-        reviewedAt: "2026-10-01",
+        reviewedAt: "2027-01-01",
         sources: [
           "https://github.com/XiaomiMiMo/MiMo-Code",
           "https://github.com/XiaomiMiMo/MiMo-Code/blob/main/packages/cli/src/config/agent.ts",
         ],
         claimScope:
-          "Presence of native permission controls; grammar and unattended behavior not verified",
+          "MiMoCode distinguishes build and read-only plan modes and exposes agent permission configuration.",
         conditions: [],
         limitations: ["No permission changes or vendor execution were performed."],
       },

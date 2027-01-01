@@ -69,7 +69,7 @@ Keep three clocks separate:
 `capabilityVerificationAgeReport` exposes source review age and execution age
 independently. Missing or expired evidence is visible;
 a newer profile review never resets a capability clock. All capability slots have a 90-day reporting budget. The existing catalog
-test gates overdue recorded Skill reviews at 90 days. Run the owning catalog
+test checks every recorded native capability review at 90 days. Run the owning catalog
 test and inspect the report during each refresh; investigate missing evidence
 without inventing a verification date or requiring live vendor calls on every
 pull request.

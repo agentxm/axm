@@ -138,6 +138,7 @@ export const kiroCliAgent = {
         docs: [],
         sources: [
           "https://kiro.dev/docs/cli/custom-agents/configuration-reference/",
+          "https://kiro.dev/docs/custom-agents/",
           "https://kiro.dev/docs/custom-agents/configuration-reference/",
         ],
         scopes: ["user", "project"],
@@ -173,16 +174,20 @@ export const kiroCliAgent = {
         ],
 
         review: {
-          reviewedAt: "2026-10-01",
-          sources: ["https://kiro.dev/docs/custom-agents/configuration-reference/"],
+          reviewedAt: "2027-01-01",
+          sources: [
+            "https://kiro.dev/docs/custom-agents/",
+            "https://kiro.dev/docs/custom-agents/configuration-reference/",
+          ],
           conditions: [
-            "Legacy CLI 2.x agent files remain visible and can be upgraded with /upgrade-agent.",
+            "Workspace agents require trust. Use /upgrade-agent for older configurations.",
           ],
           limitations: [
             "No vendor runtime or AXM writer execution was performed.",
             "Full V3 permission and MCP dialects were not revalidated.",
           ],
-          claimScope: "V3 custom agent configuration and project/home discovery",
+          claimScope:
+            "Kiro CLI V3 supports JSON and Markdown custom agents in workspace .kiro/agents and global ~/.kiro/agents.",
         },
       },
       axm: {
@@ -211,11 +216,12 @@ export const kiroCliAgent = {
         entryDialect: null,
 
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: ["https://kiro.dev/docs/custom-agents/configuration-reference/"],
-          conditions: ["V3 requires hook arrays; /upgrade-agent migrates CLI 2.x hook objects."],
+          conditions: ["This covers embedded agent hooks, not standalone automation files."],
           limitations: ["No vendor runtime or AXM writer execution was performed."],
-          claimScope: "V3 hook array migration from legacy object form",
+          claimScope:
+            "Kiro CLI V3 uses an array of inline hooks with PascalCase triggers. /upgrade-agent converts legacy event-keyed objects.",
         },
       },
       axm: {

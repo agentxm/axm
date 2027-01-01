@@ -118,10 +118,10 @@ export const claudeAiAgent = {
         docs: [],
         sources: ["https://support.claude.com/en/articles/13837440-use-plugins-in-claude"],
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: ["https://support.claude.com/en/articles/13837440-use-plugins-in-claude"],
           claimScope:
-            "Plugin hooks and subagents do not execute in Claude chat; Cowork and Claude Code are separate surfaces.",
+            "Anthropic explicitly excludes plugin sub-agents from Claude chat. They run in Cowork and Claude Code.",
           conditions: ["Scoped to chat, not the complete Claude product family."],
           limitations: ["Documentation review only."],
         },
@@ -143,10 +143,10 @@ export const claudeAiAgent = {
         docs: [],
         sources: ["https://support.claude.com/en/articles/13837440-use-plugins-in-claude"],
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: ["https://support.claude.com/en/articles/13837440-use-plugins-in-claude"],
           claimScope:
-            "Plugin hooks and subagents do not execute in Claude chat; Cowork and Claude Code are separate surfaces.",
+            "Anthropic explicitly excludes plugin hooks from Claude chat. They run in Cowork and Claude Code.",
           conditions: ["Scoped to chat, not the complete Claude product family."],
           limitations: ["Documentation review only."],
         },

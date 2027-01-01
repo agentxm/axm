@@ -84,11 +84,12 @@ export const openhandsAgent = {
         ],
 
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: ["https://docs.openhands.dev/overview/skills"],
           conditions: [],
           limitations: ["No vendor runtime or AXM writer execution was performed."],
-          claimScope: "Canonical .agents/skills and legacy .openhands skill roots",
+          claimScope:
+            "OpenHands recommends .agents/skills/<name>/SKILL.md and continues to support legacy .openhands/skills and .openhands/microagents directories.",
         },
       },
       axm: {

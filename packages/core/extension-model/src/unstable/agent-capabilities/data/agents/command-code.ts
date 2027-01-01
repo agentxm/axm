@@ -199,11 +199,12 @@ export const commandCodeAgent = {
         ],
 
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: ["https://commandcode.ai/docs/agents"],
           conditions: [],
           limitations: ["No vendor runtime or AXM writer execution was performed."],
-          claimScope: "Project and home .commandcode/agents Markdown definitions",
+          claimScope:
+            "Command Code reads project and user .commandcode/agents Markdown definitions with configuration in frontmatter and the system prompt in the body.",
         },
       },
       axm: {

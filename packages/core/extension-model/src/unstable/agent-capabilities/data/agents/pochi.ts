@@ -61,11 +61,12 @@ export const pochiAgent = {
         ],
 
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: ["https://docs.getpochi.com/skills/"],
           conditions: [],
           limitations: ["No vendor runtime or AXM writer execution was performed."],
-          claimScope: "Project Pochi and shared skill roots and invocation controls",
+          claimScope:
+            "Pochi supports project .pochi/skills and shared .agents/skills. disable-model-invocation and user-invocable independently control model and slash-command access.",
         },
       },
       axm: {
@@ -200,12 +201,12 @@ export const pochiAgent = {
           },
         ],
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: ["https://docs.getpochi.com/custom-agent/"],
           conditions: [],
           limitations: ["No vendor runtime or AXM writer execution was performed."],
           claimScope:
-            "Custom agents are Markdown files in project or home .pochi/agents with YAML frontmatter. Description is required; name defaults to the filename.",
+            "Pochi reads Markdown definitions in project and home .pochi/agents. A description is required and the name defaults to the filename without its extension.",
         },
       },
       axm: {
@@ -276,7 +277,7 @@ export const pochiAgent = {
       prerequisites: [],
       cliFlags: [],
       review: {
-        reviewedAt: "2026-10-01",
+        reviewedAt: "2027-01-01",
         sources: ["https://docs.getpochi.com/permissions/"],
         conditions: [],
         limitations: [
@@ -284,7 +285,7 @@ export const pochiAgent = {
           "No AXM permission writer was verified.",
         ],
         claimScope:
-          "UI Auto-Approve controls cover reading, writing, execution, MCP use and retry behavior.",
+          "Pochi Auto-Approve settings separately control file reads, writes, command execution, MCP access and automatic retries.",
       },
     },
     axm: {

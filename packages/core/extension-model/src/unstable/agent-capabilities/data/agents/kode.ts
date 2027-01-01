@@ -158,11 +158,12 @@ export const kodeAgent = {
       importSyntax: null,
 
       review: {
-        reviewedAt: "2026-10-01",
+        reviewedAt: "2027-01-01",
         sources: ["https://github.com/shareAI-lab/Kode-CLI"],
         conditions: [],
         limitations: ["No vendor runtime or AXM writer execution was performed."],
-        claimScope: "Repository-to-cwd AGENTS.md discovery and AGENTS.override.md precedence",
+        claimScope:
+          "Kode walks from the Git root to the working directory, selecting AGENTS.override.md ahead of AGENTS.md and at most one file per level.",
       },
     },
     axm: {

@@ -107,11 +107,12 @@ export const gooseAgent = {
         ],
 
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: ["https://goose-docs.ai/docs/guides/context-engineering/using-skills/"],
           conditions: ["The Skills platform extension must be enabled."],
           limitations: ["No vendor runtime or AXM writer execution was performed."],
-          claimScope: "Built-in Skills platform extension, canonical and compatibility roots",
+          claimScope:
+            "The built-in goose Skills extension discovers project and user .agents/skills plus .goose/skills and Claude compatibility paths.",
         },
       },
       axm: {
@@ -152,7 +153,10 @@ export const gooseAgent = {
         notes:
           "Goose discovers reusable Markdown agents and delegates them through the built-in Summon extension.",
         docs: [],
-        sources: ["https://goose-docs.ai/docs/guides/context-engineering/custom-agents/"],
+        sources: [
+          "https://goose-docs.ai/docs/guides/context-engineering/custom-agents/",
+          "https://goose-docs.ai/docs/mcp/summon-mcp/",
+        ],
 
         scopes: ["user", "project"],
         locations: [
@@ -242,12 +246,15 @@ export const gooseAgent = {
           },
         ],
         review: {
-          reviewedAt: "2026-10-01",
-          sources: ["https://goose-docs.ai/docs/guides/context-engineering/custom-agents/"],
-          conditions: [],
+          reviewedAt: "2027-01-01",
+          sources: [
+            "https://goose-docs.ai/docs/guides/context-engineering/custom-agents/",
+            "https://goose-docs.ai/docs/mcp/summon-mcp/",
+          ],
+          conditions: ["Delegation tools must be available in the session."],
           limitations: ["No vendor runtime or AXM writer execution was performed."],
           claimScope:
-            "Goose discovers reusable Markdown agents and delegates them through the built-in Summon extension.",
+            "goose discovers Markdown agents with YAML frontmatter under project and personal .agents/agents. Summon can delegate to reusable agent definitions.",
         },
       },
       axm: {
@@ -269,15 +276,15 @@ export const gooseAgent = {
         entryDialect: null,
         locations: [],
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: ["https://goose-docs.ai/docs/guides/context-engineering/hooks/"],
-          conditions: [],
+          conditions: ["Hook scripts must be executable where the operating system requires it."],
           limitations: [
             "No vendor runtime or AXM writer execution was performed.",
             "Event serialization and AXM writing remain unmodeled.",
           ],
           claimScope:
-            "Native Open Plugins hooks run commands from hooks/hooks.json inside discovered user or project .agents/plugins packages. Plugin discovery and enablement are required.",
+            "goose discovers user and project .agents/plugins packages whose hooks/hooks.json maps lifecycle events to commands.",
         },
       },
       axm: {
@@ -346,12 +353,12 @@ export const gooseAgent = {
       nestedDiscovery: true,
       importSyntax: null,
       review: {
-        reviewedAt: "2026-10-01",
+        reviewedAt: "2027-01-01",
         sources: ["https://goose-docs.ai/docs/guides/context-engineering/using-goosehints/"],
         conditions: [],
         limitations: ["No vendor runtime or AXM writer execution was performed."],
         claimScope:
-          "Goose loads AGENTS.md and .goosehints through directory hierarchies. CONTEXT_FILE_NAMES can override the filenames.",
+          "goose checks AGENTS.md then .goosehints at each directory level by default. CONTEXT_FILE_NAMES selects alternative filenames.",
       },
     },
     axm: {

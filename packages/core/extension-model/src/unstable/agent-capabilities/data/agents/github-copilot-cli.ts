@@ -347,11 +347,14 @@ export const githubCopilotCliAgent = {
         locations: [],
         entryDialect: null,
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: ["https://docs.github.com/en/copilot/reference/hooks-reference"],
-          claimScope: "Native hook invocation families",
-          conditions: [],
-          limitations: [],
+          claimScope:
+            "Copilot CLI supports command and HTTP hooks. Prompt hooks require a new interactive session and do not fire on resume.",
+          conditions: ["Repository and inherited agent hooks require workspace admission."],
+          limitations: [
+            "Documentation review only; no vendor runtime or AXM writer was exercised.",
+          ],
         },
       },
       axm: {
@@ -398,14 +401,14 @@ export const githubCopilotCliAgent = {
       nestedDiscovery: true,
       importSyntax: null,
       review: {
-        reviewedAt: "2026-10-01",
+        reviewedAt: "2027-01-01",
         sources: ["https://github.com/github/copilot-cli/blob/main/changelog.md"],
         claimScope:
-          "CLI 1.0.89 reads .claude/rules; custom-agent instruction inheritance is opt-in",
+          "The Copilot CLI changelog records .claude/rules support and opt-in inheritance of repository instructions by custom agents.",
         conditions: [
           "Custom agents must set include-custom-instructions: true to inherit repository instructions.",
         ],
-        limitations: [],
+        limitations: ["Documentation review only; no vendor runtime or AXM writer was exercised."],
       },
     },
     axm: {

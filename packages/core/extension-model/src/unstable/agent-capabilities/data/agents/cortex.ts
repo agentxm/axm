@@ -57,14 +57,15 @@ export const cortexAgent = {
         ],
 
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: ["https://docs.snowflake.com/en/user-guide/cortex-code/extensibility"],
           conditions: [],
           limitations: [
             "No vendor runtime or AXM writer execution was performed.",
             "Detailed existing CLI paths and serialization were not revalidated by this overview.",
           ],
-          claimScope: "Capability availability and CLI/Desktop/Snowsight boundaries",
+          claimScope:
+            "Snowflake documents shared CLI and Desktop skill configuration. Snowsight uses Horizon Catalog skills rather than local user files.",
         },
       },
       axm: {
@@ -90,14 +91,15 @@ export const cortexAgent = {
         entryDialect: null,
 
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: ["https://docs.snowflake.com/en/user-guide/cortex-code/extensibility"],
           conditions: [],
           limitations: [
             "No vendor runtime or AXM writer execution was performed.",
             "Detailed existing CLI paths and serialization were not revalidated by this overview.",
+            "This CLI section does not establish MCP availability in Snowsight.",
           ],
-          claimScope: "Capability availability and CLI/Desktop/Snowsight boundaries",
+          claimScope: "CoCo CLI connects to external tools and data through MCP.",
         },
       },
       axm: {
@@ -127,14 +129,16 @@ export const cortexAgent = {
         ],
 
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: ["https://docs.snowflake.com/en/user-guide/cortex-code/extensibility"],
           conditions: [],
           limitations: [
             "No vendor runtime or AXM writer execution was performed.",
             "Detailed existing CLI paths and serialization were not revalidated by this overview.",
+            "Other Snowflake surfaces were not assessed for delegation.",
           ],
-          claimScope: "Capability availability and CLI/Desktop/Snowsight boundaries",
+          claimScope:
+            "CoCo CLI supports custom Markdown subagents with YAML frontmatter in project .cortex/agents or .claude/agents.",
         },
       },
       axm: {

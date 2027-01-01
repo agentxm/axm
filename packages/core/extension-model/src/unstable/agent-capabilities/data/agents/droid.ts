@@ -87,7 +87,7 @@ export const droidAgent = {
         docs: [],
         sources: [
           "https://docs.factory.ai/cli/configuration/custom-droids",
-          "https://docs.factory.ai/harness/subagents",
+          "https://docs.factory.com/harness/subagents",
         ],
         scopes: ["user", "project"],
         locations: [
@@ -122,14 +122,15 @@ export const droidAgent = {
         ],
 
         review: {
-          reviewedAt: "2026-10-01",
-          sources: ["https://docs.factory.ai/harness/subagents"],
+          reviewedAt: "2027-01-01",
+          sources: ["https://docs.factory.com/harness/subagents"],
           conditions: [],
           limitations: [
             "No vendor runtime or AXM writer execution was performed.",
             "Subagents do not spawn further subagents or use AskUser.",
           ],
-          claimScope: "Custom droids and builtin delegation boundaries",
+          claimScope:
+            "Factory CLI scans the top level of project and personal .factory/droids for Markdown definitions with YAML frontmatter and a system prompt.",
         },
       },
       axm: {

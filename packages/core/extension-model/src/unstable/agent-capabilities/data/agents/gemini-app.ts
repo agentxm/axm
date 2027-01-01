@@ -36,7 +36,7 @@ export const geminiAppAgent = {
     delivery: ["upload"],
     artifact: "skill-file-or-zip",
     instructions:
-      "Run axm lint to validate the skill, then open Gemini Settings > Skills and upload its SKILL.md or a ZIP with SKILL.md at the root.",
+      "Run axm lint to validate the skill, then open Gemini Customize > Skills > Create > Upload and select SKILL.md or a ZIP with SKILL.md at the root.",
     docs: "https://support.google.com/gemini/answer/17094296?hl=en",
   },
   lifecycle: {
@@ -70,20 +70,23 @@ export const geminiAppAgent = {
           state: "active",
         },
         notes:
-          "Skills work in ordinary Gemini chats and Spark. Availability is rolling out to personal Google accounts; work and school accounts are not supported.",
+          "Gemini Apps can use skills in chats and tasks. Google also documents skill sharing for work and school accounts.",
         docs: [],
         sources: ["https://support.google.com/gemini/answer/17094296?hl=en"],
         scopes: ["user"],
         standardsCompliance: "full",
         convention: "hosted",
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: [
             "https://support.google.com/gemini/answer/17094296?co=GENIE.Platform%3DDesktop&hl=en",
           ],
-          claimScope: "Skills eligibility, upload shape, and chat/Spark availability",
-          conditions: ["Available personal-account rollout; not work or school accounts."],
-          limitations: [],
+          claimScope:
+            "Gemini Apps uses skills in chats and tasks. Desktop upload accepts SKILL.md directly or at the root of a folder or ZIP. Google documents sharing for work and school accounts.",
+          conditions: ["Use Customize > Skills > Create > Upload in the desktop web interface."],
+          limitations: [
+            "The guide does not establish availability for every account or a separate Spark contract. No upload was tested.",
+          ],
         },
       },
       axm: {

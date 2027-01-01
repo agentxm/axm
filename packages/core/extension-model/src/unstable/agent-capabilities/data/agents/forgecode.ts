@@ -29,7 +29,7 @@ export const forgecodeAgent = {
         availability: { via: "native" },
         vendorStatus: { state: "active" },
         notes:
-          "ForgeCode also reads shared ~/.agents/skills and documents ~/forge/skills as its global skills path.",
+          "ForgeCode reads shared ~/.agents/skills and installs skill bundles under ~/.forge/skills.",
         docs: [],
         sources: ["https://forgecode.dev/docs/skills/"],
         scopes: ["user", "project"],
@@ -49,7 +49,7 @@ export const forgecodeAgent = {
           {
             scope: "user",
             root: "home",
-            path: "forge/skills",
+            path: ".forge/skills",
             shape: "directory",
             role: "primary",
             status: "canonical",
@@ -69,11 +69,12 @@ export const forgecodeAgent = {
         ],
 
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: ["https://forgecode.dev/docs/skills/"],
           conditions: [],
           limitations: ["No vendor runtime or AXM writer execution was performed."],
-          claimScope: "Project .forge/skills, shared ~/.agents/skills and global ~/forge/skills",
+          claimScope:
+            "ForgeCode reads .forge/skills in the project and home directory, and supports shared ~/.agents/skills. Installed bundles use ~/.forge/skills.",
         },
       },
       axm: {

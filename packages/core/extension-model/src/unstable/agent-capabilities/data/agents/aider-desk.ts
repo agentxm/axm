@@ -32,7 +32,7 @@ export const aiderDeskAgent = {
         sources: [
           "https://aiderdesk.hotovo.com/docs/features/skills",
           "https://github.com/hotovo/aider-desk/issues/568",
-          "https://aiderdesk.hotovo.com/docs/agent-mode/skills",
+          "https://aiderdesk.dev/docs/agent-mode/skills",
         ],
         scopes: ["user", "project"],
         standardsCompliance: "full",
@@ -69,11 +69,12 @@ export const aiderDeskAgent = {
         ],
 
         review: {
-          reviewedAt: "2026-10-01",
-          sources: ["https://aiderdesk.hotovo.com/docs/agent-mode/skills"],
-          conditions: ["The selected agent profile must enable Use Skills Tools."],
+          reviewedAt: "2027-01-01",
+          sources: ["https://aiderdesk.dev/docs/agent-mode/skills"],
+          conditions: ["Enable Use Skills Tools for the selected profile or task."],
           limitations: ["No vendor runtime or AXM writer execution was performed."],
-          claimScope: "Project and home skills; Skills Tools must be enabled",
+          claimScope:
+            "AiderDesk discovers project .aider-desk/skills and home ~/.aider-desk/skills. Skills tools can also be toggled per task.",
         },
       },
       axm: {
@@ -112,20 +113,20 @@ export const aiderDeskAgent = {
         notes:
           "AiderDesk agent profiles can be enabled as subagents through Settings > Agent. They have isolated context, tool approvals and automatic or on-demand invocation.",
         docs: [],
-        sources: ["https://aiderdesk.hotovo.com/docs/agent-mode/subagents"],
+        sources: ["https://aiderdesk.dev/docs/agent-mode/subagents"],
 
         scopes: [],
         locations: [],
         review: {
-          reviewedAt: "2026-10-01",
-          sources: ["https://aiderdesk.hotovo.com/docs/agent-mode/subagents"],
+          reviewedAt: "2027-01-01",
+          sources: ["https://aiderdesk.dev/docs/agent-mode/subagents"],
           conditions: [],
           limitations: [
             "No vendor runtime or AXM writer execution was performed.",
             "No automatically discoverable custom-subagent directory or configuration scope was established.",
           ],
           claimScope:
-            "AiderDesk agent profiles can be enabled as subagents through Settings > Agent. They have isolated context, tool approvals and automatic or on-demand invocation.",
+            "AiderDesk profiles enabled as subagents in Settings > Agent support automatic or on-demand invocation with separate tool permissions.",
         },
 
         modeling: "native-unmodeled",
@@ -164,7 +165,7 @@ export const aiderDeskAgent = {
       vendorStatus: { state: "active" },
       notes: "The /init command creates an AGENTS.md project rule file.",
       docs: [],
-      sources: ["https://aiderdesk.hotovo.com/docs/core/commands"],
+      sources: ["https://aiderdesk.dev/docs/core/commands"],
 
       scopes: ["project"],
       standardsCompliance: "full",
@@ -189,14 +190,14 @@ export const aiderDeskAgent = {
       nestedDiscovery: false,
       importSyntax: null,
       review: {
-        reviewedAt: "2026-10-01",
-        sources: ["https://aiderdesk.hotovo.com/docs/core/commands"],
+        reviewedAt: "2027-01-01",
+        sources: ["https://aiderdesk.dev/docs/core/commands"],
         conditions: [],
         limitations: [
           "No vendor runtime or AXM writer execution was performed.",
           "Global rule locations and nested instruction discovery were not established.",
         ],
-        claimScope: "The /init command creates an AGENTS.md project rule file.",
+        claimScope: "AiderDesk initializes project guidance in AGENTS.md with the /init command.",
       },
     },
     axm: {
@@ -211,7 +212,7 @@ export const aiderDeskAgent = {
       notes:
         "Agent profiles configure tool groups and per-tool Ask, Always or Never approval policies.",
       docs: [],
-      sources: ["https://aiderdesk.hotovo.com/docs/agent-mode/subagents"],
+      sources: ["https://aiderdesk.dev/docs/agent-mode/subagents"],
       scopes: ["user"],
       mechanism: ["ui-only"],
       locations: [],
@@ -220,15 +221,15 @@ export const aiderDeskAgent = {
       cliFlags: [],
 
       review: {
-        reviewedAt: "2026-10-01",
-        sources: ["https://aiderdesk.hotovo.com/docs/agent-mode/subagents"],
+        reviewedAt: "2027-01-01",
+        sources: ["https://aiderdesk.dev/docs/agent-mode/subagents"],
         conditions: [],
         limitations: [
           "No vendor runtime or AXM writer execution was performed.",
           "No AXM permission writer was verified.",
         ],
         claimScope:
-          "Agent profiles configure tool groups and per-tool Ask, Always or Never approval policies.",
+          "AiderDesk subagent profiles inherit tool groups and individual Ask, Always or Never approval settings.",
       },
     },
     axm: {

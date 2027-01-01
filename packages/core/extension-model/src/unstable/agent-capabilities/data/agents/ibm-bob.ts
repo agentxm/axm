@@ -177,11 +177,12 @@ export const ibmBobAgent = {
         ],
 
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: ["https://bob.ibm.com/docs/ide/configuration/custom-modes"],
           conditions: [],
           limitations: ["No vendor runtime or AXM writer execution was performed."],
-          claimScope: "IDE custom mode YAML and permitted subagents",
+          claimScope:
+            "IBM Bob IDE modes in project .bob/custom_modes.yaml and global ~/.bob/settings/custom_modes.yaml can restrict which subagent presets are allowed.",
         },
       },
       axm: {

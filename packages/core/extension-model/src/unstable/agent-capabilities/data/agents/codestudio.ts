@@ -157,9 +157,11 @@ export const codestudioAgent = {
       importSyntax: null,
 
       review: {
-        reviewedAt: "2026-10-01",
+        reviewedAt: "2027-01-01",
         sources: ["https://help.syncfusion.com/code-studio/features/globalagent"],
-        conditions: ["Agent Enabled and Use Agent MD File must both be enabled."],
+        conditions: [
+          "Enable Agent Enabled and Use Agent MD File, then place agents.md at the workspace root.",
+        ],
         limitations: [
           "No vendor runtime or AXM writer execution was performed.",
           "Other Code Studio instruction surfaces were not reviewed.",

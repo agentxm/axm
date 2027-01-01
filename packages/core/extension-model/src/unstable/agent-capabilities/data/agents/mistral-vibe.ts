@@ -80,7 +80,7 @@ export const mistralVibeAgent = {
         availability: { via: "native" },
         vendorStatus: { state: "active" },
         notes:
-          "Custom definitions are TOML files under project or home .vibe/agents. agent_type is required; subagent definitions are invoked by task delegation, not --agent.",
+          "Custom definitions are TOML files under project or home .vibe/agents. The default agent type is user-facing; subagents are invoked by delegation, not --agent.",
         docs: [],
         sources: ["https://docs.mistral.ai/vibe/code/cli/agents"],
         scopes: ["user", "project"],
@@ -116,11 +116,12 @@ export const mistralVibeAgent = {
         ],
 
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: ["https://docs.mistral.ai/vibe/code/cli/agents"],
           conditions: [],
           limitations: ["No vendor runtime or AXM writer execution was performed."],
-          claimScope: "Project and home .vibe/agents TOML with agent_type agent or subagent",
+          claimScope:
+            "Mistral Vibe loads TOML from project and home .vibe/agents. The default agent_type is agent; subagent is delegation-only.",
         },
       },
       axm: {

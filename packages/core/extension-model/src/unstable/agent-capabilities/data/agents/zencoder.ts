@@ -93,11 +93,18 @@ export const zencoderAgent = {
         ],
 
         review: {
-          reviewedAt: "2026-10-01",
-          sources: ["https://docs.zencoder.ai/features/skills"],
+          reviewedAt: "2027-01-01",
+          sources: [
+            "https://docs.zencoder.ai/features/skills",
+            "https://docs.zencoder.ai/llms-full.txt",
+          ],
           conditions: [],
-          limitations: ["No vendor runtime or AXM writer execution was performed."],
-          claimScope: "Canonical shared skill roots and deprecated vendor directory",
+          limitations: [
+            "No vendor runtime or AXM writer execution was performed.",
+            "Reviewed the Skills section of the vendor documentation export; the individual page denied direct access.",
+          ],
+          claimScope:
+            "Zencoder IDE Agents automatically select SKILL.md packages in project and personal .agents/skills and project .claude/skills. The legacy .zencoder/skills path is deprecated but still read.",
         },
       },
       axm: {

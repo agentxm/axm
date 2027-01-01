@@ -79,16 +79,17 @@ export const chatgptAgent = {
         standardsCompliance: "full",
         convention: "hosted",
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: [
             "https://learn.chatgpt.com/docs/build-skills",
             "https://learn.chatgpt.com/docs/enterprise/skills",
           ],
-          claimScope: "Delivery surface distinction",
+          claimScope:
+            "OpenAI lists standalone skills for ChatGPT desktop, Codex CLI and IDE. Plugin skills also reach web and mobile; workspace skills have separate administration.",
           conditions: [
             "Hosted distribution depends on workspace administration or plugin packaging.",
           ],
-          limitations: [],
+          limitations: ["No workspace policy, upload or plugin installation was exercised."],
         },
       },
       axm: {

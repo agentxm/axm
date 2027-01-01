@@ -47,11 +47,12 @@ export const replitAgent = {
         ],
 
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: ["https://docs.replit.com/features/agent/skills"],
           conditions: ["Workspace skills are configured centrally in Workspace Settings."],
           limitations: ["No vendor runtime or AXM writer execution was performed."],
-          claimScope: "Project .agents/skills and workspace-managed skills",
+          claimScope:
+            "Replit projects version SKILL.md folders under .agents/skills. Workspace-level skills are separately managed for workspace members.",
         },
       },
       axm: {

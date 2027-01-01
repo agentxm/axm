@@ -72,14 +72,15 @@ export const adalAgent = {
         entryDialect: null,
 
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: ["https://docs.sylph.ai/features/mcp-support-proposed/"],
-          conditions: [],
+          conditions: ["Applies to the documented AdaL coding CLI."],
           limitations: [
+            "Reviewed the indexed vendor guide. Its URL now redirects to video product documentation, so current distribution is unconfirmed.",
             "No vendor runtime or AXM writer execution was performed.",
             "Existing file dialect and environment expansion were not revalidated.",
           ],
-          claimScope: "CLI-managed MCP connections and supported local/remote transports",
+          claimScope: "AdaL CLI add flow for local stdio and remote HTTP or legacy SSE servers.",
         },
       },
       axm: {
@@ -135,15 +136,16 @@ export const adalAgent = {
           },
         ],
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: ["https://docs.sylph.ai/customize/lifecycle-hooks/"],
-          conditions: [],
+          conditions: ["Applies to the documented AdaL coding CLI."],
           limitations: [
+            "Reviewed the indexed vendor guide. Its URL now redirects to video product documentation, so current distribution is unconfirmed.",
             "No vendor runtime or AXM writer execution was performed.",
             "Event serialization and AXM writing remain unmodeled.",
           ],
           claimScope:
-            "AdaL supports command-only PreToolUse, PostToolUse, PostToolUseFailure, UserPromptSubmit, PermissionRequest and Stop hooks in user settings. Project and plugin hook scopes are not supported.",
+            "User settings support command hooks for prompts, permission requests, tool operations and turn completion.",
         },
       },
       axm: {

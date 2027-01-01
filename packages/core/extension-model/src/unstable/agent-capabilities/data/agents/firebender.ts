@@ -7,7 +7,12 @@ export const firebenderAgent = {
   interfaces: ["ide-extension"],
   family: null,
   rootDir: ".firebender",
-  lifecycle: { state: "active" },
+  lifecycle: {
+    state: "retired",
+    since: "2026-10-31",
+    note: "Firebender ended its plugin coding agent on October 31, 2026. Enterprise agreements may differ.",
+    supersededBy: null,
+  },
   detection: {
     project: {
       markers: [
@@ -19,15 +24,20 @@ export const firebenderAgent = {
   },
   docs: [
     {
-      label: "Firebender documentation",
-      url: "https://docs.firebender.com",
+      label: "Firebender service shutdown",
+      url: "https://firebender.com/",
     },
   ],
   capabilities: {
     skill: {
       native: {
         availability: { via: "native" },
-        vendorStatus: { state: "active" },
+        vendorStatus: {
+          state: "removed",
+          since: "2026-10-31",
+          note: "The vendor ended the Firebender plugin coding agent product.",
+          supersededByType: null,
+        },
         notes: null,
         docs: [],
         sources: ["https://docs.firebender.com/multi-agent/skills"],
@@ -105,7 +115,12 @@ export const firebenderAgent = {
     "mcp-server": {
       native: {
         availability: { via: "native" },
-        vendorStatus: { state: "active" },
+        vendorStatus: {
+          state: "removed",
+          since: "2026-10-31",
+          note: "The vendor ended the Firebender plugin coding agent product.",
+          supersededByType: null,
+        },
         notes:
           "Firebender stores MCP servers under mcpServers in firebender.json and ~/.firebender/firebender.json.",
         docs: [],
@@ -130,40 +145,24 @@ export const firebenderAgent = {
     },
     subagent: {
       native: {
-        availability: { via: "native" },
-        vendorStatus: { state: "active" },
-        notes:
-          "Custom agent Markdown files must be listed in the agents array of firebender.json or ~/.firebender/firebender.json. A conventional directory alone does not register an agent.",
+        availability: { via: "none" },
+        vendorStatus: {
+          state: "removed",
+          since: "2026-10-31",
+          note: "The vendor ended the Firebender plugin coding agent product.",
+          supersededByType: null,
+        },
+        notes: "The plugin coding agent ended. Existing configuration files may remain on disk.",
         docs: [],
-        sources: ["https://docs.firebender.com/api-reference/agents"],
-        scopes: ["user", "project"],
-        locations: [
-          {
-            scope: "project",
-            root: "project",
-            path: ".firebender/agents",
-            shape: "directory",
-            role: "primary",
-            status: "canonical",
-            applicability: {
-              kind: "conditional",
-              condition:
-                "Register each Markdown file in the agents array of firebender.json; the directory is not auto-discovered.",
-            },
-            provenance: {
-              kind: "capability-sources",
-            },
-          },
-        ],
-
+        sources: ["https://firebender.com/"],
         review: {
-          reviewedAt: "2026-10-01",
-          sources: ["https://docs.firebender.com/api-reference/agents"],
-          conditions: [
-            "Paths are resolved relative to the applicable project or personal configuration.",
+          reviewedAt: "2027-01-01",
+          sources: ["https://firebender.com/"],
+          conditions: [],
+          limitations: [
+            "Enterprise service agreements may differ. Historical file loading was not exercised.",
           ],
-          limitations: ["No vendor runtime or AXM writer execution was performed."],
-          claimScope: "Explicit custom agent path registration",
+          claimScope: "Availability of custom subagents in the discontinued public IDE plugin.",
         },
       },
       axm: {
@@ -200,7 +199,12 @@ export const firebenderAgent = {
   instructions: {
     native: {
       availability: { via: "native" },
-      vendorStatus: { state: "active" },
+      vendorStatus: {
+        state: "removed",
+        since: "2026-10-31",
+        note: "The vendor ended the Firebender plugin coding agent product.",
+        supersededByType: null,
+      },
       notes:
         "Firebender reads .firebender/rules/*.mdc and also supports AGENTS.md; this entry models its primary vendor rule directory.",
       docs: [],
@@ -232,7 +236,12 @@ export const firebenderAgent = {
   permissions: {
     native: {
       availability: { via: "unknown" },
-      vendorStatus: { state: "active" },
+      vendorStatus: {
+        state: "removed",
+        since: "2026-10-31",
+        note: "The vendor ended the Firebender plugin coding agent product.",
+        supersededByType: null,
+      },
       notes:
         "Native availability is not established by this review; absence of a modeled AXM installation target does not establish vendor absence.",
       docs: [],

@@ -25,7 +25,7 @@ export const crushAgent = {
         vendorStatus: { state: "active" },
         notes: null,
         docs: [],
-        sources: ["https://github.com/charmbracelet/crush"],
+        sources: ["https://crush.charm.land/integrations/skills/"],
         scopes: ["user", "project"],
         standardsCompliance: "full",
         convention: "universal",
@@ -145,11 +145,12 @@ export const crushAgent = {
         ],
 
         review: {
-          reviewedAt: "2026-10-01",
-          sources: ["https://github.com/charmbracelet/crush"],
+          reviewedAt: "2027-01-01",
+          sources: ["https://crush.charm.land/integrations/skills/"],
           conditions: [],
           limitations: ["No vendor runtime or AXM writer execution was performed."],
-          claimScope: "Documented project, global and configurable skill roots",
+          claimScope:
+            "Crush reads project .agents, .crush, .claude and .cursor skill directories, personal and XDG roots, and CRUSH_SKILLS_DIR.",
         },
       },
       axm: {
@@ -336,7 +337,7 @@ export const crushAgent = {
       notes:
         "Crush can allow broad built-in tools through permissions.allowed_tools and can bypass prompts with --yolo. This does not provide a narrow shell-command grant for AXM.",
       docs: [],
-      sources: ["https://github.com/charmbracelet/crush"],
+      sources: ["https://crush.charm.land/configuration/permissions/"],
       scopes: ["user", "project"],
       mechanism: ["config-file", "cli-flag"],
       locations: [
@@ -390,14 +391,15 @@ export const crushAgent = {
       ],
 
       review: {
-        reviewedAt: "2026-10-01",
-        sources: ["https://github.com/charmbracelet/crush"],
+        reviewedAt: "2027-01-01",
+        sources: ["https://crush.charm.land/configuration/permissions/"],
         conditions: [],
         limitations: [
           "No vendor runtime or AXM writer execution was performed.",
           "Existing grant grammar and writer behavior were not revalidated.",
         ],
-        claimScope: "Permission allow/deny controls and yolo bypass",
+        claimScope:
+          "Crush can allow tools without prompting, deny built-in tools and bypass prompts with --yolo.",
       },
     },
     axm: {

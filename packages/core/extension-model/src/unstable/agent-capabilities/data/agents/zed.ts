@@ -57,7 +57,7 @@ export const zedAgent = {
         ],
 
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: ["https://zed.dev/docs/ai/skills"],
           conditions: [
             "Project skills require a trusted worktree.",
@@ -67,7 +67,8 @@ export const zedAgent = {
             "No vendor runtime or AXM writer execution was performed.",
             "Only direct child skill folders are discovered.",
           ],
-          claimScope: "Built-in Zed Agent skill roots and trust boundary",
+          claimScope:
+            "Zed Agent reads direct child skill folders from ~/.agents/skills and trusted project .agents/skills, not nested collections.",
         },
       },
       axm: { status: "supported", writer: null },

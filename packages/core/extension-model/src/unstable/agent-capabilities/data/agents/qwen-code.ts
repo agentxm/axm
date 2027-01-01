@@ -72,11 +72,12 @@ export const qwenCodeAgent = {
         ],
 
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: ["https://qwenlm.github.io/qwen-code-docs/en/users/features/skills/"],
-          conditions: ["Bare mode disables discovery watchers."],
+          conditions: ["Bare mode skips skill discovery and watchers."],
           limitations: ["No vendor runtime or AXM writer execution was performed."],
-          claimScope: "Project and user roots, /learn and AutoSkill scopes",
+          claimScope:
+            "Qwen Code reads personal ~/.qwen/skills. /learn creates project skills under .qwen/skills; Auto Skill maintenance targets generated project skills, not personal skills.",
         },
       },
       axm: {

@@ -63,15 +63,18 @@ export const coderAgentsAgent = {
         notes:
           "Workspace skills can include supporting files. Personal skills are UI-managed single-file entries and are outside this filesystem projection.",
         docs: [],
-        sources: ["https://coder.com/docs/ai-coder/agents/extending-agents"],
+        sources: ["https://coder.com/docs/coder-agents/extending-agents"],
         review: {
-          reviewedAt: "2026-10-01",
-          sources: ["https://coder.com/docs/ai-coder/agents/extending-agents"],
-          claimScope: "Skill discovery roots and standard SKILL.md format",
+          reviewedAt: "2027-01-01",
+          sources: ["https://coder.com/docs/coder-agents/extending-agents"],
+          claimScope:
+            "Coder scans .agents/skills under workspace scan roots for skill directories containing SKILL.md.",
           conditions: [
             "Skill names must match their directories; SKILL.md is limited to 64 KB and supporting files to 512 KB.",
           ],
-          limitations: [],
+          limitations: [
+            "Documentation review only; no vendor runtime or AXM writer was exercised.",
+          ],
         },
         scopes: ["project"],
         standardsCompliance: "full",
@@ -119,15 +122,18 @@ export const coderAgentsAgent = {
         },
         notes: null,
         docs: [],
-        sources: ["https://coder.com/docs/ai-coder/agents/extending-agents"],
+        sources: ["https://coder.com/docs/coder-agents/extending-agents"],
         review: {
-          reviewedAt: "2026-10-01",
-          sources: ["https://coder.com/docs/ai-coder/agents/extending-agents"],
-          claimScope: "Workspace MCP file, container and stdio/HTTP entry grammar",
+          reviewedAt: "2027-01-01",
+          sources: ["https://coder.com/docs/coder-agents/extending-agents"],
+          claimScope:
+            "Coder workspace .mcp.json declares mcpServers. A command selects stdio and a URL selects HTTP unless the transport is explicit.",
           conditions: [
-            "Workspace template must expose MCP and the current agent mode must permit tool use.",
+            "Only the workspace working directory supplies MCP servers. Tool calls require a running workspace and a connected server.",
           ],
-          limitations: [],
+          limitations: [
+            "Documentation review only; no vendor runtime or AXM writer was exercised.",
+          ],
         },
         scopes: ["project"],
         standardsCompliance: "full",

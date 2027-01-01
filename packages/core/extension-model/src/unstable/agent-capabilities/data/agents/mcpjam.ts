@@ -43,14 +43,15 @@ export const mcpjamAgent = {
         ],
 
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: ["https://docs.mcpjam.com/inspector/skills"],
           conditions: [],
           limitations: [
             "No vendor runtime or AXM writer execution was performed.",
             "Existing local filesystem reader paths were not revalidated by the hosted workflow review.",
           ],
-          claimScope: "Skill use in local Inspector and cloud projects",
+          claimScope:
+            "MCPJam supports loading skills from directories or upload in the local Inspector and exposes the Skills tab in the hosted app where rolled out.",
         },
       },
       axm: {

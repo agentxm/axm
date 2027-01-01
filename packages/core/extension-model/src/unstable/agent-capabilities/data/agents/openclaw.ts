@@ -100,13 +100,14 @@ export const openclawAgent = {
         ],
 
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: ["https://docs.openclaw.ai/tools/skills"],
           conditions: [
             "Project locations refer to the configured agent workspace, which need not be the current repository.",
           ],
           limitations: ["No vendor runtime or AXM writer execution was performed."],
-          claimScope: "Workspace, state-owned and personal skill discovery",
+          claimScope:
+            "OpenClaw prioritizes workspace skills, then workspace .agents/skills, personal ~/.agents/skills and state-directory skills.",
         },
       },
       axm: {
@@ -130,14 +131,15 @@ export const openclawAgent = {
         entryDialect: null,
         locations: [],
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: ["https://docs.openclaw.ai/tools/mcp"],
           conditions: [],
           limitations: [
             "No vendor runtime or AXM writer execution was performed.",
             "Exact entry grammar, secret handling and vendor runtime connectivity were not verified.",
           ],
-          claimScope: "Native MCP client, transports and configuration key",
+          claimScope:
+            "OpenClaw stores MCP definitions under mcp.servers and supports Streamable HTTP, SSE and stdio. Tool policy still applies.",
         },
       },
       axm: {
@@ -150,22 +152,28 @@ export const openclawAgent = {
         availability: { via: "native" },
         vendorStatus: { state: "active" },
         notes:
-          "Native sessions_spawn starts isolated background subagent runs with per-agent configuration and lifecycle tracking.",
+          "sessions_spawn starts a subagent run. Request isolated context explicitly when the child must start clean.",
         docs: [],
-        sources: ["https://docs.openclaw.ai/tools/subagents"],
+        sources: [
+          "https://docs.openclaw.ai/tools/subagents",
+          "https://docs.openclaw.ai/tools/subagents/tool-reference",
+        ],
 
         scopes: [],
         locations: [],
         review: {
-          reviewedAt: "2026-10-01",
-          sources: ["https://docs.openclaw.ai/tools/subagents"],
+          reviewedAt: "2027-01-01",
+          sources: [
+            "https://docs.openclaw.ai/tools/subagents",
+            "https://docs.openclaw.ai/tools/subagents/tool-reference",
+          ],
           conditions: [],
           limitations: [
             "No vendor runtime or AXM writer execution was performed.",
             "No automatically discoverable custom-subagent directory or configuration scope was established.",
           ],
           claimScope:
-            "Native sessions_spawn starts isolated background subagent runs with per-agent configuration and lifecycle tracking.",
+            "OpenClaw sessions_spawn starts a subagent subject to concurrency limits. Thread-bound spawns default to fork unless configured otherwise; isolated starts clean.",
         },
 
         modeling: "native-unmodeled",
@@ -189,7 +197,7 @@ export const openclawAgent = {
         entryDialect: null,
         locations: [],
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: ["https://docs.openclaw.ai/automation/hooks"],
           conditions: [],
           limitations: [
@@ -197,7 +205,7 @@ export const openclawAgent = {
             "Event serialization and AXM writing remain unmodeled.",
           ],
           claimScope:
-            "Internal hooks use HOOK.md and a handler module; typed plugin hooks use api.on. Workspace hooks require explicit opt-in; HTTP ingress hooks are a separate feature.",
+            "OpenClaw distinguishes internal HOOK.md handlers from api.on plugin hooks and HTTP webhooks. Workspace hooks require explicit opt-in.",
         },
       },
       axm: {
@@ -239,12 +247,12 @@ export const openclawAgent = {
       nestedDiscovery: false,
       importSyntax: null,
       review: {
-        reviewedAt: "2026-10-01",
+        reviewedAt: "2027-01-01",
         sources: ["https://docs.openclaw.ai/concepts/agent-workspace"],
         conditions: [],
         limitations: ["No vendor runtime or AXM writer execution was performed."],
         claimScope:
-          "The configured agent workspace AGENTS.md is loaded at session start. Workspace location is explicit agent configuration and is not necessarily the current repository.",
+          "OpenClaw loads operating instructions from AGENTS.md in the configured agent workspace at session start, not necessarily from the current repository.",
       },
     },
     axm: {
@@ -268,7 +276,7 @@ export const openclawAgent = {
       prerequisites: [],
       cliFlags: [],
       review: {
-        reviewedAt: "2026-10-01",
+        reviewedAt: "2027-01-01",
         sources: ["https://docs.openclaw.ai/tools/permission-modes"],
         conditions: [],
         limitations: [
@@ -276,7 +284,7 @@ export const openclawAgent = {
           "No AXM permission writer was verified.",
         ],
         claimScope:
-          "Native tools.exec.mode controls host execution policy. Host-local approvals, session posture and delegated harness settings can impose additional restrictions.",
+          "OpenClaw tools.exec.mode governs which host commands can run and when approval is required. Provider and model policy can further restrict execution.",
       },
     },
     axm: {

@@ -90,11 +90,12 @@ export const neovateAgent = {
         ],
 
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: ["https://github.com/neovateai/neovate-code/blob/master/src/skill.ts"],
           conditions: [],
           limitations: ["No vendor runtime or AXM writer execution was performed."],
-          claimScope: "Native and Claude-compatible skill discovery",
+          claimScope:
+            "Neovate scans skills under global and project configuration directories and also checks sibling .claude/skills directories.",
         },
       },
       axm: {
@@ -268,14 +269,15 @@ export const neovateAgent = {
       prerequisites: [],
       cliFlags: [],
       review: {
-        reviewedAt: "2026-10-01",
+        reviewedAt: "2027-01-01",
         sources: ["https://github.com/neovateai/neovate-code/blob/master/src/config.ts"],
         conditions: [],
         limitations: [
           "No vendor runtime or AXM writer execution was performed.",
           "No AXM permission writer was verified.",
         ],
-        claimScope: "Native configuration defines approvalMode values default, autoEdit and yolo.",
+        claimScope:
+          "Neovate defines approvalMode as default, autoEdit or yolo and initializes it to default.",
       },
     },
     axm: {

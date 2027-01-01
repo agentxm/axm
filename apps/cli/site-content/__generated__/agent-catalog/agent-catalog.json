@@ -69,14 +69,15 @@
               "https://docs.sylph.ai/features/mcp-support-proposed/"
             ],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://docs.sylph.ai/features/mcp-support-proposed/"],
-              "conditions": [],
+              "conditions": ["Applies to the documented AdaL coding CLI."],
               "limitations": [
+                "Reviewed the indexed vendor guide. Its URL now redirects to video product documentation, so current distribution is unconfirmed.",
                 "No vendor runtime or AXM writer execution was performed.",
                 "Existing file dialect and environment expansion were not revalidated."
               ],
-              "claimScope": "CLI-managed MCP connections and supported local/remote transports"
+              "claimScope": "AdaL CLI add flow for local stdio and remote HTTP or legacy SSE servers."
             },
             "scopes": ["user"],
             "mechanisms": []
@@ -85,11 +86,13 @@
           "installability": {
             "status": "unsupported",
             "conditions": [
+              "Applies to the documented AdaL coding CLI.",
               "AdaL manages MCP servers through the /mcp CLI flow and stores OAuth tokens under ~/.adal/mcp-auth; the docs describe add/remove/test actions rather than a stable editable config file."
             ],
             "limitations": [
               "Documentation and public source review only; no vendor runtime execution or AXM configuration verification.",
               "Capability mechanics not revalidated in this review: skill, subagent, instructions, permissions.",
+              "Reviewed the indexed vendor guide. Its URL now redirects to video product documentation, so current distribution is unconfirmed.",
               "No vendor runtime or AXM writer execution was performed.",
               "Existing file dialect and environment expansion were not revalidated.",
               "AXM has not implemented an AdaL MCP writer for the CLI-managed MCP store.",
@@ -156,14 +159,15 @@
             "docs": [],
             "sources": ["https://docs.sylph.ai/customize/lifecycle-hooks/"],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://docs.sylph.ai/customize/lifecycle-hooks/"],
-              "conditions": [],
+              "conditions": ["Applies to the documented AdaL coding CLI."],
               "limitations": [
+                "Reviewed the indexed vendor guide. Its URL now redirects to video product documentation, so current distribution is unconfirmed.",
                 "No vendor runtime or AXM writer execution was performed.",
                 "Event serialization and AXM writing remain unmodeled."
               ],
-              "claimScope": "AdaL supports command-only PreToolUse, PostToolUse, PostToolUseFailure, UserPromptSubmit, PermissionRequest and Stop hooks in user settings. Project and plugin hook scopes are not supported."
+              "claimScope": "User settings support command hooks for prompts, permission requests, tool operations and turn completion."
             },
             "scopes": ["user"],
             "mechanisms": []
@@ -172,11 +176,13 @@
           "installability": {
             "status": "unsupported",
             "conditions": [
+              "Applies to the documented AdaL coding CLI.",
               "AdaL supports command-only PreToolUse, PostToolUse, PostToolUseFailure, UserPromptSubmit, PermissionRequest and Stop hooks in user settings. Project and plugin hook scopes are not supported."
             ],
             "limitations": [
               "Documentation and public source review only; no vendor runtime execution or AXM configuration verification.",
               "Capability mechanics not revalidated in this review: skill, subagent, instructions, permissions.",
+              "Reviewed the indexed vendor guide. Its URL now redirects to video product documentation, so current distribution is unconfirmed.",
               "No vendor runtime or AXM writer execution was performed.",
               "Event serialization and AXM writing remain unmodeled.",
               "No attributable AXM execution verification is recorded."
@@ -231,14 +237,14 @@
             "sources": [
               "https://aiderdesk.hotovo.com/docs/features/skills",
               "https://github.com/hotovo/aider-desk/issues/568",
-              "https://aiderdesk.hotovo.com/docs/agent-mode/skills"
+              "https://aiderdesk.dev/docs/agent-mode/skills"
             ],
             "review": {
-              "reviewedAt": "2026-10-01",
-              "sources": ["https://aiderdesk.hotovo.com/docs/agent-mode/skills"],
-              "conditions": ["The selected agent profile must enable Use Skills Tools."],
+              "reviewedAt": "2027-01-01",
+              "sources": ["https://aiderdesk.dev/docs/agent-mode/skills"],
+              "conditions": ["Enable Use Skills Tools for the selected profile or task."],
               "limitations": ["No vendor runtime or AXM writer execution was performed."],
-              "claimScope": "Project and home skills; Skills Tools must be enabled"
+              "claimScope": "AiderDesk discovers project .aider-desk/skills and home ~/.aider-desk/skills. Skills tools can also be toggled per task."
             },
             "scopes": ["user", "project"],
             "mechanisms": []
@@ -246,7 +252,7 @@
           "axm": { "status": "supported", "verification": null },
           "installability": {
             "status": "conditional",
-            "conditions": ["The selected agent profile must enable Use Skills Tools."],
+            "conditions": ["Enable Use Skills Tools for the selected profile or task."],
             "limitations": [
               "Documentation and public source review only; no vendor runtime execution or AXM configuration verification.",
               "Capability mechanics not revalidated in this review: mcp-server, hook.",
@@ -289,16 +295,16 @@
             "vendorStatus": { "state": "active" },
             "notes": "AiderDesk agent profiles can be enabled as subagents through Settings > Agent. They have isolated context, tool approvals and automatic or on-demand invocation.",
             "docs": [],
-            "sources": ["https://aiderdesk.hotovo.com/docs/agent-mode/subagents"],
+            "sources": ["https://aiderdesk.dev/docs/agent-mode/subagents"],
             "review": {
-              "reviewedAt": "2026-10-01",
-              "sources": ["https://aiderdesk.hotovo.com/docs/agent-mode/subagents"],
+              "reviewedAt": "2027-01-01",
+              "sources": ["https://aiderdesk.dev/docs/agent-mode/subagents"],
               "conditions": [],
               "limitations": [
                 "No vendor runtime or AXM writer execution was performed.",
                 "No automatically discoverable custom-subagent directory or configuration scope was established."
               ],
-              "claimScope": "AiderDesk agent profiles can be enabled as subagents through Settings > Agent. They have isolated context, tool approvals and automatic or on-demand invocation."
+              "claimScope": "AiderDesk profiles enabled as subagents in Settings > Agent support automatic or on-demand invocation with separate tool permissions."
             },
             "scopes": [],
             "mechanisms": []
@@ -325,16 +331,16 @@
             "vendorStatus": { "state": "active" },
             "notes": "The /init command creates an AGENTS.md project rule file.",
             "docs": [],
-            "sources": ["https://aiderdesk.hotovo.com/docs/core/commands"],
+            "sources": ["https://aiderdesk.dev/docs/core/commands"],
             "review": {
-              "reviewedAt": "2026-10-01",
-              "sources": ["https://aiderdesk.hotovo.com/docs/core/commands"],
+              "reviewedAt": "2027-01-01",
+              "sources": ["https://aiderdesk.dev/docs/core/commands"],
               "conditions": [],
               "limitations": [
                 "No vendor runtime or AXM writer execution was performed.",
                 "Global rule locations and nested instruction discovery were not established."
               ],
-              "claimScope": "The /init command creates an AGENTS.md project rule file."
+              "claimScope": "AiderDesk initializes project guidance in AGENTS.md with the /init command."
             },
             "scopes": ["project"],
             "mechanisms": []
@@ -425,11 +431,11 @@
               "https://ampcode.com/docs/customize/skills"
             ],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://ampcode.com/docs/customize/skills"],
               "conditions": [],
               "limitations": ["No vendor runtime or AXM writer execution was performed."],
-              "claimScope": "Documented skill roots, compatibility discovery and optional hosted skill repositories"
+              "claimScope": "Amp resolves duplicate skill names by first match, checking personal configuration before project .agents/skills and Claude-compatible paths. Skill repositories use immediate child directories."
             },
             "scopes": ["user", "project"],
             "mechanisms": []
@@ -523,14 +529,14 @@
               "https://ampcode.com/docs/customize/agents-md"
             ],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://ampcode.com/docs/customize/agents-md"],
               "conditions": [],
               "limitations": [
                 "No vendor runtime or AXM writer execution was performed.",
                 "Hosted workspace guidance does not apply to every custom or built-in subagent."
               ],
-              "claimScope": "AGENTS.md search and personal/workspace guidance"
+              "claimScope": "Amp reads AGENTS.md in the working directory, ancestors and subtrees, plus personal guidance in ~/.config/amp/AGENTS.md and ~/.config/AGENTS.md."
             },
             "scopes": ["user", "project"],
             "mechanisms": []
@@ -1508,11 +1514,11 @@
             "docs": [],
             "sources": ["https://docs.augmentcode.com/cli/skills"],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://docs.augmentcode.com/cli/skills"],
               "conditions": [],
               "limitations": ["No vendor runtime or AXM writer execution was performed."],
-              "claimScope": "Auggie CLI skill roots and precedence"
+              "claimScope": "Auggie reads SKILL.md directories under .augment/skills, .claude/skills and .agents/skills in user and workspace scopes, prioritizing ~/.augment/skills."
             },
             "scopes": ["user", "project"],
             "mechanisms": []
@@ -1566,11 +1572,11 @@
             "docs": [],
             "sources": ["https://docs.augmentcode.com/cli/subagents"],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://docs.augmentcode.com/cli/subagents"],
               "conditions": ["Custom subagents documented here are CLI-only."],
               "limitations": ["No vendor runtime or AXM writer execution was performed."],
-              "claimScope": "CLI custom agent Markdown files and scopes"
+              "claimScope": "Auggie CLI reads Markdown subagents with YAML frontmatter from project .augment/agents and user ~/.augment/agents."
             },
             "scopes": ["user", "project"],
             "mechanisms": []
@@ -1892,7 +1898,7 @@
               "https://learn.chatgpt.com/docs/enterprise/skills"
             ],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": [
                 "https://learn.chatgpt.com/docs/build-skills",
                 "https://learn.chatgpt.com/docs/enterprise/skills"
@@ -1900,8 +1906,8 @@
               "conditions": [
                 "Hosted distribution depends on workspace administration or plugin packaging."
               ],
-              "limitations": [],
-              "claimScope": "Delivery surface distinction"
+              "limitations": ["No workspace policy, upload or plugin installation was exercised."],
+              "claimScope": "OpenAI lists standalone skills for ChatGPT desktop, Codex CLI and IDE. Plugin skills also reach web and mobile; workspace skills have separate administration."
             },
             "scopes": ["user"],
             "mechanisms": []
@@ -1916,6 +1922,7 @@
             ],
             "limitations": [
               "The standalone filesystem skill path is represented by the Codex target. No upload or hosted runtime was exercised.",
+              "No workspace policy, upload or plugin installation was exercised.",
               "No attributable AXM execution verification is recorded."
             ]
           }
@@ -2131,11 +2138,11 @@
             "docs": [],
             "sources": ["https://support.claude.com/en/articles/13837440-use-plugins-in-claude"],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://support.claude.com/en/articles/13837440-use-plugins-in-claude"],
               "conditions": ["Scoped to chat, not the complete Claude product family."],
               "limitations": ["Documentation review only."],
-              "claimScope": "Plugin hooks and subagents do not execute in Claude chat; Cowork and Claude Code are separate surfaces."
+              "claimScope": "Anthropic explicitly excludes plugin sub-agents from Claude chat. They run in Cowork and Claude Code."
             },
             "scopes": [],
             "mechanisms": []
@@ -2190,11 +2197,11 @@
             "docs": [],
             "sources": ["https://support.claude.com/en/articles/13837440-use-plugins-in-claude"],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://support.claude.com/en/articles/13837440-use-plugins-in-claude"],
               "conditions": ["Scoped to chat, not the complete Claude product family."],
               "limitations": ["Documentation review only."],
-              "claimScope": "Plugin hooks and subagents do not execute in Claude chat; Cowork and Claude Code are separate surfaces."
+              "claimScope": "Anthropic explicitly excludes plugin hooks from Claude chat. They run in Cowork and Claude Code."
             },
             "scopes": [],
             "mechanisms": []
@@ -3514,13 +3521,13 @@
               "https://support.huaweicloud.com/usermanual-cli/codeartsagent_cli_0019.html"
             ],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": [
                 "https://support.huaweicloud.com/usermanual-cli/codeartsagent_cli_0019.html"
               ],
               "conditions": [],
               "limitations": ["No vendor runtime or AXM writer execution was performed."],
-              "claimScope": "Project .codeartsdoer/skills and home .codeartsdoer/skills; project names override user names"
+              "claimScope": "CodeArts Agent reads SKILL.md packages under project and home .codeartsdoer/skills; the project wins on duplicate names."
             },
             "scopes": ["user", "project"],
             "mechanisms": []
@@ -3699,19 +3706,20 @@
             "docs": [],
             "sources": [
               "https://www.codebuddy.ai/docs/ide/Introduction",
-              "https://www.codebuddy.ai/docs/cli/skills"
+              "https://www.codebuddy.ai/docs/cli/skills",
+              "https://www.codebuddy.cn/docs/cli/skills"
             ],
             "review": {
-              "reviewedAt": "2026-10-01",
-              "sources": ["https://www.codebuddy.ai/docs/cli/skills"],
+              "reviewedAt": "2027-01-01",
+              "sources": ["https://www.codebuddy.cn/docs/cli/skills"],
               "conditions": [
-                "Frontmatter hooks require fork context and the untrusted-hook opt-in unless built in."
+                "Forked skills require allowUntrustedFrontmatterHooks for these hooks unless bundled with the product."
               ],
               "limitations": [
                 "No vendor runtime or AXM writer execution was performed.",
                 "Reader paths were not independently rechecked in this review."
               ],
-              "claimScope": "Invocation controls and fork-only skill frontmatter hooks"
+              "claimScope": "CodeBuddy registers SKILL.md frontmatter hooks for forked subagents, not inline skills, and removes them when the fork ends."
             },
             "scopes": ["user", "project"],
             "mechanisms": []
@@ -3720,7 +3728,7 @@
           "installability": {
             "status": "conditional",
             "conditions": [
-              "Frontmatter hooks require fork context and the untrusted-hook opt-in unless built in."
+              "Forked skills require allowUntrustedFrontmatterHooks for these hooks unless bundled with the product."
             ],
             "limitations": [
               "Documentation and public source review only; no vendor runtime execution or AXM configuration verification.",
@@ -4323,15 +4331,17 @@
             "vendorStatus": { "state": "active" },
             "notes": "Workspace skills can include supporting files. Personal skills are UI-managed single-file entries and are outside this filesystem projection.",
             "docs": [],
-            "sources": ["https://coder.com/docs/ai-coder/agents/extending-agents"],
+            "sources": ["https://coder.com/docs/coder-agents/extending-agents"],
             "review": {
-              "reviewedAt": "2026-10-01",
-              "sources": ["https://coder.com/docs/ai-coder/agents/extending-agents"],
+              "reviewedAt": "2027-01-01",
+              "sources": ["https://coder.com/docs/coder-agents/extending-agents"],
               "conditions": [
                 "Skill names must match their directories; SKILL.md is limited to 64 KB and supporting files to 512 KB."
               ],
-              "limitations": [],
-              "claimScope": "Skill discovery roots and standard SKILL.md format"
+              "limitations": [
+                "Documentation review only; no vendor runtime or AXM writer was exercised."
+              ],
+              "claimScope": "Coder scans .agents/skills under workspace scan roots for skill directories containing SKILL.md."
             },
             "scopes": ["project"],
             "mechanisms": []
@@ -4359,6 +4369,7 @@
             ],
             "limitations": [
               "No vendor runtime session was executed.",
+              "Documentation review only; no vendor runtime or AXM writer was exercised.",
               "Project-scope skill scaffolding and native reader resolution were exercised in isolated filesystems. This does not execute Coder Agents or establish personal skill uploads.",
               "Configuration output was verified; vendor runtime behavior was not established by that evidence."
             ]
@@ -4371,15 +4382,17 @@
             "vendorStatus": { "state": "active" },
             "notes": null,
             "docs": [],
-            "sources": ["https://coder.com/docs/ai-coder/agents/extending-agents"],
+            "sources": ["https://coder.com/docs/coder-agents/extending-agents"],
             "review": {
-              "reviewedAt": "2026-10-01",
-              "sources": ["https://coder.com/docs/ai-coder/agents/extending-agents"],
+              "reviewedAt": "2027-01-01",
+              "sources": ["https://coder.com/docs/coder-agents/extending-agents"],
               "conditions": [
-                "Workspace template must expose MCP and the current agent mode must permit tool use."
+                "Only the workspace working directory supplies MCP servers. Tool calls require a running workspace and a connected server."
               ],
-              "limitations": [],
-              "claimScope": "Workspace MCP file, container and stdio/HTTP entry grammar"
+              "limitations": [
+                "Documentation review only; no vendor runtime or AXM writer was exercised."
+              ],
+              "claimScope": "Coder workspace .mcp.json declares mcpServers. A command selects stdio and a URL selects HTTP unless the transport is explicit."
             },
             "scopes": ["project"],
             "mechanisms": []
@@ -4401,10 +4414,11 @@
             "status": "conditional",
             "conditions": [
               "AXM must run within the connected Coder workspace; template and administrator policy govern availability.",
-              "Workspace template must expose MCP and the current agent mode must permit tool use."
+              "Only the workspace working directory supplies MCP servers. Tool calls require a running workspace and a connected server."
             ],
             "limitations": [
               "No vendor runtime session was executed.",
+              "Documentation review only; no vendor runtime or AXM writer was exercised.",
               "Project .mcp.json install, update, repetition, disable and removal preserve sibling entries. Stdio and HTTP dialects are checked without executing Coder Agents or changing template policy.",
               "Configuration output was verified; vendor runtime behavior was not established by that evidence."
             ]
@@ -4617,9 +4631,11 @@
               "https://www.syncfusion.com/code-studio/features/"
             ],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://help.syncfusion.com/code-studio/features/globalagent"],
-              "conditions": ["Agent Enabled and Use Agent MD File must both be enabled."],
+              "conditions": [
+                "Enable Agent Enabled and Use Agent MD File, then place agents.md at the workspace root."
+              ],
               "limitations": [
                 "No vendor runtime or AXM writer execution was performed.",
                 "Other Code Studio instruction surfaces were not reviewed."
@@ -4633,7 +4649,7 @@
           "installability": {
             "status": "unsupported",
             "conditions": [
-              "Agent Enabled and Use Agent MD File must both be enabled.",
+              "Enable Agent Enabled and Use Agent MD File, then place agents.md at the workspace root.",
               "Enable Agent Enabled and Use Agent MD File in Code Studio.",
               "The current Global Agent guide specifies lowercase agents.md at the workspace root, enabled with Agent Enabled and Use Agent MD File."
             ],
@@ -5404,11 +5420,11 @@
               "https://commandcode.ai/docs/agents"
             ],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://commandcode.ai/docs/agents"],
               "conditions": [],
               "limitations": ["No vendor runtime or AXM writer execution was performed."],
-              "claimScope": "Project and home .commandcode/agents Markdown definitions"
+              "claimScope": "Command Code reads project and user .commandcode/agents Markdown definitions with configuration in frontmatter and the system prompt in the body."
             },
             "scopes": ["user", "project"],
             "mechanisms": []
@@ -6194,14 +6210,14 @@
               "https://github.com/Snowflake-Labs/coco-skills"
             ],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://docs.snowflake.com/en/user-guide/cortex-code/extensibility"],
               "conditions": [],
               "limitations": [
                 "No vendor runtime or AXM writer execution was performed.",
                 "Detailed existing CLI paths and serialization were not revalidated by this overview."
               ],
-              "claimScope": "Capability availability and CLI/Desktop/Snowsight boundaries"
+              "claimScope": "Snowflake documents shared CLI and Desktop skill configuration. Snowsight uses Horizon Catalog skills rather than local user files."
             },
             "scopes": ["user", "project"],
             "mechanisms": []
@@ -6230,14 +6246,15 @@
             "docs": [],
             "sources": ["https://docs.snowflake.com/en/user-guide/cortex-code/extensibility"],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://docs.snowflake.com/en/user-guide/cortex-code/extensibility"],
               "conditions": [],
               "limitations": [
                 "No vendor runtime or AXM writer execution was performed.",
-                "Detailed existing CLI paths and serialization were not revalidated by this overview."
+                "Detailed existing CLI paths and serialization were not revalidated by this overview.",
+                "This CLI section does not establish MCP availability in Snowsight."
               ],
-              "claimScope": "Capability availability and CLI/Desktop/Snowsight boundaries"
+              "claimScope": "CoCo CLI connects to external tools and data through MCP."
             },
             "scopes": ["user", "project"],
             "mechanisms": []
@@ -6254,6 +6271,7 @@
               "Capability mechanics not revalidated in this review: instructions, permissions.",
               "No vendor runtime or AXM writer execution was performed.",
               "Detailed existing CLI paths and serialization were not revalidated by this overview.",
+              "This CLI section does not establish MCP availability in Snowsight.",
               "No attributable AXM execution verification is recorded."
             ]
           }
@@ -6267,14 +6285,15 @@
             "docs": [],
             "sources": ["https://docs.snowflake.com/en/user-guide/cortex-code/extensibility"],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://docs.snowflake.com/en/user-guide/cortex-code/extensibility"],
               "conditions": [],
               "limitations": [
                 "No vendor runtime or AXM writer execution was performed.",
-                "Detailed existing CLI paths and serialization were not revalidated by this overview."
+                "Detailed existing CLI paths and serialization were not revalidated by this overview.",
+                "Other Snowflake surfaces were not assessed for delegation."
               ],
-              "claimScope": "Capability availability and CLI/Desktop/Snowsight boundaries"
+              "claimScope": "CoCo CLI supports custom Markdown subagents with YAML frontmatter in project .cortex/agents or .claude/agents."
             },
             "scopes": ["user", "project"],
             "mechanisms": []
@@ -6291,6 +6310,7 @@
               "Capability mechanics not revalidated in this review: instructions, permissions.",
               "No vendor runtime or AXM writer execution was performed.",
               "Detailed existing CLI paths and serialization were not revalidated by this overview.",
+              "Other Snowflake surfaces were not assessed for delegation.",
               "No attributable AXM execution verification is recorded."
             ]
           }
@@ -6871,13 +6891,13 @@
             "vendorStatus": { "state": "active" },
             "notes": null,
             "docs": [],
-            "sources": ["https://github.com/charmbracelet/crush"],
+            "sources": ["https://crush.charm.land/integrations/skills/"],
             "review": {
-              "reviewedAt": "2026-10-01",
-              "sources": ["https://github.com/charmbracelet/crush"],
+              "reviewedAt": "2027-01-01",
+              "sources": ["https://crush.charm.land/integrations/skills/"],
               "conditions": [],
               "limitations": ["No vendor runtime or AXM writer execution was performed."],
-              "claimScope": "Documented project, global and configurable skill roots"
+              "claimScope": "Crush reads project .agents, .crush, .claude and .cursor skill directories, personal and XDG roots, and CRUSH_SKILLS_DIR."
             },
             "scopes": ["user", "project"],
             "mechanisms": []
@@ -7737,14 +7757,14 @@
               "https://docs.langchain.com/oss/deepagents/code/configuration"
             ],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://docs.langchain.com/oss/deepagents/code/configuration"],
               "conditions": ["DEEPAGENTS_HOME relocates the entire user profile."],
               "limitations": [
                 "No vendor runtime or AXM writer execution was performed.",
                 "Detailed definition/frontmatter grammar was not revalidated."
               ],
-              "claimScope": "Current Deep Agents Code data directories and user/project precedence"
+              "claimScope": "Deep Agents Code resolves skill collisions without merging: project .agents/skills outranks .deepagents/skills, then ~/.agents/skills and ~/.deepagents/{agent}/skills."
             },
             "scopes": ["user", "project"],
             "mechanisms": []
@@ -7778,14 +7798,14 @@
               "https://docs.langchain.com/oss/deepagents/code/configuration"
             ],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://docs.langchain.com/oss/deepagents/code/configuration"],
               "conditions": [],
               "limitations": [
                 "No vendor runtime or AXM writer execution was performed.",
                 "Existing project discovery, transport and entry dialect claims were not fully revalidated."
               ],
-              "claimScope": "Global MCP path and relocated profile boundary"
+              "claimScope": "Deep Agents Code reads global MCP definitions from .mcp.json in the user profile, normally ~/.deepagents and relocatable with DEEPAGENTS_HOME."
             },
             "scopes": ["user", "project"],
             "mechanisms": []
@@ -7818,14 +7838,14 @@
               "https://docs.langchain.com/oss/deepagents/code/configuration"
             ],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://docs.langchain.com/oss/deepagents/code/configuration"],
               "conditions": ["DEEPAGENTS_HOME relocates the entire user profile."],
               "limitations": [
                 "No vendor runtime or AXM writer execution was performed.",
                 "Detailed definition/frontmatter grammar was not revalidated."
               ],
-              "claimScope": "Current Deep Agents Code data directories and user/project precedence"
+              "claimScope": "Deep Agents Code separates project .deepagents/agents from user ~/.deepagents/{agent}/agents for custom subagents."
             },
             "scopes": ["user", "project"],
             "mechanisms": []
@@ -7860,11 +7880,11 @@
               "https://docs.langchain.com/oss/deepagents/code/configuration"
             ],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://docs.langchain.com/oss/deepagents/code/configuration"],
               "conditions": ["The selected agent determines the user AGENTS.md location."],
               "limitations": ["No vendor runtime or AXM writer execution was performed."],
-              "claimScope": "Agent-specific user instructions and project instruction sources"
+              "claimScope": "Deep Agents Code appends ~/.deepagents/{agent}/AGENTS.md to base guidance and loads both project AGENTS.md and .deepagents/AGENTS.md when present."
             },
             "scopes": ["user", "project"],
             "mechanisms": []
@@ -7893,14 +7913,14 @@
             "docs": [],
             "sources": ["https://docs.langchain.com/oss/deepagents/code/configuration"],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://docs.langchain.com/oss/deepagents/code/configuration"],
               "conditions": [],
               "limitations": [
                 "No vendor runtime or AXM writer execution was performed.",
                 "Event serialization and AXM writing remain unmodeled."
               ],
-              "claimScope": "Deep Agents Code accepts lifecycle command hooks in the profile hooks.json file."
+              "claimScope": "Deep Agents Code subscribes external commands to lifecycle events through hooks.json in its user profile."
             },
             "scopes": ["user"],
             "mechanisms": []
@@ -8649,17 +8669,17 @@
             "docs": [],
             "sources": [
               "https://docs.factory.ai/cli/configuration/custom-droids",
-              "https://docs.factory.ai/harness/subagents"
+              "https://docs.factory.com/harness/subagents"
             ],
             "review": {
-              "reviewedAt": "2026-10-01",
-              "sources": ["https://docs.factory.ai/harness/subagents"],
+              "reviewedAt": "2027-01-01",
+              "sources": ["https://docs.factory.com/harness/subagents"],
               "conditions": [],
               "limitations": [
                 "No vendor runtime or AXM writer execution was performed.",
                 "Subagents do not spawn further subagents or use AskUser."
               ],
-              "claimScope": "Custom droids and builtin delegation boundaries"
+              "claimScope": "Factory CLI scans the top level of project and personal .factory/droids for Markdown definitions with YAML frontmatter and a system prompt."
             },
             "scopes": ["user", "project"],
             "mechanisms": []
@@ -8984,8 +9004,13 @@
       "vendor": "Firebender",
       "homepage": "https://firebender.com",
       "interfaces": ["ide-extension"],
-      "lifecycle": { "state": "active" },
-      "docs": [{ "label": "Firebender documentation", "url": "https://docs.firebender.com" }],
+      "lifecycle": {
+        "state": "retired",
+        "since": "2026-10-31",
+        "note": "Firebender ended its plugin coding agent on October 31, 2026. Enterprise agreements may differ.",
+        "supersededBy": null
+      },
+      "docs": [{ "label": "Firebender service shutdown", "url": "https://firebender.com/" }],
       "profile": {
         "identity": {
           "product": "Firebender",
@@ -9009,9 +9034,14 @@
       "capabilities": {
         "skill": {
           "native": {
-            "status": "native",
+            "status": "native-deprecated",
             "availability": { "via": "native" },
-            "vendorStatus": { "state": "active" },
+            "vendorStatus": {
+              "state": "removed",
+              "since": "2026-10-31",
+              "note": "The vendor ended the Firebender plugin coding agent product.",
+              "supersededByType": null
+            },
             "notes": null,
             "docs": [],
             "sources": ["https://docs.firebender.com/multi-agent/skills"],
@@ -9021,8 +9051,8 @@
           },
           "axm": { "status": "supported", "verification": null },
           "installability": {
-            "status": "conditional",
-            "conditions": [],
+            "status": "unsupported",
+            "conditions": ["Firebender is retired.", "The native surface is removed."],
             "limitations": [
               "Documentation and public source review only; no vendor runtime execution or AXM configuration verification.",
               "Capability mechanics not revalidated in this review: skill, mcp-server, hook, instructions, permissions.",
@@ -9033,9 +9063,14 @@
         },
         "mcp-server": {
           "native": {
-            "status": "native",
+            "status": "native-deprecated",
             "availability": { "via": "native" },
-            "vendorStatus": { "state": "active" },
+            "vendorStatus": {
+              "state": "removed",
+              "since": "2026-10-31",
+              "note": "The vendor ended the Firebender plugin coding agent product.",
+              "supersededByType": null
+            },
             "notes": "Firebender stores MCP servers under mcpServers in firebender.json and ~/.firebender/firebender.json.",
             "docs": [],
             "sources": [
@@ -9050,7 +9085,9 @@
           "installability": {
             "status": "unsupported",
             "conditions": [
-              "Firebender stores MCP servers under mcpServers in firebender.json and ~/.firebender/firebender.json."
+              "Firebender stores MCP servers under mcpServers in firebender.json and ~/.firebender/firebender.json.",
+              "Firebender is retired.",
+              "The native surface is removed."
             ],
             "limitations": [
               "Documentation and public source review only; no vendor runtime execution or AXM configuration verification.",
@@ -9062,45 +9099,55 @@
         },
         "subagent": {
           "native": {
-            "status": "native",
-            "availability": { "via": "native" },
-            "vendorStatus": { "state": "active" },
-            "notes": "Custom agent Markdown files must be listed in the agents array of firebender.json or ~/.firebender/firebender.json. A conventional directory alone does not register an agent.",
-            "docs": [],
-            "sources": ["https://docs.firebender.com/api-reference/agents"],
-            "review": {
-              "reviewedAt": "2026-10-01",
-              "sources": ["https://docs.firebender.com/api-reference/agents"],
-              "conditions": [
-                "Paths are resolved relative to the applicable project or personal configuration."
-              ],
-              "limitations": ["No vendor runtime or AXM writer execution was performed."],
-              "claimScope": "Explicit custom agent path registration"
+            "status": "none",
+            "availability": { "via": "none" },
+            "vendorStatus": {
+              "state": "removed",
+              "since": "2026-10-31",
+              "note": "The vendor ended the Firebender plugin coding agent product.",
+              "supersededByType": null
             },
-            "scopes": ["user", "project"],
+            "notes": "The plugin coding agent ended. Existing configuration files may remain on disk.",
+            "docs": [],
+            "sources": ["https://firebender.com/"],
+            "review": {
+              "reviewedAt": "2027-01-01",
+              "sources": ["https://firebender.com/"],
+              "conditions": [],
+              "limitations": [
+                "Enterprise service agreements may differ. Historical file loading was not exercised."
+              ],
+              "claimScope": "Availability of custom subagents in the discontinued public IDE plugin."
+            },
+            "scopes": [],
             "mechanisms": []
           },
           "axm": { "status": "unsupported", "verification": null },
           "installability": {
             "status": "unsupported",
             "conditions": [
-              "Paths are resolved relative to the applicable project or personal configuration.",
-              "Register each Markdown file in the agents array of firebender.json; the directory is not auto-discovered.",
-              "Custom agent Markdown files must be listed in the agents array of firebender.json or ~/.firebender/firebender.json. A conventional directory alone does not register an agent."
+              "The plugin coding agent ended. Existing configuration files may remain on disk.",
+              "Firebender is retired.",
+              "The native surface is removed."
             ],
             "limitations": [
               "Documentation and public source review only; no vendor runtime execution or AXM configuration verification.",
               "Capability mechanics not revalidated in this review: skill, mcp-server, hook, instructions, permissions.",
-              "No vendor runtime or AXM writer execution was performed.",
+              "Enterprise service agreements may differ. Historical file loading was not exercised.",
               "No attributable AXM execution verification is recorded."
             ]
           }
         },
         "rule": {
           "native": {
-            "status": "native",
+            "status": "native-deprecated",
             "availability": { "via": "native" },
-            "vendorStatus": { "state": "active" },
+            "vendorStatus": {
+              "state": "removed",
+              "since": "2026-10-31",
+              "note": "The vendor ended the Firebender plugin coding agent product.",
+              "supersededByType": null
+            },
             "notes": "Firebender reads .firebender/rules/*.mdc and also supports AGENTS.md; this entry models its primary vendor rule directory.",
             "docs": [],
             "sources": ["https://docs.firebender.com/multi-agent/global-rules"],
@@ -9112,7 +9159,9 @@
           "installability": {
             "status": "unsupported",
             "conditions": [
-              "Firebender reads .firebender/rules/*.mdc and also supports AGENTS.md; this entry models its primary vendor rule directory."
+              "Firebender reads .firebender/rules/*.mdc and also supports AGENTS.md; this entry models its primary vendor rule directory.",
+              "Firebender is retired.",
+              "The native surface is removed."
             ],
             "limitations": [
               "Documentation and public source review only; no vendor runtime execution or AXM configuration verification.",
@@ -9150,6 +9199,7 @@
             "status": "unsupported",
             "conditions": [
               "The former Hook endpoint redirects to the product shutdown notice.",
+              "Firebender is retired.",
               "The native surface is removed."
             ],
             "limitations": [
@@ -9198,15 +9248,15 @@
             "status": "native",
             "availability": { "via": "native" },
             "vendorStatus": { "state": "active" },
-            "notes": "ForgeCode also reads shared ~/.agents/skills and documents ~/forge/skills as its global skills path.",
+            "notes": "ForgeCode reads shared ~/.agents/skills and installs skill bundles under ~/.forge/skills.",
             "docs": [],
             "sources": ["https://forgecode.dev/docs/skills/"],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://forgecode.dev/docs/skills/"],
               "conditions": [],
               "limitations": ["No vendor runtime or AXM writer execution was performed."],
-              "claimScope": "Project .forge/skills, shared ~/.agents/skills and global ~/forge/skills"
+              "claimScope": "ForgeCode reads .forge/skills in the project and home directory, and supports shared ~/.agents/skills. Installed bundles use ~/.forge/skills."
             },
             "scopes": ["user", "project"],
             "mechanisms": []
@@ -9215,7 +9265,7 @@
           "installability": {
             "status": "conditional",
             "conditions": [
-              "ForgeCode also reads shared ~/.agents/skills and documents ~/forge/skills as its global skills path."
+              "ForgeCode reads shared ~/.agents/skills and installs skill bundles under ~/.forge/skills."
             ],
             "limitations": [
               "Documentation and public source review only; no vendor runtime execution or AXM configuration verification.",
@@ -9365,11 +9415,13 @@
             "docs": [],
             "sources": ["https://fx.sh/docs/capabilities/skills"],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://fx.sh/docs/capabilities/skills"],
               "conditions": [],
-              "limitations": [],
-              "claimScope": "Skill discovery roots and standard SKILL.md format"
+              "limitations": [
+                "Documentation review only; no vendor runtime or AXM writer was exercised."
+              ],
+              "claimScope": "fx installs personal skills under ~/.fx/skills and reads project skills from .fx/skills, each with a SKILL.md entry point."
             },
             "scopes": ["project", "user"],
             "mechanisms": []
@@ -9395,6 +9447,7 @@
             ],
             "limitations": [
               "No vendor runtime session was executed.",
+              "Documentation review only; no vendor runtime or AXM writer was exercised.",
               "Project-scope skill scaffolding and native reader resolution were exercised in isolated filesystems. This does not execute the vendor agent or establish user-scope runtime discovery.",
               "Configuration output was verified; vendor runtime behavior was not established by that evidence."
             ]
@@ -9412,14 +9465,16 @@
               "https://fx.sh/docs/capabilities/mcp/protocol"
             ],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": [
                 "https://fx.sh/docs/capabilities/mcp",
                 "https://fx.sh/docs/capabilities/mcp/protocol"
               ],
               "conditions": [],
-              "limitations": [],
-              "claimScope": "Documented native capability; AXM grammar remains unverified"
+              "limitations": [
+                "Protocol support does not establish AXM configuration compatibility."
+              ],
+              "claimScope": "The fx MCP client supports local stdio and remote Streamable HTTP servers."
             },
             "scopes": ["project", "user"],
             "mechanisms": []
@@ -9433,6 +9488,7 @@
             ],
             "limitations": [
               "No vendor runtime session was executed.",
+              "Protocol support does not establish AXM configuration compatibility.",
               "AXM has no verified writer for this native configuration dialect.",
               "No attributable AXM execution verification is recorded."
             ]
@@ -9474,11 +9530,13 @@
             "docs": [],
             "sources": ["https://fx.sh/docs/configure-fx/project-instructions"],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://fx.sh/docs/configure-fx/project-instructions"],
               "conditions": ["Instruction context must be enabled in FX settings."],
-              "limitations": [],
-              "claimScope": "Instruction discovery and precedence"
+              "limitations": [
+                "Documentation review only; no vendor runtime or AXM writer was exercised."
+              ],
+              "claimScope": "fx reads personal ~/.fx/AGENTS.md and starting-directory guidance. Under home it also searches ancestors below home; size limits favor personal and nearby files."
             },
             "scopes": ["project", "user"],
             "mechanisms": []
@@ -9504,6 +9562,7 @@
             ],
             "limitations": [
               "No vendor runtime session was executed.",
+              "Documentation review only; no vendor runtime or AXM writer was exercised.",
               "Project-scope filesystem behavior was exercised without executing the vendor runtime. User-scope behavior is not established by this check.",
               "Configuration output was verified; vendor runtime behavior was not established by that evidence."
             ]
@@ -9583,17 +9642,21 @@
             "status": "native",
             "availability": { "via": "native" },
             "vendorStatus": { "state": "active" },
-            "notes": "Skills work in ordinary Gemini chats and Spark. Availability is rolling out to personal Google accounts; work and school accounts are not supported.",
+            "notes": "Gemini Apps can use skills in chats and tasks. Google also documents skill sharing for work and school accounts.",
             "docs": [],
             "sources": ["https://support.google.com/gemini/answer/17094296?hl=en"],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": [
                 "https://support.google.com/gemini/answer/17094296?co=GENIE.Platform%3DDesktop&hl=en"
               ],
-              "conditions": ["Available personal-account rollout; not work or school accounts."],
-              "limitations": [],
-              "claimScope": "Skills eligibility, upload shape, and chat/Spark availability"
+              "conditions": [
+                "Use Customize > Skills > Create > Upload in the desktop web interface."
+              ],
+              "limitations": [
+                "The guide does not establish availability for every account or a separate Spark contract. No upload was tested."
+              ],
+              "claimScope": "Gemini Apps uses skills in chats and tasks. Desktop upload accepts SKILL.md directly or at the root of a folder or ZIP. Google documents sharing for work and school accounts."
             },
             "scopes": ["user"],
             "mechanisms": []
@@ -9602,12 +9665,13 @@
           "installability": {
             "status": "manual",
             "conditions": [
-              "Available personal-account rollout; not work or school accounts.",
-              "Skills work in ordinary Gemini chats and Spark. Availability is rolling out to personal Google accounts; work and school accounts are not supported."
+              "Use Customize > Skills > Create > Upload in the desktop web interface.",
+              "Gemini Apps can use skills in chats and tasks. Google also documents skill sharing for work and school accounts."
             ],
             "limitations": [
               "Skills apply to ordinary chats and Spark; personal-account rollout is staged and excludes work/school accounts.",
               "This review does not renew historical AXM runtime verification.",
+              "The guide does not establish availability for every account or a separate Spark contract. No upload was tested.",
               "No attributable AXM execution verification is recorded."
             ]
           }
@@ -10430,13 +10494,15 @@
               "https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-custom-instructions"
             ],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://github.com/github/copilot-cli/blob/main/changelog.md"],
               "conditions": [
                 "Custom agents must set include-custom-instructions: true to inherit repository instructions."
               ],
-              "limitations": [],
-              "claimScope": "CLI 1.0.89 reads .claude/rules; custom-agent instruction inheritance is opt-in"
+              "limitations": [
+                "Documentation review only; no vendor runtime or AXM writer was exercised."
+              ],
+              "claimScope": "The Copilot CLI changelog records .claude/rules support and opt-in inheritance of repository instructions by custom agents."
             },
             "scopes": ["user", "project"],
             "mechanisms": []
@@ -10451,6 +10517,7 @@
             "limitations": [
               "CLI instructions/inheritance and hook mechanisms reviewed. CLI version and agent instruction opt-in affect behavior.",
               "This review does not renew historical AXM runtime verification.",
+              "Documentation review only; no vendor runtime or AXM writer was exercised.",
               "No attributable AXM execution verification is recorded."
             ]
           }
@@ -10467,11 +10534,13 @@
               "https://docs.github.com/en/copilot/reference/hooks-reference"
             ],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://docs.github.com/en/copilot/reference/hooks-reference"],
-              "conditions": [],
-              "limitations": [],
-              "claimScope": "Native hook invocation families"
+              "conditions": ["Repository and inherited agent hooks require workspace admission."],
+              "limitations": [
+                "Documentation review only; no vendor runtime or AXM writer was exercised."
+              ],
+              "claimScope": "Copilot CLI supports command and HTTP hooks. Prompt hooks require a new interactive session and do not fire on resume."
             },
             "scopes": ["user", "project"],
             "mechanisms": []
@@ -10480,11 +10549,13 @@
           "installability": {
             "status": "unsupported",
             "conditions": [
+              "Repository and inherited agent hooks require workspace admission.",
               "Copilot CLI documents command, HTTP and prompt hooks. AXM does not serialize its hook configuration."
             ],
             "limitations": [
               "CLI instructions/inheritance and hook mechanisms reviewed. CLI version and agent instruction opt-in affect behavior.",
               "This review does not renew historical AXM runtime verification.",
+              "Documentation review only; no vendor runtime or AXM writer was exercised.",
               "AXM has not implemented a GitHub Copilot CLI hook writer.",
               "No attributable AXM execution verification is recorded."
             ]
@@ -10538,11 +10609,11 @@
               "https://goose-docs.ai/docs/guides/context-engineering/using-skills/"
             ],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://goose-docs.ai/docs/guides/context-engineering/using-skills/"],
               "conditions": ["The Skills platform extension must be enabled."],
               "limitations": ["No vendor runtime or AXM writer execution was performed."],
-              "claimScope": "Built-in Skills platform extension, canonical and compatibility roots"
+              "claimScope": "The built-in goose Skills extension discovers project and user .agents/skills plus .goose/skills and Claude compatibility paths."
             },
             "scopes": ["user", "project"],
             "mechanisms": []
@@ -10594,13 +10665,19 @@
             "vendorStatus": { "state": "active" },
             "notes": "Goose discovers reusable Markdown agents and delegates them through the built-in Summon extension.",
             "docs": [],
-            "sources": ["https://goose-docs.ai/docs/guides/context-engineering/custom-agents/"],
+            "sources": [
+              "https://goose-docs.ai/docs/guides/context-engineering/custom-agents/",
+              "https://goose-docs.ai/docs/mcp/summon-mcp/"
+            ],
             "review": {
-              "reviewedAt": "2026-10-01",
-              "sources": ["https://goose-docs.ai/docs/guides/context-engineering/custom-agents/"],
-              "conditions": [],
+              "reviewedAt": "2027-01-01",
+              "sources": [
+                "https://goose-docs.ai/docs/guides/context-engineering/custom-agents/",
+                "https://goose-docs.ai/docs/mcp/summon-mcp/"
+              ],
+              "conditions": ["Delegation tools must be available in the session."],
               "limitations": ["No vendor runtime or AXM writer execution was performed."],
-              "claimScope": "Goose discovers reusable Markdown agents and delegates them through the built-in Summon extension."
+              "claimScope": "goose discovers Markdown agents with YAML frontmatter under project and personal .agents/agents. Summon can delegate to reusable agent definitions."
             },
             "scopes": ["user", "project"],
             "mechanisms": []
@@ -10609,6 +10686,7 @@
           "installability": {
             "status": "unsupported",
             "conditions": [
+              "Delegation tools must be available in the session.",
               "Goose discovers reusable Markdown agents and delegates them through the built-in Summon extension."
             ],
             "limitations": [
@@ -10628,13 +10706,13 @@
             "docs": [],
             "sources": ["https://goose-docs.ai/docs/guides/context-engineering/using-goosehints/"],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": [
                 "https://goose-docs.ai/docs/guides/context-engineering/using-goosehints/"
               ],
               "conditions": [],
               "limitations": ["No vendor runtime or AXM writer execution was performed."],
-              "claimScope": "Goose loads AGENTS.md and .goosehints through directory hierarchies. CONTEXT_FILE_NAMES can override the filenames."
+              "claimScope": "goose checks AGENTS.md then .goosehints at each directory level by default. CONTEXT_FILE_NAMES selects alternative filenames."
             },
             "scopes": ["project", "user"],
             "mechanisms": []
@@ -10662,14 +10740,16 @@
             "docs": [],
             "sources": ["https://goose-docs.ai/docs/guides/context-engineering/hooks/"],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://goose-docs.ai/docs/guides/context-engineering/hooks/"],
-              "conditions": [],
+              "conditions": [
+                "Hook scripts must be executable where the operating system requires it."
+              ],
               "limitations": [
                 "No vendor runtime or AXM writer execution was performed.",
                 "Event serialization and AXM writing remain unmodeled."
               ],
-              "claimScope": "Native Open Plugins hooks run commands from hooks/hooks.json inside discovered user or project .agents/plugins packages. Plugin discovery and enablement are required."
+              "claimScope": "goose discovers user and project .agents/plugins packages whose hooks/hooks.json maps lifecycle events to commands."
             },
             "scopes": ["user", "project"],
             "mechanisms": []
@@ -10678,6 +10758,7 @@
           "installability": {
             "status": "unsupported",
             "conditions": [
+              "Hook scripts must be executable where the operating system requires it.",
               "Native Open Plugins hooks run commands from hooks/hooks.json inside discovered user or project .agents/plugins packages. Plugin discovery and enablement are required."
             ],
             "limitations": [
@@ -10907,14 +10988,14 @@
             "docs": [],
             "sources": ["https://hermes-agent.nousresearch.com/docs/user-guide/features/skills"],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://hermes-agent.nousresearch.com/docs/user-guide/features/skills"],
               "conditions": [],
               "limitations": [
                 "No vendor runtime or AXM writer execution was performed.",
                 "Additional directory precedence and every frontmatter field were not revalidated."
               ],
-              "claimScope": "User skill library and additional configured sources"
+              "claimScope": "Hermes uses ~/.hermes/skills as its primary library and can scan additional directories configured in skills.external_dirs."
             },
             "scopes": ["user"],
             "mechanisms": []
@@ -10971,7 +11052,7 @@
               "https://hermes-agent.nousresearch.com/docs/user-guide/features/delegation/"
             ],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": [
                 "https://hermes-agent.nousresearch.com/docs/user-guide/features/delegation/"
               ],
@@ -10980,7 +11061,7 @@
                 "No vendor runtime or AXM writer execution was performed.",
                 "No automatically discoverable custom-subagent directory or configuration scope was established."
               ],
-              "claimScope": "Native delegate_task workers have isolated contexts, parallel execution and configurable delegation models."
+              "claimScope": "Hermes delegate_task launches children with isolated contexts and terminal sessions, supports parallel batches and respects delegation.model."
             },
             "scopes": [],
             "mechanisms": []
@@ -11371,11 +11452,11 @@
             "docs": [],
             "sources": ["https://bob.ibm.com/docs/ide/configuration/custom-modes"],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://bob.ibm.com/docs/ide/configuration/custom-modes"],
               "conditions": [],
               "limitations": ["No vendor runtime or AXM writer execution was performed."],
-              "claimScope": "IDE custom mode YAML and permitted subagents"
+              "claimScope": "IBM Bob IDE modes in project .bob/custom_modes.yaml and global ~/.bob/settings/custom_modes.yaml can restrict which subagent presets are allowed."
             },
             "scopes": ["user", "project"],
             "mechanisms": []
@@ -11866,11 +11947,13 @@
             "docs": [],
             "sources": ["https://kilo.ai/docs/customize/custom-subagents"],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://kilo.ai/docs/customize/custom-subagents"],
-              "conditions": [],
+              "conditions": [
+                "An external symlink target for the project directory requires explicit allowance."
+              ],
               "limitations": ["No vendor runtime or AXM writer execution was performed."],
-              "claimScope": "CLI project .kilo/agents and user ~/.config/kilo/agents Markdown files"
+              "claimScope": "Kilo names Markdown subagents from filenames in project .kilo/agents and global ~/.config/kilo/agents."
             },
             "scopes": ["user", "project"],
             "mechanisms": []
@@ -11879,6 +11962,7 @@
           "installability": {
             "status": "conditional",
             "conditions": [
+              "An external symlink target for the project directory requires explicit allowance.",
               "No industry spec for subagents yet; AXM bridges to the agent's native layout."
             ],
             "limitations": [
@@ -12806,19 +12890,23 @@
             "docs": [],
             "sources": [
               "https://kiro.dev/docs/cli/custom-agents/configuration-reference/",
+              "https://kiro.dev/docs/custom-agents/",
               "https://kiro.dev/docs/custom-agents/configuration-reference/"
             ],
             "review": {
-              "reviewedAt": "2026-10-01",
-              "sources": ["https://kiro.dev/docs/custom-agents/configuration-reference/"],
+              "reviewedAt": "2027-01-01",
+              "sources": [
+                "https://kiro.dev/docs/custom-agents/",
+                "https://kiro.dev/docs/custom-agents/configuration-reference/"
+              ],
               "conditions": [
-                "Legacy CLI 2.x agent files remain visible and can be upgraded with /upgrade-agent."
+                "Workspace agents require trust. Use /upgrade-agent for older configurations."
               ],
               "limitations": [
                 "No vendor runtime or AXM writer execution was performed.",
                 "Full V3 permission and MCP dialects were not revalidated."
               ],
-              "claimScope": "V3 custom agent configuration and project/home discovery"
+              "claimScope": "Kiro CLI V3 supports JSON and Markdown custom agents in workspace .kiro/agents and global ~/.kiro/agents."
             },
             "scopes": ["user", "project"],
             "mechanisms": []
@@ -12827,7 +12915,7 @@
           "installability": {
             "status": "unsupported",
             "conditions": [
-              "Legacy CLI 2.x agent files remain visible and can be upgraded with /upgrade-agent.",
+              "Workspace agents require trust. Use /upgrade-agent for older configurations.",
               "No industry spec for subagents yet; AXM bridges to the agent's native layout."
             ],
             "limitations": [
@@ -12879,13 +12967,11 @@
               "https://kiro.dev/docs/custom-agents/configuration-reference/"
             ],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://kiro.dev/docs/custom-agents/configuration-reference/"],
-              "conditions": [
-                "V3 requires hook arrays; /upgrade-agent migrates CLI 2.x hook objects."
-              ],
+              "conditions": ["This covers embedded agent hooks, not standalone automation files."],
               "limitations": ["No vendor runtime or AXM writer execution was performed."],
-              "claimScope": "V3 hook array migration from legacy object form"
+              "claimScope": "Kiro CLI V3 uses an array of inline hooks with PascalCase triggers. /upgrade-agent converts legacy event-keyed objects."
             },
             "scopes": ["user", "project"],
             "mechanisms": []
@@ -12894,7 +12980,7 @@
           "installability": {
             "status": "unsupported",
             "conditions": [
-              "V3 requires hook arrays; /upgrade-agent migrates CLI 2.x hook objects.",
+              "This covers embedded agent hooks, not standalone automation files.",
               "Kiro custom agent configuration V3 requires a hooks array. Legacy CLI 2.x hook objects are migrated by /upgrade-agent; AXM has no Kiro hook writer."
             ],
             "limitations": [
@@ -13025,11 +13111,11 @@
             "docs": [],
             "sources": ["https://github.com/shareAI-lab/Kode-CLI"],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://github.com/shareAI-lab/Kode-CLI"],
               "conditions": [],
               "limitations": ["No vendor runtime or AXM writer execution was performed."],
-              "claimScope": "Repository-to-cwd AGENTS.md discovery and AGENTS.override.md precedence"
+              "claimScope": "Kode walks from the Git root to the working directory, selecting AGENTS.override.md ahead of AGENTS.md and at most one file per level."
             },
             "scopes": ["project"],
             "mechanisms": []
@@ -13343,14 +13429,14 @@
             "docs": [],
             "sources": ["https://docs.mcpjam.com/inspector/skills"],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://docs.mcpjam.com/inspector/skills"],
               "conditions": [],
               "limitations": [
                 "No vendor runtime or AXM writer execution was performed.",
                 "Existing local filesystem reader paths were not revalidated by the hosted workflow review."
               ],
-              "claimScope": "Skill use in local Inspector and cloud projects"
+              "claimScope": "MCPJam supports loading skills from directories or upload in the local Inspector and exposes the Skills tab in the hosted app where rolled out."
             },
             "scopes": ["user", "project"],
             "mechanisms": []
@@ -13512,11 +13598,13 @@
             "docs": [],
             "sources": ["https://github.com/XiaomiMiMo/MiMo-Code"],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://github.com/XiaomiMiMo/MiMo-Code"],
               "conditions": [],
-              "limitations": [],
-              "claimScope": "Skill discovery roots and standard SKILL.md format"
+              "limitations": [
+                "Documentation review only; no vendor runtime or AXM writer was exercised."
+              ],
+              "claimScope": "MiMoCode reads named SKILL.md packages from project .mimocode/skills and personal configuration such as ~/.config/mimocode/skills."
             },
             "scopes": ["project", "user"],
             "mechanisms": []
@@ -13543,6 +13631,7 @@
             ],
             "limitations": [
               "No vendor runtime session was executed.",
+              "Documentation review only; no vendor runtime or AXM writer was exercised.",
               "Project-scope skill scaffolding and native reader resolution were exercised in isolated filesystems. This does not execute the vendor agent or establish user-scope runtime discovery.",
               "Configuration output was verified; vendor runtime behavior was not established by that evidence."
             ]
@@ -13560,14 +13649,14 @@
               "https://github.com/XiaomiMiMo/MiMo-Code"
             ],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": [
                 "https://github.com/XiaomiMiMo/MiMo-Code/blob/main/packages/cli/src/config/mcp.ts",
                 "https://github.com/XiaomiMiMo/MiMo-Code"
               ],
               "conditions": [],
-              "limitations": [],
-              "claimScope": "Documented native capability; AXM grammar remains unverified"
+              "limitations": ["No connection, authentication or AXM serialization was tested."],
+              "claimScope": "MiMoCode accepts MCP servers under mcp and distinguishes local/stdio from remote HTTP configuration."
             },
             "scopes": ["project", "user"],
             "mechanisms": []
@@ -13581,6 +13670,7 @@
             ],
             "limitations": [
               "No vendor runtime session was executed.",
+              "No connection, authentication or AXM serialization was tested.",
               "AXM has no verified writer for this native configuration dialect.",
               "No attributable AXM execution verification is recorded."
             ]
@@ -13597,13 +13687,15 @@
               "https://github.com/XiaomiMiMo/MiMo-Code/blob/main/packages/cli/src/config/agent.ts"
             ],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": [
                 "https://github.com/XiaomiMiMo/MiMo-Code/blob/main/packages/cli/src/config/agent.ts"
               ],
               "conditions": [],
-              "limitations": [],
-              "claimScope": "Markdown custom-agent discovery and native frontmatter"
+              "limitations": [
+                "The parser review does not establish every configuration root or discovery priority."
+              ],
+              "claimScope": "MiMoCode scans agent and agents directories for Markdown definitions, parses frontmatter and accepts subagent mode."
             },
             "scopes": ["project", "user"],
             "mechanisms": []
@@ -13630,6 +13722,7 @@
             ],
             "limitations": [
               "No vendor runtime session was executed.",
+              "The parser review does not establish every configuration root or discovery priority.",
               "Project-scope filesystem behavior was exercised without executing the vendor runtime. User-scope behavior is not established by this check.",
               "Configuration output was verified; vendor runtime behavior was not established by that evidence."
             ]
@@ -13738,7 +13831,7 @@
               "https://github.com/MiniMax-AI/minimax-code/blob/main/docs/tui-capabilities.md"
             ],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": [
                 "https://github.com/MiniMax-AI/minimax-code/blob/main/docs/tui-capabilities.md"
               ],
@@ -13747,7 +13840,7 @@
                 "No vendor runtime or AXM writer execution was performed.",
                 "Full Agent Skills conformance and every discovery priority were not assessed."
               ],
-              "claimScope": "Workspace skill roots and directory symlink support"
+              "claimScope": "MiniMax Code supports directory symlinks for workspace .minimax/skills, .agents/skills and .claude/skills roots and individual skill directories."
             },
             "scopes": ["project"],
             "mechanisms": []
@@ -13780,16 +13873,16 @@
               "https://github.com/MiniMax-AI/minimax-code/blob/main/packages/local-runtime-v2/docs/project-mcp.md"
             ],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": [
                 "https://github.com/MiniMax-AI/minimax-code/blob/main/packages/local-runtime-v2/docs/project-mcp.md"
               ],
-              "conditions": [],
+              "conditions": ["Project configurations are subject to local approval."],
               "limitations": [
                 "No vendor runtime or AXM writer execution was performed.",
                 "The user-profile configuration and writer dialect remain unmodeled."
               ],
-              "claimScope": "Project MCP path and transports"
+              "claimScope": "The MiniMax runtime reads .mcp.json from the main session workspace and supports stdio, HTTP, Streamable HTTP and SSE."
             },
             "scopes": ["project"],
             "mechanisms": []
@@ -13800,6 +13893,7 @@
             "conditions": [
               "Capabilities reviewed against public CLI source targeting TUI 0.4.12; matching npm versions do not prove identical source/build provenance.",
               "The desktop app source is outside the public CLI repository; ACP is a CLI protocol surface.",
+              "Project configurations are subject to local approval.",
               "The runtime reads .mcp.json only from the session main workspace. It supports stdio, HTTP and SSE; no ancestor or additional-directory search is performed."
             ],
             "limitations": [
@@ -13819,19 +13913,21 @@
             "notes": "The CLI runtime provides native subagent tools. A portable custom-subagent directory was not established.",
             "docs": [],
             "sources": [
-              "https://github.com/MiniMax-AI/minimax-code/blob/main/docs/tui-capabilities.md"
+              "https://github.com/MiniMax-AI/minimax-code/blob/main/docs/tui-capabilities.md",
+              "https://github.com/MiniMax-AI/minimax-code"
             ],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": [
-                "https://github.com/MiniMax-AI/minimax-code/blob/main/docs/tui-capabilities.md"
+                "https://github.com/MiniMax-AI/minimax-code/blob/main/docs/tui-capabilities.md",
+                "https://github.com/MiniMax-AI/minimax-code"
               ],
               "conditions": [],
               "limitations": [
                 "No vendor runtime or AXM writer execution was performed.",
                 "No automatically discoverable custom-subagent directory or configuration scope was established."
               ],
-              "claimScope": "The CLI runtime provides native subagent tools. A portable custom-subagent directory was not established."
+              "claimScope": "MiniMax Code delegates to built-in, custom or plugin-defined subagents. Read-only subagents such as Explore can call tools directly."
             },
             "scopes": [],
             "mechanisms": []
@@ -13862,14 +13958,14 @@
             "docs": [],
             "sources": ["https://github.com/MiniMax-AI/minimax-code"],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://github.com/MiniMax-AI/minimax-code"],
               "conditions": [],
               "limitations": [
                 "No vendor runtime or AXM writer execution was performed.",
                 "Nested instruction traversal and personal instruction locations were not established."
               ],
-              "claimScope": "mcode init creates or updates AGENTS.md project guidance."
+              "claimScope": "The mcode init . command analyzes the project and generates guidance in AGENTS.md."
             },
             "scopes": ["project"],
             "mechanisms": []
@@ -13899,14 +13995,14 @@
             "docs": [],
             "sources": ["https://github.com/MiniMax-AI/minimax-code/blob/main/docs/hooks.md"],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://github.com/MiniMax-AI/minimax-code/blob/main/docs/hooks.md"],
               "conditions": [],
               "limitations": [
                 "No vendor runtime or AXM writer execution was performed.",
                 "Event serialization and AXM writing remain unmodeled."
               ],
-              "claimScope": "MiniMax-format plugins register hook documents through their manifest hooks array; synchronous command hooks can return TUI systemMessage notices."
+              "claimScope": "A MiniMax plugin manifest lists hook files in its hooks array. A synchronous command can emit a systemMessage notice without adding it to model context."
             },
             "scopes": [],
             "mechanisms": []
@@ -14017,15 +14113,15 @@
             "status": "native",
             "availability": { "via": "native" },
             "vendorStatus": { "state": "active" },
-            "notes": "Custom definitions are TOML files under project or home .vibe/agents. agent_type is required; subagent definitions are invoked by task delegation, not --agent.",
+            "notes": "Custom definitions are TOML files under project or home .vibe/agents. The default agent type is user-facing; subagents are invoked by delegation, not --agent.",
             "docs": [],
             "sources": ["https://docs.mistral.ai/vibe/code/cli/agents"],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://docs.mistral.ai/vibe/code/cli/agents"],
               "conditions": [],
               "limitations": ["No vendor runtime or AXM writer execution was performed."],
-              "claimScope": "Project and home .vibe/agents TOML with agent_type agent or subagent"
+              "claimScope": "Mistral Vibe loads TOML from project and home .vibe/agents. The default agent_type is agent; subagent is delegation-only."
             },
             "scopes": ["user", "project"],
             "mechanisms": []
@@ -14034,7 +14130,7 @@
           "installability": {
             "status": "conditional",
             "conditions": [
-              "Custom definitions are TOML files under project or home .vibe/agents. agent_type is required; subagent definitions are invoked by task delegation, not --agent."
+              "Custom definitions are TOML files under project or home .vibe/agents. The default agent type is user-facing; subagents are invoked by delegation, not --agent."
             ],
             "limitations": [
               "Documentation and public source review only; no vendor runtime execution or AXM configuration verification.",
@@ -14419,13 +14515,19 @@
             "vendorStatus": { "state": "active" },
             "notes": null,
             "docs": [],
-            "sources": ["https://dev.meta.ai/docs/muse-code/extending"],
+            "sources": [
+              "https://dev.meta.ai/docs/muse-code/extending",
+              "https://dev.meta.ai/docs/muse-code/configuration"
+            ],
             "review": {
-              "reviewedAt": "2026-10-01",
-              "sources": ["https://dev.meta.ai/docs/muse-code/extending"],
+              "reviewedAt": "2027-01-01",
+              "sources": [
+                "https://dev.meta.ai/docs/muse-code/extending",
+                "https://dev.meta.ai/docs/muse-code/configuration"
+              ],
               "conditions": ["Project skills require a trusted workspace."],
-              "limitations": [],
-              "claimScope": "Skill discovery roots and standard SKILL.md format"
+              "limitations": ["Discovery only; project trust enforcement was not exercised."],
+              "claimScope": "Muse Code discovers project .agents/skills/<skill-id>/SKILL.md and personal skills under $XDG_CONFIG_HOME/muse/skills and ~/.agents/skills."
             },
             "scopes": ["project", "user"],
             "mechanisms": []
@@ -14449,6 +14551,7 @@
             "conditions": ["Project skills require a trusted workspace."],
             "limitations": [
               "No vendor runtime session was executed.",
+              "Discovery only; project trust enforcement was not exercised.",
               "Project-scope skill scaffolding and native reader resolution were exercised in isolated filesystems. This does not execute the vendor agent or establish user-scope runtime discovery.",
               "Configuration output was verified; vendor runtime behavior was not established by that evidence."
             ]
@@ -14463,11 +14566,11 @@
             "docs": [],
             "sources": ["https://dev.meta.ai/docs/muse-code/extending"],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://dev.meta.ai/docs/muse-code/extending"],
               "conditions": [],
-              "limitations": [],
-              "claimScope": "Documented native capability; AXM grammar remains unverified"
+              "limitations": ["Startup failures and AXM serialization were not tested."],
+              "claimScope": "Muse Code settings declare MCP servers under mcp_servers with stdio or streamable_http transport."
             },
             "scopes": ["user"],
             "mechanisms": []
@@ -14480,6 +14583,7 @@
             ],
             "limitations": [
               "No vendor runtime session was executed.",
+              "Startup failures and AXM serialization were not tested.",
               "AXM has no verified writer for this native configuration dialect.",
               "No attributable AXM execution verification is recorded."
             ]
@@ -14520,13 +14624,15 @@
             "docs": [],
             "sources": ["https://dev.meta.ai/docs/muse-code/configuration"],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://dev.meta.ai/docs/muse-code/configuration"],
               "conditions": [
                 "Project instructions require a trusted workspace; at each level the first supported instruction filename wins."
               ],
-              "limitations": [],
-              "claimScope": "Instruction discovery and precedence"
+              "limitations": [
+                "Documentation review only; no vendor runtime or AXM writer was exercised."
+              ],
+              "claimScope": "Muse Code checks AGENTS.md before CLAUDE.md, .agents/AGENTS.md and .claude/CLAUDE.md at each directory level."
             },
             "scopes": ["project"],
             "mechanisms": []
@@ -14551,6 +14657,7 @@
             ],
             "limitations": [
               "No vendor runtime session was executed.",
+              "Documentation review only; no vendor runtime or AXM writer was exercised.",
               "Project-scope filesystem behavior was exercised without executing the vendor runtime. User-scope behavior is not established by this check.",
               "Configuration output was verified; vendor runtime behavior was not established by that evidence."
             ]
@@ -14565,11 +14672,11 @@
             "docs": [],
             "sources": ["https://dev.meta.ai/docs/muse-code/extending"],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://dev.meta.ai/docs/muse-code/extending"],
               "conditions": [],
-              "limitations": [],
-              "claimScope": "Documented native capability; AXM grammar remains unverified"
+              "limitations": ["Event payloads and enforcement were not exercised."],
+              "claimScope": "Muse Code runs lifecycle shell commands from project .muse/hooks.json, user settings and managed policy. Project hooks require folder trust."
             },
             "scopes": ["project", "user"],
             "mechanisms": []
@@ -14582,6 +14689,7 @@
             ],
             "limitations": [
               "No vendor runtime session was executed.",
+              "Event payloads and enforcement were not exercised.",
               "AXM has no verified writer for this native configuration dialect.",
               "No attributable AXM execution verification is recorded."
             ]
@@ -14636,18 +14744,18 @@
             "docs": [],
             "sources": [
               "https://mux.coder.com/agents/agent-skills",
-              "https://xum.coder.com/agents/agent-skills",
-              "https://xum.coder.com/reference/mux-compatibility"
+              "https://xum.cdr.dev/agents/agent-skills",
+              "https://xum.cdr.dev/reference/mux-compatibility"
             ],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": [
-                "https://xum.coder.com/agents/agent-skills",
-                "https://xum.coder.com/reference/mux-compatibility"
+                "https://xum.cdr.dev/agents/agent-skills",
+                "https://xum.cdr.dev/reference/mux-compatibility"
               ],
               "conditions": [],
               "limitations": ["No vendor runtime or AXM writer execution was performed."],
-              "claimScope": "Canonical Xum skill roots and documented legacy readers"
+              "claimScope": "Xum reads SKILL.md packages under project and user .xum/skills and .agents/skills. Project .mux metadata is a fallback when canonical metadata is absent."
             },
             "scopes": ["user", "project"],
             "mechanisms": []
@@ -14677,17 +14785,17 @@
             "docs": [],
             "sources": [
               "https://xum.coder.com/config/mcp-servers",
-              "https://xum.coder.com/reference/mux-compatibility"
+              "https://xum.cdr.dev/reference/mux-compatibility"
             ],
             "review": {
-              "reviewedAt": "2026-10-01",
-              "sources": ["https://xum.coder.com/reference/mux-compatibility"],
+              "reviewedAt": "2027-01-01",
+              "sources": ["https://xum.cdr.dev/reference/mux-compatibility"],
               "conditions": [],
               "limitations": [
                 "No vendor runtime or AXM writer execution was performed.",
                 "Existing detailed protocol and hook behavior were not revalidated."
               ],
-              "claimScope": "Canonical directory and environment naming after the rename"
+              "claimScope": "Xum writes project MCP overrides under .xum and falls back to .mux when canonical metadata is absent. XUM_* names replace MUX_* names."
             },
             "scopes": ["user", "project"],
             "mechanisms": []
@@ -14717,17 +14825,17 @@
             "docs": [],
             "sources": [
               "https://mux.coder.com/agents",
-              "https://xum.coder.com/reference/mux-compatibility"
+              "https://xum.cdr.dev/reference/mux-compatibility"
             ],
             "review": {
-              "reviewedAt": "2026-10-01",
-              "sources": ["https://xum.coder.com/reference/mux-compatibility"],
+              "reviewedAt": "2027-01-01",
+              "sources": ["https://xum.cdr.dev/reference/mux-compatibility"],
               "conditions": [],
               "limitations": [
                 "No vendor runtime or AXM writer execution was performed.",
                 "Agent frontmatter and delegation semantics were not revalidated."
               ],
-              "claimScope": "Canonical project agent directory after the rename"
+              "claimScope": "Xum uses .xum for project agent definitions and reads legacy .mux metadata only if the corresponding canonical location is absent."
             },
             "scopes": ["user", "project"],
             "mechanisms": []
@@ -14785,17 +14893,17 @@
             "sources": [
               "https://xum.coder.com/hooks/tools.md",
               "https://xum.coder.com/hooks/init.md",
-              "https://xum.coder.com/reference/mux-compatibility"
+              "https://xum.cdr.dev/reference/mux-compatibility"
             ],
             "review": {
-              "reviewedAt": "2026-10-01",
-              "sources": ["https://xum.coder.com/reference/mux-compatibility"],
+              "reviewedAt": "2027-01-01",
+              "sources": ["https://xum.cdr.dev/reference/mux-compatibility"],
               "conditions": [],
               "limitations": [
                 "No vendor runtime or AXM writer execution was performed.",
                 "Existing detailed protocol and hook behavior were not revalidated."
               ],
-              "claimScope": "Canonical directory and environment naming after the rename"
+              "claimScope": "Xum stores project hooks under .xum with .mux fallback, preferring XUM_* environment names while accepting MUX_* aliases."
             },
             "scopes": ["user", "project"],
             "mechanisms": []
@@ -14864,11 +14972,11 @@
             "docs": [],
             "sources": ["https://github.com/neovateai/neovate-code/blob/master/src/skill.ts"],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://github.com/neovateai/neovate-code/blob/master/src/skill.ts"],
               "conditions": [],
               "limitations": ["No vendor runtime or AXM writer execution was performed."],
-              "claimScope": "Native and Claude-compatible skill discovery"
+              "claimScope": "Neovate scans skills under global and project configuration directories and also checks sibling .claude/skills directories."
             },
             "scopes": ["user", "project"],
             "mechanisms": []
@@ -15246,13 +15354,13 @@
               "https://github.com/openclaw/openclaw/blob/main/docs/tools/skills.md"
             ],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://docs.openclaw.ai/tools/skills"],
               "conditions": [
                 "Project locations refer to the configured agent workspace, which need not be the current repository."
               ],
               "limitations": ["No vendor runtime or AXM writer execution was performed."],
-              "claimScope": "Workspace, state-owned and personal skill discovery"
+              "claimScope": "OpenClaw prioritizes workspace skills, then workspace .agents/skills, personal ~/.agents/skills and state-directory skills."
             },
             "scopes": ["user", "project"],
             "mechanisms": []
@@ -15282,14 +15390,14 @@
             "docs": [],
             "sources": ["https://docs.openclaw.ai/tools/mcp"],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://docs.openclaw.ai/tools/mcp"],
               "conditions": [],
               "limitations": [
                 "No vendor runtime or AXM writer execution was performed.",
                 "Exact entry grammar, secret handling and vendor runtime connectivity were not verified."
               ],
-              "claimScope": "Native MCP client, transports and configuration key"
+              "claimScope": "OpenClaw stores MCP definitions under mcp.servers and supports Streamable HTTP, SSE and stdio. Tool policy still applies."
             },
             "scopes": ["user"],
             "mechanisms": []
@@ -15313,18 +15421,24 @@
             "status": "native",
             "availability": { "via": "native" },
             "vendorStatus": { "state": "active" },
-            "notes": "Native sessions_spawn starts isolated background subagent runs with per-agent configuration and lifecycle tracking.",
+            "notes": "sessions_spawn starts a subagent run. Request isolated context explicitly when the child must start clean.",
             "docs": [],
-            "sources": ["https://docs.openclaw.ai/tools/subagents"],
+            "sources": [
+              "https://docs.openclaw.ai/tools/subagents",
+              "https://docs.openclaw.ai/tools/subagents/tool-reference"
+            ],
             "review": {
-              "reviewedAt": "2026-10-01",
-              "sources": ["https://docs.openclaw.ai/tools/subagents"],
+              "reviewedAt": "2027-01-01",
+              "sources": [
+                "https://docs.openclaw.ai/tools/subagents",
+                "https://docs.openclaw.ai/tools/subagents/tool-reference"
+              ],
               "conditions": [],
               "limitations": [
                 "No vendor runtime or AXM writer execution was performed.",
                 "No automatically discoverable custom-subagent directory or configuration scope was established."
               ],
-              "claimScope": "Native sessions_spawn starts isolated background subagent runs with per-agent configuration and lifecycle tracking."
+              "claimScope": "OpenClaw sessions_spawn starts a subagent subject to concurrency limits. Thread-bound spawns default to fork unless configured otherwise; isolated starts clean."
             },
             "scopes": [],
             "mechanisms": []
@@ -15333,7 +15447,7 @@
           "installability": {
             "status": "unsupported",
             "conditions": [
-              "Native sessions_spawn starts isolated background subagent runs with per-agent configuration and lifecycle tracking."
+              "sessions_spawn starts a subagent run. Request isolated context explicitly when the child must start clean."
             ],
             "limitations": [
               "Documentation and public source review only; no vendor runtime execution or AXM configuration verification.",
@@ -15352,11 +15466,11 @@
             "docs": [],
             "sources": ["https://docs.openclaw.ai/concepts/agent-workspace"],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://docs.openclaw.ai/concepts/agent-workspace"],
               "conditions": [],
               "limitations": ["No vendor runtime or AXM writer execution was performed."],
-              "claimScope": "The configured agent workspace AGENTS.md is loaded at session start. Workspace location is explicit agent configuration and is not necessarily the current repository."
+              "claimScope": "OpenClaw loads operating instructions from AGENTS.md in the configured agent workspace at session start, not necessarily from the current repository."
             },
             "scopes": ["project"],
             "mechanisms": []
@@ -15384,14 +15498,14 @@
             "docs": [],
             "sources": ["https://docs.openclaw.ai/automation/hooks"],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://docs.openclaw.ai/automation/hooks"],
               "conditions": [],
               "limitations": [
                 "No vendor runtime or AXM writer execution was performed.",
                 "Event serialization and AXM writing remain unmodeled."
               ],
-              "claimScope": "Internal hooks use HOOK.md and a handler module; typed plugin hooks use api.on. Workspace hooks require explicit opt-in; HTTP ingress hooks are a separate feature."
+              "claimScope": "OpenClaw distinguishes internal HOOK.md handlers from api.on plugin hooks and HTTP webhooks. Workspace hooks require explicit opt-in."
             },
             "scopes": [],
             "mechanisms": []
@@ -15453,11 +15567,11 @@
               "https://github.com/anomalyco/opencode/blob/dev/packages/core/src/global.ts"
             ],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://opencode.ai/docs/skills/"],
               "conditions": [],
               "limitations": ["No vendor runtime or AXM writer execution was performed."],
-              "claimScope": "Canonical and compatible project/home skills"
+              "claimScope": "OpenCode reads SKILL.md packages from project .opencode/skills and global ~/.config/opencode/skills, plus Claude and .agents compatibility roots in both scopes."
             },
             "scopes": ["user", "project"],
             "mechanisms": []
@@ -15632,11 +15746,11 @@
             "docs": [],
             "sources": ["https://docs.openhands.dev/overview/skills"],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://docs.openhands.dev/overview/skills"],
               "conditions": [],
               "limitations": ["No vendor runtime or AXM writer execution was performed."],
-              "claimScope": "Canonical .agents/skills and legacy .openhands skill roots"
+              "claimScope": "OpenHands recommends .agents/skills/<name>/SKILL.md and continues to support legacy .openhands/skills and .openhands/microagents directories."
             },
             "scopes": ["user", "project"],
             "mechanisms": []
@@ -16195,11 +16309,11 @@
             "docs": [],
             "sources": ["https://docs.getpochi.com/skills/"],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://docs.getpochi.com/skills/"],
               "conditions": [],
               "limitations": ["No vendor runtime or AXM writer execution was performed."],
-              "claimScope": "Project Pochi and shared skill roots and invocation controls"
+              "claimScope": "Pochi supports project .pochi/skills and shared .agents/skills. disable-model-invocation and user-invocable independently control model and slash-command access."
             },
             "scopes": ["user", "project"],
             "mechanisms": []
@@ -16252,11 +16366,11 @@
             "docs": [],
             "sources": ["https://docs.getpochi.com/custom-agent/"],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://docs.getpochi.com/custom-agent/"],
               "conditions": [],
               "limitations": ["No vendor runtime or AXM writer execution was performed."],
-              "claimScope": "Custom agents are Markdown files in project or home .pochi/agents with YAML frontmatter. Description is required; name defaults to the filename."
+              "claimScope": "Pochi reads Markdown definitions in project and home .pochi/agents. A description is required and the name defaults to the filename without its extension."
             },
             "scopes": ["user", "project"],
             "mechanisms": []
@@ -16370,14 +16484,14 @@
               "https://docs.qoder.com/cli/Skills"
             ],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://docs.qoder.com/cli/Skills"],
               "conditions": [],
               "limitations": [
                 "No vendor runtime or AXM writer execution was performed.",
                 "Other capability contracts were not revalidated."
               ],
-              "claimScope": "CLI project/user skill discovery and /skills reload"
+              "claimScope": "Qoder CLI discovers SKILL.md packages under project and personal .qoder/skills. Use /skills reload to refresh an active session."
             },
             "scopes": ["user", "project"],
             "mechanisms": []
@@ -17443,11 +17557,11 @@
             "docs": [],
             "sources": ["https://qwenlm.github.io/qwen-code-docs/en/users/features/skills/"],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://qwenlm.github.io/qwen-code-docs/en/users/features/skills/"],
-              "conditions": ["Bare mode disables discovery watchers."],
+              "conditions": ["Bare mode skips skill discovery and watchers."],
               "limitations": ["No vendor runtime or AXM writer execution was performed."],
-              "claimScope": "Project and user roots, /learn and AutoSkill scopes"
+              "claimScope": "Qwen Code reads personal ~/.qwen/skills. /learn creates project skills under .qwen/skills; Auto Skill maintenance targets generated project skills, not personal skills."
             },
             "scopes": ["user", "project"],
             "mechanisms": []
@@ -17455,7 +17569,7 @@
           "axm": { "status": "supported", "verification": null },
           "installability": {
             "status": "conditional",
-            "conditions": ["Bare mode disables discovery watchers."],
+            "conditions": ["Bare mode skips skill discovery and watchers."],
             "limitations": [
               "Documentation and public source review only; no vendor runtime execution or AXM configuration verification.",
               "Capability mechanics not revalidated in this review: mcp-server, subagent, hook, instructions, permissions.",
@@ -18364,11 +18478,11 @@
               "https://docs.replit.com/features/agent/skills"
             ],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://docs.replit.com/features/agent/skills"],
               "conditions": ["Workspace skills are configured centrally in Workspace Settings."],
               "limitations": ["No vendor runtime or AXM writer execution was performed."],
-              "claimScope": "Project .agents/skills and workspace-managed skills"
+              "claimScope": "Replit projects version SKILL.md folders under .agents/skills. Workspace-level skills are separately managed for workspace members."
             },
             "scopes": ["project"],
             "mechanisms": []
@@ -18798,11 +18912,11 @@
             "docs": [],
             "sources": ["https://support.atlassian.com/rovo/docs/use-subagents-in-rovo-dev-cli/"],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://support.atlassian.com/rovo/docs/use-subagents-in-rovo-dev-cli/"],
               "conditions": [],
               "limitations": ["No vendor runtime or AXM writer execution was performed."],
-              "claimScope": "Project and home .rovodev/subagents Markdown files"
+              "claimScope": "Rovo Dev CLI supports Markdown subagents under ~/.rovodev/subagents for all projects and .rovodev/subagents for one project."
             },
             "scopes": ["user", "project"],
             "mechanisms": []
@@ -18917,13 +19031,13 @@
               "https://docs.tabnine.com/main/getting-started/tabnine-cli/features/agent-skills"
             ],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": [
                 "https://docs.tabnine.com/main/getting-started/tabnine-cli/features/agent-skills"
               ],
               "conditions": [],
               "limitations": ["No vendor runtime or AXM writer execution was performed."],
-              "claimScope": "Native and universal roots in both scopes; workspace alias has highest priority"
+              "claimScope": "Tabnine CLI discovers .tabnine/agent/skills and .agents/skills in user and workspace scopes. The workspace .agents alias has highest priority."
             },
             "scopes": ["user", "project"],
             "mechanisms": []
@@ -20514,7 +20628,7 @@
             "docs": [],
             "sources": ["https://zed.dev/docs/ai/skills"],
             "review": {
-              "reviewedAt": "2026-10-01",
+              "reviewedAt": "2027-01-01",
               "sources": ["https://zed.dev/docs/ai/skills"],
               "conditions": [
                 "Project skills require a trusted worktree.",
@@ -20524,7 +20638,7 @@
                 "No vendor runtime or AXM writer execution was performed.",
                 "Only direct child skill folders are discovered."
               ],
-              "claimScope": "Built-in Zed Agent skill roots and trust boundary"
+              "claimScope": "Zed Agent reads direct child skill folders from ~/.agents/skills and trusted project .agents/skills, not nested collections."
             },
             "scopes": ["user", "project"],
             "mechanisms": []
@@ -20692,11 +20806,17 @@
               "https://docs.zencoder.ai/features/skills"
             ],
             "review": {
-              "reviewedAt": "2026-10-01",
-              "sources": ["https://docs.zencoder.ai/features/skills"],
+              "reviewedAt": "2027-01-01",
+              "sources": [
+                "https://docs.zencoder.ai/features/skills",
+                "https://docs.zencoder.ai/llms-full.txt"
+              ],
               "conditions": [],
-              "limitations": ["No vendor runtime or AXM writer execution was performed."],
-              "claimScope": "Canonical shared skill roots and deprecated vendor directory"
+              "limitations": [
+                "No vendor runtime or AXM writer execution was performed.",
+                "Reviewed the Skills section of the vendor documentation export; the individual page denied direct access."
+              ],
+              "claimScope": "Zencoder IDE Agents automatically select SKILL.md packages in project and personal .agents/skills and project .claude/skills. The legacy .zencoder/skills path is deprecated but still read."
             },
             "scopes": ["user", "project"],
             "mechanisms": []
@@ -20711,6 +20831,7 @@
               "Documentation and public source review only; no vendor runtime execution or AXM configuration verification.",
               "Capability mechanics not revalidated in this review: mcp-server, subagent, hook, instructions, permissions.",
               "No vendor runtime or AXM writer execution was performed.",
+              "Reviewed the Skills section of the vendor documentation export; the individual page denied direct access.",
               "No attributable AXM execution verification is recorded."
             ]
           }
@@ -20864,13 +20985,22 @@
             "vendorStatus": { "state": "active" },
             "notes": "Skills are discovered from project and user .agents/skills and project .claude/skills. Legacy .zencoder/skills remains readable but is deprecated; the agent selects skills automatically.",
             "docs": [],
-            "sources": ["https://docs.zencoder.ai/features/skills"],
+            "sources": [
+              "https://docs.zencoder.ai/features/skills",
+              "https://docs.zencoder.ai/llms-full.txt"
+            ],
             "review": {
-              "reviewedAt": "2026-10-01",
-              "sources": ["https://docs.zencoder.ai/features/skills"],
+              "reviewedAt": "2027-01-01",
+              "sources": [
+                "https://docs.zencoder.ai/features/skills",
+                "https://docs.zencoder.ai/llms-full.txt"
+              ],
               "conditions": [],
-              "limitations": ["No vendor runtime or AXM writer execution was performed."],
-              "claimScope": "Canonical shared skill roots and deprecated vendor directory"
+              "limitations": [
+                "No vendor runtime or AXM writer execution was performed.",
+                "Reviewed the Skills section of the vendor documentation export; the individual page denied direct access."
+              ],
+              "claimScope": "Zenflow shares Zencoder skill discovery: project and home .agents/skills, project .claude/skills and the deprecated but readable .zencoder/skills directory."
             },
             "scopes": ["user", "project"],
             "mechanisms": []
@@ -20885,6 +21015,7 @@
               "Documentation and public source review only; no vendor runtime execution or AXM configuration verification.",
               "Capability mechanics not revalidated in this review: hook, instructions.",
               "No vendor runtime or AXM writer execution was performed.",
+              "Reviewed the Skills section of the vendor documentation export; the individual page denied direct access.",
               "No attributable AXM execution verification is recorded."
             ]
           }
@@ -20896,16 +21027,23 @@
             "vendorStatus": { "state": "active" },
             "notes": "Zenflow supports custom MCP integrations. The reviewed overview does not establish transport or filesystem configuration mechanics.",
             "docs": [],
-            "sources": ["https://docs.zencoder.ai/zenflow/integrations"],
+            "sources": [
+              "https://docs.zencoder.ai/zenflow/integrations",
+              "https://docs.zencoder.ai/llms-full.txt"
+            ],
             "review": {
-              "reviewedAt": "2026-10-01",
-              "sources": ["https://docs.zencoder.ai/zenflow/integrations"],
+              "reviewedAt": "2027-01-01",
+              "sources": [
+                "https://docs.zencoder.ai/zenflow/integrations",
+                "https://docs.zencoder.ai/llms-full.txt"
+              ],
               "conditions": [],
               "limitations": [
                 "No vendor runtime or AXM writer execution was performed.",
-                "Transport, scope and client configuration details remain unmodeled."
+                "Transport, scope and client configuration details remain unmodeled.",
+                "Reviewed Integrations Overview in the vendor documentation export."
               ],
-              "claimScope": "Native MCP availability"
+              "claimScope": "Zenflow supports custom MCP servers to connect agents to internal tools, databases and APIs."
             },
             "scopes": [],
             "mechanisms": []
@@ -20921,6 +21059,7 @@
               "Capability mechanics not revalidated in this review: hook, instructions.",
               "No vendor runtime or AXM writer execution was performed.",
               "Transport, scope and client configuration details remain unmodeled.",
+              "Reviewed Integrations Overview in the vendor documentation export.",
               "AXM has not implemented a managed installation target for the documented native surface.",
               "No attributable AXM execution verification is recorded."
             ]
@@ -20933,16 +21072,23 @@
             "vendorStatus": { "state": "active" },
             "notes": "ZenCLI can invoke subprocess subagents with distinct contexts, models, tools and runtimes. Presets and pipelines configure orchestration without a portable agent directory.",
             "docs": [],
-            "sources": ["https://docs.zencoder.ai/zenflow/subagents"],
+            "sources": [
+              "https://docs.zencoder.ai/zenflow/subagents",
+              "https://docs.zencoder.ai/llms-full.txt"
+            ],
             "review": {
-              "reviewedAt": "2026-10-01",
-              "sources": ["https://docs.zencoder.ai/zenflow/subagents"],
+              "reviewedAt": "2027-01-01",
+              "sources": [
+                "https://docs.zencoder.ai/zenflow/subagents",
+                "https://docs.zencoder.ai/llms-full.txt"
+              ],
               "conditions": [],
               "limitations": [
                 "No vendor runtime or AXM writer execution was performed.",
-                "No automatically discoverable custom-subagent directory or configuration scope was established."
+                "No automatically discoverable custom-subagent directory or configuration scope was established.",
+                "Reviewed SubAgents and Subagent Pipelines in the vendor documentation export."
               ],
-              "claimScope": "ZenCLI can invoke subprocess subagents with distinct contexts, models, tools and runtimes. Presets and pipelines configure orchestration without a portable agent directory."
+              "claimScope": "ZenCLI can delegate to subprocesses with separate contexts, models, tools and CLIs, including through subagent pipelines."
             },
             "scopes": [],
             "mechanisms": []
@@ -20958,6 +21104,7 @@
               "Capability mechanics not revalidated in this review: hook, instructions.",
               "No vendor runtime or AXM writer execution was performed.",
               "No automatically discoverable custom-subagent directory or configuration scope was established.",
+              "Reviewed SubAgents and Subagent Pipelines in the vendor documentation export.",
               "AXM has not implemented a managed installation target for the documented native surface.",
               "No attributable AXM execution verification is recorded."
             ]

@@ -38,6 +38,7 @@ export const codebuddyAgent = {
         sources: [
           "https://www.codebuddy.ai/docs/ide/Introduction",
           "https://www.codebuddy.ai/docs/cli/skills",
+          "https://www.codebuddy.cn/docs/cli/skills",
         ],
         scopes: ["user", "project"],
         standardsCompliance: "full",
@@ -56,16 +57,17 @@ export const codebuddyAgent = {
         ],
 
         review: {
-          reviewedAt: "2026-10-01",
-          sources: ["https://www.codebuddy.ai/docs/cli/skills"],
+          reviewedAt: "2027-01-01",
+          sources: ["https://www.codebuddy.cn/docs/cli/skills"],
           conditions: [
-            "Frontmatter hooks require fork context and the untrusted-hook opt-in unless built in.",
+            "Forked skills require allowUntrustedFrontmatterHooks for these hooks unless bundled with the product.",
           ],
           limitations: [
             "No vendor runtime or AXM writer execution was performed.",
             "Reader paths were not independently rechecked in this review.",
           ],
-          claimScope: "Invocation controls and fork-only skill frontmatter hooks",
+          claimScope:
+            "CodeBuddy registers SKILL.md frontmatter hooks for forked subagents, not inline skills, and removes them when the fork ends.",
         },
       },
       axm: {

@@ -119,11 +119,12 @@ export const augmentAgent = {
         ],
 
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: ["https://docs.augmentcode.com/cli/skills"],
           conditions: [],
           limitations: ["No vendor runtime or AXM writer execution was performed."],
-          claimScope: "Auggie CLI skill roots and precedence",
+          claimScope:
+            "Auggie reads SKILL.md directories under .augment/skills, .claude/skills and .agents/skills in user and workspace scopes, prioritizing ~/.augment/skills.",
         },
       },
       axm: {
@@ -255,11 +256,12 @@ export const augmentAgent = {
         ],
 
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: ["https://docs.augmentcode.com/cli/subagents"],
           conditions: ["Custom subagents documented here are CLI-only."],
           limitations: ["No vendor runtime or AXM writer execution was performed."],
-          claimScope: "CLI custom agent Markdown files and scopes",
+          claimScope:
+            "Auggie CLI reads Markdown subagents with YAML frontmatter from project .augment/agents and user ~/.augment/agents.",
         },
       },
       axm: {

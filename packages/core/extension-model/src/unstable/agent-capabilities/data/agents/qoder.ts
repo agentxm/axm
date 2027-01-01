@@ -54,14 +54,15 @@ export const qoderAgent = {
         ],
 
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: ["https://docs.qoder.com/cli/Skills"],
           conditions: [],
           limitations: [
             "No vendor runtime or AXM writer execution was performed.",
             "Other capability contracts were not revalidated.",
           ],
-          claimScope: "CLI project/user skill discovery and /skills reload",
+          claimScope:
+            "Qoder CLI discovers SKILL.md packages under project and personal .qoder/skills. Use /skills reload to refresh an active session.",
         },
       },
       axm: {

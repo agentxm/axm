@@ -112,11 +112,12 @@ export const rovodevAgent = {
         ],
 
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: ["https://support.atlassian.com/rovo/docs/use-subagents-in-rovo-dev-cli/"],
           conditions: [],
           limitations: ["No vendor runtime or AXM writer execution was performed."],
-          claimScope: "Project and home .rovodev/subagents Markdown files",
+          claimScope:
+            "Rovo Dev CLI supports Markdown subagents under ~/.rovodev/subagents for all projects and .rovodev/subagents for one project.",
         },
       },
       axm: {

@@ -122,12 +122,12 @@ export const ampAgent = {
         ],
 
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: ["https://ampcode.com/docs/customize/skills"],
           conditions: [],
           limitations: ["No vendor runtime or AXM writer execution was performed."],
           claimScope:
-            "Documented skill roots, compatibility discovery and optional hosted skill repositories",
+            "Amp resolves duplicate skill names by first match, checking personal configuration before project .agents/skills and Claude-compatible paths. Skill repositories use immediate child directories.",
         },
       },
       axm: {
@@ -291,14 +291,15 @@ export const ampAgent = {
       importSyntax: "at-path",
 
       review: {
-        reviewedAt: "2026-10-01",
+        reviewedAt: "2027-01-01",
         sources: ["https://ampcode.com/docs/customize/agents-md"],
         conditions: [],
         limitations: [
           "No vendor runtime or AXM writer execution was performed.",
           "Hosted workspace guidance does not apply to every custom or built-in subagent.",
         ],
-        claimScope: "AGENTS.md search and personal/workspace guidance",
+        claimScope:
+          "Amp reads AGENTS.md in the working directory, ancestors and subtrees, plus personal guidance in ~/.config/amp/AGENTS.md and ~/.config/AGENTS.md.",
       },
     },
     axm: {

@@ -219,11 +219,14 @@ export const kiloAgent = {
         ],
 
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: ["https://kilo.ai/docs/customize/custom-subagents"],
-          conditions: [],
+          conditions: [
+            "An external symlink target for the project directory requires explicit allowance.",
+          ],
           limitations: ["No vendor runtime or AXM writer execution was performed."],
-          claimScope: "CLI project .kilo/agents and user ~/.config/kilo/agents Markdown files",
+          claimScope:
+            "Kilo names Markdown subagents from filenames in project .kilo/agents and global ~/.config/kilo/agents.",
         },
       },
       axm: {

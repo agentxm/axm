@@ -67,13 +67,20 @@ export const museCodeAgent = {
         },
         notes: null,
         docs: [],
-        sources: ["https://dev.meta.ai/docs/muse-code/extending"],
+        sources: [
+          "https://dev.meta.ai/docs/muse-code/extending",
+          "https://dev.meta.ai/docs/muse-code/configuration",
+        ],
         review: {
-          reviewedAt: "2026-10-01",
-          sources: ["https://dev.meta.ai/docs/muse-code/extending"],
-          claimScope: "Skill discovery roots and standard SKILL.md format",
+          reviewedAt: "2027-01-01",
+          sources: [
+            "https://dev.meta.ai/docs/muse-code/extending",
+            "https://dev.meta.ai/docs/muse-code/configuration",
+          ],
+          claimScope:
+            "Muse Code discovers project .agents/skills/<skill-id>/SKILL.md and personal skills under $XDG_CONFIG_HOME/muse/skills and ~/.agents/skills.",
           conditions: ["Project skills require a trusted workspace."],
-          limitations: [],
+          limitations: ["Discovery only; project trust enforcement was not exercised."],
         },
         scopes: ["project", "user"],
         standardsCompliance: "full",
@@ -138,11 +145,12 @@ export const museCodeAgent = {
         docs: [],
         sources: ["https://dev.meta.ai/docs/muse-code/extending"],
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: ["https://dev.meta.ai/docs/muse-code/extending"],
-          claimScope: "Documented native capability; AXM grammar remains unverified",
+          claimScope:
+            "Muse Code settings declare MCP servers under mcp_servers with stdio or streamable_http transport.",
           conditions: [],
-          limitations: [],
+          limitations: ["Startup failures and AXM serialization were not tested."],
         },
         scopes: ["user"],
         modeling: "native-unmodeled",
@@ -186,11 +194,12 @@ export const museCodeAgent = {
         docs: [],
         sources: ["https://dev.meta.ai/docs/muse-code/extending"],
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: ["https://dev.meta.ai/docs/muse-code/extending"],
-          claimScope: "Documented native capability; AXM grammar remains unverified",
+          claimScope:
+            "Muse Code runs lifecycle shell commands from project .muse/hooks.json, user settings and managed policy. Project hooks require folder trust.",
           conditions: [],
-          limitations: [],
+          limitations: ["Event payloads and enforcement were not exercised."],
         },
         scopes: ["project", "user"],
         modeling: "native-unmodeled",
@@ -216,13 +225,14 @@ export const museCodeAgent = {
       docs: [],
       sources: ["https://dev.meta.ai/docs/muse-code/configuration"],
       review: {
-        reviewedAt: "2026-10-01",
+        reviewedAt: "2027-01-01",
         sources: ["https://dev.meta.ai/docs/muse-code/configuration"],
-        claimScope: "Instruction discovery and precedence",
+        claimScope:
+          "Muse Code checks AGENTS.md before CLAUDE.md, .agents/AGENTS.md and .claude/CLAUDE.md at each directory level.",
         conditions: [
           "Project instructions require a trusted workspace; at each level the first supported instruction filename wins.",
         ],
-        limitations: [],
+        limitations: ["Documentation review only; no vendor runtime or AXM writer was exercised."],
       },
       scopes: ["project"],
       standardsCompliance: "full",
@@ -275,10 +285,10 @@ export const museCodeAgent = {
       docs: [],
       sources: ["https://dev.meta.ai/docs/muse-code/configuration"],
       review: {
-        reviewedAt: "2026-10-01",
+        reviewedAt: "2027-01-01",
         sources: ["https://dev.meta.ai/docs/muse-code/configuration"],
         claimScope:
-          "Presence of native permission controls; grammar and unattended behavior not verified",
+          "Muse Code provides a default permission profile and launch flags for sandbox and approval policy.",
         conditions: [],
         limitations: ["No permission changes or vendor execution were performed."],
       },

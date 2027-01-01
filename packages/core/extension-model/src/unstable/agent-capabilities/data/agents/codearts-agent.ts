@@ -63,12 +63,12 @@ export const codeartsAgentAgent = {
         ],
 
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: ["https://support.huaweicloud.com/usermanual-cli/codeartsagent_cli_0019.html"],
           conditions: [],
           limitations: ["No vendor runtime or AXM writer execution was performed."],
           claimScope:
-            "Project .codeartsdoer/skills and home .codeartsdoer/skills; project names override user names",
+            "CodeArts Agent reads SKILL.md packages under project and home .codeartsdoer/skills; the project wins on duplicate names.",
         },
       },
       axm: {

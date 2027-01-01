@@ -120,11 +120,12 @@ export const opencodeAgent = {
         ],
 
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: ["https://opencode.ai/docs/skills/"],
           conditions: [],
           limitations: ["No vendor runtime or AXM writer execution was performed."],
-          claimScope: "Canonical and compatible project/home skills",
+          claimScope:
+            "OpenCode reads SKILL.md packages from project .opencode/skills and global ~/.config/opencode/skills, plus Claude and .agents compatibility roots in both scopes.",
         },
       },
       axm: {

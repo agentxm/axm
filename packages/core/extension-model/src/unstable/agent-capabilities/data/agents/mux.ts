@@ -28,8 +28,8 @@ export const muxAgent = {
         docs: [],
         sources: [
           "https://mux.coder.com/agents/agent-skills",
-          "https://xum.coder.com/agents/agent-skills",
-          "https://xum.coder.com/reference/mux-compatibility",
+          "https://xum.cdr.dev/agents/agent-skills",
+          "https://xum.cdr.dev/reference/mux-compatibility",
         ],
         scopes: ["user", "project"],
         standardsCompliance: "full",
@@ -109,14 +109,15 @@ export const muxAgent = {
         ],
 
         review: {
-          reviewedAt: "2026-10-01",
+          reviewedAt: "2027-01-01",
           sources: [
-            "https://xum.coder.com/agents/agent-skills",
-            "https://xum.coder.com/reference/mux-compatibility",
+            "https://xum.cdr.dev/agents/agent-skills",
+            "https://xum.cdr.dev/reference/mux-compatibility",
           ],
           conditions: [],
           limitations: ["No vendor runtime or AXM writer execution was performed."],
-          claimScope: "Canonical Xum skill roots and documented legacy readers",
+          claimScope:
+            "Xum reads SKILL.md packages under project and user .xum/skills and .agents/skills. Project .mux metadata is a fallback when canonical metadata is absent.",
         },
       },
       axm: {
@@ -133,7 +134,7 @@ export const muxAgent = {
         docs: [],
         sources: [
           "https://xum.coder.com/config/mcp-servers",
-          "https://xum.coder.com/reference/mux-compatibility",
+          "https://xum.cdr.dev/reference/mux-compatibility",
         ],
         scopes: ["user", "project"],
         standardsCompliance: "partial",
@@ -145,14 +146,15 @@ export const muxAgent = {
         entryDialect: null,
 
         review: {
-          reviewedAt: "2026-10-01",
-          sources: ["https://xum.coder.com/reference/mux-compatibility"],
+          reviewedAt: "2027-01-01",
+          sources: ["https://xum.cdr.dev/reference/mux-compatibility"],
           conditions: [],
           limitations: [
             "No vendor runtime or AXM writer execution was performed.",
             "Existing detailed protocol and hook behavior were not revalidated.",
           ],
-          claimScope: "Canonical directory and environment naming after the rename",
+          claimScope:
+            "Xum writes project MCP overrides under .xum and falls back to .mux when canonical metadata is absent. XUM_* names replace MUX_* names.",
         },
       },
       axm: {
@@ -168,7 +170,7 @@ export const muxAgent = {
         docs: [],
         sources: [
           "https://mux.coder.com/agents",
-          "https://xum.coder.com/reference/mux-compatibility",
+          "https://xum.cdr.dev/reference/mux-compatibility",
         ],
         scopes: ["user", "project"],
         locations: [
@@ -218,14 +220,15 @@ export const muxAgent = {
         ],
 
         review: {
-          reviewedAt: "2026-10-01",
-          sources: ["https://xum.coder.com/reference/mux-compatibility"],
+          reviewedAt: "2027-01-01",
+          sources: ["https://xum.cdr.dev/reference/mux-compatibility"],
           conditions: [],
           limitations: [
             "No vendor runtime or AXM writer execution was performed.",
             "Agent frontmatter and delegation semantics were not revalidated.",
           ],
-          claimScope: "Canonical project agent directory after the rename",
+          claimScope:
+            "Xum uses .xum for project agent definitions and reads legacy .mux metadata only if the corresponding canonical location is absent.",
         },
       },
       axm: {
@@ -243,7 +246,7 @@ export const muxAgent = {
         sources: [
           "https://xum.coder.com/hooks/tools.md",
           "https://xum.coder.com/hooks/init.md",
-          "https://xum.coder.com/reference/mux-compatibility",
+          "https://xum.cdr.dev/reference/mux-compatibility",
         ],
         scopes: ["user", "project"],
         modeling: "native-unmodeled",
@@ -253,14 +256,15 @@ export const muxAgent = {
         entryDialect: null,
 
         review: {
-          reviewedAt: "2026-10-01",
-          sources: ["https://xum.coder.com/reference/mux-compatibility"],
+          reviewedAt: "2027-01-01",
+          sources: ["https://xum.cdr.dev/reference/mux-compatibility"],
           conditions: [],
           limitations: [
             "No vendor runtime or AXM writer execution was performed.",
             "Existing detailed protocol and hook behavior were not revalidated.",
           ],
-          claimScope: "Canonical directory and environment naming after the rename",
+          claimScope:
+            "Xum stores project hooks under .xum with .mux fallback, preferring XUM_* environment names while accepting MUX_* aliases.",
         },
       },
       axm: {

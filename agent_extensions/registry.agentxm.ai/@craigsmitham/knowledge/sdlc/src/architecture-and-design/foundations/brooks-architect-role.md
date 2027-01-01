@@ -3,7 +3,7 @@ type: Explanation
 title: "Fred Brooks on the architect's role: conceptual integrity and responsibility to the user"
 description: How Fred Brooks connects conceptual integrity, the user's mental model, design authority, and implementation feedback, with an interpretation for collaborative product engineering and explicit model boundaries.
 tags: [fred-brooks, architecture, conceptual-integrity, design-authority, user-model, collaboration, architecture-and-design]
-status: draft
+status: stable
 sources:
   - id: mythical-man-month
     resource: https://www.informit.com/store/mythical-man-month-essays-on-software-engineering-anniversary-9780201835953

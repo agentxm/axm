@@ -3,7 +3,7 @@ type: Explanation
 title: "Glen Alleman's performance-based project management: capabilities, credible plans, and evidence of progress"
 description: How Glen Alleman's five project-management principles connect needed capabilities, plans, resources, risk, and demonstrated progress, with an interpretation for forecasting and revising product commitments.
 tags: [glen-alleman, project-management, performance-based-project-management, capabilities, planning, scheduling, resources, uncertainty, risk, baseline, forecasting, earned-value, project-management]
-status: draft
+status: stable
 sources:
   - id: principles
     resource: https://pmworldjournal.com/wp-content/uploads/2023/04/pmwj128-Apr2023-Alleman-5-Immutable-Principles-of-Project-Success.pdf

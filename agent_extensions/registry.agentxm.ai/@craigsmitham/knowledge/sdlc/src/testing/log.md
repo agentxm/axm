@@ -1,5 +1,17 @@
 # Log
 
+## 2026-12-31
+
+- Added [Rebuilding a test suite](rebuilding-a-test-suite.md) as a draft alongside the guide to pruning. The new guide uses a checkout retry to show how a faster replacement can miss a consequential regression.
+
+## 2026-12-19
+
+- Checked [Executable specifications](patterns/executable-specifications.md) against its 17 sources, completing the source verification outstanding since 2026-11-11. Updated the Dan North link, corrected four source titles, and brought the Iowa Student Loan account, the caution about attributing outcomes, and the scenario-outline point into line with their sources. Credited the four-layer model to Dave Farley as Sanderson does. Marked the pattern `stable`.
+
+- Replaced the references in [Test-suite quality criteria](test-suite-quality.md) to criterion identifiers from the retired codebase review framework with plain statements of what lies outside each criterion. Restated what Goodenough and Gerhart show about tests and the absence of errors. The ten criteria are unchanged. Marked the checklist `stable`.
+
+- Listed in `sources` the 21 works that [Pruning a test suite](pruning-a-test-suite.md) cites in its body, after checking each against the passage that cites it. Marked the guide `stable`.
+
 ## 2026-12-03
 
 - Added weekly CI measures, pruning payback estimates, and post-merge comparisons to [Pruning a test suite](pruning-a-test-suite.md).

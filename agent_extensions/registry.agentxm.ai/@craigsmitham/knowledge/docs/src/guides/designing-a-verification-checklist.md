@@ -3,7 +3,7 @@ type: Guide
 title: How to design a verification checklist
 description: When someone must check completed work, write a checklist that ties each conclusion to evidence from the finished item and sends discrepancies for correction and recheck.
 tags: [docs, verification-checklist, authoring, verification, comparison, discrepancy]
-status: draft
+status: stable
 generated: { by: codex/gpt-6, at: 2026-11-22T02:02:34Z }
 sources:
   - id: bagit

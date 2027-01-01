@@ -3,7 +3,7 @@ type: Pattern
 title: Reporting and review checklist
 description: When a report or review can omit important topics, map explicit coverage criteria to located evidence, findings, and justified exclusions without treating completeness as proof of quality.
 tags: [docs, documentation-pattern, checklist, reporting-review, reporting, inspection, review, traceability, authoring]
-status: draft
+status: stable
 sources:
 - id: checklist-design-origin
   resource: https://github.com/craigsmitham/agent-extensions/blob/156c3d4346bee6874ab3d356c19446cf6425713b/skills/checklist-design/src/references/validation-and-lifecycle.md

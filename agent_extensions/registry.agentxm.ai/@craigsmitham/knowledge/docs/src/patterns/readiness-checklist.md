@@ -3,7 +3,7 @@ type: Pattern
 title: Readiness checklist
 description: When proceeding depends on known conditions, gather current evidence against explicit criteria and give an accountable role a clear proceed, hold, or escalate decision.
 tags: [docs, documentation-pattern, checklist, readiness-gate, readiness, release, coordination, decision, authoring]
-status: draft
+status: stable
 sources:
 - id: checklist-design-origin
   resource: https://github.com/craigsmitham/agent-extensions/blob/156c3d4346bee6874ab3d356c19446cf6425713b/skills/checklist-design/src/references/purpose-and-artifact-fit.md

@@ -3,7 +3,7 @@ type: Guide
 title: How to write an explainer
 description: When readers know the steps or facts but still can’t account for what happens, or when a topic needs an introduction, turn their question into a focused, source-backed explainer.
 tags: [docs, explanation, explainer, conceptual-documentation, authoring, how-to, diataxis]
-status: draft
+status: stable
 generated: { by: codex/gpt-6, at: 2026-11-22T02:00:19Z }
 sources:
   - id: explanation

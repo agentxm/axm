@@ -3,6 +3,7 @@ type: Guide
 title: Authoring quantitative and quality requirements
 description: Specifies measurable quality obligations without inventing targets or omitting assessment context. Use when a requirement asserts a quality such as performance, reliability, or availability, or rests on an adjective with no measure, condition, or target.
 tags: [quality, quantitative, measure, threshold, performance, reliability, requirements-engineering]
+status: stable
 generated: { by: codex/gpt-6, at: 2026-11-22T01:50:08Z }
 ---
 

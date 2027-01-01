@@ -3,7 +3,13 @@ type: Explanation
 title: Delivering a software change
 description: Follow one change through Implement, Land, Release, and Confirm, from the first useful check to evidence that the change works for its intended users.
 tags: [software-delivery, cycle-time, verification, release-engineering]
-status: draft
+license: CC-BY-4.0
+status: stable
+sources:
+  - title: Thoughtworks on path-to-production mapping
+    resource: https://www.thoughtworks.com/radar/techniques/path-to-production-mapping
+  - title: DORA’s software delivery metrics
+    resource: https://dora.dev/guides/dora-metrics/
 generated: { by: codex/gpt-6, at: 2026-11-27T23:48:04Z }
 ---
 
@@ -24,7 +30,7 @@ Verification runs throughout these steps. Choose the fastest path with sufficien
 
 ## Understand a repository’s path to production
 
-Follow a recent change from the implementer’s first check to its effect in use. A repository’s **path to production** includes the actual commands, hooks, CI runs, artifact, deployment targets, exposure controls, and observations along that route. A workflow file tells you when a check is configured to run. A run record tells you whether it ran, what revision it exercised, and how long the change waited. Trace the evidence that exists and label gaps in the record. [Thoughtworks on path-to-production mapping](https://www.thoughtworks.com/radar/techniques/path-to-production-mapping)
+Follow a recent change from the implementer’s first check to its effect in use. A repository’s **path to production** includes the actual commands, hooks, CI runs, artifact, deployment targets, exposure controls, and observations along that route. A workflow file tells you when a check is configured to run. A run record tells you whether it ran, what revision it exercised, and how long the change waited. Trace the evidence that exists and label gaps in the record. Thoughtworks describes the workshop form of this exercise as [path-to-production mapping](https://www.thoughtworks.com/radar/techniques/path-to-production-mapping). A team lists each step from the developer workstation to production, then marks the pain points.
 
 For each consequential check, establish **which failure it catches, which decision needs its result, what inputs and environment it exercises, and who acts on failure**. Two runs of the same command can answer different questions. A clean installation of a built package can expose a missing file that every test in the checkout had available. The [direct-to-main guide](../guides/direct-to-main-delivery.md) covers hook placement, concurrent changes, CI, deployment, and rollout.
 

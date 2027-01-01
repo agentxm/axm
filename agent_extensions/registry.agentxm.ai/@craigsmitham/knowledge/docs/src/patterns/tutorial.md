@@ -11,7 +11,7 @@ tags:
 - documentation-pattern
 - pattern
 - authoring
-status: draft
+status: stable
 sources:
 - id: diataxis-tutorials
   resource: https://diataxis.fr/tutorials/

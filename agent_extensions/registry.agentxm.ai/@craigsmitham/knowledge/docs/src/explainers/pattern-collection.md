@@ -3,7 +3,7 @@ type: Explainer
 title: What connects the patterns in a collection
 description: How a collection lets readers discover, compare, and combine patterns, and when the relationships give them a language for designing something of their own.
 tags: [docs, pattern-collection, pattern-language, discovery, relationships, curation]
-status: draft
+status: stable
 generated: { by: codex/gpt-6, at: 2026-11-22T01:49:36Z }
 sources:
   - id: bluebird

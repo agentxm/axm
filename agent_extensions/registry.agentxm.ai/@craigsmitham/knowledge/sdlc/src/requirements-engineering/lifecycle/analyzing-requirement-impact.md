@@ -3,6 +3,7 @@ type: Guide
 title: Analyzing and specifying requirement change
 description: Traces a proposed requirement change through sources, dependents, realization, verification, validation, and operations, then states the exact change put up for decision. Use when a requirement change is proposed and either its reach across dependents and existing evidence or its precise before and after meaning is not yet written down.
 tags: [impact-analysis, requirement-change, before-after, traceability, evidence, dependency, requirements-engineering]
+status: stable
 generated: { by: codex/gpt-6, at: 2026-11-22T02:01:18Z }
 ---
 

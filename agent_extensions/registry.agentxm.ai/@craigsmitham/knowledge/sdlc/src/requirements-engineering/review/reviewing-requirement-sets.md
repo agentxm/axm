@@ -3,6 +3,7 @@ type: Checklist
 title: Reviewing requirement sets
 description: Reviews a bounded requirement set for consistency, coverage, balance, traceability, and changeability without claiming universal completeness. Use when a baseline, release scope, or feature's requirements are assessed together rather than one at a time.
 tags: [review, requirement-set, consistency, coverage, traceability, completeness, requirements-engineering]
+status: stable
 generated: { by: codex/gpt-6, at: 2026-11-11T20:13:01Z }
 ---
 

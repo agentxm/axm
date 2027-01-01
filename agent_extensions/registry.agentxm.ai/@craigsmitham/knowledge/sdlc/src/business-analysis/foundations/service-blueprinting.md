@@ -3,7 +3,7 @@ type: Explanation
 title: "Service blueprinting: customer actions, visibility, and supporting processes"
 description: How a service blueprint connects what a customer sees to the work behind it, and why a confirmation can reach a renter before the equipment is ready.
 tags: [service-blueprinting, service-design, visibility, frontstage, backstage, touchpoints, fail-points, customer-journey, process-representation, business-analysis]
-status: draft
+status: stable
 sources:
   - id: shostack-blueprint
     resource: https://hbr.org/1984/01/designing-services-that-deliver

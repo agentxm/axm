@@ -3,7 +3,7 @@ type: Explainer
 title: How explainers build understanding
 description: Why Diátaxis gives reflection a place in documentation, and how an explainer connects a familiar practice with the ideas, history, and judgments behind it.
 tags: [docs, explainer, explanation, understanding, reflection, diataxis]
-status: draft
+status: stable
 generated: { by: claude/opus-5-5, at: 2026-11-22T01:34:55Z }
 sources:
   - id: explanation

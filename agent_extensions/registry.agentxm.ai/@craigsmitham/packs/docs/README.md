@@ -53,9 +53,9 @@ incoming loan and an acquisition.” A curator should be able to use the page
 to classify a new arrival using the museum’s own criteria.
 
 For a release team, ask the skill to “Draft a release-readiness checklist from our
-release procedure” and supply that procedure. In this checkout, the authoring
-guide shows how to turn release conditions into evidence and a decision.
-To explore why the form works or judge its fit, open the explainer or pattern.
+release procedure” and supply that procedure. The authoring guide shows how
+to turn release conditions into evidence and a decision. To explore why the
+form works or judge its fit, open the explainer or pattern.
 
 ```sh
 axm knowledge concepts get '@craigsmitham/knowledge/docs#guides/designing-a-readiness-checklist'
@@ -63,12 +63,10 @@ axm knowledge concepts get '@craigsmitham/knowledge/docs#explainers/readiness-ch
 axm knowledge concepts get '@craigsmitham/knowledge/docs#patterns/readiness-checklist'
 ```
 
-If a lookup reports that the concept was not found, run
-`axm knowledge concepts query readiness` in the same project. The published
-0.15.1 knowledge bundle offers the readiness pattern. For the separate
-authoring directions in this checkout, open
-`knowledge/docs/src/guides/designing-a-readiness-checklist.md` and supply
-that page with the release procedure.
+If a lookup reports that the concept was not found, the installed knowledge
+bundle is older than 0.16.0, which added the explainer and authoring guide.
+Update the pack, then run `axm knowledge concepts query readiness` in the
+same project to confirm that all three pages are available.
 
 For situations that span several reader needs, [Documentation craft](https://github.com/craigsmitham/agent-extensions/blob/main/knowledge/docs/src/explainers/documentation-craft.md)
 illustrates how to select and combine designs.

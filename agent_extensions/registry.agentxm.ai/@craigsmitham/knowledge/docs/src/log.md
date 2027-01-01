@@ -1,5 +1,11 @@
 # Documentation craft update log
 
+## 2026-12-19
+
+- Marked the 44 concepts still labeled `draft` as `stable`. The entries
+  for 2026-11-21 and 2026-11-22 record a review of every explainer,
+  authoring guide, and pattern, and no page has changed since.
+
 ## 2026-11-22
 
 - Reviewed the 15 documentation patterns against the decisions their

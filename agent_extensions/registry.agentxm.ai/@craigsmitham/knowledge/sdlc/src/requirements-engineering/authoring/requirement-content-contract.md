@@ -3,6 +3,7 @@ type: Reference
 title: Requirement content contract
 description: Defines the minimum semantic content needed for a durable, reviewable, assessable requirement.
 tags: [requirement, content-contract, identity, evidence, traceability, requirements-engineering]
+status: stable
 generated: { by: codex/gpt-6, at: 2026-11-11T20:13:01Z }
 sources:
 - id: prior-authoring-requirements

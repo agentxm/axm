@@ -3,7 +3,7 @@ type: Pattern
 title: Verification checklist
 description: When completed work may contain omissions or incorrect states, compare observable evidence with explicit criteria and route discrepancies to correction or escalation.
 tags: [docs, documentation-pattern, checklist, verification, do-confirm, challenge-response, evidence, authoring]
-status: draft
+status: stable
 sources:
 - id: checklist-design-origin
   resource: https://github.com/craigsmitham/agent-extensions/blob/156c3d4346bee6874ab3d356c19446cf6425713b/skills/checklist-design/src/references/interaction-and-item-design.md

@@ -3,7 +3,7 @@ type: Explainer
 title: What a verification checklist establishes
 description: How comparing the finished work with an independent criterion can reveal an error even when every production step was recorded as complete.
 tags: [docs, verification-checklist, evidence, discrepancy, verification]
-status: draft
+status: stable
 generated: { by: codex/gpt-6, at: 2026-11-22T01:49:36Z }
 sources:
   - id: bagit

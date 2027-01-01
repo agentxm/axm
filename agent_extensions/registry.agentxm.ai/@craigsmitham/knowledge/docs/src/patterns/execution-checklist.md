@@ -3,7 +3,7 @@ type: Pattern
 title: Execution checklist
 description: When competent users can miss known actions during a bounded task, prompt each action at its point of use and preserve dependencies, completion state, and interruption recovery.
 tags: [docs, documentation-pattern, checklist, execution, read-do, omission, interruption, authoring]
-status: draft
+status: stable
 sources:
 - id: checklist-design-origin
   resource: https://github.com/craigsmitham/agent-extensions/blob/156c3d4346bee6874ab3d356c19446cf6425713b/skills/checklist-design/src/references/purpose-and-artifact-fit.md

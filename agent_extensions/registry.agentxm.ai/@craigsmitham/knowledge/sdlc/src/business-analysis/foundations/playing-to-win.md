@@ -3,7 +3,7 @@ type: Explanation
 title: "Playing to Win: Lafley and Martin's approach to strategy"
 description: How Lafley and Martin's Playing to Win connects five strategic choices into a coherent approach to advantage, and how possibilities, assumptions, tests, and learning support commitment and revision.
 tags: [playing-to-win, ag-lafley, roger-martin, strategy, strategy-choice-cascade, where-to-play, how-to-win, competitive-advantage, capabilities, management-systems, strategic-choice-structuring, business-analysis]
-status: draft
+status: stable
 sources:
   - id: cascade
     resource: https://rogermartin.medium.com/decoding-the-strategy-choice-cascade-475d40555eb1

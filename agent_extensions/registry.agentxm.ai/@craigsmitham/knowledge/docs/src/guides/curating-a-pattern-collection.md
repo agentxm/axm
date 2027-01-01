@@ -3,7 +3,7 @@ type: Guide
 title: How to curate a pattern collection
 description: When readers have several documented patterns to choose from, build and test routes from their design questions to useful entries, then revise the collection from experience of use.
 tags: [docs, pattern-collection, pattern-language, curation, indexing, feedback, maintenance]
-status: draft
+status: stable
 generated: { by: codex/gpt-6, at: 2026-11-22T02:02:34Z }
 sources:
   - id: readers

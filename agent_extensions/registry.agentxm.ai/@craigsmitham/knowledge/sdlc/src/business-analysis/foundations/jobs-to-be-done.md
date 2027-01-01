@@ -3,7 +3,7 @@ type: Explanation
 title: Jobs to Be Done
 description: How Jobs to Be Done connects customer progress, functional objectives, switching, and unmet needs; how to frame jobs, distinguish interpretations, and connect research evidence to product decisions.
 tags: [product-management, jobs-to-be-done, customer-progress, functional-jobs, job-framing, job-maps, desired-outcomes, outcome-driven-innovation, switch-interviews, job-stories, evidence, business-analysis]
-status: draft
+status: stable
 sources:
   - id: christensen-theory
     resource: https://www.christenseninstitute.org/theory/jobs-to-be-done/

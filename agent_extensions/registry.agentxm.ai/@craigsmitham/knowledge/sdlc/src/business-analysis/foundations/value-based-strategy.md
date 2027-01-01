@@ -3,7 +3,7 @@ type: Explanation
 title: "Value-based strategy: Oberholzer-Gee's approach to creating and sharing value"
 description: How Felix Oberholzer-Gee's value-based strategy connects customer, employee, and supplier value through the value stick, value drivers, and competitive choices, distinguishing value creation from capture.
 tags: [felix-oberholzer-gee, better-simpler-strategy, value-based-strategy, value-stick, value-maps, willingness-to-pay, willingness-to-sell, customer-surplus, employee-value, supplier-value, value-creation, value-capture, business-analysis]
-status: draft
+status: stable
 sources:
   - id: interview
     resource: https://www.library.hbs.edu/working-knowledge/a-simple-question-that-can-guide-companies-to-epic-success

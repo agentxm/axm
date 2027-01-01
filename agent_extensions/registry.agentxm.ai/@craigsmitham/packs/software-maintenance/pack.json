@@ -1,7 +1,7 @@
 {
   "$schema": "https://axm.sh/schemas/pack.schema.json",
   "owner": "@craigsmitham",
-  "version": "0.7.0",
+  "version": "0.7.4",
   "description": "A standing rule to minimize conceptual complexity and eleven explicitly invoked skills for software maintenance.",
   "keywords": [
     "software maintenance",

@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="650" viewBox="0 0 960 650" role="img" aria-labelledby="title desc">
   <title id="title">Northbank Equipment: coordinating replacement equipment</title>
   <desc id="desc">Illustrative Wardley map: visibility increases upward and evolution increases rightward through genesis, custom-built, product, and commodity. A contractor's need anchors fulfillment. Fulfillment depends on custom substitution and allocation, and product dispatch scheduling. Both depend on product fleet records, which depend on utility compute. A dashed experimental branch introduces automatic matching in genesis. Positions are qualitative assumptions.</desc>
-  <metadata>Original illustrative diagram using Simon Wardley's map grammar. Product engineering knowledge bundle. CC-BY-SA-4.0. https://creativecommons.org/licenses/by-sa/4.0/</metadata>
+  <metadata>Original illustrative diagram using Simon Wardley's map grammar. SDLC knowledge bundle. CC-BY-SA-4.0. https://creativecommons.org/licenses/by-sa/4.0/</metadata>
   <defs>
     <marker id="arrow" markerWidth="9" markerHeight="9" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8" fill="none" stroke="#334155" stroke-width="1.5"/></marker>
   </defs>

@@ -3,7 +3,7 @@ type: Explanation
 title: "Shape Up: Ryan Singer's approach to shaping, betting, and building"
 description: How Ryan Singer's Shape Up connects appetite, shaped solution concepts, bounded bets, and team ownership to finishing meaningful work, with explicit distinctions between investment, scope, completion, and outcome evidence.
 tags: [shape-up, ryan-singer, basecamp, shaping, appetite, betting, pitch, scope, hill-chart, product-development, project-management]
-status: draft
+status: stable
 sources:
   - id: introduction
     resource: https://basecamp.com/shapeup/0.3-chapter-01

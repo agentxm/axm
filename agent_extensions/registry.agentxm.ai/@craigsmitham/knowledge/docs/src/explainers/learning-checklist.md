@@ -3,7 +3,7 @@ type: Explainer
 title: How a learning checklist changes practice
 description: How prompts make a learner’s reasoning open to feedback, and why a later task without prompts reveals something that assisted practice cannot.
 tags: [docs, learning-checklist, practice, scaffolding, retrieval, feedback, transfer]
-status: draft
+status: stable
 sources:
 - id: butler
   resource: https://pubmed.ncbi.nlm.nih.gov/20804289/

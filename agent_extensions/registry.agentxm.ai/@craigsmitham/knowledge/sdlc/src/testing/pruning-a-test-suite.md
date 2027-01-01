@@ -3,12 +3,55 @@ type: Guide
 title: Pruning a test suite
 description: Find tests, assertions, fixtures, and matrix cases to remove, and verify that the remaining suite still detects the failures that matter.
 tags: [testing, test-suite-reduction, pruning, regression-testing, test-maintenance]
-status: draft
+status: stable
 sources:
   - title: Evaluating Test-Suite Reduction in Real Software Evolution
     resource: https://mir.cs.illinois.edu/marinov/publications/ShiETAL18TSRinReal.pdf
   - title: Coverage Is Not Strongly Correlated with Test Suite Effectiveness
     resource: https://www.cs.ubc.ca/~rtholmes/papers/icse_2014_inozemtseva.pdf
+  - title: An Empirical Analysis of Flaky Tests
+    resource: https://mir.cs.illinois.edu/marinov/publications/LuoETAL14FlakyTestsAnalysis.pdf
+  - title: "NIST — DOs and DON'Ts of testing"
+    resource: https://csrc.nist.gov/Projects/automated-combinatorial-testing-for-software/software-testing-methodology/dos-and-don-ts-of-testing
+  - title: Software Engineering at Google — Unit testing
+    resource: https://abseil.io/resources/swe-book/html/ch12.html
+  - title: Google Testing Blog — Change-Detector Tests Considered Harmful
+    resource: https://testing.googleblog.com/2015/01/testing-on-toilet-change-detector-tests.html
+  - title: Microsoft — EF Core, Choosing a testing strategy
+    resource: https://learn.microsoft.com/en-us/ef/core/testing/choosing-a-testing-strategy
+  - title: "Google Testing Blog — What Makes a Good End-to-End Test?"
+    resource: https://testing.googleblog.com/2016/09/testing-on-toilet-what-makes-good-end.html
+  - title: Pact Docs — Writing Consumer tests
+    resource: https://docs.pact.io/consumer
+  - title: Jest — Snapshot Testing
+    resource: https://jestjs.io/docs/snapshot-testing
+  - title: Playwright — Visual comparisons
+    resource: https://playwright.dev/docs/test-snapshots
+  - title: Microsoft — EF Core, Applying Migrations
+    resource: https://learn.microsoft.com/en-us/ef/core/managing-schemas/migrations/applying
+  - title: Introduction to Hypothesis
+    resource: https://hypothesis.readthedocs.io/en/latest/tutorial/introduction.html
+  - title: Go Fuzzing
+    resource: https://go.dev/doc/security/fuzz/
+  - title: Grafana k6 — Load test types
+    resource: https://grafana.com/docs/k6/latest/testing-guides/test-types/
+  - title: Principles of Chaos Engineering
+    resource: https://principlesofchaos.org/
+  - title: W3C — WCAG Evaluation Methodology (WCAG-EM) 2.0
+    resource: https://www.w3.org/TR/WCAG-EM/
+  - title: OWASP — Authorization Regression Testing Cheat Sheet
+    resource: https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Regression_Testing_Cheat_Sheet.html
+  - title: ArchUnit User Guide
+    resource: https://www.archunit.org/userguide/html/000_Index.html
+  - title: Michael Feathers — Characterization Testing
+    resource: https://michaelfeathers.silvrback.com/characterization-testing
+  - title: Cucumber — Gherkin Reference
+    resource: https://cucumber.io/docs/gherkin/reference/
+  - title: GitHub Docs — Viewing job execution time
+    resource: https://docs.github.com/en/actions/how-tos/monitor-workflows/view-job-execution-time
+  - title: GitHub Docs — GitHub Actions billing
+    resource: https://docs.github.com/en/billing/concepts/product-billing/github-actions
+generated: { by: codex/gpt-6, at: 2026-12-03T10:57:41Z }
 ---
 
 # Pruning a test suite

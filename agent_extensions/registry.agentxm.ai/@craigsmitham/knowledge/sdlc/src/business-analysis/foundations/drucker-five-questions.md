@@ -3,7 +3,7 @@ type: Explanation
 title: Drucker's five most important questions
 description: How Peter Drucker's self-assessment questions of mission, customer, customer value, results, and plan connect why an organization exists to whom it serves, how it recognizes results, and what it commits to, and how they can organize the intent behind a software product.
 tags: [drucker, five-questions, mission, customer, customer-value, results, planning, self-assessment, business-analysis]
-status: draft
+status: stable
 sources:
   - id: five-questions
     resource: https://www.shared-impact.com/wp-content/uploads/2020/09/5.-Most-Important-Questions-You-will-ever-ask-about-your-organization.pdf

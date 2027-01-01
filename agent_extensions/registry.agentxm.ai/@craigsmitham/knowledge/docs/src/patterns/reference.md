@@ -10,7 +10,7 @@ tags:
 - documentation-pattern
 - pattern
 - authoring
-status: draft
+status: stable
 sources:
 - id: diataxis-reference
   resource: https://diataxis.fr/reference/

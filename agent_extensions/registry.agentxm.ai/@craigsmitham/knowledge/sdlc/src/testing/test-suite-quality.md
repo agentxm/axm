@@ -3,7 +3,7 @@ type: Checklist
 title: Test-suite quality criteria
 description: Use when assessing automated tests as supporting artifacts; evaluate whether the suite provides valuable, sustainable, and appropriately bounded evidence for applicable product-quality claims.
 tags: [codebase-review, testing, test-quality, assurance, evidence, supporting-artifact, reporting-review, software-testing]
-status: draft
+status: stable
 sources:
   - id: test-desiderata
     resource: https://testdesiderata.com/
@@ -29,7 +29,7 @@ sources:
   - id: coverage
     resource: https://www.cs.ubc.ca/~rtholmes/papers/icse_2014_inozemtseva.pdf
     title: Coverage Is Not Strongly Correlated with Test Suite Effectiveness
-generated: { by: codex/gpt-6, at: 2026-11-11T20:34:01Z }
+generated: { by: claude/fable-5-2, at: 2026-12-20T00:11:32Z }
 ---
 
 # Test-suite quality criteria
@@ -46,15 +46,15 @@ product quality     = what that evidence is intended to justify
 
 Test Desiderata treats useful test properties as interacting aims rather than
 a score in which every property can be maximized at once.[^test-desiderata]
-This candidate `reporting-review` checklist therefore asks for a bounded
-artifact judgment and preserves tradeoffs, uncertainty, and applicability.
+This checklist therefore asks for a bounded judgment of the suite and
+preserves tradeoffs, uncertainty, and applicability.
 
-`XC-01` Claim context identifies the
-product claims, change risks, execution environments, and consequence the suite
-is intended to support. `XC-06` Assurance relates the suite to a broader
-verification portfolio, while `XC-08` Evidence governs relevance, validity,
-representativeness, attribution, freshness, and uncertainty. A high-quality
-suite can support but cannot establish a product-quality verdict.
+Before assessing, name the product claims, change risks, execution
+environments, and consequences the suite is intended to support. Treat the
+suite as one part of a wider verification portfolio, and judge its results as
+evidence: relevant, valid, representative, attributable, fresh, and explicit
+about uncertainty. A high-quality suite can support but cannot establish a
+product-quality verdict.
 
 ### TSQ-01 — Claim relevance
 
@@ -65,12 +65,12 @@ claims they are intended to support?[^testing-theory][^google-testing]
 little evidence about consequential behavior or change risk.
 
 **Applicability:** name the product claims, risks, and decision the suite is
-intended to inform. Missing claim context makes the artifact judgment
-`Indeterminate`, not the product automatically defective.
+intended to inform. Without that context, record that the suite cannot be
+judged. The gap does not make the product defective.
 
-**Boundary:** this criterion owns evidentiary relevance of the suite. The
-product-quality pillars own whether the product meets the claims; `SQ-09`
-Evolvability owns the product's testability.
+**Boundary:** this criterion owns evidentiary relevance of the suite. Whether
+the product meets the claims, and how testable the product is, are judgments
+about the product.
 
 ### TSQ-02 — Risk coverage
 
@@ -101,9 +101,9 @@ dependencies, configuration, and failure behavior while remaining green.
 and which differences are accepted. Full production identity is neither
 necessary nor always safe.
 
-**Boundary:** this criterion owns fidelity of the evidence world.
-Compatibility and the other product-quality pillars own the real relationship
-itself.
+**Boundary:** this criterion owns fidelity of the evidence world. Whether the
+product works with its real users, data, and dependencies is a judgment about
+the product.
 
 ### TSQ-04 — Outcome discrimination
 
@@ -133,9 +133,9 @@ effort, and normalize real failures as noise.
 the level of distribution, bound, seed, or stated uncertainty. Retries,
 quarantine, and skips must not masquerade as resolution.
 
-**Boundary:** this criterion owns stability and honesty of test outcomes.
-`XC-04` Lifecycle integrity owns the construction and execution environment;
-`XC-08` owns the evidence conclusion.
+**Boundary:** this criterion owns stability and honesty of test outcomes. How
+the build and execution environment is constructed and versioned, and what
+conclusion the results support, are separate questions.
 
 ### TSQ-06 — Isolation
 
@@ -164,8 +164,8 @@ composition; the order and shared preconditions must then be part of the test
 contract.
 
 **Boundary:** this criterion owns stable composition of test artifacts.
-`TSQ-06` owns uncontrolled influence, while Lifecycle integrity owns task and
-execution configuration.
+`TSQ-06` owns uncontrolled influence. Task and execution configuration belong
+to the build and CI setup.
 
 ### TSQ-08 — Legibility
 
@@ -179,7 +179,7 @@ the scenario, expectation, or reason it matters.
 structure, or linked specification; no single formatting style is required.
 
 **Boundary:** this criterion owns comprehension of the test artifact.
-Intelligibility owns comprehension of the product itself.
+Comprehension of the product itself is a separate judgment.
 
 ### TSQ-09 — Maintenance economy
 
@@ -193,9 +193,9 @@ expensive to write and revise, encouraging broad deletion or ignored failures.
 implementation-level guarantees can require structure-sensitive tests. Judge
 the supported claim, not a universal preference for black-box testing.
 
-**Boundary:** this criterion owns sustainability of the test artifact.
-Evolvability owns change capacity of the product; `TSQ-01` owns whether retained
-evidence remains relevant.
+**Boundary:** this criterion owns sustainability of the test artifact. The
+product's own capacity for change is a separate judgment; `TSQ-01` owns
+whether retained evidence remains relevant.
 
 ### TSQ-10 — Feedback fitness
 
@@ -210,14 +210,16 @@ consequence, cost, scope, and the decision point. Slow tests can remain valuable
 in an appropriately layered portfolio.
 
 **Boundary:** this criterion owns timeliness and attribution of suite feedback.
-`XC-07` Feedback owns the wider engineering-system capability; faster execution
+Feedback across the wider engineering system is outside it; faster execution
 does not compensate for irrelevant or nondiscriminating tests.
 
-Completion means every applicable criterion has one assessment state and a
-claim-bound record.
+Completion means every applicable criterion has one recorded assessment, tied
+to the claims it was judged against.
 The ten items are interacting review lenses, not equal-weight factors. A strong
-suite does not prove product correctness, safety, security, or fitness, and no
-finite test suite establishes exhaustive fault absence.[^testing-theory]
+suite does not prove product correctness, safety, security, or fitness. A
+passing run demonstrates the absence of errors only when its test selection
+is shown to be reliable and valid, and exercising every statement, predicate,
+or path is not usually enough to show that.[^testing-theory]
 
 [^test-desiderata]: Beck and Sutton, [Test Desiderata](https://testdesiderata.com/).
 [^testing-theory]: Goodenough and Gerhart, [Toward a Theory of Test Data Selection](https://archiv.infsec.ethz.ch/intranet_secured/Y/w/GG75.pdf).

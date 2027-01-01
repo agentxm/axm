@@ -3,7 +3,7 @@ type: Explanation
 title: Marty Cagan's product strategy
 description: How Marty Cagan connects product vision and business objectives to team problems through focus, insights, actions, and active management, with discovery and delivery feeding learning back into strategy.
 tags: [marty-cagan, svpg, product-strategy, product-vision, strategic-context, empowered-teams, focus, insights, team-objectives, okrs, product-discovery, business-analysis]
-status: draft
+status: stable
 sources:
   - id: overview
     resource: https://www.svpg.com/product-strategy-overview/

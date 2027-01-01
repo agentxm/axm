@@ -3,7 +3,7 @@ type: Guide
 title: How to write a pattern description
 description: When a design response seems to recur, compare its uses, draft the choice and consequences, and check what another practitioner can infer from the description.
 tags: [docs, pattern, pattern-description, authoring, pattern-mining, review, smells, evidence]
-status: draft
+status: stable
 sources:
 - id: elephants
   resource: https://wirfs-brock.com/rebecca/papers/ElephantsPatternsAndHeuristics/

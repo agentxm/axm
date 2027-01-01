@@ -3,7 +3,7 @@ type: Pattern
 title: Evidence-matched test world
 description: When choosing which components to run and which to substitute, keep the smallest setup in which a failure that matters would still be visible.
 tags: [testing, test-fidelity, test-scope, test-doubles, integration, end-to-end, software-testing]
-status: draft
+status: stable
 generated: { by: codex/gpt-6, at: 2026-11-22T02:14:03Z }
 sources:
 - id: google-unit-testing

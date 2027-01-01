@@ -1,5 +1,11 @@
 # Log
 
+## 2026-12-19
+
+- Corrected the license note in [Wardley mapping](foundations/wardley-mapping.md),
+  which applies to that explanation, and named the SDLC bundle in the two
+  map diagrams' metadata.
+
 ## 2026-11-22
 
 - Restored the rental decisions behind the strategy examples, corrected the

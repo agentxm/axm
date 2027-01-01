@@ -8,7 +8,7 @@ tags:
 - authoring
 - procedure
 - rehearsal
-status: draft
+status: stable
 generated:
   by: codex/gpt-6
   at: '2026-11-22T01:59:18Z'

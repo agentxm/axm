@@ -3,7 +3,7 @@ type: Explanation
 title: "EARS: preconditions, triggers, and system responses"
 description: How the Easy Approach to Requirements Syntax constrains textual requirements through a temporally ordered clause structure and five keyword patterns, what its original case study did and did not show, where the syntax fits poorly, and how it relates to ISO/IEC/IEEE 29148, executable examples, and this bundle's requirement practice.
 tags: [ears, easy-approach-to-requirements-syntax, alistair-mavin, controlled-natural-language, requirement-syntax, preconditions, triggers, unwanted-behaviour, requirement-quality, requirements-engineering]
-status: draft
+status: stable
 sources:
   - id: rental-specimens
     resource: https://github.com/craigsmitham/agent-extensions/blob/c56a54cb5cdb2c14c0d71801709c2b38968c99dd/knowledge/product-engineering/src/solution/requirements/authoring/northbank-commitment-requirements.md

@@ -16,10 +16,10 @@ tags:
 - ci
 - pattern
 - software-testing
-status: draft
+status: stable
 sources:
 - id: north-introducing-bdd
-  resource: https://dannorth.net/introducing-bdd/
+  resource: https://dannorth.net/blog/introducing-bdd/
   title: Introducing BDD
 - id: fowler-spec-by-example
   resource: https://martinfowler.com/bliki/SpecificationByExample.html
@@ -44,22 +44,22 @@ sources:
   title: Keep Your Scenarios BRIEF
 - id: cucumber-antipatterns
   resource: https://cucumber.io/blog/bdd/cucumber-anti-patterns-part-two/
-  title: Cucumber Anti-Patterns
+  title: "Cucumber anti-patterns (part #2)"
 - id: keogh-criteria-scenarios
   resource: https://lizkeogh.com/2011/06/20/acceptance-criteria-vs-scenarios/
   title: Acceptance Criteria vs. Scenarios
-- id: farley-four-layer
+- id: sanderson-four-layer
   resource: https://www.adamsanderson.co.uk/blog/2025-02-22-acceptance-tests-and-playwright/
-  title: Building Acceptance Tests Using a Four-Layer Model
+  title: Building Acceptance Tests with Playwright using a 4 layer model
 - id: bdd-quality-study
   resource: https://pmc.ncbi.nlm.nih.gov/articles/PMC7251619/
   title: Characterising the Quality of Behaviour Driven Development Specifications
 - id: pact-intro
   resource: https://docs.pact.io/
-  title: Pact — Contract Testing
+  title: Pact Docs — Introduction
 - id: characterization-tests
   resource: https://understandlegacycode.com/blog/characterization-tests-or-approval-tests/
-  title: Regression, Characterization, and Approval Tests
+  title: "What's the difference between Regression Tests, Characterization Tests, and Approval Tests?"
 - id: martraire-living-docs
   resource: https://hilton.org.uk/blog/living-documentation-principles
   title: Principles of Living Documentation
@@ -159,7 +159,7 @@ Domain meaning decides what belongs in the text.
 ### Bind automation beneath the readable layer
 
 Separate responsibilities enough that replacing automation does not require
-rewriting the rule:[^farley-four-layer]
+rewriting the rule:[^sanderson-four-layer]
 
 | Responsibility | Contains | Changes when |
 | --- | --- | --- |
@@ -225,7 +225,7 @@ make that obligation an executable specification.
 
 Appropriate use still costs review time, ownership, automation maintenance,
 and execution capacity. Applying the pattern to every test adds ceremony to
-mechanisms that do not need independent agreement. Too many example-table rows
+mechanisms that do not need independent agreement. Overused example tables
 can bury the few cases that settle ambiguity; UI-driven scenarios can couple
 stable rules to incidental interactions.[^cucumber-antipatterns] Generated
 examples can multiply coverage while leaving intended behavior unexamined.
@@ -310,22 +310,24 @@ specified—for example, a status code promised to API consumers.
 
 ## Evidence and relationships
 
-This draft consolidates the repository's earlier design and maintenance
+This pattern consolidates the repository's earlier design and maintenance
 guides.[^prior-design-guide][^prior-maintenance-guide] In interviews reported
-by Adzic, members of Iowa Student Loan described using living specifications
-to decide which lending rules had to change. At Songkick, tests recorded how
+by Adzic, members of Iowa Student Loan described using living documentation
+to ascertain the impact of new requirements and specify the changes when
+their funding model changed. At Songkick, tests recorded how
 activity feeds should behave while the team replaced their infrastructure.
-The teams reported their experiences alongside other changes in development
-practice, which limits attribution of the outcomes to any one technique.[^adzic-team-interviews]
-Sanderson's blog tests show a concrete way to bind domain actions such as
-opening a post to a browser driver. The BDD quality study informs vocabulary
-and abstraction choices.[^farley-four-layer][^bdd-quality-study]
+Adzic cautions that it is hard to isolate the effect of any one practice,
+because these work alongside other development practices.[^adzic-team-interviews]
+Sanderson's blog tests apply the four-layer model he credits to Dave Farley
+and show a concrete way to bind domain actions such as opening a post to a
+browser driver. The BDD quality study informs vocabulary and abstraction
+choices.[^sanderson-four-layer][^bdd-quality-study]
 These sources support distinct parts of the design. The refund example is
 fictional. Whether a team's rule owners can actually read its chosen
 specification and use a failed check to resolve a disagreement calls for
 observation in that team.
 
-[^north-introducing-bdd]: [Introducing BDD](https://dannorth.net/introducing-bdd/).
+[^north-introducing-bdd]: [Introducing BDD](https://dannorth.net/blog/introducing-bdd/).
 [^fowler-spec-by-example]: [Specification by Example](https://martinfowler.com/bliki/SpecificationByExample.html).
 [^fowler-business-readable]: [Business Readable DSL](https://martinfowler.com/bliki/BusinessReadableDSL.html).
 [^fowler-given-when-then]: [Given When Then](https://martinfowler.com/bliki/GivenWhenThen.html).
@@ -333,12 +335,12 @@ observation in that team.
 [^adzic-team-interviews]: Gojko Adzic, [Specification by Example, chapter 1](https://manning-content.s3.amazonaws.com/download/0/e31349c-e7f9-457d-834d-3a29e71e9136/adzic_ch01.pdf), pp. 5–7.
 [^cucumber-better-gherkin]: [Cucumber — Writing Better Gherkin](https://cucumber.io/docs/bdd/better-gherkin/).
 [^cucumber-brief]: [Keep Your Scenarios BRIEF](https://cucumber.io/blog/bdd/keep-your-scenarios-brief/).
-[^cucumber-antipatterns]: [Cucumber Anti-Patterns](https://cucumber.io/blog/bdd/cucumber-anti-patterns-part-two/).
+[^cucumber-antipatterns]: [Cucumber anti-patterns (part #2)](https://cucumber.io/blog/bdd/cucumber-anti-patterns-part-two/).
 [^keogh-criteria-scenarios]: [Acceptance Criteria vs. Scenarios](https://lizkeogh.com/2011/06/20/acceptance-criteria-vs-scenarios/).
-[^farley-four-layer]: [Building Acceptance Tests Using a Four-Layer Model](https://www.adamsanderson.co.uk/blog/2025-02-22-acceptance-tests-and-playwright/).
+[^sanderson-four-layer]: [Building Acceptance Tests with Playwright using a 4 layer model](https://www.adamsanderson.co.uk/blog/2025-02-22-acceptance-tests-and-playwright/).
 [^bdd-quality-study]: [Characterising the Quality of Behaviour Driven Development Specifications](https://pmc.ncbi.nlm.nih.gov/articles/PMC7251619/).
-[^pact-intro]: [Pact — Contract Testing](https://docs.pact.io/).
-[^characterization-tests]: [Regression, Characterization, and Approval Tests](https://understandlegacycode.com/blog/characterization-tests-or-approval-tests/).
+[^pact-intro]: [Pact Docs — Introduction](https://docs.pact.io/).
+[^characterization-tests]: [What's the difference between Regression Tests, Characterization Tests, and Approval Tests?](https://understandlegacycode.com/blog/characterization-tests-or-approval-tests/).
 [^martraire-living-docs]: [Principles of Living Documentation](https://hilton.org.uk/blog/living-documentation-principles).
 [^prior-design-guide]: [Designing executable specifications](https://github.com/craigsmitham/agent-extensions/blob/333fc2fe7f67b0520f456efdb107e0730d04e069/knowledge/software-engineering-foundations/src/behavior/designing-executable-specifications.md).
 [^prior-maintenance-guide]: [Keeping specifications authoritative](https://github.com/craigsmitham/agent-extensions/blob/333fc2fe7f67b0520f456efdb107e0730d04e069/knowledge/software-engineering-foundations/src/behavior/keeping-specifications-authoritative.md).

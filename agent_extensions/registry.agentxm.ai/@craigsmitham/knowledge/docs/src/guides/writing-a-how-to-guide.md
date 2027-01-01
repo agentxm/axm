@@ -3,7 +3,7 @@ type: Guide
 title: How to write a how-to guide
 description: When someone needs directions for a task, turn their request into a guide they can follow and check against the result they need.
 tags: [docs, how-to, guide, authoring, drafting, revision, diataxis]
-status: draft
+status: stable
 generated: { by: codex/gpt-6, at: 2026-11-22T01:59:18Z }
 sources:
   - id: diataxis

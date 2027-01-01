@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.7.4
+
+Presents the eleven skills as a workbench for individual or combined use.
+The table order doubles as a suggested sequence for routine maintenance.
+Pack membership and behavior are unchanged.
+
+## 0.7.3
+
+Combines all eleven skills into one recommended sequence in the README.
+Removes the separate maintenance guide and moves its source credits to
+the repository’s `THIRD_PARTY_NOTICES.md`. Pack membership and behavior
+are unchanged.
+
+## 0.7.2
+
+Shortens the README to the pack’s purpose, recommended maintenance sequence,
+and how the skills fit together. Moves source notes to the maintenance
+guide. Pack membership and behavior are unchanged.
+
+## 0.7.1
+
+Organizes the README around a routine maintenance cycle. A worked API
+client example shows when to change the sequence, skip work, or stop.
+Pack membership and invocation behavior are unchanged.
+
 ## 0.7.0
 
 Adds `codify` (>=0.1.0) to reduce reliance on contributors remembering

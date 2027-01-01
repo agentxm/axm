@@ -3,6 +3,7 @@ type: Reference
 title: Defect Report template
 description: Provides a compact, tracker-neutral body fallback that preserves discrepancy, conditions, evidence, impact, uncertainty, relationships, and next action.
 tags: [defect-report, bug-report, template, markdown, fallback, software-testing]
+status: stable
 generated: { by: codex/gpt-5.6, at: 2026-08-29T19:30:08Z }
 ---
 

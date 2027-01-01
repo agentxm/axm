@@ -1,6 +1,6 @@
 # Delivery
 
-Use delivery when a change needs to land on main, reach users, or be confirmed in production. The skill follows the repository’s path through **Implement → Land → Release → Confirm**. Install it with the shared software engineering knowledge bundle.
+Use delivery when a change needs to land on main, reach users, or be confirmed in production. The skill follows the repository’s path through **Implement → Land → Release → Confirm**. Install it with the SDLC knowledge bundle.
 
 ```sh
 axm install @craigsmitham/packs/sdlc

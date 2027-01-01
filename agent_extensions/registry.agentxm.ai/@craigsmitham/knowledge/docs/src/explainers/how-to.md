@@ -3,7 +3,7 @@ type: Explainer
 title: How-to guides and the work they serve
 description: Why a how-to guide takes its shape from the reader’s goal, how it draws on practical judgment, how it differs from a lesson in the same skill, and why even an experienced practitioner might reach for one.
 tags: [docs, how-to, guide, practitioner, task, tutorial, diataxis]
-status: draft
+status: stable
 generated: { by: claude/fable-5-2, at: 2026-11-22T01:10:10Z }
 sources:
   - id: how-to

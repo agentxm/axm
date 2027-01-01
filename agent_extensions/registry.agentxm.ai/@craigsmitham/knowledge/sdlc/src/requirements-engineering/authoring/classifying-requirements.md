@@ -3,6 +3,7 @@ type: Reference
 title: Classifying requirements
 description: Uses project taxonomy when available and supplies a non-exclusive fallback lens for requirement analysis.
 tags: [classification, functional, quality, constraint, conformance, human-factors, process, requirements-engineering]
+status: stable
 generated: { by: codex/gpt-6, at: 2026-11-22T02:01:18Z }
 ---
 

@@ -4,7 +4,7 @@ title: Incident policy and records
 description: Why an incident record gives responders both a current brief and a chronology, and how service restoration, response closure, and recovery work can occur at different times.
 tags:
 - software-operations
-status: draft
+status: stable
 generated: { by: codex/gpt-6, at: 2026-11-22T01:50:43Z }
 sources:
 - id: migration-source

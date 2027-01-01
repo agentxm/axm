@@ -10,7 +10,7 @@ tags:
 - disambiguation
 - authority
 - discovery
-status: draft
+status: stable
 sources:
 - id: documentation-craft
   resource: ../explainers/documentation-craft.md

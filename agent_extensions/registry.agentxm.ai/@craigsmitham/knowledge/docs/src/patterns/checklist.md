@@ -3,7 +3,7 @@ type: Pattern
 title: Checklist for recurring omissions
 description: When familiar work has recurring omissions, a checklist gives people observable prompts where they act and a way to respond when an item is unmet.
 tags: [docs, documentation-pattern, checklist, checklist-design, verification, coordination, human-factors, validation, authoring]
-status: draft
+status: stable
 sources:
 - id: checklist-design-origin
   resource: https://github.com/craigsmitham/agent-extensions/tree/156c3d4346bee6874ab3d356c19446cf6425713b/skills/checklist-design/src

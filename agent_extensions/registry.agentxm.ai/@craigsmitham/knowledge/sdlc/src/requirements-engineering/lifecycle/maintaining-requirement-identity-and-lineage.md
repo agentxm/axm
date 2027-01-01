@@ -3,6 +3,7 @@ type: Reference
 title: Maintaining requirement identity and lineage
 description: Preserves requirement identity and evidence meaning through revision, split, merge, supersession, and retirement.
 tags: [identity, lineage, split, merge, supersession, retirement, requirements-engineering]
+status: stable
 generated: { by: codex/gpt-6, at: 2026-11-22T02:01:18Z }
 ---
 

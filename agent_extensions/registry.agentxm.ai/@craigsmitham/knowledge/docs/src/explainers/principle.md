@@ -3,7 +3,7 @@ type: Explainer
 title: How principles guide judgment
 description: Why a shared commitment can guide two people toward different actions, and what gives their decisions a common basis.
 tags: [docs, principle, judgment, practical-reason, authority, explanation]
-status: draft
+status: stable
 generated: { by: codex/gpt-6, at: 2026-11-22T00:07:34Z }
 sources:
   - id: zen

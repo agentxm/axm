@@ -3,7 +3,7 @@ type: Explainer
 title: What a pattern description lets a designer carry to a new case
 description: How naming a recurring design makes its essential property recognizable across implementations, and why evidence and judgment still matter.
 tags: [docs, pattern, pattern-description, design, recurrence, generativity]
-status: draft
+status: stable
 sources:
 - id: elephants
   resource: https://wirfs-brock.com/rebecca/papers/ElephantsPatternsAndHeuristics/

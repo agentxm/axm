@@ -3,7 +3,7 @@ type: Explainer
 title: Why a tutorial gives the learner something to do
 description: How a chosen exercise, recognizable feedback, and a tutor’s decisions let a learner encounter a skill in use.
 tags: [docs, tutorial, lesson, learning, feedback, diataxis]
-status: draft
+status: stable
 generated: { by: codex/gpt-6, at: 2026-11-22T00:06:36Z }
 sources:
   - id: lesson

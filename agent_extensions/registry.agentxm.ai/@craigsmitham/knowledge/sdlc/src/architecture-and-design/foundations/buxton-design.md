@@ -3,7 +3,7 @@ type: Explanation
 title: "Bill Buxton's approach to design: sketching, alternatives, and experience"
 description: How Bill Buxton connects experience, sketching, alternative concepts, and prototype evaluation, with an interpretation for choosing and revising product commitments.
 tags: [bill-buxton, design, sketching, user-experience, interaction-design, alternatives, elaboration, reduction, prototypes, fidelity, critique, architecture-and-design]
-status: draft
+status: stable
 sources:
   - id: why-sketch
     resource: https://sketchbook.cpsc.ucalgary.ca/wp-content/Presentations/Chapter-1.2a-WhyShouldISketch.ppt

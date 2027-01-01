@@ -3,7 +3,7 @@ type: Pattern
 title: Principle document
 description: When recurring decisions need durable direction, document the good sought, its warrant, scope, and practical implications so readers can exercise situated judgment.
 tags: [docs, documentation-pattern, principle, normative, practical-reason, judgment, design-selection]
-status: draft
+status: stable
 sources:
   - id: agile
     resource: https://agilemanifesto.org/principles.html

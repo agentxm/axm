@@ -3,6 +3,7 @@ type: Reference
 title: Operational Incident Record template
 description: Provides a current-state-first, tracker-neutral body fallback for operational impact and response coordination.
 tags: [incident, operational-incident, template, markdown, current-state, chronology, software-operations]
+status: stable
 generated: { by: codex/gpt-5.6, at: 2026-08-29T19:30:08Z }
 ---
 

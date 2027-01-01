@@ -3,7 +3,7 @@ type: Guide
 title: How to write a playbook
 description: When people repeatedly face a situation with several plausible responses, turn their evidence, decision rights, and handoffs into a playbook they can rehearse.
 tags: [docs, playbook, authoring, response, handoff, exercise]
-status: draft
+status: stable
 sources:
 - id: aws
   resource: https://docs.aws.amazon.com/wellarchitected/latest/framework/rel12-bp01.html

@@ -3,7 +3,7 @@ type: Guide
 title: How to write a principle document
 description: When people repeatedly face a choice that calls for judgment, write a warranted direction they can apply and test it against a case where the usual answer changes.
 tags: [docs, principle, authoring, judgment, warrant, how-to]
-status: draft
+status: stable
 generated: { by: codex/gpt-6, at: 2026-11-22T00:10:09Z }
 sources:
   - id: oral-history

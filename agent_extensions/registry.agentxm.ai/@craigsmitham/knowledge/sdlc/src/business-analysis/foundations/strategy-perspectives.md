@@ -3,7 +3,7 @@ type: Explanation
 title: Strategy perspectives and their relationships
 description: How value-based strategy, Playing to Win, Wardley mapping, Cagan's product strategy, and Drucker's business assumptions and renewal disciplines inform different strategic questions, where they overlap, and why their answers remain distinct.
 tags: [strategy, comparison, value-creation, strategic-choice, product-strategy, evolution, organizational-renewal, business-analysis]
-status: draft
+status: stable
 sources:
   - id: value
     resource: value-based-strategy.md

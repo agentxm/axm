@@ -1,0 +1,25 @@
+{
+  "$schema": "https://axm.sh/schemas/skill.schema.json",
+  "owner": "@craigsmitham",
+  "type": "skill",
+  "name": "rebuild-tests",
+  "version": "0.1.1",
+  "description": "Rebuild a test suite from the behaviors it protects and compare the replacement with the original.",
+  "license": "MIT",
+  "homepage": "https://github.com/craigsmitham/agent-extensions",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/craigsmitham/agent-extensions",
+    "directory": "skills/rebuild-tests"
+  },
+  "standalone": true,
+  "recommendedPacks": [
+    "@craigsmitham/packs/sdlc"
+  ],
+  "keywords": [
+    "testing",
+    "test-suite-quality",
+    "regression-testing",
+    "mutation-testing"
+  ]
+}

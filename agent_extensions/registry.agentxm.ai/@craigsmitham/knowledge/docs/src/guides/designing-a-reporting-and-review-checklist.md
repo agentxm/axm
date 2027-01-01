@@ -3,7 +3,7 @@ type: Guide
 title: How to design a reporting and review checklist
 description: When reviewers lose track of required coverage, turn their criteria into prompts that locate evidence, record justified exclusions, and return unresolved findings for action.
 tags: [docs, reporting-review-checklist, reporting, review, checklist, authoring, findings]
-status: draft
+status: stable
 sources:
 - id: prisma
   resource: https://www.prisma-statement.org/prisma-2020-checklist

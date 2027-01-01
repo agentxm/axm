@@ -3,7 +3,7 @@ type: Pattern
 title: Owned test worlds
 description: When a test leaves state behind or a failure crosses team boundaries, give someone responsibility for its setup, recovery, and diagnosis.
 tags: [testing, ownership, isolation, readiness, cleanup, evidence, software-testing]
-status: draft
+status: stable
 generated: { by: codex/gpt-6, at: 2026-11-22T02:14:03Z }
 sources:
 - id: google-larger-testing

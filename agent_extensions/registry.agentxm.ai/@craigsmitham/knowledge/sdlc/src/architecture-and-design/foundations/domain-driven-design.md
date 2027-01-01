@@ -3,7 +3,7 @@ type: Explanation
 title: Domain-driven design
 description: How domain-driven design connects domain knowledge, models, and software through shared language, subdomain classification, bounded contexts, tactical patterns, and continuing model refinement.
 tags: [ddd, domain-driven-design, domain-modeling, ubiquitous-language, strategic-design, subdomains, core-domain, bounded-contexts, context-mapping, tactical-design, aggregates, domain-events, architecture-and-design]
-status: draft
+status: stable
 sources:
   - id: evans-reference
     resource: https://www.domainlanguage.com/wp-content/uploads/2016/05/DDD_Reference_2015-03.pdf

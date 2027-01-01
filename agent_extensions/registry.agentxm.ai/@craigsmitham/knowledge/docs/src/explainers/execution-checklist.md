@@ -8,7 +8,7 @@ tags:
 - placekeeping
 - interruption
 - handoff
-status: draft
+status: stable
 generated:
   by: codex/gpt-6
   at: '2026-11-21T22:50:25Z'

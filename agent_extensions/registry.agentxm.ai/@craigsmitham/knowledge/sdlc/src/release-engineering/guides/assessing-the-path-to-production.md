@@ -4,6 +4,7 @@ title: Assessing the path to production
 description: Trace a change through the four delivery steps, compare observed results with acceptable limits and targets, and choose which finding to act on.
 tags: [software-delivery, verification, cycle-time, landing-zones]
 license: CC-BY-4.0
+status: stable
 sources:
   - id: landing-zones
     title: Agile Landing Zones
@@ -14,6 +15,7 @@ sources:
   - id: precision
     title: Landing Zone Targets — Precision, Specificity, and Wiggle Room
     resource: https://wirfs-brock.com/rebecca/blog/2011/08/05/landing-zone-targets-precision-specificity-and-wiggle-room/
+generated: { by: codex/gpt-6, at: 2026-11-28T00:40:46Z }
 ---
 
 # Assessing the path to production

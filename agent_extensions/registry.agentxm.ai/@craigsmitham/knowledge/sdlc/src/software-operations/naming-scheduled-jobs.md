@@ -3,7 +3,7 @@ type: Guide
 title: Naming scheduled jobs
 description: Choose or review a recurring job name by checking its action, scope, cadence, and the callers that depend on it.
 tags: [software-operations, scheduling, cron, automation, naming]
-status: draft
+status: stable
 sources:
   - id: hangfire
     title: Performing recurrent tasks
@@ -11,6 +11,7 @@ sources:
   - id: kubernetes
     title: CronJob
     resource: https://kubernetes.io/docs/concepts/workloads/controllers/cron-jobs/
+generated: { by: codex/gpt-6, at: 2026-12-08T16:52:49Z }
 ---
 
 # Naming scheduled jobs

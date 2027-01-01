@@ -3,6 +3,7 @@ type: Guide
 title: Authoring constraints and external conformance requirements
 description: States genuine restrictions and applicable external obligations with explicit scope, version, and evidence. Use when a requirement restricts the solution space or invokes a law, standard, contract, or interface obligation.
 tags: [constraint, conformance, standard, regulation, contract, interface, requirements-engineering]
+status: stable
 generated: { by: codex/gpt-6, at: 2026-11-22T02:01:18Z }
 ---
 

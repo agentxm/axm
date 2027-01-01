@@ -13,7 +13,7 @@ tags:
 - generativity
 - review
 - authoring
-status: draft
+status: stable
 sources:
 - id: cockburn-patterns-2023
   resource: https://alistaircockburn.com/Talk%202023-10%20PLOP%2030%20yrs%20patterns.pdf

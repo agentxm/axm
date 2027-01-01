@@ -3,6 +3,7 @@ type: Explanation
 title: Defects and Defect Reports
 description: Why a reported symptom, an established defect, a delivered correction, and a closed report can each have a different evidence basis.
 tags: [defect, defect-report, bug, failure, observation, expectation, diagnosis, correction, verification, software-testing]
+status: stable
 generated: { by: codex/gpt-6, at: 2026-11-22T01:50:43Z }
 sources:
 - id: prior-recording-defect-reports

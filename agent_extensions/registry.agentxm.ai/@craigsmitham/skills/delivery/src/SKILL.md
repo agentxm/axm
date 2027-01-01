@@ -44,7 +44,7 @@ effort. Count queueing and rework in elapsed time.
   is pending, state what was observed, what still needs observing, and who
   or what will observe it.
 
-For the delivery model and its measures, use the shared SWE concept
+For the delivery model and its measures, use the SDLC knowledge concept
 `@craigsmitham/knowledge/sdlc#release-engineering/foundations/delivering-a-software-change`.
 For hook placement, concurrent integration, and rollout decisions, use
 `@craigsmitham/knowledge/sdlc#release-engineering/guides/direct-to-main-delivery`.

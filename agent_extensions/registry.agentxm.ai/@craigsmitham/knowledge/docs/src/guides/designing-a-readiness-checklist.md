@@ -3,7 +3,7 @@ type: Guide
 title: How to design a readiness checklist
 description: When a named person must decide whether work can proceed, turn the governing conditions into current evidence, a disposition, and a way to reopen a held decision.
 tags: [docs, readiness-checklist, authoring, readiness, evidence, decision, hold]
-status: draft
+status: stable
 generated: { by: codex/gpt-6, at: 2026-11-22T02:02:34Z }
 sources:
   - id: orr

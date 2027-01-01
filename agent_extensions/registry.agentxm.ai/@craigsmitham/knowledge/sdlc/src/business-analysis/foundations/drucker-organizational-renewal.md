@@ -3,7 +3,7 @@ type: Explanation
 title: Drucker's four disciplines of organizational renewal
 description: How organized abandonment, continuous improvement, exploiting success, and systematic innovation work together to sustain present performance and create tomorrow, with piloting to test proposed changes.
 tags: [drucker, organizational-renewal, organized-abandonment, continuous-improvement, kaizen, exploiting-success, systematic-innovation, piloting, business-analysis]
-status: draft
+status: stable
 sources:
   - id: innovative-culture
     resource: https://drucker.institute/wp-content/uploads/2018/08/Reading_Drucker-on-Creating-an-Innovative-Culture.pdf

@@ -3,7 +3,7 @@ type: Explanation
 title: Drucker's theory of the business
 description: How Peter Drucker's theory of the business connects assumptions about environment, mission, and core competencies, why successful organizations can outgrow those assumptions, and how continuing examination supports strategic renewal.
 tags: [drucker, theory-of-the-business, assumptions, strategy, mission, core-competencies, organizational-renewal, business-analysis]
-status: draft
+status: stable
 sources:
   - id: theory
     resource: https://wuecampus.uni-wuerzburg.de/moodle/pluginfile.php/2702954/mod_folder/content/0/Drucker%20%281994%29%20The%20Theory%20of%20the%20Business%2C%20S.%2095-104.pdf?forcedownload=1

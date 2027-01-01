@@ -10,7 +10,7 @@ tags:
 - validation
 - adaptation
 - item design
-status: draft
+status: stable
 generated:
   by: codex/gpt-6
   at: '2026-11-22T02:02:34Z'

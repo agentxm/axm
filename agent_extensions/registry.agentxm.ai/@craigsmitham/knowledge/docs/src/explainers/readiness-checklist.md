@@ -3,7 +3,7 @@ type: Explainer
 title: How a readiness checklist supports a decision
 description: Why a decision to proceed depends on current conditions, how a checklist brings the evidence together, and who can act when a condition is unresolved.
 tags: [docs, readiness-checklist, readiness, decisions, evidence, authority]
-status: draft
+status: stable
 generated: { by: codex/gpt-6, at: 2026-11-21T22:49:04Z }
 sources:
   - id: orr

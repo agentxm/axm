@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="650" viewBox="0 0 960 650" role="img" aria-labelledby="title desc">
   <title id="title">Northbank: changing and releasing dependable behavior</title>
   <desc id="desc">Illustrative Wardley map anchored on the delivery team. Dependable change depends on custom domain evidence and product delivery capabilities. Domain evidence needs build and dependency tooling. Delivery needs that tooling and utility artifact storage. Tooling and artifact storage depend on utility compute. An uncertain generated-scenario experiment could support domain evidence. Positions are fictional assumptions, not maturity measurements or an execution sequence.</desc>
-  <metadata>Original illustrative diagram using Simon Wardley's map grammar. Product engineering knowledge bundle. CC-BY-SA-4.0.</metadata>
+  <metadata>Original illustrative diagram using Simon Wardley's map grammar. SDLC knowledge bundle. CC-BY-SA-4.0.</metadata>
   <defs><marker id="arrow" markerWidth="9" markerHeight="9" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8" fill="none" stroke="#334155" stroke-width="1.5"/></marker></defs>
   <rect width="960" height="650" fill="#fff"/>
   <g font-family="Arial, Helvetica, sans-serif" fill="#172b4d">

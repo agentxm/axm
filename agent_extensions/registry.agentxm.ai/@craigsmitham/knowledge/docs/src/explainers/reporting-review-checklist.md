@@ -3,7 +3,7 @@ type: Explainer
 title: What a reporting checklist makes visible
 description: Why tracing a reporting criterion to a passage can reveal omissions and support review, even when the quality of the underlying work is still open.
 tags: [docs, reporting-review-checklist, reporting, review, coverage, evidence]
-status: draft
+status: stable
 sources:
 - id: prisma
   resource: https://www.prisma-statement.org/prisma-2020-checklist

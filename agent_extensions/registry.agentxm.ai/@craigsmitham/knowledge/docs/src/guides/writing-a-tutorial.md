@@ -3,7 +3,7 @@ type: Guide
 title: How to write a tutorial
 description: When someone needs a first experience with a skill, build a short lesson around something they can do, observe, and try again.
 tags: [docs, tutorial, lesson, authoring, revision, learning, diataxis]
-status: draft
+status: stable
 generated: { by: codex/gpt-6, at: 2026-11-22T02:00:19Z }
 sources:
   - id: lesson

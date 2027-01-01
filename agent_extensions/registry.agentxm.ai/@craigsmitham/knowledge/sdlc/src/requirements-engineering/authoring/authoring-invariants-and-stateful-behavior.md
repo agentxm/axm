@@ -3,6 +3,7 @@ type: Guide
 title: Authoring invariants and stateful behavior
 description: Specifies rules that must hold across states, transitions, concurrency, and failure conditions. Use when an obligation must hold continuously rather than at a single trigger, or when retry, ordering, rollback, or partial failure could falsify it.
 tags: [invariant, state, transition, concurrency, failure, requirements-engineering]
+status: stable
 generated: { by: codex/gpt-6, at: 2026-11-22T01:50:08Z }
 ---
 

@@ -9,7 +9,7 @@ tags:
 - operations
 - procedure
 - recovery
-status: draft
+status: stable
 generated:
   by: codex/gpt-6
   at: '2026-11-21T22:45:38Z'

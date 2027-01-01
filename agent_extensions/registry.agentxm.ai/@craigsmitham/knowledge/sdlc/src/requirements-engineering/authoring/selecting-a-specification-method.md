@@ -3,6 +3,7 @@ type: Guide
 title: Selecting a requirement specification method
 description: Selects a specification form proportional to ambiguity, consequence, interaction complexity, and assurance need. Use when prose is leaving an obligation ambiguous, or when choosing among structured syntax, examples, models, and formal notation.
 tags: [specification-method, prose, ears, examples, model, formal-method, requirements-engineering]
+status: stable
 generated: { by: codex/gpt-6, at: 2026-11-22T02:01:18Z }
 ---
 

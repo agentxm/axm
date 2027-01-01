@@ -3,7 +3,7 @@ type: Guide
 title: How to design a learning checklist
 description: When a learner needs support during practice, write prompts that elicit a reasoned response, provide feedback, and plan a later independent attempt on a different case.
 tags: [docs, learning-checklist, checklist, authoring, fading, retrieval, independent-performance]
-status: draft
+status: stable
 sources:
 - id: butler
   resource: https://pubmed.ncbi.nlm.nih.gov/29265856/

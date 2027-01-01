@@ -3,6 +3,7 @@ type: Checklist
 title: Reviewing individual requirements
 description: Provides a risk-sensitive review of one requirement's authority, content, quality, relationships, and assessment basis. Use when a single requirement is reviewed before it is accepted, changed, or relied on.
 tags: [review, requirement-quality, verification, validation, checklist, requirements-engineering]
+status: stable
 generated: { by: codex/gpt-6, at: 2026-11-11T20:13:01Z }
 ---
 

@@ -3,7 +3,7 @@ type: Explainer
 title: How a playbook guides a response as evidence changes
 description: Why a recurring situation can have several reasonable responses, and how a playbook helps people choose, coordinate, and reconsider them.
 tags: [docs, playbook, judgment, coordination, response, reassessment]
-status: draft
+status: stable
 sources:
 - id: aws
   resource: https://docs.aws.amazon.com/wellarchitected/2024-06-27/framework/ops_ready_to_support_use_playbooks.html

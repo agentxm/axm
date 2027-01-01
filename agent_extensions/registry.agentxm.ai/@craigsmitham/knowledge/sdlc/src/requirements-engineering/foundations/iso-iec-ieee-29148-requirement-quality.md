@@ -3,7 +3,7 @@ type: Explanation
 title: "ISO/IEC/IEEE 29148: requirement and requirement-set quality"
 description: How ISO/IEC/IEEE 29148:2018 characterizes well-formed requirements and requirement sets through its construct, quality characteristics, language criteria, attributes, and conformance claims, and where this bundle's requirements practice follows, extends, or departs from it.
 tags: [iso-iec-ieee-29148, requirements-engineering, requirement-quality, requirement-set, well-formed-requirements, language-criteria, requirement-attributes, conformance, verification, validation, requirements-engineering]
-status: draft
+status: stable
 sources:
   - id: rental-specimens
     resource: https://github.com/craigsmitham/agent-extensions/blob/c56a54cb5cdb2c14c0d71801709c2b38968c99dd/knowledge/product-engineering/src/solution/requirements/authoring/northbank-commitment-requirements.md

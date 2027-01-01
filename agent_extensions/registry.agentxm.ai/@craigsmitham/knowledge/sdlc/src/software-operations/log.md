@@ -1,5 +1,9 @@
 # Log
 
+## 2026-12-19
+
+- Checked [Naming scheduled jobs](naming-scheduled-jobs.md) against its two sources and [Reporting scheduled job outcomes](reporting-scheduled-job-outcomes.md) for consistency with it. The reporting guide now says “job” throughout and names the shared work board where it first mentions a card. Marked both guides `stable`.
+
 ## 2026-12-09
 
 - Added evidence, recommended actions, decision ownership and notification transitions to [Reporting scheduled job outcomes](reporting-scheduled-job-outcomes.md).

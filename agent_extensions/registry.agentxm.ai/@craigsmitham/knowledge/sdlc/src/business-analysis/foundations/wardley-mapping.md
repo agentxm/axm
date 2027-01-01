@@ -3,7 +3,7 @@ type: Explanation
 title: Wardley mapping
 description: How Wardley mapping connects user needs, dependencies, and evolution to situational awareness, strategic choices, appropriate methods, and continuous learning across product engineering.
 tags: [wardley-mapping, strategy, situational-awareness, user-needs, value-chain, evolution, climatic-patterns, doctrine, gameplay, sourcing, inertia, business-analysis]
-status: draft
+status: stable
 sources:
   - id: cycle
     resource: https://medium.com/wardleymaps/on-being-lost-2ef5f05eb1ec
@@ -333,7 +333,7 @@ and public chapter links.[^book]
 
 Adapted from Simon Wardley's *Wardley Maps*, under
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), the same license
-as this bundle. The reviewed edition is the December 2020 EPUB compiled by
+as this explanation. The reviewed edition is the December 2020 EPUB compiled by
 Ben Mosior. The tables retain the selected source entries and qualifications;
 method suitability is a textual interpretation. Source color marking prior
 chapter coverage is omitted. Prose, arrangement, and the rental example are

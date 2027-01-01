@@ -3,7 +3,7 @@ type: Pattern
 title: Pattern collection
 description: When readers need to choose among related patterns, offer routes from their situations to useful choices, explain complementary or opposing responses, and maintain shared knowledge through feedback from use.
 tags: [docs, documentation-pattern, pattern-collection, pattern-language, relationships, curation]
-status: draft
+status: stable
 generated: { by: codex/gpt-6, at: 2026-11-22T02:15:25Z }
 sources:
   - id: catalog

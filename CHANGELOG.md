@@ -1,3 +1,16 @@
+## 0.60.1 (2027-01-01)
+
+### 🚀 Features
+
+- Interactive updates group archive and deprecation notices and remember extensions you choose to keep until guidance or choices change, while migration preserves usable successors already installed from the same registry and shows which pack members will remain and why. ([88874b051](https://github.com/agentxm/axm/commit/88874b051))
+- Refresh source evidence for native agent capabilities, correct discovery paths and mark the Firebender plugin coding agent as retired. ([864760e85](https://github.com/agentxm/axm/commit/864760e85))
+- Use the project owner for trusted publishing and show the organization handle for Registry publishing identities. ([a122b7b4e](https://github.com/agentxm/axm/commit/a122b7b4e))
+
+### ❤️ Thank You
+
+- AgentXM CI @ci
+- Craig Smitham
+
 ## 0.60.0 (2026-12-22)
 
 ### ⚠️ Breaking Changes

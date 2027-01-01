@@ -107,7 +107,9 @@ describe("HTTP registry transport", () => {
   });
 
   it("agrees on withdrawal, availability, root holdback and explicit targeted bypass", async () => {
-    const registry = await startHttpRegistry();
+    const published = new Date();
+    const registry = await startHttpRegistry({ now: published });
+    const eligibleAt = new Date(published.getTime() + 365 * 86_400_000).toISOString();
     const publisher = createTempDir();
     const consumer = createTempDir();
     const env = registryEnv(registry.url);
@@ -188,7 +190,7 @@ describe("HTTP registry transport", () => {
             assessment: {
               state: "held",
               selectedVersion: current,
-              holdback: { version: secondPublished.version, eligibleAt: expect.any(String) },
+              holdback: { version: secondPublished.version, eligibleAt },
             },
           },
         ],

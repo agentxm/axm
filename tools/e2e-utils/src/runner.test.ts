@@ -11,9 +11,9 @@ import {
   type CliResult,
 } from "./index.js";
 
-describe("CLI runtime isolation", () => {
-  afterEach(() => vi.unstubAllEnvs());
+afterEach(() => vi.unstubAllEnvs());
 
+describe("CLI runtime isolation", () => {
   it("keeps parent credentials out of fixtures unless they select their own sources", () => {
     vi.stubEnv("SSH_CLIENT", undefined);
     vi.stubEnv("AXM_TOKEN", "parent-token");
@@ -23,9 +23,15 @@ describe("CLI runtime isolation", () => {
     expect(isolated.AXM_TOKEN).toBeFalsy();
     expect(isolated.AXM_TOKEN_FILE).toBeFalsy();
 
-    const explicit = isolatedCliEnvironment({ SSH_CLIENT: undefined, AXM_TOKEN: "fixture-token" });
+    const explicit = isolatedCliEnvironment({
+      SSH_CLIENT: undefined,
+      AXM_TOKEN: "fixture-token",
+    });
     expect(explicit.SSH_CLIENT).toBeUndefined();
     expect(explicit.AXM_TOKEN).toBe("fixture-token");
+    const fromFile = isolatedCliEnvironment({ AXM_TOKEN_FILE: "fixture-file" });
+    expect(fromFile.AXM_TOKEN_FILE).toBe("fixture-file");
+    expect(fromFile.AXM_TOKEN).toBeFalsy();
   });
 
   // This fixture models a POSIX version-manager shim; it needs no installed Bun.
@@ -101,27 +107,36 @@ process.exitCode = 7;
   );
 });
 
-it("keeps exact output on request and drops repository-local Git settings", async () => {
+it("isolates child credentials and Git settings with both output modes", async () => {
+  const parentKeys = [
+    "GIT_DIR",
+    "GIT_EXEC_PATH",
+    "GIT_CONFIG_COUNT",
+    "GIT_CONFIG_KEY_0",
+    "GIT_CONFIG_VALUE_0",
+    "ACTIONS_ID_TOKEN_REQUEST_TOKEN",
+    "ACTIONS_ID_TOKEN_REQUEST_URL",
+    "AXM_TOKEN",
+    "AXM_TOKEN_FILE",
+  ];
+  for (const key of parentKeys) vi.stubEnv(key, "parent");
+  // Report names only, so a failing test never prints a credential.
   const args = [
     "--eval",
-    'console.log(process.env.GIT_DIR || process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN || process.env.ACTIONS_ID_TOKEN_REQUEST_URL || "clean"); console.error("warning"); process.exitCode = 2;',
-  ] as const;
-  vi.stubEnv("GIT_DIR", "parent-repo");
-  vi.stubEnv("ACTIONS_ID_TOKEN_REQUEST_TOKEN", "runner-identity");
-  vi.stubEnv("ACTIONS_ID_TOKEN_REQUEST_URL", "runner-request");
-  try {
-    const result = await createBinaryRunner(process.execPath)(args, {
-      timeout: undefined,
-      exactOutput: true,
-    });
-    expectTypeOf(result).toEqualTypeOf<CliResult>();
-    expect(result).toEqual({ exitCode: 2, stdout: "clean\n", stderr: "warning\n" });
-    expect(await runCommand(process.execPath, args)).toEqual({
-      exitCode: 2,
-      stdout: "clean",
-      stderr: "warning",
-    });
-  } finally {
-    vi.unstubAllEnvs();
-  }
+    `const leaked = ${JSON.stringify(parentKeys)}.filter(key => process.env[key]);
+     console.log(JSON.stringify(leaked));
+     console.error("warning");
+     process.exitCode = 2;`,
+  ];
+  const result = await createBinaryRunner(process.execPath)(args, {
+    timeout: undefined,
+    exactOutput: true,
+  });
+  expectTypeOf(result).toEqualTypeOf<CliResult>();
+  expect(result).toEqual({ exitCode: 2, stdout: "[]\n", stderr: "warning\n" });
+  expect(await runCommand(process.execPath, args)).toEqual({
+    exitCode: 2,
+    stdout: "[]",
+    stderr: "warning",
+  });
 });

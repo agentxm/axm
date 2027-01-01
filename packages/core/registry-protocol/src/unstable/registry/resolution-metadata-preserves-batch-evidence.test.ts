@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "@effect/vitest";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
@@ -92,7 +93,7 @@ const metadata = (key: string, continuation: string | null = null) => ({
         dependencies: { "@acme/skills/core": "^1.0.0" },
         packages: [{ purl: "pkg:npm/%40acme/core" }],
         yankedAt: "2026-09-21T12:00:00Z",
-        yankedCategory: "superseded",
+        yankCategory: "superseded",
       },
     ],
     continuation,
@@ -149,200 +150,201 @@ describe("resolution metadata batch evidence", () => {
     }),
   );
 
-  it.effect("classifies bounded request envelopes before item work", () =>
-    Effect.sync(() => {
-      const encoder = new TextEncoder();
-      const valid = decodeResolutionRequestBody(
-        encoder.encode(JSON.stringify(request([selectItem("review")]))),
-      );
-      expect(Result.isSuccess(valid)).toBe(true);
+  const review = selectItem("review");
+  const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
 
-      const oversized = decodeResolutionRequestBody(
-        new Uint8Array(MAX_RESOLUTION_REQUEST_BYTES + 1),
-      );
-      expect(Result.isFailure(oversized) && oversized.failure.code).toBe("request-too-large");
+  it("accepts the byte limit and rejects larger bodies before parsing", () => {
+    const valid = request([review]);
+    const encoded = encode(valid);
+    expect(decodeResolutionRequestBody(encoded)).toEqual(Result.succeed(valid));
 
-      const unsupported = decodeResolutionRequestBody(
-        encoder.encode(
-          JSON.stringify({ ...request([selectItem("review")]), selectionPolicyVersion: "2" }),
-        ),
-      );
-      expect(Result.isFailure(unsupported) && unsupported.failure.code).toBe(
-        "unsupported-selection-policy-version",
-      );
+    // JSON whitespace reaches the exact byte limit without changing the request.
+    const body = new Uint8Array(MAX_RESOLUTION_REQUEST_BYTES).fill(0x20);
+    body.set(encoded);
+    expect(decodeResolutionRequestBody(body)).toEqual(Result.succeed(valid));
 
-      const invalid = decodeResolutionRequestBody(
-        encoder.encode(JSON.stringify(request([selectItem("same"), selectItem("same")]))),
-      );
-      expect(Result.isFailure(invalid) && invalid.failure.code).toBe("invalid-request");
-    }),
-  );
+    const oversized = decodeResolutionRequestBody(new Uint8Array(MAX_RESOLUTION_REQUEST_BYTES + 1));
+    expect(Result.isFailure(oversized) && oversized.failure.code).toBe("request-too-large");
+  });
 
-  it.effect("accepts a complete page with version selection evidence", () =>
-    Effect.sync(() => {
-      const decoded = decodeResponse(response([metadata("review")]));
-      const first = decoded.results[0];
-      expect(first?.outcome).toBe("metadata");
-      if (first?.outcome !== "metadata") throw new Error("Expected metadata outcome");
-      expect(first.page.continuation).toBeNull();
-      expect(first.page.versions[0]?.dependencies).toEqual({
-        "@acme/skills/core": "^1.0.0",
-      });
-      expect(first.page.versions[0]?.packages?.[0]?.purl).toBe("pkg:npm/%40acme/core");
-      expect(first.page.versions[0]?.yankedAt).toBeDefined();
-    }),
-  );
+  it("rejects invalid UTF-8 instead of replacing bytes in an opaque key", () => {
+    const body = encode(request([selectItem("!")]));
+    body[body.indexOf(0x21)] = 0xff;
+    const result = decodeResolutionRequestBody(body);
+    expect(Result.isFailure(result) && result.failure.code).toBe("invalid-request");
+  });
 
-  it.effect("rejects duplicate keys, excessive items and unsupported policy versions", () =>
-    Effect.sync(() => {
-      expect(() => decodeRequest(request([selectItem("same"), selectItem("same")]))).toThrow();
-      expect(() =>
-        decodeRequest(
-          request(
-            Array.from({ length: MAX_RESOLUTION_ITEMS + 1 }, (_, i) => selectItem(`key-${i}`)),
-          ),
-        ),
-      ).toThrow();
-      expect(() =>
-        decodeRequest({ ...request([selectItem("one")]), selectionPolicyVersion: "future" }),
-      ).toThrow();
-      expect(() => decodeRequest({ ...request([selectItem("one")]), schemaVersion: 1 })).toThrow();
-    }),
-  );
+  const batch = (count: number) =>
+    request(Array.from({ length: count }, (_, i) => selectItem(`key-${i}`)));
+  const continuation = { token: "next-page", revision: "revision-one" };
 
-  it.effect("matches each caller key independently of response order", () =>
-    Effect.sync(() => {
-      const submitted = decodeRequest(request([selectItem("first"), selectItem("second")]));
-      const matching = decodeResponse(
-        response([metadata("first"), { key: "second", outcome: "unavailable" }]),
-      );
-      const reversed = decodeResponse(
-        response([{ key: "second", outcome: "unavailable" }, metadata("first")]),
-      );
-      expect(resolutionMetadataResponseMatchesRequest(submitted, matching)).toBe(true);
-      expect(resolutionMetadataResponseMatchesRequest(submitted, reversed)).toBe(true);
-    }),
-  );
+  it("accepts a full batch of distinct keys", () => {
+    const full = batch(MAX_RESOLUTION_ITEMS);
+    expect(decodeRequest(full)).toEqual(full);
+  });
 
-  it.effect("rejects duplicate, missing, and unsolicited outcomes", () =>
-    Effect.sync(() => {
-      const submitted = decodeRequest(request([selectItem("first"), selectItem("second")]));
-      for (const results of [
-        [metadata("first")],
-        [metadata("first"), metadata("first")],
-        [metadata("first"), metadata("unknown")],
-      ])
-        expect(
-          resolutionMetadataResponseMatchesRequest(submitted, decodeResponse(response(results))),
-        ).toBe(false);
-    }),
-  );
+  it.each([
+    { problem: "duplicate keys", body: request([review, review]), code: "invalid-request" },
+    { problem: "empty batch", body: request([]), code: "invalid-request" },
+    { problem: "excess items", body: batch(MAX_RESOLUTION_ITEMS + 1), code: "invalid-request" },
+    {
+      problem: "both a conditional revision and continuation",
+      body: request([{ ...review, knownRevision: "revision-one", continuation }]),
+      code: "invalid-request",
+    },
+    {
+      problem: "unsupported selection policy",
+      body: { ...request([review]), selectionPolicyVersion: "2" },
+      code: "unsupported-selection-policy-version",
+    },
+    {
+      problem: "unrecognized selection policy",
+      body: { ...request([review]), selectionPolicyVersion: "future" },
+      code: "unsupported-selection-policy-version",
+    },
+    {
+      problem: "legacy schema",
+      body: { ...request([review]), schemaVersion: 1 },
+      code: "unsupported-schema-version",
+    },
+  ])("rejects a request with $problem", ({ body, code }) => {
+    expect(() => decodeRequest(body)).toThrow();
+    const decoded = decodeResolutionRequestBody(encode(body));
+    expect(Result.isFailure(decoded) && decoded.failure.code).toBe(code);
+  });
 
-  it.effect("requires the conditional revision and expected publisher to match", () =>
-    Effect.sync(() => {
-      const unchanged = decodeResponse(
-        response([{ key: "review", outcome: "unchanged", ...evidence }]),
-      );
-      expect(
-        resolutionMetadataResponseMatchesRequest(
-          decodeRequest(
-            request([
-              {
-                ...selectItem("review"),
-                knownRevision: "revision-one",
-                expectedPublisherBinding: "hbnd_other",
-              },
-            ]),
-          ),
-          unchanged,
-        ),
-      ).toBe(false);
+  it.each([null, "next-page"])("preserves selection evidence and continuation %s", (token) => {
+    const page = metadata("review", token);
+    expect(decodeResponse(response([page])).results).toEqual([
+      {
+        ...page,
+        page: {
+          ...page.page,
+          observedAt: DateTime.makeUnsafe(evidence.observedAt),
+          validUntil: DateTime.makeUnsafe(evidence.validUntil),
+          versions: page.page.versions.map((version) => ({
+            ...version,
+            published: DateTime.makeUnsafe(version.published),
+            yankedAt: DateTime.makeUnsafe(version.yankedAt),
+          })),
+        },
+      },
+    ]);
+  });
 
-      expect(
-        resolutionMetadataResponseMatchesRequest(
-          decodeRequest(request([selectItem("review")])),
-          unchanged,
-        ),
-      ).toBe(false);
-      expect(
-        resolutionMetadataResponseMatchesRequest(
-          decodeRequest(request([{ ...selectItem("review"), knownRevision: "revision-one" }])),
-          unchanged,
-        ),
-      ).toBe(true);
-      expect(
-        resolutionMetadataResponseMatchesRequest(
-          decodeRequest(request([{ ...selectItem("review"), knownRevision: "revision-two" }])),
-          unchanged,
-        ),
-      ).toBe(false);
-      expect(
-        resolutionMetadataResponseMatchesRequest(
-          decodeRequest(
-            request([{ ...selectItem("review"), expectedPublisherBinding: "hbnd_other" }]),
-          ),
-          decodeResponse(response([metadata("review")])),
-        ),
-      ).toBe(false);
-    }),
-  );
+  const submitted = decodeRequest(request([selectItem("first"), selectItem("second")]));
+  const first = metadata("first");
+  const second = { key: "second", outcome: "unavailable" };
+  it.each([
+    { keys: "ordered", results: [first, second], matches: true },
+    { keys: "reordered", results: [second, first], matches: true },
+    { keys: "missing", results: [first], matches: false },
+    { keys: "duplicate", results: [first, first], matches: false },
+    { keys: "unsolicited", results: [first, metadata("unknown")], matches: false },
+    { keys: "extra", results: [first, second, metadata("unknown")], matches: false },
+  ])("checks $keys caller keys", ({ results, matches }) => {
+    const received = decodeResponse(response(results));
+    expect(resolutionMetadataResponseMatchesRequest(submitted, received)).toBe(matches);
+  });
 
-  it.effect("keeps continuation on one revision and requires restart when it changes", () =>
-    Effect.sync(() => {
-      const submitted = decodeRequest(
-        request([
-          {
-            ...selectItem("review"),
-            continuation: { token: "next-page", revision: "revision-one" },
-          },
-        ]),
-      );
-      expect(submitted.items[0]?.continuation).toEqual({
-        token: "next-page",
-        revision: "revision-one",
-      });
-      const next = decodeResponse(response([metadata("review", "third-page")]));
-      expect(resolutionMetadataResponseMatchesRequest(submitted, next)).toBe(true);
-      const changed = decodeResponse(
-        response([
-          {
-            ...metadata("review", "third-page"),
-            page: {
-              ...metadata("review").page,
-              revision: "revision-two",
-              continuation: "third-page",
-            },
-          },
-        ]),
-      );
-      expect(resolutionMetadataResponseMatchesRequest(submitted, changed)).toBe(false);
-      const restart = decodeResponse(
-        response([{ key: "review", outcome: "restart-required", revision: "revision-two" }]),
-      );
-      expect(resolutionMetadataResponseMatchesRequest(submitted, restart)).toBe(true);
-      expect(
-        resolutionMetadataResponseMatchesRequest(
-          decodeRequest(request([selectItem("review")])),
-          restart,
-        ),
-      ).toBe(false);
-    }),
-  );
+  const unchanged = { key: "review", outcome: "unchanged", ...evidence };
+  const conditional = { ...review, knownRevision: "revision-one" };
+  const bound = { expectedPublisherBinding: "hbnd_example" };
+  const other = { expectedPublisherBinding: "hbnd_other" };
+  const continued = { ...review, continuation };
+  const restart = { key: "review", outcome: "restart-required", revision: "revision-two" };
+  const next = metadata("review", "third-page");
 
-  it.effect(
-    "decodes each independent outcome without confusing absence with an envelope failure",
-    () =>
-      Effect.sync(() => {
-        for (const outcome of [
-          { key: "review", outcome: "unavailable" },
-          { key: "review", outcome: "binding-conflict", publisherBindingId: "hbnd_changed" },
-          { key: "review", outcome: "unchanged", ...evidence },
-        ]) {
-          expect(decodeResponse(response([outcome])).results).toHaveLength(1);
-        }
-        expect(() =>
-          decodeResponse(response([{ key: "review", outcome: "storage-failed" }])),
-        ).toThrow();
-      }),
-  );
+  const revisionCases = [
+    {
+      rule: "rejects unchanged without a revision",
+      item: review,
+      result: unchanged,
+      matches: false,
+    },
+    { rule: "accepts the known revision", item: conditional, result: unchanged, matches: true },
+    {
+      rule: "rejects another revision",
+      item: { ...review, knownRevision: "revision-two" },
+      result: unchanged,
+      matches: false,
+    },
+    {
+      rule: "accepts unchanged from the bound publisher",
+      item: { ...conditional, ...bound },
+      result: unchanged,
+      matches: true,
+    },
+    {
+      rule: "rejects unchanged from another publisher",
+      item: { ...conditional, ...other },
+      result: unchanged,
+      matches: false,
+    },
+    {
+      rule: "accepts metadata from the bound publisher",
+      item: { ...review, ...bound },
+      result: metadata("review"),
+      matches: true,
+    },
+    {
+      rule: "rejects metadata from another publisher",
+      item: { ...review, ...other },
+      result: metadata("review"),
+      matches: false,
+    },
+    {
+      rule: "accepts the next page on the same revision",
+      item: continued,
+      result: next,
+      matches: true,
+    },
+    {
+      rule: "rejects a changed page revision",
+      item: continued,
+      result: { ...next, page: { ...next.page, revision: "revision-two" } },
+      matches: false,
+    },
+    {
+      rule: "allows a restart during continuation",
+      item: continued,
+      result: restart,
+      matches: true,
+    },
+    { rule: "rejects a restart on the first page", item: review, result: restart, matches: false },
+  ];
+
+  it.each(revisionCases)("$rule", ({ item, result, matches }) => {
+    const sent = decodeRequest(request([item]));
+    expect(sent.items).toEqual([item]);
+    const received = decodeResponse(response([result]));
+    expect(resolutionMetadataResponseMatchesRequest(sent, received)).toBe(matches);
+  });
+
+  it("checks each revision against its own key in a reordered batch", () => {
+    const sent = decodeRequest(request([{ ...conditional, key: "first" }, selectItem("second")]));
+    const valid = decodeResponse(response([second, { ...unchanged, key: "first" }]));
+    const swapped = decodeResponse(response([{ ...unchanged, key: "second" }, first]));
+    expect(resolutionMetadataResponseMatchesRequest(sent, valid)).toBe(true);
+    expect(resolutionMetadataResponseMatchesRequest(sent, swapped)).toBe(false);
+  });
+
+  it("distinguishes independent outcomes from an invalid envelope", () => {
+    for (const outcome of [
+      { key: "review", outcome: "unavailable" },
+      { key: "review", outcome: "binding-conflict", publisherBindingId: "hbnd_changed" },
+    ]) {
+      expect(decodeResponse(response([outcome])).results).toEqual([outcome]);
+    }
+    expect(decodeResponse(response([unchanged])).results).toEqual([
+      {
+        ...unchanged,
+        observedAt: DateTime.makeUnsafe(evidence.observedAt),
+        validUntil: DateTime.makeUnsafe(evidence.validUntil),
+      },
+    ]);
+    expect(() =>
+      decodeResponse(response([{ key: "review", outcome: "storage-failed" }])),
+    ).toThrow();
+  });
 });

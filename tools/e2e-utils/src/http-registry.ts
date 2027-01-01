@@ -104,6 +104,8 @@ export interface HttpRegistry {
 }
 
 export interface HttpRegistryOptions {
+  /** Pin registry timestamps to the test clock for release-age scenarios. */
+  readonly now?: Date;
   /** Stream the original archive in equal pieces at these offsets in milliseconds. */
   readonly archiveSchedule?: readonly number[];
   readonly onArchiveWrite?: (bytesSent: number, total: number, elapsedMs: number) => void;
@@ -405,6 +407,7 @@ const packDependencyConstraints = (archive: Buffer): Readonly<Record<string, unk
 export const startHttpRegistry = async (
   options: HttpRegistryOptions = {},
 ): Promise<HttpRegistry> => {
+  const now = options.now?.toISOString();
   const extensions = new Map<string, Array<StoredVersion>>();
   const extensionVisibilities = new Map<string, "public" | "private">();
   const previewBindings = new Map<
@@ -831,7 +834,7 @@ export const startHttpRegistry = async (
           sendProblem(response, 409, `Version ${version} already exists.`);
           return;
         }
-        const published = "2026-01-01T00:00:00.000Z";
+        const published = now ?? "2026-01-01T00:00:00.000Z";
         const existingVisibility = extensionVisibilities.get(extensionKey);
         const requestedVisibility = url.searchParams.get("visibility");
         if (existingVisibility !== undefined && requestedVisibility !== null) {
@@ -987,7 +990,7 @@ export const startHttpRegistry = async (
               : options.beforeIndexResponse?.(`${plural}/${name}`);
           }),
         );
-        const observedAt = "2026-09-22T00:00:00.000Z";
+        const observedAt = now ?? "2026-09-22T00:00:00.000Z";
         const validUntil = "2099-01-01T00:00:00.000Z";
         const results = items.map((item) => {
           if (!isRecord(item) || !isRecord(item["identity"])) {
@@ -1270,7 +1273,7 @@ export const startHttpRegistry = async (
           version: targetVersion,
           integrity: sha512Integrity(archive),
           archive,
-          published: "2026-01-02T00:00:00.000Z",
+          published: now ?? "2026-01-02T00:00:00.000Z",
         },
       ]);
     },
@@ -1280,7 +1283,9 @@ export const startHttpRegistry = async (
       extensions.set(
         extensionKey,
         versions.map((entry) =>
-          entry.version === version ? { ...entry, yankedAt: "2026-01-02T00:00:00.000Z" } : entry,
+          entry.version === version
+            ? { ...entry, yankedAt: now ?? "2026-01-02T00:00:00.000Z" }
+            : entry,
         ),
       );
     },

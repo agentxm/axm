@@ -78,38 +78,32 @@ describe("OperationRequestBudget", () => {
       }),
     );
   }
-  it.effect("admits another origin while one origin is at capacity", () =>
+  it.effect("shares invocation capacity across origins without blocking on a busy origin", () =>
     Effect.gen(function* () {
       const budget = yield* makeOperationRequestBudget({ invocation: 2, origin: 1 });
-      const firstStarted = yield* Deferred.make<void>();
       const releaseFirst = yield* Deferred.make<void>();
-      const sameOriginStarted = yield* Ref.make(false);
-      const otherOriginStarted = yield* Deferred.make<void>();
+      const releaseSecond = yield* Deferred.make<void>();
+      const started: string[] = [];
+      const submit = (origin: string, name: string, work = Effect.void) =>
+        budget
+          .withAttempt(origin, Effect.sync(() => started.push(name)).pipe(Effect.andThen(work)))
+          .pipe(Effect.forkChild({ startImmediately: true }));
 
-      const first = yield* budget
-        .withAttempt(
-          "https://registry-one.test",
-          Deferred.succeed(firstStarted, undefined).pipe(
-            Effect.andThen(Deferred.await(releaseFirst)),
-          ),
-        )
-        .pipe(Effect.forkChild);
-      yield* Deferred.await(firstStarted);
+      const first = yield* submit("https://one.test", "first", Deferred.await(releaseFirst));
+      const sameOrigin = yield* submit("https://one.test", "same origin");
+      const second = yield* submit("https://two.test", "second", Deferred.await(releaseSecond));
+      const third = yield* submit("https://three.test", "third");
+      expect(started).toEqual(["first", "second"]);
 
-      const sameOrigin = yield* budget
-        .withAttempt("https://registry-one.test", Ref.set(sameOriginStarted, true))
-        .pipe(Effect.forkChild);
-      const otherOrigin = yield* budget
-        .withAttempt("https://registry-two.test", Deferred.succeed(otherOriginStarted, undefined))
-        .pipe(Effect.forkChild);
+      yield* Deferred.succeed(releaseSecond, undefined);
+      yield* Fiber.join(second);
+      yield* Fiber.join(third);
+      expect(started).toEqual(["first", "second", "third"]);
 
-      yield* Deferred.await(otherOriginStarted);
-      expect(yield* Ref.get(sameOriginStarted)).toBe(false);
       yield* Deferred.succeed(releaseFirst, undefined);
       yield* Fiber.join(first);
       yield* Fiber.join(sameOrigin);
-      yield* Fiber.join(otherOrigin);
-      expect(yield* Ref.get(sameOriginStarted)).toBe(true);
+      expect(started).toEqual(["first", "second", "third", "same origin"]);
     }),
   );
 });

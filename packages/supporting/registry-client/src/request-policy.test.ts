@@ -111,17 +111,50 @@ describe("executeRegistryRequest", () => {
     }),
   );
 
-  it.effect("stops after the configured attempt bound", () =>
+  it.effect("returns the transport result of a successful single-attempt mutation", () =>
     Effect.gen(function* () {
-      const attempts = yield* Ref.make(0);
+      const result = yield* execute(RegistryRequestAttempt, {
+        replaySafety: { kind: "mutation" },
+      });
+      expect(result).toMatchObject({ n: 1, of: 1, replaySafe: false });
+    }),
+  );
+
+  it.effect.each([
+    { label: "a safe read", replaySafety: { kind: "safe" }, replaySafe: true },
+    { label: "a mutation", replaySafety: { kind: "mutation" }, replaySafe: false },
+    {
+      label: "a write with an empty idempotency key",
+      replaySafety: { kind: "idempotency-keyed", idempotencyKey: "" },
+      replaySafe: false,
+    },
+    {
+      label: "a write with an idempotency key",
+      replaySafety: { kind: "idempotency-keyed", idempotencyKey: "operation-1" },
+      replaySafe: true,
+    },
+  ] as const)("limits replay of $label after a connection reset", ({ replaySafety, replaySafe }) =>
+    Effect.gen(function* () {
+      const attempts: Array<{ n: number; of: number; replaySafe: boolean }> = [];
       const error = yield* execute(
-        Ref.update(attempts, (count) => count + 1).pipe(
-          Effect.andThen(Effect.fail(transportError())),
-        ),
+        Effect.gen(function* () {
+          const attempt = yield* RegistryRequestAttempt;
+          attempts.push({ n: attempt.n, of: attempt.of, replaySafe: attempt.replaySafe });
+          return yield* transportError();
+        }),
+        { replaySafety },
       ).pipe(Effect.flip);
 
+      const numbers = replaySafe ? [1, 2, 3] : [1];
+      expect(attempts).toEqual(numbers.map((n) => ({ n, of: numbers.length, replaySafe })));
       expect(error.category).toBe("network");
-      expect(yield* Ref.get(attempts)).toBe(3);
+      expect(error.metadata?.requestPolicy).toMatchObject({
+        replaySafety: replaySafety.kind,
+        retryable: true,
+        attemptCount: numbers.length,
+        maxAttempts: numbers.length,
+        stoppedBy: replaySafe ? "attempt-limit" : "replay-unsafe",
+      });
     }),
   );
 
@@ -202,12 +235,3 @@ describe("executeRegistryRequest", () => {
     }),
   );
 });
-
-it.effect("tells the transport a mutation is not replay-safe", () =>
-  Effect.gen(function* () {
-    const effective = yield* execute(RegistryRequestAttempt, {
-      replaySafety: { kind: "mutation" },
-    });
-    expect(effective.replaySafe).toBe(false);
-  }),
-);

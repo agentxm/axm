@@ -90,7 +90,8 @@ it.effect(
                   response.end(bytes);
                 });
                 server.once("error", reject);
-                server.listen(0, "127.0.0.1", () => resolve(server));
+                // Isolate the exact traffic journal from unrelated IPv4 service probes.
+                server.listen(0, "::1", () => resolve(server));
               }),
           ),
           (server) => Effect.promise(() => new Promise<void>((done) => server.close(() => done()))),
@@ -109,7 +110,7 @@ it.effect(
             if (url.origin !== origin) throw new Error("Unexpected HTTP publisher");
             return HttpClientRequest.setUrl(
               request,
-              `http://127.0.0.1:${local.port}${url.pathname}${url.search}`,
+              `http://[::1]:${local.port}${url.pathname}${url.search}`,
             );
           }),
         );

@@ -6,6 +6,7 @@
  * a required native file that cannot be read back fails the closure and
  * restores it. These run real managers over a real temporary workspace.
  */
+import { layerScopedTempDirectories } from "@agentxm/test-support";
 import * as fs from "node:fs";
 import * as nodePath from "node:path";
 
@@ -137,7 +138,7 @@ const makeObservation = () => {
           ),
       });
     }),
-  ).pipe(Layer.provide(NodeServices.layer));
+  ).pipe(Layer.provide(layerScopedTempDirectories), Layer.provide(NodeServices.layer));
   const observed = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     effect.pipe(
       Effect.withTracer(tracer),

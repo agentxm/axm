@@ -6,15 +6,27 @@ import {
   snapshotProtectedState,
 } from "./index.js";
 
-it("includes all protected workspace paths and their exact content", () => {
-  const memory = makeMemoryFileSystem();
-  memory.files.makeDirectory("/tmp/world");
-  memory.files.writeFile("/tmp/world/axm.json", "{}\n");
-  memory.files.makeDirectory("/tmp/world/.cursor");
-  memory.files.writeFile("/tmp/world/.cursor/settings.json", "{}\n");
+it("protects workspace intent, missing lockfiles, retained packages and agent output", () => {
+  const { files } = makeMemoryFileSystem();
+  files.makeDirectory("/tmp/world/.cursor");
+  files.makeDirectory("/tmp/world/agent_extensions");
+  files.writeFile("/tmp/world/axm.json", "{}\n");
+  files.writeFile("/tmp/world/.cursor/settings.json", "{}\n");
+  files.writeFile("/tmp/world/agent_extensions/payload", "A");
 
-  const snapshot = snapshotProtectedState("/tmp/world", WORKSPACE_PROTECTED_STATE, memory.files);
-  expect(snapshot["axm.json"]).toEqual({ ".": "file:e30K" });
-  expect(snapshot[".cursor"]).toEqual({ "settings.json": "file:e30K" });
-  expect(Object.keys(snapshot)).toEqual(WORKSPACE_PROTECTED_STATE);
+  const before = snapshotProtectedState("/tmp/world", undefined, files);
+  expect(Object.keys(before)).toEqual(WORKSPACE_PROTECTED_STATE);
+  expect(before["axm.json"]).toEqual({ ".": "file:e30K" });
+  expect(before["agent_extensions"]).toEqual({ payload: "file:QQ==" });
+  expect(before["axm.lock"]).toEqual({});
+  expect(before[".cursor"]).toEqual({ "settings.json": "file:e30K" });
+
+  files.writeFile("/tmp/world/axm.lock", "");
+  files.writeFile("/tmp/world/agent_extensions/payload", "B");
+  const after = snapshotProtectedState("/tmp/world", undefined, files);
+  expect(after).toEqual({
+    ...before,
+    "axm.lock": { ".": "file:" },
+    agent_extensions: { payload: "file:Qg==" },
+  });
 });

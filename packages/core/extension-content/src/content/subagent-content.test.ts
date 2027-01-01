@@ -133,37 +133,53 @@ describe("native subagent parsing", () => {
   );
 
   it.effect.each([
-    { source: "native/a.md", content: "---\nname: ../../escape\n---\nBody" },
-    { source: "native/a.json", content: '{"name":"review", "nested":{"__proto__":{}}}' },
-  ])("rejects invalid native source $source", ({ source, content }) =>
-    Effect.gen(function* () {
-      const agentId = source.endsWith(".json") ? "kiro-cli" : "cursor";
-      const error = yield* parseNativeSubagent({ agentId, source, content }).pipe(Effect.flip);
-      expect(error.reason).toBe("native-invalid");
-    }),
-  );
-
-  it.effect.each([
     {
-      agentId: "codex",
-      source: "native/review.md",
-      content: "---\nname: review\ndescription: Reviews\n---\nReview.",
+      agentId: "cursor",
+      label: "a path as the name",
+      source: "native/a.md",
+      content: "---\nname: ../../escape\n---\nBody",
+      diagnostic: "safe native name",
+    },
+    {
+      agentId: "kiro-cli",
+      label: "an unsafe nested key",
+      source: "native/a.json",
+      content: '{"name":"review", "nested":{"__proto__":{}}}',
+      diagnostic: "unsafe",
     },
     {
       agentId: "codex",
+      label: "Markdown instead of TOML",
+      source: "native/review.md",
+      content: "---\nname: review\ndescription: Reviews\n---\nReview.",
+      diagnostic: "toml",
+    },
+    {
+      agentId: "codex",
+      label: "missing instructions",
       source: "native/review.toml",
       content: 'name = "review"\ndescription = "Reviews"',
+      diagnostic: "developer_instructions",
     },
     {
       agentId: "claude-code",
+      label: "a missing description",
       source: "native/review.md",
       content: "---\nname: review\n---\nReview.",
+      diagnostic: "description",
     },
-    { agentId: "mistral-vibe", source: "native/review.toml", content: 'agent_type = "agent"' },
-  ])("rejects a mismatched or incomplete $agentId definition", (args) =>
+    {
+      agentId: "mistral-vibe",
+      label: "a top-level agent",
+      source: "native/review.toml",
+      content: 'agent_type = "agent"',
+      diagnostic: "agent_type",
+    },
+  ])("rejects $agentId definitions with $label", ({ agentId, source, content, diagnostic }) =>
     Effect.gen(function* () {
-      const error = yield* parseNativeSubagent(args).pipe(Effect.flip);
-      expect(error.reason).toBe("native-invalid");
+      const error = yield* parseNativeSubagent({ agentId, source, content }).pipe(Effect.flip);
+      expect(error).toMatchObject({ reason: "native-invalid", source });
+      expect(error.detail).toContain(diagnostic);
     }),
   );
 });

@@ -1,3 +1,4 @@
+import { layerScopedTempDirectories } from "@agentxm/test-support";
 import { CurrentWorkspaceReadPhase } from "@agentxm/workspace-kernel/workspace-state/testing";
 import {
   existsSync,
@@ -185,9 +186,10 @@ const managerLayer = (
 ) => {
   const axmDir = nodePath.join(workspaceRoot, ".axm");
   const wrapFileSystem = options.fileSystem;
+  const native = Layer.provideMerge(layerScopedTempDirectories, NativePlatformTest);
   const platform =
     wrapFileSystem === undefined
-      ? NativePlatformTest
+      ? native
       : Layer.provideMerge(
           Layer.effect(
             FileSystem.FileSystem,
@@ -195,7 +197,7 @@ const managerLayer = (
               return wrapFileSystem(yield* FileSystem.FileSystem);
             }),
           ),
-          NativePlatformTest,
+          native,
         );
   return KnowledgeManagerLive.pipe(
     Layer.provideMerge(WorkspaceCatalogLive),

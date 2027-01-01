@@ -102,7 +102,7 @@ describe("classifyCiChanges", () => {
       ],
     ],
   ])(
-    "publishes required jobs for %s with release artifacts %s",
+    "publishes required jobs for %s touching %s with release artifacts %s",
     (event, paths, releaseArtifacts, expected) => {
       expect(requiredCiJobs(classifyCiChanges(paths, { releaseArtifacts }), event)).toEqual(
         expected,
@@ -134,7 +134,7 @@ describe("classifyCiChanges", () => {
       false,
     ],
   ])(
-    "detects release preparation for %s with %s",
+    "detects release preparation for %s on %s from %s",
     (event, headRef, headRepository, subject, prepared) => {
       expect(
         detectsReleasePreparation({

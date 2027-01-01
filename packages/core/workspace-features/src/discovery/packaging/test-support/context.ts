@@ -18,9 +18,19 @@ import type { PackageDetector } from "../types.js";
  * discovery/discover/identifies-local-only-recommendations.test.ts. Their
  * owning test targets provide separately attributable execution evidence.
  */
-export const withPackagingContext = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+export const withPackagingContext = <A, E, R>(
+  effect: Effect.Effect<A, E, R>,
+  {
+    files = {},
+    env = {},
+  }: {
+    readonly files?: Readonly<Record<string, string | Uint8Array>>;
+    readonly env?: Readonly<Record<string, string>>;
+  } = {},
+) =>
   Effect.suspend(() => {
     const memory = makeMemoryFileSystem();
+    for (const [path, contents] of Object.entries(files)) memory.files.writeFile(path, contents);
     const platform = Layer.mergeAll(
       Layer.succeed(FileSystem.FileSystem, {
         ...memory.fileSystem,
@@ -28,7 +38,7 @@ export const withPackagingContext = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
         stream: (path) => Stream.fromEffect(memory.fileSystem.readFile(path)),
       }),
       Path.layer,
-      ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} })),
+      ConfigProvider.layer(ConfigProvider.fromEnv({ env })),
     );
     return withoutNativeIo(
       effect.pipe(

@@ -4,43 +4,56 @@ import {
   decodeSourceSegment,
   localSourceCoordinates,
   encodeSourceSegment,
+  encodeSourcePath,
   localPackageRoot,
   sourceUrlCoordinates,
 } from "./source-address.js";
 
 describe("source address spelling", () => {
-  it.each(["CON", "aux.txt", "file.", "file ", "~2e", "a:b", "café", "_local"])(
-    "round-trips %s without filesystem-reserved spelling",
-    (segment) => {
-      const encoded = Result.getOrThrow(encodeSourceSegment(segment));
-      expect(Result.getOrThrow(decodeSourceSegment(encoded))).toBe(segment);
-      expect(encoded).not.toMatch(/[<>:"/\\|?*]/u);
-      expect([...encoded].every((character) => character.charCodeAt(0) >= 32)).toBe(true);
-      expect(encoded).not.toMatch(/[. ]$/u);
-    },
-  );
-
-  it.each([".AXM", "axm.json"])("separates %s from workspace ownership markers", (segment) => {
-    const encoded = Result.getOrThrow(encodeSourceSegment(segment));
-    expect(encoded.toLowerCase()).not.toBe(segment.toLowerCase());
-    expect(Result.getOrThrow(decodeSourceSegment(encoded))).toBe(segment);
+  it.each([
+    ["CON", "~43ON"],
+    ["aux.txt", "~61ux.txt"],
+    ["file.", "file~2e"],
+    ["file ", "file~20"],
+    ["~2e", "~7e2e"],
+    ["a:b", "a~3ab"],
+    ["café", "caf~c3~a9"],
+    ["_local", "~5flocal"],
+    ["_package", "~5fpackage"],
+    [".AXM", "~2eAXM"],
+    ["axm.json", "~61xm.json"],
+    ["plugin.axm-backup", "plugin~2eaxm-backup"],
+    ["PLUGIN.AXM-STAGING", "PLUGIN~2eAXM-STAGING"],
+  ])("preserves %s as the portable segment %s", (segment, spelling) => {
+    expect(Result.getOrThrow(encodeSourceSegment(segment))).toBe(spelling);
+    expect(Result.getOrThrow(decodeSourceSegment(spelling))).toBe(segment);
   });
 
-  it.each(["plugin.axm-backup", "PLUGIN.AXM-STAGING"])(
-    "separates %s from materialization scratch paths",
-    (segment) => {
-      const encoded = Result.getOrThrow(encodeSourceSegment(segment));
-      expect(encoded).not.toMatch(/\.axm-(?:staging|backup)$/iu);
-      expect(Result.getOrThrow(decodeSourceSegment(encoded))).toBe(segment);
-    },
-  );
+  it.each([
+    ["an empty segment", ""],
+    ["the current directory", "."],
+    ["the parent directory", ".."],
+    ["a slash", "one/two"],
+    ["a backslash", "one\\two"],
+    ["a NUL", "\u0000"],
+    ["a lone surrogate", "\ud800"],
+    ["256 ASCII bytes", "x".repeat(256)],
+    ["256 bytes after escaping", "x".repeat(250) + "é"],
+  ])("refuses %s", (_reason, segment) => {
+    expect(Result.isFailure(encodeSourceSegment(segment))).toBe(true);
+  });
 
-  it.each(["", "..", "one/two", "one\\two", "\u0000", "x".repeat(256)])(
-    "refuses unsafe or oversized segments",
-    (segment) => {
-      expect(Result.isFailure(encodeSourceSegment(segment))).toBe(true);
-    },
-  );
+  it("accepts a 255-byte spelling including escaped UTF-8 bytes", () => {
+    const prefix = "x".repeat(249);
+    expect(Result.getOrThrow(encodeSourceSegment(prefix + "é"))).toBe(prefix + "~c3~a9");
+  });
+
+  it("counts separators in the 4095-byte path budget", () => {
+    const full = "x".repeat(255);
+    const parents = Array.from({ length: 15 }, () => full);
+    expect(Result.getOrThrow(encodeSourcePath([...parents, full]))).toHaveLength(4095);
+    expect(Result.isFailure(encodeSourcePath([...parents, "x".repeat(254), "y"]))).toBe(true);
+  });
 
   it.each(["~2e~2e", "~2f", "~61"])("refuses noncanonical encoded spelling %s", (encoded) => {
     expect(Result.isFailure(decodeSourceSegment(encoded))).toBe(true);
@@ -57,11 +70,12 @@ describe("source address spelling", () => {
   });
 
   it.each([
-    "https://user:secret@example.com/repo",
-    "https://example.com/repo?token=secret",
-    "https://example.com/a%2fb",
-    "https://example.com/%252e%252e",
-  ])("refuses ambiguous or credential-bearing URLs without exposing their values", (url) => {
+    ["credentials", "https://user:secret@example.com/repo"],
+    ["a query", "https://example.com/repo?token=secret"],
+    ["a fragment", "https://example.com/repo#secret"],
+    ["an encoded separator", "https://example.com/a%2fb"],
+    ["double-encoded traversal", "https://example.com/%252e%252e"],
+  ])("refuses %s in a source URL without exposing the value", (_label, url) => {
     const result = sourceUrlCoordinates(new URL(url));
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isFailure(result)) expect(result.failure.detail).not.toContain("secret");
@@ -77,12 +91,14 @@ describe("local source coordinates", () => {
   ])("preserves the anchor of %s", (source, coordinates) => {
     expect(Result.getOrThrow(localSourceCoordinates(source))).toEqual(coordinates);
   });
-  it.each(["../outside", "/opt/../outside", "C:relative", "\ud800"])(
-    "rejects unsafe address %s",
-    (source) => {
-      expect(Result.isFailure(localSourceCoordinates(source))).toBe(true);
-    },
-  );
+  it.each([
+    ["relative traversal", "../outside"],
+    ["absolute traversal", "/opt/../outside"],
+    ["a drive-relative path", "C:relative"],
+    ["a lone surrogate", "\ud800"],
+  ])("rejects %s", (_label, source) => {
+    expect(Result.isFailure(localSourceCoordinates(source))).toBe(true);
+  });
 });
 
 describe("local package root", () => {

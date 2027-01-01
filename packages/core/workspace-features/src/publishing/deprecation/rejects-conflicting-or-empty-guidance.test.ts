@@ -41,46 +41,20 @@ describe("Valid deprecation guidance", () => {
     );
   }
 
-  for (const message of [Option.none<string>(), Option.some("  ")]) {
-    it.effect(
-      `rejects ${Option.isNone(message) ? "missing" : "blank"} effective guidance after observation without writing`,
-      () =>
-        Effect.gen(function* () {
-          const world = makeRegistryManagementWorld(() =>
-            jsonRegistryResponse({ deprecation: null, revision: observedRevision }),
-          );
-
-          const failure = expectPublishRefused(
-            yield* world.provide(
-              Effect.flip(
-                DeprecatePublishedExtension.deprecate({
-                  ref: registryTarget,
-                  reason: Option.some("other"),
-                  message,
-                  replacement: Option.none(),
-                  clearMessage: false,
-                  clearReplacement: false,
-                }),
-              ),
-            ),
-          );
-
-          expect(failure.category).toBe("validation");
-          expect(world.requests.map(({ method }) => method)).toEqual(["GET"]);
-        }),
-    );
-  }
-
-  for (const testCase of [
-    { reason: "superseded", message: Option.some("Notes"), replacement: Option.none<string>() },
+  it.effect.each([
+    { reason: "other", condition: "missing guidance", message: undefined, replacement: undefined },
+    { reason: "other", condition: "blank guidance", message: "  ", replacement: undefined },
+    { reason: "superseded", condition: "no replacement", message: "Notes", replacement: undefined },
     {
       reason: "obsolete",
-      message: Option.some("Notes"),
-      replacement: Option.some("@acme/skills/replacement"),
+      condition: "a replacement",
+      message: "Notes",
+      replacement: "@acme/skills/replacement",
     },
-    { reason: "obsolete", message: Option.none<string>(), replacement: Option.none<string>() },
-  ] as const) {
-    it.effect(`rejects invalid ${testCase.reason} guidance before writing`, () =>
+    { reason: "obsolete", condition: "no message", message: undefined, replacement: undefined },
+  ] as const)(
+    "reads once and refuses $reason with $condition without writing",
+    ({ reason, message, replacement }) =>
       Effect.gen(function* () {
         const world = makeRegistryManagementWorld(() =>
           jsonRegistryResponse({ deprecation: null, revision: observedRevision }),
@@ -90,9 +64,9 @@ describe("Valid deprecation guidance", () => {
             Effect.flip(
               DeprecatePublishedExtension.deprecate({
                 ref: registryTarget,
-                reason: Option.some(testCase.reason),
-                message: testCase.message,
-                replacement: testCase.replacement,
+                reason: Option.some(reason),
+                message: Option.fromUndefinedOr(message),
+                replacement: Option.fromUndefinedOr(replacement),
                 clearMessage: false,
                 clearReplacement: false,
               }),
@@ -102,6 +76,5 @@ describe("Valid deprecation guidance", () => {
         expect(failure.category).toBe("validation");
         expect(world.requests.map(({ method }) => method)).toEqual(["GET"]);
       }),
-    );
-  }
+  );
 });

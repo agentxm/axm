@@ -549,24 +549,26 @@ describe("local trace evidence inspection", () => {
   );
 
   it.effect.each([
-    { code: "producer-incomplete", change: { producerComplete: false } },
-    { code: "producer-incomplete", change: { timings: null } },
+    { code: "producer-incomplete", field: "producerComplete", value: false },
+    { code: "producer-incomplete", field: "timings", value: null },
     ...[
       "droppedSpanCount",
       "droppedAggregateEventCount",
       "unrecognizedSpanCount",
       "unrecognizedAttributeCount",
       "summaryOverflowCount",
-    ].map((key) => ({ code: "producer-loss", change: { [key]: 1 } })),
-    { code: "identity-mismatch", change: { retainedSpanCount: 4 } },
-    { code: "identity-mismatch", change: { spanIdsSha256: "a".repeat(64) } },
-    { code: "identity-mismatch", change: { aggregateEventCount: 4 } },
-    { code: "identity-mismatch", change: { aggregateEventsSha256: "a".repeat(64) } },
-    { code: "invalid-input", change: { schemaVersion: 1 } },
-  ])("rejects $code receipt evidence", ({ code, change }) =>
+    ].map((field) => ({ code: "producer-loss", field, value: 1 })),
+    { code: "identity-mismatch", field: "retainedSpanCount", value: 4 },
+    { code: "identity-mismatch", field: "spanIdsSha256", value: "a".repeat(64) },
+    { code: "identity-mismatch", field: "aggregateEventCount", value: 4 },
+    { code: "identity-mismatch", field: "aggregateEventsSha256", value: "a".repeat(64) },
+    { code: "invalid-input", field: "schemaVersion", value: 1 },
+  ])("rejects a changed $field as $code", ({ code, field, value }) =>
     Effect.gen(function* () {
       const { tree, receipt } = fixture();
-      expect(yield* Effect.flip(inspectLocalTrace({ ...receipt, ...change }, tree))).toMatchObject({
+      expect(
+        yield* Effect.flip(inspectLocalTrace({ ...receipt, [field]: value }, tree)),
+      ).toMatchObject({
         code,
       });
     }),

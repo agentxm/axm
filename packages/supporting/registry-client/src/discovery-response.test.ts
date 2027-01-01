@@ -5,82 +5,120 @@ import * as Schema from "effect/Schema";
 import { DiscoveryPostDiscovery200 } from "./__generated__/registry-client.js";
 import { refineDiscoveryResponse } from "./discovery-response.js";
 
-const registrySource = { type: "registry", url: "https://registry.example.test" };
-const resolvedExtension = {
-  owner: "@acme",
-  type: "skill",
-  name: "code-review",
-  resolution: { type: "registry", version: "1.2.3" },
+const decodeWire = Schema.decodeUnknownEffect(DiscoveryPostDiscovery200);
+const registry = { type: "registry", url: "https://registry.example.test" };
+const git = {
+  type: "git",
+  url: "https://example.test/skills.git",
+  path: "review",
+  revision: "main",
 };
-const extensionResult = {
+const path = { type: "path", path: "extensions/code-review" };
+const identity = { owner: "@acme", type: "skill", name: "code-review" };
+const resolved = {
   ref: "@acme/skills/code-review",
-  source: registrySource,
+  source: registry,
   resolved: true,
-  extension: resolvedExtension,
+  extension: { ...identity, resolution: { type: "registry", version: "1.2.3" } },
   attestedBy: ["package", "extension"],
   official: true,
   packageVersionInRange: true,
 };
+const pkg = { purl: "pkg:npm/react", version: "18.2.0", status: "resolved" };
 
-/** Decode as the generated transport does, then refine as the client does. */
-const discover = (extensions: ReadonlyArray<unknown>) =>
-  Schema.decodeUnknownEffect(DiscoveryPostDiscovery200)({
-    results: [{ purl: "pkg:npm/react", version: "18.2.0", status: "resolved", extensions }],
-  }).pipe(
-    Effect.flatMap(refineDiscoveryResponse),
-    Effect.map((response) => response.results[0]?.extensions[0]),
-  );
-
-describe("refineDiscoveryResponse", () => {
-  it.effect("refines a resolved Registry result into domain identities", () =>
+describe("package discovery evidence", () => {
+  it.effect("preserves package order, attestation and range evidence across a mixed batch", () =>
     Effect.gen(function* () {
-      const result = yield* discover([extensionResult]);
-      expect(result?.source).toEqual({
-        type: "registry",
-        url: new URL("https://registry.example.test"),
+      const unresolved = {
+        ref: "@acme/skills/format",
+        source: registry,
+        resolved: false,
+        extension: null,
+        attestedBy: ["package"],
+        official: false,
+        packageVersionInRange: false,
+      };
+      const invalid = { purl: "invalid", version: "1.0.0", status: "invalid_purl", extensions: [] };
+      const wire = yield* decodeWire({
+        results: [{ ...pkg, extensions: [resolved, unresolved] }, invalid],
       });
-      expect(result?.extension?.resolution).toEqual({ type: "registry", version: "1.2.3" });
-      expect(result?.official).toBe(true);
-      expect(result?.attestedBy).toEqual(["package", "extension"]);
+      const response = yield* refineDiscoveryResponse(wire);
+      const source = { type: "registry", url: new URL("https://registry.example.test") };
+      expect(response.results).toEqual([
+        {
+          ...pkg,
+          extensions: [
+            { ...resolved, source },
+            {
+              ref: "@acme/skills/format",
+              source,
+              resolved: false,
+              attestedBy: ["package"],
+              official: false,
+              packageVersionInRange: false,
+            },
+          ],
+        },
+        invalid,
+      ]);
     }),
   );
 
-  it.effect("leaves an unresolved result without an extension when it is null", () =>
+  it.effect("leaves a null resolution absent even when the package version is in range", () =>
     Effect.gen(function* () {
-      const { extension: _resolved, ...unresolved } = extensionResult;
-      const result = yield* discover([
-        { ...unresolved, extension: null, resolved: false, official: false },
-      ]);
-      expect(result?.extension).toBeUndefined();
-      expect(result?.resolved).toBe(false);
+      const entry = { ...resolved, extension: null, resolved: false, official: false };
+      const wire = yield* decodeWire({ results: [{ ...pkg, extensions: [entry] }] });
+      const response = yield* refineDiscoveryResponse(wire);
+      const [first] = response.results[0]?.extensions ?? [];
+      expect(first).toMatchObject({
+        resolved: false,
+        official: false,
+        packageVersionInRange: true,
+      });
+      expect(first?.extension).toBeUndefined();
     }),
   );
 
   it.effect.each([
-    {
-      label: "official status for a non-Registry source",
-      entry: {
-        ...extensionResult,
-        source: { type: "path", path: "extensions/code-review" },
-        extension: {
-          ...resolvedExtension,
-          resolution: { type: "path", path: "extensions/code-review" },
-        },
-      },
-    },
-    {
-      label: "a resolution that does not match the source",
-      entry: {
-        ...extensionResult,
-        extension: {
-          ...resolvedExtension,
-          resolution: { type: "path", path: "extensions/code-review" },
-        },
-      },
-    },
-  ])("rejects $label", ({ entry }) =>
+    { source: path, expected: path },
+    { source: git, expected: { ...git, url: new URL("https://example.test/skills.git") } },
+  ])("keeps a matched $source.type source and resolution unofficial", ({ source, expected }) =>
     Effect.gen(function* () {
-      const failure = yield* Effect.flip(discover([entry]));
+      const entry = {
+        ...resolved,
+        source,
+        extension: { ...identity, resolution: source },
+        official: false,
+      };
+      const wire = yield* decodeWire({ results: [{ ...pkg, extensions: [entry] }] });
+      const response = yield* refineDiscoveryResponse(wire);
+      expect(response.results[0]?.extensions).toEqual([
+        { ...entry, source: expected, extension: { ...identity, resolution: expected } },
+      ]);
+    }),
+  );
+
+  it.effect.each([
+    { label: "an official path", source: path, resolution: path, official: true },
+    { label: "an official Git reference", source: git, resolution: git, official: true },
+    {
+      label: "a Registry source with a path resolution",
+      source: registry,
+      resolution: path,
+      official: true,
+    },
+    {
+      label: "a path source with a Git resolution",
+      source: path,
+      resolution: git,
+      official: false,
+    },
+  ])("refuses $label", ({ source, resolution, official }) =>
+    Effect.gen(function* () {
+      const invalid = { ...resolved, source, extension: { ...identity, resolution }, official };
+      // A transport decoding failure cannot stand in for the client's source checks.
+      const wire = yield* decodeWire({ results: [{ ...pkg, extensions: [invalid] }] });
+      const failure = yield* Effect.flip(refineDiscoveryResponse(wire));
       expect(failure._tag).toBe("SchemaError");
     }),
   );

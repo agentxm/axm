@@ -25,6 +25,7 @@ import type { SubagentExtensionRef } from "@agentxm/extension-model/unstable/ext
 
 import {
   InstallSelectionCancelled,
+  type InstallSelectionCandidate,
   InstallSelectionInteraction,
   InstallSelectionUnavailable,
   OperationRefused,
@@ -115,6 +116,28 @@ const neverPrompts = (reason: string) =>
 
 const source = "/fixture/source";
 const unattended = { all: false, nonInteractive: true } as const;
+
+const interactive = { source, selectors: [], all: false, nonInteractive: false } as const;
+type Choices = ReadonlyArray<InstallSelectionCandidate>;
+
+const answerOnce = <A, E>(
+  request: Effect.Effect<A, E, InstallSelectionInteraction>,
+  choose: (candidates: Choices) => Choices = () => [],
+) =>
+  Effect.gen(function* () {
+    const prompts: Array<{ from: string; candidates: Choices }> = [];
+    const selected = yield* request.pipe(
+      Effect.provideService(InstallSelectionInteraction, {
+        select: (candidates, from) =>
+          Effect.sync(() => {
+            prompts.push({ from, candidates });
+            return choose(candidates);
+          }),
+      }),
+    );
+    expect(prompts.map(({ from }) => from)).toEqual([source]);
+    return { selected, candidates: prompts.flatMap((prompt) => prompt.candidates) };
+  });
 
 describe("install source selection", () => {
   it.effect("deduplicates selectors in request order when the locator names no extension", () =>
@@ -359,35 +382,26 @@ describe("install source selection", () => {
         skill("inspect-patch", Option.some("Reads a patch")),
         skill("draft-release", Option.none()),
       ];
-      const selected = yield* selectInstallRefs(offered, {
-        type: "skill",
-        source,
-        selectors: [],
-        all: false,
-        nonInteractive: false,
-      }).pipe(
-        Effect.provideService(InstallSelectionInteraction, {
-          select: (candidates) => {
-            expect(candidates).toEqual([
-              {
-                type: "skill",
-                name: "inspect-patch",
-                description: Option.some("Reads a patch"),
-                group: Option.none(),
-                brings: [],
-              },
-              {
-                type: "skill",
-                name: "draft-release",
-                description: Option.none(),
-                group: Option.none(),
-                brings: [],
-              },
-            ]);
-            return Effect.succeed([candidates[1]].filter((value) => value !== undefined));
-          },
-        }),
+      const { candidates, selected } = yield* answerOnce(
+        selectInstallRefs(offered, { ...interactive, type: "skill" }),
+        (choices) => choices.slice(1, 2),
       );
+      expect(candidates).toEqual([
+        {
+          type: "skill",
+          name: "inspect-patch",
+          description: Option.some("Reads a patch"),
+          group: Option.none(),
+          brings: [],
+        },
+        {
+          type: "skill",
+          name: "draft-release",
+          description: Option.none(),
+          group: Option.none(),
+          brings: [],
+        },
+      ]);
       expect(selected).toEqual([offered[1]]);
     }),
   );
@@ -414,20 +428,11 @@ describe("install source selection", () => {
         ...skill(sourceRelativePath.split("/").at(-1) ?? "", Option.none()),
         sourceRelativePath,
       }));
-      yield* selectInstallRefs(offered, {
-        type: "skill",
-        source,
-        selectors: [],
-        all: false,
-        nonInteractive: false,
-      }).pipe(
-        Effect.provideService(InstallSelectionInteraction, {
-          select: (candidates) => {
-            expect(candidates.map((candidate) => candidate.group)).toEqual(groups);
-            return Effect.succeed([]);
-          },
-        }),
+      const { candidates } = yield* answerOnce(
+        selectInstallRefs(offered, { ...interactive, type: "skill" }),
       );
+      expect(candidates.map(({ sourcePath }) => sourcePath)).toEqual(paths);
+      expect(candidates.map(({ group }) => group)).toEqual(groups);
     }),
   );
 
@@ -446,20 +451,10 @@ describe("install source selection", () => {
     { label: "no description for a rule", type: "rule", refs: [first], description: Option.none() },
   ])("offers $label", ({ type, refs, description }) =>
     Effect.gen(function* () {
-      const selected = yield* selectInstallRefs(refs, {
-        type,
-        source,
-        selectors: [],
-        all: false,
-        nonInteractive: false,
-      }).pipe(
-        Effect.provideService(InstallSelectionInteraction, {
-          select: (candidates) => {
-            expect(candidates.map((candidate) => candidate.description)).toEqual([description]);
-            return Effect.succeed([]);
-          },
-        }),
+      const { candidates, selected } = yield* answerOnce(
+        selectInstallRefs(refs, { ...interactive, type }),
       );
+      expect(candidates.map((candidate) => candidate.description)).toEqual([description]);
       expect(selected).toEqual([]);
     }),
   );
@@ -498,21 +493,12 @@ describe("install source selection", () => {
       }).pipe(neverPrompts("--all selection must not prompt"));
       expect(all).toEqual([own]);
 
-      const asked = yield* selectInstallRefs([own, held], {
-        type: "skill",
-        source,
-        selectors: [],
-        all: false,
-        nonInteractive: false,
-      }).pipe(
-        Effect.provideService(InstallSelectionInteraction, {
-          select: (candidates) => {
-            expect(candidates.map(({ name }) => name)).toEqual(["inspect-patch"]);
-            return Effect.succeed(candidates);
-          },
-        }),
+      const { candidates, selected } = yield* answerOnce(
+        selectInstallRefs([own, held], { ...interactive, type: "skill" }),
+        (choices) => choices,
       );
-      expect(asked).toEqual([own]);
+      expect(candidates.map(({ name }) => name)).toEqual(["inspect-patch"]);
+      expect(selected).toEqual([own]);
 
       const named = yield* selectInstallRefs([own, held], {
         type: "skill",
@@ -550,36 +536,42 @@ describe("install source selection", () => {
       { "@publisher/skills/review": "^1.0.0", "@publisher/skills/audit-skill": "^1.0.0" },
       [review, lint, held],
     );
-    const everything: ReadonlyArray<ExtensionRef> = [review, lint, held, style, kit];
+    const reviewRule = rule("review");
+    const everything: ReadonlyArray<ExtensionRef> = [review, lint, held, style, reviewRule, kit];
 
-    it.effect("asks once, Packs first, naming what each Pack brings", () =>
+    it.effect("asks once, Packs first, and distinguishes a Rule from the same-named Skill", () =>
       Effect.gen(function* () {
-        let asked = 0;
-        const takes = yield* selectAcrossSourceTypes(everything, { source, all: false }).pipe(
-          Effect.provideService(InstallSelectionInteraction, {
-            select: (candidates) => {
-              asked += 1;
-              expect(candidates.map(({ type, name }) => `${type}:${name}`)).toEqual([
-                "pack:kit",
-                "skill:review",
-                "skill:lint",
-                "rule:style",
-              ]);
-              expect(candidates[0]).toMatchObject({
-                description: Option.some("The kit pack"),
-                brings: [
-                  { type: "skill", name: "review" },
-                  { type: "skill", name: "audit-skill" },
-                ],
-              });
-              return Effect.succeed(
-                candidates.filter(({ name }) => name === "kit" || name === "style"),
-              );
-            },
-          }),
+        const { candidates, selected: takes } = yield* answerOnce(
+          selectAcrossSourceTypes(everything, { source, all: false }),
+          (choices) => choices.filter(({ type }) => type === "pack" || type === "rule"),
         );
-        expect(asked).toBe(1);
-        expect(everything.filter(takes)).toEqual([style, kit]);
+        expect(candidates.map(({ type, name }) => `${type}:${name}`)).toEqual([
+          "pack:kit",
+          "skill:review",
+          "skill:lint",
+          "rule:style",
+          "rule:review",
+        ]);
+        expect(candidates[0]).toMatchObject({
+          description: Option.some("The kit pack"),
+          brings: [
+            { type: "skill", name: "review" },
+            { type: "skill", name: "audit-skill" },
+          ],
+        });
+        expect(everything.filter(takes)).toEqual([style, reviewRule, kit]);
+      }),
+    );
+
+    it.effect("keeps an explicit choice of both a Pack and its Skill, excluding held copies", () =>
+      Effect.gen(function* () {
+        const heldCopy = acquired(review, "skills");
+        const offered = [review, heldCopy, kit, reviewRule];
+        const { selected: takes } = yield* answerOnce(
+          selectAcrossSourceTypes(offered, { source, all: false }),
+          (choices) => choices.filter(({ type }) => type === "pack" || type === "skill"),
+        );
+        expect(offered.filter(takes)).toEqual([review, kit]);
       }),
     );
 
@@ -588,7 +580,7 @@ describe("install source selection", () => {
         const takes = yield* selectAcrossSourceTypes(everything, { source, all: true }).pipe(
           neverPrompts("--all selection must not prompt"),
         );
-        expect(everything.filter(takes)).toEqual([lint, style, kit]);
+        expect(everything.filter(takes)).toEqual([lint, style, reviewRule, kit]);
       }),
     );
 
@@ -622,23 +614,16 @@ describe("install source selection", () => {
         ...rule("style"),
         rule: { name: rule("style").name, description: "House style" },
       };
-      yield* selectAcrossSourceTypes([server, guard, notes, style, first], {
-        source,
-        all: false,
-      }).pipe(
-        Effect.provideService(InstallSelectionInteraction, {
-          select: (candidates) => {
-            expect(candidates.map(({ name, description }) => [name, description])).toEqual([
-              ["files", Option.some("Reads files")],
-              ["guard", Option.some("Guards the shell")],
-              ["notes", Option.some("Team notes")],
-              ["style", Option.some("House style")],
-              ["safe-shell", Option.none()],
-            ]);
-            return Effect.succeed([]);
-          },
-        }),
+      const { candidates } = yield* answerOnce(
+        selectAcrossSourceTypes([server, guard, notes, style, first], { source, all: false }),
       );
+      expect(candidates.map(({ name, description }) => [name, description])).toEqual([
+        ["files", Option.some("Reads files")],
+        ["guard", Option.some("Guards the shell")],
+        ["notes", Option.some("Team notes")],
+        ["style", Option.some("House style")],
+        ["safe-shell", Option.none()],
+      ]);
     }),
   );
 
@@ -673,24 +658,9 @@ describe("install source selection", () => {
         };
       };
       const groupsOf = (refs: ReadonlyArray<SkillExtensionRef>) =>
-        Effect.gen(function* () {
-          let groups: ReadonlyArray<Option.Option<string>> = [];
-          yield* selectInstallRefs(refs, {
-            type: "skill",
-            source,
-            selectors: [],
-            all: false,
-            nonInteractive: false,
-          }).pipe(
-            Effect.provideService(InstallSelectionInteraction, {
-              select: (candidates) => {
-                groups = candidates.map(({ group }) => group);
-                return Effect.succeed([]);
-              },
-            }),
-          );
-          return groups;
-        });
+        answerOnce(selectInstallRefs(refs, { ...interactive, type: "skill" })).pipe(
+          Effect.map(({ candidates }) => candidates.map(({ group }) => group)),
+        );
       expect(
         yield* groupsOf([fromGit("skills/engineering/tdd"), fromGit("skills/writing/handoff")]),
       ).toEqual([Option.some("engineering"), Option.some("writing")]);
@@ -739,24 +709,20 @@ describe("install source selection", () => {
         type: "pack",
         pack: { name: base.name, dependencies: { "@publisher/skills/review": range } },
       };
-      yield* selectAcrossSourceTypes([review, local, released], { source, all: false }).pipe(
-        Effect.provideService(InstallSelectionInteraction, {
-          select: (candidates) => {
-            expect(candidates.map(({ name, brings }) => [name, brings])).toEqual([
-              [
-                "kit",
-                [
-                  { type: "skill", name: "review" },
-                  { type: "skill", name: "elsewhere" },
-                ],
-              ],
-              ["released-kit", [{ type: "skill", name: "review" }]],
-              ["review", []],
-            ]);
-            return Effect.succeed([]);
-          },
-        }),
+      const { candidates } = yield* answerOnce(
+        selectAcrossSourceTypes([review, local, released], { source, all: false }),
       );
+      expect(candidates.map(({ name, brings }) => [name, brings])).toEqual([
+        [
+          "kit",
+          [
+            { type: "skill", name: "review" },
+            { type: "skill", name: "elsewhere" },
+          ],
+        ],
+        ["released-kit", [{ type: "skill", name: "review" }]],
+        ["review", []],
+      ]);
     }),
   );
 });

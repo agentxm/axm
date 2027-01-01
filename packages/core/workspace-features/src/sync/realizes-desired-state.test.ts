@@ -1,3 +1,4 @@
+import { layerScopedTempDirectories } from "@agentxm/test-support";
 import * as Schema from "effect/Schema";
 import {
   emitLockfileToml,
@@ -9,6 +10,7 @@ import { fileRegistryPackagePath } from "../testing/install-world.js";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import { afterEach } from "vitest";
@@ -169,7 +171,7 @@ describe("Sync realizes desired workspace state", () => {
             expect(workspace.readFile("axm.lock")).not.toContain("subagents/planner");
           }),
         )
-        .pipe(Effect.provide(NodeServices.layer));
+        .pipe(Effect.provide(Layer.provideMerge(layerScopedTempDirectories, NodeServices.layer)));
     },
   );
 

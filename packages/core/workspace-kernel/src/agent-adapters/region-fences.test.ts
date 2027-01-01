@@ -156,25 +156,33 @@ describe("Region fence grammar", () => {
   });
 
   it.each([
-    ["unpaired", "rules", "<!-- axm:rules -->\nbody\n"],
-    ["unpaired", "rules", "body\n<!-- /axm:rules -->\n"],
+    ["a lone opener", "unpaired", "rules", "<!-- axm:rules -->\nbody\n"],
+    ["a lone closer", "unpaired", "rules", "body\n<!-- /axm:rules -->\n"],
     [
+      "two complete regions",
       "duplicate",
       "rules",
       "<!-- axm:rules -->\n<!-- /axm:rules -->\n<!-- axm:rules -->\n<!-- /axm:rules -->\n",
     ],
     [
+      "a nested region",
       "nested",
       "rules",
       "<!-- axm:rules -->\n<!-- axm:rules -->\n<!-- /axm:rules -->\n<!-- /axm:rules -->\n",
     ],
     [
+      "crossed regions",
       "interleaved",
       "rules",
       "<!-- axm:rules -->\n<!-- axm:knowledge -->\n<!-- /axm:rules -->\n<!-- /axm:knowledge -->\n",
     ],
-    ["interleaved", "knowledge", "<!-- axm:knowledge -->\n<!-- /axm:rules -->\n"],
-  ] as const)("reports %s fences of region %s", (problem, region, content) => {
+    [
+      "a mismatched closer",
+      "interleaved",
+      "knowledge",
+      "<!-- axm:knowledge -->\n<!-- /axm:rules -->\n",
+    ],
+  ] as const)("reports %s as %s in %s", (_case, problem, region, content) => {
     // Any malformed vocabulary fence blocks every region in the file.
     for (const asked of ["rules", "knowledge"] as const)
       expect(inspectManagedRegion(content, asked, "markdown")).toMatchObject({

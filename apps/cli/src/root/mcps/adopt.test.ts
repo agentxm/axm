@@ -1,3 +1,4 @@
+import { layerScopedTempDirectories } from "@agentxm/test-support";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -148,7 +149,10 @@ describe("mcps adopt output", () => {
     });
     fs.writeFileSync(path.join(tempDir, ".mcp.json"), workspaceConfig);
     fs.writeFileSync(path.join(tempDir, ".cursor", "mcp.json"), cursorConfig);
-    const { provide, rendererState } = makeWorkspaceLifecycleTestContext({ machine: true });
+    const { provide, rendererState } = makeWorkspaceLifecycleTestContext({
+      machine: true,
+      fileSystemLayer: layerScopedTempDirectories,
+    });
 
     return provide(
       Effect.gen(function* () {

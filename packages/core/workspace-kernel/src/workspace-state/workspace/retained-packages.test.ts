@@ -69,22 +69,15 @@ describe("portable retained package claims", () => {
   });
 
   it.each([
-    [
-      ["example.test", "repo"],
-      ["example.test", "repo", "nested"],
-    ],
-    [
-      ["example.test", "repo", "nested"],
-      ["example.test", "repo"],
-    ],
-    [
-      ["example.test", "café"],
-      ["example.test", "cafe\u0301"],
-    ],
-  ])("refuses distinct source authorities at overlapping portable addresses", (left, right) => {
-    expect(
-      Result.isFailure(validatePackageAddressClaims([claim("left", left), claim("right", right)])),
-    ).toBe(true);
+    ["a child after its parent", ["repo"], ["repo", "nested"]],
+    ["a parent after its child", ["repo", "nested"], ["repo"]],
+    ["canonically equivalent Unicode", ["café"], ["cafe\u0301"]],
+  ] as const)("refuses overlapping owners for %s", (_case, left, right) => {
+    const result = validatePackageAddressClaims([
+      claim("left", ["example.test", ...left]),
+      claim("right", ["example.test", ...right]),
+    ]);
+    expect(Result.isFailure(result)).toBe(true);
   });
 });
 

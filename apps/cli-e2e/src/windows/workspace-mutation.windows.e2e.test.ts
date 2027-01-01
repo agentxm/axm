@@ -5,7 +5,7 @@ import { withoutLocalGitEnvironment, createTempDir } from "@agentxm/e2e-utils";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 import YAML from "yaml";
-import { runCli as runBaseCli, SKILLS_REPO_FIXTURE } from "../utils.js";
+import { runCli as runBaseCli, copySkillsRepoFixture } from "../utils.js";
 import { boundPackage, parseLockfile, readLockfile } from "../test-support/lockfile.js";
 
 /**
@@ -108,7 +108,7 @@ describe("Windows workspace mutation contract", () => {
     const source = path.join(workspace.path, "extension source");
     const env = { HOME: userHome, USERPROFILE: userHome, AXM_USER_HOME: userHome };
     fs.mkdirSync(userHome, { recursive: true });
-    fs.cpSync(SKILLS_REPO_FIXTURE, source, { recursive: true });
+    copySkillsRepoFixture(source);
 
     try {
       expect(path.parse(workspace.path).root).toMatch(/^[A-Za-z]:\\$/u);

@@ -1,3 +1,4 @@
+import { layerScopedTempDirectories } from "@agentxm/test-support";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -143,7 +144,7 @@ describe("Registry MCP installation with shared native targets", () => {
                 (operation) =>
                   operation.kind === "writeFileString" &&
                   operation.path.endsWith(".codex/config.toml"),
-              ),
+              ).pipe(Layer.provide(layerScopedTempDirectories)),
               NodeServices.layer,
             ),
           ),

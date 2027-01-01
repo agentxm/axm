@@ -3,7 +3,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 
-import { makeMemoryFileSystem, makeNativeFileStore } from "./index.js";
+import { makeMemoryFileSystem, makeNativeFileStore, snapshotTree } from "./index.js";
 
 for (const mode of ["disk", "memory"] as const) {
   describe(`filesystem contract (${mode})`, () => {
@@ -26,6 +26,11 @@ for (const mode of ["disk", "memory"] as const) {
         expect(files.type(`${root}/file`)).toBe("file");
         expect(files.type(`${root}/link`)).toBe("symlink");
         expect(files.type(`${root}/absent`)).toBeUndefined();
+        expect(snapshotTree(root, files)).toEqual({
+          directory: "directory",
+          file: "file:Y29udGVudA==",
+          link: "symlink:file",
+        });
         expect(memory.failures).toEqual([]);
       }),
     );

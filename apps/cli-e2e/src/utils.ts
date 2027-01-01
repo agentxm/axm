@@ -3,12 +3,14 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import { afterAll, onTestFinished } from "vitest";
 
 import {
   createBinaryRunner,
   createCliRunner,
   createTempDir,
   type RunCliOptions,
+  type TempDirContext,
 } from "@agentxm/e2e-utils";
 import { cliArtifact } from "./cli-artifact.js";
 import { withWireContracts } from "./test-support/wire-contracts.js";
@@ -19,14 +21,17 @@ const runCliArtifact = withWireContracts(
     : createCliRunner(cliArtifact.path),
   cliArtifact.path,
 );
-const isolatedUserHome = createTempDir();
 
-process.once("exit", () => {
-  isolatedUserHome.cleanup();
+// Suite setup and commands use the same home, including calls made from beforeAll.
+let isolatedUserHome: TempDirContext | undefined;
+afterAll(() => {
+  isolatedUserHome?.cleanup();
+  isolatedUserHome = undefined;
 });
 
-export const runCli = (args: ReadonlyArray<string>, options: RunCliOptions = {}) =>
-  runCliArtifact(args, {
+export const runCli = (args: ReadonlyArray<string>, options: RunCliOptions = {}) => {
+  isolatedUserHome ??= createTempDir();
+  return runCliArtifact(args, {
     ...options,
     env: {
       HOME: isolatedUserHome.path,
@@ -34,6 +39,7 @@ export const runCli = (args: ReadonlyArray<string>, options: RunCliOptions = {})
       ...options.env,
     },
   });
+};
 
 /** Select a controlled Registry through the same durable settings contract as production. */
 export const writeDefaultRegistrySettings = (settingsPath: string, location: string): void => {
@@ -59,15 +65,17 @@ export const writeUserDefaultRegistry = (home: string, location: string): void =
 const FIXTURES_PATH = fileURLToPath(new URL("./fixtures/", import.meta.url));
 const skillsRepoFixtureSource = path.join(FIXTURES_PATH, "skills-repo");
 
-// Give each Vitest worker its own mutable copy so parallel E2E files cannot interfere.
-const sharedSkillsRepoFixture = createTempDir("axm-skills-repo-");
-fs.cpSync(skillsRepoFixtureSource, sharedSkillsRepoFixture.path, { recursive: true });
+const temporarySkillsDirectory = () => {
+  const directory = createTempDir("axm-skills-repo-");
+  onTestFinished(directory.cleanup);
+  return directory.path;
+};
 
-process.once("exit", () => {
-  sharedSkillsRepoFixture.cleanup();
-});
-
-export const SKILLS_REPO_FIXTURE = sharedSkillsRepoFixture.path;
+/** Each install gets a writable source, either in its own workspace or beside it. */
+export const copySkillsRepoFixture = (destination = temporarySkillsDirectory()) => {
+  fs.cpSync(skillsRepoFixtureSource, destination, { recursive: true });
+  return destination;
+};
 
 /** Compare workspace-relative meaning while retaining every reported field. */
 export const normalizeWorkspacePaths = (value: unknown, workspacePath: string): unknown => {

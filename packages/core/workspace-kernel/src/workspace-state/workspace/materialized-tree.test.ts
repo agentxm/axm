@@ -1,7 +1,4 @@
 import * as Option from "effect/Option";
-import * as nodeFs from "node:fs";
-import * as nodeOs from "node:os";
-import * as nodePath from "node:path";
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import * as NodePath from "@effect/platform-node/NodePath";
 import { describe, expect, it } from "@effect/vitest";
@@ -103,69 +100,70 @@ describe("computeMaterializedTreeIntegrity", () => {
 
   it.effect("is deterministic and changes for edits, additions, and removals", () =>
     Effect.gen(function* () {
-      const root = nodeFs.mkdtempSync(nodePath.join(nodeOs.tmpdir(), "axm-tree-"));
-      nodeFs.mkdirSync(nodePath.join(root, "src"));
-      nodeFs.writeFileSync(nodePath.join(root, "src", "a.txt"), "one");
-      const first = yield* computeMaterializedTreeIntegrity(root).pipe(Effect.provide(layer));
-      const repeated = yield* computeMaterializedTreeIntegrity(root).pipe(Effect.provide(layer));
-      expect(repeated).toBe(first);
-      nodeFs.writeFileSync(nodePath.join(root, "src", "a.txt"), "two");
-      const edited = yield* computeMaterializedTreeIntegrity(root).pipe(Effect.provide(layer));
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped();
+      const firstFile = path.join(root, "src", "a.txt");
+      yield* fs.makeDirectory(path.join(root, "src"));
+      yield* fs.writeFileString(firstFile, "one");
+      const first = yield* computeMaterializedTreeIntegrity(root);
+      expect(yield* computeMaterializedTreeIntegrity(root)).toBe(first);
+      yield* fs.writeFileString(firstFile, "two");
+      const edited = yield* computeMaterializedTreeIntegrity(root);
       expect(edited).not.toBe(first);
-      nodeFs.writeFileSync(nodePath.join(root, "src", "b.txt"), "extra");
-      const added = yield* computeMaterializedTreeIntegrity(root).pipe(Effect.provide(layer));
+      yield* fs.writeFileString(path.join(root, "src", "b.txt"), "extra");
+      const added = yield* computeMaterializedTreeIntegrity(root);
       expect(added).not.toBe(edited);
-      nodeFs.rmSync(nodePath.join(root, "src", "a.txt"));
-      const removed = yield* computeMaterializedTreeIntegrity(root).pipe(Effect.provide(layer));
-      expect(removed).not.toBe(added);
-    }),
+      yield* fs.remove(firstFile);
+      expect(yield* computeMaterializedTreeIntegrity(root)).not.toBe(added);
+    }).pipe(Effect.provide(layer)),
   );
 
   it.effect("includes contained link targets, executable bits, and empty directories", () =>
     Effect.gen(function* () {
-      const root = nodeFs.mkdtempSync(nodePath.join(nodeOs.tmpdir(), "axm-tree-link-"));
-      nodeFs.writeFileSync(nodePath.join(root, "target.txt"), "target");
-      nodeFs.symlinkSync("target.txt", nodePath.join(root, "link.txt"));
-      const first = yield* computeMaterializedTreeIntegrity(root).pipe(Effect.provide(layer));
-      nodeFs.unlinkSync(nodePath.join(root, "link.txt"));
-      nodeFs.symlinkSync("./target.txt", nodePath.join(root, "link.txt"));
-      const changedLink = yield* computeMaterializedTreeIntegrity(root).pipe(Effect.provide(layer));
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped();
+      const file = path.join(root, "target.txt");
+      const link = path.join(root, "link.txt");
+      yield* fs.writeFileString(file, "target");
+      yield* fs.chmod(file, 0o644);
+      yield* fs.symlink("target.txt", link);
+      const first = yield* computeMaterializedTreeIntegrity(root);
+      yield* fs.remove(link);
+      yield* fs.symlink("./target.txt", link);
+      const changedLink = yield* computeMaterializedTreeIntegrity(root);
       expect(changedLink).not.toBe(first);
-      nodeFs.chmodSync(nodePath.join(root, "target.txt"), 0o755);
-      const executable = yield* computeMaterializedTreeIntegrity(root).pipe(Effect.provide(layer));
+      yield* fs.chmod(file, 0o755);
+      const executable = yield* computeMaterializedTreeIntegrity(root);
       expect(executable).not.toBe(changedLink);
-      nodeFs.mkdirSync(nodePath.join(root, "empty"));
-      const directory = yield* computeMaterializedTreeIntegrity(root).pipe(Effect.provide(layer));
-      expect(directory).not.toBe(executable);
-      nodeFs.unlinkSync(nodePath.join(root, "link.txt"));
-      nodeFs.symlinkSync("../outside.txt", nodePath.join(root, "link.txt"));
-      const result = yield* Effect.result(
-        computeMaterializedTreeIntegrity(root).pipe(Effect.provide(layer)),
-      );
+      yield* fs.makeDirectory(path.join(root, "empty"));
+      expect(yield* computeMaterializedTreeIntegrity(root)).not.toBe(executable);
+      yield* fs.remove(link);
+      yield* fs.symlink("../outside.txt", link);
+      const result = yield* Effect.result(computeMaterializedTreeIntegrity(root));
       expect(result._tag).toBe("Failure");
-    }),
+    }).pipe(Effect.provide(layer)),
   );
 });
 
 describe("computeMaterializedTreeDigests", () => {
   it.effect("frames the same digests as the separate tree and package hashes", () =>
     Effect.gen(function* () {
-      const root = nodeFs.mkdtempSync(nodePath.join(nodeOs.tmpdir(), "axm-tree-digests-"));
-      try {
-        nodeFs.writeFileSync(nodePath.join(root, "B.txt"), "upper");
-        nodeFs.chmodSync(nodePath.join(root, "B.txt"), 0o755);
-        nodeFs.writeFileSync(nodePath.join(root, "a.txt"), "lower");
-        nodeFs.mkdirSync(nodePath.join(root, "empty"));
-        nodeFs.symlinkSync("a.txt", nodePath.join(root, "link"));
-        nodeFs.mkdirSync(nodePath.join(root, "nested", "deeper"), { recursive: true });
-        nodeFs.writeFileSync(nodePath.join(root, "nested", "deeper", "run.sh"), "#!/bin/sh\n");
-        expect(yield* computeMaterializedTreeDigests(root)).toEqual({
-          treeIntegrity: yield* computeMaterializedTreeIntegrity(root),
-          contentHash: yield* computePackageContentHash(root),
-        });
-      } finally {
-        nodeFs.rmSync(root, { recursive: true, force: true });
-      }
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped();
+      yield* fs.writeFileString(path.join(root, "B.txt"), "upper");
+      yield* fs.chmod(path.join(root, "B.txt"), 0o755);
+      yield* fs.writeFileString(path.join(root, "a.txt"), "lower");
+      yield* fs.makeDirectory(path.join(root, "empty"));
+      yield* fs.symlink("a.txt", path.join(root, "link"));
+      yield* fs.makeDirectory(path.join(root, "nested", "deeper"), { recursive: true });
+      yield* fs.writeFileString(path.join(root, "nested", "deeper", "run.sh"), "#!/bin/sh\n");
+      expect(yield* computeMaterializedTreeDigests(root)).toEqual({
+        treeIntegrity: yield* computeMaterializedTreeIntegrity(root),
+        contentHash: yield* computePackageContentHash(root),
+      });
     }).pipe(Effect.provide(layer)),
   );
 });

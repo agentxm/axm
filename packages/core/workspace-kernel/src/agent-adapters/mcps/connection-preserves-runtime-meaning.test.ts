@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
+import * as Exit from "effect/Exit";
 import * as Schema from "effect/Schema";
 
 import {
@@ -8,7 +9,9 @@ import {
   validateMcpConnection,
 } from "../index.js";
 
-const decode = Schema.decodeUnknownSync(McpConnectionSchema, { onExcessProperty: "error" });
+const strict = { onExcessProperty: "error" } as const;
+const decode = Schema.decodeUnknownSync(McpConnectionSchema, strict);
+const decodeExit = Schema.decodeUnknownExit(McpConnectionSchema, strict);
 
 describe("explicit MCP invocation", () => {
   it.each([
@@ -26,23 +29,38 @@ describe("explicit MCP invocation", () => {
       cwd: { base: "scope", path: "tools/server" },
       env: { MODE: "${NOT_A_REFERENCE}", TOKEN: { env: "HOST_TOKEN" } },
     },
-  ])("round trips authored meaning without evaluating values", (input) => {
+  ])("round trips $transport without evaluating values", (input) => {
     const connection = decode(input);
     expect(connection).toEqual(input);
     expect(Schema.encodeSync(McpConnectionSchema)(connection)).toEqual(input);
   });
 
   it.each([
-    { command: "node", args: ["server.js"] },
-    { transport: "stdio", command: "node", url: "https://example.test" },
-    { transport: "sse", url: "https://example.test", env: { INPUT: "value" } },
-    { transport: "stdio", command: "node", cwd: { base: "scope", path: "/absolute" } },
-    { transport: "stdio", command: "node", cwd: { base: "absolute", path: "relative" } },
-    { transport: "stdio", command: "node", args: [{ template: [] }] },
-    { transport: "stdio", command: "node", args: [{ env: "" }] },
-    { transport: "stdio", command: "node", args: [{ template: [{ template: ["nested"] }] }] },
-  ])("refuses ambiguous or malformed invocation data", (input) => {
-    expect(() => decode(input)).toThrow();
+    ["a missing transport", { command: "node", args: ["server.js"] }],
+    ["a URL on stdio", { transport: "stdio", command: "node", url: "https://example.test" }],
+    [
+      "an environment on SSE",
+      { transport: "sse", url: "https://example.test", env: { INPUT: "value" } },
+    ],
+    [
+      "an absolute path relative to the scope",
+      { transport: "stdio", command: "node", cwd: { base: "scope", path: "/absolute" } },
+    ],
+    [
+      "a relative path with an absolute base",
+      { transport: "stdio", command: "node", cwd: { base: "absolute", path: "relative" } },
+    ],
+    [
+      "an empty argument template",
+      { transport: "stdio", command: "node", args: [{ template: [] }] },
+    ],
+    ["an empty environment name", { transport: "stdio", command: "node", args: [{ env: "" }] }],
+    [
+      "a nested argument template",
+      { transport: "stdio", command: "node", args: [{ template: [{ template: ["nested"] }] }] },
+    ],
+  ] as const)("refuses %s", (_reason, input) => {
+    expect(Exit.hasFails(decodeExit(input))).toBe(true);
   });
 
   it("normalizes only explicitly authored concatenation", () => {
@@ -62,6 +80,7 @@ describe("explicit MCP invocation", () => {
     const findings = validateMcpConnection(connection);
     expect(findings).toEqual([
       expect.objectContaining({
+        code: "protocol-parameter-header",
         path: ["headers", "McP-PaRaM-Region"],
         message: expect.stringContaining("McP-PaRaM-Region"),
       }),

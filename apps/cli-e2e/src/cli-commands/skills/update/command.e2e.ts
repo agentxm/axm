@@ -8,7 +8,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 import { createTempDir } from "@agentxm/e2e-utils";
-import { runCli, SKILLS_REPO_FIXTURE } from "../../../utils.js";
+import { runCli, copySkillsRepoFixture } from "../../../utils.js";
 import { boundPackage, readLockfile } from "../../../test-support/lockfile.js";
 
 const setupWorkspaceWithoutBundledSkill = async (cwd: string): Promise<void> => {
@@ -20,12 +20,6 @@ const setupWorkspaceWithoutBundledSkill = async (cwd: string): Promise<void> => 
 
   const uninstall = await runCli(["skills", "uninstall", "axm"], { cwd });
   expect(uninstall.exitCode).toBe(0);
-};
-
-const copySkillsFixture = (cwd: string): string => {
-  const source = path.join(cwd, "skills-source");
-  fs.cpSync(SKILLS_REPO_FIXTURE, source, { recursive: true });
-  return source;
 };
 
 const changeSkillSource = (source: string, name: string): void => {
@@ -43,7 +37,7 @@ describe("axm skills update", () => {
         // Initialize and install both skills
         await setupWorkspaceWithoutBundledSkill(temp.path);
 
-        const source = copySkillsFixture(temp.path);
+        const source = copySkillsRepoFixture(path.join(temp.path, "skills-source"));
         await runCli(["skills", "install", source, "--all"], {
           cwd: temp.path,
         });

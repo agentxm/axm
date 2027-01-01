@@ -10,7 +10,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 import { snapshotTree } from "@agentxm/test-support";
-import { runCli, SKILLS_REPO_FIXTURE } from "./utils.js";
+import { runCli, copySkillsRepoFixture } from "./utils.js";
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -63,7 +63,7 @@ describe("project workspace settings validity prerequisite", () => {
           args: [
             "skills",
             "install",
-            SKILLS_REPO_FIXTURE,
+            copySkillsRepoFixture(),
             "--skill",
             "my-skill",
             "--non-interactive",

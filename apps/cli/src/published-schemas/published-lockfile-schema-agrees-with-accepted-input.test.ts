@@ -196,17 +196,17 @@ describe("published lockfile schema against an independent validator", () => {
   );
 
   it.each([
-    { field: "tree", value: "not-a-digest" },
-    { field: "tree", value: `${tree}\n` },
-    { field: "archive", value: "" },
-    { field: "archive", value: "sha512-short" },
-    { field: "archive", value: `${archive} ${archive}` },
-    { field: "archive", value: `${archive}\n` },
-    { field: "archive", value: `sha512-${"A".repeat(85)}B==` },
-    { field: "version", value: "^1.0.0" },
-    { field: "commit", value: "a".repeat(40) },
-    { field: "unknown", value: "extra" },
-  ])("refuses invalid Registry $field=$value", ({ field, value }) =>
+    { reason: "invalid digest", field: "tree", value: "not-a-digest" },
+    { reason: "trailing newline", field: "tree", value: `${tree}\n` },
+    { reason: "empty value", field: "archive", value: "" },
+    { reason: "truncated digest", field: "archive", value: "sha512-short" },
+    { reason: "multiple digests", field: "archive", value: `${archive} ${archive}` },
+    { reason: "trailing newline", field: "archive", value: `${archive}\n` },
+    { reason: "noncanonical padding bits", field: "archive", value: `sha512-${"A".repeat(85)}B==` },
+    { reason: "version range", field: "version", value: "^1.0.0" },
+    { reason: "Git-only field", field: "commit", value: "a".repeat(40) },
+    { reason: "unexpected property", field: "unknown", value: "extra" },
+  ])("refuses Registry $field with $reason", ({ field, value }) =>
     assertParity({ ...registry, package: [{ ...registryRecord, [field]: value }] }, false),
   );
 

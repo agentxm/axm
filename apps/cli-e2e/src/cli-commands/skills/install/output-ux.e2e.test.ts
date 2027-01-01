@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createTempDir } from "@agentxm/e2e-utils";
-import { runCli, SKILLS_REPO_FIXTURE } from "../../../utils.js";
+import { runCli, copySkillsRepoFixture } from "../../../utils.js";
 
 /**
  * Binds this file's evidence to the requirement identities it executes at the
@@ -19,7 +19,7 @@ describe("axm skills install output UX", () => {
       );
 
       const result = await runCli(
-        ["skills", "install", SKILLS_REPO_FIXTURE, "--skill", "my-skill", "--json"],
+        ["skills", "install", copySkillsRepoFixture(), "--skill", "my-skill", "--json"],
         {
           cwd: temp.path,
         },

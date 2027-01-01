@@ -8,27 +8,23 @@ import { makeWorkspaceReadModel } from "./service.js";
 
 const nativeManifest = (owner: string, name: string) =>
   JSON.stringify({ owner, type: "skill", name });
+const skillsRoot = "/ws/agent_extensions/registry.agentxm.ai/@blocked/skills";
 const cases = [
+  { target: "package", method: "stat", path: `${skillsRoot}/blocked-skill` },
+  { target: "kind directory", method: "readDirectory", path: skillsRoot },
+  { target: "manifest", method: "readFileString", path: `${skillsRoot}/blocked-skill/skill.json` },
+  { target: "source directory", method: "stat", path: `${skillsRoot}/blocked-skill/src` },
   {
-    method: "stat",
-    path: "/ws/agent_extensions/registry.agentxm.ai/@blocked/skills/blocked-skill",
-  },
-  { method: "readDirectory", path: "/ws/agent_extensions/registry.agentxm.ai/@blocked/skills" },
-  {
+    target: "portable skill",
     method: "readFileString",
-    path: "/ws/agent_extensions/registry.agentxm.ai/@blocked/skills/blocked-skill/skill.json",
+    path: "/ws/agent_extensions/external/portable/SKILL.md",
   },
-  {
-    method: "stat",
-    path: "/ws/agent_extensions/registry.agentxm.ai/@blocked/skills/blocked-skill/src",
-  },
-  { method: "readFileString", path: "/ws/agent_extensions/external/portable/SKILL.md" },
-  { method: "readFile", path: "/ws/.claude/agents/blocked-agent.md" },
+  { target: "native agent", method: "readFile", path: "/ws/.claude/agents/blocked-agent.md" },
 ] as const;
 
 describe("partial workspace inventory", () => {
   it.effect.each(cases)(
-    "retains healthy entries when $method fails at $path",
+    "retains healthy entries when $method fails for the $target",
     ({ method, path }) => {
       const wrapFileSystem = (fs: FileSystem.FileSystem): FileSystem.FileSystem => {
         const denied = PlatformError.systemError({

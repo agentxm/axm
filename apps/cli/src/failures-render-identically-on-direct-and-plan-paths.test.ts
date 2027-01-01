@@ -231,6 +231,7 @@ import { emitOperationResult } from "./operation-output.js";
 import { failureForWorkspaceScope, scopedRoutesOf } from "./root/shared/scoped-command.js";
 import { rootCommand } from "./app.js";
 import { makeSpecWorkspace } from "./test-support/install-harness.js";
+import { machineScreenLayer, makeRecordingStreams } from "./test-support/screen-harness.js";
 import {
   ArchiveIntegrityMismatch,
   CanonicalPackageProbeFailed,
@@ -986,14 +987,12 @@ const planWorkspaces = {
   project: makeSpecWorkspace({
     machine: true,
     flags: { json: true, verbose: true },
-    screen: { kind: "machine" },
   }),
   user: makeSpecWorkspace({
     scope: "user",
     userSettings: {},
     machine: true,
     flags: { json: true, verbose: true },
-    screen: { kind: "machine" },
   }),
 } as const;
 
@@ -1011,11 +1010,10 @@ afterAll(() => {
  * message instead. Inputs are read from the settled failure the human
  * renderer is handed.
  */
-const planView = (failure: WorkspaceFailure, scope: WorkspaceScope) =>
+const renderPlan = (failure: WorkspaceFailure) =>
   Effect.gen(function* () {
-    const workspace = planWorkspaces[scope];
-    const log = workspace.streams?.log ?? [];
-    const written = log.length;
+    // Each command owns its streams, exit state and one-document output guard.
+    const streams = makeRecordingStreams();
     const { operationResult, emitted } = yield* withOperationLifecycle(
       { mode: "apply", planName: "Render a failure" },
       Effect.gen(function* () {
@@ -1029,12 +1027,8 @@ const planView = (failure: WorkspaceFailure, scope: WorkspaceScope) =>
         const emitted = yield* emitOperationResult(operationResult);
         return { operationResult, emitted };
       }),
-    ).pipe(workspace.provide);
-    const stdout = log
-      .slice(written)
-      .flatMap((entry) => (entry.channel === "stdout" ? [entry.content] : []))
-      .join("");
-    const document = yield* decodePlanDocument(stdout);
+    ).pipe(Effect.provide(machineScreenLayer(streams)));
+    const document = yield* decodePlanDocument(streams.lines("stdout").join("\n"));
     const operation = document.result.failure;
     const [unit] = document.result.units;
     return {
@@ -1049,6 +1043,9 @@ const planView = (failure: WorkspaceFailure, scope: WorkspaceScope) =>
       suggestions: document.suggestions ?? [],
     } satisfies OperatorView;
   });
+
+const planView = (failure: WorkspaceFailure, scope: WorkspaceScope) =>
+  renderPlan(failure).pipe(planWorkspaces[scope].provide);
 
 /** Every field a person or a machine reads from a rendered failure. */
 const rendered = (error: AppError) => ({
@@ -1089,16 +1086,18 @@ describe("A failure reads the same on the direct and plan paths", () => {
   // address recoveries to the scope through one function, independent of the
   // tag, so the rows run in a project workspace and the examples below cover
   // the user scope's addressed, unscoped, and installation-wide recoveries.
-  it.effect.each(rows.map((failure, index) => [`${failure._tag} #${index}`, failure] as const))(
-    "%s reads the same whether a command or a plan step reports it",
-    ([, failure]) =>
-      Effect.gen(function* () {
-        expect(isWorkspaceFailure(failure)).toBe(true);
-        const direct = yield* directView(failure, "project");
-        const plan = yield* planView(failure, "project");
-        expect(plan).toEqual(direct);
-      }),
-  );
+  it.layer(planWorkspaces.project.layer)((it) => {
+    it.effect.each(rows.map((failure, index) => [`${failure._tag} #${index}`, failure] as const))(
+      "%s reads the same whether a command or a plan step reports it",
+      ([, failure]) =>
+        Effect.gen(function* () {
+          expect(isWorkspaceFailure(failure)).toBe(true);
+          const direct = yield* directView(failure, "project");
+          const plan = yield* renderPlan(failure);
+          expect(plan).toEqual(direct);
+        }),
+    );
+  });
 
   it.effect("keeps a newer lockfile's upgrade unscoped in a user workspace on every path", () =>
     Effect.gen(function* () {

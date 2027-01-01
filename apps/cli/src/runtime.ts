@@ -5,6 +5,7 @@ import { observedTransport } from "./cli-runtime/observed-transport.js";
 import { LocalTraceEnabled } from "./cli-runtime/local-trace-enabled.js";
 import { PlanSources, makePlanSources } from "@agentxm/workspace-kernel/planning";
 import { axmBooleanEnabled } from "@agentxm/host-primitives";
+import type { Handle } from "@agentxm/extension-model/unstable/extensions/handle";
 import { selectExistingWorkspaceRoot } from "@agentxm/workspace-kernel/locations";
 import {
   CanonicalNativePathLive,
@@ -305,9 +306,14 @@ const TokenExchangeLayer = Layer.provide(TokenExchangeLive, PlatformLayer);
 // plain client too, and once per invocation: every layer below that resolves
 // a credential leaves the exchange in its requirements, and the runner provides
 // this one instance outside all of them.
-const WorkloadCredentialsLayer = Layer.provide(
-  WorkloadCredentialsLive,
-  Layer.merge(PlatformLayer, TokenExchangeLayer),
+const WorkloadCredentialsLayer = Layer.unwrap(
+  Effect.gen(function* () {
+    const settings = yield* InvocationProjectSettings;
+    return Layer.provide(
+      WorkloadCredentialsLive(settings.projectOwner),
+      Layer.merge(PlatformLayer, TokenExchangeLayer),
+    );
+  }),
 );
 
 const sessionRefreshLayer = Layer.provide(
@@ -348,6 +354,7 @@ const registryAccessLayer = Layer.provideMerge(
 export class InvocationProjectSettings extends Context.Service<
   InvocationProjectSettings,
   {
+    readonly projectOwner: Effect.Effect<Handle | undefined>;
     readonly configuredAgents: Effect.Effect<ReadonlyArray<string>, RegistrySelectionFailed>;
   }
 >()("axm.sh/runtime/InvocationProjectSettings") {}
@@ -397,6 +404,10 @@ export const makeRegistryContextLayer = (
         target: select,
       } satisfies RegistryContextService).pipe(
         Context.add(InvocationProjectSettings, {
+          projectOwner: snapshot.pipe(
+            Effect.map((current) => current.project.settings.owner),
+            Effect.catch(() => Effect.succeed(undefined)),
+          ),
           configuredAgents: snapshot.pipe(
             Effect.map((current) => current.project.settings.agents ?? []),
           ),

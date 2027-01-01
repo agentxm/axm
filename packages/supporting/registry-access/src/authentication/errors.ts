@@ -120,7 +120,7 @@ export const trustedPublisherSettingsUrl = (endpoint: HttpRegistryEndpoint): str
 
 /** Why a GitHub Actions identity could not become a Registry credential. */
 export type WorkloadTokenUnavailableReason =
-  "id_token_request_failed" | "exchange_refused" | "exchange_unavailable";
+  "missing_owner" | "id_token_request_failed" | "exchange_refused" | "exchange_unavailable";
 
 /**
  * The invocation runs in a GitHub Actions job that offers an ID token, and that
@@ -137,6 +137,7 @@ export class WorkloadTokenUnavailable extends Data.TaggedError("WorkloadTokenUna
 }> {}
 
 const WORKLOAD_TOKEN_UNAVAILABLE_DETAIL: Record<WorkloadTokenUnavailableReason, string> = {
+  missing_owner: "Set the project owner in axm.json before using trusted publishing.",
   id_token_request_failed:
     "GitHub Actions did not issue an ID token for this job, so it cannot authenticate as a trusted publisher.",
   exchange_refused:

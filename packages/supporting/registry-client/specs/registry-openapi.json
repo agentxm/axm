@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "AgentXM Registry API",
-    "version": "0.5.0",
+    "version": "0.6.0",
     "description": "Public machine-client API for AgentXM auth, discovery, extension reads, publishing, and user-initiated lifecycle operations."
   },
   "paths": {
@@ -176,7 +176,7 @@
         "security": [],
         "responses": {
           "200": {
-            "description": "OAuth 2.0 token response: a session's access and refresh token pair, or a workload token exchanged for a CI identity token. Keys are protocol-defined snake_case (RFC 6749, RFC 8693) and exempt from the Registry's camelCase rule; `expires_at` is a Registry extension member kept in the message's casing.",
+            "description": "OAuth 2.0 token response: a session's access and refresh token pair, or a trusted publishing token exchanged for a CI identity token. Keys are protocol-defined snake_case (RFC 6749, RFC 8693) and exempt from the Registry's camelCase rule; `expires_at` is a Registry extension member kept in the message's casing.",
             "content": {
               "application/json": {
                 "schema": {
@@ -255,7 +255,7 @@
             }
           }
         },
-        "description": "Issues a signed-in session's token pair for an authorization code, device code, or refresh token. With the RFC 8693 token-exchange grant, exchanges a GitHub Actions ID token that a trusted publisher trusts for a short-lived workload token with no refresh token; every refusal of the subject token is the same `invalid_grant`.",
+        "description": "Issues a signed-in session's token pair for an authorization code, device code, or refresh token. With the RFC 8693 token-exchange grant, exchanges a GitHub Actions ID token that a trusted publisher of the owner named in `resource` trusts for a short-lived trusted publishing token with no refresh token. A missing `resource` is `invalid_request`, a malformed or repeated one `invalid_target`, and every refusal of the subject token, the owner or its trusted publishers is the same `invalid_grant`.",
         "summary": "Exchange OAuth grant for access token",
         "requestBody": {
           "content": {
@@ -408,10 +408,31 @@
                     "anyOf": [
                       {
                         "type": "string",
-                        "description": "Token exchange: requested lifetime of the workload token in whole seconds. Defaults to 15 minutes; at most 1 hour.",
+                        "description": "Token exchange: requested lifetime of the trusted publishing token in whole seconds. Defaults to 15 minutes; at most 1 hour.",
                         "examples": [
                           "900"
                         ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "resource": {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        ],
+                        "description": "Token exchange (RFC 8693 resource indicator): {registry-origin}/@{owner}, the owner the run publishes for. Required, and sent once: a repeated resource is invalid_target."
                       },
                       {
                         "type": "null"
@@ -555,7 +576,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Your user profile and credential details.",
+            "description": "Who is authenticated and with which credential. `principal.kind` tells a person from an Organization's trusted publisher, which has no `user`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -639,7 +660,7 @@
             }
           }
         },
-        "summary": "Return authenticated user info"
+        "summary": "Return the authenticated principal and token"
       }
     },
     "/v1/tokens": {
@@ -2300,6 +2321,17 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "publishedFrom": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/PublishedFrom"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Present for a version published from CI when its repository was public for that run."
                     }
                   },
                   "required": [
@@ -6208,7 +6240,7 @@
             }
           }
         },
-        "description": "Returns one page of your own Feed: Activity from what you follow and from people acting on your extensions and libraries, over the last 90 days, newest first, in day sections. An interactive session reads it; a token reads it only when it carries `feed:read`, and otherwise answers `403` `insufficient_scope`. A workload has no Feed (`403` `credential_not_admitted`). While the Feed is not available to your account it answers `404`. A token sees only what it can read: its extension scopes, allowlist and Organization withdrawals narrow the page exactly as they narrow extension reads, so private subjects it does not reach are absent. Libraries read through a token as they read anonymously, so a private library's Activity is shown only to an interactive session. Owner-written text is omitted unless `ownerText=true`; then each item may carry `ownerText`, marked `untrusted_owner_text` and fenced. Page with `cursor` and `at`. Unlike other list operations, a `cursor` or `at` that cannot be read starts from the first page rather than failing, because both are bound to you and your filters.",
+        "description": "Returns one page of your own Feed: Activity from what you follow and from people acting on your extensions and libraries, over the last 90 days, newest first, in day sections. An interactive session reads it; a token reads it only when it carries `feed:read`, and otherwise answers `403` `insufficient_scope`. An Organization's trusted publisher has no Feed (`403` `credential_not_admitted`). A credential with no personal account has no Feed (`404`). A token sees only what it can read: its extension scopes, allowlist and Organization withdrawals narrow the page exactly as they narrow extension reads, so private subjects it does not reach are absent. Libraries read through a token as they read anonymously, so a private library's Activity is shown only to an interactive session. Owner-written text is omitted unless `ownerText=true`; then each item may carry `ownerText`, marked `untrusted_owner_text` and fenced. Page with `cursor` and `at`. Unlike other list operations, a `cursor` or `at` that cannot be read starts from the first page rather than failing, because both are bound to you and your filters.",
         "summary": "Get your Feed"
       }
     },
@@ -8293,7 +8325,7 @@
         ],
         "additionalProperties": false,
         "title": "Feed Former Member Actor",
-        "description": "A person who is no longer identifiable: read it as 'A former member'."
+        "description": "An actor who is no longer identifiable, an erased person or an Organization's deleted trusted publisher: read it as 'A former member'."
       },
       "FeedOrganizationActor": {
         "type": "object",
@@ -8341,7 +8373,7 @@
               "name"
             ],
             "additionalProperties": false,
-            "description": "The automation that acted for the Organization."
+            "description": "The trusted publisher that acted for the Organization, named by its display name."
           }
         },
         "required": [
@@ -8354,7 +8386,7 @@
         ],
         "additionalProperties": false,
         "title": "Feed Organization Actor",
-        "description": "An Organization's automation acted, named by the workload."
+        "description": "An Organization's trusted publisher acted, named by its display name."
       },
       "FeedPersonActor": {
         "type": "object",
@@ -8770,6 +8802,20 @@
                       "type": "string",
                       "enum": [
                         "publish/target-unavailable"
+                      ]
+                    },
+                    "reason": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "trusted-publisher-first-version",
+                            "trusted-publisher-not-listed"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
                       ]
                     },
                     "visibility": {
@@ -11941,6 +11987,104 @@
         ],
         "additionalProperties": false
       },
+      "PublishedFrom": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "github-actions"
+            ]
+          },
+          "repository": {
+            "type": "string",
+            "description": "The repository, as owner/name at the time of the run.",
+            "examples": [
+              "tidewater-labs/agent-skills"
+            ]
+          },
+          "repositoryId": {
+            "type": "string",
+            "description": "GitHub's stable repository id, which survives a rename or transfer.",
+            "examples": [
+              "7731092"
+            ]
+          },
+          "workflow": {
+            "type": "string",
+            "description": "The workflow file path in the repository.",
+            "examples": [
+              ".github/workflows/release.yml"
+            ]
+          },
+          "ref": {
+            "type": "string",
+            "description": "The Git ref the run was triggered on.",
+            "examples": [
+              "refs/heads/main"
+            ]
+          },
+          "commit": {
+            "type": "string",
+            "description": "The full commit SHA the run built.",
+            "examples": [
+              "4f2c9a1d7e3b5a8c9d0e1f2a3b4c5d6e7f8a9b0c"
+            ]
+          },
+          "runId": {
+            "type": "string",
+            "description": "The workflow run id.",
+            "examples": [
+              "1287"
+            ]
+          },
+          "runAttempt": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "The attempt of the run, starting at 1.",
+            "examples": [
+              1
+            ]
+          },
+          "environment": {
+            "type": "string",
+            "description": "The deployment environment the job ran in. Absent when it named none.",
+            "examples": [
+              "release"
+            ]
+          },
+          "event": {
+            "type": "string",
+            "description": "The event that triggered the run.",
+            "examples": [
+              "push"
+            ]
+          },
+          "runner": {
+            "type": "string",
+            "enum": [
+              "github-hosted",
+              "self-hosted"
+            ]
+          }
+        },
+        "required": [
+          "provider",
+          "repository",
+          "repositoryId",
+          "workflow",
+          "ref",
+          "commit",
+          "runId",
+          "runAttempt",
+          "event",
+          "runner"
+        ],
+        "additionalProperties": false,
+        "title": "Published From",
+        "description": "The verified CI run a version was published from."
+      },
       "Author": {
         "type": "object",
         "properties": {
@@ -12512,22 +12656,34 @@
         "description": "Summary of an access token."
       },
       "AuthMeResponse": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/AuthMeUserResponse"
+          },
+          {
+            "$ref": "#/components/schemas/AuthMeTrustedPublisherResponse"
+          }
+        ],
+        "title": "Auth Me Response",
+        "description": "Who is authenticated and with which credential. `principal.kind` tells a person from an Organization's trusted publisher, which has no `user`."
+      },
+      "AuthMeTrustedPublisherResponse": {
         "type": "object",
         "properties": {
-          "user": {
-            "$ref": "#/components/schemas/AuthMeUser"
+          "principal": {
+            "$ref": "#/components/schemas/AuthMeTrustedPublisherPrincipal"
           },
           "token": {
             "$ref": "#/components/schemas/AuthMeToken"
           }
         },
         "required": [
-          "user",
+          "principal",
           "token"
         ],
         "additionalProperties": false,
-        "title": "Auth Me Response",
-        "description": "Your user profile and credential details."
+        "title": "Auth Me Trusted Publisher Response",
+        "description": "The Organization trusted publisher and trusted publishing token in use."
       },
       "AuthMeToken": {
         "type": "object",
@@ -12589,7 +12745,7 @@
               "limited"
             ],
             "title": "Credential Authority",
-            "description": "`account` when the credential is you signed in, bounded only by your permissions. `limited` when it is a credential you deliberately made narrower than yourself."
+            "description": "`account` when the credential is you signed in, bounded only by your permissions. `limited` when it is a credential you deliberately made narrower than yourself, or a trusted publishing token."
           },
           "resourceRestrictions": {
             "$ref": "#/components/schemas/ResourceRestrictions"
@@ -12624,7 +12780,7 @@
                 "type": "null"
               }
             ],
-            "description": "The trusted publisher this workload token acts through. Null for any other kind of credential."
+            "description": "The trusted publisher this trusted publishing token was exchanged through. Null for any other kind of credential."
           }
         },
         "required": [
@@ -12650,7 +12806,10 @@
           },
           "name": {
             "type": "string",
-            "description": "The trusted publisher's name."
+            "description": "The trusted publisher's display name: its workflow file in its repository, with the environment when one is set.",
+            "examples": [
+              "release.yml in example/agent-skills (release)"
+            ]
           }
         },
         "required": [
@@ -12659,13 +12818,13 @@
         ],
         "additionalProperties": false,
         "title": "Trusted Publisher",
-        "description": "The trusted publisher a workload token was exchanged through."
+        "description": "The trusted publisher a trusted publishing token was exchanged through."
       },
       "TrustedPublisherId": {
         "type": "string",
         "pattern": "^tpub_[0-7][0-9a-hjkmnp-tv-z]{25}$",
         "title": "Trusted Publisher ID",
-        "description": "Identifies a trusted publisher: a CI workflow identity a user allowed to exchange its OIDC token for a short-lived workload token.",
+        "description": "Identifies a trusted publisher: a CI workflow identity a person or an Organization allowed to exchange its OIDC token for a short-lived trusted publishing token.",
         "examples": [
           "tpub_01h455vb4pexka56gq5w2r7cpc"
         ]
@@ -12694,6 +12853,74 @@
         "additionalProperties": false,
         "title": "Resource Restrictions",
         "description": "What this credential is allowed to access. Present only when the authority is `limited`."
+      },
+      "AuthMeTrustedPublisherPrincipal": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "trusted_publisher"
+            ]
+          },
+          "owner": {
+            "$ref": "#/components/schemas/AuthMeTrustedPublisherOwner"
+          }
+        },
+        "required": [
+          "kind",
+          "owner"
+        ],
+        "additionalProperties": false,
+        "title": "Trusted Publisher Principal",
+        "description": "An Organization's trusted publisher, which acts for the Organization and has no user."
+      },
+      "AuthMeTrustedPublisherOwner": {
+        "type": "object",
+        "properties": {
+          "handle": {
+            "type": "string",
+            "description": "The owning Organization's registry handle.",
+            "examples": [
+              "@example"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "organization"
+            ]
+          }
+        },
+        "required": [
+          "handle",
+          "kind"
+        ],
+        "additionalProperties": false,
+        "title": "Trusted Publisher Owner",
+        "description": "The account the trusted publisher acts for."
+      },
+      "AuthMeUserResponse": {
+        "type": "object",
+        "properties": {
+          "principal": {
+            "$ref": "#/components/schemas/AuthMeUserPrincipal"
+          },
+          "user": {
+            "$ref": "#/components/schemas/AuthMeUser"
+          },
+          "token": {
+            "$ref": "#/components/schemas/AuthMeToken"
+          }
+        },
+        "required": [
+          "principal",
+          "user",
+          "token"
+        ],
+        "additionalProperties": false,
+        "title": "Auth Me User Response",
+        "description": "Your user profile and credential details."
       },
       "AuthMeUser": {
         "type": "object",
@@ -12730,6 +12957,23 @@
         "title": "Authenticated User",
         "description": "Your profile information."
       },
+      "AuthMeUserPrincipal": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "user"
+            ]
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "additionalProperties": false,
+        "title": "User Principal",
+        "description": "A person, whatever credential they presented, including a trusted publishing token from one of their own trusted publishers."
+      },
       "TokenOAuthErrorEncoded": {
         "type": "object",
         "properties": {
@@ -12748,6 +12992,7 @@
               "unauthorized_client",
               "unsupported_grant_type",
               "invalid_scope",
+              "invalid_target",
               "authorization_pending",
               "slow_down",
               "expired_token",
@@ -12777,7 +13022,7 @@
           },
           "refresh_token": {
             "type": "string",
-            "description": "OAuth 2.0 refresh token for obtaining a new token pair. Present for a signed-in session; absent for a workload token, which is exchanged again instead."
+            "description": "OAuth 2.0 refresh token for obtaining a new token pair. Present for a signed-in session; absent for a trusted publishing token, which is exchanged again instead."
           },
           "issued_token_type": {
             "type": "string",
@@ -12803,7 +13048,7 @@
           },
           "scope": {
             "type": "string",
-            "description": "Space-delimited scopes the workload token carries. Absent for a signed-in session, which carries its holder's whole authority."
+            "description": "Space-delimited scopes the trusted publishing token carries. Absent for a signed-in session, which carries its holder's whole authority."
           }
         },
         "required": [
@@ -12814,7 +13059,7 @@
         ],
         "additionalProperties": false,
         "title": "Token Response",
-        "description": "OAuth 2.0 token response: a session's access and refresh token pair, or a workload token exchanged for a CI identity token. Keys are protocol-defined snake_case (RFC 6749, RFC 8693) and exempt from the Registry's camelCase rule; `expires_at` is a Registry extension member kept in the message's casing."
+        "description": "OAuth 2.0 token response: a session's access and refresh token pair, or a trusted publishing token exchanged for a CI identity token. Keys are protocol-defined snake_case (RFC 6749, RFC 8693) and exempt from the Registry's camelCase rule; `expires_at` is a Registry extension member kept in the message's casing."
       },
       "DeviceCodeOAuthError": {
         "type": "object",

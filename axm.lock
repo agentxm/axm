@@ -215,10 +215,10 @@ tree = "sha256-tree-v2:f45341b35186b70265c4e655853f0213c57be08e3509fd4ede7610879
 [[package]]
 id = "registry.agentxm.ai/@craigsmitham/skills/rebuild-tests"
 source = { registry = "https://registry.agentxm.ai" }
-version = "0.1.1"
-archive = "sha512-+/ELZsiNXiZE4sl6+Ojz8F/JEqNzKlTMbrpFmdFgCakimVQ+UGvv5Ep3Xo9jgX9sOYVQYMbtpkcEfQ6/3BODHw=="
+version = "0.2.0"
+archive = "sha512-ENwFkANl6V/Q0Mf5URcE1ZabK6bCoY8ygZBtJubYYEKiYA6UofVE8iRs093f9dNsC92u7Q5Lzebl54cfhSYU+w=="
 publisher = "hbnd_01ks5vvdf0fx08m9gcaq7y2wv7"
-tree = "sha256-tree-v2:c82230e8c73ae906692f77e43b8c3ae63beae09a366ab86bc043e61ef27047fa"
+tree = "sha256-tree-v2:e86ab9933ed40c5879920643e8df260c0b01e5be4e12bb476c76a5b6c8c29526"
 
 [[package]]
 id = "registry.agentxm.ai/@craigsmitham/skills/reconcile"

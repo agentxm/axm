@@ -1,3 +1,13 @@
+## 0.60.1 (2027-01-01)
+
+### 🚀 Features
+
+- Interactive updates group archive and deprecation notices and remember extensions you choose to keep until guidance or choices change, while migration preserves usable successors already installed from the same registry and shows which pack members will remain and why. ([88874b051](https://github.com/agentxm/axm/commit/88874b051))
+
+### ❤️ Thank You
+
+- AgentXM CI @ci
+
 ## 0.60.0 (2026-12-22)
 
 ### ⚠️ Breaking Changes

@@ -83,10 +83,9 @@ overrides:
   # typescript-estree 8.73+ declares an optional @typescript/native peer for
   # TypeScript 7.1; drop this with the TypeScript 7.1 hold.
   "@typescript-eslint/typescript-estree@8.73.0": 8.71.2
-  glob@>=9.0.0 <14.0.6: 14.0.6
-  minimatch@>=7.0.0 <11.0.10: 11.0.10
+  minimatch@>=7.0.0 <11.0.25: 11.0.25
   handlebars@>=3.0.0 <4.7.10: 4.7.10
   semver@>=6.0.0 <6.3.2: 6.3.2
   semver@>=7.0.0 <7.8.6: 7.8.6
-  # Compatible type consumers share the declared Node/Bun tooling cohort.
-  "@types/node@": "catalog:"
+  # Remove when Nx no longer pins the affected matcher at 1.1.0.
+  "nx@24.1.1>@isaacs/nonrecursive-glob-match": 1.1.14

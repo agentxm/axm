@@ -60,7 +60,7 @@
   "nx": {
     "includedScripts": []
   },
-  "packageManager": "pnpm@12.30.1",
+  "packageManager": "pnpm@12.31.0",
   "devDependencies": {
     "@agentxm/cli-maintenance": "workspace:^",
     "@agentxm/extension-content": "workspace:*",
